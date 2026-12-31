@@ -1,13 +1,13 @@
 /**
- * Somebody who walks and drives through a town: how they move, what they bump into, which car they take and
- * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
- * into in `indoors.ts`. No screen and no dice of its own.
+ * Somebody who plays, in the town: what makes them, what the town and the screen may ask of them, the order of a step in `move`, and what
+ * the one key does first in `use`. What they do in it is in `world/`, one file for each thing. A name that others use stays here as one
+ * line that hands it on: see `part.ts`. Everything that is not theirs alone is in `town.ts`, and the shops they go into in `indoors.ts`.
+ * No screen and no dice of its own.
  */
 import { type Box, type Help, STEP, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
-import { hashText } from "../map/num";
 import type { System } from "../map/types";
 import { ARMS, type Gear, threatOf } from "../people/arms";
 import { type Friend, painOf } from "../people/health";
@@ -22,7 +22,6 @@ import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Hideout } from "./bins";
-import { boxesOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
@@ -298,7 +297,7 @@ export class World extends Indoors implements Guest {
     return this.payouts.combo;
   }
 
-  // --- What they pick up ---
+  // --- What they have on them ---
 
   takes({ what }: Drop): boolean {
     return this.finds(what);
@@ -321,6 +320,9 @@ export class World extends Indoors implements Guest {
   finds(what: Find): boolean {
     return this.finding.finds(what);
   }
+
+  // --- What others see of that, and whether they can hurt them ---
+
   /** Nobody sees what they have in their hands in a car, until they lean out of the window with it. */
   get threat(): number {
     const hidden = this.sitsIn !== null && this.fight.leans === null;
@@ -732,6 +734,9 @@ export class World extends Indoors implements Guest {
   drop(): boolean {
     return drop(this);
   }
+
+  // --- What the one key does first ---
+
   /**
    * What stands at their stop, when they want that more than what they can get into. On a platform they always do. But a car
    * right beside them comes before a bus that stands a few steps away.
@@ -985,13 +990,10 @@ export class World extends Indoors implements Guest {
     return this.transit.choices();
   }
 
-  // --- On foot ---
+  // --- On foot: see `world/walking.ts` ---
 
   /** Which way they walked last. */
   goes: readonly [number, number] = [1, 0];
-
-  // --- On foot: see `world/walking.ts` ---
-
   around(x: number, y: number): Box[] {
     return around(this, x, y);
   }
