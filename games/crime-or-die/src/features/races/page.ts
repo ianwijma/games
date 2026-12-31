@@ -1,7 +1,8 @@
 /** A boat race on a page. No race runs here: it shows what the owner's device says of one, and sends what somebody wants. */
 import type { Guest } from "../../play/guest";
-import { RACE_ASKS, type RaceAsk, type RaceSight, Races } from "../../play/races";
-import type { PageTown } from "../pagetown";
+import type { PageTown } from "../../room/pagetown";
+import { Races } from "./rules";
+import { RACE_ASKS, type RaceAsk, type RaceSight } from "./types";
 
 export class RacesOnPage extends Races {
   declare protected readonly town: PageTown;

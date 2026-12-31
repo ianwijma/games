@@ -5,6 +5,7 @@
  * **It is one list, written by hand: `OFFERS`.** Nothing adds itself when its file loads. What a line may do is in `actionpart.ts`, and the
  * lines are in `actions/`, a file for each thing that they are about. A feature has its own in `actions.ts` of its folder.
  */
+import { races } from "../features/races/actions";
 import type { ActionOf, ActionPart, HoldPart, Look, Place } from "./actionpart";
 import { drops, picksUp, robs } from "./actions/bags";
 import { deposits } from "./actions/banks";
@@ -17,7 +18,6 @@ import { climbsDown, worksCrane } from "./actions/docks";
 import { dropsTrailer, getsIn, getsOut, takesWheel, wears } from "./actions/driving";
 import { helps } from "./actions/health";
 import { lifts, putsDown, talks, works } from "./actions/jobs";
-import { races } from "./actions/races";
 import { usesWaterDoor } from "./actions/safehouses";
 import { pullsOpen } from "./actions/ships";
 import { boards, boardsLater } from "./actions/transit";

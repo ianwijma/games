@@ -528,6 +528,31 @@ import type { Sight } from "./types";`,
     assert.throws(() => move(gives, parts), /has a glob with src\/\S+town\.test in it/);
   });
 
+  test("a glob in a test that asks what a file gives goes on when it finds that file at both places", () => {
+    // As the test of the actions does: whatever stands in a file of its own has a line in the list.
+    const looks = (options = ", { eager: true }", globs = '["./arms.ts", "../people/*.ts"]') =>
+      `const files = import.meta.glob(${globs}${options});\nexport const all = [files];\n`;
+    const listed = (text, file = "src/play/lists.test.ts") => game({ [file]: text });
+    for (const text of [looks(), looks(""), looks(", {}"), looks(', { import: "ARMS" }')]) {
+      const { files } = move(listed(text), DOWN);
+      assert.deepEqual(wrongs(listed(text), files, DOWN), [], text);
+      assert.deepEqual([...move(files, DOWN).files], [...files], text);
+    }
+    const stops = (all) => {
+      const why = /has a glob with src\/p\w+\/arms in it/;
+      assert.throws(() => move(all, DOWN), why);
+      has(compareCode(all, all, DOWN).wrong, why);
+    };
+    // Its text has other paths in it, and its address is another one. Nor when nobody can say what is asked.
+    for (const options of ['{ query: "?raw" }', '{ query: "?url" }', '{ as: "raw" }', "options"])
+      stops(listed(looks(`, ${options}`)));
+    stops(listed(looks(", { eager: true, ...more }")));
+    // At one place only, and in code of the game: nothing is red there when a name counts.
+    stops(listed(looks(undefined, '"./*.ts"')));
+    stops(listed(looks(undefined, '"../people/*.ts"')));
+    stops(listed(looks(), "src/play/lists.ts"));
+  });
+
   test("declarations move with their comment, and take the imports they need along", () => {
     const { files } = move(game(), OUT);
     assert.equal(
@@ -1266,6 +1291,7 @@ export const all = [PINS, line];
     [`${GAME_AT}/vitest.config.ts`]: 'export const ALONE = ["src/room/race.test.ts"];\n',
     [`${GAME_AT}/test-times.json`]: '{\n  "src/room/race.test.ts": 13\n}\n',
     "scripts/tests-to-run.mjs": "export const MORE = [/^src\\/room\\/race\\.json$/];\n",
+    "scripts/check-structure.test.mjs": 'export const real = "room/race.tsx";\n',
     ...more,
   };
   for (const [name, text] of Object.entries(texts)) put(name, text);
@@ -1315,6 +1341,7 @@ describe("on the command line", () => {
         `${GAME_AT}/vitest.config.ts:1 room/race.test.ts is features/race/hud.test.ts`,
         `${GAME_AT}/test-times.json:2 room/race.test.ts is features/race/hud.test.ts`,
         "scripts/tests-to-run.mjs:1 room/race.json is features/race/hud.json",
+        "scripts/check-structure.test.mjs:1 room/race.ts is features/race/hud.ts",
       ])
         assert.ok(first.says.includes(`\n  ${line}\n`), `${line} is not in\n${first.says}`);
       toy.keep();
