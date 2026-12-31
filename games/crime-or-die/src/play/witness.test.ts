@@ -63,7 +63,7 @@ describe("something to pick up", () => {
     for (const what of ["health", "bullets", "pistol"] as const) {
       expect(me.finds(what), what).toBe(false);
     }
-    expect(me.found?.times).toBe(5);
+    expect(me.found).toEqual({ what: "pistol", times: 5 });
   });
 
   test("a weapon that they have already is known", () => {
@@ -209,7 +209,14 @@ describe("a shot", () => {
     const place = isIn(placeOf());
     me.glimpse(FROM, PISTOL);
     expect([seen.mock.calls.length, booms.mock.calls.length]).toEqual([1, 1]);
-    expect(place.panic).not.toHaveBeenCalled();
+    expect([place.panic, place.nerves.joins].map((f) => f.mock.calls.length)).toEqual([0, 0]);
+    // At war the guards of the bank join in, also when it is in the street before its window.
+    me.law.heat = WAR;
+    me.glimpse(FROM, PISTOL);
+    expect(place.nerves.joins).toHaveBeenCalledTimes(1);
+    me.law.heat = 0;
+    for (const spy of [seen, booms]) spy.mockClear();
+    me.glimpse(FROM, PISTOL);
     // Nothing of one in another shop.
     me.glimpse(FROM, PISTOL, 5);
     expect([seen.mock.calls.length, booms.mock.calls.length]).toEqual([1, 1]);
@@ -310,7 +317,8 @@ describe("a blast in the building", () => {
   };
 
   test("throws everybody within reach, and whoever is close burns", () => {
-    const people = [at(5.9), at(6.1), at(3.05), at(2.95), at(2, { down: 0.1 })];
+    // Those that nothing happens to first: they are no reason to stop there.
+    const people = [at(2, { down: 0.1 }), at(6.1), at(5.9), at(3.05), at(2.95)];
     const { me, place, brawl, because } = start(people);
     me.quake(HERE.x, HERE.y, 6);
     const blow = (far: number, burns: boolean) => ({
@@ -318,11 +326,11 @@ describe("a blast in the building", () => {
       ...{ hurts: true, burns },
     });
     expect(asked(brawl, { me })).toEqual([
-      [place, 0, 100, blow(5.9, false), "me"],
-      [place, 2, 100, blow(3.05, false), "me"],
-      [place, 3, 100, blow(2.95, true), "me"],
+      [place, 2, 100, blow(5.9, false), "me"],
+      [place, 3, 100, blow(3.05, false), "me"],
+      [place, 4, 100, blow(2.95, true), "me"],
     ]);
-    expect(because.mock.calls).toEqual([0, 2, 3].map((n) => [people[n], "blast"]));
+    expect(because.mock.calls).toEqual([2, 3, 4].map((n) => [people[n], "blast"]));
     // Why they fall is known before they do.
     const [why, falls] = [because, brawl].map((spy) => spy.mock.invocationCallOrder[0] ?? 0);
     expect(why).toBeLessThan(falls as number);
@@ -483,9 +491,12 @@ describe("a blast beside them", () => {
   });
 
   test("within its reach only, and also right on top of them", () => {
-    const { knock, blast } = start();
+    const { hero, knock, blast } = start();
     expect([blast(9.9), blast(10.1), blast(0)]).toEqual([1, 1, 2]);
     expect(knock).toHaveBeenLastCalledWith(0, 0);
+    // Who flies already is thrown once more.
+    Object.assign(hero, { z: 0.5, down: 1 });
+    expect(blast(4)).toBe(3);
   });
 
   test("not in a car, a train or a safehouse, nor in another shop", () => {
@@ -537,8 +548,10 @@ describe("a blast beside them", () => {
       const { me, hero, hurt, knock, seat } = start();
       const car = seat("merrow", 0.7);
       if (rides) Object.assign(hero, { car: null, rides: car });
+      // On a bridge they stay as high as that.
+      hero.h = 5;
       me.blasted(car.x, car.y, 10, car, 0);
-      expect(hero).toMatchObject({ car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5 });
+      expect(hero).toMatchObject({ car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5, h: 5 });
       expect(hurt.mock.calls).toEqual([[OWN_BLAST, "blast"]]);
       const push = (18 - Math.hypot(1.5, 1.5)) * Math.SQRT1_2;
       expect(knock.mock.calls).toEqual([[expect.closeTo(push, 9), expect.closeTo(push, 9)]]);
