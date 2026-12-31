@@ -8,32 +8,73 @@
  *   The handler gets the `Host`.
  * - **What only happens once** is a `TownEvent`. That is no part either.
  */
+import type { City } from "../map/types";
+import type { Deal } from "../play/garage";
+import type { Loose } from "../play/loose";
 import type { Town } from "../play/town";
-import type { LiveCity, Visitor } from "./city";
-import type { Mirror } from "./mirror";
-import type { Near, NearReader, NearWriter } from "./wire";
+import type { World } from "../play/world";
+import type { Unit } from "../shops/unit";
+import type { UpId } from "../shops/upids";
+import type { Body, Flow } from "../traffic/flow";
+import type { Walker } from "../traffic/people";
+import type { Visitor } from "./city";
+import type { PlayerLook, TownEvent } from "./wire/events";
+import type { Near, NearReader, NearWriter } from "./wire/near";
+import type { Report } from "./wire/report";
 
 /**
  * The owner's device, as a feature sees it: the town with its rules, who plays, and the questions that a report asks before anybody
- * believes it. The rest of `LiveCity` is for the runtime.
+ * believes it. `LiveCity` is one. The rest of that is for the runtime.
  */
-export type Host = Pick<
-  LiveCity,
-  // What there is, and its two clocks: that of the city, and how many ticks it runs.
-  | ("town" | "flow" | "city" | "guests" | "time" | "ticks")
-  // What somebody means: the loose car with this name, something in the traffic, somebody on the street, a shop close by.
-  | ("find" | "body" | "walker" | "shopBy")
-  // Whether it can be true: how far they reach, out of a window or not, and in which safehouse they are.
-  | ("armOf" | "reachOf" | "isInReach" | "isOut" | "denOf")
-  // What a report does outside of the town: a bag with all they had, and what the rules of the round look at after the step.
-  | ("empty" | "robbed" | "wishes" | "deals" | "bought" | "tellers" | "dressed")
->;
+export interface Host {
+  /** `events` goes to every page. `catchUp`: a car moves on by itself for as long as the news about it took. */
+  readonly town: Town & {
+    readonly events: TownEvent[];
+    catchUp(car: Loose, seconds: number): void;
+  };
+  readonly flow: Flow;
+  readonly city: City;
+  readonly guests: ReadonlyMap<string, Visitor>;
+  /** Seconds on the clock of the city, and how many ticks it runs. */
+  readonly time: number;
+  readonly ticks: number;
 
-/**
- * The page of a player, as a feature sees it: the town that this page shows, who plays on it, and the line to the owner's device.
- * `send` gives the number of the report. News from before the town had that one is old: for money that number goes in `paid`.
- */
-export type PageHost = Town & Pick<Mirror, "me" | "flow" | "send" | "refTo" | "paid">;
+  // What somebody means. Null: there is no such thing, or not close to them.
+  /** The loose car with this name. What is still parked or in the traffic comes loose. */
+  find(v: Visitor, ref: string): Loose | null;
+  body(name: string): Body | undefined;
+  walker(v: Visitor, id: number): Walker | null;
+  shopBy(at: { x: number; y: number }, shop: number): Unit | null;
+
+  // Whether it can be true.
+  armOf(v: Visitor): number;
+  reachOf(v: Visitor): number;
+  isInReach(v: Visitor, o: Visitor): boolean;
+  isOut(v: Visitor, x: number, y: number): boolean;
+  denOf(v: Visitor): Unit | null;
+
+  // What a report does outside of the town. The rules of the round look at these lists after the step.
+  /** All they have on them lies there now, in a bag. */
+  empty(v: Visitor, at: { x: number; y: number }, lost: boolean): void;
+  readonly robbed: { by: Visitor; key: string; most: boolean }[];
+  readonly wishes: { by: string; id: UpId; step: number }[];
+  readonly deals: { by: string; place: number; deal: Deal }[];
+  readonly bought: number[];
+  readonly tellers: string[];
+  readonly dressed: ((id: string, looks: Omit<PlayerLook, "name">) => void) | null;
+}
+
+/** The page of a player, as a feature sees it: the town that this page shows, and the line to the owner's device. `Mirror` is one. */
+export type PageHost = Town & {
+  /** Who plays on it. Null: they are not in the city yet. */
+  readonly me: World | null;
+  /** Gives the number of the report. */
+  send(r: Report): number;
+  /** What a car is called on the owner's device. */
+  refTo(car: Loose): string;
+  /** The number of the last report about money. News from before the town had that one is old. */
+  paid: number;
+};
 
 /**
  * One stretch of the message: its bytes, and the same ones back. `K`: what it is about, by its names in `Near`. A page that somebody

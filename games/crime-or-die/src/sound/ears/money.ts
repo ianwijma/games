@@ -1,5 +1,5 @@
 /** What they get and pay, what they pick up, their combo, and what they win at a table. */
-import type { Ear } from "../parts";
+import type { Ear } from "../part";
 import { Tables } from "../tables";
 import { changes, isUp } from "./say";
 

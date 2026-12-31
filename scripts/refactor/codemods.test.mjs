@@ -1,5 +1,5 @@
-// Run with `node --test scripts/refactor/codemods.test.mjs`. In `npm run check` for as long as the lanes of part U9 lean on these
-// tools: part G3 takes it out again.
+// Run with `node --test scripts/refactor/codemods.test.mjs`. In `npm run check` for as long as a move leans on `shared/`:
+// the last cut takes it out again.
 //
 // A tiny game goes through the same move and the same proof as the real one. Then somebody makes a mistake in the result, and
 // the proof has to name it.

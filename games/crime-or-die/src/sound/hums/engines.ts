@@ -7,7 +7,7 @@ import type { Body } from "../../traffic/flow";
 import { hearFrom } from "../around";
 import { motorOf, mouthOf, type Revs, runs, voicesOf } from "../gears";
 import type { Hear } from "../mixer";
-import type { Hum, Humming } from "../parts";
+import type { Hum, Humming } from "../part";
 
 /** Metres from where they can be heard. */
 const REACH = { engine: 46, tank: 90, tram: 48, skid: 48 } as const;

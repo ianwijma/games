@@ -73,6 +73,7 @@
   "src/map/railway.test.ts": 20,
   "src/play/travel.test.ts": 20,
   "src/room/lifts.test.ts": 20,
+  "src/shops/kinds.test.ts": 20,
   "src/map/golf.test.ts": 19,
   "src/map/stations.test.ts": 19,
   "src/play/stationraid.test.ts": 19,

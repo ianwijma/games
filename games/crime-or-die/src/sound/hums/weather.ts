@@ -1,6 +1,6 @@
 /** Rain and wind. */
 import { carOf } from "../../play/guest";
-import type { Hum } from "../parts";
+import type { Hum } from "../part";
 import { WINDOWS } from "./places";
 
 /** How hard rain sounds on them, on the roof of a car, and on that of a building, where nothing is left above so many hertz. */

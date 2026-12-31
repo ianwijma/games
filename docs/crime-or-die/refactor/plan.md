@@ -562,9 +562,9 @@ Done when: It compiles, and every scene is the same.
 #### K1 · The rules contract
 
 - `System`: `begin`, `step`, `tick`, `has`, `wishOf`.
-- `play/systems.ts`: two lists, written by hand. The steps, before and after the cars. And who steers a car, police first.
+- `play/systems.ts`: seven lists, written by hand: `BEGINS`, `TICKS`, `BEFORE`, `STEERS`, `STAYS`, `SAILORS` and `AFTER`. The steps, before and after the cars. And who steers a car, police first.
 - The two orders differ today, and ships are left out of one check. All of that stays exactly as it is.
-- `Town.step` walks the lists. They are empty at first: every feature still goes the old way.
+- `Town.step` walks the lists. They are full from the start, with today's lines in today's order: the order of a step counts. A feature that moves goes into `SYSTEM_CLASSES` and changes its own lines to `town.systems.<name>`, at the same places. A system does nothing when it is made but keep the town.
 - Events and the questions that differ per place stay named calls.
 - The first line of the constructor of `Town` is `asksSide(garageOnRight)` (part U6). It stays before the first question about a safehouse. When it is missing nothing fails: the answer is just "left", and the lock does not see it, because no scene has a garage on the right. Only `play/den.test.ts` does.
 
@@ -576,7 +576,7 @@ Done when: Every scene is the same. A feature's step can be one line in the list
 
 - `Host`, `PageHost` and `WirePart`.
 - The city's lookups are no longer private.
-- `room/parts.ts`: the list, still empty. `near()` and the page's `hear` walk it, after what they do today.
+- `room/parts.ts`: one list of the 24 stretches of a message, in the order of the bytes, with today's names in it. A feature that moves takes the place of its own line. `near()` and the page's `hear` walk the ones that moved, after what they do today.
 
 Owns: `room/city.ts`, `room/wire.ts`, `room/mirror.ts`: one small PR
 
@@ -595,7 +595,7 @@ Done when: The four screen cuts can start side by side.
 
 #### K4 · The player contract
 
-- A `Part` for `World` and `Indoors`, as `Fight` and `Hideout` are today.
+- A `Part` for `World` and `Indoors`, as `Fight` and `Hideout` are today: `play/part.ts`. With state of its own a section becomes a part. Without, it becomes functions that get `me` first.
 - Shared private members become visible.
 
 Owns: `play/world.ts`, `play/indoors.ts`
@@ -752,10 +752,11 @@ Done when: Every scene is the same.
 
 - Getting in and out, decks, transit.
 - Walking and the wheel go last: they are the centre.
+- Part K4 counted what must stay on the player: names that others use, the order of a step, and what makes a player. It expects 1,000 to 1,150 lines at the end, not under 800.
 
 Owns: Those sections of `world.ts`
 
-Done when: `world.ts` is under 800 lines.
+Done when: `world.ts` holds only what K4's report says must stay. The report of this part names what is left, with the lines.
 
 #### H11 · indoors.ts
 
@@ -1307,15 +1308,16 @@ The part ids of each level:
 2. **No change in behaviour.** The lock must say "the same". The lead may accept a tiny change that nobody can notice, and lists it. Your word. Accepted so far:
    - Part S4 (PR 308), 2026-12-31: the build now reads `designer.css`, because it has `@import` lines, and adds a fallback to one rule, the rim of the police lights (`.cod-lights svg[data-on]`). A browser without `color-mix` (older than Chrome 111, Safari 16.2 or Firefox 113) kept the grey rim before and now gets a rim in the colour of the light. All others show the same. It is the only difference in the built CSS of the whole site.
    - Part U5 (PR 298), 2026-12-31: no change for a player, but one edit that is no pure move: the seed of a Random world is made by `seedFrom`, with the dice as a required argument. The seeds are pinned by a test.
+   - Part K1 (PR 327), 2026-12-31: one step of the host takes about 1.5% longer, measured on the PC against the baseline of part L8, where the limit is 5%. It is the price of walking the lists. It is paid once: a feature that moves behind them adds nothing that can be measured. No rule changed.
 3. **Moves, not rewrites.** A cut moves code. It does not make it nicer on the way. Moves are done by codemods: they read the code as a tree, and each one is in its PR. The formatter may run on the files a PR changed, as a commit of its own. Your word, for this refactor only.
 4. **The town keeps a thin method.** A guest's page replaces 103 methods of the town. What moves out leaves a method with the same name behind.
 5. **Lists are written by hand, in today's order.** Nothing adds itself when a file loads. Lists that travel as numbers only grow at the end.
-6. **One part, one PR.** The branch name says it is a refactor. The lock runs on it, whatever files it changes. So do all tests, until part C8 is in: from then on a PR runs the tests that import what it changed, directly or through other files, and all tests run after the merge (decisions 36 and 38).
-7. **The lead merges.** When the checks are green, the lock says the same, and the reviewer agrees: GPT Sol on medium, or Fable on medium when GPT Sol is not there. The lead may undo its own merges.
+6. **One part, one PR.** The branch name says it is a refactor. The lock runs on it, whatever files it changes. A PR runs the tests that import what it changed, directly or through other files, and all tests run after the merge (part C8, decisions 36 and 38).
+7. **The lead merges.** When the checks are green, the lock says the same, and the reviewer agrees: GPT Sol on medium, or Opus 5.6 on medium when GPT Sol is not there (decision 39). The lead may undo its own merges. A PR that moves or renames code is merged alone, on a green `develop`: four at once turned it red on types, though each was green by itself. PRs with only tests may go together.
 8. **An old bug stays.** It is fixed only if it blocks the work. Otherwise it becomes an issue on GitHub. Your word.
 9. **Two previews, and nothing waits for them.** A problem you find gets a follow-up PR.
 10. **Tests run on CI.** On the PC only the test files of what changed, with 2 workers, on about 4 cores.
-11. **Two machines, two halves.** `pop-os`: the rules (`play/`). `ubuntu-devbox`: the network and the screen, and the lead thread. Every part that an agent does has its own top level thread, one per agent, named `COD Refactor: <part id> <name>`. At most 4 of those run at a time on each machine; one more, for the time being, for the two parts that speed CI up (decision 37). The lead keeps the page and its `status.json` up to date after every step, with the link of each thread (decision 33).
+11. **Two machines, two halves.** `pop-os`: the rules (`play/`). `ubuntu-devbox`: the network and the screen, and the lead thread. Every part that an agent does has its own top level thread, one per agent, named `COD Refactor: <part id> <name>`. At most 4 of those run at a time on each machine; the one more of decision 37 ended with part C8. The lead keeps the page and its `status.json` up to date after every step, with the link of each thread (decision 33).
 12. **You hear from the lead three times.** For each preview, and when it is done. And with a small question that the lead could not answer itself, when it fits.
 
 ## The checklist
@@ -1332,8 +1334,8 @@ Every thread that works on a part follows these 16 steps, from top to bottom. It
 8. A question comes up: write it down with your own answer, the one that changes least. Send both to the lead, and go on with your answer. Never ask the owner. Never wait. **→ lead**
 9. On the PC run only: types, lint, and the test files of what you touched.
 10. **Prove.** Open the PR. Say what moved from where to where. No preview. Tell the lead: it starts the review. **→ lead**
-11. CI is green: the tests (all of them, until part C8 is in), the guard, the lock says "the same", the pictures are the same.
-12. GPT Sol on medium reviews the PR. If GPT Sol is not available: Fable on medium.
+11. CI is green: the tests, the guard, the lock says "the same", the pictures are the same.
+12. GPT Sol on medium reviews the PR. If GPT Sol is not available: Opus 5.6 on medium.
 13. Fix what CI and the review found. Back to step 11. Three rounds at most, then hand it to the lead. **→ lead**
 14. **Finish.** The lead merges. The long evening and the bots run on develop. Red means the lead undoes the merge.
 15. Send the lead one short report: what moved, any tiny change you accepted, bugs you found (as GitHub issues), questions still open. **→ lead**
@@ -1360,7 +1362,7 @@ The decision log. Nothing waits for it.
 - **Extra high:** 18 parts where thinking decides: contracts, the pilot, the lock, the network parts, the frame, writing the codemods.
 - **High:** 73 parts where a codemod and the lock decide: hub cuts, feature folders, families.
 - **Medium:** 21 parts: measuring, small moves, quiet files, running a codemod.
-- **The review:** GPT Sol on medium. Fable on medium stands in.
+- **The review:** GPT Sol on medium. Opus 5.6 on medium stands in.
 - **The lead:** This thread. It merges, keeps the board and the decision log, and talks to you.
 
 ## CI: the budget

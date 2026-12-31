@@ -4,5 +4,11 @@
   "files": { "includes": ["**", "!games/*/test/saves/**"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
-  "css": { "parser": { "tailwindDirectives": true } }
+  "css": { "parser": { "tailwindDirectives": true } },
+  "overrides": [
+    {
+      "includes": ["games/crime-or-die/**"],
+      "linter": { "rules": { "style": { "useImportType": "error" } } }
+    }
+  ]
 }
