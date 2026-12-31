@@ -1,6 +1,6 @@
 # Crime or Die: how a feature moves into its folder
 
-For parts X1 to X33 of [the plan](plan.md). Written after the pilot, the boat races (part X0). **`features/races/` is the example:** when this page
+For parts X1 to X34 of [the plan](plan.md). Written after the pilot, the boat races (part X0). **`features/races/` is the example:** when this page
 and that folder say something different, the folder is right.
 
 Read first: [AGENTS.md](../../../games/crime-or-die/AGENTS.md) of the game, above all "A feature folder", "The guard" and "Traps". What a list wants is

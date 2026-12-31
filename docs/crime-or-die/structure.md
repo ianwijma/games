@@ -28,7 +28,7 @@ The game itself stays the same: no rule, no byte on the network and no pixel is 
 
 ## A feature folder
 
-One folder for one feature, under `games/crime-or-die/src/features/`. Boat races went first, as the pilot. The other 33 follow:
+One folder for one feature, under `games/crime-or-die/src/features/`. Boat races went first, as the pilot. The other 34 follow:
 [how a feature moves](refactor/moving-a-feature.md).
 
 ```text
@@ -138,9 +138,9 @@ them side by side.
 | 2     | Untangle: imports the wrong way and import circles go                                            | Done  |
 | 3     | The contracts: the lists above. Then boat races through all of them                              | Done  |
 | 4     | Cut the hub files. One owner for each, and no fixes merge meanwhile                              | Busy  |
-| 5     | The families                                                                                     |       |
-| 6     | The other 33 features into their folders, one pull request each                                  |       |
-| 7     | Big files that few changes touch, and the map maker into its own folder                          |       |
+| 5     | The families                                                                                     | Busy  |
+| 6     | The other 34 features into their folders, one pull request each                                  |       |
+| 7     | Big files that few changes touch, and the map maker into its own folder                          | Busy  |
 | 8     | The last measure, and the owner plays it                                                         |       |
 
 Not every stage waits for the one before it: 5 and 7 can start when the codemods of stage 2 are in. What comes later, each
