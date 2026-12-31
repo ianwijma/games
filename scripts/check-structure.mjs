@@ -1200,7 +1200,7 @@ function featureProblems(seen, rules) {
   for (const { file, names, lists: where } of seen.forgotten) {
     const what = names.length > 0 ? `${names.map((n) => `\`${n}\``).join(", ")} of ${file}` : file;
     problems.push(
-      `${what} is in no list, so it does nothing.\n    Its line goes in ${where.join(" or ")}. Where it stands there counts: read the top of that list.`,
+      `${what} is in no list, so it does nothing.\n    Its line goes in ${where.join(" or ")}. The top of that file says where it stands.`,
     );
   }
   for (const { inside } of seen.circlesInFeatures) {
