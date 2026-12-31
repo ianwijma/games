@@ -19,6 +19,9 @@ const SELLS =
   "puts `fitting` or `offer` over a player, for the shop on the screen: a plan that moves one of those has it in `through`";
 /** Of `scenes/ifs.ts`. A name that is only read stops it there, and the scene plays the question before and after the move. */
 const IFS = "a scene puts something on for one question, through the line that hands it on";
+/** The names stand below it, in the calls of `hears`: look whether a plan has any of those. */
+const HEARS =
+  "says what a page calls on a player, its town and itself, through the line that hands it on: a plan where what moved calls one itself has it in `through`";
 /** Who gives `when` a player with a name that moves is another line, and the tool stops at that one. */
 const WHEN = "`when` puts something on for one question, through the line that hands it on";
 
@@ -59,6 +62,12 @@ export const HELPERS = [
     "room/hear.test.ts",
     "Object.assign(all, more);",
     "`says` changes what the town answers in that test, a plain record, and no player",
+  ],
+  [
+    "?",
+    "room/pageevents.test.ts",
+    "vi.spyOn(o, name as never).mockImplementation(((...given: unknown[]) => {",
+    HEARS,
   ],
   [
     "?",
