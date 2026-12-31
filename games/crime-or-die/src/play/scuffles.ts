@@ -9,17 +9,16 @@ import { BRAWLS } from "../people/temper";
 import type { Inside, Person } from "../shops/inside";
 import { chanceOf } from "./law";
 import { shooterOf } from "./lives";
-import type { World } from "./world";
+import { Part } from "./part";
 
 /** What is left of a blow of a guard: it has to hurt, but not every one of them as much as that of somebody who is furious. */
 const TRAINED = 0.75;
 /** How well a guard shoots, compared with somebody who only happens to have a gun. */
 const PRACTISED = 1.15;
 
-export class Scuffles {
+export class Scuffles extends Part {
   /** How many shots that were already, for the dice. */
   private shots = 0;
-  constructor(private readonly me: World) {}
 
   /** Everybody in there who hit or shot in this step. */
   step(inside: Inside) {

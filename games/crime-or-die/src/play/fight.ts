@@ -39,12 +39,13 @@ import { APART } from "./height";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { boxOfKerb } from "./nearby";
+import { Part } from "./part";
 import { type Line, lineThrough } from "./seats";
 import { fuseOf, SPEED } from "./shells";
 import { endOf, type Muzzle, outOf, roundAhead, type Stop } from "./shots";
 import type { Shove } from "./shove";
 import { further, isAtStreet, leaves, wayOf } from "./ways";
-import type { Wish, World } from "./world";
+import type { Wish } from "./world";
 
 /**
  * How another player has to be for a blow to land on them. "inside" and "gown" are on their feet in a building, and
@@ -100,7 +101,7 @@ export interface Trace extends Muzzle {
   since: number;
 }
 
-export class Fight {
+export class Fight extends Part {
   /** What is in their hands, by its number in `ARMS`, and what was before that. */
   armed = 0;
   private before = 1;
@@ -135,8 +136,6 @@ export class Fight {
   /** Seconds that the barrels of a minigun turn already: see `Arm.spins`. */
   spun = 0;
   private rolled = 0;
-
-  constructor(private readonly me: World) {}
 
   // --- What they have ---
 

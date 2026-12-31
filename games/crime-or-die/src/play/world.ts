@@ -199,6 +199,7 @@ export class World extends Indoors implements Guest {
   tending: { id: string; t: number } | null = null;
   /** What they had on them when they went to the hospital. */
   lost = 0;
+  // Their parts, in the order they are made: see `part.ts`. Which of them does something, and when, is in `move`.
   /** What is in their hands, and what they do with it. */
   readonly fight = new Fight(this);
   /** The guards of a hospital, when they make trouble in there. */
