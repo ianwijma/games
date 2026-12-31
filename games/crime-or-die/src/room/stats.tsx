@@ -4,9 +4,9 @@
  */
 import "./stats.css";
 import { useEffect, useState } from "react";
+import { dollars } from "../designer/dollars";
 import { type Life, lastsText, SAYS, type Stats, totalOf } from "../play/lives";
 import type { RoomPage } from "./page";
-import { dollars } from "./today";
 
 /** Milliseconds between two looks whether the numbers are there. */
 const LOOKS = 120;

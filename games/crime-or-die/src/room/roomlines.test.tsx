@@ -7,7 +7,8 @@ import type { Hit } from "../play/hitlist";
 import { type JobNow, NO_JOBS } from "../play/jobs";
 import type { RaceSight } from "../play/races";
 import type { World } from "../play/world";
-import { LINES, type LinePart } from "./lines";
+import type { LinePart } from "./linepart";
+import { LINES } from "./lines";
 import type { RoomPage } from "./page";
 import { RoomLines } from "./roomlines";
 

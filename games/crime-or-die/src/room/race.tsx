@@ -4,12 +4,12 @@
  */
 import type { PlayerId } from "@games/game";
 import { useEffect, useRef } from "react";
+import { useBeat } from "../designer/beat";
 import type { Medal, RaceSight } from "../play/races";
 import { mixer } from "../sound/mixer";
-import { useBeat } from "./oddjobs";
 import type { RoomPage } from "./page";
 import "./race.css";
-import { dollars } from "./today";
+import { dollars } from "../designer/dollars";
 
 /** 1 minute and 4.2 seconds is "1:04.2". */
 export function timeText(seconds: number): string {

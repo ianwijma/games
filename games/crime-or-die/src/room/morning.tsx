@@ -7,6 +7,7 @@ import "./morning.css";
 import type { PlayerId } from "@games/game";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { countdown } from "../designer/clock";
+import { dollars } from "../designer/dollars";
 import { attachHands } from "../designer/hands";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
@@ -17,7 +18,6 @@ import { bankDoor } from "../shops/bank";
 import { homesOf } from "./homes";
 import type { RoomPage } from "./page";
 import { type Run, VOTE } from "./run";
-import { dollars } from "./today";
 
 /** Pixels from a safehouse to a finger that still means it, and milliseconds between two pictures. */
 const [FINGER, IDLE] = [44, 100];
