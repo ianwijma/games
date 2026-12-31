@@ -1,5 +1,5 @@
 /** The colours of a boat race, on the water and on both maps. */
-import type { Colour } from "./solids";
+import type { Colour } from "../../draw/solids";
 
 export const [LIGHT, NEXT]: readonly [Colour, Colour] = [
   [120, 220, 255],

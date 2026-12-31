@@ -43,6 +43,7 @@ features/races/
   host.ts      what the host does with a report, and what it tells a page
   page.ts      what a page does with that, and what it sends instead of doing
   draw.ts      what it adds to the picture
+  marks.ts     its marks on the small and the big map
   sound.ts     what you hear of it
   hud.tsx      its part of the screen
   hud.css
@@ -72,6 +73,7 @@ costs, is in the comment at the top of the file with the types.
 | `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together                        | `room/linepart.ts`                         | The races |
 | `play/actions.ts`      | What somebody can do where they are: the buttons, the action wheel and their keys               | `play/actionpart.ts`                       | Full      |
 | `play/places.ts`       | Every kind of place on the phone: its group, where it is, and how a cheat gets there            | `play/placepart.ts`                        | Full      |
+| `draw/mapmarks.ts`     | What the small and the big map point out: one entry for both, and an order for each             | `draw/markpart.ts`                         | Full      |
 
 The pictures of those actions are a list as well, `designer/wheelsigns.tsx`: each by the name that its line gives it.
 
@@ -97,18 +99,18 @@ name at its own place in the step. Without state of its own it is no part, but f
 Some things are not a feature but one more of a kind. They get a list of their own (stage 5), so two people can add two of
 them side by side.
 
-| Family                      | Today                                                                                            | Later                                                         |
-| --------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| Casino games                | Named by hand in many files                                                                      | Its own folder, and one line in three lists                   |
-| Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts`           | The same                                                      |
-| Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                                       | One file and one line                                         |
-| Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                          | One file and one line                                         |
-| Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                                 | The same                                                      |
-| Phone apps                  | `room/apps.tsx`, `designer/ownapps.tsx`                                                          | One file and one line                                         |
-| Map marks                   | Put together twice: `designer/minimap.tsx` for the small map, `designer/citymap.tsx` for the big | One list that both maps read                                  |
-| Weapons                     | `people/arms.ts` and the files that name one                                                     | One definition that rules, shops, drawing, sound and HUD read |
-| Vehicles                    | One entry, and a drawing by the same name                                                        | The same. New ones behind the last group of `FLEET`           |
-| Pins of the map             | A code for a whole city                                                                          | One pin per island next to it                                 |
+| Family                      | Today                                                                                  | Later                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Casino games                | Named by hand in many files                                                            | Its own folder, and one line in three lists                   |
+| Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts` | The same                                                      |
+| Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                             | One file and one line                                         |
+| Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                | One file and one line                                         |
+| Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                       | The same                                                      |
+| Phone apps                  | `room/apps.tsx`, `designer/ownapps.tsx`                                                | One file and one line                                         |
+| Map marks                   | One entry for both maps, and an ordered list for each: `draw/mapmarks.ts`              | The same                                                      |
+| Weapons                     | `people/arms.ts` and the files that name one                                           | One definition that rules, shops, drawing, sound and HUD read |
+| Vehicles                    | One entry, and a drawing by the same name                                              | The same. New ones behind the last group of `FLEET`           |
+| Pins of the map             | A code for a whole city                                                                | One pin per island next to it                                 |
 
 ## What becomes of the hub files
 

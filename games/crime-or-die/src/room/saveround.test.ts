@@ -140,11 +140,10 @@ describe("the jobs of a save", () => {
     expect(jobs({ done, now: null })).toEqual({ ...NO_JOBS, done: ["slow-money", "swing-shift"] });
     const on = { id: "slow-money", phase: "on" };
     expect(jobs({ done, now: on }).done).toEqual(["swing-shift"]);
-    // One that was over did count.
-    expect(jobs({ done, now: { ...on, phase: "over" } }).done).toEqual([
-      "slow-money",
-      "swing-shift",
-    ]);
+    // One that was over did count, and so does one of today that somebody only asked for again.
+    for (const phase of ["over", "asks"]) {
+      expect(jobs({ done, now: { ...on, phase } }).done).toEqual(["slow-money", "swing-shift"]);
+    }
     // Nobody knows any more which they passed, and nobody waits for one.
     expect(jobs({ done, now: on, won: done, rests: "slow-money" })).toMatchObject({
       ...{ now: null, won: [], rests: null },
