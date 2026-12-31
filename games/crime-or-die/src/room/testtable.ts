@@ -11,7 +11,8 @@ import { across, densOf } from "../shops/den";
 import { onMapOf } from "../shops/units";
 import type { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
-import { type Action, game, type Head } from "./game";
+import { game } from "./game";
+import type { Action, Head } from "./head";
 import {
   type Controls,
   NEUTRAL,

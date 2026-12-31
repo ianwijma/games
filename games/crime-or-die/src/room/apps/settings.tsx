@@ -9,8 +9,8 @@ import { Loudness } from "../../designer/radio";
 import { SteeringApp } from "../../designer/steering-app";
 import { Switch } from "../../designer/switch";
 import type { Does } from "../../play/keys";
+import { WAITS } from "../acts/rules";
 import type { RoomApp, RoomScreen } from "../apppart";
-import { WAITS } from "../game";
 
 const LOOK = { colour: "#a5a3b3", icon: APP_ICONS.settings };
 

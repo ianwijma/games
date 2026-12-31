@@ -19,12 +19,16 @@
         "games/crime-or-die/src/draw/mapmarks.ts",
         "games/crime-or-die/src/play/actions.ts",
         "games/crime-or-die/src/play/places.ts",
+        "games/crime-or-die/src/room/acts.ts",
         "games/crime-or-die/src/room/apps.tsx",
         "games/crime-or-die/src/room/boardparts.ts",
         "games/crime-or-die/src/room/handlers.ts",
+        "games/crime-or-die/src/room/happenings.ts",
         "games/crime-or-die/src/room/lines.ts",
         "games/crime-or-die/src/room/pagesystems.ts",
         "games/crime-or-die/src/room/parts.ts",
+        "games/crime-or-die/src/room/roundparts.ts",
+        "games/crime-or-die/src/room/tells.ts",
         "games/crime-or-die/src/sound/parts.ts"
       ],
       "linter": { "rules": { "correctness": { "noUnusedImports": "error" } } }

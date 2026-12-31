@@ -376,6 +376,12 @@ describe("over the ground", () => {
     };
     // Who was on the ground already does not land once more.
     expect([comes(1, -1), comes(1, 0), comes(0, 0)]).toEqual([1, 1, 0]);
+    // Straight down it hurts by how fast they fell.
+    const { aches } = slides(0, 0, (own) => {
+      Object.assign(own.hero, { z: 1, vz: -9 });
+      own.flat.z = 1.5;
+    });
+    expect(aches.mock.calls).toEqual([[near(painOf("fall", 9))]]);
   });
 });
 
@@ -515,6 +521,14 @@ describe("what they bounce off", () => {
     expect(meets(CLASH - 0.1).down.mock.lastCall?.[3]).toBe(true);
     expect(meets(CLASH + 0.1).down.mock.lastCall?.[3]).toBe(false);
     expect(meets(50).me.shake).toBe(0.6);
+    // Everybody in their way, one after the other, and each takes some of it.
+    const both = meets(10, (own) => {
+      const { x, y } = own.hero;
+      Object.assign(own.somebody(0), { x, y: y + 0.4 });
+    });
+    const slower = [near(6 * KEEPS), near(8 * KEEPS), true];
+    expect(both.down.mock.calls.map(([, ...how]) => how)).toEqual([[6, 8, false], slower]);
+    expect(both.hero.vx).toBeCloseTo(6 * KEEPS ** 2, 9);
     // Slowly they roll past everybody, and high in the air over them.
     expect([meets(2.95).down.mock.calls.length, meets(3.05).down.mock.calls.length]).toEqual([
       0, 1,

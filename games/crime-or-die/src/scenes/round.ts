@@ -3,8 +3,8 @@
  * tick, as the runtime does in a session: the days and the quota, the garage, the wanted cars, everybody's own list, the jobs and the
  * races. When to use it: README.md.
  *
- * What a page makes of the head is in `room/page.ts`, and that needs a canvas. So here is a short copy of it, and nobody guards the
- * real one: see `tells`.
+ * The page itself, `room/page.ts`, needs a canvas. So what its town hears of the head comes from the same function as there, and that
+ * everybody goes home at night is a short copy: see `tells`. The real one has a test of its own, `room/headpage.test.ts`.
  */
 import type { Action, Controls, Head, Scratch, TownEvent, Unit } from "./door";
 import type { Door, Stage } from "./kit";
@@ -102,24 +102,12 @@ export class Round {
 
   /** What every page does with the head. */
   private tells() {
-    const { head, on } = this;
-    const { run } = head;
-    const day = !run || run.phase === "day";
-    for (const page of on.room.pages) {
-      const { mirror, world, id } = page;
-      mirror.friendlyFire = head.friendly;
-      mirror.carry = head.ammo;
-      mirror.breaks = head.breaks;
-      mirror.strength = head.police;
-      mirror.tellers = run?.phase === "day";
-      mirror.wallet = run?.wallet ?? null;
-      mirror.shared = run?.ups ?? null;
-      mirror.garage = { places: head.garage, day };
-      mirror.today = this.door.todayOf(on.city, head);
-      mirror.dealers.wanted = head.wanted;
-      mirror.hits = head.hits[id]?.hits ?? [];
+    const { head, on, door } = this;
+    for (const { mirror, world, id } of on.room.pages) {
+      door.tellsPage(mirror, head, id);
       // At night everybody is in the safehouse, also after a load.
-      if (run?.phase === "night" && world && !world.shut) this.comesHome(this.seats.indexOf(id));
+      const night = head.run?.phase === "night";
+      if (night && world && !world.shut) this.comesHome(this.seats.indexOf(id));
     }
   }
   /** The safehouse where this day begins. Null: not every city has one. */

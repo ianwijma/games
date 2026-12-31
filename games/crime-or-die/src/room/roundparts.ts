@@ -53,17 +53,23 @@ type Vague<Part> = Part extends { readonly name: infer Name extends string }
     ? `${Name}: write it with satisfies`
     : never
   : never;
-/** A part that takes what it remembers in `steps` and has no `remembers`: what it reckons with is not there. Or it is no object to write in. */
+/** What the `steps` of a part reckons with from one tick to the next. One that takes nothing there is fine with anything. */
+type Wants<Part> = Part extends { steps(...given: infer Given): void }
+  ? Given extends [unknown, unknown, infer Memory]
+    ? Memory
+    : unknown
+  : unknown;
+/** A part that takes in `steps` what it does not remember: what it reckons with is not there. Or what it remembers is no object to write in. */
 type Forgetful<Part> = Part extends { readonly name: infer Name extends string }
   ? Part extends { remembers(): infer Memory }
     ? Memory extends object
-      ? never
-      : `${Name}: what it remembers has to be an object`
-    : Part extends { steps(...given: infer Given): void }
-      ? Given["length"] extends 0 | 1 | 2
+      ? Memory extends Wants<Part>
         ? never
-        : `${Name}: it has no remembers`
-      : never
+        : `${Name}: its steps takes something else than it remembers`
+      : `${Name}: what it remembers has to be an object`
+    : unknown extends Wants<Part>
+      ? never
+      : `${Name}: it has no remembers`
   : never;
 /** What is wrong with the first list: the fields that no part keeps, those that two of them do, and what is wrong with a part itself. */
 export type WrongIn<List extends Parts> =
@@ -102,22 +108,20 @@ export const readParts = (raw: Bag) =>
     return own === undefined ? part.begins() : part.reads(own);
   }) as unknown as HeadParts;
 
-const [SITTING, STAYING, KNOWING] = [
-  KEPT.filter((part) => part.reseats),
-  KEPT.filter((part) => part.travels),
-  KEPT.filter((part) => part.remembers),
-];
 /** What is another one when people sit on other seats. The rest stays as it is. */
-export const reseated = (head: Head, seats: ReadonlyMap<string, string>): Partial<HeadParts> =>
-  each(SITTING, (part) => part.reseats?.(head[part.name], seats));
+export const reseated = (head: Head, seats: ReadonlyMap<string, string>): Partial<HeadParts> => {
+  const sitting = KEPT.filter((part) => part.reseats);
+  return each(sitting, (part) => part.reseats?.(head[part.name], seats));
+};
 /** What is another one in another city. */
-export const travelled = (head: Head): Partial<HeadParts> =>
-  each(STAYING, (part) => part.travels?.(head[part.name]));
+export const travelled = (head: Head): Partial<HeadParts> => {
+  const staying = KEPT.filter((part) => part.travels);
+  return each(staying, (part) => part.travels?.(head[part.name]));
+};
 
-const named = new Map<string, RoundPart>(KEPT.map((part) => [part.name, part]));
 /** News for one of them, on every device. False: it is about something else. */
 export function hearsPart(head: Head, news: TownEvent): boolean {
-  const part = named.get(news.k);
+  const part = KEPT.find(({ name }) => name === news.k);
   // The part with that name takes that news. TypeScript only knows that when it knows which one it is.
   if (part) Object.assign(head, { [part.name]: part.hears(head[part.name], news as never) });
   return part !== undefined;
@@ -149,7 +153,7 @@ export type Memories = Together<Remembered<typeof KEEPS>[number]>;
 export type TwiceRemembered<List extends readonly unknown[]> = Twice<Remembered<List>>;
 
 const remembers = (_twice: Record<TwiceRemembered<typeof KEEPS>, never>) => (): Memories =>
-  Object.assign({}, ...KNOWING.map((part) => part.remembers?.()));
+  Object.assign({}, ...KEPT.map((part) => part.remembers?.()));
 export const newMemories = remembers({});
 
 export function roundOpens(head: Head, city: LiveCity) {

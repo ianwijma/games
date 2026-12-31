@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { clockOf, countdown } from "../designer/clock";
 import { moneyText } from "../designer/moneytext";
 import type { DayNow } from "../play/daynow";
-import { newsOf } from "../play/hitlist";
-import { labelOf } from "../play/wanted";
 import { blowText, windText } from "../sky/wind";
+import type { Notice, Says } from "./boardpart";
 import type { RoomPage } from "./page";
 import { EVENING, isWaiting, LAST_CALL, madeIt, type Run } from "./run";
 
@@ -108,56 +107,37 @@ export function Today({
   );
 }
 
-export interface Notice {
-  /** Another one is another label, so it comes up again. */
-  key: string;
-  title: string;
-  about: string;
-}
 /** Milliseconds between two looks at the clock, and seconds until it says again that everybody sees their cash. */
 const [LOOK, QUIET] = [400, 60];
 
-/** What everybody has to know at that moment: the day begins, somebody was at the bank, it is almost over. */
+/**
+ * What everybody has to know at that moment. What the day says by itself is here: it begins, it is almost over, everybody sees their cash.
+ * `says`: what the parts of the screen say of something that happened, such as that somebody was at the bank.
+ */
 export function useNotices(
   page: RoomPage | null,
   run: Run | null,
-  name: (id: PlayerId) => string,
+  nameOf: (id: PlayerId) => string,
+  says: Says,
 ): Notice | null {
   const [notice, setNotice] = useState<Notice | null>(null);
-  const now = useRef({ run, name });
-  now.current = { run, name };
+  const now = useRef({ run, nameOf });
+  now.current = { run, nameOf };
   useEffect(() => {
     if (!page) return;
-    page.onBanked = (by, much) => {
-      const { run: r, name: who } = now.current;
-      if (!r) return;
-      const own = by === page.me ? "You" : who(by);
-      const rest = r.quota - r.banked;
-      const about = rest > 0 ? `${moneyText(rest)} to go` : "The quota is there";
-      const key = `bank ${r.day} ${r.total} ${by}`;
-      setNotice({ key, title: `${own} brought ${moneyText(much)} to the bank`, about });
-    };
-    page.onWish = (by, model, much) => {
-      const own = by === page.me ? "You" : now.current.name(by);
-      const key = `wish ${model} ${page.now.toFixed(0)}`;
-      const about = `${moneyText(much)}. Somebody is very happy`;
-      setNotice({ key, title: `${own} sold a wanted ${labelOf(model)}`, about });
-    };
-    page.onTill = (by, shop, much) => {
-      const own = by === page.me ? "You" : now.current.name(by);
-      const about = "It is closed for today";
-      const key = `till ${shop} ${page.now.toFixed(0)}`;
-      setNotice({ key, title: `${own} took ${moneyText(much)} from ${shop}`, about });
-    };
-    page.onHit = (hit, what) => {
-      const news = newsOf(hit, what);
-      const key = `hit ${hit.kind} ${what} ${page.now.toFixed(0)}`;
-      if (news) setNotice({ key, ...news });
+    page.onNews = (news) => {
+      // Of an event that nobody knows nothing comes, also when it is called `constructor`.
+      if (!Object.hasOwn(says, news.k)) return;
+      const { run, nameOf } = now.current;
+      const name = (id: PlayerId) => (id === page.me ? "You" : nameOf(id));
+      // The one with the name of an event gets that event. TypeScript only knows that when it knows which one it is.
+      const notice = says[news.k]?.(news as never, { page, run, name });
+      if (notice) setNotice(notice);
     };
     return () => {
-      [page.onBanked, page.onWish, page.onTill, page.onHit] = [null, null, null, null];
+      page.onNews = null;
     };
-  }, [page]);
+  }, [page, says]);
   // That the quota is there says a card of the phone: see `buzz.tsx`.
   const { day = 0, phase = null, quota = 0 } = run ?? {};
   const waits = run !== null && isWaiting(run);

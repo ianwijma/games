@@ -146,7 +146,8 @@ describe("the way to a cell", () => {
       [0, 0],
       [1, 1],
     ] as const) {
-      const { me, lose, ends } = jailed((own) => Object.assign(own.me, { score }));
+      // What they lost in the life before this one does not count again.
+      const { me, lose, ends } = jailed((own) => Object.assign(own.me, { score, lost: 500 }));
       expect([lose.mock.calls.length, ends.mock.calls.length, me.lost]).toEqual([times, 1, score]);
     }
   });

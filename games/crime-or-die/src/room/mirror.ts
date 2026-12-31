@@ -43,11 +43,11 @@ import type { Walker } from "../traffic/people";
 import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
-import type { Gone } from "./game";
+import { happened } from "./happenings";
+import type { Gone } from "./head";
 import { type Followed, followed, hearsCar, nothing, PUSH, passesOn, rolls } from "./mirror/cars";
 import { CasinoOnPage } from "./mirror/casino";
 import { CranesOnPage } from "./mirror/cranes";
-import { happened } from "./mirror/events";
 import { FindsOnPage } from "./mirror/finds";
 import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
@@ -488,7 +488,7 @@ export class Mirror extends Town {
     else this.remove(car);
   }
 
-  // --- What happened: see `mirror/events.ts` ---
+  // --- What happened: see `happenings.ts` ---
 
   happened(e: TownEvent, myself: string | null) {
     return happened(this, e, myself);
