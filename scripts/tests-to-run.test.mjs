@@ -316,7 +316,10 @@ describe("the real game", async () => {
   });
 
   test("text runs nothing, and the lockfile everything", async () => {
-    assert.deepEqual(await change("AGENTS.md", "structure.json", "/docs/testing.md"), []);
+    const documents = [...files.keys()].filter((file) => file.endsWith(".md"));
+    assert.ok(documents.length > 0, "the game has no documents: change what is looked for here");
+    const text = [...documents.map((file) => `/${file}`), "structure.json", "/docs/testing.md"];
+    assert.deepEqual(await change(...text), []);
     for (const file of ["/package-lock.json", "test-times.json", "cli/split.ts"])
       assert.equal((await change(file)).all, at(file));
   });
