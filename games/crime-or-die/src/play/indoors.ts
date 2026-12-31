@@ -9,53 +9,39 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import { cureOf, type Friend, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "../people/health";
-import { banksOf } from "../shops/bank";
-import { type Cart, cartSize } from "../shops/carts";
-import { civicsOf } from "../shops/civic";
-import type { CivicPlan } from "../shops/civicplan";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
+import { cartSize, type Cart } from "../shops/carts";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  densOf,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, arrivesAt, bayAt, inBay, isAtBoard, isAtControl, isAtGo } from "../shops/den";
 import type { Find } from "../shops/finds";
-import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
 import type { Lift } from "../shops/room";
 import type { Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
-import { onMapOf, unitsOf } from "../shops/units";
+import { onMapOf } from "../shops/units";
 import type { Buyer } from "../shops/uses";
-import { warehousesOf } from "../shops/warehouse";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { TALKS, type Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
 import { Care } from "./indoors/care";
-import { type Before, beforeDoor, doorTo } from "./indoors/doors";
+import { doorTo, type Before } from "./indoors/doors";
 import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { Lifts } from "./indoors/lifts";
 import { Playing } from "./indoors/playing";
-import { hotelKey, Rooms } from "./indoors/rooms";
+import { Rooms, hotelKey } from "./indoors/rooms";
 import { deposit, teller } from "./indoors/tellers";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
@@ -72,6 +58,7 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { banks, cartSpot, dens, explore, hospitals, hotels, mallDoor, malls, open, prisons, send, shopDoor, stations, towers, visit, visitCart, visitMall, warehouses } from "./indoors/buildings";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -651,11 +638,62 @@ export abstract class Indoors {
   deposit(): boolean {
     return deposit(this);
   }
-  /** The banks that are open, the closest first. */
+
+  // --- To try things: straight to a door. See `indoors/buildings.ts` ---
+
   get banks(): Unit[] {
-    const { x, y } = this.hero;
-    const far = (u: Unit) => doorTo(u, x, y);
-    return [...banksOf(this.flow.city)].sort((a, b) => far(a) - far(b));
+    return banks(this);
+  }
+  get hospitals(): Unit[] {
+    return hospitals(this);
+  }
+  get stations(): Unit[] {
+    return stations(this);
+  }
+  get prisons(): Unit[] {
+    return prisons(this);
+  }
+  get towers(): Unit[] {
+    return towers(this);
+  }
+  get malls(): Unit[] {
+    return malls(this);
+  }
+  get dens(): Unit[] {
+    return dens(this);
+  }
+  get warehouses(): Unit[] {
+    return warehouses(this);
+  }
+  get hotels(): Unit[] {
+    return hotels(this);
+  }
+  send(to: Partial<Hero> & { x: number; y: number }) {
+    return send(this, to);
+  }
+  mallDoor(key: string): Before | null {
+    return mallDoor(this, key);
+  }
+  visitMall(key: string): boolean {
+    return visitMall(this, key);
+  }
+  get open(): Unit[] {
+    return open(this);
+  }
+  explore(houses: number) {
+    return explore(this, houses);
+  }
+  shopDoor(kind: string): Before | null {
+    return shopDoor(this, kind);
+  }
+  visit(kind: string): Unit | null {
+    return visit(this, kind);
+  }
+  cartSpot(id: string): Before | null {
+    return cartSpot(this, id);
+  }
+  visitCart(id: string): boolean {
+    return visitCart(this, id);
   }
 
   // --- Warehouses: see `indoors/gates.ts` ---
@@ -752,41 +790,10 @@ export abstract class Indoors {
   wakeIn(ward: Unit): boolean {
     return this.care.wakeIn(ward);
   }
-  /** The buildings where people work that are open, the closest first. */
-  private civics(what: CivicPlan["what"]): Unit[] {
-    const { x, y } = this.hero;
-    const far = (u: Unit) => doorTo(u, x, y);
-    return civicsOf(this.flow.city)
-      .filter((u) => u.mall?.civic?.site.what === what)
-      .sort((a, b) => far(a) - far(b));
-  }
-  get hospitals(): Unit[] {
-    return this.civics("hospital");
-  }
-  get stations(): Unit[] {
-    return this.civics("police");
-  }
-  get prisons(): Unit[] {
-    return this.civics("prison");
-  }
 
   // --- To try things: straight to a door ---
 
-  private everyMall: Unit[] | null = null;
-  /** The ground floor of every mall and hotel of the city. */
-  private get towers(): Unit[] {
-    const { finder, city } = this.flow;
-    this.everyMall ??= [...finder.everyHouse()].flatMap((h) => {
-      const tower = towerOf(city, h);
-      return tower ? levelsOf(tower).slice(0, 1) : [];
-    });
-    return this.everyMall;
-  }
-  get malls(): Unit[] {
-    const other = ({ mall }: Unit) =>
-      mall?.hotel || mall?.bank || mall?.civic || mall?.warehouse || mall?.den;
-    return this.towers.filter((u) => !other(u));
-  }
+  everyMall: Unit[] | null = null;
   /** The safehouse they are in for the night: its door stays shut (row 397). */
   shut: Unit | null = null;
   /**
@@ -853,116 +860,9 @@ export abstract class Indoors {
   get safe(): boolean {
     return this.inside?.unit.mall?.den !== undefined;
   }
-  /** The safehouses, the closest first. */
-  get dens(): Unit[] {
-    const { x, y } = this.hero;
-    const far = (u: Unit) => doorTo(u, x, y);
-    return [...densOf(this.flow.city)].sort((a, b) => far(a) - far(b));
-  }
-  /** The warehouses that are open, the closest first. */
-  get warehouses(): Unit[] {
-    const { x, y } = this.hero;
-    const far = (u: Unit) => doorTo(u, x, y);
-    return [...warehousesOf(this.flow.city)].sort((a, b) => far(a) - far(b));
-  }
-  /** One of every kind of hotel: the closest. */
-  get hotels(): Unit[] {
-    const { x, y } = this.hero;
-    const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
-    const best = new Map<string, Unit>();
-    for (const u of this.towers) {
-      if (!u.mall?.hotel || u === this.inside?.unit) continue;
-      const other = best.get(u.title.name);
-      if (!other || far(u) < far(other)) best.set(u.title.name, u);
-    }
-    return [...best.values()].sort((p, q) => p.title.name.localeCompare(q.title.name));
-  }
-  /** Puts them somewhere else: on foot, or in the car they get there. */
-  send(to: Partial<Hero> & { x: number; y: number }) {
-    if (this.travels) this.travels.now = null;
-    [this.inside, this.inBed] = [null, null];
-    Object.assign(this.hero, { v: 0, h: 0, car: null, ...to });
-  }
-  /** Before the front door of a mall or hotel, with your face to it. */
-  mallDoor(key: string): Before | null {
-    const unit = this.towers.find((u) => u.key === key);
-    const door = unit && roomOf(unit).halls?.exits[0];
-    if (!unit || !door) return null;
-    const [x, y] = onMapOf(unit, door.a, door.b - 4);
-    return { x, y, dx: -unit.uy, dy: unit.ux };
-  }
-  /** Puts them there. */
-  visitMall(key: string): boolean {
-    const to = this.mallDoor(key);
-    if (to) this.send(to);
-    return to !== null;
-  }
 
   /** Every shop of the city, worked out when somebody asks for the first time. */
-  private everyShop: Unit[] | null = null;
-  get open(): Unit[] {
-    const { finder, city } = this.flow;
-    this.everyShop ??= [...finder.everyHouse()].flatMap((h) => unitsOf(city, h));
-    return this.everyShop;
-  }
+  everyShop: Unit[] | null = null;
   /** Houses whose shops nobody worked out yet. */
-  private unexplored: House[] | null = null;
-  /**
-   * Works out the shops of so many houses more. All at once takes seconds on a phone, so whoever shows the world asks
-   * for a few every time, long before somebody looks for a shop at the other end of the city.
-   */
-  explore(houses: number) {
-    if (this.everyShop) return;
-    const { finder, city } = this.flow;
-    this.unexplored ??= [...finder.everyHouse()];
-    for (const h of this.unexplored.splice(-houses)) unitsOf(city, h);
-    if (this.unexplored.length === 0) this.everyShop = this.open;
-  }
-  /** The closest shop of a kind. `beyond`: not the one they stand at. */
-  private closestShop(kind: string, beyond: boolean): Unit | null {
-    const { x, y } = this.hero;
-    const { finder, city } = this.flow;
-    const here = beyond ? this.inside?.unit : null;
-    let [best, least] = [null as Unit | null, Infinity];
-    const look = (units: readonly Unit[]) => {
-      for (const u of units) {
-        if (u.kind.id !== kind || u === here) continue;
-        const far = doorTo(u, x, y);
-        if (far < least && !(beyond && far <= 6)) [best, least] = [u, far];
-      }
-    };
-    // Further and further away. What is out of reach is never closer than what is in it.
-    for (const reach of this.everyShop ? [] : [150, 300, 500, 750, 1100]) {
-      for (const h of finder.housesIn(x - reach, y - reach, x + reach, y + reach)) {
-        look(unitsOf(city, h));
-      }
-      if (least <= reach) return best;
-    }
-    look(this.open);
-    return best;
-  }
-  /** Before the door of the closest shop of a kind. */
-  shopDoor(kind: string): Before | null {
-    const unit = this.closestShop(kind, false);
-    return unit && beforeDoor(unit);
-  }
-  /** Puts them before the door of the closest shop of a kind. Again gives the next one. */
-  visit(kind: string): Unit | null {
-    const unit = this.closestShop(kind, true);
-    if (unit) this.send(beforeDoor(unit));
-    return unit;
-  }
-  /** Before the closest cart of a kind. */
-  cartSpot(id: string): Before | null {
-    const c = this.flow.carts.closest(id, this.hero.x, this.hero.y);
-    if (!c) return null;
-    const off = cartSize(c.vendor)[1] / 2 + 0.9;
-    return { x: c.x - c.dy * off, y: c.y + c.dx * off, dx: c.dy, dy: -c.dx };
-  }
-  /** Puts them there. */
-  visitCart(id: string): boolean {
-    const to = this.cartSpot(id);
-    if (to) this.send(to);
-    return to !== null;
-  }
+  unexplored: House[] | null = null;
 }
