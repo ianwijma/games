@@ -5,7 +5,6 @@
 import { drive, driveOf, HANDS_OFF, inBox, STEP, speedOf } from "../../drive/car";
 import { hasHeft } from "../../drive/heft";
 import { isBoat, isSki } from "../../drive/vehicles";
-import { waitsForStart } from "../../features/races/player";
 import { painOf } from "../../people/health";
 import { isTank } from "../army";
 import { APART } from "../height";
@@ -28,7 +27,7 @@ function helm(me: World, car: Loose, wish: Wish) {
   const { hero, town } = me;
   me.hardest = 0;
   const [vx, vy] = [car.vx, car.vy];
-  const waits = waitsForStart(me);
+  const waits = me.waitsForStart;
   const goes = waits ? { ...HANDS_OFF, hand: true } : wish;
   if (car.moor) {
     // As long as they do nothing it lies there. As soon as they want to sail, it comes loose by itself.

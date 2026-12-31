@@ -5,7 +5,7 @@
  */
 import { type Box, type Help, inBox, STEP, type Steering, speedOf, turnTo } from "../drive/car";
 import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
-import { canRace, enters, nextMark } from "../features/races/player";
+import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
@@ -757,6 +757,9 @@ export class World extends Indoors implements Guest {
   }
   get nextMark(): Mark | null {
     return nextMark(this);
+  }
+  get waitsForStart(): boolean {
+    return waitsForStart(this);
   }
 
   // --- A hold-up: see `world/robbing.ts` ---
