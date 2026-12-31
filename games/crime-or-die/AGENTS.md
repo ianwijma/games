@@ -137,6 +137,9 @@ edit in the hub.
 - Network: `room/city.ts`, `room/mirror.ts`, `room/wire.ts`, `room/page.ts`, `room/game.ts`
 - Screen: `designer/play.tsx`, `designer/top.tsx`, `designer/designer.css`, `draw/play.ts`, `draw/view.ts`
 
+**The sections of `Town` go to `play/town/`,** as functions that get the `town` first. The method stays in the class as one line, and
+everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its state is a field of `Town`.
+
 ## Tests
 
 A test stands beside its file. From `games/crime-or-die`, one file, with two workers:
