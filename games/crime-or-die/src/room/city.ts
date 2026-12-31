@@ -8,7 +8,7 @@
  * place (see `Stands.gone`).
  */
 import { STEP, speedOf } from "../drive/car";
-import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
+import { giveHeft, hasHeft } from "../drive/heft";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { hashText } from "../map/num";
@@ -27,12 +27,9 @@ import type { Strength } from "../play/law";
 import { noStats } from "../play/lives";
 import type { Loose } from "../play/loose";
 import type { Muzzle } from "../play/muzzle";
-import type { Raft } from "../play/rafts";
-import type { Pool } from "../play/shells";
 import { isParked } from "../play/stage";
 import { HEIRS } from "../play/systems";
 import { noOwn } from "../play/upgrades";
-import { isShip } from "../play/vessel";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { further, isAtStreet, leaves } from "../play/ways";
 import { isHall, shopId } from "../shops/company";
@@ -44,29 +41,23 @@ import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
 import { Aims } from "./aims";
+import { Around } from "./around";
 import { hourAt, TICK, weatherIn } from "./clock";
 import { handle } from "./handlers";
 import { homesOf, middleOf, type Spot } from "./homes";
 import { OpenTown } from "./opentown";
-import { withFeatures } from "./parts";
-import { PANES, REACH, SILENT } from "./reach";
+import { tells } from "./parts";
+import { PANES, REACH } from "./reach";
 import { cm } from "./rounded";
 import { noTally } from "./run";
 import type { Kept, SavedWorld, Took } from "./saved";
 import { loadInto, saveOf } from "./saving";
-import { LOOKS, Visitor } from "./visitor";
+import { Visitor } from "./visitor";
 import {
   type Controls,
-  fleetAt,
   isNewer,
   type Mood,
   type Near,
-  type NearBody,
-  type NearCar,
-  type NearCrane,
-  type NearOil,
-  type NearRaft,
-  type NearWalker,
   type PlayerLook,
   packNear,
   type Report,
@@ -75,18 +66,6 @@ import {
 import type { Rig, Wheels } from "./wire/controls";
 import type { Pose } from "./wire/pose";
 
-/** Metres outside a screen where cars and people are told about: they can come into view in a moment. */
-const [MORE_CARS, MORE_FOLK] = [28, 9];
-/** The most cars and people one player hears of. */
-const [MOST_BODIES, MOST_FOLK, MOST_CARS] = [90, 130, 40];
-/** Metres in which they hear of a container ship. */
-const SHIPS = 260;
-/** How often something new comes with its looks, and after how many seconds again. */
-const [TELL, AGAIN] = [3, 3];
-/** Metres in which they hear of parts of piers that float, the most of them, and in every how many messages. */
-const [ADRIFT, MOST_ADRIFT, SLOWLY] = [260, 12, 4] as const;
-/** From here on down their numbers are among those of everything else that has looks. */
-const [RAFTED, OILED] = [-100_000, -200_000] as const;
 /** Seconds before somebody whose page does not play any more has left the table. */
 const LEFT_TABLE = 3;
 /** What everybody has in their pocket when they begin to roam free. With a quota that is nothing (row 54). */
@@ -100,12 +79,6 @@ const SEAT = 6;
 const LUNGE = 8;
 /** Seconds that news from a slow phone can be on its way. */
 const LATE = 0.5;
-/** How many things that lie on the street somebody hears of. */
-const MOST_DROPS = 12;
-/** And how many flames, columns of smoke from one that is closed, and flames on its walls and its roof. A whole one can burn. */
-const [MOST_FLAMES, MOST_SMOKE, MOST_WALLS] = [40, 12, 18];
-/** Metres outside of somebody's picture from where they hear the police helicopter. */
-const HEARD = 110;
 /** Somebody like this lies on the ground, or will in a moment. */
 const LYING = new Set<Pose["state"]>(["lie", "fly", "flail", "down"]);
 
@@ -151,7 +124,8 @@ export class LiveCity {
   private readonly handles = new WeakMap<object, number>();
   private last = 0;
   ticks = 0;
-  private jets: Near["jets"] = [];
+  /** The water out of the cars of players, in this tick. */
+  jets: Near["jets"] = [];
 
   constructor(
     /** With Random there is another one after a night: see `move`. */
@@ -239,7 +213,7 @@ export class LiveCity {
   }
 
   /** A number for something that moves, the same for as long as it is there. */
-  private handleOf(o: object): number {
+  handleOf(o: object): number {
     let own = this.handles.get(o);
     if (own === undefined) {
       // Two bytes on the wire, so in a long round they begin again. Never one that is still in use.
@@ -735,251 +709,16 @@ export class LiveCity {
     return { ...pose, ...at, car: carOf(v.hero)?.id ?? 0, ...has };
   }
 
-  /** The message for one player, packed. Null: they do not play. */
+  /** The message for one player, packed: what is in it is in `parts.ts`. Null: they do not play. */
   message(id: string): string | null {
-    const near = this.near(id);
-    const v = this.guests.get(id);
-    if (!near || !v) return null;
-    const packed = packNear(near);
-    const now = this.ticks * TICK;
-    for (const { list, index, key } of v.shown) {
-      // What did not fit was not told.
-      if (index >= packed[list]) continue;
-      v.told.set(key, { times: (v.told.get(key)?.times ?? 0) + 1, at: now });
-    }
-    return packed.text;
-  }
-  /** What is close to one player: the closest first, because not everything may fit. */
-  private near(id: string): Near | null {
     const v = this.guests.get(id);
     if (!v) return null;
-    const { flow, town } = this;
-    const { hero, load } = v;
-    const { car, rides } = hero;
-    // Around the hook of who works a crane.
-    const { x, y } = v.focus();
-    const [w, h] = v.see;
-    const inside = (o: { x: number; y: number }, more: number) =>
-      Math.abs(o.x - x) < w + more && Math.abs(o.y - y) < h + more;
-    const closest = <T extends { x: number; y: number }>(
-      all: readonly T[],
-      more: number,
-      most: number,
-    ) =>
-      all
-        .filter((o) => inside(o, more))
-        .map((o) => ({ o, far: (o.x - x) ** 2 + (o.y - y) ** 2 }))
-        .sort((a, b) => a.far - b.far)
-        .slice(0, most)
-        .map(({ o }) => o);
-    const now = this.ticks * TICK;
-    const heard = new Set<number>();
-    const left = { ...LOOKS };
-    v.shown.length = 0;
-    /**
-     * Whether the looks of something come along this time. Only so many at once, so there is room for where
-     * everybody is. `message` writes down which of them really went out.
-     */
-    const looks = (list: keyof typeof LOOKS, index: number, key: number): boolean => {
-      heard.add(key);
-      const old = v.told.get(key);
-      if (left[list] <= 0 || (old && old.times >= TELL && now - old.at < AGAIN)) return false;
-      left[list]--;
-      v.shown.push({ list, index, key });
-      return true;
-    };
-    // Trams and buses before everything else, however far: there are only a few, and a page that does not hear of one
-    // cannot show it.
-    const [lines, traffic]: [Body[], Body[]] = [[], []];
-    for (const b of flow.bodies) (b.service ? lines : traffic).push(b);
-    const first = closest(lines, MORE_CARS, MOST_BODIES);
-    const others = closest(traffic, MORE_CARS, MOST_BODIES - first.length);
-    const bodies = [...first, ...others].map((b, i): NearBody => {
-      const at = this.handleOf(b);
-      const dir = Math.atan2(b.dy, b.dx);
-      const line = b.service
-        ? { service: b.service.id, number: b.number, leg: b.leg, at: b.s }
-        : null;
-      const look =
-        b.vehicle && looks("bodies", i, at)
-          ? { vehicle: fleetAt(b.vehicle.name), colour: b.colour, dice: b.dice, trailer: b.trailer }
-          : null;
-      const { v: speed, braking } = b;
-      const tail = b.trailer ? this.tailOf(b) : dir;
-      const [px, py] = b.trailer ? this.frontOf(b) : [b.x, b.y];
-      const siren = b.stop !== null;
-      return { id: at, x: px, y: py, h: b.h, dir, tail, v: speed, braking, siren, line, look };
-    });
-    const folk = flow.people.walkers.filter((p) => town.isSeen(v, p));
-    const walkers = closest(folk, MORE_FOLK, MOST_FOLK).map((p, i): NearWalker => {
-      const at = this.handleOf(p);
-      const state = p.state === "work" && flow.rescue.kneels(p) ? "kneel" : p.state;
-      const look = looks("walkers", i, at) ? { look: p.look, hangs: p.hangs } : null;
-      const { low, z, v: speed } = p;
-      // For who fights it is another one with every blow, so every page sees them swing.
-      const hurt = p.state === "fight" ? p.swings % 2 === 1 : p.hurt;
-      const [dir, burns] = [Math.atan2(p.dy, p.dx), town.mess.burns(p)];
-      return { id: at, x: p.x, y: p.y, z, low, dir, v: speed, state, hurt, burns, look };
-    });
-    // A ship is so long that its middle can be far outside the picture. And who hears of none does not know where they stand.
-    const ships = town.loose.filter((c) => isShip(c) && Math.hypot(c.x - x, c.y - y) < SHIPS);
-    const own = [...new Set([car, rides, load, ...ships].filter((c) => c !== null))];
-    const cars = [
-      ...own,
-      ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => !own.includes(c)),
-    ].map((c, i) => this.carFor(v, c, looks("cars", i, -c.id)));
-    const rafts = this.raftsFor(v, x, y, looks);
-    // Every patch counts on by itself on their page, so only what is new about it has to go there.
-    const oil: NearOil[] = [];
-    for (const p of town.spills.oil.all) {
-      if (Math.hypot(p.x - x, p.y - y) > ADRIFT) continue;
-      if (looks("oil", oil.length, OILED - p.stamp)) oil.push(p);
-    }
-    if (v.told.size > 600) {
-      for (const key of v.told.keys()) if (!heard.has(key)) v.told.delete(key);
-    }
-    const trees = town.fires.filter((f) => f.tree && inside(f, 20));
-    /** On the street they hear of the street, and in a shop of that shop. */
-    const here = (o: { shop: number }) => o.shop === v.shop;
-    /** Of a fire in a building that is closed they only see smoke from the street, and of another floor nothing. */
-    const sees = new Map<number, "fire" | "smoke" | "nothing">();
-    const seenAs = (p: Pool) => {
-      let how = sees.get(p.shop);
-      if (!how) {
-        const same = town.together(p.shop, v.shop, p.x, p.y);
-        how = same ? "fire" : v.shop === 0 && !isHall(p.shop) ? "smoke" : "nothing";
-        sees.set(p.shop, how);
-      }
-      return how;
-    };
-    const flames = closest(town.flames, 9, Number.POSITIVE_INFINITY);
-    const burns = flames.filter((p) => seenAs(p) === "fire").slice(0, MOST_FLAMES);
-    const roofs = v.shop === 0 ? closest(town.spread.smoke, 9, MOST_SMOKE) : [];
-    const smokes = [...flames.filter((p) => seenAs(p) === "smoke"), ...roofs]
-      .slice(0, MOST_SMOKE)
-      .map(({ x, y, h }) => ({ x, y, h, behind: "smoke" as const }));
-    const walls = v.shop === 0 ? closest(town.spread.walls, 9, MOST_WALLS) : [];
-    return withFeatures(this, v, {
-      ack: v.done,
-      money: v.money,
-      health: v.health,
-      armour: v.armour,
-      helped: v.helped,
-      asks: v.asks,
-      gear: v.gear,
-      ups: v.ups,
-      law: v.law,
-      jails: v.jails,
-      car: car?.id ?? 0,
-      along: rides?.id ?? 0,
-      load: load?.id ?? 0,
-      x: hero.x,
-      y: hero.y,
-      bodies,
-      walkers,
-      cars,
-      trailers: closest(town.trailers, MORE_CARS + 12, 20),
-      rafts,
-      oil,
-      fires: trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water })),
-      jets: [...this.jets, ...flow.brigade.jets].filter((j) => inside(j, 20)),
-      cranes: [...this.guests.values()].flatMap(({ rig }): NearCrane[] => {
-        // Its arm can reach onto the screen from outside.
-        if (!rig?.crane || !inside(rig, 60)) return [];
-        const { crane: key, turn, out, high } = rig;
-        return [{ key, mine: rig === v.rig, turn, out, high }];
-      }),
-      missing: flow.stolen(),
-      drops: closest(town.supplies.all.filter(here), 4, MOST_DROPS),
-      pools: [
-        ...burns.map(({ x, y, h, wide, left, by }) => {
-          return { x, y, h, left: Math.min(7, left), wide, mine: by === v };
-        }),
-        ...[...smokes, ...walls].map((p) => ({ ...p, left: 7, wide: 1, mine: false })),
-      ],
-      hoses: town.hosesFor(v).filter(({ line }) => line.some((p) => inside(p, 6))),
-      // Far enough for the minimap.
-      strips: closest(town.strips, 80, MOST_DROPS),
-      closed: town.closed,
-      bags: town.supplies.bagsFor(v),
-      // You hear it before you see it.
-      air: town.flying && inside(town.flying, HEARD) ? town.flying : null,
-      table: town.casinos.view(v),
-      watched: town.watched(v),
-      barred: town.barred(v),
-      job: town.jobOf(v),
-      locked: town.jobs.locked,
-    });
-  }
-
-  /** The parts of piers that float round a spot, the closest first. Null: they do not have to hear of those now. */
-  private raftsFor(
-    v: Visitor,
-    x: number,
-    y: number,
-    looks: (list: "rafts", index: number, key: number) => boolean,
-  ): NearRaft[] | null {
-    const { all, stamps } = this.town.rafts;
-    const { adrift } = v;
-    if (++adrift.quiet < SLOWLY && adrift.stamps === stamps) return null;
-    v.adrift = { quiet: 0, stamps };
-    const far = (r: Raft) => Math.hypot(r.x - x, r.y - y) - r.far;
-    return all
-      .filter((r) => far(r) < ADRIFT)
-      .sort((a, b) => far(a) - far(b))
-      .slice(0, MOST_ADRIFT)
-      .map((r, i) => {
-        const { id, stamp, dir, vx, vy, spin } = r;
-        const tells = looks("rafts", i, RAFTED - stamp);
-        const look = tells ? { stamp, keys: [...r.planks.keys()] } : null;
-        return { id, x: r.x, y: r.y, dir, vx, vy, spin, look };
-      });
-  }
-  private carFor(v: Visitor, c: Loose, looks: boolean): NearCar {
-    const driver = this.town.driverOf(c) as Visitor | null;
-    // Whoever sits beside a driver whose connection is gone hears that the wheel is free.
-    const free = v.hero.rides === c && (driver?.silent ?? 0) >= SILENT;
-    const seat = driver && !free ? this.seats.indexOf(driver.id) : -1;
-    const { id, x, y, h, dir, vx, vy, spin, damage, braking, doused, trailer: t } = c;
-    const fuse = damage >= 85 && c.fuse > -1.5;
-    const along = [...this.guests.values()].filter((g) => g.hero.rides === c).length;
-    const who = { driver: seat >= 0 ? seat : null, along };
-    const { police: law } = this.town;
-    const police = !law.has(c) ? null : law.unitOf(c)?.siren ? "on" : "off";
-    const held = this.town.isHeld(c);
-    // Whoever jumped out of it took their foot off the gas.
-    const burst = c.burst === true && seat >= 0;
-    const dim = c.dim === true && seat >= 0;
-    const own = { fuse, doused, held, flat: c.flat, burst, dim, police, ...who } as const;
-    const look = {
-      vehicle: fleetAt(c.vehicle.name),
-      colour: c.colour,
-      dice: c.dice,
-      trailer: t?.kind ?? null,
-      was: c.from ? hashText(c.from) >>> 0 : 0,
-      aboard: c.aboard.length,
-      mates: c.mates ?? 0,
-      moor: !c.moor ? null : c.moor.rope === 0 ? ("tie" as const) : ("anchor" as const),
-    };
-    const trailer = t && { x: t.x, y: t.y, dir: t.dir };
-    const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };
-    const at = { id, x, y, h, dir, vx, vy, spin, ...now };
-    const turret = { arm: c.arm ?? null, locks: c.locks === true, load: c.load ?? 0 };
-    return { ...at, ...own, ...turret, trailer, look: looks ? look : null };
-  }
-
-  private readonly spot = { x: 0, y: 0 };
-  /** For a lorry with a trailer: the middle of the lorry, and where the trailer behind it looks. */
-  private frontOf(b: Body): [number, number] {
-    b.locate(b.s + b.long / 2 - (b.vehicle?.long ?? b.long) / 2, this.spot);
-    return [this.spot.x, this.spot.y];
-  }
-  private tailOf(b: Body): number {
-    const back = b.s - b.long / 2;
-    b.locate(back + 1.5, this.spot);
-    const [px, py] = [this.spot.x, this.spot.y];
-    b.locate(back + 9, this.spot);
-    return Math.atan2(this.spot.y - py, this.spot.x - px);
+    const around = new Around(v, this.ticks * TICK);
+    const near = tells(this, v, around);
+    around.forgets();
+    const packed = packNear(near);
+    around.went(packed);
+    return packed.text;
   }
 }
 

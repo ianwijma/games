@@ -1,7 +1,15 @@
 /** The loose cars and boats that are close to a player, and the trailers. */
+import { tiltOf } from "../../drive/heft";
 import type { TrailerName } from "../../drive/vehicles";
+import { hashText } from "../../map/num";
+import type { Loose } from "../../play/loose";
+import { isShip } from "../../play/vessel";
+import type { Around } from "../around";
+import type { Host, Tells } from "../part";
+import { SILENT } from "../reach";
+import type { Visitor } from "../visitor";
 import { readTilt } from "./checks";
-import { carLook, readCarLook, TRAILER_NAMES } from "./looks";
+import { carLook, fleetAt, readCarLook, TRAILER_NAMES } from "./looks";
 import {
   HELD,
   type Near,
@@ -9,8 +17,12 @@ import {
   type NearReader,
   type NearTrailer,
   type NearWriter,
-  type Packs,
 } from "./near";
+
+/** Metres outside of a picture where they are told about, and the most cars and trailers that one player hears of. */
+const [MORE, MOST, MOST_TRAILERS] = [40, 40, 20];
+/** Metres in which they hear of a container ship. */
+const SHIPS = 260;
 
 /** From one byte back to a part of one. */
 const ofOne = (v: number) => v / 127;
@@ -105,5 +117,55 @@ function readTrailers(r: NearReader, near: Pick<Near, "trailers">) {
     return { id, kind: kind as TrailerName, x: tx, y: ty, dir: r.turn16() };
   });
 }
-export const CARS: Packs<"cars"> = { pack: packCars, read: readCars };
-export const TRAILERS: Packs<"trailers"> = { pack: packTrailers, read: readTrailers };
+function carFor({ town, guests, seats }: Host, v: Visitor, c: Loose, looks: boolean): NearCar {
+  const driver = town.driverOf(c) as Visitor | null;
+  // Whoever sits beside a driver whose connection is gone hears that the wheel is free.
+  const free = v.hero.rides === c && (driver?.silent ?? 0) >= SILENT;
+  const seat = driver && !free ? seats.indexOf(driver.id) : -1;
+  const { id, x, y, h, dir, vx, vy, spin, damage, braking, doused, trailer: t } = c;
+  const fuse = damage >= 85 && c.fuse > -1.5;
+  const along = [...guests.values()].filter((g) => g.hero.rides === c).length;
+  const who = { driver: seat >= 0 ? seat : null, along };
+  const { police: law } = town;
+  const police = !law.has(c) ? null : law.unitOf(c)?.siren ? "on" : "off";
+  const held = town.isHeld(c);
+  // Whoever jumped out of it took their foot off the gas.
+  const burst = c.burst === true && seat >= 0;
+  const dim = c.dim === true && seat >= 0;
+  const own = { fuse, doused, held, flat: c.flat, burst, dim, police, ...who } as const;
+  const look = {
+    vehicle: fleetAt(c.vehicle.name),
+    colour: c.colour,
+    dice: c.dice,
+    trailer: t?.kind ?? null,
+    was: c.from ? hashText(c.from) >>> 0 : 0,
+    aboard: c.aboard.length,
+    mates: c.mates ?? 0,
+    moor: !c.moor ? null : c.moor.rope === 0 ? ("tie" as const) : ("anchor" as const),
+  };
+  const trailer = t && { x: t.x, y: t.y, dir: t.dir };
+  const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };
+  const at = { id, x, y, h, dir, vx, vy, spin, ...now };
+  const turret = { arm: c.arm ?? null, locks: c.locks === true, load: c.load ?? 0 };
+  return { ...at, ...own, ...turret, trailer, look: looks ? look : null };
+}
+function tellCars(host: Host, v: Visitor, near: Pick<Near, "cars">, around: Around) {
+  const { loose } = host.town;
+  const { x, y } = around;
+  // A ship is so long that its middle can be far outside the picture. And who hears of none does not know where they stand.
+  const ships = loose.filter((c) => isShip(c) && Math.hypot(c.x - x, c.y - y) < SHIPS);
+  const { car, rides } = v.hero;
+  const own = [...new Set([car, rides, v.load, ...ships].filter((c) => c !== null))];
+  const others = around.closest(loose, MORE, MOST).filter((c) => !own.includes(c));
+  near.cars = [...own, ...others].map((c, i) =>
+    carFor(host, v, c, around.looks("cars", i, c.id)),
+  );
+}
+export const CARS: Tells<"cars"> = { near: tellCars, pack: packCars, read: readCars };
+export const TRAILERS: Tells<"trailers"> = {
+  near({ town }, _v, near, around) {
+    near.trailers = around.closest(town.trailers, MORE, MOST_TRAILERS);
+  },
+  pack: packTrailers,
+  read: readTrailers,
+};

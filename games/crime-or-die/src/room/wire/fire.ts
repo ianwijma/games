@@ -1,10 +1,16 @@
 /** Fire, and the water on its way to it. */
 import type { HoseLine } from "../../play/hoses";
-import { OUTSIDE } from "../../play/shells";
-import type { Near, NearReader, NearWriter, Packs } from "./near";
+import { OUTSIDE, type Pool } from "../../play/shells";
+import { isHall } from "../../shops/company";
+import type { Around } from "../around";
+import type { Host, Tells } from "../part";
+import type { Visitor } from "../visitor";
+import type { Near, NearReader, NearWriter } from "./near";
 
 /** A hose with more bends than this is only drawn from there on. */
 const MOST_BENDS = 24;
+/** How many flames somebody hears of, columns of smoke from one that is closed, and flames on its walls and its roof. A whole one can burn. */
+const [MOST_FLAMES, MOST_SMOKE, MOST_WALLS] = [40, 12, 18];
 function packFires(w: NearWriter, near: Pick<Near, "fires">) {
   w.list(near.fires, w.most * 0.54, (f) => {
     w.spot(f.x, f.y);
@@ -76,7 +82,52 @@ function readHoses(r: NearReader, near: Pick<Near, "hoses">) {
     return { line, spray: bits > 127 ? at() : null };
   });
 }
-export const FIRES: Packs<"fires"> = { pack: packFires, read: readFires };
-export const JETS: Packs<"jets"> = { pack: packJets, read: readJets };
-export const POOLS: Packs<"pools"> = { pack: packPools, read: readPools };
-export const HOSES: Packs<"hoses"> = { pack: packHoses, read: readHoses };
+function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around: Around) {
+  /** Of a fire in a building that is closed they only see smoke from the street, and of another floor nothing. */
+  const sees = new Map<number, "fire" | "smoke" | "nothing">();
+  const seenAs = (p: Pool) => {
+    let how = sees.get(p.shop);
+    if (!how) {
+      const same = town.together(p.shop, v.shop, p.x, p.y);
+      how = same ? "fire" : v.shop === 0 && !isHall(p.shop) ? "smoke" : "nothing";
+      sees.set(p.shop, how);
+    }
+    return how;
+  };
+  const flames = around.closest(town.flames, 9, Number.POSITIVE_INFINITY);
+  const burns = flames.filter((p) => seenAs(p) === "fire").slice(0, MOST_FLAMES);
+  const roofs = v.shop === 0 ? around.closest(town.spread.smoke, 9, MOST_SMOKE) : [];
+  const smokes = [...flames.filter((p) => seenAs(p) === "smoke"), ...roofs]
+    .slice(0, MOST_SMOKE)
+    .map(({ x, y, h }) => ({ x, y, h, behind: "smoke" as const }));
+  const walls = v.shop === 0 ? around.closest(town.spread.walls, 9, MOST_WALLS) : [];
+  near.pools = [
+    ...burns.map(({ x, y, h, wide, left, by }) => {
+      return { x, y, h, left: Math.min(7, left), wide, mine: by === v };
+    }),
+    ...[...smokes, ...walls].map((p) => ({ ...p, left: 7, wide: 1, mine: false })),
+  ];
+}
+export const FIRES: Tells<"fires"> = {
+  near({ town }, _v, near, around) {
+    const trees = town.fires.filter((f) => f.tree && around.inside(f, 20));
+    near.fires = trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water }));
+  },
+  pack: packFires,
+  read: readFires,
+};
+export const JETS: Tells<"jets"> = {
+  near({ jets, flow }, _v, near, around) {
+    near.jets = [...jets, ...flow.brigade.jets].filter((j) => around.inside(j, 20));
+  },
+  pack: packJets,
+  read: readJets,
+};
+export const POOLS: Tells<"pools"> = { near: tellPools, pack: packPools, read: readPools };
+export const HOSES: Tells<"hoses"> = {
+  near({ town }, v, near, around) {
+    near.hoses = town.hosesFor(v).filter(({ line }) => line.some((p) => around.inside(p, 6)));
+  },
+  pack: packHoses,
+  read: readHoses,
+};

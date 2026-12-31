@@ -17,6 +17,7 @@ import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import type { Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import type { Around } from "./around";
 import type { PageSystems } from "./pagesystems";
 import type { PageTown } from "./pagetown";
 import type { Visitor } from "./visitor";
@@ -39,6 +40,14 @@ export interface Host {
   /** Seconds on the clock of the city, and how many ticks it runs. */
   readonly time: number;
   readonly ticks: number;
+
+  // For what goes into a message.
+  /** Who plays, in the order everybody counts them. */
+  readonly seats: readonly string[];
+  /** A number for something that moves, the same for as long as it is there. It gets one at the first question. */
+  handleOf(o: object): number;
+  /** The water out of the cars of players, in this tick. */
+  readonly jets: Near["jets"];
 
   // What somebody means. Null: there is no such thing, or not close to them.
   /** The loose car with this name. What is still parked or in the traffic comes loose. */
@@ -71,14 +80,23 @@ export type PageHost = PageTown & {
   readonly systems: PageSystems;
 };
 
+/** A part of the message with what the owner's device fills in for it. The page takes some of these in by name: see `hear` in `mirror.ts`. */
+export interface Tells<K extends keyof Near = never> extends Packs<K> {
+  /**
+   * On the owner's device: fills in what this player has to know now, all of its names. It only looks. `around` says what is close to
+   * them, and whether the looks of something come along: see `around.ts`.
+   *
+   * With `host.handleOf` something gets its number at the first mention, and then the place in the order of `TELLS` counts.
+   */
+  near(host: Host, v: Visitor, near: Pick<Near, K>, around: Around): void;
+}
+
 /**
  * All that one feature adds to the message. What `near` fills in travels through `pack` and `read`, and comes out at `hear`.
  *
  * Whoever needs more than these arguments adds one at the end. That changes no part that is there.
  */
-export interface WirePart<K extends keyof Near = never> extends Packs<K> {
-  /** On the owner's device: fills in what this player has to know now. It only looks. */
-  near(host: Host, v: Visitor, near: Pick<Near, K>): void;
+export interface WirePart<K extends keyof Near = never> extends Tells<K> {
   /** On the page: what it does with that. */
   hear(page: PageHost, near: Pick<Near, K>): void;
 }
