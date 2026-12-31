@@ -142,6 +142,11 @@ test("nothing for what everybody only sees in the city", () => {
   shows(null);
   tells({ k: "left", id: "bo" });
   expect(line()).toBeNull();
+  // Nor for an event that nobody knows, whatever it is called.
+  for (const k of ["nothing", "constructor", "toString", "__proto__"]) {
+    expect(() => tells({ k } as unknown as TownEvent), k).not.toThrow();
+    expect(line(), k).toBeNull();
+  }
 });
 
 test("only while they are in the city, and nobody listens any more when they are not", () => {

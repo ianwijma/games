@@ -173,6 +173,9 @@ best proof there is. The getter and the names in the tests go last, in a commit 
 the code. With the getter left there all six test files pass as they were: the reviewer tried it. A town that a test makes up gets both names:
 `{ races, systems: { races } }`.
 
+- **A feature without a class needs none.** The rules of the garage are only functions, and what it keeps is in the head of the round. Then `rules.ts` has those
+  functions as they are, without a line in `SYSTEM_CLASSES`, and there is no class for a page either. Do not make one only for the table above. `page.ts` is there when
+  it does something with an event.
 - **`types`** has no file until step 3: the program takes them out of the rules then. When nobody else knows a type of yours, there is none.
 - **What stays where it is,** because it is no part of a feature:
   - the shape of a report (`Report`, `SHAPES`), of an event (`TownEvent`), and of an action (`Action` in `room/head.ts`). Who reads one is
@@ -210,12 +213,13 @@ Three parts found that only on CI.
 
 **The day.** What a town hears of the day, and what goes along into the next one, are lines in `DAYS` and `HEIRS` of `play/systems.ts`. Do not make a third way.
 
-- **`Day` grows.** Who needs more than it has adds it to `play/theday.ts`, and to `dayOf` in `room/game.ts`: that is the one thing there.
+- **`Day` grows.** Who needs more than it has adds it to `play/theday.ts`, and to `dayOf` in `room/game.ts`: the only reason to edit that file.
 - **`HEIRS` is walked after every night,** in the same city and in another one. `isSame` says which of the two it is.
 - **`LineNow` grows too,** the same way: see `room/linepart.ts`.
 - Still by name: `supplies.home` of snow and cash bags (X33), in `renew` and `begins` of `room/city.ts`.
 
-**The round.** `room/game.ts` and `room/page.ts` know no feature by name, and you edit neither. What a feature has there:
+**The round.** `room/game.ts` and `room/page.ts` know no feature by name, and you edit neither. `newfeature.test.ts` is red when one of them calls a part by its name.
+**One exception:** when `Day` grows, `dayOf` in `room/game.ts` has to fill in what is new. That is about the day, and not about you. What a feature has there:
 
 | It has                                 | It brings                                                                                      | Also a line in                       |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------ |
@@ -316,6 +320,16 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 | **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                               |
 | **Helicopter** (X14)         | State that only a page has, and no town of its own | `Chopper` gets the police and stands in them. First it gets the town. Its tick is inside `Police`: that stays a named call, or the order changes. `flying` is a field that `Mirror` replaces with a getter: see Traps. `BROAD` and `LIGHT` go to a small file |
 | **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers     |
+
+**The garage, where a reviewer got stuck** when they tried it:
+
+| What                                                   | What you do                                                                                                                                                                   |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `play/garage.ts` is only functions                     | No class: see step 2. What only `round.ts` takes goes to `rules.ts`: a deal, the evening, the morning, a wreck, a save                                                        |
+| The rest of it, that many ask                          | It stays in `play/garage.ts`: `placeOf`, `badgeOf`, `floats`, `tuneOf`, `dealsAt`, `goodsAt`, `leftBehind`, and the lists that a report counts in: `DEALS`, `PLACES`, `STOCK` |
+| `deals` of `Town`, that `Mirror` replaces              | Both stay, one line each. Without a class there is nothing in your folder that a page could replace                                                                           |
+| `town.garage`                                          | The field stays on `Town`: `buying.ts` and `selling.ts` of every shop read it. `tells` of your part fills it                                                                  |
+| `draw/garage.ts`, `shops/garages.ts`, `stands.garages` | **Not yours.** Those are the car parks, and so is `play/garages.test.ts`                                                                                                      |
 
 **Something in the save of the city** (`room/saved.ts` and `saving.ts`) is no list either: cars, bags, found things and rafts, by name. Leave those lines there. They
 call your system: `town.systems.<f>`. Never change what is in a save, nor the order of its fields: `oldsave.test.ts` and `saveround.test.ts` hold it.

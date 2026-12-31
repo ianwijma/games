@@ -11,13 +11,12 @@ import { ACTS } from "./acts";
 import type { Says } from "./boardpart";
 import { saysOf } from "./boardparts";
 import { game, lobbyOf } from "./game";
-import { HAPPENINGS, happened } from "./happenings";
+import { HAPPENINGS } from "./happenings";
 import type { Head } from "./head";
-import type { PageTown } from "./pagetown";
 import type { RoundPart, Tick } from "./roundpart";
 import { KEPT, STEPS } from "./roundparts";
-import { tellsPage } from "./tells";
 import { kindsOf, TestDay } from "./testday";
+import { opens } from "./testpage";
 
 interface Farm {
   weeds: number;
@@ -74,7 +73,7 @@ afterAll(() => {
 });
 
 const { world } = game;
-const opens = (head: object, own: object) =>
+const loads = (head: object, own: object) =>
   world?.fromSave({ head, world: own } as never, {} as never) as { head: Head };
 
 test("it is in a round from the beginning, steps, and everybody hears of it", () => {
@@ -103,11 +102,11 @@ test("it is in a save, and one of before there was a farm begins with none", () 
   const day = new TestDay({ random: true });
   day.goes(30);
   const { head, world: own } = day.saved();
-  const back = opens(head, own);
+  const back = loads(head, own);
   expect(farmOf(back.head)).toEqual({ weeds: 3 });
-  expect(farmOf(opens({ ...head, farm: undefined }, own).head)).toEqual({ weeds: 0 });
+  expect(farmOf(loads({ ...head, farm: undefined }, own).head)).toEqual({ weeds: 0 });
   // One that it does not know is a save that does not open.
-  expect(() => opens({ ...head, farm: 3 }, own)).toThrow("no farm");
+  expect(() => loads({ ...head, farm: 3 }, own)).toThrow("no farm");
   expect(lobbyOf({ head: { ...head, farm: 3 } })).toBeUndefined();
   const goesOn = (mode: "recover" | "continue") =>
     world?.rejoin?.(back as never, new TestDay().head, { mode } as never).state.head as Head;
@@ -115,26 +114,55 @@ test("it is in a save, and one of before there was a farm begins with none", () 
   expect(farmOf(goesOn("continue"))).toEqual({ weeds: 7 });
 });
 
-test("the town hears of it before its step, and so does that of a page, that also has something of its own", () => {
+test("the town hears of it before its step", () => {
   const day = new TestDay();
   day.goes(10);
   const heard: unknown[] = [];
   day.during(() => heard.push((day.live.town as unknown as { farm: Farm }).farm));
   day.goes();
   expect(heard).toEqual([{ weeds: 1 }]);
-  const page = { flow: { city: day.live.city }, dealers: {} };
-  tellsPage(page as unknown as PageTown, day.head, "bo");
-  expect(page).toMatchObject({ farm: { weeds: 1 }, mine: "bo" });
 });
 
-test("a page does something with its event, and the screen says something about it", () => {
+test("the town on a real page hears of it with everything that comes in, and has something of its own", () => {
+  const { page, mirror, head, hears } = opens();
+  // The head of a new round has it from the list.
+  expect(farmOf(head)).toEqual({ weeds: 0 });
+  Object.assign(head, { farm: { weeds: 4 } });
+  hears();
+  expect(farmOf(mirror)).toBe(farmOf(head));
+  expect(mirror).toHaveProperty("mine", "ann");
+  page.me = "bo";
+  hears();
+  expect(mirror).toHaveProperty("mine", "bo");
+});
+
+test("a real page does something with its event, and the screen says something about it", () => {
+  const { page, mirror, says: comes } = opens();
   const event = { k: "weeded", by: "bo", much: 2 } as never;
-  const page = {} as never;
-  happened(page, event, "ann");
-  expect(weeded.mock.calls).toEqual([[page, event, "ann"]]);
-  const says = {
+  const words = {
     weeded: ({ much }: { much: number }) => ({ key: "1", title: `${much}`, about: "" }),
   };
-  const all = saysOf([{ id: "farm", says: says as Says }]) as typeof says;
-  expect(all.weeded(event)).toEqual({ key: "1", title: "2", about: "" });
+  const all = saysOf([{ id: "farm", says: words as Says }]) as typeof words;
+  const said: unknown[] = [];
+  page.onNews = (news) => said.push(all.weeded(news as never));
+  comes(event);
+  expect(weeded.mock.calls).toEqual([[mirror, event, "ann"]]);
+  expect(said).toEqual([{ key: "1", title: "2", about: "" }]);
+});
+
+/** With such a name all of the above is still green: the farm goes through the lists, and beside it something of today does not. */
+test("no part of the head is called by its name in game.ts and page.ts", () => {
+  const files = import.meta.glob(["./game.ts", "./page.ts"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  expect(Object.keys(files)).toEqual(["./game.ts", "./page.ts"]);
+  for (const [file, text] of Object.entries(files as Record<string, string>)) {
+    const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    // Something of the file has to be left, or this says nothing.
+    expect(code.includes("head.start"), file).toBe(true);
+    const found = KEPT.filter(({ name }) => new RegExp(`\\b${name}\\b`, "i").test(code));
+    expect(found.map(({ name }) => `${name} in ${file}`)).toEqual([]);
+  }
 });

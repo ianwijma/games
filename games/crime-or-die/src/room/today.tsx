@@ -126,6 +126,8 @@ export function useNotices(
   useEffect(() => {
     if (!page) return;
     page.onNews = (news) => {
+      // Of an event that nobody knows nothing comes, also when it is called `constructor`.
+      if (!Object.hasOwn(says, news.k)) return;
       const { run, nameOf } = now.current;
       const name = (id: PlayerId) => (id === page.me ? "You" : nameOf(id));
       // The one with the name of an event gets that event. TypeScript only knows that when it knows which one it is.
