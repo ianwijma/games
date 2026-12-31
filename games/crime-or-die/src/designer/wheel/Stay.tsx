@@ -1,9 +1,10 @@
 /** Stay on, on the screen: once more, or take it? The rules are in `casino/wheelstay.ts`. */
 import { type CSSProperties, useEffect, useImperativeHandle } from "react";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "../../casino/board";
-import type { View } from "../../casino/table";
+import type { View } from "../../casino/gameview";
 import { TAKE, WEDGES } from "../../casino/wheel";
-import { redsOf, type StayView } from "../../casino/wheelstay";
+import { redsOf } from "../../casino/wheelstay";
+import type { StayView } from "../../casino/wheelstayview";
 import { type CasinoProps, dollars } from "../casinoparts";
 import { useKnows } from "../dice/Hint";
 import { useWent } from "../dice/hooks";

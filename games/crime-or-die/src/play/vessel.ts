@@ -8,7 +8,7 @@ import type { Vehicle } from "../drive/vehicles";
 import { hash, unit } from "../map/num";
 import { boards, type Plan, planOf, type Slab } from "./decks";
 import type { Ramp } from "./height";
-import type { Wall } from "./nearby";
+import type { Wall } from "./kerb";
 
 /** How long and wide it is, and how high its deck lies. The hull is straight up to `bow`, and gets narrow from there. */
 export const SHIP = { long: 106, wide: 22, deck: 6, bow: 36, name: "debtor" } as const;

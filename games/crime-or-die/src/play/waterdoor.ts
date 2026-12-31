@@ -4,7 +4,7 @@
  * from the map alone, so every device knows the same ones. No screen: see `draw/waterdoor.ts`.
  */
 import type { Unit } from "../shops/unit";
-import type { Kerb } from "./nearby";
+import type { Kerb } from "./kerb";
 
 export interface WaterDoor {
   unit: Unit;

@@ -2,9 +2,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { FIELD, GO } from "../casino/board";
 import { DOUBT, HIGHER, HOLD, IN, LIFT, LOWER, SHAKE, sum, TAKE, timed } from "../casino/dome";
-import { type LiarView, sayOf } from "../casino/domeliar";
-import type { OpenView } from "../casino/domeopen";
-import type { StreakView } from "../casino/domestreak";
+import { sayOf } from "../casino/domeliar";
+import type { LiarView } from "../casino/domeliarview";
+import type { OpenView } from "../casino/domeopenview";
+import type { StreakView } from "../casino/domestreakview";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";
 import type { DomeTableView } from "../casino/table";

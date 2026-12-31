@@ -6,7 +6,7 @@
 import { FIELDS, signOf } from "@games/wheels";
 import type { Cell } from "@games/wheels/table";
 import { type CSSProperties, type PointerEvent, useState } from "react";
-import type { BoardView, Stake } from "../../casino/board";
+import type { BoardView, Stake } from "../../casino/boardview";
 import { chipText } from "../cardlook";
 import { dollars, type Mate } from "../casinoparts";
 import { nameOf, on } from "./words";

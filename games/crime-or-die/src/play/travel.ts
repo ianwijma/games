@@ -18,30 +18,16 @@ import type {
   TransitStop,
 } from "../map/types";
 import { hallId } from "../shops/company";
-import type { Departure, Passing, Standing, VehicleId, Vehicles } from "../traffic/departures";
+import type { Passing, Standing, VehicleId, Vehicles } from "../traffic/departures";
 import { Concourse } from "./concourse";
 import { type Footing, type Stand, type StationWalk, walkAt } from "./stationwalk";
-
-/** What the sign says where somebody waits. */
-export interface Board {
-  name: string;
-  list: Departure[];
-  /** The last stop of a line: here they only get off, and it goes back from the other side. */
-  ends?: boolean;
-}
+import type { Board, Choice } from "./travelsign";
 
 /** Somewhere in a station, from the first stair to the rails, or on board. */
 export type Travel =
   | { kind: "station"; island: number; stop: number; walk: StationWalk; at: Stand }
   | { kind: "ride"; id: VehicleId; title: string; system: System; line: TransitLine };
 type InStation = Extract<Travel, { kind: "station" }>;
-
-export interface Choice {
-  label: string;
-  act: () => void;
-  /** It is a bus at the kerb, and they are not on a platform. */
-  bus?: boolean;
-}
 /** What the choice to get on something says. */
 export const getOn = (title: string, towards: string): string =>
   towards ? `Get on ${title} to ${towards}` : `Get on ${title}`;

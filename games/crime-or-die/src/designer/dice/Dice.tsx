@@ -18,9 +18,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { AGAIN, FIELD, GO, LATE, type Stake, UNDO } from "../../casino/board";
+import { AGAIN, FIELD, GO, LATE, UNDO } from "../../casino/board";
+import type { Stake } from "../../casino/boardview";
 import { type DiceTableView, handOf, LOW, mostOn, TAKE } from "../../casino/dice";
-import type { View } from "../../casino/table";
+import type { View } from "../../casino/gameview";
 import { detailOf } from "../../draw/detail";
 import { chipText, clayOf } from "../cardlook";
 import { type CasinoProps, Clock, dollars } from "../casinoparts";

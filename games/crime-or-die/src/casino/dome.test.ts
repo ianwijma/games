@@ -25,9 +25,12 @@ import {
   timed,
   WAIT,
 } from "./dome";
-import { HEARTS, Liar, type LiarView, sayOf } from "./domeliar";
-import { fitsOn, OpenUp, type OpenView } from "./domeopen";
-import { growsTo, Streak, type StreakView } from "./domestreak";
+import { HEARTS, Liar, sayOf } from "./domeliar";
+import type { LiarView } from "./domeliarview";
+import { fitsOn, OpenUp } from "./domeopen";
+import type { OpenView } from "./domeopenview";
+import { growsTo, Streak } from "./domestreak";
+import type { StreakView } from "./domestreakview";
 import { FREE, House, type Level } from "./house";
 import type { DomeTableView, Paid } from "./table";
 

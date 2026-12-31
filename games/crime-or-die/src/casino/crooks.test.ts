@@ -6,7 +6,6 @@ import {
   AGAIN,
   CHIP,
   Crooks,
-  type CrooksView,
   GATE,
   GO,
   jumpTo,
@@ -20,9 +19,9 @@ import {
   taps,
   tricksFor,
   UNDO,
-  type Way,
   worthOf,
 } from "./crooks";
+import type { CrooksView, Way } from "./crooksview";
 import { FREE, House } from "./house";
 
 vi.setConfig({ testTimeout: 60_000 });
