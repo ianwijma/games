@@ -55,7 +55,10 @@ export interface RoundPart<K extends keyof HeadParts = keyof HeadParts, Memory =
   dusk?(head: Head, ctx: Tick): void;
   /** Another day begins, in a town where nothing happened yet. */
   dawn?(head: Head, ctx: Tick): void;
-  /** What no other device has to know and no save keeps. After a load it begins like this again. It is an object that `steps` changes. */
+  /**
+   * What no other device has to know and no save keeps. After a load it begins like this again. It is an object, and `steps` changes what is
+   * in it. That of all parts is one object together, so a name in there says whose it is.
+   */
   remembers?(): Memory;
   /** Every tick, after the step of the town and after the day had its turn. */
   steps?(head: Head, ctx: Tick, memory: Memory): void;

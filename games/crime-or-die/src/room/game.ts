@@ -154,8 +154,8 @@ interface Loaded {
 const linkOf = ({ settings, old }: LiveCity) =>
   toQuery(settings, { changedOnly: true, ...(old && { generator: old.generator }) });
 
-/** What only the owner's device has, next to the city: whether it began, where everybody is, and what the parts of the head remember. */
-export interface Scratch extends Memories {
+/** What only the owner's device has, next to the city: whether it began, and where everybody is. */
+interface Own {
   ready: boolean;
   seats: string;
   /** The owner does not want to wait for who is not ready. */
@@ -169,6 +169,13 @@ export interface Scratch extends Memories {
   /** Who stands on NEXT DAY by day, to end it early. */
   standers: Standers;
 }
+/** And beside that what the parts of the head remember. */
+export type Scratch = Own & Memories;
+/** The compiler says here which name of a part is taken already: as one that is missing in `{}`. */
+const withMemories = (own: Own, _taken: Record<keyof Own & keyof Memories, never>): Scratch => ({
+  ...own,
+  ...newMemories(),
+});
 
 /** Tells everybody what went since the last time, however it went. */
 function tells(scratch: Scratch, { world: { log }, emit }: Tick) {
@@ -367,11 +374,14 @@ export const game = defineRealtimeGame<
     }
     return head;
   },
-  createScratch: () => ({
-    ...{ ready: false, seats: "", forced: false },
-    ...{ next: null, told: 0, leavers: new Leavers(), standers: new Standers() },
-    ...newMemories(),
-  }),
+  createScratch: () =>
+    withMemories(
+      {
+        ...{ ready: false, seats: "", forced: false },
+        ...{ next: null, told: 0, leavers: new Leavers(), standers: new Standers() },
+      },
+      {},
+    ),
 
   tick(head, scratch, inputs, ctx) {
     const city = ctx.world;
