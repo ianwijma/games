@@ -129,7 +129,9 @@ export const SHOPPING: Scene = {
     on.sure("more of those", me.buy(crackers));
 
     // For nothing, from somebody who hands them out. A second one they do not get.
-    const club = first("warehouse club", shopsOf(on.city, door), (u) => u.kind.samples !== undefined);
+    const club = first("warehouse club", shopsOf(on.city, door), (u) => {
+      return u.kind.samples !== undefined;
+    });
     comesTo(on, door, 1, club);
     const table = first("stand", door.roomOf(club).things, (t) => t.thing === "samples");
     const [a, b] = [(table.a0 + table.a1) / 2, (table.b0 + table.b1) / 2];

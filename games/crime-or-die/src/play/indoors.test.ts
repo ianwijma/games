@@ -50,6 +50,8 @@ function start() {
   return { me, hero: me.hero, town: me.town, goes };
 }
 type Me = ReturnType<typeof start>;
+/** Where somebody is on their way with a tram, a train or a bus. */
+type Way = NonNullable<World["travels"]>["now"];
 const mid = ({ a0, a1, b0, b1 }: Rect): Point => ({ a: (a0 + a1) / 2, b: (b0 + b1) / 2 });
 function must<T>(what: string, one: T | null | undefined): T {
   if (one === null || one === undefined) throw new Error(`There is no ${what}`);
@@ -295,9 +297,7 @@ describe("what is for sale", () => {
     hero.down = 1;
     expect(me.cart()).toBeNull();
     hero.down = 0;
-    must("ways to travel", me.travels).now = { kind: "ride" } as NonNullable<
-      World["travels"]
-    >["now"];
+    must("ways to travel", me.travels).now = { kind: "ride" } as Way;
     expect(me.cart(), "from a tram").toBeNull();
   });
 
@@ -368,7 +368,10 @@ describe("buying", () => {
     const { me, town, goes } = start();
     const shop = sells("paint");
     const paints = (name: string) => {
-      const vehicle = must(name, FLEET.find((v) => v.name === name));
+      const vehicle = must(
+        name,
+        FLEET.find((v) => v.name === name),
+      );
       const [first] = must("colour", vehicle.colours[0]);
       const car = town.free(vehicle, [...first], 0.4, HERE.x + 5, HERE.y, 0);
       me.last = car;
@@ -380,11 +383,17 @@ describe("buying", () => {
       town.remove(car);
       return { colour, first, sold: vehicle.colours.map(([c]) => c.join()) };
     };
-    const many = must("car", FLEET.find((v) => v.colours.length > 2)).name;
+    const many = must(
+      "car",
+      FLEET.find((v) => v.colours.length > 2),
+    ).name;
     const { colour, first, sold } = paints(many);
     expect(sold).toContain(colour.join());
     expect(colour).not.toEqual(first);
-    const one = must("car", FLEET.find((v) => v.colours.length === 1)).name;
+    const one = must(
+      "car",
+      FLEET.find((v) => v.colours.length === 1),
+    ).name;
     for (const now of [3, 40, 77]) {
       town.now = now;
       const [r, g, b] = paints(one).colour;
@@ -396,7 +405,10 @@ describe("buying", () => {
   test("a bed costs nothing when all of them are taken", () => {
     const { me, goes } = start();
     const { floor, beds } = ward(me);
-    const at = must("bed", beds.find((b) => b.mends));
+    const at = must(
+      "bed",
+      beds.find((b) => b.mends),
+    );
     const inside = goes(floor, at.outs[0]);
     me.vitals.health = 20;
     me.score = 500;
@@ -435,11 +447,10 @@ describe("beds", () => {
     ] as const) {
       const { me } = start();
       const house = must(what, (takes ? me.stations : me.hospitals)[0]);
+      const floors = levelsOf(must("floors", house.mall));
       const floor = must(
         "floor with beds",
-        levelsOf(must("floors", house.mall)).find((u) =>
-          roomOf(u).halls?.care?.beds.some((b) => b.wakes),
-        ),
+        floors.find((u) => roomOf(u).halls?.care?.beds.some((b) => b.wakes)),
       );
       me.goesInto(floor);
       const inside = must("floor", me.inside);
@@ -622,9 +633,7 @@ describe("at home", () => {
     hero.car = town.free(must("car", FLEET[0]), [1, 2, 3], 0.4, hero.x, hero.y, 0);
     expect(me.offers()).toBeNull();
     hero.car = null;
-    must("ways to travel", me.travels).now = { kind: "ride" } as NonNullable<
-      World["travels"]
-    >["now"];
+    must("ways to travel", me.travels).now = { kind: "ride" } as Way;
     expect(me.offers(), "from a tram").toBeNull();
     expect(me.talks()).toBe(false);
   });
