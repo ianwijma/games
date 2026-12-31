@@ -28,7 +28,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | `sound/`    | What you hear, and the radio                                                           |
 | `designer/` | Two things: the screen while you play (HUD, phone, controls), and the map maker's page |
 | `room/`     | The game with others: the host's city, a player's page, the network, saves, the lobby  |
-| `features/` | One folder for each feature, with all of its layers: see below. None is there yet      |
+| `features/` | One folder for each feature, with all of its layers: see below. Boat races are first   |
 | `tools/`    | Cheats. Only loaded in a test build                                                    |
 | `../cli/`   | The map maker on the command line: `npm run map -w @games/crime-or-die -- help`        |
 
@@ -88,8 +88,8 @@ slots.
 
 ## A feature folder
 
-None is there yet: boat races go first. A feature is one folder, `features/<feature>/`, and one line in each list it needs. **The first
-word of the name of a file is its layer,** and it only has the files it needs.
+A feature is one folder, `features/<feature>/`, and one line in each list it needs. `features/races/` is the first one, and the example.
+**The first word of the name of a file is its layer,** and it only has the files it needs.
 
 | File                 | What is in it                                              | Values from               | Its line goes in                           |
 | -------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------ |

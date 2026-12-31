@@ -1,6 +1,6 @@
 /**
- * What somebody who plays does with a boat race. The race itself is in `races.ts`. They keep nothing of it themselves, so these are
- * functions and no part: see `part.ts`. No screen.
+ * What somebody who plays does with a boat race. The race itself is in `rules.ts`. They keep nothing of it themselves, so these are
+ * functions and no part: see `play/part.ts`. No screen.
  */
 import type { World } from "../../play/world";
 import type { Mark } from "./types";
