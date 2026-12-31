@@ -121,6 +121,20 @@ import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { viaductSolids } from "./viaducts";
 import {
+  BOX_FIELDS,
+  BUILDING_FIELDS,
+  GLOW_BYTES,
+  GLOW_FIELDS,
+  GROUND_FIELDS,
+  ROAD_FIELDS,
+  SIGN_FIELDS,
+  SOLID_FIELDS,
+  SPORT_FIELDS,
+  SPRITE_FIELDS,
+  SQUARE_FIELDS,
+  TILTED_FIELDS,
+} from "./viewfields";
+import {
   Drawn,
   Indoors,
   Kit,
@@ -156,67 +170,8 @@ export interface Stats {
   living: number;
 }
 const NO_STATS: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0, alive: 0, living: 0 };
-
-const GROUND_FIELDS: Field[] = [
-  { place: 0, size: 2 },
-  { place: 1, size: 4, bytes: true },
-];
-const ROAD_FIELDS: Field[] = [
-  { place: 0, size: 2 },
-  { place: 1, size: 4 },
-  { place: 2, size: 1 },
-  { place: 3, size: 4, bytes: true },
-];
-const BOX_FIELDS: Field[] = [
-  { place: 0, size: 3 },
-  { place: 1, size: 3 },
-];
-const BUILDING_FIELDS: Field[] = [
-  { place: 2, size: 4 },
-  { place: 3, size: 4 },
-  { place: 4, size: 4 },
-];
-const SQUARE_FIELDS: Field[] = [{ place: 0, size: 2 }];
-const SPRITE_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 4 },
-  { place: 3, size: 4, bytes: true },
-];
-const SOLID_FIELDS: Field[] = [
-  { place: 2, size: 4 },
-  { place: 3, size: 4 },
-  { place: 4, size: 1 },
-  { place: 6, size: 1 },
-  { place: 5, size: 4, bytes: true },
-];
-/** The same for what is turned in space: also its side and its top. */
-const TILTED_FIELDS: Field[] = [
-  ...SOLID_FIELDS.slice(0, 4),
-  { place: 7, size: 3 },
-  { place: 8, size: 3 },
-  { place: 5, size: 4, bytes: true },
-];
-const SPORT_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 3 },
-];
-const GLOW_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 3 },
-  { place: 3, size: 4, bytes: true },
-];
-
-const SIGN_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 4 },
-  { place: 3, size: 4 },
-  { place: 4, size: 4, bytes: true },
-];
 /** For what moves: it was picked for this screen already. */
 const EVERYWHERE: Bounds = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
-
-/** Bytes of one pool of light: see `GLOW_FIELDS`. */
-const GLOW_BYTES = 32;
 /** Milliseconds a new building takes to rise. */
 const RISE = 900;
 /** From higher than this, in metres of map on the screen, cranes and ships are left out. */
