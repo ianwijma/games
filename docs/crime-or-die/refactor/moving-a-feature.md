@@ -176,11 +176,11 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 
 **The proof compares the code and what is under `beside`. Look at the rest yourself:**
 
-| What                                                         | What the tool does                                                                       | What you do                                                                                |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Another file that changed: a pin, `vitest.config.ts`, a page | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT`  | Read it. In the commit of the run there should be none                                     |
-| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                              | Take it out of that sheet first, in a pull request of its own                              |
-| A list of tests, such as `ALONE` in `vitest.config.ts`       | The run names every line under "By hand"                                                 | Change them. **Nothing turns red without it:** the test only loses its process of its own  |
+| What                                                          | What the tool does                                                                      | What you do                                                                               |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Another file that changed: a pin, `vitest.config.ts`, a page  | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT` | Read it. In the commit of the run there should be none                                    |
+| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                             | Take it out of that sheet first, in a pull request of its own                             |
+| A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                | Change them. **Nothing turns red without it:** the test only loses its process of its own |
 
 **Develop moved?** Do not merge it into the run. Go back to the plan, merge there, and run again. The same for `part-out.mjs`: it only looked at the tests of
 the develop that it ran on.
