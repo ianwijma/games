@@ -32,8 +32,11 @@ export async function townSees(how) {
     ...{ PLANT: String(NONE), PLANT_IN: file, PLANT_NAMES: names.join(","), PLANT_ROOT: root },
     PLANT_TOWN: folder,
   };
-  // Every turn writes that file when it begins.
-  const isStuck = () => existsSync(now) && Date.now() - statSync(now).mtimeMs > seconds * 1000;
+  // Every turn writes that file when it begins, and takes it away when it ends. That can be right now, so only one look at it.
+  const isStuck = () => {
+    const turn = statSync(now, { throwIfNoEntry: false });
+    return turn !== undefined && Date.now() - turn.mtimeMs > seconds * 1000;
+  };
   const run = async (files) => {
     for (const one of [found, now]) rmSync(one, { force: true });
     const ran = await playsTests(root, files, env, isStuck, ["--maxWorkers=1"]);
