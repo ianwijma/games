@@ -52,13 +52,15 @@ export const PLAN = planOf({
     {
       from: PLAY,
       to: "src/designer/signs",
-      about: "What comes up for a moment: where they are, a door that stays shut, and what they found.",
+      about:
+        "What comes up for a moment: where they are, a door that stays shut, and what they found.",
       names: ["FOUND", "SHUT"],
     },
     {
       from: PLAY,
       to: "src/designer/departures",
-      about: "The signs of trams and trains: what comes here, and where the one they are in stops next.",
+      about:
+        "The signs of trams and trains: what comes here, and where the one they are in stops next.",
       names: ["waitText"],
     },
     {
