@@ -2,23 +2,19 @@
  * The top of the screen while somebody plays, as drawn in `mockups/screen-hud-driving.webp`: cash and health on the
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Squares } from "../draw/squares";
 import type { DayNow } from "../play/daynow";
 import type { Guide, Waypoint } from "../play/guide";
-import { ARMY, type Law, MOST_HEAT } from "../play/law";
+import type { Law } from "../play/law";
 import type { World } from "../play/world";
-import { Quota } from "./cash";
-import { clockOf, countdown } from "./clock";
-import { EYE, LIGHTS, Sight } from "./heat";
-import { Knows } from "./knows";
+import { Cash, Combo } from "./cash";
+import { Heat, Sight } from "./heat";
+import { HudLine, type Line } from "./line";
 import { Minimap } from "./minimap";
 import type { Going } from "./navigate";
 import { Key } from "./ownkeys";
-import { APP_ICONS, News } from "./phone";
-
-/** Seconds left from which on the clock warns. */
-const LATE = 120;
+import { GoingTo, PhoneClock } from "./phoneclock";
 
 export function Top({
   world,
@@ -59,14 +55,8 @@ export function Top({
   hour: number;
   /** The bar with health and armour. */
   health: ReactNode;
-  /** What they are in or doing, such as how fast they drive. On foot there is nothing to say. */
-  line: {
-    title: string;
-    about: string;
-    whole: number | null;
-    /** How full the tank with nitro is, from 0 to 1. Null: there is none in this car. */
-    nitro: number | null;
-  } | null;
+  /** On foot there is nothing to say. */
+  line: Line | null;
   /** The radio of that car, below it, and what somebody who is new is told now. */
   radio: ReactNode;
   hint: ReactNode;
@@ -83,74 +73,13 @@ export function Top({
   openGuide: (app: Going["by"]) => void;
   keys: boolean;
 }) {
-  const { heat, seen } = law;
-  const clock = clockOf(hour);
-  const counts = day !== null && day.left !== null;
-  const time = counts ? countdown(day.left ?? 0) : clock;
-  const late = counts && (day.left ?? 0) <= LATE;
-  const waits = counts && day.waits === true;
-  const says = waits
-    ? `Day ${day.day} did not begin yet. It lasts ${time}`
-    : counts
-      ? `Day ${day.day}, ${time} left`
-      : `It is ${clock}`;
-  const banked = day
-    ? `, $${day.banked.toLocaleString("en")} of $${day.quota.toLocaleString("en")} in the bank`
-    : "";
   return (
     <header className="cod-hud">
       <div className="cod-hud-own">
-        <output
-          className="cod-cash"
-          data-quota={day !== null || undefined}
-          data-long={cash >= 100_000 || undefined}
-          data-shows={loaded || undefined}
-          aria-label={`$${cash.toLocaleString("en")} on you${loaded ? ", and everybody sees it" : ""}${banked}`}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 2.5h8l-1.6 4.2c4 1.7 6.6 5.6 6.6 9.4 0 3.7-3.2 5.4-9 5.4s-9-1.7-9-5.4c0-3.8 2.6-7.7 6.6-9.4z" />
-            <text x="12" y="18.2">
-              $
-            </text>
-          </svg>
-          <b>${cash.toLocaleString("en")}</b>
-          {drops && <Key does="drop" title="Drop your bag" />}
-          {loaded && (
-            <svg className="cod-eye" viewBox="0 0 24 24" aria-hidden="true">
-              <path fillRule="evenodd" d={EYE} />
-            </svg>
-          )}
-          {day && <Quota cash={cash} day={day} />}
-        </output>
-        {combo && (
-          <b
-            className="cod-combo"
-            // Another number is another badge, so it jumps again.
-            key={combo.times}
-            style={{ "--left": `${Math.round(combo.part * 100)}%` } as CSSProperties}
-          >
-            <span className="cod-hidden">Combo </span>×{combo.times}
-          </b>
-        )}
+        <Cash {...{ cash, loaded, drops, day }} />
+        <Combo combo={combo} />
         {health}
-        {line && (
-          <p className="cod-hud-line">
-            <strong>{line.title}</strong>
-            <span>{line.about}</span>
-            {line.whole !== null && (
-              <meter min={0} max={100} value={line.whole} aria-label="How whole the car is" />
-            )}
-            {line.nitro !== null && (
-              <i
-                className="cod-nitro"
-                role="img"
-                aria-label={line.nitro >= 1 ? "Nitro is ready" : "Nitro is filling up"}
-                data-ready={line.nitro >= 1 || undefined}
-                style={{ "--full": line.nitro } as CSSProperties}
-              />
-            )}
-          </p>
-        )}
+        <HudLine line={line} />
         {radio}
         {hint}
       </div>
@@ -164,67 +93,10 @@ export function Top({
           <Minimap {...{ world, squares, guide, waypoint }} banks={day !== null} />
           {keys && <Key does="map" />}
         </button>
-        <button
-          type="button"
-          className="cod-clock"
-          // Another number is another one, so it shakes again.
-          key={news}
-          data-news={news > 0 || undefined}
-          data-late={late || undefined}
-          data-waits={waits || undefined}
-          aria-label={`Phone. ${says}${news > 0 ? `. ${news} new` : ""}`}
-          onClick={open}
-        >
-          {counts && <small>{waits ? "Paused" : `Day ${day.day}`}</small>}
-          <time>{time}</time>
-          {keys && <Key does="apps" />}
-          <News n={news} />
-        </button>
-        <div
-          className="cod-heat"
-          data-heat={heat > 0 || undefined}
-          // Slow and dim while the police do not see you.
-          data-hides={(heat > 0 && !seen) || undefined}
-          data-army={heat >= ARMY || undefined}
-        >
-          <Knows law={law} />
-          {/* Only for who asked for clear lights: see hints.css. The lights say it to a screen reader already. */}
-          <b className="cod-heat-number" aria-hidden="true">
-            {heat}
-          </b>
-          <div
-            className="cod-lights"
-            role="img"
-            aria-label={heat > 0 ? `Heat ${heat} of ${MOST_HEAT}` : "No police after you"}
-          >
-            {LIGHTS.map((n) => (
-              <svg key={n} viewBox="0 0 24 16" aria-hidden="true" data-on={n < heat || undefined}>
-                <path d="M5 12a7 7 0 0 1 14 0z" />
-                <path d="M3 12h18v3H3z" />
-                <path d="M10.6 11 12 7.2 13.4 11z" />
-              </svg>
-            ))}
-          </div>
-        </div>
+        <PhoneClock {...{ day, hour, news, open, keys }} />
+        <Heat law={law} />
         <Sight law={law} />
-        {going && (
-          <button
-            type="button"
-            className="cod-going"
-            data-end={going.end ?? undefined}
-            style={going.colour && !going.end ? { borderColor: going.colour } : undefined}
-            aria-label={`${going.title}. ${going.about}. Opens the app`}
-            onClick={() => openGuide(going.by)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" style={{ fill: going.colour }}>
-              {APP_ICONS[going.by]}
-            </svg>
-            <span>
-              <b>{going.title}</b>
-              <small>{going.about}</small>
-            </span>
-          </button>
-        )}
+        <GoingTo {...{ going, openGuide }} />
       </div>
     </header>
   );

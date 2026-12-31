@@ -29,7 +29,9 @@ import { shopKind } from "../shops/kinds";
 import { mixer } from "../sound/mixer";
 import { setComfort } from "./comfort";
 import type { Button } from "./controller";
+import { HUD } from "./hudparts";
 import { KeyList } from "./ownkeys";
+import type { HudNow, HudPart } from "./part";
 import type { App } from "./phone";
 import { Play } from "./play";
 import { type How, type SteersWith, useSteers } from "./steering";
@@ -1191,6 +1193,15 @@ describe("the phone", () => {
   );
 });
 
+/** A part of the screen that writes down which input it got, and how often its effect began. */
+const probed = { got: [] as HudNow["input"][], begins: 0 };
+function Probe({ input }: HudNow) {
+  probed.got.push(input);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: this is what it counts
+  useEffect(() => void probed.begins++, [input]);
+  return null;
+}
+
 describe("how it begins and ends", () => {
   /** Who listens, and what repeats, in the order in which it begins and ends. */
   function hears(during: () => void): string[] {
@@ -1290,6 +1301,32 @@ describe("how it begins and ends", () => {
     const { wish } = studio.view;
     gone();
     expect(wish()).toMatchObject({ gas: 0, run: false });
+  });
+  test("a table in a casino measures itself once, and not at every look at the game", () => {
+    const seat = { shop: {}, place: {}, stool: 0, t: 0, idle: 0 };
+    shows(() => is({ seat, place: () => PLACE, table: null }));
+    const { covered } = studio.view;
+    expect(covered).toEqual({ right: 0, bottom: 1 });
+    for (let n = 0; n < 3; n++) beat();
+    expect(studio.view.covered).toBe(covered);
+    gone();
+  });
+
+  test("a part gets the same input every time, so its effects do not begin again", () => {
+    const list = HUD as HudPart[];
+    list.push({ id: "probe", Show: Probe });
+    try {
+      shows(() => {});
+      act(() => key("keydown", "KeyW"));
+      act(() => finger(PAD, "pointerdown"));
+      act(() => click(the(".cod-clock")));
+      for (let n = 0; n < 3; n++) beat();
+      expect(probed.got.length).toBeGreaterThan(5);
+      expect([new Set(probed.got).size, probed.begins]).toEqual([1, 1]);
+    } finally {
+      list.pop();
+      gone();
+    }
   });
 });
 

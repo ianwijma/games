@@ -1,6 +1,6 @@
 /**
  * The cheat app of the phone, only in PR previews and `next dev` (row 279). It is loaded on its own, so a release does
- * not even have the code: see `CHEATS` in `play.tsx` and `scripts/check-test-tools.mjs`.
+ * not even have the code: see `CHEATS` in `ownapps.tsx` and `scripts/check-test-tools.mjs`.
  */
 import { useTestTools } from "@games/react";
 import { useState } from "react";
