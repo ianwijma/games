@@ -119,6 +119,9 @@ Three more layers come from part F5: what somebody can do on the action wheel, a
 
 **A line takes the place that its code has today.** Another place is another game, another message or another picture.
 
+**You forgot a line?** From step 3 on the guard is red, and says in which list it goes. A sound that only your own `hud.tsx` calls needs none. The guard does
+not see a `rules.ts` or a `player.ts` without a line: look at those yourself.
+
 **Leave the old name on the town until the end:** `get races() { return this.systems.races; }`. Then the tests of step 1 pass without an edit, and that is the
 best proof there is. The getter and the names in the tests go last, in a commit of their own. The pilot took it away at once, so its tests changed along with
 the code. With the getter left there all six test files pass as they were: the reviewer tried it. A town that a test makes up gets both names:
