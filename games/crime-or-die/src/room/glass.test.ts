@@ -9,7 +9,7 @@ import { FUSE, spotOf } from "../play/shells";
 import { testSpot } from "../play/testspot";
 import type { World } from "../play/world";
 import type { Inside } from "../shops/inside";
-import type { Side } from "../shops/layout";
+import type { Side } from "../shops/spots";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

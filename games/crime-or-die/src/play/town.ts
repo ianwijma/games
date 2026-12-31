@@ -54,8 +54,7 @@ import { type Company, isHall, shopId } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import { GUN } from "../shops/lawconsts";
-import type { Rect } from "../shops/layout";
-import type { Foe } from "../shops/nerves";
+import type { Foe } from "../shops/person";
 import {
   type Breaks,
   frontKey,
@@ -65,7 +64,9 @@ import {
   SORTS,
   shutIn,
 } from "../shops/pieces";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";

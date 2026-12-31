@@ -2,8 +2,8 @@
  * The walls of a drawing, thinner than the signs they are made of. A wall runs through the middle of its signs, but the
  * outer ones lie along the edge of the building, and beside a door it goes on up to that door. No screen.
  */
-import type { Rect } from "./layout";
 import { type Patch, type Plan, patchesOf, type Scale } from "./plan";
+import type { Rect } from "./spots";
 
 const WALL = "#=";
 /** What a wall goes on to: doors, bars, a mirror, a counter. */

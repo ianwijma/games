@@ -4,8 +4,7 @@
  * `Goods` of an arcade are drinks and coins. Sizes, levels and names come from research 39, where every name was looked up.
  * Everybody in a club is an adult and wears clothes.
  */
-import type { CasinoFloor } from "./casino";
-import type { Fixture, Goods, Rgb, Rule, ShopKind, ThingName } from "./kind";
+import type { CasinoFloor, Fixture, Goods, Rgb, Rule, ShopKind, ThingName } from "./kind";
 import { bag, drink, snack, type Variant } from "./variant";
 
 type Zones = ShopKind["zones"];

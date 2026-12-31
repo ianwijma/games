@@ -2,8 +2,9 @@ import { describe, expect, test, vi } from "vitest";
 import { Finder } from "../map/finder";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
-import { floorsOf, type Mall, mallOf, mallPlan, mallRoom } from "./mall";
+import { floorsOf, mallOf, mallPlan, mallRoom } from "./mall";
 import { HIGH_END } from "./special";
+import type { Mall } from "./unit";
 
 vi.setConfig({ testTimeout: 60_000 });
 

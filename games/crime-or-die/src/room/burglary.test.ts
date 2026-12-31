@@ -6,9 +6,11 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { lootOf, lootText, PICKS, SEARCHES, searchSpot } from "../play/burglary";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
-import { type Lock, lootKey } from "../shops/hotel";
+import { lootKey } from "../shops/hotel";
 import type { Inside } from "../shops/inside";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Lock } from "../shops/roomparts";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

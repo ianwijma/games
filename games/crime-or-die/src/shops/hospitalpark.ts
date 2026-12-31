@@ -2,7 +2,7 @@
  * The old hospital in its park, on the ground: where you wake up, where you are patched up, and everything that keeps a
  * hospital going. The floor above it is in `hospitalparkup.ts`, and what the signs mean in `hospitalplans.ts`.
  */
-import type { FloorPlan, Job, StopMark } from "./civic";
+import type { FloorPlan, Job, StopMark } from "./civicplan";
 import { DAY, NIGHT, OUT } from "./stationhours";
 
 /** Seconds of one round past the beds, with three students who write everything down. */

@@ -14,7 +14,7 @@
  * `!` flowers, `+` piano, `@` skeleton, `$` safe, `^` the saint, `?` what they found inside somebody, `&` a chair that leans
  * back, `<` treadmill, `>` bars to hold on to, `|` letters to read.
  */
-import type { CivicPlan } from "./civicsite";
+import type { CivicPlan } from "./civicplan";
 import { CROSS_GROUND } from "./hospitalcross";
 import { CROSS_ABOVE } from "./hospitalcrossup";
 import { HOSPITAL } from "./hospitalkit";

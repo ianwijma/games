@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SHOP_KINDS } from "../shops/kinds";
 import { GROUPS, SORTED, sortOf, WORDS } from "../shops/sorts";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 import { placesOf } from "./places";
 import { Signpost } from "./signpost";
 

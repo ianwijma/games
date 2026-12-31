@@ -5,9 +5,11 @@
  */
 import { hash, Rng, unit } from "../map/num";
 import type { Find } from "../shops/finds";
-import { type Lock, lockKey, lootKey } from "../shops/hotel";
+import { lockKey, lootKey } from "../shops/hotel";
 import type { HotelStyle } from "../shops/hotelsite";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Lock } from "../shops/roomparts";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
 
