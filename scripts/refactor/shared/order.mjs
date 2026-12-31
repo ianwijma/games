@@ -7,15 +7,16 @@
 //      call, in whichever file and package, and then all that stands in those is counted, also a method that nobody calls. So
 //      is every other statement at the top of a file that names the thing, such as `LIST.push(new X())`.
 //      Where that stops: types are not asked, so what a function puts into a list or a `let` is not known (`add(x)`, and
-//      later `list[0].go()`), nor what a package of others does. And what a file reads of itself is left out: its statements
-//      keep their order, so that is as it was, with any order of files.
+//      later `list[0].go()`), nor what a package of others does.
+//      What a file reads of itself is as it was, because its statements keep their order. But not in a file that got code: there
+//      no statement may read something that is made below it, unless it did so before in the same old file.
 //   2. The loud files run in the same order as before, and all of them. Loud is a style sheet, and a file that touches something
 //      outside of the game while it loads: a global that is no plain calculation, or a package. A quiet file only makes its own
 //      things. Whether it runs sooner, later or not at all, nobody can see. That a file changes no other file while it loads is
 //      what `scripts/check-structure.mjs` guards: "Files changed on load" is zero.
 import ts from "typescript";
 import { fail, isOurs } from "./files.mjs";
-import { codeOf, isInType, isWay, targetIn, wayTo } from "./tree.mjs";
+import { codeOf, isInType, isWay, namesOf, targetIn, wayTo } from "./tree.mjs";
 
 /** Globals that only calculate, or make something of their own. */
 const PLAIN = new Set(
@@ -86,7 +87,8 @@ export function circlesOf(loads) {
 
 /**
  * What every file reads of others while it loads, and why it is loud, if it is. `reads`: `{ file, name, by }`, without functions
- * made with `function`: those are there before any file runs.
+ * made with `function`: those are there before any file runs. `ahead`: what it reads of itself before the statement that makes it,
+ * as `{ in, name, by }`, with the statement that reads it.
  */
 export function atLoad(code) {
   const out = new Map();
@@ -140,6 +142,15 @@ export function atLoad(code) {
     const reads = new Map();
     const loud = new Set();
     const entered = new Set();
+    const ahead = new Map();
+    /** The statement that runs now. */
+    let at;
+    const readsOwn = (node, name, by) => {
+      const made = ts.findAncestor(node, ({ parent }) => parent === source);
+      if (!made || made.pos <= at.pos) return;
+      const key = `${nameOf(at)} ${name}`;
+      if (!ahead.has(key)) ahead.set(key, { in: nameOf(at), name, by });
+    };
     let waits = false;
     const use = (what, enters, by) => {
       if (what.kind === "global") {
@@ -159,6 +170,8 @@ export function atLoad(code) {
         const key = `${what.file} ${what.real}`;
         if (!reads.has(key)) reads.set(key, { file: what.file, name: what.real, by });
       }
+      if (what.file === file && !isWhole && !ts.isFunctionDeclaration(node))
+        readsOwn(node, what.real, by);
       const part = isWhole ? node : partOf(node);
       if (!enters || entered.has(part)) return;
       entered.add(part);
@@ -205,11 +218,20 @@ export function atLoad(code) {
         ts.isForOfStatement(node);
       ts.forEachChild(node, (child) => run(child, goes));
     };
-    for (const statement of source.statements) run(statement, false);
-    out.set(file, { reads: [...reads.values()], loud: [...loud], waits });
+    for (at of source.statements) run(at, false);
+    out.set(file, {
+      reads: [...reads.values()],
+      ahead: [...ahead.values()],
+      loud: [...loud],
+      waits,
+    });
   }
   return out;
 }
+
+/** How a statement is called in what is said about it: what it makes, or how it begins. */
+const nameOf = (node) =>
+  namesOf(node).join(", ") || `"${node.getText().split("\n")[0].slice(0, 60)}"`;
 
 /** The name of a thing where it is made. */
 const isOwnName = (node) => {
@@ -271,6 +293,7 @@ function readsTooEarly(loads, what) {
  * - `loads`: what each file loads, in its order. `loud`: every loud file, with why.
  * - `circles`: groups of files that load each other.
  * - `early`, `count`: see `readsTooEarly`. Only when `isNew`: the old side is what it is.
+ * - `ahead`: per file what it reads of itself too early, see `atLoad`.
  */
 export function loadingOf(files, isNew = false) {
   const code = codeOf(files);
@@ -279,7 +302,8 @@ export function loadingOf(files, isNew = false) {
     [...what].filter(([, one]) => one.loud.length > 0).map(([file, one]) => [file, one.loud]),
   );
   const reads = isNew ? readsTooEarly(loads, what) : { early: undefined, count: 0 };
-  return { loads, loud, circles: circlesOf(loads), ...reads };
+  const ahead = new Map([...what].map(([file, one]) => [file, one.ahead]));
+  return { loads, loud, ahead, circles: circlesOf(loads), ...reads };
 }
 
 /**
@@ -295,6 +319,15 @@ export function compareOrder(a, b, plan) {
       return `${file} reads ${name} of ${from} before that has run, with ${firsts[0]} first${more} (${by})`;
     }),
   );
+  // In a file that got code, statements stand below each other that did not before.
+  for (const to of new Set(plan.moves.map((one) => one.to))) {
+    const olds = [to, ...plan.moves.filter((one) => one.to === to).map(({ from }) => from)];
+    const was = olds.flatMap((file) => a.ahead.get(file) ?? []);
+    for (const one of b.ahead.get(to) ?? []) {
+      if (was.some((old) => old.in === one.in && old.name === one.name)) continue;
+      wrong.add(`${to}: ${one.in} reads ${one.name} above the line that makes it (${one.by})`);
+    }
+  }
   const loudA = new Set([...a.loud.keys()].map(newName));
   for (const [file, why] of b.loud) {
     if (!loudA.has(file))

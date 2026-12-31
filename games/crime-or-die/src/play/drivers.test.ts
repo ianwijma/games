@@ -182,11 +182,15 @@ test("you can still pull somebody out who sits there stunned", () => {
 });
 
 test("on a ferry there is nowhere to drive to: they get out, but not for a nudge", () => {
-  const { other, bump, mood, town } = start(whoIs("runs"));
+  const { other, bump, me, mood, town } = start(whoIs("runs"));
   const on = vi.spyOn(town.ships, "onFerry").mockReturnValue({} as Vessel);
   bump(1.2);
   expect(on).toHaveBeenCalled();
   expect([mood(), other.scared]).toEqual([null, false]);
+  // A shot is enough, however little it does.
+  town.drivers.upset(other, me, 0, true);
+  expect([mood(), other.scared]).toEqual([null, true]);
+  other.scared = false;
   bump(7);
   expect([mood(), other.scared]).toEqual([null, true]);
 });
