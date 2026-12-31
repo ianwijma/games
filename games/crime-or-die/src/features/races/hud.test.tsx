@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-/** The line of a boat race: what it says in every phase, and what they hear. When it is there at all: `roomlines.test.tsx`. */
+/** The line of a boat race: what it says in every phase, and what they hear. When it is there at all: `room/roomlines.test.tsx`. */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { RaceSight } from "../play/races";
-import type { World } from "../play/world";
-import { mixer } from "../sound/mixer";
-import { placeText, RACES, timeText } from "./race";
+import type { World } from "../../play/world";
+import { mixer } from "../../sound/mixer";
+import { placeText, RACES, timeText } from "./hud";
+import type { RaceSight } from "./types";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;

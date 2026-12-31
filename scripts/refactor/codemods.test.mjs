@@ -33,7 +33,7 @@ import {
 import { move } from "./shared/move.mjs";
 import { compareOrder, loadingOf } from "./shared/order.mjs";
 import { planOf } from "./shared/plan.mjs";
-import { compareCode, mentionsOf } from "./shared/proof.mjs";
+import { bareNamesOf, compareCode, mentionsOf } from "./shared/proof.mjs";
 import { targetIn } from "./shared/tree.mjs";
 
 const GAME = {
@@ -526,6 +526,31 @@ import type { Sight } from "./types";`,
       moves: [{ from: "src/play/town.test", to: "src/play/help", about: "Help.", names: ["HELP"] }],
     });
     assert.throws(() => move(gives, parts), /has a glob with src\/\S+town\.test in it/);
+  });
+
+  test("a glob in a test that asks what a file gives goes on when it finds that file at both places", () => {
+    // As the test of the actions does: whatever stands in a file of its own has a line in the list.
+    const looks = (options = ", { eager: true }", globs = '["./arms.ts", "../people/*.ts"]') =>
+      `const files = import.meta.glob(${globs}${options});\nexport const all = [files];\n`;
+    const listed = (text, file = "src/play/lists.test.ts") => game({ [file]: text });
+    for (const text of [looks(), looks(""), looks(", {}"), looks(', { import: "ARMS" }')]) {
+      const { files } = move(listed(text), DOWN);
+      assert.deepEqual(wrongs(listed(text), files, DOWN), [], text);
+      assert.deepEqual([...move(files, DOWN).files], [...files], text);
+    }
+    const stops = (all) => {
+      const why = /has a glob with src\/p\w+\/arms in it/;
+      assert.throws(() => move(all, DOWN), why);
+      has(compareCode(all, all, DOWN).wrong, why);
+    };
+    // Its text has other paths in it, and its address is another one. Nor when nobody can say what is asked.
+    for (const options of ['{ query: "?raw" }', '{ query: "?url" }', '{ as: "raw" }', "options"])
+      stops(listed(looks(`, ${options}`)));
+    stops(listed(looks(", { eager: true, ...more }")));
+    // At one place only, and in code of the game: nothing is red there when a name counts.
+    stops(listed(looks(undefined, '"./*.ts"')));
+    stops(listed(looks(undefined, '"../people/*.ts"')));
+    stops(listed(looks(), "src/play/lists.ts"));
   });
 
   test("declarations move with their comment, and take the imports they need along", () => {
@@ -1231,6 +1256,59 @@ export const seen = [LIGHT, NEXT, NONE];
     for (const text of ["src/display/play/arms.ts", "packages/bonk/src/play/arms.ts", "play/arms"])
       assert.equal(mentionsOf([{ file: "a", text }], DOWN).length, 0, text);
   });
+
+  test("a name without its folder is listed when it means another file now", () => {
+    const more = {
+      // It goes to another folder, and its types go there too. What it names is beside its old place.
+      "src/play/race.ts": `/** The lap is in \`lap.ts\`. Who plays: \`town.ts\`. How it is drawn: \`draw/race.ts\`. */
+import type { Town } from "./town";
+
+/** Worked out in \`lap.ts\`, for \`arms.ts\`. */
+export interface Sight {
+  town: Town;
+}
+export const lapsOf = (town: Town): number => (town ? 2 : 1);
+`,
+      "src/play/lap.ts":
+        "/** For `race.ts`, and tested in `race.test.ts`. */\nexport const LAP = 1;\n",
+      "src/play/race.test.ts": "/** Pins: `race.json`. */\nexport const seen = 1;\n",
+      // Who stays, and speaks of those that went. In another folder that name is another file, or none.
+      "src/play/crew.ts":
+        "/** As in `race.ts`, and not as in `town.ts`. */\nexport const CREW = 1;\n",
+      "src/draw/marks.ts": "/** As in `race.ts`, or `./race.ts`. */\nexport const MARK = 1;\n",
+    };
+    const plan = planOf({
+      name: "race",
+      files: [
+        ["src/play/race", "src/features/race/rules"],
+        ["src/play/lap", "src/features/race/rules-lap"],
+        ["src/play/race.test", "src/features/race/rules.test"],
+      ],
+      beside: [["src/play/race.json", "src/features/race/rules.json"]],
+      moves: [
+        { from: "src/play/race", to: "src/features/race/types", about: "Types.", names: ["Sight"] },
+      ],
+    });
+    const { files } = move(game(more), plan);
+    const said = bareNamesOf(files, plan).map(({ file, old, now }) => `${file}: ${old} is ${now}`);
+    assert.deepEqual(said.sort(), [
+      "src/features/race/rules-lap.ts: race.test.ts is features/race/rules.test.ts",
+      "src/features/race/rules-lap.ts: race.ts is features/race/rules.ts",
+      "src/features/race/rules.test.ts: race.json is features/race/rules.json",
+      "src/features/race/rules.ts: lap.ts is features/race/rules-lap.ts",
+      "src/features/race/rules.ts: town.ts is play/town.ts",
+      "src/features/race/types.ts: arms.ts is play/arms.ts",
+      "src/features/race/types.ts: lap.ts is features/race/rules-lap.ts",
+      "src/play/crew.ts: race.ts is features/race/rules.ts",
+    ]);
+    // Somebody writes them new, and then there is nothing left to say, also in a second run.
+    const [lap, crew] = ["src/features/race/rules-lap", "src/play/crew"];
+    const good = copyOf(files);
+    good.set(lap, { file: `${lap}.ts`, text: "/** For `rules.ts`: `rules.test.ts`. */\n" });
+    good.set(crew, { file: `${crew}.ts`, text: "/** As in `features/race/rules.ts`. */\n" });
+    const left = bareNamesOf(good, plan).map(({ file }) => file);
+    assert.ok(!left.includes(`${lap}.ts`) && !left.includes(`${crew}.ts`), left.join());
+  });
 });
 
 /** A small repository with this tool in it. So a run and its proof are asked as somebody would, with all that is no code round it. */
@@ -1266,6 +1344,7 @@ export const all = [PINS, line];
     [`${GAME_AT}/vitest.config.ts`]: 'export const ALONE = ["src/room/race.test.ts"];\n',
     [`${GAME_AT}/test-times.json`]: '{\n  "src/room/race.test.ts": 13\n}\n',
     "scripts/tests-to-run.mjs": "export const MORE = [/^src\\/room\\/race\\.json$/];\n",
+    "scripts/check-structure.test.mjs": 'export const real = "room/race.tsx";\n',
     ...more,
   };
   for (const [name, text] of Object.entries(texts)) put(name, text);
@@ -1315,6 +1394,7 @@ describe("on the command line", () => {
         `${GAME_AT}/vitest.config.ts:1 room/race.test.ts is features/race/hud.test.ts`,
         `${GAME_AT}/test-times.json:2 room/race.test.ts is features/race/hud.test.ts`,
         "scripts/tests-to-run.mjs:1 room/race.json is features/race/hud.json",
+        "scripts/check-structure.test.mjs:1 room/race.ts is features/race/hud.ts",
       ])
         assert.ok(first.says.includes(`\n  ${line}\n`), `${line} is not in\n${first.says}`);
       toy.keep();

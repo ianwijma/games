@@ -3,12 +3,12 @@
  * each phase in its own way. What somebody wants only goes up: here nothing happens until there is news of it.
  */
 import { describe, expect, test, vi } from "vitest";
-import { withQuays } from "../map/quays";
-import type { Loose } from "../play/loose";
-import { RACE_ASKS, type RacePhase, type RaceSight } from "../play/races";
-import { HERE, pierCity, quiet } from "./testnear";
-import { Page } from "./testroom";
-import { packNear } from "./wire";
+import { withQuays } from "../../map/quays";
+import type { Loose } from "../../play/loose";
+import { HERE, pierCity, quiet } from "../../room/testnear";
+import { Page } from "../../room/testroom";
+import { packNear } from "../../room/wire";
+import { RACE_ASKS, type RacePhase, type RaceSight } from "./types";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city = withQuays(pierCity(HERE.x + 20, HERE.y));

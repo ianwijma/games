@@ -28,7 +28,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | `sound/`    | What you hear, and the radio                                                           |
 | `designer/` | Two things: the screen while you play (HUD, phone, controls), and the map maker's page |
 | `room/`     | The game with others: the host's city, a player's page, the network, saves, the lobby  |
-| `features/` | One folder for each feature, with all of its layers: see below. None is there yet      |
+| `features/` | One folder for each feature, with all of its layers: see below. Boat races are first   |
 | `tools/`    | Cheats. Only loaded in a test build                                                    |
 | `../cli/`   | The map maker on the command line: `npm run map -w @games/crime-or-die -- help`        |
 
@@ -82,15 +82,16 @@ No files take **values** from each other in a circle, and the guard is red when 
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
 and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Tests are not counted.
 
-**With types there are 11 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
+**With types there are 10 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
 part S5. So a type that many files need goes in a small file too, such as `play/kerb.ts`. What a page shows of a casino game is in `casino/<game>view.ts`, and not in the file of the game: `table.ts` needs
 it, and every game needs `table.ts`. Four are still in their game, because the scenes read them there: blackjack, claw, dice and
 slots.
 
 ## A feature folder
 
-None is there yet: boat races go first. A feature is one folder, `features/<feature>/`, and one line in each list it needs. **The first
-word of the name of a file is its layer,** and it only has the files it needs.
+A feature is one folder, `features/<feature>/`, and one line in each list it needs. `features/races/` is the first one, and the example.
+How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor/moving-a-feature.md).
+**The first word of the name of a file is its layer,** and it only has the files it needs.
 
 | File                 | What is in it                                              | Values from               | Its line goes in                           |
 | -------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------ |
@@ -120,7 +121,8 @@ word of the name of a file is its layer,** and it only has the files it needs.
   to be in a list. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
   It does not see a `rules.ts` or a `player.ts` without a line, nor a list that takes something else of a file, such as a size. A line that
   a list imports and does not use is red in the lint: those lists are in `biome.json`.
-- Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. **Its scene stays in `scenes/`.**
+- Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. A test may also have a name of its own, when it is about more
+  than one layer: `sailing.test.ts`. A helper of the tests begins with `test`: `testrace.ts`. **Its scene stays in `scenes/`.**
 - From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which
   lists have one is under `contracts` in `structure.json`.
 - `hud.css` is loaded by `hud.tsx` alone, and gets its line under `sheets`.
@@ -160,7 +162,7 @@ everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its 
 A test stands beside its file. From `games/crime-or-die`, one file, with two workers:
 
 ```sh
-npx vitest run src/play/races.test.ts --maxWorkers=2
+npx vitest run src/features/races/rules.test.ts --maxWorkers=2
 ```
 
 **During this refactor, work on Crime or Die runs only the test files of what it touched on your own machine, and the full
