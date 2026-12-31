@@ -122,7 +122,7 @@ walks through all of it. So nobody has to think of a field, but what is left out
 | `town`    | Of the host. In `things`: cars, trailers, traffic and walkers. Then every part: police and their calls, fires, jobs, …  |
 | `guests`  | Everybody as the host knows them: money, wounds, timers, what it told them                                              |
 | `host`    | The rest of `LiveCity`: its clock, what is gone, wishes and deals, the numbers it gave to things                        |
-| `players` | Everybody as their own page has them, with the shops around them and who is in there, and what their buttons say        |
+| `players` | Everybody as their own page has them, with the shops around them and who is in there, and all that their buttons say    |
 | `says`    | What each page sent: its reports in full, and one number for each other part                                            |
 | `hears`   | Each delivery with its step, its moment and its events. One number for each part of the messages, and one for its bytes |
 | `sees`    | The town that each page shows                                                                                           |

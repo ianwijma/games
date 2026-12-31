@@ -532,6 +532,12 @@
     "previous: take 16, not for the browser",
     "previous, up: nothing"
   ],
+  "a key that only gets on, beside a tram": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
+    "ride: gets on line 3, not for the browser",
+    "ride, still down: not for the browser",
+    "ride, up: nothing"
+  ],
   "a key does the first thing that works": [
     "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "KeyX: giveUp, not for the browser",
