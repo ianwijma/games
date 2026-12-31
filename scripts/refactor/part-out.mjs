@@ -57,7 +57,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { PLANS as CITY } from "./part-plans-city.mjs";
 import { PLANS as INDOORS } from "./part-plans-indoors.mjs";
 import { PLANS as TOWN } from "./part-plans-town.mjs";
 import { PLANS as VIEW } from "./part-plans-view.mjs";
@@ -80,7 +79,7 @@ export function together(...lists) {
   }
   return all;
 }
-const PLANS = together(WORLD, INDOORS, VIEW, TOWN, CITY);
+const PLANS = together(WORLD, INDOORS, VIEW, TOWN);
 const { SyntaxKind } = ts;
 const treeOf = (text) => ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
 const classIn = (tree, name) =>
