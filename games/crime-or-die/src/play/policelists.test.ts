@@ -17,6 +17,7 @@ import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { TICK } from "./patroltick";
 import { Police } from "./police";
+import type { Premises } from "./premises";
 import { ridersOf } from "./riders";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
@@ -371,6 +372,20 @@ describe("who goes where", () => {
     expect(came).toHaveLength(7);
   });
 
+  test("for a call one joins from further away than for somebody they chase", () => {
+    const sent = (x: number) => {
+      const own = sending("normal");
+      const unit = at(own, x);
+      own.police.reported(own.hero, false);
+      own.look(5);
+      return [unit.place !== null, own.came.length];
+    };
+    expect([sent(219), sent(221)]).toEqual([
+      [true, 0],
+      [false, 1],
+    ]);
+  });
+
   test("who walks a beat goes after the closest one they want, for as long as somebody saw that one just now", () => {
     const picks = (does: (own: Own & { other: World; unit: Patrol }) => void) => {
       const own = sending("off");
@@ -464,6 +479,13 @@ describe("the army", () => {
       look(3);
       expect(tanks()).toHaveLength(Math.min(n + 1, most));
     }
+    // Another war has tanks of its own.
+    police.forgives(me);
+    police.accuse(me, 6);
+    look(24);
+    expect(tanks()).toHaveLength(most);
+    look(2);
+    expect(tanks()).toHaveLength(most + 1);
   });
 
   test("when there is no way for a tank it tries again in a moment, and that one does not count", () => {
@@ -769,6 +791,37 @@ describe("what they forget", () => {
     expect(off).toEqual([[], []]);
   });
 
+  test("their dice go on: two throws for who comes out, two for who saw it, and not from the start when they go off", () => {
+    const own = alone();
+    const { police, town, flow, tick, offAndOn, me } = own;
+    /** What the first throws of any police are. */
+    const other = new Police(town);
+    const row = Array.from({ length: 12 }, () => other.dice());
+    const joins = vi.spyOn(flow.people, "join");
+    const who = friend(own, 5);
+    for (const _ of [1, 2]) {
+      Object.assign(who, { shop: 7 });
+      police.raided(who, 2);
+      tick(TICK);
+      Object.assign(who, { shop: 0 });
+      tick(1.5);
+    }
+    // Four people, and not twice the same two.
+    const looks = joins.mock.calls.map(([, , look]) => look.dice);
+    expect(looks).toHaveLength(4);
+    expect(new Set(looks).size).toBe(4);
+    expect(police.dice()).toBe(row[4]);
+    // With a bag that is too full somebody always wants to call, and then there is nobody.
+    for (const u of police.units) for (const { w } of u.officers) if (w) flow.people.leave(w);
+    police.units.length = 0;
+    const flashy = Object.assign(friend(own, 9), { flashy: true });
+    police.crime(flashy, "shots", me.hero.x, me.hero.y);
+    expect(police.dice()).toBe(row[7]);
+    offAndOn();
+    tick(TICK);
+    expect(police.dice()).toBe(row[8]);
+  });
+
   test("when they go off and on again: a call that somebody makes, one that was made, and a hold-up", () => {
     const comes = (does: (own: ReturnType<typeof alone>) => void, off: boolean) => {
       const own = alone();
@@ -925,6 +978,51 @@ describe("who has them, and who sees them", () => {
     look(1.6);
     expect(near.prisoners).toEqual([me]);
     expect([cuffed.mock.calls.length, jailed.mock.calls.length]).toEqual([1, 0]);
+  });
+
+  test("two fit in the back: with one in there they still go along, and a third one goes straight to a cell", () => {
+    const goes = (before: number) => {
+      const own = held();
+      const { me, police, look, holds, jailed, near, hero } = own;
+      holds.mockReturnValue(false);
+      const friends = Array.from({ length: before }, (_, k) => friend(own, 10 + k));
+      near.prisoners.push(...friends);
+      near.leaveCar();
+      Object.assign(near.officers[0]?.w as object, { x: hero.x + 1.2, y: hero.y, low: hero.h });
+      police.fileOf(me).grip = 0.99;
+      look(TICK);
+      return [near.prisoners.includes(me), near.prisoners.length, jailed.mock.calls.length];
+    };
+    expect(goes(1)).toEqual([true, 2, 0]);
+    expect(goes(2)).toEqual([false, 2, 1]);
+  });
+
+  test("the crew of a tank looks where its turret points, and a car without anybody in it sees nothing", () => {
+    /** Before their eyes when the car or its turret points that way. */
+    const sees = (name: string, x: number, is: Partial<Loose>, leaves = false, y = 0) => {
+      const { me, hero, police, town } = sending("normal");
+      vi.spyOn(police, "clear").mockReturnValue(true);
+      const car = town.free(vehicleOf(name), RED, 0.5, hero.x + x, hero.y + y, 0);
+      Object.assign(car, { aboard: [1, 2].map((k) => lookOf(CREW.officer, k)) }, is);
+      const unit = new Patrol(police);
+      unit.adopt(car);
+      police.units.push(unit);
+      if (leaves) {
+        unit.leaveCar();
+        // They are in a shop somewhere, so on the street nobody of them looks.
+        for (const o of unit.officers) o.floor = { id: 7 } as Premises;
+      }
+      police.crime(me, "theft", hero.x, hero.y);
+      return police.fileOf(me).heat > 0;
+    };
+    expect([sees("army-tank", 40, { arm: Math.PI }), sees("army-tank", 40, { arm: 0 })]).toEqual([
+      ...[true, false],
+    ]);
+    expect(sees("army-tank", -40, { arm: Math.PI })).toBe(false);
+    // A quarter turn, to the side where they are and to the other one.
+    const aside = (arm: number) => sees("army-tank", 0, { arm }, false, -40);
+    expect([aside(Math.PI / 2), aside(-Math.PI / 2)]).toEqual([true, false]);
+    expect([sees("patrol", -30, {}), sees("patrol", -30, {}, true)]).toEqual([true, false]);
   });
 
   test("who is in the light of the helicopter is seen, and nobody else has to be there", () => {
