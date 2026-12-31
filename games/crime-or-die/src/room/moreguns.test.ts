@@ -1,12 +1,12 @@
 /** The revolver, the assault rifle and the sniper rifle (feedback 229, 233 and 241), and bullets that two weapons share. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, armOf, mostFor, NONE, numberOfArm } from "../play/arms";
+import { ARMS, armOf, mostFor, NONE, numberOfArm } from "../people/arms";
+import { FOLK, type Kind, lookOf } from "../people/folk";
 import { GROUPS } from "../play/groups";
 import { CLOSE } from "../play/nearby";
 import { trace } from "../play/shots";
 import { testSpot } from "../play/testspot";
-import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

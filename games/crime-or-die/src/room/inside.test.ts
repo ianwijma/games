@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { stateIn } from "../draw/room";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, NONE, numberOfArm } from "../play/arms";
-import { FULL } from "../play/health";
+import { ARMS, NONE, numberOfArm } from "../people/arms";
+import { FULL } from "../people/health";
 import { traceInside } from "../play/shots";
 import type { World } from "../play/world";
 import { forget } from "../shops/comings";

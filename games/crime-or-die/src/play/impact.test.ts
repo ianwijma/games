@@ -4,10 +4,10 @@ import { HANDS_OFF, inBox, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { FOLK, type Kind, lookOf } from "../people/folk";
+import { FULL, painOf } from "../people/health";
 import { Flow } from "../traffic/flow";
-import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
-import { FULL, painOf } from "./health";
 import { PLAIN, testSpot } from "./testspot";
 import { World } from "./world";
 

@@ -17,7 +17,7 @@ import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
 import { defaults, makeCity } from "../map/index";
 import { pinsIn } from "../map/testpins";
-import { ARMS, numberOfArm } from "../play/arms";
+import { ARMS, numberOfArm } from "../people/arms";
 import type { DayNow } from "../play/daynow";
 import { Coach } from "../play/hints";
 import { USUAL } from "../play/keys";

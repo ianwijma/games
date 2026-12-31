@@ -4,13 +4,13 @@
  * shop. Every page lets its own people walk, from the same dice. No screen.
  */
 import { hash, inStation, onMap, Rng, type Station, type System } from "../map/index";
+import { FOLK, type Item, lookOf } from "../people/folk";
+import { reactionTo, type Trouble } from "../people/temper";
 import type { Company } from "../shops/company";
 import type { Pose } from "../shops/duty";
 import type { Person } from "../shops/inside";
 import type { Point } from "../shops/layout";
-import { FOLK, type Item, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
-import { reactionTo, type Trouble } from "../traffic/temper";
 import { APART } from "./height";
 import { THING } from "./ragdoll";
 import { roundAhead, type Stop } from "./shots";

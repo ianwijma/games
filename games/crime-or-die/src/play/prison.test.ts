@@ -1,7 +1,7 @@
 /** The prison for who plays (rows 541 and 542): you wake up there after a lot of heat, you walk out, and no car gets on its ferry. */
 import { describe, expect, test, vi } from "vitest";
 import { defaults, ferriesOf, makeCity, SPOT, SPOT_STRIDE, withQuays } from "../map/index";
-import { HOSPITAL } from "./health";
+import { HOSPITAL } from "../people/health";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 

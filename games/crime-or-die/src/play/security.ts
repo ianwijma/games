@@ -3,9 +3,9 @@
  * is not enough more guards come, and whoever goes on after that gets the police as well. Only the page of who plays there knows
  * where those guards stand, as in a police station. No screen.
  */
+import { BRAWLS } from "../people/temper";
 import type { Inside } from "../shops/inside";
 import { HELP } from "../shops/shift";
-import { BRAWLS } from "../traffic/temper";
 import type { World } from "./world";
 
 /** - after: they come for you. calls: they ask for more of them. police: those are on their way too. */

@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { type City, defaults, Finder, makeCity } from "../map/index";
+import { mealOf } from "../people/health";
 import { roomOf } from "../shops/floors";
 import type { ShopKind } from "../shops/kind";
 import { SHOP_KINDS } from "../shops/kinds";
@@ -12,7 +13,6 @@ import { type Tasting, tastingsOf } from "../shops/samples";
 import { onMapOf, unitsOf } from "../shops/units";
 import { doesFor } from "../shops/uses";
 import { Flow } from "../traffic/flow";
-import { mealOf } from "./health";
 import { AGAIN } from "./samples";
 import { World } from "./world";
 

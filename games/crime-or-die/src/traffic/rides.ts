@@ -20,7 +20,7 @@ import {
   type TransitLine,
   titleOf,
 } from "../map/index";
-import type { Departure, Passing, Standing, Vehicles } from "../play/travel";
+import type { Departure, Passing, Standing, Vehicles } from "./departures";
 import { Ferries } from "./ferries";
 import type { Flow, Service as StreetLine } from "./flow";
 import { lineColour } from "./linecolours";

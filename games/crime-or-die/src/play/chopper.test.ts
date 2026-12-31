@@ -1,7 +1,7 @@
 /** The police at heat 4 and 5: the helicopter and its light, hiding from it, shooting it down, vans, riot trucks and the pay. */
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, numberOfArm } from "./arms";
+import { ARMS, numberOfArm } from "../people/arms";
 import { type Flying, HIGH, LIGHT } from "./chopper";
 import { AIR, ALL_OUT, ARMOUR, FORCES, LASTS, MOST_HEAT, PAYS, WAR, WORSE } from "./law";
 import { policeTown } from "./testpolice";

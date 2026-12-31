@@ -3,7 +3,7 @@
  * without anybody seeing it. They belong to nobody's car. What they do when something happens is in `patrol.ts`. No screen.
  */
 import type { ZoneName } from "../map/index";
-import { CREW, lookOf } from "../traffic/folk";
+import { CREW, lookOf } from "../people/folk";
 import type { Strength } from "./law";
 import { Patrol } from "./patrol";
 import type { Police } from "./police";

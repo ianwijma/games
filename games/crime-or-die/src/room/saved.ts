@@ -4,7 +4,7 @@
  * (`LiveCity.load`), because that is no reason to lose a city.
  */
 import type { Rgb } from "../drive/vehicles";
-import { type Gear, START } from "../play/arms";
+import { type Gear, START } from "../people/arms";
 import {
   COUNTS,
   type Counts,

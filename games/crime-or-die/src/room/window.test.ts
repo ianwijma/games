@@ -3,13 +3,13 @@ import { describe, expect, test, vi } from "vitest";
 import { inBox, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { type ArmId, armOf, NONE, numberOfArm } from "../play/arms";
-import { FULL } from "../play/health";
+import { type ArmId, armOf, NONE, numberOfArm } from "../people/arms";
+import { FOLK, type Kind, lookOf } from "../people/folk";
+import { FULL } from "../people/health";
 import { POOL } from "../play/shells";
 import { outOf, windowOf } from "../play/shots";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
-import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 

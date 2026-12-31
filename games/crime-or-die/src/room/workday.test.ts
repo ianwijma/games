@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { seedFrom } from "../level/seeds";
 import { fromQuery } from "../map/index";
-import { NONE, numberOfArm, START } from "../play/arms";
+import { NONE, numberOfArm, START } from "../people/arms";
 import { DEALS, STOCK } from "../play/garage";
 import type { Hit, HitKind } from "../play/hitlist";
 import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";

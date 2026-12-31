@@ -4,7 +4,7 @@
  * the game, so every page sees the same people in there. Pure.
  */
 import { hash, unit } from "../map/index";
-import { FOLK, type Look, lookOf } from "../traffic/folk";
+import { FOLK, type Look, lookOf } from "../people/folk";
 import type { ShopKind } from "./kind";
 
 /** Somebody at the place of one customer, or nobody. */

@@ -2,8 +2,8 @@
 import { FLEET, type Rgb } from "../drive/vehicles";
 import { testCity } from "../level/testcity";
 import { type City, codeOf, type Island, PATH } from "../map/index";
+import type { Look } from "../people/folk";
 import { noLaw } from "../play/law";
-import type { Look } from "../traffic/folk";
 import type { Near, NearBody, NearCar, NearWalker, Seen } from "./wire";
 
 /** Where whoever hears it stands. Everything else lies round that. */

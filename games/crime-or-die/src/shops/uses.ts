@@ -10,8 +10,8 @@ import {
   NONE,
   numberOfArm,
   takesBullets,
-} from "../play/arms";
-import { cureOf, FULL, mealOf, PATCH_TIME } from "../play/health";
+} from "../people/arms";
+import { cureOf, FULL, mealOf, PATCH_TIME } from "../people/health";
 import type { Goods } from "./kind";
 import type { UpId } from "./upids";
 

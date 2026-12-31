@@ -1,7 +1,8 @@
 /** Shooting out of a shop, and at whoever is in one with you (feedback 344 and 345). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, NONE, numberOfArm } from "../play/arms";
+import { ARMS, NONE, numberOfArm } from "../people/arms";
+import { CREW, lookOf } from "../people/folk";
 import { exitOf } from "../play/shots";
 import { freeShops, outside } from "../play/testshops";
 import { testSpot } from "../play/testspot";
@@ -9,7 +10,6 @@ import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { type Piece, piecesOf } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
-import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 

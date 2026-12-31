@@ -2,8 +2,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { CREW, lookOf } from "../traffic/folk";
-import { numberOfArm } from "./arms";
+import { numberOfArm } from "../people/arms";
+import { CREW, lookOf } from "../people/folk";
 import { TANK } from "./army";
 import type { Flying } from "./chopper";
 import { AFTER_FOOT, AIMS, BURST, HURTS } from "./gunship";

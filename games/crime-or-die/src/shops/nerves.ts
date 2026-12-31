@@ -12,7 +12,7 @@ import {
   type Trouble,
   temperOf,
   toolOf,
-} from "../traffic/temper";
+} from "../people/temper";
 import { forget, type Haste } from "./comings";
 import type { Inside, Person } from "./inside";
 import type { Point } from "./layout";

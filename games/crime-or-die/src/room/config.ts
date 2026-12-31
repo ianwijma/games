@@ -4,7 +4,7 @@
  */
 import { mapPart, sameMap } from "../level/mapparts";
 import { defaults, fromQuery, PRESETS, type Preset, type Settings, toQuery } from "../map/index";
-import { CARRIES, type Carry } from "../play/arms";
+import { CARRIES, type Carry } from "../people/arms";
 import { STRENGTHS, type Strength } from "../play/law";
 import { BREAKS, type Breaks } from "../shops/pieces";
 import { clockFor, DIFFICULTIES, GROWTHS, LENGTHS, type Rules } from "./run";
