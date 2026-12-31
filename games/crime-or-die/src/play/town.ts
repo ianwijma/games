@@ -111,7 +111,6 @@ import type { Muzzle } from "./muzzle";
 import { boxOfKerb, CLOSE, type Nearby, pushOut, STRIP, Stands } from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
-import type { RaceSight } from "./races";
 import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
 import { Sea } from "./sea";
 import { type Line, seatHit, seatOf } from "./seats";
@@ -566,13 +565,6 @@ export class Town {
   /** They do something for it, or hold on to something for as long as `on`. */
   jobDoes(by: Guest, what: Does, on = true) {
     this.jobs.does(by, what, on);
-  }
-
-  // --- A boat race: see `races.ts` ---
-
-  /** What somebody sees of the one they are in, or that a friend asks them for. */
-  raceOf(by: Guest): RaceSight | null {
-    return this.systems.races.sight(by);
   }
 
   // --- In a warehouse ---

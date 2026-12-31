@@ -908,8 +908,9 @@ export class World extends Indoors implements Guest {
   }
   // --- A boat race: see `world/racing.ts` ---
 
+  /** What they see of the one they are in, or that a friend asks them for. */
   get race(): RaceSight | null {
-    return this.town.raceOf(this);
+    return this.town.systems.races.sight(this);
   }
   get canRace(): boolean {
     return canRace(this);
