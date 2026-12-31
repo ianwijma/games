@@ -793,10 +793,11 @@ const [me, slot] = [new World(), new Slot()];`;
       /jump needs to/,
     ],
     [
-      "a record of a few names",
+      "what only reads a few names of somebody",
       "type Pick<T, K extends keyof T> = { [P in K]: T[P] };\n" +
-        'const one: Pick<World, "jump" | "score"> = { score: 1, jump: () => true };',
-      /jump needs to/,
+        'declare function reads(who: Pick<World, "jump" | "score">): void;\n' +
+        "reads({ score: 1, jump: () => true }); reads(me);",
+      "",
     ],
     [
       "a record that only has the names of all",
@@ -824,6 +825,18 @@ const [me, slot] = [new World(), new Slot()];`;
       "a record with anything in it",
       `${OVER} declare const more: { [k: string]: 1 }; is({ ...more });`,
       /nobody says which name/,
+    ],
+    ["a record in a variable", `${OVER} const all = { jump: 1 }; is(all);`, /jump needs to be/],
+    ["one without any of them", `${OVER} const all = { score: 1 }; is(all);`, ""],
+    [
+      "a record that can be anything",
+      `${OVER} declare const all: { [k: string]: 1 }; is(all as object);`,
+      /nobody says which name/,
+    ],
+    [
+      "who only gives a record on",
+      `${OVER} function gives(all: Over) { is(all); } declare function to(who: World): void; to(me);`,
+      "",
     ],
     [
       "a record of another class",
