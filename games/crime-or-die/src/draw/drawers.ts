@@ -82,7 +82,7 @@ export const DRAWERS: readonly Drawer[] = [
     street: ({ life, world, others, clock }) => drawMe(life, others, world, clock),
     below: ({ life, world, clock }) => drawMyself(life, world, clock),
   },
-  // On the street they are the last as well, but there `CityView.enliven` in `view.ts` calls `drawOthers` itself, right after
-  // `drawPlay`. Who gives this one a `street` takes that line out in the same change, or they are drawn twice.
+  // On the street they are the last as well, but there `enliven.ts` calls `drawOthers` itself, right after `drawPlay`. Who gives this
+  // one a `street` takes that line out in the same change, or they are drawn twice.
   { below: ({ life, world, others, clock }) => drawOthers(life, others, world, clock) },
 ];
