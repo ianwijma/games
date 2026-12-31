@@ -44,7 +44,7 @@ On a phone one button does everything besides walking, driving and hitting. What
 | Hold it, slide onto a picture           | That action when you let go. Back to the middle: nothing                                               |
 | Rest on a place with a wheel of its own | That wheel comes up under your thumb: the weapons, or two trains at one platform                       |
 
-- **Rare things never happen by a tap** (`rare` in `play/actions.ts`): dropping your bag, taking the cash of a friend, the
+- **Rare things never happen by a tap** (`rare` in `play/actionpart.ts`): dropping your bag, taking the cash of a friend, the
   trailer, and jumping out of a car that drives.
 - **Both thumbs** (row 345). The first finger on the city steers, and one that comes later beside it does nothing. So a
   thumb that misses a button does not stop you. Two that come down together, within a quarter of a second, zoom
@@ -54,7 +54,8 @@ On a phone one button does everything besides walking, driving and hitting. What
   enough (`tapped` in `wheel.tsx`). Nobody checked this on a real iPhone yet.
 - **On a phone that stands up** the wheel lies to the right of the middle, away from the thumb that steers.
 - **How:** `play/actions.ts` lists what is possible, `designer/flick.ts` says what a thumb means, and
-  `designer/actionwheel.tsx` draws it. A new action is one entry in the list, with its place and its picture.
+  `designer/actionwheel.tsx` draws it. A new action is one line in the list, a function with its place and the name of its picture:
+  `play/actionpart.ts`. The order of the list says what a tap does, and which of them gets a key that more of them want.
 
 ## What is for sale
 

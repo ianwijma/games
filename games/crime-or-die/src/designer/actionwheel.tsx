@@ -5,7 +5,8 @@
  */
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { armOf } from "../people/arms";
-import { type Action, PLACES, type Sign, wanted } from "../play/actions";
+import { PLACES } from "../play/actionpart";
+import { type Action, type Sign, wanted } from "../play/actions";
 import { GROUPS } from "../play/groups";
 import { Flick, TAP } from "./flick";
 import { armIn, GunWheel, STAYS, type Weapons } from "./gunwheel";
