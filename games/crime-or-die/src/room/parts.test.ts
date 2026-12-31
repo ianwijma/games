@@ -1,10 +1,10 @@
 /**
  * The lists of the message: what the compiler says about them, and their orders with the names written out. That the bytes are the same,
- * and in the same order: `packets.test.ts`. What the owner's device tells of each: `tells.test.ts`.
+ * and in the same order: `packets.test.ts`. What the owner's device tells of each: `gathers.test.ts`.
  */
 import { expect, test } from "vitest";
 import type { WirePart } from "./part";
-import { PARTS, TELLING, type Wrong } from "./parts";
+import { GATHERING, PARTS, type Wrong } from "./parts";
 import { openSea } from "./testsea";
 import type { Near } from "./wire";
 import type { Packs } from "./wire/near";
@@ -32,7 +32,7 @@ test("and not when it is in two of them", () => {
 });
 
 /** The names that each part of a list fills in, on the owner's device. */
-function namesIn(list: typeof TELLING): string[] {
+function namesIn(list: typeof GATHERING): string[] {
   const { live, ann } = openSea();
   const around = {
     ...{ x: 0, y: 0, inside: () => false, closest: () => [], looks: () => false },
@@ -54,7 +54,7 @@ test("the order of the bytes", () => {
 });
 
 test("the order in which the owner's device looks round a player", () => {
-  expect(namesIn(TELLING)).toEqual([
+  expect(namesIn(GATHERING)).toEqual([
     // The traffic and the people get their numbers here, in this order.
     ...["bodies", "walkers", "cars", "rafts oil", "fires", "pools", PLAYER, "law jails"],
     ...["trailers", "jets", "cranes", "missing", "drops", "hoses", "strips", "closed", "bags"],

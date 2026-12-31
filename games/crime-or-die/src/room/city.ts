@@ -46,7 +46,7 @@ import { hourAt, TICK, weatherIn } from "./clock";
 import { handle } from "./handlers";
 import { homesOf, middleOf, type Spot } from "./homes";
 import { OpenTown } from "./opentown";
-import { tells } from "./parts";
+import { gathers } from "./parts";
 import { PANES, REACH } from "./reach";
 import { cm } from "./rounded";
 import { noTally } from "./run";
@@ -712,7 +712,7 @@ export class LiveCity {
     const v = this.guests.get(id);
     if (!v) return null;
     const around = new Around(v, this.ticks * TICK);
-    const near = tells(this, v, around);
+    const near = gathers(this, v, around);
     around.forgets();
     const packed = packNear(near);
     around.went(packed);
