@@ -15,7 +15,7 @@ export const MOOR: Scene = {
   players: 2,
   world: CALM,
   from: harbourOf,
-  play(on, { SHIP, vehicleOf, waterOf }) {
+  play(on, { SHIP, inRace, vehicleOf, waterOf }) {
     const { moored, wet } = waterOf(on.town);
     const [me, friend] = [on.me(1), on.me(0)];
     const berth = me.boats(20).find((b) => b.label === "Splashback");
@@ -48,15 +48,14 @@ export const MOOR: Scene = {
     const tied = own(on, 1);
     const does = () => me.canMoor()?.does ?? null;
     says(on, "at a pier", does(), "tie");
-    const race = (mine: boolean) => ({ raceOf: () => ({ mine, phase: "counts" }) });
     ifs(on, does, [
       ["a wreck", tied, { damage: 100 }, null],
       ["too fast", tied, { vx: 1.8, vy: 2.4 }, null],
       ["just not too fast", tied, { vx: 1.4, vy: 2 }, "tie"],
       ["a container ship", tied, { vehicle: ship }, null],
       ["a car", tied, { vehicle: road }, null],
-      ["in a race", me.town, race(true), null],
-      ["beside a race", me.town, race(false), "tie"],
+      ["in a race", ...inRace(me, true), null],
+      ["beside a race", ...inRace(me, false), "tie"],
       ["at what floats itself", me.town.rafts, { under: () => ({}) }, "anchor"],
     ]);
     says(

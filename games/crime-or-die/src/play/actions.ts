@@ -26,7 +26,7 @@ import type { Does } from "./keys";
 import type { World } from "./world";
 
 /** From where they are they can do nothing else: the first of these that is there is all there is. */
-const ENDS = [climbsOut] as const satisfies readonly ActionPart<string>[];
+export const ENDS = [climbsOut] as const satisfies readonly ActionPart<string>[];
 
 /**
  * Everything they can do now. What they most likely want comes first (row 340).
@@ -37,7 +37,7 @@ const ENDS = [climbsOut] as const satisfies readonly ActionPart<string>[];
  * **Every question is asked once in a look.** A line that wants to know what another one asks shares its question: `look.once(jobCan)`, from
  * a file that both of them may use. `actions.test.ts` counts them, and is red when a line asks the job, a ladder or the trams by itself.
  */
-const OFFERS = [
+export const OFFERS = [
   picksUp,
   // What the job is about comes before everything else here.
   lifts,
@@ -74,7 +74,7 @@ const OFFERS = [
 ] as const satisfies readonly ActionPart<string>[];
 
 /** Beside a friend who is down that key helps them up, and at a door that they have to force it does that. */
-const HOLDS: readonly HoldPart[] = [helps, works];
+export const HOLDS: readonly HoldPart[] = [helps, works];
 
 type SignOf<Line> = Line extends ActionPart<infer Sign> ? Sign : never;
 /** The picture of an action: all that the lines above can have. */

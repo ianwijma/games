@@ -6,7 +6,9 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import { farText, friendsOf, placesOf, search, spotOf, teleport } from "./places";
+import { KINDS, placesOf, search, spotOf, teleport } from "./places";
+import { friends } from "./places/friends";
+import { farText } from "./placewords";
 import { Streets } from "./streets";
 import { testSpot } from "./testspot";
 import { World } from "./world";
@@ -84,6 +86,17 @@ describe("where they are", () => {
     }
   });
 
+  test("no shop and no building of a city is taken for something else, such as a friend or a stop", () => {
+    const { open, malls, hotels, banks, dens, stations, hospitals, prisons, warehouses } =
+      newcomer();
+    const all = [open, malls, hotels, banks, dens, stations, hospitals, prisons, warehouses].flat();
+    const begins = KINDS.flatMap(({ own }) => own?.begins ?? []);
+    expect(begins).toContain("friend-");
+    const keys = [...new Set(all.map((u) => u.key))];
+    expect(keys.length).toBeGreaterThan(1000);
+    expect(keys.filter((key) => begins.some((begin) => key.startsWith(begin)))).toEqual([]);
+  });
+
   test("the closest shop is the same one, however much of the city is worked out", () => {
     const [explored, known] = [newcomer(), newcomer()];
     expect(known.open.length).toBeGreaterThan(1000);
@@ -99,10 +112,10 @@ describe("where they are", () => {
 
   test("friends are in it too, with how far away they are now", () => {
     const world = newcomer();
-    expect(friendsOf(world).places).toEqual([]);
+    expect(friends.list(world).places).toEqual([]);
     const bo = { id: "b", name: "Bo", x: begin.x + 300, y: begin.y, h: 0, shop: 0, state: "walk" };
     world.friends = [bo];
-    expect(friendsOf(world).places).toEqual([{ id: "friend-b", name: "Bo", sort: "300 m" }]);
+    expect(friends.list(world).places).toEqual([{ id: "friend-b", name: "Bo", sort: "300 m" }]);
     expect(spotOf(world, "friend-b")).toEqual({ x: bo.x, y: bo.y, friend: "b" });
     expect(teleport(world, "friend-b")).toBe(true);
     expect(Math.hypot(world.hero.x - bo.x, world.hero.y - bo.y)).toBeLessThan(60);

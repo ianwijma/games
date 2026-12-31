@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { APP_ICONS } from "../designer/phone";
 import type { Goal } from "../play/goal";
 import { JobCalls, placeOf } from "../play/jobplace";
-import { farText } from "../play/places";
+import { farText } from "../play/placewords";
 import type { World } from "../play/world";
 import type { RoomPage } from "./page";
 

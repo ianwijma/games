@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Goal, News } from "../play/goal";
 import { Guide, Waypoint } from "../play/guide";
-import { farText, spotOf } from "../play/places";
+import { spotOf } from "../play/places";
+import { farText } from "../play/placewords";
 import { Transit } from "../play/transit";
 import type { World } from "../play/world";
 import { PlaceList } from "./placelist";

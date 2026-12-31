@@ -7,7 +7,7 @@
 import { describe, expect, test } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { hashText } from "../map/num";
-import { type Action, actionsOf, keysOf, onlyOf, wanted } from "./actions";
+import { type Action, actionsOf, ENDS, HOLDS, keysOf, OFFERS, onlyOf, wanted } from "./actions";
 import type { Does } from "./keys";
 import { type Answer, Asked } from "./testasked";
 
@@ -419,7 +419,7 @@ const ASKS: Readonly<Record<string, string>> = {
   "with a trailer that rolls": "not job",
 };
 /** What comes to an end at the first question that says so. */
-const ENDS: Readonly<Record<string, string>> = {
+const NO_MORE: Readonly<Record<string, string>> = {
   "they lie on the ground": "helpless",
   "in handcuffs": "helpless held",
   "at a table": "helpless held seat",
@@ -494,7 +494,7 @@ describe("what somebody can do", () => {
   test.each(MOMENTS)("%s", (name, answers, can) => {
     const now = look(...answers);
     expect(now.can).toEqual(can);
-    if (name in ENDS) expect(now.asked.join(" ")).toBe(ENDS[name]);
+    if (name in NO_MORE) expect(now.asked.join(" ")).toBe(NO_MORE[name]);
     else expect(otherThanUsual(now.asked)).toBe(ASKS[name] ?? "");
   });
 
@@ -579,6 +579,21 @@ describe("what somebody can do", () => {
     );
     expect(hashText(JSON.stringify(all)).toString(36)).toBe("158hfa6");
   });
+});
+
+test("every line that somebody wrote stands in one of the lists, once", () => {
+  const files: Readonly<Record<string, object>> = import.meta.glob(
+    ["./actions/*.ts", "../features/*/actions.ts"],
+    { eager: true },
+  ) as never;
+  const lists: readonly unknown[] = [...ENDS, ...OFFERS, ...HOLDS];
+  const lines = Object.entries(files).flatMap(([file, all]) =>
+    Object.entries(all).map(([name, line]) => [`${name} of ${file}`, line] as const),
+  );
+  for (const [name, line] of lines) {
+    expect(lists.filter((one) => one === line).length, `${name}, in the lists`).toBe(1);
+  }
+  expect(lines).toHaveLength(lists.length);
 });
 
 describe("which of them a button or a key takes", () => {

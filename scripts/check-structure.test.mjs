@@ -572,6 +572,7 @@ const ofFeatures = (more) => () => {
     "features/races/player.ts":
       'import type { World } from "../../play/world";\nimport { Races } from "./rules";\nexport class Racer {}',
     "features/races/actions.ts": `import type { ActionPart } from "${typesOf("play/actions.ts")}";\nimport { STEP } from "../../drive/car";\nimport { ringOf } from "./rules-ring";\nimport { ASKS } from "./types";\nexport const race = 1;`,
+    "features/races/places.ts": `import type { PlacePart } from "${typesOf("play/places.ts")}";\nimport { STEP } from "../../drive/car";\nimport type { Sight } from "./types";\nexport const rings = 1;`,
     "features/races/icons.tsx":
       'import type { ReactElement } from "react";\nexport const race: ReactElement = <path />;',
     "features/races/wire.ts":
@@ -691,6 +692,7 @@ const ofFeatures = (more) => () => {
       ["rules", "draw/solids"],
       ["player", "room/names"],
       ["actions", "designer/icon"],
+      ["places", "room/names"],
       // Whatever a picture loads, the wheel would load too: also a style sheet, at another place than now.
       ["icons", "designer/icon"],
       ["wire", "draw/solids"],

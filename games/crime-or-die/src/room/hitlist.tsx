@@ -9,7 +9,7 @@ import { countdown } from "../designer/clock";
 import { moneyText } from "../designer/moneytext";
 import type { Goal } from "../play/goal";
 import { cargoOf, goalOf, type Hit, type HitKind, saysOf } from "../play/hitlist";
-import { farText } from "../play/places";
+import { farText } from "../play/placewords";
 import type { World } from "../play/world";
 import type { RoomPage } from "./page";
 import { Picture } from "./wanted";
