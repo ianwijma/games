@@ -38,7 +38,12 @@ export class Harm extends Part {
       Object.assign(hero, { car: null, rides: null, x: car.x, y: car.y, h: car.h });
     }
     this.me.machines.stop();
-    [this.me.climbs.climbing, this.me.climbs.above, this.me.tending, this.me.inBed] = [null, 0, null, null];
+    [this.me.climbs.climbing, this.me.climbs.above, this.me.tending, this.me.inBed] = [
+      null,
+      0,
+      null,
+      null,
+    ];
     Object.assign(hero, { v: 0, down: Math.max(hero.down, 1) });
     vitals.drop();
     // In the water, under a train, or without anybody else in the city, no help can come.
