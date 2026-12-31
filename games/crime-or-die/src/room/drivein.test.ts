@@ -1,6 +1,7 @@
 /** One of two friends drives into a shop: it is open for both, and they see each other in there. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type Other, sees } from "../draw/play";
+import type { Other } from "../draw/other";
+import { sees } from "../draw/play";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";

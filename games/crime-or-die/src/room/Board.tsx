@@ -13,7 +13,8 @@ import { PadMenus } from "../designer/padmenus";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
 import { detailOf } from "../draw/detail";
-import { type Other, rowOf, sees } from "../draw/play";
+import type { Other } from "../draw/other";
+import { rowOf, sees } from "../draw/play";
 import { fromQuery } from "../map/link";
 import { heightAt } from "../map/terrain";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
@@ -26,6 +27,7 @@ import { type Action, type Gone, type Head, tomorrow } from "./game";
 import { HitLine } from "./hitlist";
 import { JobCallCard, useJobCall } from "./jobcall";
 import { isOld, keepLevel, keptLevel } from "./levels";
+import { LINES } from "./lines";
 import { Morning } from "./morning";
 import { useUnread } from "./news";
 import { KeepsDay, Night, NightLine } from "./night";
@@ -378,6 +380,9 @@ export function Board(props: Props) {
               <JobLine {...{ jobs: head.jobs, page, me, wants }} here={here.length} name={nameOf} />
             )}
             {head && !night && <RaceLine page={page} name={nameOf} />}
+            {head &&
+              !night &&
+              LINES.map(({ id, Line }) => <Line key={id} page={page} name={nameOf} />)}
             {head && !night && <HitLine page={page} />}
             <BuzzCard buzz={buzz} say={(on) => act({ type: "ready", on })} />
             {!buzz.card && call.rings && page.world && next && (

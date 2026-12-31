@@ -8,7 +8,7 @@ import { BigMap, type Pin } from "../draw/bigmap";
 import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { shutMarks } from "../draw/law";
 import { CHOP, DEN, HULL, PRICE, SACK, SAIL, VAULT, WAY } from "../draw/minimap";
-import type { Other } from "../draw/play";
+import type { Other } from "../draw/other";
 import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
 import { carOf } from "../play/guest";

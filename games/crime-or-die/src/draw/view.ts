@@ -28,6 +28,7 @@ import type {
 } from "../map/types";
 import type { Bite } from "../play/bites";
 import { garageOnRight } from "../play/chops";
+import { feels } from "../play/feels";
 import { carOf } from "../play/guest";
 import { type Wish, World } from "../play/world";
 import { asksSide } from "../shops/den";
@@ -36,7 +37,6 @@ import type { Garage } from "../shops/garages";
 import { Inside } from "../shops/inside";
 import { nextDoor } from "../shops/nextdoor";
 import type { Unit } from "../shops/units";
-import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
 import { animalsAt } from "../traffic/herds";
 import { lineColour } from "../traffic/linecolours";
@@ -98,9 +98,10 @@ import {
   type PatchIndex,
   wholeBoxShape,
 } from "./meshes";
+import type { Other } from "./other";
 import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
-import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
+import { drawBelow, drawOthers, drawPlay, reachOf } from "./play";
 import { railwaySolids } from "./railway";
 import { DrawnRides } from "./rides";
 import { drawHoles, drawInside, restSolids, roomSolids } from "./room";
@@ -1750,8 +1751,7 @@ export class CityView {
   }
   /** Lets them move up to this moment, and keeps the camera on them. */
   private runPlay(play: World, wide: number) {
-    play.grip = gripOf(this.sky.weather);
-    play.town.sea.blows(this.sky.weather);
+    feels(play.town, this.sky.weather);
     play.time = this.moment;
     // In a room the clock can go back, when the owner's device goes on from a save.
     if (this.moment < this.played) this.played = this.moment;
