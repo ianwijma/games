@@ -425,24 +425,6 @@ export class Mirror extends Town {
     const moment = ships.ferryUnder(car ?? hero) ? { at: ships.clock ?? this.flow.time } : {};
     return packControls({ ...own, ...moment, see, n: this.first, r });
   }
-  /** The crane they work, and what they lifted. */
-  private rig({ machines }: World): Rig | null {
-    const { run, holds } = machines;
-    if (!run && !holds) return null;
-    const load = holds && {
-      ref: this.refTo(holds),
-      x: holds.x,
-      y: holds.y,
-      h: holds.h,
-      dir: holds.dir % (Math.PI * 200),
-      vx: holds.vx,
-      vy: holds.vy,
-    };
-    if (!run) return { crane: "", turn: 0, out: 0, high: 0, x: 0, y: 0, load };
-    const [x, y] = machines.spot();
-    const { turn, out, high } = run.hook;
-    return { crane: run.machine.key, turn: turn % (Math.PI * 200), out, high, x, y, load };
-  }
 
   // --- What comes in ---
 
@@ -477,7 +459,7 @@ export class Mirror extends Town {
     }
     this.strips.splice(0, this.strips.length, ...near.strips);
     this.closed.splice(0, this.closed.length, ...near.closed);
-    this.told = near.air;
+    this.hovers(near);
     if (near.jails !== this.jails) {
       this.jails = near.jails;
       me?.jailed();
@@ -493,9 +475,8 @@ export class Mirror extends Town {
       this.first++;
     }
     if (me && near.ack >= this.paid) me.score = near.money;
-    if (near.ack >= this.sat) this.table = me?.seat ? near.table : null;
-    [this.eyes, this.shutFor] = [near.watched, near.barred];
-    [this.job, this.locked] = [near.job, near.locked];
+    this.playing(near);
+    this.hired(near);
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
     this.lines = near.hoses;
@@ -546,6 +527,9 @@ export class Mirror extends Town {
   /** The cranes of the others, and for how many messages the town disagreed about what hangs on theirs. */
   private readonly cranes = new Map<string, CraneTrack>();
   private doubts = 0;
+  /** What was on their hook or their forks after the last step. */
+  private had: Loose | null = null;
+  /** The news about them. */
   private lifted(t: number, near: Near) {
     const { machines } = this.me ?? {};
     for (const c of near.cranes) {
@@ -591,6 +575,35 @@ export class Mirror extends Town {
       };
       mine.set(key, { hook, left: null });
     }
+  }
+  /** The crane they work themselves, and what they lifted: for the owner's device. */
+  private rig({ machines }: World): Rig | null {
+    const { run, holds } = machines;
+    if (!run && !holds) return null;
+    const load = holds && {
+      ref: this.refTo(holds),
+      x: holds.x,
+      y: holds.y,
+      h: holds.h,
+      dir: holds.dir % (Math.PI * 200),
+      vx: holds.vx,
+      vy: holds.vy,
+    };
+    if (!run) return { crane: "", turn: 0, out: 0, high: 0, x: 0, y: 0, load };
+    const [x, y] = machines.spot();
+    const { turn, out, high } = run.hook;
+    return { crane: run.machine.key, turn: turn % (Math.PI * 200), out, high, x, y, load };
+  }
+  /** In a step: whether what hung on their hook or lay on their forks after the last one is still there. */
+  letsDown() {
+    const holds = this.me?.machines.holds ?? null;
+    const had = this.had && this.cars.get(this.had);
+    if (this.had !== holds && had) {
+      // They let it go. It falls here at once, and in the town a moment later.
+      had.held = false;
+      this.hand(had, FALLS);
+    }
+    this.had = holds;
   }
 
   /**
@@ -1065,7 +1078,7 @@ export class Mirror extends Town {
     return (car.from ? hashText(car.from) : this.cars.get(car)?.was) ?? 0;
   }
   /** From now on it moves by itself for so many seconds. */
-  private hand(f: Followed, seconds: number) {
+  hand(f: Pick<Followed, "own">, seconds: number) {
     f.own = this.shownAt + seconds;
   }
 
@@ -1513,6 +1526,10 @@ export class Mirror extends Town {
   /** The police helicopter as this page shows it, and as the town said last. It flies there softly. */
   private air: Flying | null = null;
   private told: Flying | null = null;
+  /** The news about it. */
+  private hovers(near: Near) {
+    this.told = near.air;
+  }
   override get flying(): Flying | null {
     return this.air;
   }
@@ -1611,8 +1628,13 @@ export class Mirror extends Town {
 
   // --- A job for the whole group ---
 
+  /** What they see of it, and the car that is locked because of it, or 0. */
   private job: JobSight | null = null;
   private locked = 0;
+  /** The news about it. */
+  private hired(near: Near) {
+    [this.job, this.locked] = [near.job, near.locked];
+  }
   override jobOf(): JobSight | null {
     return this.job;
   }
@@ -1663,6 +1685,14 @@ export class Mirror extends Town {
   /** How it stands where they play, and the report with which they sat down: what came before that is old. */
   private table: TableView | null = null;
   private sat = 0;
+  /** Who watches them there, and the shops that do not let them in any more. */
+  private eyes: Watched | null = null;
+  private shutFor: readonly number[] = [];
+  /** The news about all of that. */
+  private playing(near: Near) {
+    if (near.ack >= this.sat) this.table = this.me?.seat ? near.table : null;
+    [this.eyes, this.shutFor] = [near.watched, near.barred];
+  }
   override sitDown(_by: Guest, { place, stool }: Sits) {
     this.table = null;
     this.sat = this.send(["sit", this.me?.shop ?? 0, place.n, stool]);
@@ -1682,8 +1712,6 @@ export class Mirror extends Town {
   override tableOf(): TableView | null {
     return this.table;
   }
-  private eyes: Watched | null = null;
-  private shutFor: readonly number[] = [];
   override watched(): Watched | null {
     return this.eyes;
   }
@@ -1733,17 +1761,6 @@ export class Mirror extends Town {
     if (this.beside && !rides && this.beside !== car) this.joined = this.send(["off"]);
     this.beside = rides;
   }
-  /** The same for what hangs on their hook or lies on their forks. */
-  letsDown() {
-    const holds = this.me?.machines.holds ?? null;
-    const had = this.had && this.cars.get(this.had);
-    if (this.had !== holds && had) {
-      // They let it go. It falls here at once, and in the town a moment later.
-      had.held = false;
-      this.hand(had, FALLS);
-    }
-    this.had = holds;
-  }
   /** What moves by itself here for a moment, until it slides into what the owner's device says. */
   rollsOn() {
     const car = this.me?.hero.car ?? null;
@@ -1758,8 +1775,6 @@ export class Mirror extends Town {
       if (e && this.now - e.since > lastsFor(e)) this.effects.splice(i, 1);
     }
   }
-  /** What was on their hook or their forks after the last step. */
-  private had: Loose | null = null;
   /** They are not in this car any more: from here on the owner's device lets it roll out. */
   private left(car: Loose) {
     this.leave(car);

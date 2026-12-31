@@ -4,16 +4,31 @@
  *
  * **A piece never takes `Mirror`,** also not as a type: that would be a circle. It takes `ThisPage`, that says by name what it needs of it.
  * With `PageHost` alone it is as free as a feature. Whatever is added to that here still ties it to the cars or to the clock of `Mirror`.
+ *
+ * **With something to remember it is a `Piece`,** and a field of `Mirror` that is made once. Without that it is functions, that get the page
+ * first. What replaces a method of the town is not in here: that is still in `Mirror`, and looks at the piece.
  */
 import type { Stats } from "../../play/lives";
 import type { Loose } from "../../play/loose";
 import type { PageHost } from "../part";
 import type { TownEvent } from "../wire/events";
 
+/** What a page knows of a loose car. */
+interface Known {
+  /** Its number in the town, or 0 as long as only this page knows of it. */
+  readonly id: number;
+  /** On somebody's hook or forks, or in the hands of a buyer. */
+  held: boolean;
+  /** Until this moment it moves by itself. */
+  own: number;
+}
+
 export type ThisPage = PageHost & {
-  /** Every loose car that this page knows of, with its number in the town: 0 as long as that did not hear of it. */
-  readonly cars: ReadonlyMap<Loose, { readonly id: number }>;
+  /** Every loose car that this page knows of. */
+  readonly cars: ReadonlyMap<Loose, Known>;
   readonly byId: ReadonlyMap<number, Loose>;
+  /** From now on that car moves by itself for so many seconds. */
+  hand(car: Known, seconds: number): void;
   /** The car they drove after the last step. */
   wheel: Loose | null;
   /** Another player rammed them. */
@@ -25,3 +40,8 @@ export type ThisPage = PageHost & {
   /** What they did in all their lives, as it was when they asked last. */
   stats: Stats | null;
 };
+
+/** One with a state of its own. When it is made the page is not ready yet, so the first value of a field does not look at it. */
+export abstract class Piece {
+  constructor(protected readonly page: ThisPage) {}
+}
