@@ -9,13 +9,11 @@ import type { Concourse } from "../concourse";
 import { ferrySign } from "../ferrysign";
 import { carOf } from "../guest";
 import { APART } from "../height";
+import { Part } from "../part";
 import { isStanding, trainAt } from "../tracks";
 import type { Board, Choice } from "../travelsign";
-import { RUN, WALK, runs } from "./pace";
-import { Part } from "../part";
 import type { Wish } from "../world";
-
-
+import { RUN, runs, WALK } from "./pace";
 
 export class Transit extends Part {
   travel(wish: Wish): boolean {
