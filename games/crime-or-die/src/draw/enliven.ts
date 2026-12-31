@@ -14,9 +14,9 @@ import { drawHoles, drawInside } from "./room";
 import { MOST_BITES } from "./shaders";
 import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { drawOil, drawOilFire } from "./spill";
-import type { CityView } from "./view";
 import { GLOW_BYTES } from "./viewfields";
 import { levelOf, park } from "./viewrooms";
+import type { Viewed } from "./viewstate";
 import { drawHatch } from "./waterdoor";
 
 /** From higher than this, in metres of map on the screen, trams, buses and all that lives in the streets are left out. */
@@ -25,7 +25,7 @@ export const RIDES = 1600;
 const FAR_HOLES = 70;
 
 /** Lets the streets live up to this moment, and hands them to the graphics card. */
-export function enliven(me: CityView, view: Bounds, floor: number): boolean {
+export function enliven(me: Viewed, view: Bounds, floor: number): boolean {
   const { flow, camera, look } = me;
   const { alive } = me.live;
   if (!flow || !alive || camera.height > RIDES) return false;

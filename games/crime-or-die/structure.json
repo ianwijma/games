@@ -250,7 +250,8 @@
     },
     "draw/index.ts": {
       "draw/gl.ts": ["Bounds"],
-      "draw/view.ts": ["Camera", "CityView", "Stats"]
+      "draw/view.ts": ["CityView"],
+      "draw/viewstate.ts": ["Camera", "Stats"]
     },
     "level/index.ts": {
       "level/error.ts": ["LevelError", "Trouble"],
@@ -416,14 +417,6 @@
     ],
     ["scenes/bots.ts", "scenes/evening.ts", "scenes/long.ts"],
     ["designer/navigate.tsx", "designer/transit.tsx"],
-    [
-      "draw/enliven.ts",
-      "draw/view.ts",
-      "draw/viewbuild.ts",
-      "draw/viewcamera.ts",
-      "draw/viewpatches.ts",
-      "draw/viewrooms.ts"
-    ],
     ["scenes/compare.ts", "scenes/kit.ts"]
   ],
   "allowed": {

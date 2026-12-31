@@ -1,3 +1,4 @@
 /** The map drawer. Needs a canvas, nothing else. The map generator page and the game both use it. */
 export type { Bounds } from "./gl";
-export { type Camera, CityView, type Stats } from "./view";
+export { CityView } from "./view";
+export type { Camera, Stats } from "./viewstate";
