@@ -155,6 +155,8 @@ describe("the job of the group", () => {
     const { me, hero, does, run, sight } = job({ can: "work" });
     const { x } = hero;
     hero.v = 3;
+    // Before anybody did anything, too.
+    expect(policeTown(city, HERE).me.works).toBe(false);
     run(STEP, { help: true, push: 1, toward: 0 });
     expect([me.works, hero.v, hero.x]).toEqual([true, 0, x]);
     run(0.3, { help: true, push: 1, toward: 0 });

@@ -76,10 +76,11 @@ describe("the button for what a vehicle does", () => {
     expect(count()).toEqual([1, 1, 0]);
     run(STEP / 2);
     count();
-    // A car without forks.
+    // A car without forks, and without an arm.
     me.hero.car = null;
-    seat("merrow");
+    const car = seat("merrow");
     expect(steps(2, true)).toEqual([0, 2, 0]);
+    expect(car.arm).toBeUndefined();
     expect(steps(1, false)).toEqual([0, 1, 0]);
     // In a crane it is only about its hook.
     me.hero.car = null;
@@ -88,6 +89,14 @@ describe("the button for what a vehicle does", () => {
     Object.assign(machines, { run: { vx: 0, vy: 0 } });
     expect(steps(3, true)).toEqual([0, 0, 1]);
     expect(steps(2, false)).toEqual([0, 0, 0]);
+  });
+
+  test("the very first step can be a push", () => {
+    const { me, run, seat } = policeTown(city, HERE);
+    const lift = vi.spyOn(me.machines, "lift").mockImplementation(() => {});
+    seat("prongs");
+    run(STEP / 2, { special: true });
+    expect(lift).toHaveBeenCalledTimes(1);
   });
 
   test("a fire engine sprays for as long as it is down", () => {
@@ -139,6 +148,8 @@ describe("the arm of a digger", () => {
     [me.near.kerbs, flow.bodies] = [[], []];
     for (const c of [...town.loose]) if (c !== digger) town.remove(c);
     vi.spyOn(town, "crash").mockImplementation(() => {});
+    // On a deck, and it stays there: so it is about how much higher something is than the digger.
+    Object.defineProperty(digger, "h", { get: () => 4, set: () => {} });
     const hits: string[] = [];
     const names = new Map<unknown, string>();
     const notes = (did: string, what: unknown, ...more: unknown[]) =>
