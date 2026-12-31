@@ -1,8 +1,9 @@
 // Paths to files that the move does not write new, because they are no import and stand in no call it knows: a glob, a path that
-// waits under a name, `require`. When one of these means a file that this run changes, the move stops, and the proof is red.
+// waits under a name, `require`. When one of these means a file that this run changes, the move stops, and the proof is red. The
+// same when code that moves has `import.meta` in it: that is another thing in another file.
 import path from "node:path";
 import ts from "typescript";
-import { pathsIn, targetIn, wayTo } from "./tree.mjs";
+import { namesOf, pathsIn, targetIn, wayTo } from "./tree.mjs";
 
 const bareOf = (text) => text.replace(/\?.*$/, "").replace(/\.tsx?$/, "");
 
@@ -47,6 +48,17 @@ const globsIn = (node) => {
     : undefined;
 };
 
+/** Whether the options of a glob say `query: "?raw"`. Only when that is certain, so nothing in there may be worked out. */
+function readsText(options) {
+  if (!options || !ts.isObjectLiteralExpression(options)) return false;
+  const nameOf = ({ name }) =>
+    name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : undefined;
+  const all = [...options.properties];
+  if (!all.every((one) => ts.isPropertyAssignment(one) && nameOf(one))) return false;
+  const queries = all.filter((one) => nameOf(one) === "query").map((one) => one.initializer);
+  return queries.length === 1 && ts.isStringLiteralLike(queries[0]) && queries[0].text === "?raw";
+}
+
 /** Whether a name is a constant with a text in it. Then that text is looked at where it stands. */
 function isKnown(node, checker) {
   if (ts.isStringLiteralLike(node)) return true;
@@ -81,18 +93,23 @@ export function hiddenIn(code, file, plan) {
     if (!patterns?.every(({ pattern }) => pattern))
       return say(glob, "has a glob that cannot be read");
     // Only the text of a file: then the barrel may be in it, because that stays as it is.
-    const isText = /query:\s*["']\?raw["']/.test(glob.arguments[1]?.getText() ?? "");
+    const isText = readsText(glob.arguments[1]);
     // Also the files that this run makes: a glob would get one more.
     const all = new Map([
       ...[...created].map((name) => [name, `${name}.ts`]),
       ...[...files].map(([name, one]) => [name, one.file]),
     ]);
+    const isIn = (name) =>
+      patterns.some(({ not, pattern }) => !not && pattern.test(all.get(name))) &&
+      !patterns.some(({ not, pattern }) => not && pattern.test(all.get(name)));
+    // Nor does it matter that code goes from one file to another, when it reads the text of both.
+    const readsBoth = (name) => {
+      const own = plan.moves.filter(({ from, to }) => from === name || to === name);
+      return own.length > 0 && own.every(({ from, to }) => isIn(from) && isIn(to));
+    };
     const hit = [...all].find(
-      ([name, at]) =>
-        isTouched(name) &&
-        !(isText && plan.skips(file, name)) &&
-        patterns.some(({ not, pattern }) => !not && pattern.test(at)) &&
-        !patterns.some(({ not, pattern }) => not && pattern.test(at)),
+      ([name]) =>
+        isTouched(name) && isIn(name) && !(isText && (plan.skips(file, name) || readsBoth(name))),
     );
     if (hit) say(glob, `has a glob with ${hit[0]} in it`);
   };
@@ -115,5 +132,23 @@ export function hiddenIn(code, file, plan) {
     ts.forEachChild(node, visit);
   };
   visit(source);
+
+  // `import.meta` is about the file it stands in. A path in `new URL("./…", import.meta.url)` is written new, or looked at above.
+  // Without `./` or `../` nothing here knows it for a path.
+  const meta = (node) => {
+    if (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
+      const call = node.parent.parent;
+      const isPath =
+        ts.isNewExpression(call) &&
+        takesPath(call) === "new URL" &&
+        ts.isStringLiteralLike(call.arguments[0]) &&
+        /^\.\.?\//.test(call.arguments[0].text);
+      if (!isPath) say(call, "takes import.meta along to another file");
+    }
+    ts.forEachChild(node, meta);
+  };
+  const names = plan.moves.filter(({ from }) => from === file).flatMap((one) => one.names);
+  for (const node of source.statements)
+    if (plan.files.has(file) || namesOf(node).some((one) => names.includes(one))) meta(node);
   return found;
 }
