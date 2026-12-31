@@ -160,6 +160,11 @@ test("a whole burst is one fright, but the police count every shot of it", () =>
   at(50.6);
   expect(alarm).toHaveBeenCalledTimes(3);
   expect(town.lastBang).toEqual({ x: 50.6, y: 4, at: 50.6 });
+  // Exactly a quarter of a second later is another one.
+  expect([at(60), at(60.25)]).toEqual([4, 5]);
+  // Whoever could call the police still stands there when they hear of it: only then everybody runs.
+  const [calls, runs] = [crime, alarm].map((s) => s.mock.invocationCallOrder.at(-1) as number);
+  expect(calls).toBeLessThan(runs as number);
 });
 
 // --- Between the walls of a shop ---
@@ -255,6 +260,9 @@ test("who hears it runs, further off when it is big, and the police hear who it 
     expect(alarm).toHaveBeenLastCalledWith(AT.x, AT.y, near6(far), 3.4);
   }
   expect(crime.mock.calls).toEqual([1, 2, 3].map(() => [me, "blast", AT.x, AT.y]));
+  // Here everybody runs first, so who runs does not call the police.
+  const [runs, calls] = [alarm, crime].map((s) => s.mock.invocationCallOrder[0] as number);
+  expect(runs).toBeLessThan(calls as number);
 });
 
 test("it pays for the car that exploded by its model, and a rocket by itself, when it pays at all", () => {
@@ -484,6 +492,8 @@ test("of something long the end can be close by, and what is further away stays 
     [30, true],
   ];
   expect([tries(7.99, 4), tries(8.01, 4)]).toEqual([slides, stays]);
+  // Exactly there it still counts, and exactly where the wrecks end it is none.
+  expect([tries(8, 4), tries(4, 4)]).toEqual([slides, slides]);
   expect([tries(11.49, 12), tries(11.51, 12)]).toEqual([[30, expect.any(Boolean)], stays]);
   // Its end is within what it wrecks, and its middle is not.
   expect(tries(7.49, 12)[0]).toBe(100);
@@ -590,6 +600,8 @@ test("armour takes more than one, and what is made for it gets through faster", 
   expect(tries(VAN, 1, { damage: 60 })).toEqual([100, near6(0.4 + 0.15), me]);
   expect(tries(VAN, 1, { damage: 60, fuse: 0.2 })).toEqual([100, 0.2, me]);
   expect(tries(VAN, 1, { damage: 44 })).toEqual([near6(99), Infinity, me]);
+  // Exactly where the wrecks end it only gets a dent.
+  expect(tries(VAN, 1, { ...away(4), long: 4 })).toEqual([15, Infinity, me]);
 });
 
 test("a car with others in it flies but does not break, when the rules say so and it is no car that explodes", () => {
@@ -797,8 +809,8 @@ test("when its time is over it explodes, once: it is a wreck that burns, and who
   burns(car);
   expect([burst.mock.calls.length, spreads.mock.calls.length]).toEqual([1, 0]);
   // One whose time was over a moment ago goes too, and a second later it counts as one that went.
-  for (const fuse of [-0.9, -1.1]) burns(make(MERROW, 3, 0.6, { damage: 90, fuse }));
-  expect(burst).toHaveBeenCalledTimes(2);
+  for (const fuse of [STEP, 0, -1, -1.1]) burns(make(MERROW, 3, 0.6, { damage: 90, fuse }));
+  expect(burst).toHaveBeenCalledTimes(4);
 });
 
 test("a lorry with a tank explodes where the tank is, and with any other trailer where the lorry is", () => {

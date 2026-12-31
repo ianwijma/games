@@ -391,6 +391,28 @@ describe("what comes of a report", () => {
     expect(events(burnt)).toEqual([{ k: "burn", to: "bo", by: "ann", much: 12 }]);
   });
 
+  test("a bang on the owner's device: every page hears where, what exploded and whose rocket it was", () => {
+    const { town, ann, own } = open();
+    // Nothing is close: no tram and no shop.
+    town.flow.bodies = [];
+    vi.spyOn(town.stands, "unitsNear").mockReturnValue([]);
+    const at = { ...near(-60, 40), h: 0 };
+    const bang = { wrecks: 1, pushes: 2, spreads: false, pays: 0 };
+    town.burst(at, bang, ann, null);
+    town.burst(at, bang, ann, own(1));
+    const s = { kind: "blast", ...at, size: 2 };
+    expect(town.events).toEqual([
+      { k: "see", s, of: "ann" },
+      { k: "see", s, car: 1 },
+    ]);
+    // In a shop it is other news: each page shows that itself, and only the glass is for the town.
+    town.events.length = 0;
+    const tears = vi.spyOn(town, "tears").mockImplementation(() => {});
+    town.boom(3, 4, 0, SHOP, ann, 5);
+    expect(town.events).toEqual([{ k: "boom", by: "ann", shop: SHOP, x: 3, y: 4, h: 0, size: 5 }]);
+    expect(tears.mock.calls).toEqual([[3, 4, 0, SHOP, 5, ann]]);
+  });
+
   test("a blow in a shop goes on to all the other pages", () => {
     const own = goes((m, { me }) => m.brawl(indoors, 5, 12, SHOVE, me), inShop);
     const about = { k: "inside", by: "ann", shop: SHOP, n: 5, vx: 3, vy: 4, hurts: true };

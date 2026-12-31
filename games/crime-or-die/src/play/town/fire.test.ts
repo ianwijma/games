@@ -259,6 +259,10 @@ test("a tree that somebody put out in time stays, also in its last moment", () =
   blazes();
   expect(town.fires.map((f) => f.tree?.key)).toEqual(["tree:3"]);
   expect(takes).not.toHaveBeenCalled();
+  // One that has exactly this step left is gone after it.
+  Object.assign(town.fires[0] as Fire, { left: STEP });
+  blazes();
+  expect([town.fires.length, takes.mock.calls.length]).toEqual([0, 1]);
 });
 
 test("the fire of a wreck goes where the wreck goes, and out with it", () => {
@@ -368,9 +372,9 @@ test("cars in it are pushed away, light ones most, but not on a bridge over it",
     const all = edges(wide).map(([a, b, wet]) => {
       return { wet, car: make("merrow", 1, { ...inWater(engine, a, b), mass: 900, vx: 1, vy: 2 }) };
     });
-    for (const h of [-1.6, -1.4, 1.4, 1.6]) {
+    for (const h of [-1.6, -1.5, 1.5, 1.6]) {
       const car = make("merrow", 1, { ...inWater(engine, 9), mass: 900, vx: 1, vy: 2, h });
-      all.push({ car, wet: Math.abs(h) < 1.5 });
+      all.push({ car, wet: Math.abs(h) < 1.55 });
     }
     // It is about how high the engine stands, and not about the street.
     for (const { car } of [{ car: engine }, ...all]) car.h += 5;
