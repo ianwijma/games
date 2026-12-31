@@ -40,7 +40,7 @@ import type { Before } from "./indoors/doors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
+import { type Dropped, JUMP, type Loose, SLOW } from "./loose";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
@@ -110,8 +110,6 @@ export interface Wish extends Steering {
   /** They changed their mind, and do not throw what they hold back. */
   off?: boolean;
 }
-/** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
-export const JUMP = 4;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
 

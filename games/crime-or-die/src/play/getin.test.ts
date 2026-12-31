@@ -13,13 +13,12 @@ import { TANK } from "./army";
 import { TRACTOR } from "./boxes";
 import { APART } from "./height";
 import type { Kerb, Wall } from "./kerb";
-import { type Loose, SLOW } from "./loose";
+import { JUMP, type Loose, SLOW } from "./loose";
 import { BODY } from "./shove";
 import { PLAIN, testSpot } from "./testspot";
 import { asked, sameStreet } from "./teststreet";
 import { when } from "./testwhen";
 import { SHIP } from "./vessel";
-import { JUMP } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
