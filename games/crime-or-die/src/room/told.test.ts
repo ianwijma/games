@@ -3,7 +3,7 @@
  * three times and then only now and then, and what did not fit was not told. So the same town gives another message the second time.
  *
  * Everything here happens out at sea: see `testsea.ts`. The bytes are those of 31 December 2026. From which distance something is told, and
- * what is said of it: `tells.test.ts`.
+ * what is said of it: `gathers.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { asSent, inLines, pinsIn } from "../map/testpins";

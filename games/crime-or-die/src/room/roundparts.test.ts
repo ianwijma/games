@@ -4,9 +4,9 @@
  * fields: `saveround.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import type { HeadParts } from "./head";
+import type { Head, HeadParts } from "./head";
 import type { GARAGE } from "./round/garage";
-import type { RoundPart } from "./roundpart";
+import type { RoundPart, Tick } from "./roundpart";
 import {
   dayBreaks,
   duskFalls,
@@ -14,7 +14,9 @@ import {
   KEPT,
   newMemories,
   newParts,
+  partsShow,
   partsStep,
+  partsTell,
   readParts,
   reseated,
   roundOpens,
@@ -81,6 +83,21 @@ describe("the lists do not compile", () => {
     expect([vague, said]).toEqual([{}, {}]);
   });
 
+  test("when a part steps with something that it does not remember, or that nobody can write in", () => {
+    type Steps = (head: Head, ctx: Tick, memory: { empty: number }) => void;
+    type Forgot = { name: "garage"; steps: Steps };
+    // @ts-expect-error: there is no `empty`, so all that it reckons with it is no number.
+    const forgot: Record<WrongIn<readonly [Forgot, Others]>, never> = {};
+    type Loose = { name: "garage"; steps: Steps; remembers: () => number };
+    // @ts-expect-error: a number stays what it was, whatever `steps` makes of it.
+    const loose: Record<WrongIn<readonly [Loose, Others]>, never> = {};
+    type Knows = { name: "garage"; steps: Steps; remembers: () => { empty: number } };
+    const knows: Record<WrongIn<readonly [Knows, Others]>, never> = {};
+    type Needs = { name: "garage"; steps: (head: Head, ctx: Tick) => void };
+    const needs: Record<WrongIn<readonly [Needs, Others]>, never> = {};
+    expect([forgot, loose, knows, needs]).toEqual([{}, {}, {}, {}]);
+  });
+
   test("when a part does something in a tick and is not in the list for that, or is in there twice or for nothing", () => {
     type Kept = readonly [Garage, Others];
     // @ts-expect-error: the garage has steps, and nobody would take them.
@@ -106,7 +123,7 @@ describe("the lists do not compile", () => {
 /** Everything that a part can have. A new one here is one that `is asked as itself` has to call. */
 const ALL = {
   ...{ begins: 0, reads: 0, hears: 0, reseats: 0, travels: 0 },
-  ...{ opens: 0, dusk: 0, dawn: 0, remembers: 0, steps: 0 },
+  ...{ tells: 0, shows: 0, opens: 0, dusk: 0, dawn: 0, remembers: 0, steps: 0 },
 } satisfies Record<Exclude<keyof RoundPart, "name">, 0>;
 const WHAT = Object.keys(ALL) as (keyof typeof ALL)[];
 
@@ -131,6 +148,8 @@ describe("every part", () => {
       for (const { name } of KEPT) hearsPart(head, { k: name } as never);
       reseated(head, new Map());
       travelled(head);
+      partsTell(live.town, head);
+      partsShow(live.town as never, head, "ann");
       roundOpens(head, live);
       for (const tells of [duskFalls, dayBreaks]) tells(head, ctx);
       partsStep(head, ctx, newMemories());

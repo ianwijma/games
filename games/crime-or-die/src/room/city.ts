@@ -157,15 +157,12 @@ export class LiveCity {
    * numbers of their reports go on, so nothing they say from now on is taken for old news.
    */
   dawn() {
-    const { sold } = this.town.dealers;
-    this.renew();
-    for (const [name, times] of sold) this.town.dealers.sold.set(name, times);
-    this.town.dealers.overnight();
+    this.renew(true);
   }
-  /** Overnight they went to another city (row 300). The buyers there never bought anything of them. */
+  /** Overnight they went to another city (row 300). */
   move(city: City, settings: Settings) {
     [this.city, this.settings, this.old, this.place] = [city, settings, null, -1];
-    this.renew();
+    this.renew(false);
   }
   /**
    * A new round of who roams free: everybody comes in again with their cash and their guns, on foot, and stands at the
@@ -185,11 +182,11 @@ export class LiveCity {
     this.home = this.start();
     this.town.supplies.home = this.home;
   }
-  /** The same city without anything that happened in it, and everybody at the beginning. */
-  private renew() {
+  /** A city without anything that happened in it, and everybody at the beginning. `isSame`: it is the one of yesterday. */
+  private renew(isSame: boolean) {
     const old = this.town;
     [this.flow, this.town] = this.build();
-    for (const inherit of HEIRS) inherit(this.town, old);
+    for (const inherit of HEIRS) inherit(this.town, old, isSame);
     this.home = this.start();
     this.town.supplies.home = this.home;
     this.log.length = 0;

@@ -1,7 +1,7 @@
 /**
  * What a page does with a message of the owner's device, and in which order: which car is theirs, who is at the wheel, what came loose out
  * of the traffic, and what it does not believe any more after a break in the connection or a night. What it holds of single features is in
- * `pagepieces.test.ts`, and what comes the other way in `tells.test.ts`.
+ * `pagepieces.test.ts`, and what the owner's device says in `gathers.test.ts`.
  *
  * It gives a page a message and looks at what is there then, and not at who took it in. So it stays as it is when that code moves.
  */

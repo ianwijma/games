@@ -111,16 +111,28 @@ export function compares({ program, base, names, tells }) {
   if (was.length === 0 || was.length !== is.length) {
     throw new Error(`${was.length} scenes on the base, and ${is.length} here`);
   }
-  let others = 0;
+  let [others, half] = [0, 0];
   const all = {};
   for (const [k, own] of is.entries()) {
     const old = was[k];
     if (old.name !== own.name) throw new Error(`${old.name} is ${own.name} here`);
-    if (old.failed || own.failed) throw new Error(`${own.name} stops: ${old.failed ?? own.failed}`);
+    // Then this program gets in the way of the scene. What came before that is still compared, and so are all others.
+    if (old.failed || own.failed) {
+      const stops = (one) => (one.failed ? `stops: ${one.failed}` : "plays on");
+      console.log(
+        `${own.name}, picture ${own.codes.length}: it ${stops(own)}. The base ${stops(old)}`,
+      );
+      if (old.failed === own.failed) half++;
+    }
     for (const [what, n] of Object.entries(own.many)) all[what] = (all[what] ?? 0) + n;
     const at = own.codes.findIndex((code, n) => code !== old.codes[n]);
-    if (at < 0 && own.codes.length === old.codes.length) continue;
+    const alike = own.codes.length === old.codes.length && own.failed === old.failed;
+    if (at < 0 && alike) continue;
     others++;
+    if (at < 0) {
+      console.log(`NOT THE SAME: ${own.name}, one of the two stops before the other`);
+      continue;
+    }
     console.log(`NOT THE SAME: ${own.name}, picture ${at}`);
     const [[a], [b]] = roots.map((root) => side(program, root, "--show", `${own.name}@${at}`));
     console.log(`  ${JSON.stringify(firstOther(a, b))}`.slice(0, 2000));
@@ -128,5 +140,6 @@ export function compares({ program, base, names, tells }) {
   console.log(
     others > 0 ? `${others} of ${is.length} scenes are not the same` : tells(all, is.length),
   );
-  if (others > 0) process.exitCode = 1;
+  if (half > 0) console.log(`But ${half} of them only as far as they played`);
+  if (others > 0 || half > 0) process.exitCode = 1;
 }
