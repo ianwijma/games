@@ -2,14 +2,13 @@
 import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";
 import { clockOf, countdown } from "../designer/clock";
+import { dollars } from "../designer/dollars";
 import type { DayNow } from "../play/daynow";
 import { newsOf } from "../play/hitlist";
 import { labelOf } from "../play/wanted";
 import { blowText, windText } from "../sky/wind";
 import type { RoomPage } from "./page";
 import { EVENING, isWaiting, LAST_CALL, madeIt, type Run } from "./run";
-
-export const dollars = (n: number): string => `$${Math.round(n).toLocaleString("en")}`;
 
 /** How the day stands, for the top of the screen. */
 export const dayNow = (run: Run, now: number): DayNow => ({

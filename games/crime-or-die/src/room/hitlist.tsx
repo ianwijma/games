@@ -4,14 +4,14 @@
  */
 import "./wanted.css";
 import type { ReactElement } from "react";
+import { useBeat } from "../designer/beat";
 import { countdown } from "../designer/clock";
+import { dollars } from "../designer/dollars";
 import type { Goal } from "../play/goal";
 import { cargoOf, goalOf, type Hit, type HitKind, saysOf } from "../play/hitlist";
 import { farText } from "../play/places";
 import type { World } from "../play/world";
-import { useBeat } from "./oddjobs";
 import type { RoomPage } from "./page";
-import { dollars } from "./today";
 import { Picture } from "./wanted";
 
 const PICTURES: Record<Exclude<HitKind, "wreck">, ReactElement> = {

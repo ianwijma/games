@@ -8,6 +8,7 @@ import "./night.css";
 import type { PlayerId } from "@games/game";
 import { useWorldSave } from "@games/react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { dollars } from "../designer/dollars";
 import { doesNow } from "../designer/ownkeys";
 import { MOST_HEAT } from "../play/law";
 import type { RoomPage } from "./page";
@@ -22,7 +23,6 @@ import {
   type Run,
   worst,
 } from "./run";
-import { dollars } from "./today";
 
 /** A dot in somebody's own colour. */
 const Dot = ({ colour }: { colour: string }) => (
