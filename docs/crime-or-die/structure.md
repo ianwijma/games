@@ -4,8 +4,9 @@ Where the code goes to, and which part of that is there already. How it is today
 [AGENTS.md](../../games/crime-or-die/AGENTS.md) of the game. Why we do this, and what was decided, is in
 [refactor/decisions.md](refactor/decisions.md).
 
-**State: stage 1 of 8, 2026-12-31. None of the new shape exists yet.** Names of files that are not there are a plan, and
-the stage that makes them can still change one. This page is updated at the end of every stage.
+**State: stages 1 and 2 are done, 3 and 4 are busy, 2026-12-31. The lists exist, the feature folders do not yet.** Names of
+files that are not there are a plan, and the stage that makes them can still change one. This page is updated at the end of
+every stage.
 
 ## Why
 
@@ -47,23 +48,29 @@ features/races/
 - A feature **never imports another feature**. What two of them share goes to `play`, `room` or `draw`.
 - Tests stand beside the files.
 
-## The lists (do not exist yet)
+## The lists
 
-A feature adds one line to each list it needs, and changes nothing else outside of its folder.
+A feature adds one line to each list it needs, and changes nothing else outside of its folder. What a line may do, and what it
+costs, is in the comment at the top of the file with the types.
 
-| List              | What is in it                                                                  | Made in |
-| ----------------- | ------------------------------------------------------------------------------ | ------- |
-| `play/systems.ts` | The order of a step, who steers, and `SYSTEM_CLASSES`: those of `town.systems` | Stage 3 |
-| `room/parts.ts`   | What each feature writes to the network and reads from it                      | Stage 3 |
-| `draw/drawers.ts` | What is drawn, in today's order                                                | Stage 3 |
-| The HUD list      | The parts of the screen while you play. Its file has no name yet               | Stage 3 |
-| The sound list    | What makes a sound. Its file has no name yet                                   | Stage 3 |
+| List                   | What is in it                                                                        | Its types       | Now            |
+| ---------------------- | ------------------------------------------------------------------------------------ | --------------- | -------------- |
+| `play/systems.ts`      | The order of a step, who steers, and `SYSTEM_CLASSES`: those of `town.systems`       | The same file   | Full           |
+| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes | `room/part.ts`  | Full           |
+| `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on              | `sound/part.ts` | Full           |
+| `draw/drawers.ts`      | What is drawn, in today's order                                                      | The same file   | Empty until S2 |
+| `designer/hudparts.ts` | The parts of the screen while you play                                               | The same file   | Empty until S1 |
+| `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together             | The same file   | Empty until X0 |
 
 - They are **written by hand, in the order of today**. The order is part of how the game works.
 - Nothing adds itself when its file loads.
 - A list that travels as a number only grows at the end.
-- They begin empty. Until a feature has moved, it goes the old way. Only `play/systems.ts` begins full: the order of a step counts, so
-  every feature has its line there already, and changes that one when it moves.
+- Until a feature has moved, it goes the old way. In a list that is full it has its line there already, and changes that one, at the
+  same place, when it moves.
+
+**A player has no list.** What one player does is a part (`play/part.ts`), made in a field of `World` or `Indoors` and called by its
+name at its own place in the step. Without state of its own it is no part, but functions that get `me` first. The first one is
+`play/world/climbing.ts`.
 
 ## Families: many things of one kind
 
@@ -101,10 +108,10 @@ them side by side.
 
 | Stage | What                                                                                             | State |
 | ----- | ------------------------------------------------------------------------------------------------ | ----- |
-| 1     | The safety net: scenes that compare the game before and after, pins, a guard on imports, fast CI | Busy  |
-| 2     | Untangle: imports the wrong way and import circles go                                            |       |
-| 3     | The contracts: the lists above, still empty. Then boat races through all of them                 |       |
-| 4     | Cut the hub files. One owner for each, and no fixes merge meanwhile                              |       |
+| 1     | The safety net: scenes that compare the game before and after, pins, a guard on imports, fast CI | Done  |
+| 2     | Untangle: imports the wrong way and import circles go                                            | Done  |
+| 3     | The contracts: the lists above. Then boat races through all of them                              | Busy  |
+| 4     | Cut the hub files. One owner for each, and no fixes merge meanwhile                              | Busy  |
 | 5     | The families                                                                                     |       |
 | 6     | The other 33 features into their folders, one pull request each                                  |       |
 | 7     | Big files that few changes touch, and the map maker into its own folder                          |       |
