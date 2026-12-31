@@ -1,0 +1,647 @@
+{
+  "the player": {
+    "counts": { "cars": 0, "bodies": 0, "walkers": 0, "rafts": 0, "oil": 0 },
+    "bytes": [
+      "7msoAYjKa//JysoAAicP////AAAAAAAA/+F7Z//SOPUAywAAAAAAAAAAAALuaygCAAAAAQnLAAAA",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    ],
+    "read": {
+      "ack": 4000000001,
+      "money": -2000000001,
+      "health": 201,
+      "armour": 202,
+      "helped": 202,
+      "gear": [9999, -1],
+      "ups": { "body": 3, "vest": 3, "aid": 3, "bag": 3 },
+      "jails": 203,
+      "watched": { "nerves": 1, "blind": false, "told": false, "card": 201 },
+      "barred": [4000000002, 1]
+    }
+  },
+  "the police": {
+    "counts": { "cars": 0, "bodies": 0, "walkers": 0, "rafts": 0, "oil": 0 },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1sQCz5vx8+iScQMVoTiDhtAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAPI+iQGDvR2GQMF3PnyKL5/BAXc+fIovpkAAf1E/OClyJYAACHY",
+      "8Ni+2IzYWs30dubYKNf2AAAAAA=="
+    ],
+    "read": {
+      "ack": 0,
+      "law": {
+        "heat": 1,
+        "seen": false,
+        "hides": 0.901961,
+        "circle": { "x": -20900.25, "y": -31500.75, "r": 40000 },
+        "grip": 0,
+        "caller": { "x": -20300.25, "y": -29600.75, "left": 4.5 },
+        "known": 180,
+        "looks": 179,
+        "cuffs": false
+      },
+      "strips": [
+        { "id": 200, "x": -20030.25, "y": -29969.75, "dir": 5.999974, "long": 6.25, "out": false },
+        { "id": 3, "x": -19970.25, "y": -30031.75, "dir": 0.999964, "long": 31.75, "out": false },
+        { "id": 4, "x": -19970.25, "y": -30031.75, "dir": 0.999964, "long": 6.25, "out": true }
+      ],
+      "closed": [{ "x": -20700.25, "y": -30800.75, "dx": -0.600003, "dy": -0.799998, "half": 15 }],
+      "air": {
+        "x": -20200.25,
+        "y": -30201.75,
+        "lx": -20202.25,
+        "ly": -30203.75,
+        "h": 20.5,
+        "dir": 5.999974,
+        "whole": 0.901961,
+        "sees": false,
+        "falls": false,
+        "army": false,
+        "gun": "fires",
+        "gx": -20204.25,
+        "gy": -30205.75
+      }
+    }
+  },
+  "what floats": {
+    "counts": { "cars": 0, "bodies": 0, "walkers": 0, "rafts": 2, "oil": 4 },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAMAApxFnEb+DP3a9Hb0",
+      "Mw/A7HgCyJxHyQOXAQAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAA",
+      "AAAAAAAAAAAAAAAAyQAJAI0BgQAAAAAAAAAAAAAAAAAAAAAQAAEAAAH0AiYovgvN8EBhqAAEnEgC",
+      "WP12yNOcQqApAAICWP12ChQAAQAeAAMCWP12ChQABgAeAAQCWP12ChQAAAAeAAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAAAAAAAAA="
+    ],
+    "read": {
+      "ack": 0,
+      "rafts": [
+        {
+          "id": 40005,
+          "x": -20010.25,
+          "y": -30011.75,
+          "dir": 5.999974,
+          "vx": -30.21,
+          "vy": 40.32,
+          "spin": -0.5,
+          "look": {
+            "stamp": 40006,
+            "keys": [
+              "pier:200:40007:201:0",
+              "pier:200:40007:201:150",
+              "pier:200:40007:203:17",
+              "pier:201:9:0:0",
+              "pier:201:9:7:0",
+              "pier:201:9:140:0"
+            ]
+          }
+        },
+        {
+          "id": 1,
+          "x": -19990.25,
+          "y": -29989.75,
+          "dir": 0.999964,
+          "vx": 30.21,
+          "vy": -40.32,
+          "spin": 2.5,
+          "look": null
+        }
+      ],
+      "oil": [
+        {
+          "id": 40008,
+          "x": -19988.25,
+          "y": -30013.75,
+          "wide": 20,
+          "old": 21.1,
+          "lit": 4000.1,
+          "burns": 4100.1
+        },
+        { "id": 2, "x": -19988.25, "y": -30013.75, "wide": 1, "old": 2, "lit": 0, "burns": 3 },
+        { "id": 3, "x": -19988.25, "y": -30013.75, "wide": 1, "old": 2, "lit": 0.5, "burns": 3 },
+        { "id": 4, "x": -19988.25, "y": -30013.75, "wide": 1, "old": 2, "lit": -1, "burns": 3 }
+      ]
+    }
+  },
+  "cars": {
+    "counts": { "cars": 3, "bodies": 0, "walkers": 0, "rafts": 0, "oil": 0 },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAA5xKI7HgOpjzsviJ",
+      "/MihwUDBwfR2yPsu6dK+l7GuOvzwYxsLFiHmAN6tvu/IyQEAAuIAMgBkAAB6OwAAAAAAlgDIKL4A",
+      "AwAAMgBkAAB6OwAAAAAAAAAPAAGcTQbFaMU29HYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    ],
+    "read": {
+      "ack": 0,
+      "cars": [
+        {
+          "id": 40010,
+          "x": -20400.25,
+          "y": -29700.75,
+          "h": -31.5,
+          "dir": 6.09997,
+          "damage": 98.823529,
+          "vx": -12.34,
+          "vy": -56.78,
+          "spin": -5.5,
+          "tilt": [-0.498012, 0.505917, -0.498012, -0.498012],
+          "police": null,
+          "load": 200,
+          "flat": false,
+          "burst": false,
+          "arm": 5.999974,
+          "locks": false,
+          "driver": 7,
+          "dim": false,
+          "along": 9,
+          "trailer": { "x": -20401.25, "y": -29698.75, "dir": 5.899978 },
+          "look": {
+            "vehicle": 27,
+            "colour": [11, 22, 33],
+            "dice": 0.901961,
+            "trailer": null,
+            "was": 3735928559,
+            "aboard": 200,
+            "mates": 201,
+            "moor": "tie"
+          },
+          "mends": 200,
+          "fuse": false,
+          "doused": false,
+          "held": false,
+          "braking": false
+        },
+        {
+          "id": 2,
+          "x": -19999.25,
+          "y": -29998.75,
+          "h": 0,
+          "dir": 2.999987,
+          "damage": 0,
+          "vx": 0,
+          "vy": 0,
+          "spin": 0,
+          "tilt": null,
+          "police": null,
+          "load": 0,
+          "flat": false,
+          "burst": false,
+          "arm": null,
+          "locks": false,
+          "driver": 0,
+          "dim": false,
+          "along": 0,
+          "trailer": { "x": -19997.25, "y": -29996.75, "dir": 0.999964 },
+          "look": null,
+          "mends": 0,
+          "fuse": false,
+          "doused": false,
+          "held": false,
+          "braking": true
+        },
+        {
+          "id": 3,
+          "x": -19999.25,
+          "y": -29998.75,
+          "h": 0,
+          "dir": 2.999987,
+          "damage": 0,
+          "vx": 0,
+          "vy": 0,
+          "spin": 1.25,
+          "tilt": null,
+          "police": null,
+          "load": 0,
+          "flat": false,
+          "burst": false,
+          "arm": null,
+          "locks": false,
+          "driver": null,
+          "dim": false,
+          "along": 0,
+          "trailer": null,
+          "look": null,
+          "mends": 0,
+          "fuse": false,
+          "doused": false,
+          "held": false,
+          "braking": false
+        }
+      ],
+      "trailers": [
+        { "id": 40013, "kind": "livestock", "x": -20300.25, "y": -30301.75, "dir": 5.999974 }
+      ]
+    }
+  },
+  "fire and cranes": {
+    "counts": { "cars": 0, "bodies": 0, "walkers": 0, "rafts": 0, "oil": 0 },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAAAAAAAH8GPvmiMj6",
+      "AAH7tPuC+1D7HgACgu5rKAP0dvea+m8DAAAABSi+AGQAyAAAAAAABfrs+rr+PkAd+uz6ugBkf3/6",
+      "7Pq6AGT/FPqI+lYB9PSA+oj6VgH0AIIAAAAAAAAAAAAAAAAA"
+    ],
+    "read": {
+      "ack": 0,
+      "fires": [{ "x": -20020.25, "y": -30021.75, "h": -12, "left": 200, "water": 12.5 }],
+      "jets": [{ "x": -20022.25, "y": -30023.75, "tx": -20024.25, "ty": -30025.75 }],
+      "pools": [
+        {
+          "x": -20026.25,
+          "y": -30027.75,
+          "h": -4.5,
+          "left": 3.555556,
+          "mine": false,
+          "wide": 1.45
+        },
+        { "x": -20026.25, "y": -30027.75, "h": 1, "left": 7.055556, "mine": false, "wide": 6.35 },
+        { "x": -20026.25, "y": -30027.75, "h": 1, "left": 7.055556, "mine": true, "wide": 1 },
+        {
+          "x": -20028.25,
+          "y": -30029.75,
+          "h": 5,
+          "left": 7,
+          "wide": 1,
+          "mine": false,
+          "behind": "smoke",
+          "out": 5.988661
+        },
+        {
+          "x": -20028.25,
+          "y": -30029.75,
+          "h": 5,
+          "left": 7,
+          "wide": 1,
+          "mine": false,
+          "behind": "roof",
+          "out": 0
+        }
+      ],
+      "cranes": [
+        {
+          "key": "spot:2:4000000003",
+          "mine": true,
+          "turn": 5.999974,
+          "out": -21.5,
+          "high": -14.25
+        },
+        { "key": "spot:3:5", "mine": false, "turn": 0.999964, "out": 1, "high": 2 }
+      ]
+    }
+  },
+  "what lies about": {
+    "counts": { "cars": 0, "bodies": 0, "walkers": 0, "rafts": 0, "oil": 0 },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AZxOBvnA+Y7zsgAAAAAAAAAAAAGcT/wYBEwAAAXeAAAAAAA="
+    ],
+    "read": {
+      "ack": 0,
+      "drops": [{ "id": 40014, "what": "smg", "x": -20032.25, "y": -30033.75, "h": -31.5 }],
+      "bags": [{ "id": 40015, "x": -21000.25, "y": -28900.75, "much": 751, "mine": false }]
+    }
+  },
+  "the traffic": {
+    "counts": { "cars": 0, "bodies": 7, "walkers": 0, "rafts": 0, "oil": 0 },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHI",
+      "yQAAAAAAAAAAAAAAAAAAB5xQMsjKy8z//h3AseCxrvR2/Y9l3AABAC4AAAAAKL4AAgAuADIAMii+",
+      "AAMQLgBkAGQovgAFAAQQLgCWAJYovgEsAAUELgD6APoovgAGIC4BLAEsKL5RfQAA"
+    ],
+    "read": {
+      "ack": 0,
+      "bodies": [
+        {
+          "id": 40016,
+          "x": -20400.25,
+          "y": -30401.75,
+          "h": -6.25,
+          "dir": 5.999974,
+          "tail": 2.500005,
+          "v": 40,
+          "line": { "service": 202, "number": 203, "leg": 204, "at": -1234.56 },
+          "look": null,
+          "braking": false,
+          "siren": false
+        },
+        {
+          "id": 1,
+          "x": -20000.25,
+          "y": -30000.75,
+          "h": 0,
+          "dir": 0.999964,
+          "tail": 0.999964,
+          "v": 9.2,
+          "line": null,
+          "look": null,
+          "braking": false,
+          "siren": false
+        },
+        {
+          "id": 2,
+          "x": -19999.25,
+          "y": -29999.75,
+          "h": 0,
+          "dir": 0.999964,
+          "tail": 0.999964,
+          "v": 9.2,
+          "line": null,
+          "look": null,
+          "braking": false,
+          "siren": false
+        },
+        {
+          "id": 3,
+          "x": -19998.25,
+          "y": -29998.75,
+          "h": 0.05,
+          "dir": 0.999964,
+          "tail": 0.999964,
+          "v": 9.2,
+          "line": null,
+          "look": null,
+          "braking": false,
+          "siren": false
+        },
+        {
+          "id": 4,
+          "x": -19997.25,
+          "y": -29997.75,
+          "h": 3,
+          "dir": 0.999964,
+          "tail": 0.999964,
+          "v": 9.2,
+          "line": null,
+          "look": null,
+          "braking": false,
+          "siren": false
+        },
+        {
+          "id": 5,
+          "x": -19995.25,
+          "y": -29995.75,
+          "h": 0,
+          "dir": 0.999964,
+          "tail": 0.999964,
+          "v": 9.2,
+          "line": null,
+          "look": null,
+          "braking": true,
+          "siren": false
+        },
+        {
+          "id": 6,
+          "x": -19994.25,
+          "y": -29994.75,
+          "h": 0,
+          "dir": 0.999964,
+          "tail": 2.000023,
+          "v": 9.2,
+          "line": null,
+          "look": null,
+          "braking": false,
+          "siren": false
+        }
+      ],
+      "missing": [{ "service": 200, "number": 201 }]
+    }
+  },
+  "people": {
+    "counts": { "cars": 0, "bodies": 0, "walkers": 8, "rafts": 0, "oil": 0 },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAAAAAACJxRnLHgTiD0yMjiAwECAwQFBgcICQoLDA0OD4Hw5gACEP+cAGRRDgMB",
+      "AgMEBQYHCAkKCwwNDg8A0mYAAwD/agCWUQ4AA4D/agCWUQ4BAAAEAP84AMhRDgAEgP84AMhRDgAB",
+      "AAVA/wYA+lEOAAYg/tQBLFEO"
+    ],
+    "read": {
+      "ack": 0,
+      "walkers": [
+        {
+          "id": 40017,
+          "x": -20400.25,
+          "y": -29600.75,
+          "z": 10,
+          "low": -3,
+          "dir": 5.988661,
+          "v": 20,
+          "state": "call",
+          "look": {
+            "look": {
+              "kind": "tourist",
+              "skin": [1, 2, 3],
+              "hair": [4, 5, 6],
+              "top": [7, 8, 9],
+              "legs": [10, 11, 12],
+              "thing": [13, 14, 15],
+              "size": 1.2,
+              "dice": 0.901961,
+              "item": "camera",
+              "head": "long"
+            },
+            "hangs": true
+          },
+          "hurt": false,
+          "burns": false
+        },
+        {
+          "id": 2,
+          "x": -20002.25,
+          "y": -29998.75,
+          "z": 0,
+          "low": 0,
+          "dir": 1.988039,
+          "v": 1.4,
+          "state": "walk",
+          "look": {
+            "look": {
+              "kind": "tourist",
+              "skin": [1, 2, 3],
+              "hair": [4, 5, 6],
+              "top": [7, 8, 9],
+              "legs": [10, 11, 12],
+              "thing": [13, 14, 15],
+              "size": 1.05,
+              "dice": 0.4,
+              "item": "camera",
+              "head": "hair"
+            },
+            "hangs": false
+          },
+          "hurt": false,
+          "burns": false
+        },
+        {
+          "id": 3,
+          "x": -20003.25,
+          "y": -29997.75,
+          "z": 0,
+          "low": 0,
+          "dir": 1.988039,
+          "v": 1.4,
+          "state": "walk",
+          "look": null,
+          "hurt": false,
+          "burns": false
+        },
+        {
+          "id": 3,
+          "x": -20003.25,
+          "y": -29997.75,
+          "z": 0.05,
+          "low": 0,
+          "dir": 1.988039,
+          "v": 1.4,
+          "state": "walk",
+          "look": null,
+          "hurt": false,
+          "burns": false
+        },
+        {
+          "id": 4,
+          "x": -20004.25,
+          "y": -29996.75,
+          "z": 0,
+          "low": 0,
+          "dir": 1.988039,
+          "v": 1.4,
+          "state": "walk",
+          "look": null,
+          "hurt": false,
+          "burns": false
+        },
+        {
+          "id": 4,
+          "x": -20004.25,
+          "y": -29996.75,
+          "z": 0,
+          "low": 0.1,
+          "dir": 1.988039,
+          "v": 1.4,
+          "state": "walk",
+          "look": null,
+          "hurt": false,
+          "burns": false
+        },
+        {
+          "id": 5,
+          "x": -20005.25,
+          "y": -29995.75,
+          "z": 0,
+          "low": 0,
+          "dir": 1.988039,
+          "v": 1.4,
+          "state": "walk",
+          "look": null,
+          "hurt": false,
+          "burns": true
+        },
+        {
+          "id": 6,
+          "x": -20006.25,
+          "y": -29994.75,
+          "z": 0,
+          "low": 0,
+          "dir": 1.988039,
+          "v": 1.4,
+          "state": "walk",
+          "look": null,
+          "hurt": true,
+          "burns": false
+        }
+      ]
+    }
+  },
+  "alone": {
+    "ack": 0,
+    "money": 0,
+    "health": 100,
+    "armour": 0,
+    "helped": 0,
+    "asks": false,
+    "gear": [0],
+    "ups": { "body": 0, "vest": 0, "aid": 0, "bag": 0 },
+    "law": {
+      "heat": 0,
+      "seen": false,
+      "hides": 0,
+      "circle": null,
+      "grip": 0,
+      "caller": null,
+      "known": 0,
+      "looks": 0,
+      "cuffs": false
+    },
+    "jails": 0,
+    "table": null,
+    "watched": null,
+    "barred": [],
+    "job": null,
+    "race": null,
+    "locked": 0,
+    "car": 0,
+    "along": 0,
+    "load": 0,
+    "x": -20000.25,
+    "y": -30000.75,
+    "bodies": [],
+    "walkers": [],
+    "cars": [],
+    "trailers": [],
+    "rafts": null,
+    "oil": [],
+    "fires": [],
+    "jets": [],
+    "pools": [],
+    "hoses": [],
+    "cranes": [],
+    "missing": [],
+    "drops": [],
+    "strips": [],
+    "closed": [],
+    "bags": [],
+    "air": null
+  },
+  "seats": {
+    "bytes": [
+      "AQT/4Xtn/9I49fse/qIej6CcQcr+ur4/yZfIycoBCAAB4kD//svLAH0A+h6PFZxByv66vlctFQ3J",
+      "CQEQAAHiQP/+y8sAfQD6Ho8VnEHK/rq+Vy0VDckJAQIAAeJA//7LywB9APoejxWcQcr+ur5XLRUN",
+      "yQkBAQAB4kD//svLAH0A+h6PFZxByv66vlctFQ3JCQ=="
+    ],
+    "first": {
+      "x": -20000.25,
+      "y": -30000.75,
+      "h": -12.5,
+      "z": -3.5,
+      "dir": 0.750021,
+      "v": 40,
+      "state": "stand",
+      "car": 40001,
+      "shop": 3405691582,
+      "burns": false,
+      "sprays": false,
+      "cash": true,
+      "flashy": false,
+      "helmet": false,
+      "health": 63,
+      "armour": 201,
+      "left": 151,
+      "arm": 200,
+      "blows": 201,
+      "sound": 202
+    }
+  },
+  "shares": {
+    "rafts": 36,
+    "oil": 60,
+    "cars": 64,
+    "trailers": 111,
+    "fires": 154,
+    "jets": 143,
+    "cranes": 109,
+    "missing": 612,
+    "drops": 145,
+    "pools": 173,
+    "hoses": 281,
+    "strips": 175,
+    "closed": 206,
+    "bags": 161,
+    "bodies": 165,
+    "walkers": 225
+  }
+}
