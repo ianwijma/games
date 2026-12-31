@@ -16,6 +16,7 @@ import type { Place } from "../casino/seats";
 import { BUY, PULL } from "../casino/slots";
 import { handOf } from "../casino/wheel";
 import { redsOf } from "../casino/wheelstay";
+import { Rng } from "../map/num";
 import type { ThingName } from "../shops/kind";
 import { SHOP_KINDS } from "../shops/kinds";
 import { sortOf } from "../shops/sorts";
@@ -192,6 +193,63 @@ describe("the dice of a table", () => {
     expect(luck(1, 0)).not.toBe(luck(1, 1));
     expect(luck(1, 0)).not.toBe(luck(2, 0));
   });
+  test("are the same whoever played at another table before, of that game or not", () => {
+    /** What Bob sees who sits down there. `busy`: Ann played at the first roulette of the same casino, and Cat at two dice. */
+    const seen = (game: "roulette" | "moneywheel" | "craps", k: number, busy: boolean) => {
+      const hall = new PaperHouse("casino", [
+        "roulette",
+        "roulette",
+        "moneywheel",
+        "craps",
+        "craps",
+      ]);
+      if (busy) {
+        const [ann, cat] = [hall.comes("ann"), hall.comes("cat")];
+        hall.sits(ann, hall.placeOf("roulette"));
+        hall.sits(cat, hall.placeOf("craps"));
+        hall.evening([ann, cat], 60, new Rng(3, 3));
+        expect(hall.view<"roulette">(ann).round).toBeGreaterThan(0);
+      }
+      const bob = hall.comes("bob");
+      hall.sits(bob, hall.placeOf(game, k));
+      return JSON.stringify(hall.view(bob));
+    };
+    for (const [game, k] of [
+      ["roulette", 1],
+      ["moneywheel", 0],
+      ["craps", 1],
+    ] as const) {
+      expect(seen(game, k, true), game).toBe(seen(game, k, false));
+    }
+  });
+  test("wait when nobody sits there, and go on where they were: no other luck, and not the same again", () => {
+    for (const [thing, game] of [
+      ["roulette", "roulette"],
+      ["craps", "craps"],
+      ["moneywheel", "moneywheel"],
+      ["derby", "race"],
+      ["poker", "poker"],
+      ["sicbo", "dice"],
+    ] as const) {
+      /** Ann plays for a while, gets up, and comes back after so many seconds. Bob plays at another table all the time, or he does not. */
+      const back = (seconds: number, bobs: boolean) => {
+        const hall = new PaperHouse("slothall", [thing, "bandit"]);
+        const [ann, bob] = [hall.comes("ann"), hall.comes("bob")];
+        if (bobs) hall.sits(bob, hall.placeOf("slots"));
+        const first = hall.sits(ann, hall.placeOf(game)) && JSON.stringify(hall.view(ann));
+        hall.evening([ann], 240, new Rng(4, 4));
+        hall.casinos.stand(ann.self);
+        hall.run(seconds);
+        hall.sits(ann, hall.placeOf(game));
+        const again = JSON.stringify(hall.view(ann));
+        expect(again, game).not.toBe(first);
+        return again;
+      };
+      const soon = back(0, false);
+      expect(back(40, false), game).toBe(soon);
+      expect(back(40, true), game).toBe(soon);
+    }
+  });
   test("the secret is thrown once, and never nothing", () => {
     const hall = new PaperHouse("casino", ["roulette"], { secret: 0 });
     const day = { quota: null, alone: 1, throws: (n: number) => n - 1 };
@@ -280,6 +338,11 @@ describe("sitting down", () => {
     const ann = hall.comes("ann");
     expect(hall.sits(ann, hall.placeOf("slots"))).toBe(true);
     expect(hall.view<"slots">(ann).level).toBe(3);
+    // And its safe: the floor has none.
+    const [price = 0] = hall.view<"slots">(ann).prices;
+    expect(hall.asks(ann, BUY, price)).toBe(price);
+    expect(hall.casinos.houseOf(hall.shop, 3).won).toBe(price);
+    expect(hall.casinos.houseOf(hall.unit, 3).won).toBe(0);
     // Beside that shop, in the hall itself, there is no casino.
     const [stall] = hall.room.halls?.stalls ?? [];
     Object.assign(stall?.rect ?? {}, { a0: 300 });
@@ -317,7 +380,10 @@ describe("money", () => {
   });
   test("of two tables that pay at the same moment it is the one where somebody sat down first", () => {
     const hall = new PaperHouse("casino", ["roulette", "roulette"]);
-    const [ann, bob] = [hall.comes("ann"), hall.comes("bob")];
+    const [ann, bob, cat] = [hall.comes("ann"), hall.comes("bob"), hall.comes("cat")];
+    // The table of Ann is older: Cat played there before. That says nothing.
+    hall.sits(cat, hall.placeOf("roulette", 0));
+    hall.casinos.stand(cat.self);
     hall.sits(bob, hall.placeOf("roulette", 1));
     hall.sits(ann, hall.placeOf("roulette", 0));
     const pays = vi.spyOn(BoardGame.prototype, "step");
@@ -873,12 +939,15 @@ describe("whoever is thrown out", () => {
       if (k < 3) hall.asks(ann, LATE, 25);
     }
     const house = hall.casinos.houseOf(hall.shop, 2);
-    const all = ann.cash + house.won;
+    const [cash, won] = [ann.cash, house.won];
+    const late = view().late?.[1] ?? 0;
+    expect(late).toBeGreaterThan(0);
     hall.asks(ann, LATE, 25);
     expect(hall.casinos.has(ann.self)).toBe(false);
-    // The chip and what it won stay there, and no dollar is lost.
+    // The chip won already, and that would have come with the next step. They have none of it, and the house has the chip.
     hall.run(1);
-    expect(ann.cash + house.won).toBe(all);
+    expect(ann.cash).toBe(cash - 25);
+    expect(house.won).toBe(won + 25);
   });
 });
 
