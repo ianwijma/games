@@ -47,8 +47,17 @@ type Busy<List extends Parts> = Extract<
   List[number],
   { steps: unknown } | { dusk: unknown } | { dawn: unknown }
 >["name"];
-/** What is wrong with the first list: the fields that no part keeps, and those that two of them do. */
-export type WrongIn<List extends Parts> = Exclude<keyof HeadParts, NamesOf<List>> | Again<List>;
+/** A part with something in it that is only there maybe: it was written as `: RoundPart<…>`, so nobody knows what it does. */
+type Vague<Part> = Part extends { readonly name: infer Name extends string }
+  ? true extends { [K in keyof Part]-?: object extends Pick<Part, K> ? true : never }[keyof Part]
+    ? `${Name}: write it with satisfies`
+    : never
+  : never;
+/** What is wrong with the first list: the fields that no part keeps, those that two of them do, and whoever does not say what it does. */
+export type WrongIn<List extends Parts> =
+  | Exclude<keyof HeadParts, NamesOf<List>>
+  | Again<List>
+  | Vague<List[number]>;
 /** What is wrong with the second one: who does something and is not in there, and who is in there without doing anything, or twice. */
 export type WrongAmong<List extends Parts, Kept extends Parts> =
   | Exclude<Busy<Kept>, NamesOf<List>>
