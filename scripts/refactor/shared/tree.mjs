@@ -116,9 +116,40 @@ function readCode(files) {
     return { ...known, file: made?.file ?? via, real: made?.name ?? name, made };
   };
 
+  /** The whole file that `door` or `door.map` stands for, when each step of it is one: then as a symbol. */
+  const spaceOf = (node) => {
+    let symbol;
+    if (ts.isIdentifier(node)) {
+      symbol = checker.getSymbolAtLocation(node);
+      if (!symbol || !(symbol.flags & ts.SymbolFlags.Alias)) return undefined;
+    } else {
+      const [left, right] = sidesOf(node);
+      const all = left && spaceOf(left);
+      symbol = all && checker.tryGetMemberInModuleExports(right.text, all);
+      if (!symbol) return undefined;
+    }
+    const real = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    return real.flags & ts.SymbolFlags.Module ? real : undefined;
+  };
+
+  /**
+   * Where the part of something with this name was made: `y` in `x.y`, `x["y"]` or `const { y } = x`, whatever `x` is. For this
+   * TypeScript does work out types, so only ask it about a few names.
+   */
+  const partOf = (node, name) => {
+    const up = node.parent;
+    const symbol = ts.isBindingElement(up)
+      ? checker.getTypeAtLocation(up.parent).getProperty(name)
+      : ts.isElementAccessExpression(up)
+        ? checker.getTypeAtLocation(up.expression).getProperty(name)
+        : checker.getSymbolAtLocation(node);
+    return symbol && madeAt(symbol);
+  };
+
   /**
    * What a name in the code stands for. Undefined when it stands for nothing outside: a property, a key, a label.
-   * - `{ kind: "brought", … }`: it came in by an import, see `broughtBy`.
+   * - `{ kind: "brought", … }`: it came in by an import, see `broughtBy`. With `isPart` it is no import itself, but read there:
+   *   `City` in `door.City`.
    * - `{ kind: "own", file, real }`: from the top of this file.
    * - `{ kind: "local" }`: from inside of a function, a loop, a type.
    * - `{ kind: "global", real }`: from no file at all, such as `Math`.
@@ -131,22 +162,15 @@ function readCode(files) {
   const find = (node) => {
     const up = node.parent;
     if (isMember(node)) {
-      // `door.City`: that is a name of another file after all.
-      const left = ts.isPropertyAccessExpression(up)
-        ? up.expression
-        : ts.isQualifiedName(up)
-          ? up.left
-          : undefined;
-      if (!left || !ts.isIdentifier(left)) return undefined;
-      const space = checker.getSymbolAtLocation(left);
-      if (!space || !(space.flags & ts.SymbolFlags.Alias)) return undefined;
-      const all = checker.getAliasedSymbol(space);
-      if (!(all.flags & ts.SymbolFlags.Module)) return undefined;
-      const member = checker.tryGetMemberInModuleExports(node.text, all);
+      // `door.City`, or `door.map.City`: that is a name of another file after all.
+      const [left] = sidesOf(up);
+      const all = left && spaceOf(left);
+      const member = all && checker.tryGetMemberInModuleExports(node.text, all);
       const made = member && madeAt(member);
       return (
         made && {
           kind: "brought",
+          isPart: true,
           via: nameOf(all.declarations[0]),
           name: node.text,
           as: node.text,
@@ -174,12 +198,19 @@ function readCode(files) {
       : { kind: "local" };
   };
 
-  return { files, sources, checker, nameOf, broughtBy, meaningOf };
+  return { files, sources, checker, nameOf, broughtBy, meaningOf, partOf };
 }
 
 // --- What a piece of code is
 
-const isTypeOnly = (node) => ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node);
+export const isTypeOnly = (node) =>
+  ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node);
+
+/** Both sides of `x.y`, in code and in a type. Of anything else nothing. */
+function sidesOf(node) {
+  if (ts.isPropertyAccessExpression(node)) return [node.expression, node.name];
+  return ts.isQualifiedName(node) ? [node.left, node.right] : [];
+}
 
 /** Whether something is made at the top of its file, and not in a function, a loop or a type there. */
 function isAtTop(made) {
