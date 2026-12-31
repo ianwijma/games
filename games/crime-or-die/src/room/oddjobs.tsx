@@ -22,6 +22,7 @@ import {
   type JobNow,
   listOf,
   shutOf,
+  stepSays,
 } from "../play/jobs";
 import type { JobSight, JobStep } from "../play/jobsight";
 import { farText } from "../play/placewords";
@@ -352,12 +353,9 @@ function Cards({
 type Names = (id: PlayerId) => string;
 /** What one step of it says. */
 function stepText({ id, crew }: JobNow, step: JobStep, name: Names): string {
-  const { says, name: title } = JOBS[id];
-  // Alone, as a test, nobody else films them.
-  const own = step === "film" && crew.length === 1 ? "solo" : step;
   const stars = crew.slice(0, crew.length >= TWO_STARS ? 2 : 1).map(name);
   const who = stars.map((n) => (n === "You" ? "you" : n)).join(" and ");
-  return (says[own] ?? title).replace("{star}", who);
+  return stepSays(id, step, crew.length).replace("{star}", who);
 }
 /** What this one can do right now goes before what the whole job is about. */
 function lineOf(now: JobNow, sight: JobSight | null, name: Names): string {

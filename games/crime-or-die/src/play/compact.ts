@@ -12,7 +12,7 @@ import { between, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { Jobs, Running } from "./jobs";
+import type { JobDef, Jobs, Running } from "./jobs";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
@@ -206,3 +206,25 @@ export class CompactCars implements Running {
     goHome(this.guards);
   }
 }
+
+export const COMPACT_CARS = {
+  id: "compact-cars" as const,
+  card: {
+    ...{ name: "Compact Cars", size: "quick", things: "cars", to: "to the press" },
+    about: "The gang next door parked its best cars in a row. The press in the harbour is open.",
+    minutes: [5, 7],
+    loud: "The gang. They do not call the police",
+    pays: 0.45,
+    loot: (crew) => 4 + crew,
+    says: {
+      yard: "Steal a purple car of the gang",
+      press: "Drive it into the press, and sell",
+    },
+  },
+  giver: {
+    ...{ name: "Rusty Nayle", at: "chop", where: "by a chop shop" },
+    says: "Next door has lovely cars. I have a very hungry press.",
+    ...{ top: [222, 122, 52], head: "cap", item: "none" },
+  },
+  start: (town, jobs, total) => new CompactCars(town, jobs, total),
+} satisfies JobDef;

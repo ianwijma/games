@@ -244,8 +244,9 @@ Reality Check is 12 scenes for everybody, and 7 are enough. Swing Shift, with co
 
 ## For who builds the next one
 
-- `play/jobs.ts` has everything that is the same for every job: the crew, the pay, the clock. A job is a class that says it is
-  `Running`, as `play/cashvan.ts` and `play/snowday.ts` do, and a card in `JOBS` with its texts.
+- **A new job, step by step, is at the top of `play/jobcard.ts`:** one file, with a class that says it is `Running` and below it its
+  card, who has it and how it begins, as in `play/cashvan.ts`. Then a line at the end of `LIST` in `play/jobs.ts`, and its picture.
+- `play/jobs.ts` has everything that is the same for every job: the crew, the pay, the clock.
 - `play/stage.ts` has where a job begins and ends: a car that waits on the place of a parked one, and the closest shop of a kind.
 - `play/cargo.ts` has everything about sacks: carrying, loading, falling, lying there, bringing. Also `Hold`, for a door that takes
   time and hands.

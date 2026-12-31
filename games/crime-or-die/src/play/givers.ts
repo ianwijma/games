@@ -2,64 +2,21 @@
  * The people who have a job for the whole group (feedback 220, row 402). They stand somewhere in the city, another spot every
  * day, and always where it fits: the one with the cash van waits before a bank. Every device works out the same ones. No screen.
  */
-import type { Rgb } from "../drive/vehicles";
 import { diceOf } from "../map/code";
 import { hash, hashText } from "../map/num";
 import type { City } from "../map/types";
-import { FOLK, type Head, type Item, type Kind, type Look, lookOf } from "../people/folk";
+import { FOLK, type Kind, type Look, lookOf } from "../people/folk";
 import { bankDoor, banksOf } from "../shops/bank";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { Unit } from "../shops/unit";
 import { beforeGate, warehousesOf } from "../shops/warehouse";
 import type { Works } from "../traffic/works";
 import { chopsOf } from "./chops";
-import type { JobId } from "./jobs";
+import type { Haunt, Who } from "./jobcard";
+import { type JobId, WHO } from "./jobs";
 
-/** Where somebody likes to stand. */
-type Haunt = "bank" | "police" | "hospital" | "chop" | "gate";
-interface Who {
-  name: string;
-  /** What they say when you come to them: at most two short sentences. */
-  says: string;
-  at: Haunt;
-  /** What it says in the app, before how far it is. */
-  where: string;
-  top: Rgb;
-  head: Head;
-  item: Item;
-}
-export const GIVERS: Readonly<Record<JobId, Who>> = {
-  "slow-money": {
-    ...{ name: "Penny Loafer", at: "bank", where: "by a bank" },
-    says: "That van does thirty. My grandmother does forty.",
-    ...{ top: [230, 190, 76], head: "bun", item: "bags" },
-  },
-  "snow-day": {
-    ...{ name: "Cole Frost", at: "police", where: "by a police station" },
-    says: "Nobody looks for me here. It is washing powder, honest.",
-    ...{ top: [238, 238, 244], head: "beanie", item: "none" },
-  },
-  "reality-check": {
-    ...{ name: "Kit Bashley", at: "hospital", where: "by a hospital" },
-    says: "I need a star. Somebody who falls well.",
-    ...{ top: [190, 62, 60], head: "sunhat", item: "camera" },
-  },
-  "compact-cars": {
-    ...{ name: "Rusty Nayle", at: "chop", where: "by a chop shop" },
-    says: "Next door has lovely cars. I have a very hungry press.",
-    ...{ top: [222, 122, 52], head: "cap", item: "none" },
-  },
-  "ship-happens": {
-    ...{ name: "Ann Kerr", at: "gate", where: "by a warehouse" },
-    says: "There is a ship, and nobody to pay for it. Can you park?",
-    ...{ top: [48, 58, 96], head: "hood", item: "cup" },
-  },
-  "swing-shift": {
-    ...{ name: "Bill O'Lading", at: "gate", where: "by a warehouse" },
-    says: "Shoes. One box out of four hundred. I lost the list.",
-    ...{ top: [62, 132, 120], head: "cap", item: "none" },
-  },
-};
+/** Who they are stands with their job: `giver` in the file of each. */
+export const GIVERS = WHO;
 
 export interface Giver extends Who {
   id: JobId;

@@ -12,7 +12,7 @@ import { isAboard, isClear } from "./crew";
 import { type Guard, guardAt, type Minds } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { Jobs, Running } from "./jobs";
+import type { JobDef, Jobs, Running } from "./jobs";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import { isDoomed } from "./shipwreck";
@@ -500,3 +500,35 @@ export class Hijack implements Running {
     this.posted.length = 0;
   }
 }
+
+export const SHIP_HAPPENS = {
+  id: "ship-happens" as const,
+  card: {
+    ...{ name: "Ship Happens", size: "big", things: "containers", to: "to the quay" },
+    about:
+      "The “Unsinkable Debt” sails round the islands, because nobody paid the harbour. Take it over, and park it where somebody pays.",
+    ...{ minutes: [9, 13], lasts: 1200 },
+    loud: "Guards on deck, and rivals in fast boats",
+    pays: 0.95,
+    loot: (crew) => 6 + crew,
+    says: {
+      boat: "Steal a boat at the pier",
+      sea: "Sail to the ship on your map",
+      climb: "Climb up the ladder at its stern",
+      deck: "Get past the guards, to the tower",
+      bridge: "Force the door of the tower",
+      wheel: "Take the wheel, on the yellow mat",
+      steer: "Steer it to the quay. Hit nothing",
+      watch: "Keep the rivals off the deck",
+      park: "Slow down. Stop in the circle",
+      jump: "It burns and will explode. Jump off!",
+    },
+  },
+  aside: { watch: "steer", jump: "steer" },
+  giver: {
+    ...{ name: "Ann Kerr", at: "gate", where: "by a warehouse" },
+    says: "There is a ship, and nobody to pay for it. Can you park?",
+    ...{ top: [48, 58, 96], head: "hood", item: "cup" },
+  },
+  start: (town, jobs, total) => new Hijack(town, jobs, total),
+} satisfies JobDef;

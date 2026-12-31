@@ -17,7 +17,7 @@ import { between, Cargo, type Haul, Hold, isFree, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
 import type { Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { Jobs, Running } from "./jobs";
+import type { JobDef, Jobs, Running } from "./jobs";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import { Rivals } from "./rivals";
@@ -366,3 +366,29 @@ export class SnowDay implements Running, Haul {
     this.raids = [];
   }
 }
+
+export const SNOW_DAY = {
+  id: "snow-day" as const,
+  card: {
+    ...{ name: "Snow Day", size: "medium", things: "sacks", to: "to the launderette" },
+    about:
+      "Sacks of washing powder, in a warehouse without a washing machine. Empty it with the van of a bakery, and bring it to a launderette.",
+    minutes: [7, 9],
+    loud: "Guards, their friends, and the police",
+    pays: 0.7,
+    loot: (crew) => 6 + 4 * crew,
+    says: {
+      fetch: "Get the pink van of the bakery",
+      drive: "Drive it to the warehouse",
+      gate: "Get in, and open the big door",
+      load: "Load the van. More pays more",
+      bring: "Bring it to the launderette",
+    },
+  },
+  giver: {
+    ...{ name: "Cole Frost", at: "police", where: "by a police station" },
+    says: "Nobody looks for me here. It is washing powder, honest.",
+    ...{ top: [238, 238, 244], head: "beanie", item: "none" },
+  },
+  start: (town, jobs, total, enough) => new SnowDay(town, jobs, total, enough),
+} satisfies JobDef;

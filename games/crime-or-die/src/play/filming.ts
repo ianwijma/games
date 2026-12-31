@@ -8,7 +8,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { between, type Spot } from "./cargo";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK, TWO_STARS } from "./jobconsts";
-import type { Jobs, Running } from "./jobs";
+import type { JobDef, Jobs, Running } from "./jobs";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import { beforeDealer, beforeShop, parks, parksNear } from "./stage";
@@ -170,3 +170,33 @@ export class Filming implements Running {
   loses(_who: Guest) {}
   end() {}
 }
+
+export const REALITY_CHECK = {
+  id: "reality-check" as const,
+  card: {
+    ...{ name: "Reality Check", size: "quick", things: "scenes", to: "to the video shop" },
+    needs: "police",
+    about:
+      "A TV station has no money for special effects. It has you. One is the star and makes trouble, the others film it.",
+    minutes: [5, 6],
+    loud: "All of the police. That is the show",
+    pays: 0.45,
+    loot: () => 12,
+    says: {
+      camera: "Get the blue camera van",
+      film: "Keep {star} in the picture",
+      act: "You are the star. Make trouble",
+      solo: "Make trouble with this van",
+      studio: "Bring the tape to the video shop",
+    },
+  },
+  aside: { act: "film", solo: "film" },
+  // Alone, as a test, nobody else films them.
+  alone: { film: "solo" },
+  giver: {
+    ...{ name: "Kit Bashley", at: "hospital", where: "by a hospital" },
+    says: "I need a star. Somebody who falls well.",
+    ...{ top: [190, 62, 60], head: "sunhat", item: "camera" },
+  },
+  start: (town, jobs, total, enough) => new Filming(town, jobs, total, enough),
+} satisfies JobDef;
