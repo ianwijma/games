@@ -521,7 +521,11 @@ function wheel(s: Studio, city: City): Picture {
 }
 /** In the cab of a crane. */
 function crane(s: Studio): Picture {
-  const own = s.known.flow.works.machines.filter((m) => m.what === "crane")[20];
+  return inCrane(s, 20);
+}
+/** Which one: nobody ever climbs out of it again. */
+function inCrane(s: Studio, n: number): Picture {
+  const own = s.known.flow.works.machines.filter((m) => m.what === "crane")[n];
   if (!own) throw new Error("no crane");
   const { me } = s.play(own.x - 3.4 * own.dy, own.y + 3.4 * own.dx, NOBODY);
   s.run(0.1);
@@ -783,6 +787,103 @@ function everything(s: Studio, city: City): Picture {
   return s.shoot(8);
 }
 
+/** At the wheel of this, with a gun and an aim. `leans`: out of which side, or null when they cannot shoot now. */
+function aiming(s: Studio, city: City, name: string, leans: number | null): Picture {
+  const spot = testSpot(city);
+  const set = s.play(spot.x, spot.y, NOBODY);
+  const { me, hero } = set;
+  hero.car = parking(set, spot)(name, 0, 0);
+  s.run(0.3);
+  me.fight.wear(GEAR);
+  me.fight.armed = 1;
+  Object.defineProperty(me.fight, "leans", { value: leans });
+  Object.defineProperty(me.fight, "aims", { get: () => 1, set: () => {} });
+  return s.shoot(CLOSE);
+}
+/** Nobody leans out of a tank. */
+function turret(s: Studio, city: City): Picture {
+  return aiming(s, city, "army-tank", 1);
+}
+/** Who cannot shoot does not see where it would go. */
+function unready(s: Studio, city: City): Picture {
+  return aiming(s, city, "merrow", null);
+}
+/** They shoot from the last seat of a boat, with a friend at the wheel and one beside them. */
+function lastSeat(s: Studio): Picture {
+  const { course } = s.known.town.races;
+  if (!course) throw new Error("no race");
+  const { x, y } = course.start;
+  const set = s.play(x, y, NOBODY);
+  const boat = parking(set, course.start)("sea-ya", 0, 0, 0.4, { h: -1.1 });
+  set.hero.rides = boat;
+  s.run(0.1);
+  set.me.fight.wear(GEAR);
+  set.me.fight.armed = 1;
+  Object.defineProperty(set.me.fight, "leans", { value: 1 });
+  s.view.others = [
+    friend(1, x, y, { state: "drive", car: boat.id }),
+    friend(2, x, y, { state: "along", car: boat.id }),
+  ];
+  return s.shoot(5);
+}
+/** In the cab of a crane that has a car on its hook: the ring on the ground is wider. */
+function hook(s: Studio): Picture {
+  inCrane(s, 21);
+  const { known: me } = s;
+  const { hero, town, flow } = me;
+  me.machines.holds = parking({ me, hero, town, flow }, me.focus())("merrow", 0, 0);
+  return s.shoot(CLOSE);
+}
+/** A car in the press, when it is a cube already. */
+function pressed(s: Studio): Picture {
+  const pad = s.known.dealers.all.find((p) => p.what === "press");
+  if (!pad) throw new Error("no press");
+  const set = s.play(pad.x + 4, pad.y + 4, NOBODY);
+  s.run(0.3);
+  const car = parking(set, pad)("merrow", 0, 0);
+  set.town.dealers.deals.push({ pad, car, t: 2.5, gap: 2 });
+  return s.shoot(8);
+}
+/** A ferry that somebody took, with one ramp down and one halfway. */
+function ramps(s: Studio): Picture {
+  const { course } = s.known.town.races;
+  if (!course) throw new Error("no race");
+  const set = s.play(course.start.x, course.start.y, NOBODY);
+  parking(set, course.start)("godmother", 0, 0, 0, { h: -1.1 });
+  s.pretend(set.town.ships, "rampsOf", () => [1, 0.5]);
+  s.run(0.1);
+  // Its ramps are at both ends.
+  return s.shoot(30);
+}
+/** Indoors, with a helicopter over the house: that is not in this picture. */
+function overhead(s: Studio): Picture {
+  const [door] = s.known.town.waterDoors;
+  if (!door) throw new Error("no safehouse by the water");
+  const { me, town, hero } = s.play(door.unit.x, door.unit.y, NOBODY);
+  me.comeHome(door.unit, 0);
+  s.run(0.5);
+  const { x, y } = hero;
+  town.police.chopper.flying = {
+    ...{ x, y, lx: x, ly: y, gx: x, gy: y, h: 9, dir: 0.5 },
+    ...{ sees: true, whole: 1, falls: false, army: false, gun: "off" },
+  };
+  return s.shoot(CLOSE);
+}
+/** Down the stairs into the metro: the street still fades away, and whoever plays is not on it any more. */
+function down(s: Studio, city: City): Picture {
+  metro(s, city);
+  const { travels, hero } = s.known;
+  if (!travels) throw new Error("no trains");
+  const [below, h] = [travels.now, hero.h];
+  travels.now = null;
+  hero.h = 0;
+  s.run(2);
+  travels.now = below;
+  hero.h = h;
+  s.run(0.1);
+  return s.shoot(5);
+}
+
 /** The whole map, from so high that all of it is on the screen. */
 function map(s: Studio): Picture {
   s.over(0, 0, 1);
@@ -938,4 +1039,6 @@ export const WORLDS = {
   ...{ cutting, pane },
   // One of each drawer, for their order.
   ...{ everything },
+  // What one of them does in a rare moment.
+  ...{ turret, unready, lastSeat, hook, pressed, ramps, overhead, down },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;
