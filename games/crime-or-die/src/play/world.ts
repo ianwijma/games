@@ -3,35 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BURNS, DROWNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -46,10 +25,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -62,14 +41,14 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
@@ -80,7 +59,6 @@ import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
-import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
@@ -88,16 +66,7 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import {
-  type Floating,
-  HELM,
-  helmOf,
-  isShip,
-  LADDER,
-  lookoutOf,
-  SHIP,
-  type Vessel,
-} from "./vessel";
+import { HELM, LADDER, SHIP, helmOf, isShip, lookoutOf, type Floating, type Vessel } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { Chores } from "./world/chores";
@@ -109,6 +78,7 @@ import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { Special } from "./world/special";
 import { Wearing } from "./world/wearing";
+import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -1444,74 +1414,19 @@ export class World extends Indoors implements Guest {
     return car !== null && this.town.uncouple(car);
   }
 
-  // --- Who buys what they stole ---
+  // --- Who buys what they stole, and supplies out of a yard: see `world/selling.ts` ---
 
-  /** Who would buy the car they sit in, on whose mat they stand still: the price, or why not. */
   sale(): { pad: Pad; price: number | null; label: string; load?: true } | null {
-    const { car } = this.hero;
-    // A boat has no brakes, so it never lies quite still.
-    if (!car || speedOf(car) > (isBoat(car) ? 2.5 : 1)) return null;
-    const pad = this.dealers.at(car);
-    if (!pad || this.dealers.on(pad)) return null;
-    // First what is on it, and then they can still sell the truck.
-    const load = this.dealers.loadOf(pad, car);
-    if (load !== null) {
-      const label = `Sell the ${car.load} on it for $${load.toLocaleString("en")}`;
-      return { pad, price: load, label, load: true };
-    }
-    const offer = this.dealers.offer(pad, car);
-    if ("no" in offer) return { pad, price: null, label: offer.no };
-    const verb = pad.what === "press" ? "Crush it" : pad.what === "export" ? "Ship it" : "Sell it";
-    return { pad, price: offer.price, label: `${verb} for $${offer.price.toLocaleString("en")}` };
+    return saleHere(this);
   }
   sell(): boolean {
-    const { hero } = this;
-    const { car } = hero;
-    const sale = this.sale();
-    if (car && sale?.load) {
-      const paid = this.town.unloads(car, sale.pad);
-      if (paid === null) return false;
-      this.earned(paid);
-      this.town.flash("money", hero.x, hero.y, 2);
-      return true;
-    }
-    if (!car || !sale || sale.price === null || !this.getOut()) return false;
-    const price = this.town.sell(car, sale.pad);
-    if (price === null) return false;
-    // Who buys a boat gives them a hand onto the pier.
-    if (sale.pad.foot) Object.assign(hero, { ...sale.pad.foot, h: 0, z: 0, v: 0, swims: false });
-    this.earned(price);
-    this.town.flash("money", hero.x, hero.y, 2);
-    return true;
+    return sell(this);
   }
-
-  // --- Supplies out of a yard: see `stock.ts` ---
-
-  /** What they can put on a truck that stands close by. Null: there is nothing here, or no truck with room. */
   stockHere(): { k: Kerb; car: Loose; label: string } | null {
-    const { hero, town } = this;
-    if (carOf(hero) || this.away || hero.down > 0 || hero.z > 0 || hero.swims) return null;
-    const { city } = this.flow;
-    let [best, least] = [null as { k: Kerb; name: string } | null, AT_HAND as number];
-    for (const k of this.near.kerbs) {
-      const far = Math.hypot(k.x - hero.x, k.y - hero.y);
-      if (far >= least || !k.key.startsWith("spot:") || Math.abs(k.h - hero.h) > 1) continue;
-      const name = town.stands.taken.has(k.key) ? null : stockOf(city, k.key);
-      if (name) [best, least] = [{ k, name }, far];
-    }
-    if (!best) return null;
-    const { k, name } = best;
-    const away = (c: Loose) => Math.hypot(c.x - k.x, c.y - k.y);
-    const [car] = this.loose
-      .filter((c) => hasRoom(c) && speedOf(c) < 1 && away(c) < TRUCK_NEAR && !town.isHeld(c))
-      .sort((a, b) => away(a) - away(b));
-    if (!car) return null;
-    const { load = 0, vehicle } = car;
-    return { k, car, label: `Load the ${name}: ${load + 1} of ${bedOf(vehicle)}` };
+    return stockHere(this);
   }
   loadsUp(): boolean {
-    const here = this.stockHere();
-    return here !== null && this.town.loadsUp(this, here.k, here.car);
+    return loadsUp(this);
   }
 
   // --- Every step ---
