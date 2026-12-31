@@ -68,6 +68,10 @@ So the work is split.
 | `room/tempo.ts`       | The clock of the city on a page, and where something is between two messages                        |
 | `room/page.ts`        | One player's screen: messages, clock, mirror and picture. No React                                  |
 | `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                          |
+| `room/head.ts`        | The small state that every device and the relay know, and what somebody can ask of a round          |
+| `room/roundparts.ts`  | What features keep in there, and so in the save of a round. Each is in `room/round/`                |
+| `room/acts.ts`        | What happens when somebody asks for it. By subject in `room/acts/`                                  |
+| `room/happenings.ts`  | What a page does with news for everybody. By subject in `room/mirror/`                              |
 | `room/saved.ts`       | What a save keeps of the city, and the check of one that comes in                                   |
 | `room/saving.ts`      | Puts a city into a save, and goes on from one                                                       |
 | `room/levels.ts`      | The cities this device keeps, and how a friend gets one from the owner                              |

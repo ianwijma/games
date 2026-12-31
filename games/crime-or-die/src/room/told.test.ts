@@ -9,7 +9,8 @@ import { describe, expect, test } from "vitest";
 import { asSent, inLines, pinsIn } from "../map/testpins";
 import type { LiveCity } from "./city";
 import { TICK } from "./clock";
-import { game, type Head } from "./game";
+import { game } from "./game";
+import type { Head } from "./head";
 import { bytesOf } from "./testnear";
 import {
   drives,

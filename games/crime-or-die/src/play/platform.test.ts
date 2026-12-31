@@ -212,6 +212,18 @@ describe("the stations close by", () => {
     expect(travels.hallsNear).toHaveBeenLastCalledWith(hero.x, hero.y, 45);
   });
 
+  test("a step in which somebody sent them is not one of those twenty", () => {
+    const { me, hero, travels, move } = start({ now: null });
+    const looks = (many: number) => {
+      travels.hallsNear.mockClear();
+      for (let k = 0; k < many; k++) move();
+      return travels.hallsNear.mock.calls.length;
+    };
+    expect([looks(1), looks(5)]).toEqual([1, 0]);
+    me.was = { x: hero.x + 7, y: hero.y };
+    expect([looks(1), looks(14), looks(1)]).toEqual([1, 0, 1]);
+  });
+
   test("in a shop there are none", () => {
     const { me, hero, travels, move } = start({ now: null });
     me.halls = [hallOf() as never];

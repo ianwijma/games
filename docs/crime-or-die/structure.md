@@ -28,7 +28,7 @@ The game itself stays the same: no rule, no byte on the network and no pixel is 
 
 ## A feature folder
 
-One folder for one feature, under `games/crime-or-die/src/features/`. Boat races went first, as the pilot. The other 33 follow:
+One folder for one feature, under `games/crime-or-die/src/features/`. Boat races went first, as the pilot. The other 34 follow:
 [how a feature moves](refactor/moving-a-feature.md).
 
 ```text
@@ -41,6 +41,7 @@ features/races/
   places.ts    its places in the lists of the phone
   wire.ts      its bytes on the network
   host.ts      what the host does with a report, and what it tells a page
+  round.ts     what it keeps in the save of a round, and what somebody can ask of one
   page.ts      what a page does with that, and what it sends instead of doing
   draw.ts      what it adds to the picture
   marks.ts     its marks on the small and the big map
@@ -68,6 +69,10 @@ costs, is in the comment at the top of the file with the types.
 | `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing                      | The same file. A class: `room/pagetown.ts` | Full |
 | `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes            | `room/part.ts`                             | Full |
 | `room/handlers.ts`     | What the owner's device does with a report, by its name                                         | `room/handler.ts`                          | Full |
+| `room/roundparts.ts`   | What features keep in the head and the save of a round, and who does what first in a tick of it | `room/roundpart.ts`                        | Full |
+| `room/tells.ts`        | What a town hears of the head besides those: the rules of the world                             | The same file                              | Full |
+| `room/acts.ts`         | What somebody can ask of a round, by its name                                                   | `room/act.ts`                              | Full |
+| `room/happenings.ts`   | What a page does with an event, by its name                                                     | `room/happening.ts`                        | Full |
 | `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on                         | `sound/part.ts`                            | Full |
 | `draw/drawers.ts`      | What is drawn, in today's order                                                                 | `draw/part.ts`                             | Full |
 | `designer/hudparts.ts` | The parts of the screen while you play                                                          | `designer/part.ts`                         | Full |
@@ -92,7 +97,8 @@ are in the list. `play/systems.ts` and `room/pagesystems.ts` keep their own.
 - Until a feature has moved, it goes the old way. In a list that is full it has its line there already, and changes that one, at the
   same place, when it moves.
 - `room/handlers.ts` is another one: there the order does not count, and its lines are subjects, such as `BOATS` in `room/hear/boats.ts`.
-  A feature that moves takes its reports out of those, and adds a line of its own.
+  A feature that moves takes its reports out of those, and adds a line of its own. `room/acts.ts` and `room/happenings.ts` are the same.
+- `room/roundparts.ts` has two orders: that of the fields in a save, and that of a tick.
 
 **A player has no list.** What one player does is a part (`play/part.ts`), made in a field of `World` or `Indoors` and called by its
 name at its own place in the step. Without state of its own it is no part, but functions that get `me` first. The first one is
@@ -125,7 +131,7 @@ them side by side.
 | `room/wire.ts`                          | Parts in `room/wire/`. The old file still exports them. The same bytes  | 4     |
 | `room/city.ts`                          | One big switch is a table now: `room/handlers.ts`, `room/hear/`         | 4     |
 | `room/mirror.ts`                        | Pieces in `room/mirror/`                                                | 4     |
-| `room/page.ts`, `room/game.ts`          | Each feature wires itself in through a list. Clock and controls stay    | 4     |
+| `room/page.ts`, `room/game.ts`          | Each feature goes through the lists. The clock, day and controls stay   | 4     |
 | `designer/play.tsx`, `designer/top.tsx` | Files per part of the screen, in the HUD list                           | 4     |
 | `draw/play.ts`, `draw/view.ts`          | Lists: `draw/drawers.ts`, and `draw/passes.ts` for the steps of a frame | 4     |
 | `designer/designer.css`                 | Ten slices that one index file loads in today's order                   | 4     |
@@ -138,9 +144,9 @@ them side by side.
 | 2     | Untangle: imports the wrong way and import circles go                                            | Done  |
 | 3     | The contracts: the lists above. Then boat races through all of them                              | Done  |
 | 4     | Cut the hub files. One owner for each, and no fixes merge meanwhile                              | Busy  |
-| 5     | The families                                                                                     |       |
-| 6     | The other 33 features into their folders, one pull request each                                  |       |
-| 7     | Big files that few changes touch, and the map maker into its own folder                          |       |
+| 5     | The families                                                                                     | Busy  |
+| 6     | The other 34 features into their folders, one pull request each                                  |       |
+| 7     | Big files that few changes touch, and the map maker into its own folder                          | Busy  |
 | 8     | The last measure, and the owner plays it                                                         |       |
 
 Not every stage waits for the one before it: 5 and 7 can start when the codemods of stage 2 are in. What comes later, each
