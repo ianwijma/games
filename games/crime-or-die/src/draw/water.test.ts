@@ -15,12 +15,13 @@ class Spots extends Solids {
     return super.at(...given);
   }
 }
-const EYE = { x: 0, y: 0 };
+/** The middle of the screen. Not in the middle of the map, or nobody would see where that is counted from. */
+const EYE = { x: 90, y: -60 };
 /** One that sails to the right of the map, slowly enough to make no drops by itself. */
 function boat(more: Partial<Loose> = {}, float: Partial<Float> = {}): Loose {
   const vehicle = vehicleOf("bobber");
   const { long, wide } = vehicle;
-  const at = { x: 0, y: 0, dir: 0, vx: 2, vy: 0, spin: 0 };
+  const at = { ...EYE, dir: 0, vx: 2, vy: 0, spin: 0 };
   return { ...at, long, wide, vehicle, float: { ...afloat(), ...float }, ...more } as Loose;
 }
 /** Where the drops are after one picture more. */
@@ -42,8 +43,8 @@ test("a boat that comes down splashes once, and not again in the next picture", 
 
 test("only a boat that somebody can see makes drops", () => {
   const splash = { hits: 1, hard: 2 };
-  expect(drawn(new Spray(), [boat({ x: 74 }, splash)]).length).toBeGreaterThan(0);
-  expect(drawn(new Spray(), [boat({ x: 76 }, splash)])).toEqual([]);
+  expect(drawn(new Spray(), [boat({ x: EYE.x + 74 }, splash)]).length).toBeGreaterThan(0);
+  expect(drawn(new Spray(), [boat({ x: EYE.x + 76 }, splash)])).toEqual([]);
 });
 
 test("a car makes none, also when the water carries it", () => {
@@ -62,7 +63,7 @@ test("in a turn most of them fly up on the outside", () => {
       drawn(spray, [], 1);
       const own = drawn(spray, [boat({ vx: 10, spin })], 1 / 60);
       before += own.length;
-      for (const { y } of own) count[y < 0 ? "left" : "right"]++;
+      for (const { y } of own) count[y < EYE.y ? "left" : "right"]++;
     }
     expect(before).toBeGreaterThan(50);
     return count;
