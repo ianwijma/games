@@ -15,7 +15,7 @@
 // Not compared: empty lines between imports and above the first statement below them, how imports are laid out and in which
 // order: the order of loading is in `order.mjs`.
 import ts from "typescript";
-import { fail, isOurs } from "./files.mjs";
+import { fail, GAME, isCode, isOurs } from "./files.mjs";
 import { hiddenIn } from "./hidden.mjs";
 import { edited, exported, isExported, splitBy } from "./plan.mjs";
 import {
@@ -302,15 +302,45 @@ export function compareCode(before, after, plan) {
   };
 }
 
-/** Files that still name something that moved, such as `play/arms.ts` in a comment or a document: a list to go through by hand. */
+/**
+ * What else changed since the commit, and nothing here looked at: a pin outside of the plan, a list of tests, a document. The proof knows
+ * the code and what the plan takes along. It stops at any other file, until somebody names that one in `also` and reads it by hand.
+ * `changed`: from the top of the repository.
+ */
+export function byHand(changed, plan, also) {
+  const own = new Set([...plan.beside].flat().map((name) => `${GAME}/${name}`));
+  const more = changed.filter((file) => !isCode(file) && !own.has(file));
+  const unnamed = more.filter((file) => !also.includes(file));
+  if (unnamed.length > 0)
+    fail(
+      `This changed too, and nobody looked at it. Name it with --also:\n  ${unnamed.join("\n  ")}`,
+    );
+  const extra = also.filter((file) => !more.includes(file));
+  if (extra.length > 0)
+    fail(`This did not change, or the proof looks at it itself: ${extra.join(", ")}`);
+  return more;
+}
+
+/**
+ * Files that still name something that moved, such as `play/arms.ts` in a comment or a document: a list to go through by hand. Also as
+ * `src/play/arms.ts`, `games/crime-or-die/src/play/arms.ts`, and as `play\/arms\.ts` in a regular expression.
+ */
 export function mentionsOf(texts, plan) {
   const found = [];
-  for (const [from, to] of plan.files) {
-    const old = `${from.replace(/^src\//, "")}.ts`;
-    for (const { file, text } of texts) {
+  const short = (name) => name.replace(/^src\//, "");
+  const all = [
+    ...[...plan.files].map(([from, to]) => [`${short(from)}.ts`, `${short(to)}.ts`]),
+    ...[...plan.beside].map(([from, to]) => [short(from), short(to)]),
+  ];
+  const plain = texts.map(({ file, text }) => ({ file, text: text.replaceAll("\\", "") }));
+  for (const [old, now] of all) {
+    const like = new RegExp(
+      `(?<![\\w/.-])(?:\\.\\.?/)*(?:${GAME}/)?(?:src/)?${old.replaceAll(".", "\\.")}`,
+    );
+    for (const { file, text } of plain) {
+      if (!text.includes(old)) continue;
       text.split("\n").forEach((line, i) => {
-        if (new RegExp(`(?<![\\w/])${old.replace(".", "\\.")}`).test(line))
-          found.push({ file, line: i + 1, old, now: `${to.replace(/^src\//, "")}.ts` });
+        if (like.test(line)) found.push({ file, line: i + 1, old, now });
       });
     }
   }

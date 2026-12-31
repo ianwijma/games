@@ -1,6 +1,7 @@
 // What one run has to do, as plain data, and the answer to one question: where is this thing after the run?
 //
 //   files   whole files that move, `[from, to]`
+//   beside  files that are no code and go along with it, `[from, to]` with their endings: the pins of a test, a style sheet
 //   moves   declarations that go to a new file, `{ from, to, about, names }`. More of them may have the same `to`: then the code
 //           of the first comes first, and the `about` is on one of them, or the same on more. When none has an `about`, `to` is
 //           a file that is there already, and the code comes below what it has
@@ -14,8 +15,9 @@ import ts from "typescript";
 import { fail } from "./files.mjs";
 
 export function planOf(data) {
-  const { name, files = [], moves = [], barrel, exports = [], edits = [] } = data;
+  const { name, files = [], beside = [], moves = [], barrel, exports = [], edits = [] } = data;
   const whole = new Map(files);
+  const along = new Map(beside);
   const goes = new Map(
     moves.flatMap(({ from, to, names }) => names.map((one) => [`${from} ${one}`, to])),
   );
@@ -34,12 +36,16 @@ export function planOf(data) {
     data,
     name,
     files: whole,
+    beside: along,
     moves,
     barrel,
     exports,
     edits,
     /** Where a name of a file is after the run. */
-    placeOf: (file, one) => goes.get(`${file} ${one}`) ?? whole.get(file) ?? file,
+    placeOf: (file, one) =>
+      goes.get(`${file} ${one}`) ?? whole.get(file) ?? along.get(file) ?? file,
+    /** Whether a file goes to another place as a whole. */
+    isMoved: (file) => whole.has(file) || along.has(file),
     /** The comment at the top of a new file. Undefined: the code goes to a file that is there already. */
     aboutOf: (to) => abouts.get(to),
     /** Whether something left this file by name. Then nobody can take the whole of it blindly. */
