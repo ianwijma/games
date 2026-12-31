@@ -9,7 +9,7 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import type { Gear } from "../people/arms";
-import { Health, type Friend } from "../people/health";
+import { type Friend, Health } from "../people/health";
 import type { Cart } from "../shops/carts";
 import type { Company } from "../shops/company";
 import { inBay } from "../shops/den";
@@ -25,14 +25,34 @@ import type { Buyer } from "../shops/uses";
 import type { Fitting } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels } from "./drink";
-import { leftBehind, type LeftCar } from "./garage";
+import { type LeftCar, leftBehind } from "./garage";
 import type { Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
-import { banks, cartSpot, dens, explore, hospitals, hotels, mallDoor, malls, open, prisons, send, shopDoor, stations, towers, visit, visitCart, visitMall, warehouses } from "./indoors/buildings";
+import {
+  banks,
+  cartSpot,
+  dens,
+  explore,
+  hospitals,
+  hotels,
+  mallDoor,
+  malls,
+  open,
+  prisons,
+  send,
+  shopDoor,
+  stations,
+  towers,
+  visit,
+  visitCart,
+  visitMall,
+  warehouses,
+} from "./indoors/buildings";
+import { Buying } from "./indoors/buying";
 import { Care } from "./indoors/care";
-import { doorTo, type Before } from "./indoors/doors";
+import { type Before, doorTo } from "./indoors/doors";
 import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { canRead, comeHome, goesInto, offers, reads, talks, waitsAtGo } from "./indoors/home";
@@ -54,7 +74,6 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, noOwn, type OwnSteps } from "./upgrades";
 import type { WantedCar } from "./wanted";
-import { Buying } from "./indoors/buying";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
