@@ -165,7 +165,8 @@ export const PLANS = {
       ...{ inBed: 'Care["inBed"]', gown: 'Care["gown"]', rest: { takes: ["wish"] } },
       ...{ getOutOfBed: "", discharge: "", wakeIn: "" },
     },
-    through: ["inBed", "gown", "getOutOfBed"],
+    // `rest`: the view has one too, that is a drawing of the inside of a shop. Nobody puts another one over a player.
+    through: ["inBed", "gown", "getOutOfBed", "rest"],
     head: "  // --- Hospitals: see `indoors/care.ts` ---",
   },
   buildings: {
