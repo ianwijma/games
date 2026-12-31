@@ -55,9 +55,19 @@ export const JUMPS: Scene = {
     says(on, "and then it is over", me.combo, null);
     for (let k = 1; k <= MOST + 3; k++) gains(k, 1);
     const last = Array.from({ length: MOST }, (_, k) => k + 4);
-    says(on, "only the newest", me.gained.map((g) => g.much), last);
+    says(
+      on,
+      "only the newest",
+      me.gained.map((g) => g.much),
+      last,
+    );
     // The last thing: a wreck explodes a moment later, and that pays for itself.
     falls(2.4, { damage: 100 });
-    says(on, "a wreck does not jump", me.gained.map((g) => g.much), last);
+    says(
+      on,
+      "a wreck does not jump",
+      me.gained.map((g) => g.much),
+      last,
+    );
   },
 };

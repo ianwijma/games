@@ -1,15 +1,17 @@
 /**
- * When somebody can empty a till, and what stops it. A guest with a gun begins three times in a shop, and each time something is in the
- * way before the till is empty: whoever stands there falls, the gun is away, they let go. A friend is on a floor of a mall, where the
- * hands of others go up when that happens beside them.
+ * When somebody can empty a till, and what stops it. A guest with a gun begins in two shops, and each time something is in the way
+ * before the till is empty: whoever stands there falls, or the gun is away. A friend is on a floor of a mall, where the hands of others
+ * go up when that happens beside them.
  */
 import type { City, Unit } from "../door";
-import { ifs, says, when } from "../ifs";
+import { ifs, says } from "../ifs";
 import type { Door, Scene } from "../kit";
 import { first, QUIET, stands } from "./ways";
 
 /** Seconds until a till is empty with nobody to help, and after that until somebody says that this shop is closed. */
 const [ALONE, KNOWS] = [8, 6];
+/** The number of what everybody has to hit with: that frightens nobody behind a till. */
+const TO_HIT = 1;
 
 const shopsWith = (city: City, { freeShops, hasTill, roomOf }: Door): Unit[] =>
   freeShops(city, 24).filter((u) => hasTill(u, u) && roomOf(u).tills.length > 0);
@@ -18,11 +20,7 @@ export const TILLS: Scene = {
   name: "indoors/tills",
   players: 2,
   world: QUIET,
-  from: (city, door) =>
-    door.outside(
-      first("shop with a till", shopsWith(city, door)),
-      2.5,
-    ),
+  from: (city, door) => door.outside(first("shop with a till", shopsWith(city, door)), 2.5),
   play(on, door) {
     const { hasTill, isShut, onMapOf, roomOf } = door;
     const [me, friend] = [on.me(1), on.me(0)];
@@ -51,8 +49,7 @@ export const TILLS: Scene = {
       ["while they lie there", hero, { down: 0.5 }, null],
       ["when they are down", vitals, { condition: "down" }, null],
       ["when the police have them", me, { arrested: true }, null],
-      ["when nobody is afraid of them", me, { threat: 1 }, null],
-      ["when somebody is just afraid enough", me, { threat: 2 }, shop.key],
+      ["with only something to hit with", me.fight, { armed: TO_HIT }, null],
       ["far from the till", hero, { x: hero.x + shop.ux * 9, y: hero.y + shop.uy * 9 }, null],
       ["on the street", me, { inside: null }, null],
       ["with nobody behind it", inside, { clerkAt: () => null }, null],
@@ -74,7 +71,8 @@ export const TILLS: Scene = {
     const before = part();
     on.run(1);
     on.sure("the friend is no help from outside", Math.abs(part() - before - 1 / ALONE) < 0.02);
-    when(clerk, { down: 2 }, () => on.run(1 / 60));
+    inside.floor(inside.people.indexOf(clerk), 0, 0, false, false);
+    on.run(1 / 60);
     says(on, "nobody fills it any more", me.holdup, null);
     on.wish(1);
     on.run(0.4);
@@ -93,7 +91,8 @@ export const TILLS: Scene = {
     on.wish(1, { help: true });
     on.run(0.5);
     says(on, "they begin there", me.holdup?.till.key, second.key);
-    when(me, { threat: 1 }, () => on.run(1 / 60));
+    on.sure("they put the gun away", me.fight.take(TO_HIT));
+    on.run(1 / 60);
     says(on, "without the gun it stops", me.holdup, null);
     on.wish(1);
     on.run(0.2);
