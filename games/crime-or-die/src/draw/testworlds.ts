@@ -725,7 +725,8 @@ function shore(s: Studio, city: City): Picture {
 }
 
 /**
- * One of everything that `play.ts` draws in the street, all in one picture: only there you see which of two comes first. It is below
+ * One of everything that `play.ts` draws in the street, all in one picture: only there you see which of two comes first. The other
+ * worlds see that too for most neighbours, but the notes of a till and the spikes of the police are together only here. It is beside
  * an elevated station, because the people up there cannot be put anywhere else. Whoever adds a drawer puts something of it in here.
  */
 function everything(s: Studio, city: City): Picture {
