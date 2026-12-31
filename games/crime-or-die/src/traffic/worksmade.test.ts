@@ -115,7 +115,10 @@ describe("all that is at work in a city", () => {
   });
 
   test("how a digger swings", () => {
-    const diggers = works.machines.filter((m) => m.what === "digger").slice(0, 4);
+    // Those who only just go to the one side or the other.
+    const off = (m: Machine) => Math.abs(m.dice - 0.5);
+    const all = works.machines.filter((m) => m.what === "digger");
+    const diggers = all.sort((a, b) => off(a) - off(b)).slice(0, 4);
     expect(new Set(diggers.map((m) => m.dice < 0.5)).size).toBe(2);
     const at = Array.from({ length: 190 }, (_, k) => k * 0.1);
     holds("digging", codeOf(diggers.map((m) => at.map((now) => digging(m, now)))));
