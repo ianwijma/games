@@ -671,21 +671,31 @@ describe("a loose car", () => {
     expect(other).toMatchObject({ braking: false, burst: false, locks: false, dim: false });
   });
 
-  test("its fuse: it burns for at most nine seconds, was over long ago, or does not burn", () => {
-    const own = open({ cars });
-    const c = own.numbered(7);
-    const fuse = (more: Partial<NearCar>) => {
-      own.hears(101, { cars: [car(7, more)] });
-      return c.fuse;
-    };
-    expect(fuse({ fuse: true, damage: 90 })).toBe(9);
-    c.fuse = 4;
-    expect(fuse({ fuse: true, damage: 90 })).toBe(4);
-    expect(fuse({ damage: 99.5 })).toBe(-2);
-    expect(fuse({ damage: 99 })).toBe(Number.POSITIVE_INFINITY);
-    own.hears(101, { cars: [car(7, { doused: true })] });
-    expect(c.doused).toBe(true);
-  });
+  test.each([
+    ["of another", 0],
+    ["that they drive", 7],
+  ])(
+    "the fuse of a car %s: it burns for at most nine seconds, was over long ago, or does not burn",
+    (_, mine) => {
+      const own = open({ cars });
+      const c = own.numbered(7);
+      if (mine) own.drives(c);
+      const fuse = (more: Partial<NearCar>) => {
+        own.hears(101, { car: mine, cars: [car(7, more)] });
+        return c.fuse;
+      };
+      expect(fuse({ fuse: true, damage: 90 })).toBe(9);
+      c.fuse = 4;
+      expect(fuse({ fuse: true, damage: 90 })).toBe(4);
+      expect(fuse({ damage: 99.5 })).toBe(-2);
+      expect(fuse({ damage: 99 })).toBe(Number.POSITIVE_INFINITY);
+      expect(c.doused).toBe(false);
+      fuse({ doused: true });
+      expect(c.doused).toBe(true);
+      // They drive it still.
+      expect(own.me.hero.car).toBe(mine ? c : null);
+    },
+  );
 
   test("the water hears of it, with how it was here until now", () => {
     const own = open();
