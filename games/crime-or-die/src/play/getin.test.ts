@@ -207,7 +207,7 @@ describe("a boat", () => {
   });
 
   test("a ferry on its timetable: when they stand at its wheel", () => {
-    const { me, hero, town, could } = start();
+    const { me, hero, town, loose, could } = start();
     const sails = vi.spyOn(town.ships, "ferryUnder").mockReturnValue({ n: 3 } as never);
     const at = vi.spyOn(town.ships, "atWheel").mockReturnValue(true);
     const taken = {} as Loose;
@@ -218,6 +218,10 @@ describe("a boat", () => {
     expect(off).not.toHaveBeenCalled();
     expect(me.within()?.get()).toBe(taken);
     expect(off.mock.calls).toEqual([[3]]);
+    // Also with a car right beside them.
+    const car = loose("merrow", 0.1);
+    expect(me.within()?.helm).toBe(true);
+    town.remove(car);
     at.mockReturnValue(false);
     expect(could()).toBeNull();
     at.mockReturnValue(true);
@@ -338,6 +342,12 @@ describe("what is not loose yet", () => {
       return when(b, { ...at, long: l }, could) !== null;
     };
     expect([long(40), long(50)]).toEqual([true, false]);
+    // With a trailer it is two boxes, and beside each of them they can get in.
+    const ends = [0.4, -0.4].map((along) => {
+      const at = beside({ long: 20, wide: b.wide }, 1, along);
+      return when(b, { ...at, long: 20, trailer: "box" }, could);
+    });
+    expect(ends).toEqual([vehicle.label, vehicle.label]);
   });
 });
 
@@ -369,6 +379,8 @@ describe("when they cannot get in anything", () => {
     // And nothing that stands on the street outside, however close.
     lists.tractors.mockReturnValue([{ ...beside(TRACTOR, 0.5), dx: C, dy: S } as never]);
     expect(me.within()?.get()).toBe(car);
+    // Also when there is nothing in there that they can get into.
+    expect(when(car, { damage: 100 }, could)).toBeNull();
     expect(when(hero, { down: 0.1 }, could)).toBeNull();
     Object.assign(me, { inside: null });
     expect(could()).toBeNull();
@@ -439,7 +451,12 @@ describe("the wheel", () => {
     door.mockReturnValue({ label: "", get: () => null, along: false, line: false });
     expect(me.getIn()).toBe(false);
     Object.assign(hero, { rides: {}, swims: true });
-    door.mockReturnValue({ label: "", get: () => car, along: false, line: false });
+    // What it comes loose as may be something else to them: what they saw before that counts.
+    const get = () => {
+      door.mockReturnValue({ label: "", get: () => null, along: true, line: false });
+      return car;
+    };
+    door.mockReturnValue({ label: "", get, along: false, line: false });
     expect(me.getIn()).toBe(true);
     expect(asked(board, { me })).toEqual([["me", car]]);
     expect(hero).toMatchObject({ rides: null, swims: false });
