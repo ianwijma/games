@@ -145,6 +145,12 @@
         "taken": true
       },
       "draw": { "values": "draw", "types": "draw", "own": ["types", "rules"], "taken": true },
+      "marks": {
+        "values": "draw",
+        "types": "draw",
+        "own": ["types", "rules", "draw"],
+        "whole": true
+      },
       "sound": {
         "values": "sound",
         "types": "sound",
@@ -178,6 +184,7 @@
       "room/handlers.ts": ["host"],
       "room/lines.ts": ["hud"],
       "draw/drawers.ts": ["draw"],
+      "draw/mapmarks.ts": ["marks"],
       "sound/parts.ts": ["sound"],
       "designer/hudparts.ts": ["hud"],
       "scenes/door.ts": "*"
@@ -193,7 +200,8 @@
     "room/handler.ts": ["room/handlers.ts"],
     "room/linepart.ts": ["room/lines.ts"],
     "sound/part.ts": ["sound/parts.ts"],
-    "draw/part.ts": ["draw/drawers.ts"]
+    "draw/part.ts": ["draw/drawers.ts"],
+    "draw/markpart.ts": ["draw/mapmarks.ts"]
   },
   "pure": ["map", "drive", "sky", "level", "score", "people", "shops", "traffic", "casino", "play"],
   "screens": ["react", "react-dom", "next", "@games/react", "@games/stage"],
