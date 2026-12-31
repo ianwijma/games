@@ -290,16 +290,20 @@ describe("in the traffic", () => {
     shows(101);
     expect(flow.bodies.map((b) => [b.id, b.number, b.vehicle])).toEqual([[3, 2, undefined]]);
     expect(flow.riding(4, 2)).toEqual({ leg: 0, at: 30 });
-    hears(102, { bodies: [body(1, { look: { ...look, colour: [9, 8, 7] } }), body(3, { line })] });
-    shows(102);
-    expect(flow.bodies.map((b) => [b.id, b.vehicle?.name])).toEqual([
-      [3, undefined],
-      [1, "cab"],
-    ]);
-    const second = { ...line, number: 1 };
-    hears(103, {
-      bodies: [body(6, { line: second, look: { ...look, colour: [9, 8, 7] } }), body(3, { line })],
+    const [bus] = flow.bodies;
+    const paint = { ...look, colour: [9, 8, 7] as [number, number, number] };
+    hears(102, {
+      bodies: [body(1, { look: paint, line: { ...line, service: 5 } }), body(3, { line })],
     });
+    shows(102);
+    // Of a line that nobody here knows it is an ordinary car.
+    expect(flow.bodies.map((b) => [b.id, b.number, b.vehicle?.name])).toEqual([
+      [3, 2, undefined],
+      [1, 0, "cab"],
+    ]);
+    expect(flow.bodies[0]).toBe(bus);
+    const second = { ...line, number: 1 };
+    hears(103, { bodies: [body(6, { line: second, look: paint }), body(3, { line })] });
     shows(103);
     expect(flow.bodies.map((b) => [b.id, b.number, b.vehicle?.name])).toEqual([
       [3, 2, undefined],
@@ -371,6 +375,19 @@ describe("in the traffic", () => {
     // And it does not drive there as well.
     expect(flow.bodies).toEqual([]);
   });
+
+  test("the middle of the map is a spot as any other", () => {
+    for (const spot of [
+      { x: 0, y: 5 },
+      { x: 5, y: 0 },
+    ]) {
+      const { hears, shows, numbered } = open();
+      hears(101, { bodies: [cab(1, spot)] });
+      shows(101);
+      hears(102, { cars: [car(7, { look: carLook({ was: hashText("b:1") }) })] });
+      expect(numbered(7)).toMatchObject(spot);
+    }
+  });
 });
 
 describe("people on the street", () => {
@@ -427,6 +444,8 @@ describe("a loose car", () => {
     // Without its looks that stays as it was.
     own.hears(102, { cars: [car(7)] });
     expect(c).toMatchObject({ driven: false, mates: 1, colour: [4, 5, 6] });
+    first(own, {}, { aboard: 1 });
+    expect(c.driven).toBe(true);
   });
 
   test("of a kind that this page does not know is not there", () => {
@@ -464,6 +483,16 @@ describe("a loose car", () => {
     expect(own.knows(old).id).toBe(0);
     expect(own.numbered(7).vehicle.name).toBe("cab");
     expect(own.me.hero.car).toBe(old);
+    // The town has them in number 7, and that is not another car than theirs.
+    const cab = [car(7, { look: carLook({ was: 7, vehicle: CAB }) })];
+    const next = open({ cars });
+    const mine = next.numbered(7);
+    next.drives(mine);
+    next.hears(101, { car: 7, cars: cab, ack: 1 });
+    expect([next.me.hero.car, next.knows(mine).id]).toEqual([mine, 0]);
+    next.hears(102, { car: 7, cars: [car(7)], ack: 1 });
+    expect([next.me.hero.car, next.knows(mine).id]).toEqual([mine, 7]);
+    expect(next.mirror.loose).toHaveLength(2);
   });
 
   test("that they took loose themselves is not there twice", () => {
@@ -656,6 +685,11 @@ describe("a loose car", () => {
       [c, expect.objectContaining({ id: 7, damage: 40 }), null, 0.15],
       [c, expect.objectContaining({ id: 7, damage: 70 }), 40, 0.15],
     ]);
+    // One that is in the water here goes down here, whatever the town says of its fire.
+    Object.assign(c, { sunk: 0.3, fuse: 5, doused: true });
+    first(own, { damage: 80, load: 4 });
+    expect(c).toMatchObject({ sunk: 0.3, fuse: 5, doused: true, damage: 80, load: 4 });
+    expect(hears).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -672,6 +706,9 @@ describe("whose car it is", () => {
     own.me.hero.car = null;
     own.mirror.step();
     expect(words(own)).toEqual(["out"]);
+    // And nobody puts them back in it.
+    own.hears(102, { car: 7, cars, ack: 1 });
+    expect([own.me.hero.car, words(own), own.says().n]).toEqual([null, ["out"], 2]);
   });
 
   test("or beside who drives it", () => {
@@ -682,6 +719,8 @@ describe("whose car it is", () => {
     own.me.hero.rides = null;
     own.mirror.step();
     expect(words(own)).toEqual(["off"]);
+    own.hears(102, { along: 7, cars, ack: 1 });
+    expect([own.me.hero.rides, words(own), own.says().n]).toEqual([null, ["off"], 2]);
   });
 
   test("not when the town had them in none in between, and not once they are in one", () => {
@@ -744,6 +783,39 @@ describe("whose car it is", () => {
     expect(own.mirror.loose).toEqual([mine]);
     expect(other).not.toBe(mine);
     expect([own.knows(mine).id, own.me.hero.car]).toEqual([9, mine]);
+    // The same when nothing under that number was here yet.
+    const next = open();
+    const theirs = next.pulls();
+    next.drives(theirs);
+    next.hears(101, { car: 9, ack: 1 });
+    expect(next.numbered(9)).toBe(theirs);
+    expect(next.mirror.loose).toEqual([theirs]);
+  });
+
+  test("the very first car of a town is as good as any other", () => {
+    const one = [car(1, { look: carLook({ was: 1, aboard: 0 }) })];
+    const own = open();
+    const mine = own.pulls();
+    own.drives(mine);
+    for (const t of [101, 102]) own.hears(t, { car: 1, cars: [car(1)], ack: 1 });
+    expect([own.me.hero.car, own.numbered(1)]).toEqual([mine, mine]);
+    own.mirror.forget();
+    expect(own.numbered(1)).toBe(mine);
+    // It is another kind of car there now, and they are still in this one.
+    const cab = [car(1, { look: carLook({ was: 1, vehicle: CAB }) })];
+    own.hears(103, { car: 1, cars: cab, ack: 1 });
+    expect([own.me.hero.car, own.knows(mine).id]).toEqual([mine, 0]);
+
+    const next = open({ cars: one });
+    next.mirror.rideAlong(next.me, next.numbered(1));
+    next.hears(101, { along: 1, cars: one, ack: 1 });
+    expect(next.me.hero.rides).toBe(next.numbered(1));
+
+    const last = open({ cars: one });
+    last.drives(last.numbered(1));
+    last.hears(101, { cars: one, ack: 1 });
+    expect(last.me.hero.car).toBeNull();
+    expect(last.mirror.loose).toHaveLength(1);
   });
 
   test("somebody else was first: they stand beside it, and it goes where the town has it", () => {
@@ -831,6 +903,12 @@ describe("beside somebody who drives", () => {
     own.me.hero.rides = null;
     own.mirror.step();
     expect(words(own)).toEqual(["pay", "along", "off"]);
+    // Who sat nowhere before gets out of that one too.
+    const next = open({ cars });
+    next.hears(101, { cars, law, along: 7 });
+    next.me.hero.rides = null;
+    next.mirror.step();
+    expect(words(next)).toEqual(["off"]);
   });
 });
 
@@ -900,7 +978,7 @@ describe("after a break in the connection", () => {
     own.hears(101, { health: 90, armour: 90, jails: 4, helped: 5 });
     for (const spy of [back, jailed, getUp]) expect(spy).not.toHaveBeenCalled();
     own.hears(102, { jails: 4, helped: 6 });
-    own.hears(103, { jails: 5, helped: 6 });
+    for (const t of [103, 104]) own.hears(t, { jails: 5, helped: 6 });
     expect([jailed.mock.calls.length, getUp.mock.calls.length]).toEqual([1, 1]);
   });
 
@@ -931,9 +1009,11 @@ describe("after a break in the connection", () => {
     expect(own.me.score).toBe(40);
   });
   test("one that began again from a save: what waited was about a town that is gone", () => {
-    const own = away(1);
-    expect(own.says()).toMatchObject({ n: 2, r: [] });
-    expect(own.me.score).toBe(60);
+    for (const ack of [0, 1]) {
+      const own = away(ack);
+      expect(own.says()).toMatchObject({ n: ack + 1, r: [] });
+      expect(own.me.score).toBe(60);
+    }
   });
 
   /** They did this as the third thing, and then the town begins again from a save before that. */
@@ -950,6 +1030,9 @@ describe("after a break in the connection", () => {
   test("it does not know that they got in, got out or sit beside somebody", () => {
     const drove = again((own) => own.drives(own.numbered(7)), {});
     expect(drove.me.hero.car).toBeNull();
+    // In the save they drove that same one.
+    const same = again((own) => own.drives(own.numbered(7)), { car: 7 });
+    expect([same.me.hero.car, words(same)]).toEqual([same.numbered(7), []]);
     const got = again(
       (own) => {
         own.drives(own.numbered(7));
@@ -1035,6 +1118,22 @@ describe("after a break in the connection", () => {
   });
 });
 
+test("the first picture after a break moves nothing by itself: nobody knows how long that took", () => {
+  const own = open();
+  const air = {
+    ...{ ...near(0, 0), h: 9, dir: 1, lx: 0, ly: 0, sees: false, whole: 1, falls: false },
+    ...{ army: false, gun: "off" as const, gx: 0, gy: 0 },
+  };
+  own.hears(100.1, { air });
+  own.shows(100.1);
+  own.hears(100.2, { air: { ...air, ...near(10, 0) } });
+  own.mirror.forget();
+  own.shows(101);
+  expect(own.mirror.flying).toMatchObject(near(0, 0));
+  own.shows(101.05);
+  expect(own.mirror.flying?.x).toBeGreaterThan(HERE.x + 3);
+});
+
 test("only the last eight messages say that something is gone", () => {
   const own = open();
   own.hears(101, { cars });
@@ -1084,6 +1183,7 @@ describe("after a night", () => {
     const own = open();
     for (const price of [1, 2, 3]) own.mirror.pay(price);
     own.mirror.dawn();
+    expect(own.says()).toMatchObject({ n: 4, r: [] });
     own.hears(101, { ack: 3 });
     own.mirror.pay(4);
     expect(own.says()).toMatchObject({ n: 4, r: [["pay", 4]] });
