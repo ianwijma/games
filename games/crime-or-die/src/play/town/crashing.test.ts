@@ -582,7 +582,8 @@ test("who drives a car is asked of the town, because a page knows that in anothe
   Object.assign(b, beside(a, 4.5));
   drivers.set(a, me);
   town.crash(a);
-  expect(mine.wallsAt).toHaveBeenCalled();
+  // Once for itself, and once for the one that it pushes: both times what stands round who drives.
+  expect([mine.wallsAt.mock.calls.length, street.wallsAt.mock.calls.length]).toEqual([2, 0]);
   expect(bumped).toHaveBeenCalled();
   expect(harms).toHaveBeenCalledWith(me, expect.anything(), b.x, b.y);
   // One with somebody in it is not held by a wall, and keeps who did something to it before.
