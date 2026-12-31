@@ -1,42 +1,47 @@
 {
   "one finger": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "a finger comes down: stick=90px 180px and 0px, thumbs=yes",
     "it trembles: stick=90px 180px and 5px",
-    "it goes to the right: push=0.52, stick=90px 180px and 40px",
-    "and all the way down: toward=1.57, push=1, stick=90px 180px and 0px 62px",
+    "it goes to the right: push=0.516129, stick=90px 180px and 40px",
+    "and all the way down: toward=1.570796, push=1, stick=90px 180px and 0px 62px",
     "a second one, much later: nothing",
     "the second one moves: nothing",
     "the second one goes: nothing",
     "the first one goes: toward=0, push=0, stick=away",
     "a finger again: stick=290px 80px and 0px",
-    "up: toward=-1.57, push=0.52, stick=290px 80px and 0px -40px",
+    "up: toward=-1.570796, push=0.516129, stick=290px 80px and 0px -40px",
     "the browser takes it away: toward=0, push=0, stick=away"
   ],
   "two fingers that zoom": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=none, covered=0 0",
     "two come down together: nothing",
-    "they go apart: zoom 0.500",
-    "and closer: zoom 4.000",
+    "they go apart: zoom 0.5",
+    "and closer: zoom 4",
     "one goes: nothing",
     "the other moves: nothing"
   ],
   "a finger at the wheel": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=true, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=Radio off, covered=0 0",
     "a finger comes down: off=false, stick=290px 180px and 0px",
-    "to the left and up: toward=-2.36, push=0.56, stick=290px 180px and -30px -30px",
+    "to the left and up: toward=-2.356194, push=0.555265, stick=290px 180px and -30px -30px",
     "it goes: toward=0, push=0, stick=away"
   ],
   "a finger that is a wheel with pedals": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=true, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=Radio off, covered=0 0",
     "a finger comes down: off=false, stick=290px 180px and 0px",
-    "to the left and up: toward=-2.36, gas=0.61, turn=-0.26, stick=290px 180px and -30px -30px",
-    "to the right and down: toward=0.57, gas=0, brake=0.89, turn=1, stick=290px 180px and 52.0984px 33.6119px",
+    "to the left and up: toward=-2.356194, gas=0.611111, turn=-0.262551, stick=290px 180px and -30px -30px",
+    "to the right and down: toward=0.572966, gas=0, brake=0.888889, turn=1, stick=290px 180px and 52.0984px 33.6119px",
     "it goes: toward=0, brake=0, turn=0, stick=away",
     "they get out: nothing",
     "on foot a finger comes down: stick=290px 180px and 0px",
-    "and still points where they walk: toward=-2.36, push=0.56, stick=290px 180px and -30px -30px"
+    "and still points where they walk: toward=-2.356194, push=0.555265, stick=290px 180px and -30px -30px"
   ],
   "a mouse on foot": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=none, covered=0 0",
     "it moves: aim=0, exact=true, far=21.25",
     "its button goes down: fire=true, off=true, thumbs=no",
-    "and stays down: aim=2.49, far=20.5, off=false",
+    "and stays down: aim=2.485897, far=20.501524, off=false",
     "its button goes up: fire=false",
     "another button: nothing",
     "a finger instead: aim=null, exact=false, far=Infinity, stick=90px 180px and 0px, thumbs=yes",
@@ -45,20 +50,26 @@
     "another window: fire=false"
   ],
   "a mouse at the wheel": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=Radio off, covered=0 0",
     "it moves: nothing",
     "its button goes down: fire=true, tap=true, aim=0, exact=true, far=21.25",
     "its button goes up: fire=false, tap=false",
-    "it still moves: aim=0.17, far=15.21",
+    "it still moves: aim=0.165149, far=15.206906",
     "just before they look at the road again: nothing",
     "they look at the road: aim=null, exact=false, far=Infinity"
   ],
-  "a mouse in a tank": ["it moves: aim=0, exact=true, far=21.25", "and moves: aim=-2.49, far=20.5"],
+  "a mouse in a tank": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
+    "it moves: aim=0, exact=true, far=21.25",
+    "and moves: aim=-2.485897, far=20.501524"
+  ],
   "the wheel of a mouse": [
-    "one notch: zoom 1.174, not for the browser",
-    "back: zoom 0.938, not for the browser",
-    "a lot at once: zoom 1.212, not for the browser",
-    "in lines: zoom 1.122, not for the browser",
-    "two fingers on a touchpad: zoom 1.083, not for the browser",
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
+    "one notch: zoom 1.173511, not for the browser",
+    "back: zoom 0.938005, not for the browser",
+    "a lot at once: zoom 1.211671, not for the browser",
+    "in lines: zoom 1.122098, not for the browser",
+    "two fingers on a touchpad: zoom 1.083287, not for the browser",
     "over a list: nothing",
     "the weapons open: takeWheel, drop, not for the browser, weapons=true",
     "one notch now: take 1, not for the browser",
@@ -67,6 +78,7 @@
     "over the phone: off=false"
   ],
   "what a touch may begin": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=none, covered=0 0",
     ".cod-play-pad: not for the browser",
     ".cod-play-hit: not for the browser",
     ".cod-play-act: not for the browser",
@@ -228,9 +240,6 @@
     "Horn, down: horn=true",
     "Horn, up: horn=false",
     "Horn, a click: sound tap",
-    "Lamps off, down: nothing",
-    "Lamps off, up: nothing",
-    "Lamps off, a click: sound tap, dims",
     "Get out, down: leave",
     "Get out, up: nothing",
     "Get out, a click: sound tap"
@@ -356,6 +365,7 @@
     "Weapons, a click: sound tap, weapons=false"
   ],
   "held: the horn": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=true, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=Radio off, covered=0 0",
     "down: off=false, horn=true",
     "the browser takes it away: horn=false",
     "down again: horn=true",
@@ -370,6 +380,7 @@
     "a moment later: weapons=none, radio=none"
   ],
   "held: something special": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "down: special=true",
     "the browser takes it away: special=false",
     "down again: special=true",
@@ -384,6 +395,7 @@
     "a moment later: weapons=none"
   ],
   "held: the handbrake": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=true, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=Radio off, covered=0 0",
     "down: climbOver, off=false, hand=true, run=true",
     "the browser takes it away: hand=false, run=false",
     "down again: climbOver, hand=true, run=true",
@@ -398,6 +410,7 @@
     "a moment later: weapons=none, radio=none"
   ],
   "held: help with a button": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "down: help=true",
     "the browser takes it away: help=false",
     "down again: help=true",
@@ -412,6 +425,7 @@
     "a moment later: weapons=none"
   ],
   "held: help with a thumb": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=true, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=none, covered=0 0",
     "down: off=false, help=true",
     "the browser takes it away: help=false",
     "down again: help=true",
@@ -426,6 +440,7 @@
     "a moment later: weapons=none"
   ],
   "held: a blow": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=none, covered=0 0",
     "down: fire=true, tap=true",
     "the browser takes it away: fire=false, tap=false, off=true, knob=0px",
     "down again: fire=true, tap=true, off=false",
@@ -440,6 +455,7 @@
     "a moment later: off=true, knob=still, weapons=none"
   ],
   "held: what a car could do": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "down: special=true",
     "it can no longer: nothing",
     "a moment later: special=false",
@@ -447,12 +463,14 @@
     "a moment later: nothing"
   ],
   "held: a stick when they fall over": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=none, covered=0 0",
     "a finger comes down: stick=90px 180px and 0px",
-    "it walks: push=0.84, stick=90px 180px and 60px",
+    "it walks: push=0.83871, stick=90px 180px and 60px",
     "they fall over: push=0, stick=away",
     "they are up again: nothing"
   ],
   "keys that are held": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "up: not for the browser, gas=1",
     "and to the right: not for the browser, turn=1",
     "up again: gas=0",
@@ -465,34 +483,71 @@
     "and with Alt: goes on",
     "use: getOutOfBed, use, not for the browser",
     "use, still down: not for the browser",
-    "closer: zoom 0.850, not for the browser",
-    "closer, still down: zoom 0.850, not for the browser",
-    "a plus on another keyboard: zoom 0.850, not for the browser",
-    "a minus on another keyboard: zoom 1.176, not for the browser",
+    "closer: zoom 0.85, not for the browser",
+    "closer, still down: zoom 0.85, not for the browser",
+    "a plus on another keyboard: zoom 0.85, not for the browser",
+    "a minus on another keyboard: zoom 1.176471, not for the browser",
     "a number: swap 2, not for the browser",
     "a number, still down: goes on",
     "a number on the right: swap 9, not for the browser"
   ],
+  "keys at the wheel, that turn it softly": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=Radio off, covered=0 0",
+    "to the right: not for the browser, turn=0.138889",
+    "step 2: turn=0.277778",
+    "step 3: turn=0.416667",
+    "and let go: turn=0.208333",
+    "step 2: turn=0",
+    "step 3: nothing",
+    "the key to run is for the nitro: not for the browser, run=true, special=true",
+    "and up: run=false, special=false"
+  ],
   "a key that helps": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "down: not for the browser, help=true",
     "another one goes down: not for the browser, gas=1",
     "and up: gas=0",
     "up: help=false"
   ],
-  "a key that works at a door": ["down: not for the browser, help=true", "up: help=false"],
+  "a key that works at a door": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
+    "down: not for the browser, help=true",
+    "up: help=false"
+  ],
+  "a key that puts a sack down": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
+    "G: handles, not for the browser"
+  ],
+  "keys that nobody has until they pick one": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=Radio off, covered=0 0",
+    "vehicle: leave, not for the browser",
+    "vehicle, up: nothing",
+    "pick: wear, not for the browser",
+    "pick, up: nothing",
+    "ride: not for the browser",
+    "ride, up: nothing",
+    "they get out: nothing",
+    "next: take 1, not for the browser",
+    "next, up: nothing",
+    "previous: take 16, not for the browser",
+    "previous, up: nothing"
+  ],
   "a key does the first thing that works": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "KeyX: giveUp, not for the browser",
     "KeyQ: takeWheel, not for the browser",
     "KeyR: deposit, not for the browser",
     "KeyG: putDown, not for the browser"
   ],
   "or the second": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "KeyX: giveUp, discharge, not for the browser",
     "KeyQ: takeWheel, drop, not for the browser",
     "KeyR: deposit, enters, not for the browser",
     "KeyG: putDown, not for the browser"
   ],
   "the key of the weapons": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "a tap: takeWheel, drop, not for the browser, weapons=true",
     "up: nothing",
     "another tap: takeWheel, drop, not for the browser, weapons=false",
@@ -500,14 +555,17 @@
     "Escape while they are open: takeWheel, drop, not for the browser, not for the browser, sound open, off=true, phone=Phone, weapons=true"
   ],
   "numbers at a till": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "2: buy 1, not for the browser",
     "Escape: not for the browser, sound open, off=true, phone=Phone"
   ],
   "numbers for a colour": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "2: wears 1, not for the browser",
     "Escape: putsBack, not for the browser"
   ],
   "keys at a table": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=none, covered=0 1",
     "one that is for the table: not for the browser, off=true, thumbs=no",
     "the same, still down: not for the browser, off=false, hand=true",
     "one that is not: not for the browser, sound open, off=true, hand=false, phone=Map",
@@ -517,6 +575,7 @@
     "a moment later: covered=0 0"
   ],
   "every button, on foot": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=none, covered=0 0",
     "it is there: nothing",
     "they touch it: climbOver, off=true, hand=true, thumbs=no",
     "and let go: off=false, hand=false",
@@ -550,10 +609,10 @@
     "menu, down: sound open, off=true, phone=Phone",
     "menu, for a while: off=false",
     "menu, up: nothing",
-    "l3, down: zoom 1.176",
+    "l3, down: zoom 1.176471",
     "l3, for a while: nothing",
     "l3, up: nothing",
-    "r3, down: zoom 0.850",
+    "r3, down: zoom 0.85",
     "r3, for a while: nothing",
     "r3, up: nothing",
     "up, down: sound open, off=true, phone=Phone",
@@ -571,12 +630,13 @@
     "it is pulled out: thumbs=yes"
   ],
   "the sticks, on foot": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "it is there: nothing",
-    "left, half: push=0.43",
-    "left, all the way: toward=2.21, push=1",
+    "left, half: push=0.432432",
+    "left, all the way: toward=2.214297, push=1",
     "right, a hand that rests: toward=0, push=0",
-    "right, a bit: aim=0, out=0.36",
-    "right: aim=1.57, out=1",
+    "right, a bit: aim=0, out=0.364865",
+    "right: aim=1.570796, out=1",
     "the weapons open: takeWheel, drop, aim=null, out=null, weapons=true",
     "right, for the weapons: nothing",
     "the weapons close: take 3, aim=0, out=1, weapons=false",
@@ -585,6 +645,7 @@
     "it is pulled out: aim=0, exact=true, far=21.25"
   ],
   "every button, at the wheel": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=true, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=Radio off, covered=0 0",
     "it is there: off=false",
     "they touch it: climbOver, hand=true, thumbs=no",
     "and let go: hand=false",
@@ -621,7 +682,7 @@
     "l3, down: horn=true",
     "l3, for a while: nothing",
     "l3, up: horn=false",
-    "r3, down: zoom 0.850",
+    "r3, down: zoom 0.85",
     "r3, for a while: nothing",
     "r3, up: nothing",
     "up, down: nothing",
@@ -639,12 +700,13 @@
     "it is pulled out: thumbs=yes"
   ],
   "the sticks, at the wheel": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=Radio off, covered=0 0",
     "it is there: nothing",
-    "left, half: turn=0.29",
-    "left, all the way: turn=-0.46",
+    "left, half: turn=0.285172",
+    "left, all the way: turn=-0.456",
     "right, a hand that rests: turn=0",
-    "right, a bit: aim=0, out=0.36",
-    "right: aim=1.57, out=1",
+    "right, a bit: aim=0, out=0.364865",
+    "right: aim=1.570796, out=1",
     "the weapons open: takeWheel, drop, aim=null, out=null, weapons=true",
     "right, for the weapons: nothing",
     "the weapons close: aim=0, out=1, weapons=false",
@@ -652,85 +714,106 @@
     "a mouse does not aim meanwhile: nothing",
     "it is pulled out: nothing"
   ],
+  "buttons that are only tapped": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
+    "it is there: nothing",
+    "the weapons: that is the next one, down: takeWheel, drop, weapons=true",
+    "the weapons: that is the next one, up: take 1, weapons=false",
+    "one that has to stay down, down: nothing",
+    "one that has to stay down, up: nothing",
+    "and does nothing later: nothing",
+    "now it stays down: putDown",
+    "still, and that was once: nothing",
+    "up: nothing",
+    "climb, with the button: climbOver, hand=true",
+    "up: hand=false",
+    "climb, with a key: climbOver, not for the browser, hand=true",
+    "the button has nothing to do with that: nothing",
+    "it is pulled out: nothing"
+  ],
   "the sticks point where a car should go": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=Radio off, covered=0 0",
     "it is there: nothing",
     "left: turn=1",
     "backwards: brake=1, turn=0",
     "it is pulled out: brake=0",
     "a key: not for the browser, push=1",
-    "and one more: not for the browser, toward=-0.79",
-    "the other way, and that is no brake: not for the browser, toward=0.79",
+    "and one more: not for the browser, toward=-0.785398",
+    "the other way, and that is no brake: not for the browser, toward=0.785398",
     "on foot those keys only walk: toward=0, push=0, brake=1, turn=1"
   ],
   "news of the police": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "flat tyres",
-    "  0.0: Flat tyres",
-    "  4.0: nothing",
+    "  0: Flat tyres",
+    "  4030: nothing",
     "another car with flat tyres",
-    "  0.0: Flat tyres",
-    "  4.0: nothing",
+    "  0: Flat tyres",
+    "  4030: nothing",
     "a bridge",
-    "  0.0: They closed a bridge",
-    "  4.0: nothing",
+    "  0: They closed a bridge",
+    "  4030: nothing",
     "another bridge while nobody is after them",
-    "  0.0: You lost them",
+    "  0: You lost them",
     "that is no news when somebody is, right after it",
     "nobody again",
-    "  0.0: You lost them",
-    "  2.7: nothing",
+    "  0: You lost them",
+    "  2730: nothing",
     "heat 5",
-    "  0.0: $150 every 10 seconds",
-    "  4.0: nothing",
+    "  0: $150 every 10 seconds",
+    "  4030: nothing",
     "the light is on them, but nobody sees them",
     "somebody does",
-    "  0.0: The helicopter sees you",
-    "  4.0: nothing",
+    "  0: The helicopter sees you",
+    "  4030: nothing",
     "it goes",
     "the helicopter comes",
     "it sees them",
-    "  0.0: The helicopter sees you",
-    "  4.0: nothing",
+    "  0: The helicopter sees you",
+    "  4030: nothing",
     "it loses them",
     "it sees them again",
     "it goes",
     "heat 6",
-    "  0.0: The army is coming",
-    "  4.0: nothing",
+    "  0: The army is coming",
+    "  4030: nothing",
     "one of the army sees them",
-    "  0.0: An attack helicopter",
-    "  4.0: nothing",
+    "  0: An attack helicopter",
+    "  4030: nothing",
     "two things at once: the last one counts",
     "they lost them",
-    "  0.0: You lost them",
-    "  2.7: nothing",
+    "  0: You lost them",
+    "  2730: nothing",
     "heat again, and caught",
     "in handcuffs",
     "and free",
     "heat once more",
     "it goes while they are in a shop",
     "an officer has them",
-    "  0.0: Drive off!",
+    "  0: Drive off!",
     "and that is it"
   ],
   "who holds on to them, and who calls": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "on foot",
-    "  0.0: An officer has you!",
+    "  0: An officer has you!",
     "in a car",
-    "  0.0: Drive off!",
+    "  0: Drive off!",
     "in a boat",
-    "  0.0: Sail off!",
+    "  0: Sail off!",
     "in the water",
-    "  0.0: An officer has you!",
+    "  0: An officer has you!",
     "in a station",
-    "  0.0: An officer has you!",
+    "  0: An officer has you!",
     "somebody far away calls",
-    "  0.0: a caller at 720px 100px, Somebody calls the police",
+    "  0: a caller at 720px 100px, Somebody calls the police",
     "guards",
-    "  0.0: Security is after you",
+    "  0: Security is after you",
     "nobody",
-    "  0.0: You lost them"
+    "  0: You lost them"
   ],
   "what is a new element": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=yes, phone=away, weapons=false, radio=none, covered=0 0",
     "nothing happens: nothing",
     "a shop: p.cod-play-enter",
     "the same shop: nothing",
@@ -747,7 +830,7 @@
     "the phone comes out: div.cod-phone-back",
     "another shop meanwhile: p.cod-play-enter",
     "the phone goes away: nothing",
-    "they get in: p.cod-hud-line, button.cod-radio, button.cod-play-held, button.cod-play-held, p.cod-tap, svg.cod-arm.cod-sign, i, button.cod-play-main",
+    "they get in: p.cod-hud-line, button.cod-radio, button.cod-play-held, p.cod-tap, svg.cod-arm.cod-sign, i, button.cod-play-main",
     "beside a friend: button.cod-play-main",
     "the friend is up: button.cod-play-main.cod-play-hit, button.cod-play-main",
     "the car sinks: div.cod-under, p.cod-law, button.cod-play-main",
@@ -765,6 +848,7 @@
     "up: div.cod-play-hands, button.cod-play-main.cod-play-hit"
   ],
   "what its apps do": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "the apps of the room come in: nothing",
     "out it comes: sound tap, sound open, phone=Phone",
     "the second app: sound tap, phone=Navigate",
@@ -800,6 +884,7 @@
     "a moment later: radio=The Lift"
   ],
   "what it sounds like when somebody writes": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "nothing new: nothing",
     "two new ones: sound message",
     "the same: nothing",
@@ -843,48 +928,9 @@
     "no longer every so often"
   ],
   "back to the map": [
+    "at first: fire=false, tap=false, aim=null, exact=false, far=Infinity, out=null, off=false, toward=0, push=0, gas=0, brake=0, turn=0, hand=false, run=false, special=false, help=false, horn=false, stick=away, knob=still, thumbs=no, phone=away, weapons=false, radio=none, covered=0 0",
     "Escape: stops, not for the browser",
     "the phone comes out: sound tap, sound open, phone=Phone",
     "its last app: sound tap, stops"
-  ],
-  "keys at the wheel, that turn it softly": [
-    "to the right: not for the browser, turn=0.14",
-    "step 2: turn=0.28",
-    "step 3: turn=0.42",
-    "and let go: turn=0.21",
-    "step 2: turn=0",
-    "step 3: nothing",
-    "the key to run is for the nitro: not for the browser, run=true, special=true",
-    "and up: run=false, special=false"
-  ],
-  "a key that puts a sack down": ["G: handles, not for the browser"],
-  "keys that nobody has until they pick one": [
-    "vehicle: leave, not for the browser",
-    "vehicle, up: nothing",
-    "pick: wear, not for the browser",
-    "pick, up: nothing",
-    "ride: not for the browser",
-    "ride, up: nothing",
-    "they get out: nothing",
-    "next: take 1, not for the browser",
-    "next, up: nothing",
-    "previous: take 16, not for the browser",
-    "previous, up: nothing"
-  ],
-  "buttons that are only tapped": [
-    "it is there: nothing",
-    "the weapons: that is the next one, down: takeWheel, drop, weapons=true",
-    "the weapons: that is the next one, up: take 1, weapons=false",
-    "one that has to stay down, down: nothing",
-    "one that has to stay down, up: nothing",
-    "and does nothing later: nothing",
-    "now it stays down: putDown",
-    "still, and that was once: nothing",
-    "up: nothing",
-    "climb, with the button: climbOver, hand=true",
-    "up: hand=false",
-    "climb, with a key: climbOver, not for the browser, hand=true",
-    "the button has nothing to do with that: nothing",
-    "it is pulled out: nothing"
   ]
 }

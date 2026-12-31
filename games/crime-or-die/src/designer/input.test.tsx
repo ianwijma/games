@@ -7,6 +7,7 @@
  * plays wants (`Wish`), the stick, the phone, the weapons. When a change is meant, store it again as `map/testpins.ts` says:
  * `PINS=write npx vitest run src/designer/input.test.tsx`.
  */
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -26,6 +27,7 @@ import { PLAIN, testSpot } from "../play/testspot";
 import type { World } from "../play/world";
 import { shopKind } from "../shops/kinds";
 import { mixer } from "../sound/mixer";
+import { setComfort } from "./comfort";
 import type { Button } from "./controller";
 import { KeyList } from "./ownkeys";
 import type { App } from "./phone";
@@ -34,7 +36,10 @@ import { type How, type SteersWith, useSteers } from "./steering";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 // Not `new URL`: see `hud.test.tsx`.
-const holds = pinsIn(pathToFileURL(`${import.meta.dirname}/input.json`) as never);
+const PINS = `${import.meta.dirname}/input.json`;
+const holds = pinsIn(pathToFileURL(PINS) as never);
+/** What is stored of every story in here. A pin that nobody asks for any more is one that sees nothing. */
+const told = new Set<string>();
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
 }
@@ -171,7 +176,7 @@ function listens(yes: readonly string[] = []) {
   }
   for (const name of ["take", "swap"] as const)
     studio.pretend(me.fight, name, says(name, true) as never);
-  const zooms = (times: number) => void asked.push(`zoom ${times.toFixed(3)}`);
+  const zooms = (times: number) => void asked.push(`zoom ${word(times)}`);
   studio.pretend(studio.view, "zoomBy", zooms);
 }
 
@@ -198,9 +203,13 @@ const gone = () => {
   place.remove();
 };
 function shows(state: () => void, also: Also = {}) {
+  // Nothing of the one before: which hints they had is kept for the whole page, the clock belongs to the city, and a story that went
+  // wrong leaves its controller. `npx vitest run --sequence.shuffle.tests` shows it when something else stays behind.
+  setComfort({ told: [] });
+  plugged.in = false;
   const { x, y } = testSpot(studio.view.city as NonNullable<Studio["view"]["city"]>);
   me = studio.play(x, y).me;
-  studio.view.sky.hour = 14;
+  [me.flow.hour, studio.view.sky.hour] = [14, 14];
   [fingers, day] = [also.fingers === true, also.day ?? null];
   const [begin, today] = [() => me, () => day];
   props = { view: studio.view, begin, day: today };
@@ -213,7 +222,8 @@ function shows(state: () => void, also: Also = {}) {
   beat();
 }
 
-const word = (v: unknown) => (typeof v === "number" ? `${Number(v.toFixed(2)) + 0}` : `${v}`);
+/** So many digits that a small mistake shows, and none that another machine has other ones of. */
+const word = (v: unknown) => (typeof v === "number" ? `${Number(v.toFixed(6)) + 0}` : `${v}`);
 /** All that a step can change. Asking what they want is also what the game does in every step, so a tap is told once. */
 function look(): Record<string, string> {
   const [stick, knob, hit] = [
@@ -242,10 +252,13 @@ function step(what: string, does: () => unknown) {
   before = now;
   lines.push(`${what}: ${[...asked, ...other].join(", ") || "nothing"}`);
 }
-const story = (name: string, state: () => void, also: Also, tells: () => void) =>
+const story = (name: string, state: () => void, also: Also, tells: () => void) => {
+  told.add(name);
   test(name, () => {
     shows(state, also);
-    [before, lines] = [look(), []];
+    before = look();
+    const all = Object.entries(before).map(([k, v]) => `${k}=${v}`);
+    lines = [`at first: ${all.join(", ")}`];
     try {
       tells();
       holds(name, lines);
@@ -253,6 +266,7 @@ const story = (name: string, state: () => void, also: Also, tells: () => void) =
       gone();
     }
   });
+};
 
 /** Says so when the browser may not do its own thing with it. */
 const send = (el: EventTarget, e: Event) => {
@@ -514,6 +528,7 @@ describe("the buttons", () => {
   };
   const buttons = () => [...place.querySelectorAll<HTMLButtonElement>(".cod-play button")];
   const nameOf = (el: Element) => el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "";
+  for (const name of Object.keys(STATES)) told.add(`buttons ${name}`);
   test.each(Object.keys(STATES))("%s", (name) => {
     const [state, also] = STATES[name] as (typeof STATES)[string];
     shows(state, also);
@@ -922,14 +937,14 @@ describe("a controller", () => {
 });
 
 describe("what comes and goes", () => {
-  /** What the police line says, and when that changes, in tenths of a second. */
+  /** What the police line says, and when that changes, in milliseconds. */
   const reads = (seconds: number) => {
     let last = "";
     for (let t = 0; t < seconds * 1000; t += BEAT) {
       beat();
       const own = [...place.querySelectorAll<HTMLElement>(".cod-law strong, .cod-caller")];
       const says = own.map((e) => e.textContent || `a caller at ${e.style.translate}`).join(", ");
-      if (says !== last) lines.push(`  ${(t / 1000).toFixed(1)}: ${says || "nothing"}`);
+      if (says !== last) lines.push(`  ${t}: ${says || "nothing"}`);
       last = says;
     }
   };
@@ -1223,6 +1238,7 @@ describe("how it begins and ends", () => {
     }
     return heard;
   }
+  told.add("who listens");
   test("who listens, in their order", () => {
     shows(() => {});
     gone();
@@ -1275,4 +1291,11 @@ describe("how it begins and ends", () => {
     gone();
     expect(wish()).toMatchObject({ gas: 0, run: false });
   });
+});
+
+test("every stored story is still told", () => {
+  const stored = Object.keys(JSON.parse(readFileSync(PINS, "utf8")));
+  // Whose name is only in there: its story is gone. Take it out, or look for what stopped telling it.
+  expect(stored.filter((name) => !told.has(name))).toEqual([]);
+  expect(told.size).toBeGreaterThan(50);
 });
