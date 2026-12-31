@@ -41,9 +41,10 @@ test("a wreck that is gone is taken away, with a splash where it was", () => {
   const { town, boat, log, listens } = start();
   listens(town, "flash");
   listens(town, "remove");
-  const wreck = boat(20, 5, { damage: 100, fuse: -2 });
+  const wreck = boat(20, 5, { damage: 100, fuse: -2, by: OTHER, moor: TIED });
   const step = STEP / sinksFor(wreck);
   wreck.sunk = 1 - step * 1.5;
+  town.moored.set(OTHER, wreck);
   town.goesUnder(wreck);
   expect(log).toEqual([]);
   town.goesUnder(wreck);
@@ -52,6 +53,8 @@ test("a wreck that is gone is taken away, with a splash where it was", () => {
     ["remove", wreck],
   ]);
   expect(wreck.doused).toBe(false);
+  // Whose it was and how it was held, that is not asked here.
+  expect([wreck.by, wreck.moor, town.moored.get(OTHER)]).toEqual([OTHER, TIED, wreck]);
 });
 
 test("the water puts its fire out once, and no other one", () => {
@@ -400,6 +403,8 @@ test("other loose boats give way like two hulls do, and one that is tied up does
     // First one that is no boat, then the one that it is about, and then one that always counts.
     boat(52, 1, {}, "merrow");
     const o = boat(50 + a, b, more, name);
+    // What is driven has somebody at the wheel who plays. That is no reason to stay where it is.
+    vi.spyOn(town, "driverOf").mockImplementation((c) => (c === o && c.driven ? OTHER : null));
     const last = boat(47, -1.5);
     const [me, it, end] = [own, o, last].map(copy) as [Loose, Loose, Loose];
     drifts(me, [0, 0], STEP, null);
@@ -423,6 +428,7 @@ test("other loose boats give way like two hulls do, and one that is tied up does
   // Bow to stern, so their speed counts. That of one that is tied up does not.
   const speed = { vx: 1, vy: -0.5, spin: 0.3 };
   expect([tries(6.6, 0.3, speed), tries(6.6, 0.3, { ...speed, moor: TIED })]).toEqual([true, true]);
+  expect(tries(6.6, 0.3, { ...speed, driven: true })).toBe(true);
   expect(tries(3, 1, { moor: { ...TIED, rope: 5 } })).toBe(true);
   expect(tries(3, 1, { sunk: UNDER + 0.01 })).toBe(false);
   expect(tries(3, 1, { sunk: UNDER })).toBe(true);
@@ -497,6 +503,24 @@ test("whoever ties a boat up has that one, and only who had it lets go of it", (
   expect([...town.moored]).toEqual([[other, first]]);
 });
 
+test("a second boat does not let go of the first, and one that two of them tied up is of both", () => {
+  const { town, boat } = start();
+  const [first, second] = [boat(5, 5), boat(9, 9)];
+  const [me, other] = [guest(), guest()];
+  town.moors(me, first, TIED);
+  town.moors(other, first, TIED);
+  expect([...town.moored]).toEqual([
+    [me, first],
+    [other, first],
+  ]);
+  town.moors(me, second, TIED);
+  expect([first.moor, second.moor]).toEqual([TIED, TIED]);
+  expect([...town.moored]).toEqual([
+    [me, second],
+    [other, first],
+  ]);
+});
+
 // --- One that sails ---
 
 const GAS: Steering = { ...HANDS_OFF, gas: 1, turn: 0.4 };
@@ -548,6 +572,16 @@ test("one step on the water, as whoever steers it wants and with its nitro", () 
     expect(log).toEqual([...(manned ? [["ploughs", car, driver]] : []), ["crash", car]]);
     expect([car.damage, driver.shake, car.by]).toEqual([0, 0, OTHER]);
   }
+});
+
+test("a rope does not stop one that sails, and stays on it", () => {
+  const ends = [TIED, null].map((moor) => {
+    const { town, car } = sailing({ moor });
+    town.sails(car, GAS);
+    expect(car.moor).toBe(moor);
+    return moves(car);
+  });
+  expect(ends[0]).toEqual(ends[1]);
 });
 
 test("a wave takes a boat along only when somebody holds the wheel", () => {
