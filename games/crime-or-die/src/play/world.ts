@@ -3,35 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BURNS, DROWNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -42,15 +21,14 @@ import type { Foe, Person } from "../shops/person";
 import type { Point } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
-import type { Jet } from "../traffic/brigade";
 import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -63,14 +41,14 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
@@ -81,7 +59,7 @@ import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
-import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
+import { AT_HAND, TRUCK_NEAR, bedOf, hasRoom, stockOf } from "./stock";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
@@ -89,16 +67,7 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import {
-  type Floating,
-  HELM,
-  helmOf,
-  isShip,
-  LADDER,
-  lookoutOf,
-  SHIP,
-  type Vessel,
-} from "./vessel";
+import { HELM, LADDER, SHIP, helmOf, isShip, lookoutOf, type Floating, type Vessel } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { Chores } from "./world/chores";
@@ -109,6 +78,7 @@ import { Nitro } from "./world/nitro";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { Wearing } from "./world/wearing";
+import { Special } from "./world/special";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -189,8 +159,6 @@ export class World extends Indoors implements Guest {
   time = 0;
   /** Cranes they work themselves, and what a forklift carries. */
   readonly machines: Machines;
-  /** The water of their own cannon, when they shoot with it. */
-  jet: Jet | null = null;
   /** What they had on them when they went to the hospital. */
   lost = 0;
   // Their parts, in the order they are made: see `part.ts`. Which of them does something, and when, is in `move`.
@@ -217,6 +185,8 @@ export class World extends Indoors implements Guest {
   readonly helping = new Helping(this);
   /** What they do for the job of the group. */
   readonly chores = new Chores(this);
+  /** What their vehicle does besides driving. */
+  readonly extras = new Special(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -1205,87 +1175,16 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- What their vehicle does besides driving ---
+  // --- What their vehicle does besides driving: see `world/special.ts` ---
 
-  /** What the vehicle they are in can do besides driving. */
+  get jet(): Special["jet"] {
+    return this.extras.jet;
+  }
+  set jet(jet: Special["jet"]) {
+    this.extras.jet = jet;
+  }
   special(): string | null {
-    const { car } = this.hero;
-    if (this.machines.run) return this.machines.holds ? "Let go" : null;
-    if (!car) return null;
-    const { name } = car.vehicle;
-    // With the cheat everything has it. What the machine itself does still happens too.
-    if (this.bottles.wild) return "Nitro";
-    if (name === "fire-engine") return "Water";
-    const { nitro } = this;
-    if (nitro) return nitro.burns || nitro.wait === 0 ? "Nitro" : `Nitro in ${nitro.wait}`;
-    return name === "moleclaw" ? "Swing" : this.machines.liftOf(car);
-  }
-
-  private wasSpecial = false;
-  /** The button for what a machine does, once for every push. */
-  private act(wish: Wish) {
-    const { machines, hero } = this;
-    const pushed = wish.special === true && !this.wasSpecial;
-    this.wasSpecial = wish.special === true;
-    this.jet = null;
-    if (machines.run) {
-      if (pushed) machines.letGo();
-      return;
-    }
-    if (!hero.car) {
-      machines.letGo();
-      return;
-    }
-    if (pushed) this.bottles.boosts();
-    if (pushed && machines.liftOf(hero.car)) machines.lift(hero.car);
-    machines.follow(hero.car);
-    if (hero.car.vehicle.name === "moleclaw") this.swing(hero.car, pushed);
-    const cannon = hero.car.vehicle.name === "fire-engine" && hero.car.damage < 100;
-    if (wish.special && cannon) this.jet = this.town.spray(hero.car);
-  }
-
-  /** The arm of a digger goes round once and takes along whatever stands there. */
-  private swing(car: Loose, pushed: boolean) {
-    if (car.arm === undefined) {
-      if (!pushed || car.damage >= 100) return;
-      car.arm = 0;
-    }
-    const before = car.arm;
-    car.arm += 4.6 * STEP;
-    if (car.arm >= Math.PI * 2) {
-      car.arm = undefined;
-      return;
-    }
-    // Every tenth of a turn is close enough for something as wide as a bucket.
-    if (Math.floor(before * 5) === Math.floor(car.arm * 5)) return;
-    const { town } = this;
-    const [c, s] = [Math.cos(car.dir + car.arm), Math.sin(car.dir + car.arm)];
-    const [vx, vy] = [-s * 13, c * 13];
-    for (const out of [3.2, 5]) {
-      const [x, y] = [car.x + c * out, car.y + s * out];
-      for (const w of this.flow.people.walkers) {
-        if (Math.hypot(w.x - x, w.y - y) > 1.3 || Math.abs(w.low - car.h) > APART) continue;
-        town.knockDown(w, vx, vy, false);
-      }
-      for (const k of this.near.kerbs) {
-        const far = Math.hypot(k.x - x, k.y - y);
-        if (far > 3.4 || Math.abs(k.h - car.h) > APART) continue;
-        if (k.what === "car") town.unpark(k);
-        else if (k.what === "loose" && far < 1.5) town.smash(k, vx, vy);
-      }
-      for (const b of [...this.flow.bodies]) {
-        if (Math.abs(b.h - car.h) > APART) continue;
-        if (b.vehicle && b.kind !== "tram" && Math.hypot(b.x - x, b.y - y) < b.long / 2 + 1) {
-          town.outOfTraffic(b);
-        }
-      }
-      for (const o of this.loose) {
-        if (o === car || Math.abs(o.h - car.h) > APART || !inBox(o, x, y, 0.8)) continue;
-        town.shove(o, vx, vy, this);
-        town.flash("glass", x, y);
-        this.shake = Math.max(this.shake, 0.16);
-      }
-    }
+    return this.extras.special();
   }
 
   // --- Getting in and out ---
@@ -1709,7 +1608,7 @@ export class World extends Indoors implements Guest {
     // And who lies or sits there does not turn with the mouse (feedback 250).
     if (still) Object.assign(hero, { dx, dy });
     this.smoulder();
-    this.act(wish);
+    this.extras.act(wish);
     this.bleed();
     this.mess.floor = 0;
     this.stands();
