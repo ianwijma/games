@@ -340,6 +340,7 @@
     ],
     ["scenes/bots.ts", "scenes/evening.ts", "scenes/long.ts"],
     ["designer/navigate.tsx", "designer/transit.tsx"],
+    ["draw/view.ts", "draw/viewbuild.ts"],
     ["scenes/compare.ts", "scenes/kit.ts"]
   ],
   "allowed": {
