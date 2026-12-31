@@ -106,8 +106,8 @@ And for `plant.mjs`:
   them nobody can see: two lines that have nothing to do with each other may stand the other way round.
 - **What it does not plant:** the head of a loop, a condition with `await` in it, and two lines in another order when one of them makes
   something. It stops at `test.concurrent`. A constant at the top of a file costs one run of Vitest.
-- **What it does not know:** a promise that nobody waits for and that goes wrong is not red, and a mistake that is asked in a process of its
-  own is not asked twice, so there a test that is red now and then counts. Not every check that it does has a test of its own.
+- **What it does not know:** a promise that nobody waits for and that goes wrong is not red. Not every check that it does has a test of its
+  own.
 - **Give it a limit on a machine that others use too:** `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 <command>`.
 
 ## The commits to take

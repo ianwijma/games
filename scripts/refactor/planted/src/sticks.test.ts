@@ -5,6 +5,9 @@ import { Sticks } from "./sticks";
 test("it runs", () => {
   expect(Sticks.runs(4)).toBe(4);
 });
+test("it jumps", () => {
+  expect(Sticks.jumps(4)).toBe(4);
+});
 test("it knows how far", () => {
   expect(Sticks.far(2)).toBe(6);
 });

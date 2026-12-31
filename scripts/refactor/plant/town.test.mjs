@@ -86,6 +86,13 @@ test("one that is only red because of the mistake before it is not seen", async 
   assert.ok(seen.has(at("who.score + 1", "(who.score - 1)")));
   assert.match(said.join("\n"), /count what is asked.*: src\/sticks.test.ts > it asks only once$/);
 });
+test("nor when the mistake before it is red itself: the second time each has a turn without one before it", async () => {
+  const { at, seen, alone } = await asks("sticks.ts", ["jumps"], ["src/sticks.test.ts"]);
+  const blamed = at("void (n * 3);", "(gone)");
+  assert.ok(!seen.has(blamed) && alone.includes(blamed));
+  // It leaves something behind, so nobody trusts what was red with it. In a process of its own it is seen.
+  assert.ok(alone.includes(at("n > MOST", "(n <= MOST)")));
+});
 test("it stops when the tests say nothing", async () => {
   const names = ["MOST"];
   await assert.rejects(asks("tiny.ts", names, ["src/red.test.ts"]), /red without a mistake/);

@@ -59,7 +59,7 @@ export async function byTests({ file, names, tests, asked, all, say, isFast, roo
 }
 
 /**
- * Asks these tests about one mistake after the other: the first test that fails with it, or nothing. Tests that do not end or a process
+ * Asks these tests about one mistake after the other: the first test that fails with it, two times, or nothing. Tests that do not end or a process
  * that breaks see it as well. They run without any first, after each of those two, and for -1, and have to be green then. `root`: the
  * folder with `src/` in it.
  */
@@ -104,7 +104,9 @@ export async function testsWith(file, names, tests, { root = GAME, least = LEAST
   limit = Math.max(least, SLOWER * usual.took);
   return async (k) => {
     if (k === -1) return void (await clean());
-    const { why, stops, many } = await run(k);
+    const first = await run(k);
+    // Red once can be a busy machine. What does not end or breaks has a run without a mistake after it.
+    const { why, stops, many } = first.why ? await run(k) : first;
     if (stops) {
       // The machine can be full or out of memory. Then it stops here, and not one mistake after the other is called seen.
       await clean();
