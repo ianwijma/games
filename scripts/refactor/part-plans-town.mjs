@@ -21,6 +21,9 @@ const MADE =
 /** Two tests look which fields of a page are a piece of it. */
 const PIECES =
   "asks which fields of a page are a `Piece`: those are of `Mirror`, and state stays where it is";
+/** `landed` of the town is about a car that comes down. These two have one of their own. */
+const BLOW = "whether a blow of somebody who fights hit already, and no town";
+const SAVED = "whether a save is on the device: `packages/react` does not know the game";
 /** Lines that `part-out.mjs` stops at for every section of the town: see the top of `part-others.mjs`. */
 const OTHERS = [
   ...HELPERS,
@@ -54,6 +57,18 @@ const OTHERS = [
     "scenes/scenes.test.ts",
     "const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));",
     PIECES,
+  ],
+  [
+    "?",
+    "designer/marks.test.tsx",
+    "Object.defineProperty(of, name, { get, configurable: true });",
+    "writes down what a map asks of a town that is a plain record in that test, and no `Town`",
+  ],
+  [
+    "?",
+    "room/jobsround.test.ts",
+    "Object.defineProperty(jobs, name, { value, configurable: true, writable: true });",
+    "`pretends` puts something over the jobs of a town, and nothing over the town itself",
   ],
   [
     "?",
@@ -179,5 +194,44 @@ export const PLANS = {
     hidden: ["blowsOpen", "bitesInto"],
     outside: ["THROUGH", "WEAK", "ONE_BLOW", "ALONG", "sameBlow", "Pair", "within"],
     head: "  // --- Through walls and glass: see `town/walls.ts` ---",
+  }),
+  "town-crashing": section({
+    to: "play/town/crashing.ts",
+    about: `/**
+ * Driving into things: all that one car touches in a step, two that push each other away, and what that does to both and to who is in
+ * them. Also a train that takes a car along, and somebody who beats one. How two boxes bounce is in \`drive/car.ts\`. No screen.
+ */`,
+    names: ["rammed", "crash", "nick", "dent", "pins", "bumps", "meet"],
+    hidden: ["pins", "bumps"],
+    outside: ["TRAM_TOUGH", "OFF_BIKE", "CRUSHES"],
+    head: "  // --- Driving into things: see `town/crashing.ts` ---",
+  }),
+  "town-rolling": section({
+    to: "play/town/rolling.ts",
+    about: `/**
+ * Coming down and rolling out: how hard a car lands, one that has weight on its springs or on its roof, and one with nobody at the wheel,
+ * until it stands still or somebody has to tidy it up. How the springs work is in \`drive/heft.ts\`. No screen.
+ */`,
+    names: ["land", "heave", "grinds", "landed", "reels", "roll", "slide"],
+    hidden: ["landed"],
+    named: { heave: "heaves", landed: "lands" },
+    outside: [],
+    others: [
+      ["landed", "play/fight.ts", "blow.landed = true;", BLOW, 2],
+      [
+        "landed",
+        "world-controller.ts",
+        'if (result.status === "final") over.landed = true;',
+        SAVED,
+      ],
+      [
+        "landed",
+        "world-controller.ts",
+        "if (gameOver) gameOver.landed = true; // the ended row is there: nothing to mark",
+        SAVED,
+      ],
+      ["landed", "world-controller.ts", "await entry.landed;", SAVED],
+    ],
+    head: "  // --- Coming down and rolling out: see `town/rolling.ts` ---",
   }),
 };

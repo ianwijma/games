@@ -6,24 +6,21 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
-import { knocked } from "../drive/boat";
 import {
   type Boost,
   type Box,
   collide,
-  collideTrailer,
   drive,
   HANDS_OFF,
   harm,
-  harmAfloat,
   inBox,
   ON_WATER,
   STEP,
   type Steering,
   speedOf,
 } from "../drive/car";
-import { drifts, isGliding, LEE, type Moor } from "../drive/drift";
-import { blast, crashTips, giveHeft, hasHeft, heave, isSettled } from "../drive/heft";
+import { drifts, LEE, type Moor } from "../drive/drift";
+import { blast, hasHeft } from "../drive/heft";
 import {
   DRIVES,
   isBoat,
@@ -61,7 +58,7 @@ import { isSoldier, isTank, OFFICER, paddingOf } from "./army";
 import { type Bang, BOOM, bangOf, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import { boxesOf, boxesOfHauler, boxOfTractor, onRampOf } from "./boxes";
+import { boxesOf } from "./boxes";
 import { Burglaries } from "./burglary";
 import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
@@ -106,9 +103,9 @@ import type { Pool } from "./shells";
 import { Ships } from "./ships";
 import { boxAhead, trace } from "./shots";
 import { BODY, type Shot, type Shove } from "./shove";
-import { fellIn, isSinking, isUnder, sinks } from "./sinking";
+import { isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
-import { bobs, Spills } from "./spills";
+import { Spills } from "./spills";
 import { Spread } from "./spread";
 import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
@@ -142,7 +139,6 @@ import {
   batter,
   boards,
   derail,
-  FALLS_IN,
   fallsIn,
   floaters,
   free,
@@ -162,8 +158,10 @@ import {
   tractors,
   unpark,
 } from "./town/cars";
+import { crash, dent, meet, nick, rammed } from "./town/crashing";
 import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
 import { crush, liftable, unstack } from "./town/lifting";
+import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
 import {
   CHAIN,
   clamp,
@@ -182,7 +180,7 @@ import {
 } from "./town/rubble";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
 import { breakIn, over, ram, wrecks } from "./town/walls";
-import { type Trains, takesAlong } from "./tracks";
+import type { Trains } from "./tracks";
 import { PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
 import { type Floating, isShip, type Rider, SHIP } from "./vessel";
@@ -205,16 +203,10 @@ const PLOUGHS = 2.2;
 /** What a driver who got out does to your car with every blow, and from how much damage on they only shout. */
 const BASHES: Partial<Record<Tool, number>> = { fists: 1.5, cane: 1.5, knife: 1, bat: 6 };
 const BASHED = 70;
-/** How much a tram can take, in kilos of what hits it: less than it weighs, or nobody would ever do it. */
-const TRAM_TOUGH = 6000;
 /** How much of a blow is left when a boat hits a quay or a ship. */
 const SOFT = 0.7;
 /** The damage of a race boat that goes over backwards. */
 const OVER = 14;
-/** Metres per second at most that somebody gets who is hit off a bike: then they land about twelve metres further. */
-const OFF_BIKE = 11;
-/** How much more it costs a car when it is a tank that drives into it. */
-const CRUSHES = 2.5;
 
 type Spot = { x: number; y: number };
 
@@ -1077,179 +1069,46 @@ export class Town {
     return own;
   }
 
-  // --- Driving into things ---
+  // --- Coming down and rolling out: see `town/rolling.ts` ---
 
-  /** Follows the ground, falls and comes down. The springs take most of a landing. */
   land(car: Loose, fx: number, fy: number) {
-    const hard = this.floors.settle(car, fx, fy);
-    if (car.trailer) Object.assign(car.trailer, { h: car.h });
-    this.landed(car, hard);
+    return land(this, car, fx, fy);
   }
-  /**
-   * One step of a car that has weight: over the ground as `go` says, and otherwise through the air or over its
-   * roof. `steers`: which way whoever sits in it rolls it back.
-   */
   heave(car: Loose, go: () => void, steers = 0) {
-    const f = car.heft ?? giveHeft(car);
-    const { landed, hit } = heave(car, f, (x, y, h) => this.floors.at(x, y, h), go, steers);
-    this.landed(car, landed);
-    if (hit < 3) return;
-    // Its roof, its side or a bumper on the street.
-    const driver = this.driverOf(car);
-    driver?.bumped(hit);
-    car.damage = Math.min(100, car.damage + harm(hit * 0.8, car.mass, 0) * 0.5);
-    if (driver) driver.shake = Math.max(driver.shake, Math.min(0.5, hit * 0.05));
-    if (hit > 5) this.flash("glass", car.x, car.y);
-    this.grinds(car);
+    return heaves(this, car, go, steers);
   }
-  /** Sparks where it scrapes. Only for who looks. */
   grinds(car: Loose) {
-    this.mess.ping(car.x, car.y, car.h);
-    this.mess.noise("scrape", car.x, car.y, 1, car.h);
+    return grinds(this, car);
   }
-  private landed(car: Loose, hard: number) {
-    if (hard < 5) return;
-    const driver = this.driverOf(car);
-    if (hard > 6 && !driver) this.crush(car, hard);
-    // From as high as a crane nothing drives on.
-    const deep = hard > 9 ? (hard - 9) ** 1.5 * 5 : 0;
-    car.damage = Math.min(100, car.damage + harm(hard * 0.8, car.mass, 0) * 0.5 + deep);
-    if (driver) driver.shake = Math.max(driver.shake, Math.min(0.5, hard * 0.03));
+  reels(_car: Loose): boolean {
+    return reels(this, _car);
+  }
+  roll(car: Loose) {
+    return roll(this, car);
+  }
+  slide(b: Box, slow: number) {
+    return slide(this, b, slow);
   }
 
   /** Where the trains are, for who is on the tracks of the railway. */
   trains: Trains | null = null;
-  /** A train that runs into a car: how hard, or 0. */
-  rammed(car: Loose): number {
-    const hard = this.trains ? takesAlong(this.trains, car, this.flow.time) : 0;
-    if (hard > 4) this.flash("glass", car.x, car.y);
-    return hard;
-  }
 
-  /** Everything one moving car runs into. */
+  // --- Driving into things: see `town/crashing.ts` ---
+
+  rammed(car: Loose): number {
+    return rammed(this, car);
+  }
   crash(car: Loose) {
-    const driver = this.driverOf(car);
-    const near = driver?.near ?? this.nearTo(car.x, car.y);
-    if (!near) return;
-    const v = speedOf(car);
-    const floats = isBoat(car);
-    const hurt = (hard: number, other: number) => {
-      // Up in a truck you hardly feel a car that you push aside.
-      const heavy = car.mass > 5000 && other > 0;
-      driver?.bumped(heavy ? hard * Math.min(1, (2 * other) / (car.mass + other)) : hard);
-      if (hard < 2) return;
-      // A house does less to a tank than to anything else.
-      const tough = isTank(car) ? 0.2 : 1;
-      const much = floats && other > 0 ? harmAfloat : harm;
-      car.damage = Math.min(100, car.damage + much(hard, car.mass, other) * tough);
-      if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.018);
-      if (hard > 6) this.flash("glass", car.x, car.y);
-    };
-    if (!floats) this.breakIn(car, near, driver);
-    for (const w of near.wallsAt(car.h)) {
-      if (w.bar && car.vehicle.high < 2.75) continue;
-      if (w.low && this.over(car, w, driver)) continue;
-      // Of an open building that is a panel: see `ram`.
-      if (w.piece) continue;
-      const { vx, vy } = car;
-      const hard = collide(car, w);
-      hurt(hard, 0);
-      if (hard > 4 && driver?.cracks) {
-        // Whichever end of it hits the shop window.
-        const end = (Math.sign(vx * Math.cos(car.dir) + vy * Math.sin(car.dir)) * car.long) / 2;
-        const [ex, ey] = [car.x + Math.cos(car.dir) * end, car.y + Math.sin(car.dir) * end];
-        driver.cracks(ex, ey, 1.3, vx * 0.5, vy * 0.5);
-      }
-      crashTips(car, car.vx - vx, car.vy - vy);
-      if (car.trailer) hurt(collideTrailer(car, w) * 0.5, 0);
-    }
-    for (const c of near.carts) {
-      if (v < 2 || !inBox(car, c.x, c.y, 0.9)) continue;
-      // Lunch is over.
-      this.trample(c, car.vx, car.vy, driver);
-      if (driver) driver.shake = Math.min(0.35, driver.shake + 0.12);
-      const keep = car.mass > 5000 ? 0.97 : 0.85;
-      [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
-    }
-    for (const k of near.kerbs) {
-      if (Math.abs(k.x - car.x) + Math.abs(k.y - car.y) > car.long + 7) continue;
-      if (Math.abs(k.h - car.h) > APART) continue;
-      if (k.what === "car") {
-        const probe = { ...car };
-        if (collide(probe, boxOfKerb(k, this.stands.vehicleAt(k))) === 0) continue;
-        this.meet(car, this.unpark(k), hurt);
-        continue;
-      }
-      // A block is one of the walls.
-      if (k.what === "block") continue;
-      if (!inBox(car, k.x, k.y, k.what === "tree" ? 0.3 : 0.15)) continue;
-      if (k.what === "tree") {
-        const still = { dir: 0, vx: 0, vy: 0, spin: 0, mass: 0 };
-        hurt(collide(car, { x: k.x, y: k.y, long: 0.7, wide: 0.7, ...still }), 0);
-      } else if (v > 2) {
-        // It breaks, and costs a bit of speed. A lamp falls over.
-        this.smash(k, car.vx, car.vy, driver);
-        const keep = car.mass > 5000 ? 0.985 : 0.93;
-        [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
-      }
-    }
-    if (!floats) this.ram(car, near, driver, hurt);
-    for (const o of [...this.loose]) {
-      if (o !== car && !this.isHeld(o)) this.meet(car, o, hurt);
-    }
-    for (const r of this.haulers(car.x, car.y)) {
-      if (Math.abs(r.h - car.h) > APART) continue;
-      if (boxesOfHauler(r).some((b) => collide({ ...car }, b) > 0)) this.outOfYard(r);
-    }
-    for (const b of [...this.flow.bodies]) {
-      // Over it or under it nothing touches.
-      if (Math.abs(b.h - car.h) > APART) continue;
-      if (Math.abs(b.x - car.x) + Math.abs(b.y - car.y) > (b.long + car.long) * 0.8 + 4) continue;
-      if (onRampOf(b, car.x, car.y, car.h)) continue;
-      const boxes = boxesOf(b);
-      const hits = boxes.some((box) => {
-        const own = { ...car };
-        return collide(own, { ...box }) > 0 || (own.x !== car.x && b.kind !== "tram");
-      });
-      if (!hits) continue;
-      if (b.kind === "tram") {
-        // A tram does not give way: it pushes you along.
-        let most = 0;
-        for (const box of boxes) {
-          const hard = collide(car, { ...box, mass: 0 });
-          hurt(hard, 0);
-          most = Math.max(most, hard);
-        }
-        this.batter(b, harm(most, TRAM_TOUGH, car.mass), driver ?? car.by, car.x, car.y);
-        continue;
-      }
-      const other = this.outOfTraffic(b);
-      if (other) this.meet(car, other, hurt);
-    }
-    // What follows is all at street level.
-    if (Math.abs(car.h) > APART) return;
-    for (const r of this.tractors(car.x, car.y)) {
-      if (collide({ ...car }, boxOfTractor(r)) > 0) this.offField(r);
-    }
-    for (const p of this.planes(car.x, car.y)) hurt(collide(car, p), 0);
-    for (const t of this.trailers) {
-      if (this.fits(car, t)) continue;
-      hurt(collide(car, t), t.mass);
-      if (car.trailer) collideTrailer(car, t);
-    }
-    if (v < 3) return;
-    for (const w of this.flow.people.walkers) {
-      if (Math.abs(w.x - car.x) + Math.abs(w.y - car.y) > car.long + 2) continue;
-      // On the deck of a ship, for one.
-      if (Math.abs(w.low - car.h) > APART) continue;
-      const boxes = car.trailer ? [car, car.trailer] : [car];
-      if (!boxes.some((b) => inBox(b, w.x, w.y, 0.3))) continue;
-      // Officers know where the others drive, and step aside.
-      if (w.duty && this.police.has(car)) continue;
-      if (!this.runDown(w, car.vx, car.vy, driver ?? car.by)) continue;
-      const keep = car.mass / (car.mass + 75);
-      [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
-    }
+    return crash(this, car);
+  }
+  nick(x: number, y: number, vx: number, vy: number, h: number) {
+    return nick(this, x, y, vx, vy, h);
+  }
+  dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
+    return dent(this, car, much, vx, vy, by);
+  }
+  meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
+    return meet(this, a, b, hurt);
   }
 
   /**
@@ -1432,24 +1291,6 @@ export class Town {
       if (Math.abs(c.h - w.low) < 1) [x, y] = pushOut(c, x, y, BODY);
     }
     [w.x, w.y] = [x, y];
-  }
-  /** A blow lands on somebody who stays up: they shout, flinch and bleed a little. */
-  nick(x: number, y: number, vx: number, vy: number, h: number) {
-    this.flash("shout", x, y);
-    this.show({ kind: "nick", x, y, h, vx, vy });
-  }
-  /** Somebody beats a car. Enough of it and it burns. */
-  dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
-    if (this.spares(car, by)) return;
-    if (this.police.owns(car)) this.police.provoked(by, car);
-    // It rocks a bit.
-    const push = Math.min(0.2, 90 / car.mass);
-    [car.vx, car.vy] = [car.vx + vx * push, car.vy + vy * push];
-    car.damage = Math.min(100, car.damage + much * (ARMOUR[car.vehicle.name] ?? 1));
-    car.by = by;
-    if (much >= 3) this.flash("glass", car.x, car.y);
-    // A fist on the bonnet is a nudge, and a bat is not.
-    if (by) this.drivers.upset(car, by, much, by.shoots === true);
   }
   private banged = Number.NEGATIVE_INFINITY;
   /** Where the last shot was, and when. */
@@ -1943,146 +1784,6 @@ export class Town {
   readonly chains = new Map<Guest, number>();
   readonly blows = new Blows(this);
 
-  /**
-   * One that was just pushed can stand against a wall. Then it cannot give way any more, and whatever pushed it
-   * stops as if it hit that wall. Otherwise a lorry would drive right into it. Gives back how hard that was.
-   */
-  private pins(a: Loose, b: Loose): number {
-    const near = this.driverOf(a)?.near ?? this.nearTo(b.x, b.y);
-    if (!near || this.driverOf(b)) return 0;
-    let stuck = false;
-    for (const w of near.wallsAt(b.h)) {
-      if (w.bar || w.low) continue;
-      const { x, y } = b;
-      collide(b, w);
-      stuck ||= b.x !== x || b.y !== y;
-    }
-    return stuck ? collide(a, { ...b, vx: 0, vy: 0, spin: 0, mass: 0 }) : 0;
-  }
-  /** Two boats hit each other: both slide away over the water, and who stood on deck falls in. */
-  private bumps(a: Loose, b: Loose, hard: number) {
-    for (const [one, other] of [
-      [a, b],
-      [b, a],
-    ] as const) {
-      const share = other.mass / (one.mass + other.mass);
-      if (one.float) knocked(one.float, hard, share);
-      // Nobody on a ferry falls over because of a rubber boat.
-      if ((one.mates ?? 0) > 0 && hard * Math.min(1, share * 2) > FALLS_IN) this.fallsIn(one, hard);
-    }
-  }
-  /** Two that can both move run into each other. */
-  meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
-    if (Math.abs(a.h - b.h) > APART || isUnder(a) || isUnder(b)) return;
-    if (onRampOf(b, a.x, a.y, a.h) || onRampOf(a, b.x, b.y, b.h)) return;
-    const [ax, ay, bx, by] = [a.vx, a.vy, b.vx, b.vy];
-    const [px, py] = [b.x, b.y];
-    const wet = isBoat(a) && isBoat(b);
-    let hard = collide(a, b, wet ? ON_WATER : undefined);
-    if (wet) this.bumps(a, b, hard);
-    if (b.x !== px || b.y !== py) hard = Math.max(hard, this.pins(a, b));
-    crashTips(a, a.vx - ax, a.vy - ay);
-    crashTips(b, b.vx - bx, b.vy - by);
-    if (a.trailer) hard = Math.max(hard, collideTrailer(a, b));
-    if (b.trailer) hard = Math.max(hard, collide(a, b.trailer));
-    if (hard <= 0) return;
-    hurt(hard, b.mass);
-    if (b.vehicle.family === "bike" && hard > 2) {
-      // Whoever rides it falls off.
-      const w = this.letOut(b, false);
-      if (w) {
-        const [wx, wy] = [a.vx * 0.9 + b.vx * 0.3, a.vy * 0.9 + b.vy * 0.3];
-        // Close by, where you see them. At full speed they flew and slid forty metres, and looked gone (feedback 304).
-        const less = Math.min(1, OFF_BIKE / (Math.hypot(wx, wy) || 1));
-        this.flow.people.hit(w, wx * less, wy * less);
-        this.splash(w.x, w.y, a.vx, a.vy, w.low);
-      }
-    }
-    const driver = this.driverOf(a);
-    /** What the police drive into themselves costs them less. */
-    let tough = 1;
-    if (driver && hard > 3 && this.police.owns(b)) {
-      // Only when they drove into the police, and not the police into them.
-      const [ex, ey] = [b.x - a.x, b.y - a.y];
-      const far = Math.hypot(ex, ey) || 1;
-      const [own, theirs] = [(ax * ex + ay * ey) / far, -(bx * ex + by * ey) / far];
-      if (own > 4 && own > theirs * 1.3) this.police.provoked(driver, b);
-      else tough = 0.25;
-    }
-    // Whoever chases somebody and pushes a car aside did not break it for money.
-    if (!this.driverOf(b) && !this.police.has(b)) b.by = driver ?? a.by ?? b.by;
-    const before = b.damage;
-    // What a tank rolls over is worth nothing after that.
-    if (isTank(a) && !isTank(b)) tough *= CRUSHES;
-    b.damage = Math.min(100, b.damage + (wet ? harmAfloat : harm)(hard, b.mass, a.mass) * tough);
-    if (driver && b.damage - before > 4) {
-      this.harms(driver, { what: "dent", much: (b.damage - before) * 3 }, b.x, b.y);
-    }
-    if (driver) this.drivers.upset(b, driver, hard, false);
-  }
-
-  /** Somebody else drives it, but it was hit a moment ago and moves by itself on this page. */
-  reels(_car: Loose): boolean {
-    return false;
-  }
-  /** A car nobody sits in: it rolls out, and slides when it was pushed sideways. */
-  roll(car: Loose) {
-    car.idle += STEP;
-    const { guest, far } = this.closest(car.x, car.y) ?? { guest: null, far: Infinity };
-    if (far > 260 && car.idle > 20 && !this.stays(car)) {
-      this.remove(car);
-      return;
-    }
-    if (bobs(car)) {
-      this.drifts(car);
-      return;
-    }
-    if (fellIn(car)) {
-      this.depths.floats(car);
-      return;
-    }
-    if (isBoat(car)) {
-      // A wreck explodes first, and then it goes under.
-      if (isSinking(car)) this.goesUnder(car);
-      if (isShip(car) ? speedOf(car) > 0.05 || Math.abs(car.spin) > 0.02 : isGliding(car)) {
-        this.sails(car, HANDS_OFF);
-      } else if (isShip(car)) [car.vx, car.vy, car.spin] = [0, 0, 0];
-      else this.drifts(car);
-      return;
-    }
-    const flies = this.floors.flies(car);
-    // What falls straight down stands still too, until it lands.
-    const falls = car.vh < -0.5;
-    const quiet = speedOf(car) < 0.05 && Math.abs(car.spin) < 0.02;
-    if (quiet && isSettled(car)) car.heft = null;
-    // On its roof it has no wheels on the ground, but it does lie still.
-    if (quiet && (car.heft ? car.heft.still > 0.6 : !flies && !falls)) {
-      [car.vx, car.vy, car.spin] = [0, 0, 0];
-      return;
-    }
-    if (car.heft || (flies && hasHeft(car))) this.heave(car, () => this.slide(car, 7));
-    else {
-      const from = { x: car.x, y: car.y };
-      this.slide(car, flies ? 0 : 7);
-      if (car.trailer) drive(car, HANDS_OFF, 1);
-      this.land(car, from.x, from.y);
-    }
-    if (car.wild && speedOf(car) < 3) car.wild = false;
-    if (guest && far < CLOSE) {
-      // With nobody at the wheel it runs into everything.
-      if (car.wild) this.crash(car);
-      for (const w of guest.near.wallsAt(car.h)) {
-        car.damage = Math.min(100, car.damage + harm(collide(car, w), car.mass, 0));
-      }
-      for (const o of this.loose) {
-        if (o === car || this.driverOf(o) || this.isHeld(o)) continue;
-        // What comes down from high up lands on it, instead of pushing it aside.
-        if (car.vh < -5 || o.vh < -5) continue;
-        if (Math.abs(o.h - car.h) < APART) collide(car, o);
-      }
-    }
-  }
-
   /** One step of a wreck that goes down. */
   goesUnder(car: Loose) {
     const burnt = isUnder(car);
@@ -2254,21 +1955,6 @@ export class Town {
     car.damage = Math.min(100, car.damage + harm(hard * SOFT, car.mass, 0));
     if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.014);
     if (hard > 7) this.flash("glass", car.x, car.y);
-  }
-
-  /** Friction of something that lies or stands on its tyres. */
-  slide(b: Box, slow: number) {
-    const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
-    let [u, v] = [b.vx * c + b.vy * s, b.vy * c - b.vx * s];
-    const less = (much: number, by: number) =>
-      Math.abs(much) < by ? 0 : much - Math.sign(much) * by;
-    u = less(u, slow * 0.5 * STEP);
-    v = less(v, slow * 2 * this.grip * STEP);
-    [b.vx, b.vy] = [u * c - v * s, u * s + v * c];
-    b.spin = less(b.spin * Math.exp(-1.6 * STEP), 1.5 * STEP);
-    b.x += b.vx * STEP;
-    b.y += b.vy * STEP;
-    b.dir += b.spin * STEP;
   }
 
   // --- Who buys what they stole ---
