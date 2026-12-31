@@ -2,171 +2,23 @@
  * The top of the screen while somebody plays, as drawn in `mockups/screen-hud-driving.webp`: cash and health on the
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
-import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "react";
-import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
-import { lawMarks, shutMarks } from "../draw/law";
-import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY, windOn } from "../draw/minimap";
-import type { Other } from "../draw/other";
-import { raceMarks, startMark } from "../draw/races";
+import type { CSSProperties, ReactNode } from "react";
 import type { Squares } from "../draw/squares";
-import { speedOf } from "../drive/car";
-import { isBoat } from "../drive/vehicles";
 import type { DayNow } from "../play/daynow";
-import { carOf } from "../play/guest";
 import type { Guide, Waypoint } from "../play/guide";
 import { ARMY, type Law, MOST_HEAT } from "../play/law";
 import type { World } from "../play/world";
-import { bankDoor } from "../shops/bank";
-import { denDoor } from "../shops/den";
-import { FOAM } from "../traffic/ferries";
+import { Quota } from "./cash";
 import { clockOf, countdown } from "./clock";
+import { EYE, LIGHTS, Sight } from "./heat";
 import { Knows } from "./knows";
+import { Minimap } from "./minimap";
 import type { Going } from "./navigate";
 import { Key } from "./ownkeys";
 import { APP_ICONS, News } from "./phone";
 
-/** Metres from left to right on the minimap, on foot and in a fast car. */
-const [CLOSE, WIDE] = [230, 520];
-/** Pixels of the drawing. The screen makes them bigger, so it looks as coarse as the city. */
-const SIZE = [132, 84] as const;
-/** Milliseconds between two pictures of it. */
-const EVERY = 90;
-/** One for every level of heat. The last one is that of the army (feedback 228). */
-const LIGHTS = Array.from({ length: MOST_HEAT }, (_, n) => n);
-
-/** Where a friend is, for the minimap. In the metro they are somewhere below it. */
-const markOf = ({ x, y, colour, state }: Other): Mark =>
-  state === "down" ? { x, y, colour: [255, 84, 76], kind: "hurt" } : { x, y, colour, kind: "mate" };
-
-/** Streets, water, friends and the way to go. It draws itself, apart from the rest of the controls. */
-const Minimap = memo(function Minimap({
-  world,
-  squares,
-  guide,
-  waypoint,
-  banks,
-}: {
-  world: World;
-  squares: Squares;
-  guide: Guide | null;
-  waypoint: Waypoint | null;
-  /** Points out the banks: those on it, and the way to the closest one. */
-  banks: boolean;
-}) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = canvas.current?.getContext("2d");
-    if (!c) return;
-    let metres = CLOSE;
-    const vaults = banks ? world.banks.map(bankDoor).map(([x, y]) => ({ x, y })) : [];
-    const fronts = world.dens.map((u) => denDoor(u)).map(([x, y]) => ({ x, y }));
-    const { waterDoors } = world.town;
-    const chops = world.dealers.all.filter((p) => p.what === "chop");
-    const docks = world.dealers.all.filter((p) => p.what === "dock");
-    const marinas = world.town.marinas.map(({ x, y }): Mark => {
-      return { x, y, colour: SAIL, kind: "sail" };
-    });
-    const landings = world.landings.map(({ x, y }): Mark => {
-      return { x, y, colour: FOAM, kind: "ship" };
-    });
-    const draw = () => {
-      const { hero } = world;
-      const { x, y } = world.focus();
-      const car = carOf(hero);
-      const { heat, circle } = world.law;
-      const hunt = heat > 0 ? circle : null;
-      const goal = CLOSE + (WIDE - CLOSE) * Math.min(1, (car ? 8 + speedOf(car) : 0) / 32);
-      // Far enough out to see where the circle ends.
-      metres += (Math.max(goal, hunt ? hunt.r * 2.5 : 0) - metres) * 0.08;
-      const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
-      const marks: Mark[] = [];
-      const far = (s: { x: number; y: number }) => Math.hypot(s.x - x, s.y - y);
-      /** The closest one, at the edge when it is further away, and all that are on the map. */
-      const point = (all: readonly { x: number; y: number }[], more: Omit<Mark, "x" | "y">) => {
-        const least = all.reduce((a, s) => Math.min(a, far(s)), Infinity);
-        for (const s of all) {
-          if (far(s) <= Math.max(least, metres / 2)) marks.push({ x: s.x, y: s.y, ...more });
-        }
-      };
-      const afloat = hero.swims || (car !== null && isBoat(car));
-      const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
-      // In a job of the group only that counts, and what they cannot do without (feedback 321).
-      if (!world.job) {
-        // On foot there is nothing to sell.
-        if (car && afloat) point(docks, { colour: CHOP, kind: "ship" });
-        else if (car) point(chops, { colour: CHOP, kind: "chop" });
-        point(vaults, { colour: VAULT, kind: "bank" });
-        point(world.ownCars, { colour: DEN, kind: "chop" });
-        // Only when it is close: along the edge it would be in the way all day.
-        marks.push(...marinas.filter(on), ...landings.filter(on));
-        // Whoever has a job you run into: only the big map says where all of them are.
-        marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
-        marks.push(...startMark(world).filter(on));
-      }
-      if (world.ownBoat) marks.push({ ...world.ownBoat, colour: DEN, kind: "ship" });
-      // On the water it says where they can go in from there.
-      point(afloat ? waterDoors : fronts, { colour: DEN, kind: "den" });
-      point(world.town.bags, { colour: SACK, kind: "bag" });
-      marks.push(...lawMarks(world).filter(on), ...shutMarks(world), ...raceMarks(world));
-      marks.push(...jobMarks(world));
-      for (const to of [guide?.goal, waypoint?.goal]) {
-        if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
-      }
-      // Friends on top: one of them can be the goal.
-      marks.push(...(world.friends as Other[]).map(markOf));
-      drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way, hunt);
-      // Only while they sail (row 482).
-      if (car && isBoat(car)) windOn(c, SIZE, world.town.sea.wind);
-    };
-    draw();
-    const timer = setInterval(draw, EVERY);
-    return () => clearInterval(timer);
-  }, [world, squares, guide, waypoint, banks]);
-  return <canvas ref={canvas} width={SIZE[0]} height={SIZE[1]} />;
-});
 /** Seconds left from which on the clock warns. */
 const LATE = 120;
-
-/** What the team has in the bank of what it needs, and behind that what this player still has on them. */
-function Quota({ cash, day: { banked, quota } }: { cash: number; day: DayNow }) {
-  const part = (n: number) => `${Math.min(100, (n / Math.max(1, quota)) * 100)}%`;
-  const made = banked >= quota;
-  return (
-    <span className="cod-quota" data-made={made || undefined}>
-      <small>
-        {made ? "Made" : "Bank"} <b>{banked.toLocaleString("en")}</b> / {quota.toLocaleString("en")}
-      </small>
-      <i>
-        <i style={{ width: part(banked + cash) }} />
-        <i style={{ width: part(banked) }} />
-      </i>
-    </span>
-  );
-}
-
-const EYE =
-  "M12 5c5 0 8.800 3.600 10.500 7-1.700 3.400-5.500 7-10.500 7S3.200 15.400 1.500 12C3.200 8.600 7 5 12 5zm0 2.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400zm0 2.200a2 2 0 1 1 0 4 2 2 0 0 1 0-4z";
-/**
- * Whether the police see them (feedback 258), below their lights. Out of sight it fills up while they stay there, and when it is
- * full the police give up (feedback 259). It begins together with the circle on the map.
- */
-function Sight({ law: { heat, circle, hides } }: { law: Pick<Law, "heat" | "circle" | "hides"> }) {
-  if (heat === 0) return null;
-  const hidden = circle !== null;
-  return (
-    <p
-      className="cod-sight"
-      data-hidden={hidden || undefined}
-      style={{ "--hides": hidden ? hides : 0 } as CSSProperties}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path fillRule="evenodd" d={EYE} />
-        {hidden && <path className="cod-sight-shut" d="M3.500 21 20.500 3" />}
-      </svg>
-      <span role="status">{hidden ? "Hidden" : "They see you"}</span>
-    </p>
-  );
-}
 
 export function Top({
   world,
