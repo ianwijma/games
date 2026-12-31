@@ -324,14 +324,8 @@
       "casino/slots.ts",
       "casino/table.ts"
     ],
-    [
-      "room/aims.ts",
-      "room/city.ts",
-      "room/part.ts",
-      "room/parts.ts",
-      "room/saved.ts",
-      "room/wire.ts"
-    ],
+    ["room/aims.ts", "room/city.ts"],
+    ["room/parts.ts", "room/wire.ts"],
     [
       "traffic/brigade.ts",
       "traffic/flow.ts",

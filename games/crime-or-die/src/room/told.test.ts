@@ -197,7 +197,7 @@ describe("the same snapshot twice", () => {
     const boat = stands(room, "splashback", 15);
     const looks = () => withLooks(hears().cars);
     expect([looks(), looks(), looks(), looks()]).toEqual([[1], [1], [1], []]);
-    // It has something else behind it, or it was tied up: see `changed` in `city.ts`.
+    // It has something else behind it, or it was tied up: see `changed` in `opentown.ts`.
     live.town.moors(must(live.guests.get("ann")), boat, null);
     expect(looks()).toEqual([]);
     live.step([]);

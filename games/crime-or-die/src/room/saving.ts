@@ -2,15 +2,28 @@
  * Puts a city into a save, and goes on from one. What is in a save, and the check of one that comes in: `saved.ts`.
  */
 import { hang } from "../drive/car";
-import { TRAILERS, type TrailerName } from "../drive/vehicles";
+import { FLEET, TRAILERS, type TrailerName } from "../drive/vehicles";
 import type { Loose } from "../play/loose";
 import { fellIn } from "../play/sinking";
+import type { Town } from "../play/town";
 import { isShip } from "../play/vessel";
 import { CRAFT } from "../traffic/ferries";
-import type { LiveCity } from "./city";
+import type { Flow } from "../traffic/flow";
 import { cm, turned } from "./rounded";
-import type { SavedCar, SavedWorld } from "./saved";
-import { FLEET } from "./wire";
+import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
+import type { Visitor } from "./visitor";
+
+/** What a save is about. `LiveCity` is one, and says there what each of these is. */
+interface Saves {
+  readonly time: number;
+  readonly town: Town;
+  readonly flow: Flow;
+  readonly guests: ReadonlyMap<string, Visitor>;
+  readonly log: readonly Took[];
+  readonly gone: Map<string, Kept>;
+  readonly back: Set<string>;
+  keep(v: Visitor): Kept;
+}
 
 /** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
 const MOST_GONE = 50_000;
@@ -38,7 +51,7 @@ function savedCar(c: Loose): SavedCar {
 }
 
 /** All that is not the same again when this city is made once more. */
-export function saveOf(me: LiveCity): SavedWorld {
+export function saveOf(me: Saves): SavedWorld {
   const { time, log, gone, guests, town } = me;
   const here = [...guests].map(([id, v]) => [id, me.keep(v)] as const);
   // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
@@ -69,7 +82,7 @@ export function saveOf(me: LiveCity): SavedWorld {
 }
 /** Goes on from a save. Before anybody is here. */
 export function loadInto(
-  me: LiveCity,
+  me: Saves,
   { log, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld,
 ) {
   const { town, flow } = me;
