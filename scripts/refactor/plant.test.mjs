@@ -2,11 +2,9 @@
 //
 // The code with all mistakes in it has to do the same as before while none is on, and something else with one.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import ts from "typescript";
-import { planted, testsWith } from "./plant.mjs";
+import { planted } from "./plant.mjs";
 import { describe } from "./suite.mjs";
 
 const WAS = `const MOST = 3;
@@ -171,24 +169,135 @@ describe("one line at a time", () => {
     assert.deepEqual(diagnostics, []);
   });
 });
-test("a name that is not there stops it", () => {
+describe("other kinds, only when somebody asks for them", () => {
+  const line = (body, ...more) => {
+    const text = `function run(tells: (x: unknown) => number, n: number): unknown {\n${body}\n}`;
+    const { code, all } = planted(text, ["run"], more);
+    const { outputText } = ts.transpileModule(code, {
+      compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+    });
+    /** What it gives and tells with each mistake on, by what that is called. */
+    const plays = (n = 1) => {
+      const play = (on) => {
+        globalThis.planted = { on, met: new Set() };
+        const told = [];
+        const run = new Function(`${outputText}\nreturn run;`)();
+        return JSON.stringify([run((x) => told.push(x), n) ?? null, told]);
+      };
+      return { none: play(-1), by: Object.fromEntries(all.map((m, k) => [m.what, play(k)])) };
+    };
+    return { all, plays };
+  };
+  const only = (kind, body, n) => {
+    const { none, by } = line(body, kind).plays(n);
+    const usual = new Set(line(body).all.map((m) => m.what));
+    return [none, Object.fromEntries(Object.entries(by).filter(([what]) => !usual.has(what)))];
+  };
+
+  test("the edge of a comparison", () => {
+    const [none, by] = only("edge", "return n > 1;");
+    assert.deepEqual([none, by], ["[false,[]]", { "(n >= 1)": "[true,[]]" }]);
+  });
+  test("nothing in the place of a default", () => {
+    const [none, by] = only("default", "const a: any = undefined;\nreturn a ?? 5;");
+    assert.deepEqual([none, by], ["[5,[]]", { "(a)": "[null,[]]" }]);
+  });
+  test("another way to round", () => {
+    const [none, by] = only("rounds", "return Math.floor(n + 0.5) + Math.max(n, 3);");
+    assert.deepEqual(none, "[4,[]]");
+    assert.deepEqual(by, { "Math.ceil(n + 0.5)": "[5,[]]", "Math.min(n, 3)": "[2,[]]" });
+  });
+  test("a field that is left out", () => {
+    const [none, by] = only("dropped", "return { n, b: tells(n) };");
+    assert.equal(none, '[{"n":1,"b":1},[1]]');
+    assert.deepEqual(by, { "({ b: tells(n) })": '[{"b":1},[1]]', "({ n })": '[{"n":1},[]]' });
+  });
+  test("two neighbours the other way round, in a list and in lines", () => {
+    const [none, by] = only("swapped", "return [n, 2, 2, 3];");
+    assert.equal(none, "[[1,2,2,3],[]]");
+    assert.deepEqual(by, { "[2, n, 2, 3]": "[[2,1,2,3],[]]", "[n, 2, 3, 2]": "[[1,2,3,2],[]]" });
+    const body = 'tells("a");\ntells("b");\ntells("c");\nconst d = 1;\ntells("d");\nreturn d;';
+    const [usual, lines] = only("swapped", body);
+    assert.equal(usual, '[1,["a","b","c","d"]]');
+    assert.deepEqual(lines, {
+      'after tells("b");': '[1,["b","a","c","d"]]',
+      'after tells("c");': '[1,["a","c","b","d"]]',
+    });
+  });
+  test("what stands on the left of a = is no list", () => {
+    const body = "let a: any = 1;\nlet b: any = 2;\n[a, { b }] = [b, { b: a }];\nreturn a + b;";
+    const { none, by } = line(body, "swapped", "dropped").plays();
+    assert.equal(none, "[3,[]]");
+    assert.ok(!Object.keys(by).some((what) => what.includes("[{ b }, a]") || what === "({  })"));
+  });
+  test("the lines still have the usual mistakes, and nothing else is asked for", () => {
+    const body = 'tells("a");\ntells(n + 2);\nif (n > 0) { tells(3); tells(4); }\nreturn n;';
+    const usual = line(body).all.map((m) => m.what);
+    const all = line(body, "swapped").all.map((m) => m.what);
+    assert.deepEqual(
+      all.filter((what) => !what.startsWith("after ")),
+      usual,
+    );
+    assert.throws(() => line(body, "colours"), /There is no colours/);
+  });
+});
+test("every name of a list has its own, and one that is not there stops it", () => {
+  const list = "const [A, B] = [4, 5];\nexport const all = [A, B];";
+  for (const name of ["A", "B"]) assert.equal(planted(list, [name]).all.length, 2);
   assert.throws(() => planted(WAS, ["fly"]), /There is no fly/);
 });
-test("a real run of Vitest sees the mistake that a test is about, and no other", () => {
-  const root = join(import.meta.dirname, "planted");
-  const names = ["MOST", "most", "least"];
-  const { all } = planted(readFileSync(join(root, "src/tiny.ts"), "utf8"), names);
+test("a getter and its setter, and every head of a function, belong to one name", () => {
+  const text = `class World {
+  private own = 1;
+  get far(): number {
+    return this.own + 2;
+  }
+  set far(to: number) {
+    this.own = to * 3;
+  }
+  goes(to: number): number;
+  goes(to: string): number;
+  goes(to: number | string): number {
+    return Number(to) - 4;
+  }
+}`;
+  const { code, all } = planted(text, ["far", "goes"]);
+  const has = all.map((m) => m.was);
+  for (const was of ["this.own + 2", "this.own = to * 3;", "to * 3", "Number(to) - 4"])
+    assert.ok(has.includes(was), was);
+  const { diagnostics } = ts.transpileModule(code, { reportDiagnostics: true });
+  assert.deepEqual(diagnostics, []);
+});
+test("a .tsx has its mistakes too, and what is on the screen stays", () => {
+  const text = `export function Bar({ part, isOn }: { part: number; isOn: boolean }) {
+  const is = <b>{part}</b>;
+  return (
+    <p className="bar" data-n={part * 100}>
+      Half, or more
+      {isOn && <i title="on">{part > 0.5 ? <b>much</b> : is}</i>}
+    </p>
+  );
+}`;
+  const { code, all } = planted(text, ["Bar"], [], "bar.tsx");
+  const { outputText, diagnostics } = ts.transpileModule(code, {
+    fileName: "bar.tsx",
+    reportDiagnostics: true,
+    compilerOptions: {
+      ...{ jsx: ts.JsxEmit.React, jsxFactory: "el" },
+      ...{ module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ESNext },
+    },
+  });
+  assert.deepEqual(diagnostics, []);
+  const draws = (on) => {
+    globalThis.planted = { on, met: new Set() };
+    const exports = {};
+    const el = (tag, has, ...inside) => ({ tag, has, inside });
+    new Function("exports", "el", outputText)(exports, el);
+    return JSON.stringify(exports.Bar({ part: 0.6, isOn: true }));
+  };
+  const usual = draws(-1);
+  assert.match(usual, /"data-n":60.*Half, or more.*much/);
   const at = (was, what) => all.findIndex((m) => m.was === was && m.what === what);
-  const [seen, atLoad, missed] = [
-    at("n > MOST", "false"),
-    at("3", "(3 * 1.3)"),
-    at("n < 0 ? 0 : n", "(n)"),
-  ];
-  assert.ok(seen >= 0 && atLoad >= 0 && missed >= 0);
-  const isSeenBy = testsWith("tiny.ts", names, ["src/tiny.test.ts"], root);
-  assert.equal(isSeenBy(seen), "test: it stops at three");
-  assert.equal(isSeenBy(atLoad), "test: it stops at three");
-  assert.equal(isSeenBy(missed), undefined);
-  assert.throws(() => testsWith("tiny.ts", names, ["src/red.test.ts"], root), /red without/);
-  assert.throws(() => testsWith("tiny.ts", names, ["src/none.test.ts"], root), /There is no/);
+  assert.match(draws(at("part * 100", "(part / 100)")), /"data-n":0.006/);
+  assert.doesNotMatch(draws(at("part > 0.5 ? <b>much</b> : is", "(is)")), /much/);
 });
