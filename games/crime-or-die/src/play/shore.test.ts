@@ -15,6 +15,7 @@ import type { Loose } from "./loose";
 import { UNDER as DEEP, isUnder } from "./sinking";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
+import { when } from "./testwhen";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -31,14 +32,6 @@ let own: ReturnType<typeof start>;
 beforeEach(() => {
   own = start();
 });
-/** What they say while something is so, and then it is as it was. */
-const when = <T>(of: object, so: object, asks: () => T): T => {
-  const was = Object.fromEntries(Object.keys(so).map((k) => [k, Reflect.get(of, k)]));
-  Object.assign(of, so);
-  const says = asks();
-  Object.assign(of, was);
-  return says;
-};
 
 describe("the door at the water", () => {
   const [unit, other] = [...own_units()];

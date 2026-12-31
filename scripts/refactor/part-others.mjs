@@ -16,6 +16,8 @@ const PRESSED =
   "the test of the keys puts its own in the place of what a key begins, and fails when a key goes past that";
 /** Of `scenes/ifs.ts`. A name that is only read stops it there, and the scene plays the question before and after the move. */
 const IFS = "a scene puts something on for one question, through the line that hands it on";
+/** Who gives `when` a player with a name that moves is another line, and the tool stops at that one. */
+const WHEN = "`when` puts something on for one question, through the line that hands it on";
 
 /** For a plan of `CityView`, and with `PLAYERS` for one of `World` or `Indoors`. */
 export const HELPERS = [
@@ -41,6 +43,8 @@ export const HELPERS = [
     "Object.defineProperty(of, key, { value, configurable: true, writable: true });",
     "`fix` puts a value over what a player says, for a sound",
   ],
+  ["?", "play/testwhen.ts", "Object.assign(of, so);", WHEN],
+  ["?", "play/testwhen.ts", "Object.assign(of, was);", WHEN],
   [
     "?",
     "room/pagestep.test.ts",

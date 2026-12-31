@@ -10,6 +10,7 @@ import type { Loose } from "./loose";
 import { AT_HAND, stockOf, TRUCK_NEAR } from "./stock";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
+import { when } from "./testwhen";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
@@ -238,17 +239,11 @@ describe("supplies in a yard", () => {
   test("only on their own feet, on the street", () => {
     const { me, hero, truck } = yard();
     const car = truck(5);
-    const when = (of: object, so: object) => {
-      const was = Object.fromEntries(Object.keys(so).map((k) => [k, Reflect.get(of, k)]));
-      Object.assign(of, so);
-      const here = me.stockHere();
-      Object.assign(of, was);
-      return here;
-    };
+    const here = () => me.stockHere();
     for (const so of [{ car }, { rides: car }, { down: 0.1 }, { z: 0.1 }, { swims: true }]) {
-      expect(when(hero, so), Object.keys(so)[0]).toBeNull();
+      expect(when(hero, so, here), Object.keys(so)[0]).toBeNull();
     }
-    expect(when(me, { inside: {} })).toBeNull();
-    expect(me.stockHere()?.car).toBe(car);
+    expect(when(me, { inside: {} }, here)).toBeNull();
+    expect(here()?.car).toBe(car);
   });
 });

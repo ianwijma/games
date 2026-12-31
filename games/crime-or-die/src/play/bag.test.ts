@@ -9,6 +9,7 @@ import type { Wall } from "./kerb";
 import { BODY } from "./shove";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
+import { when } from "./testwhen";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
@@ -28,15 +29,7 @@ const start = () => {
   const by = vi.spyOn(town.supplies, "bagBy").mockReturnValue(bag);
   const grab = vi.spyOn(town, "grab").mockImplementation(() => {});
   const leaves = vi.spyOn(town, "leaveBag").mockImplementation(() => {});
-  /** What they say while something is so, and then it is as it was. */
-  const when = <T>(of: object, so: object, asks: () => T): T => {
-    const was = Object.fromEntries(Object.keys(so).map((k) => [k, Reflect.get(of, k)]));
-    Object.assign(of, so);
-    const says = asks();
-    Object.assign(of, was);
-    return says;
-  };
-  return { ...own, car, bag, by, grab, leaves, when };
+  return { ...own, car, bag, by, grab, leaves };
 };
 
 describe("a bag beside them", () => {
@@ -52,7 +45,7 @@ describe("a bag beside them", () => {
   });
 
   test("but not when they are busy", () => {
-    const { me, bag, when } = start();
+    const { me, bag } = start();
     const here = () => me.bagHere();
     expect(when(me.vitals, { condition: "down" }, here)).toBeNull();
     expect(when(me, { arrested: true }, here)).toBeNull();
@@ -65,7 +58,7 @@ describe("a bag beside them", () => {
 
 describe("their own bag", () => {
   test("stays on them where it would drive or float away, and while they are busy", () => {
-    const { me, hero, leaves, when } = start();
+    const { me, hero, leaves } = start();
     const can = () => me.canPutDown();
     expect(can()).toBe(true);
     const never = [
@@ -106,7 +99,7 @@ describe("their own bag", () => {
 
   test("falls right before their feet, and not in a wall", () => {
     const own = start();
-    const { me, hero, when } = own;
+    const { me, hero } = own;
     const at = { x: hero.x + 0.6 * 0.7, y: hero.y + 0.8 * 0.7 };
     const feet = { x: hero.x, y: hero.y };
     const wall = (off: number): Wall[] => [
