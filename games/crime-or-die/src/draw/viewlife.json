@@ -1,0 +1,76 @@
+{
+  "first city: from above": {
+    "picture": "63 lines, mmdqhi",
+    "made": "+buffers 130, +bytes 5199640, +shapes 130"
+  },
+  "first city: the metro": {
+    "picture": "70 lines, 1huub0",
+    "made": "+buffers 51, +bytes 887396, +shapes 51"
+  },
+  "first city: somebody walks": {
+    "picture": "69 lines, mzhcjf",
+    "made": "-buffers 5, -shapes 5"
+  },
+  "first city: they wake up": {
+    "picture": "69 lines, zvjf4w",
+    "made": "nothing"
+  },
+  "first city: they look closer": {
+    "picture": "69 lines, t66pw5",
+    "made": "nothing"
+  },
+  "the card was lost": {
+    "made": "+buffers 416, +bytes 9424164, +programs 11, +shapes 413, +textures 5, -buffers 6, -shapes 6"
+  },
+  "after that: they still walk there": {
+    "picture": "71 lines, 19n6gal",
+    "made": "+buffers 20, +bytes 390824, +shapes 20"
+  },
+  "after that: from above": {
+    "picture": "63 lines, 8uj7h4",
+    "made": "+buffers 130, +bytes 5199640, +shapes 130, -buffers 20, -shapes 20"
+  },
+  "after that: the metro": {
+    "picture": "70 lines, nu3dqh",
+    "made": "+buffers 51, +bytes 887396, +shapes 51"
+  },
+  "the same city again: the last one goes": {
+    "made": "-buffers 572, -shapes 572"
+  },
+  "the same city again: it comes": {
+    "made": "+buffers 397, +bytes 9421884, +shapes 397, -buffers 6, -shapes 6"
+  },
+  "the same city again: from above": {
+    "picture": "63 lines, 1hvfbtn",
+    "made": "+buffers 130, +bytes 5199640, +shapes 130"
+  },
+  "the same city again: the metro": {
+    "picture": "70 lines, wn85b4",
+    "made": "+buffers 51, +bytes 887396, +shapes 51"
+  },
+  "the same city again: somebody walks, as close as before": {
+    "picture": "69 lines, 191prtb",
+    "made": "-buffers 5, -shapes 5"
+  },
+  "another city: the last one goes": {
+    "made": "-buffers 567, -shapes 567"
+  },
+  "another city: it comes": {
+    "made": "+buffers 399, +bytes 9328920, +shapes 399, -buffers 6, -shapes 6"
+  },
+  "another city: from above": {
+    "picture": "64 lines, g82u4q",
+    "made": "+buffers 150, +bytes 2862920, +shapes 150"
+  },
+  "another city: the metro": {
+    "picture": "70 lines, ssbb1f",
+    "made": "+buffers 46, +bytes 1017712, +shapes 46"
+  },
+  "another city: somebody walks, as close as before": {
+    "picture": "69 lines, qmf2d7",
+    "made": "+buffers 20, +bytes 596056, +shapes 20, -buffers 60, -shapes 60"
+  },
+  "at the end": {
+    "made": "-buffers 549, -shapes 549"
+  }
+}
