@@ -205,6 +205,7 @@
         "Wheels"
       ],
       "room/wire/events.ts": ["Dressed", "Mood", "PlayerLook", "TownEvent", "Whereabouts"],
+      "room/wire/looks.ts": ["dressedAs", "fleetAt", "lookFrom"],
       "room/wire/near.ts": [
         "CarLook",
         "FolkState",
