@@ -13,7 +13,7 @@ import { APART } from "./height";
 import { WAR } from "./law";
 import { FIRST_AID } from "./supplies";
 import { PLAIN, testSpot } from "./testspot";
-import { newcomer, sameStreet } from "./teststreet";
+import { asked, newcomer, sameStreet } from "./teststreet";
 import { when } from "./testwhen";
 import { HELM } from "./vessel";
 import * as ways from "./ways";
@@ -263,7 +263,8 @@ describe("a shot", () => {
     };
     me.watches(FROM, PISTOL, 900_001, null);
     expect(unitOf).toHaveBeenLastCalledWith(900_001, 10, 20);
-    expect(leaves).toHaveBeenLastCalledWith(town.stands, unit, FROM, armOf(PISTOL).reach);
+    const stands = { stands: town.stands };
+    expect(asked(leaves, stands)).toEqual([["stands", unit, FROM, armOf(PISTOL).reach]]);
     expect(seen.mock.calls).toEqual([[out, PISTOL]]);
     expect(booms.mock.calls).toEqual([[out.x, out.y]]);
     // What they throw makes no sound yet.
@@ -316,10 +317,10 @@ describe("a blast in the building", () => {
       ...flies(5 * (1 - far / 6) + 1.5),
       ...{ hurts: true, burns },
     });
-    expect(brawl.mock.calls).toEqual([
-      [place, 0, 100, blow(5.9, false), me],
-      [place, 2, 100, blow(3.05, false), me],
-      [place, 3, 100, blow(2.95, true), me],
+    expect(asked(brawl, { me })).toEqual([
+      [place, 0, 100, blow(5.9, false), "me"],
+      [place, 2, 100, blow(3.05, false), "me"],
+      [place, 3, 100, blow(2.95, true), "me"],
     ]);
     expect(because.mock.calls).toEqual([0, 2, 3].map((n) => [people[n], "blast"]));
     // Why they fall is known before they do.
@@ -402,7 +403,7 @@ describe("a fire on the floor of the shop", () => {
     );
     expect(burns()).toEqual([0, 3, 6]);
     const blow = { ...flies(3), hurts: true, burns: true };
-    expect(brawl.mock.calls[0]).toEqual([place, 0, 100, blow, me]);
+    expect(asked(brawl, { me })[0]).toEqual([place, 0, 100, blow, "me"]);
     // Who stands right in the middle does not fly anywhere.
     expect(brawl.mock.calls[2]?.[3]).toMatchObject({
       vx: expect.closeTo(0),

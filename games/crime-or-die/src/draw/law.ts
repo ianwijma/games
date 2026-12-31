@@ -1,15 +1,14 @@
 /**
  * What the police bring into the picture: their lights on the street, a phone over the head of who calls them, spikes on the
- * road, and what those do to a car.
+ * road, and what those do to a car. What the maps show of them is in `mapmarks/police.ts`.
  */
-import { isSoldier, ofArmy, shooterFor } from "../play/army";
+import { shooterFor } from "../play/army";
 import type { Strip } from "../play/blocks";
 import { type Flying, LIGHT } from "../play/chopper";
 import type { Loose } from "../play/loose";
 import { outOf, trace } from "../play/shots";
 import type { World } from "../play/world";
 import type { Layers } from "./layers";
-import type { Mark } from "./minimap";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const [RED, BLUE]: [Colour, Colour] = [
@@ -18,7 +17,7 @@ const [RED, BLUE]: [Colour, Colour] = [
 ];
 /** The blue of the police on the minimap: their circle, and where they are. And the green of the army. */
 export const LAW: Colour = [96, 156, 255];
-const ARMED: Colour = [166, 224, 74];
+export const ARMED: Colour = [166, 224, 74];
 
 /** Their lights on a loose car, as `Life.car` does it for what drives in the traffic. */
 export function drawSiren(life: Layers, { x, y, dir, h }: Loose, clock: number) {
@@ -44,7 +43,7 @@ export function drawCall(s: Solids, x: number, y: number, z: number, clock: numb
   flat(0.2, -0.24, 0.48, 0.3, 2, white);
 }
 
-const [RUBBER, STEEL, AMBER]: [Colour, Colour, Colour] = [
+export const [RUBBER, STEEL, AMBER]: [Colour, Colour, Colour] = [
   [30, 26, 38],
   [214, 220, 232],
   [255, 176, 40],
@@ -276,38 +275,4 @@ export function drawChopper(life: Layers, air: Flying, clock: number) {
       falls && t < 0.3 ? PATTERN.light : PATTERN.plain,
     );
   }
-}
-
-/** The bridges they closed, wherever those are: whoever flees wants to know before they get there. */
-export const shutMarks = ({ town }: World): Mark[] =>
-  town.closed.map(({ x, y }) => ({ x, y, colour: [232, 62, 58], kind: "shut" }));
-
-/** Everybody of the police that whoever plays can see close by, for the minimap, and the spikes on the road. */
-export function lawMarks({ town, flow, loose }: World): Mark[] {
-  const at = (o: { x: number; y: number }, colour = LAW): Mark => {
-    return { x: o.x, y: o.y, colour, kind: "law" };
-  };
-  const busy = (w: { state: string }) => w.state === "work" || w.state === "fight";
-  const carriers = [
-    // One that a player drives, or that stands there empty, is no danger.
-    ...loose.filter((c) => ofArmy(c.vehicle.name) && c.damage < 100 && town.crewed(c)),
-    ...flow.bodies.filter((b) => ofArmy(b.vehicle?.name)),
-  ];
-  return [
-    ...loose.filter((c) => town.hasSiren(c)).map((c) => at(c)),
-    ...carriers.map((c) => at(c, ARMED)),
-    ...flow.people.walkers
-      .filter((w) => isSoldier(w.kind.name) && busy(w))
-      .map((w) => at(w, ARMED)),
-    ...flow.bodies
-      .filter((b) => b.vehicle?.name.startsWith("patrol") && b.stop !== null)
-      .map((b) => at(b)),
-    ...(town.flying ? [at(town.flying, town.flying.army ? ARMED : LAW)] : []),
-    ...flow.people.walkers
-      .filter((w) => ["officer", "agent"].includes(w.kind.name) && busy(w))
-      .map((w) => at(w)),
-    ...town.strips
-      .filter((o) => o.out)
-      .map(({ x, y }): Mark => ({ x, y, colour: AMBER, kind: "spikes" })),
-  ];
 }

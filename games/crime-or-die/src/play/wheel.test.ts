@@ -14,7 +14,7 @@ import { APART } from "./height";
 import type { Loose } from "./loose";
 import { HIT } from "./shove";
 import { PLAIN, testSpot } from "./testspot";
-import { sameStreet } from "./teststreet";
+import { asked, sameStreet } from "./teststreet";
 import { BOOST, gripOf, PLAIN as STOCK } from "./tuning";
 import { HELM, SHIP } from "./vessel";
 import type { Wish } from "./world";
@@ -134,7 +134,7 @@ describe("at the wheel of a boat", () => {
     }
     for (const wish of [{ push: 0.26 }, { gas: 0.11 }, { brake: 0.11 }]) {
       expect(goes(wish), JSON.stringify(wish)).toBe(true);
-      expect(moors.mock.calls).toEqual([[me, car, null]]);
+      expect(asked(moors, { me })).toEqual([["me", car, null]]);
       expect(me.mooring.berth).toBeNull();
       expect(drifts).not.toHaveBeenCalled();
     }
@@ -429,7 +429,7 @@ describe("driving through a shop", () => {
     move();
     const shove = { vx: expect.closeTo(0.6 * 14, 9), vy: expect.closeTo(-0.8 * 14, 9) };
     const blow = { ...shove, hurts: true, burns: false };
-    expect(brawl.mock.calls).toEqual([[hole, 1, 100, blow, me]]);
+    expect(asked(brawl, { me })).toEqual([[hole, 1, 100, blow, "me"]]);
     expect(because.mock.calls).toEqual([[at, "car"]]);
     // Why they fall is known before they do.
     const [why, falls] = [because, brawl].map((spy) => spy.mock.invocationCallOrder[0] ?? 0);
@@ -445,9 +445,9 @@ describe("driving through a shop", () => {
     const next = { ...at };
     hole.people.push(next);
     move();
-    const [first, second] = brawl.mock.calls;
+    const [first, second] = asked(brawl, { me });
     expect(brawl.mock.calls.map(([, n]) => n)).toEqual([1, 2]);
-    expect(second).toEqual([hole, 2, 100, first?.[3], me]);
+    expect(second).toEqual([hole, 2, 100, first?.[3], "me"]);
     expect(because.mock.calls.map(([p]) => p === at)).toEqual([true, false]);
     expect(because.mock.calls[1]?.[0] === (next as never)).toBe(true);
   });

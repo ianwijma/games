@@ -16,7 +16,7 @@ import type { Kerb, Wall } from "./kerb";
 import { type Loose, SLOW } from "./loose";
 import { BODY } from "./shove";
 import { PLAIN, testSpot } from "./testspot";
-import { sameStreet } from "./teststreet";
+import { asked, sameStreet } from "./teststreet";
 import { when } from "./testwhen";
 import { SHIP } from "./vessel";
 import { JUMP } from "./world";
@@ -442,13 +442,14 @@ describe("the wheel", () => {
     Object.assign(hero, { rides: {}, swims: true });
     door.mockReturnValue({ label: "", get: () => car, along: false, line: false });
     expect(me.getIn()).toBe(true);
-    expect(board.mock.calls).toEqual([[me, car]]);
+    expect(asked(board, { me })).toEqual([["me", car]]);
     expect(hero).toMatchObject({ rides: null, swims: false });
     expect([hero.car === car, me.last === car, along.mock.calls.length]).toEqual([true, true, 0]);
     hero.car = null;
     door.mockReturnValue({ label: "", get: () => car, along: true, line: false });
     expect(me.getIn()).toBe(true);
-    expect([along.mock.calls, hero.car, board.mock.calls.length]).toEqual([[[me, car]], null, 1]);
+    expect(asked(along, { me })).toEqual([["me", car]]);
+    expect([hero.car, board.mock.calls.length]).toEqual([null, 1]);
   });
 
   test("they take it over when whoever had it left", () => {

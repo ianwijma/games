@@ -11,7 +11,7 @@ import { numberOfArm } from "../people/arms";
 import { GUN } from "../shops/lawconsts";
 import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
 import { PLAIN, testSpot } from "./testspot";
-import { newcomer, sameStreet } from "./teststreet";
+import { asked, newcomer, sameStreet } from "./teststreet";
 import type { Wish } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -184,7 +184,7 @@ describe("something that nobody in there likes", () => {
   const hears = (own: Own, person: number | null = null, loud = false) => {
     own.suspects.mockClear();
     own.me.offends(own.inside as never, person, loud);
-    return own.suspects.mock.calls;
+    return asked(own.suspects, { me: own.me });
   };
 
   test("only counts when an officer sees or hears it", () => {
@@ -194,7 +194,7 @@ describe("something that nobody in there likes", () => {
     expect(inside.alert).toHaveBeenLastCalledWith(at, false);
     expect(guards).toHaveBeenLastCalledWith(inside, null, false);
     inside.alert.mockReturnValue(1);
-    expect(hears(own, null, true)).toEqual([[me, 2]]);
+    expect(hears(own, null, true)).toEqual([["me", 2]]);
     expect(inside.alert).toHaveBeenLastCalledWith(at, true);
     expect(guards).toHaveBeenLastCalledWith(inside, null, true);
     // It is quiet when nobody says that it is loud.
@@ -291,7 +291,7 @@ describe("officers in a station who want them", () => {
     // The town hears it while they are still there.
     caught.mockImplementation(() => expect(jailed).not.toHaveBeenCalled());
     steps();
-    expect([caught.mock.calls, inside.calm.mock.calls.length]).toEqual([[[me]], 1]);
+    expect([asked(caught, { me }), inside.calm.mock.calls.length]).toEqual([[["me"]], 1]);
     expect([jailed.mock.calls.length, me.grab]).toEqual([1, 0]);
   });
 
