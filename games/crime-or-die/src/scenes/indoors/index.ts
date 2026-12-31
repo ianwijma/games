@@ -7,9 +7,11 @@ import { DAY, NIGHT } from "./days";
 import { HOLDUP } from "./holdup";
 import { HOSPITAL } from "./hospital";
 import { CASHVAN, JOBS } from "./jobs";
+import { TILLS } from "./tills";
 import { WAREHOUSE } from "./warehouse";
 
 export const INDOORS: readonly Scene[] = [
   ...[HOLDUP, BURGLARY, WAREHOUSE, JOBS, CASHVAN],
   ...[HOSPITAL, CASINO, ARCADE, DAY, NIGHT],
+  ...[TILLS],
 ];
