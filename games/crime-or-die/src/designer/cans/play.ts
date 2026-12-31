@@ -16,7 +16,8 @@ import {
   type Tool,
   tune,
 } from "@games/tumble/cans";
-import { type CansName, fell, goesOn, newRun, type Run, SHELF } from "../../casino/cans";
+import { fell, goesOn, newRun, type Run, SHELF } from "../../casino/cans";
+import type { CansName } from "../../casino/cansmachines";
 
 /** Seconds after the last can fell before the next shelf comes, and after the last ball before it is over. */
 const [NEXT, ENOUGH] = [0.65, 5];

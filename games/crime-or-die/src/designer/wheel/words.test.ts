@@ -1,11 +1,13 @@
 /** What the money wheel says, what is on its wedges, and what somebody who is new is told. */
 import { describe, expect, test } from "vitest";
 import { AGAIN, FIELD, GO } from "../../casino/board";
+import type { View } from "../../casino/gameview";
 import { FREE, House } from "../../casino/house";
-import type { View } from "../../casino/table";
 import { handOf, TAKE, WEDGES, type WheelTable } from "../../casino/wheel";
-import { COLOURS, type ColoursView, FiveColours, RING } from "../../casino/wheelcolours";
-import { redsOf, StayOn, type StayView } from "../../casino/wheelstay";
+import { COLOURS, FiveColours, RING } from "../../casino/wheelcolours";
+import type { ColoursView } from "../../casino/wheelcoloursview";
+import { redsOf, StayOn } from "../../casino/wheelstay";
+import type { StayView } from "../../casino/wheelstayview";
 import { Rng } from "../../map/num";
 import { faceOf, PAINTS, SIGNS, shortly, timesShort } from "./look";
 import { NEWS, type News, newsNow, newsText } from "./news";

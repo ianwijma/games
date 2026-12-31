@@ -1,5 +1,5 @@
 /** What somebody who is new at a baccarat table is told, one thing at a time and only when it is there to do. Pure. */
-import type { Side, Way } from "../../casino/baccarat";
+import type { Side, Way } from "../../casino/baccaratview";
 
 /**
  * - side: closest to 9, and where a chip goes. bank: that they are the bank. bend: how a card opens. count: only the last digit.

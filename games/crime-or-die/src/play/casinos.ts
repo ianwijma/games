@@ -3,14 +3,16 @@
  * real one of these: pages say what they want, and hear how it stands. So nobody can say themselves what they won. It also
  * knows who cheats, and what the people who work there saw of that. See docs/crime-or-die/casino.md. No screen.
  */
-import { BaccaratGame, type Way as BaccaratWay } from "../casino/baccarat";
+import { BaccaratGame } from "../casino/baccarat";
+import type { Way as BaccaratWay } from "../casino/baccaratview";
 import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
 import { Bonk } from "../casino/bonk";
 import { Brakes, machineOf } from "../casino/brakes";
 import { Cans } from "../casino/cans";
 import { Claw, type ClawName } from "../casino/claw";
-import { Crooks, type Way } from "../casino/crooks";
+import { Crooks } from "../casino/crooks";
+import type { Way } from "../casino/crooksview";
 import { DiceGame, type Way as DiceWay } from "../casino/dice";
 import type { DomeWay } from "../casino/dome";
 import { Liar } from "../casino/domeliar";

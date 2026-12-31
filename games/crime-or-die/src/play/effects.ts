@@ -1,7 +1,7 @@
 /** What burns, and what you see happen for a moment. */
 import type { Blaze } from "../traffic/brigade";
+import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
-import type { Kerb } from "./nearby";
 
 /** Something that burns: a tree, or what is left of a car. */
 export interface Fire extends Blaze {
