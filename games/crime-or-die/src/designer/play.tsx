@@ -42,6 +42,7 @@ import { GoodsList, offered } from "./goods";
 import { WeaponWheel, type WheelKey, weaponsOf } from "./gunwheel";
 import { HintLine } from "./hints";
 import { HitButton } from "./hit";
+import { HUD } from "./hudparts";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { type Listening, listenTo } from "./listen";
 import { Navigate, useGuide } from "./navigate";
@@ -962,6 +963,9 @@ export function Play({
           )}
         </section>
       )}
+      {seen &&
+        world &&
+        HUD.map(({ id, Show }) => <Show key={id} {...{ seen, world, view, fingers }} />)}
       <footer data-thumbs={fingers || undefined}>
         {vitals?.gown && !vitals.bed && (
           <button type="button" onClick={() => world?.discharge()}>

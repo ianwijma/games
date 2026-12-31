@@ -19,6 +19,7 @@ import type { SoundName } from "./bank";
 import { motorOf, mouthOf, type Revs, runs, voicesOf } from "./gears";
 import type { Mate } from "./mate";
 import type { Hear, Keeps, Speaker } from "./mixer";
+import { HUMS } from "./parts";
 
 /** Every car has a horn of its own, a bit higher or lower. */
 export function hornOf({ vehicle: { family, drive }, mass, dice }: Loose): {
@@ -110,6 +111,7 @@ export class Hums {
   private quiet = 0;
   /** How fast the train they are in goes. */
   private ride = { x: 0, y: 0, v: 0 };
+  private readonly parts = HUMS.map((make) => make());
 
   constructor(
     private readonly out: Speaker,
@@ -137,6 +139,9 @@ export class Hums {
     this.horns(world, here, mates, all);
     this.honk(world, here, dt, all);
     this.places(world, here, sky, dt, all);
+    const { now, out, dice } = this;
+    const at = { world, here, sky, dt, now, out, dice, mates, all };
+    for (const part of this.parts) part.listen(at);
     this.out.keep(all);
   }
 

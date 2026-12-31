@@ -43,6 +43,7 @@ import { drawHoses } from "./burning";
 import { drawCrew, STOOL } from "./crews";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
+import { DRAWERS } from "./drawers";
 import { drawFerry } from "./ferry";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
 import { drawGivers, drawHits, drawJob, drawTill, drawWanted, sackOn } from "./jobs";
@@ -627,6 +628,8 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
   drawWanted(life, world, clock);
   drawHits(life, world, clock);
   drawRace(life, world, clock);
+  const at = { life, world, others, clock };
+  for (const d of DRAWERS) d.street?.(at);
   const [ship, off] = world.job?.ship ?? [0, 0];
   const about = ship ? world.town.numbered(ship) : null;
   if (about) UNLOADED.set(about, off);
@@ -770,6 +773,8 @@ export function drawBelow(life: Life, others: readonly Other[], world: World, cl
     if (up > 2.4 || Math.hypot(w.x - hero.x, w.y - hero.y) > FAR_FOLK) continue;
     life.walker(flow, w, clock, flow.part(clock), false, up < -2.4 ? life.low : life.inner);
   }
+  const at = { life, world, others, clock };
+  for (const d of DRAWERS) d.below?.(at);
   if (hall) {
     drawFinds(life, flow, world, clock);
     drawPools(life, flow, world, clock);
