@@ -160,6 +160,74 @@ export const STEPS = {
       ],
     }),
   },
+  // What a stretch of the message is goes to the leaf. In `part.ts` every file with a stretch would be in a circle of types with the
+  // whole room, because that one also says what a feature may ask of the city.
+  stretch: {
+    direct: ["src/room/part", "src/room/parts", "src/room/parts.test"],
+    plan: planOf({
+      name: "N1, the type of a stretch",
+      moves: [{ from: "src/room/part", to: "src/room/wire/near", names: ["Packs"] }],
+    }),
+  },
+  central: {
+    direct: [],
+    plan: planOf({
+      name: "N1, the stretches that belong to everybody: the player, cars, the traffic and people",
+      moves: [
+        {
+          from: WIRE,
+          to: "src/room/wire/looks",
+          about:
+            "How a car and a person look, in as few bytes as they need. The order of the lists in here is part of the wire.",
+          names: [
+            ...["FLEET_AT", "TRAILER_NAMES", "KINDS", "HEADS", "carLook", "readCarLook", "kindAt"],
+            ...["folkLook", "ITEMS", "readFolkLook", "fleetAt", "dressedAs", "lookFrom"],
+          ],
+        },
+        {
+          from: WIRE,
+          to: "src/room/wire/player",
+          about: "The first stretch of the message: the player who hears it.",
+          names: ["Player", "packPlayer", "readPlayer"],
+        },
+        {
+          from: WIRE,
+          to: "src/room/wire/cars",
+          about: "The loose cars and boats that are close to a player, and the trailers.",
+          names: ["packCars", "packTrailers", "ofOne", "readCars", "readTrailers"],
+        },
+        {
+          from: WIRE,
+          to: "src/room/wire/traffic",
+          about: "What drives by itself, and the buses that somebody drove off with.",
+          names: ["packMissing", "packBodies", "readMissing", "readBodies"],
+        },
+        {
+          from: WIRE,
+          to: "src/room/wire/people",
+          about: "Everybody on the street who does not play.",
+          names: ["STATES", "packWalkers", "readWalkers"],
+        },
+      ],
+      exports: [
+        ...["TRAILER_NAMES", "carLook", "readCarLook", "folkLook", "readFolkLook"].map((name) => ({
+          file: "src/room/wire/looks",
+          name,
+          why: "It was private, and who packs a car or a person is in another file now.",
+        })),
+        ...[
+          ...["player packPlayer", "player readPlayer", "cars packCars", "cars readCars"],
+          ...["cars packTrailers", "cars readTrailers", "traffic packMissing"],
+          ...["traffic readMissing", "traffic packBodies", "traffic readBodies"],
+          ...["people packWalkers", "people readWalkers"],
+        ].map((one) => ({
+          file: `src/room/wire/${one.split(" ")[0]}`,
+          name: one.split(" ")[1],
+          why: "It was private, and `wire.ts` still has the list by name. The next commit makes one thing of the two.",
+        })),
+      ],
+    }),
+  },
 };
 
 // --- The move ---
