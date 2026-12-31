@@ -113,8 +113,9 @@ export class Studio {
   forgets() {
     const { flow, live, drawn, gl, city } = this.view;
     if (!flow) throw new Error("There is no city to forget things of");
-    // Two steps deep: the traffic, its people, and their dice.
-    this.unthrown ??= countsOf(flow, 2, new Set([city, this.view]));
+    // Two steps deep: the traffic, its people, and their dice. Not the roads: they keep the lanes that they made, so they have to go on
+    // counting, or two lanes have one number.
+    this.unthrown ??= countsOf(flow, 2, new Set([city, this.view, flow.roads]));
     // Its cars and people only go when it is asked for another moment, and for who looks at a street without them nobody asks.
     Object.assign(flow, { cars: 0, walkers: 0 });
     flow.restart();
