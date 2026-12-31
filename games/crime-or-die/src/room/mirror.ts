@@ -7,7 +7,7 @@ import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
 import { hang, turnTo } from "../drive/car";
-import { type Moor, ROPE } from "../drive/drift";
+import { ROPE, type Moor } from "../drive/drift";
 import { crashTips, giveHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
@@ -19,15 +19,15 @@ import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
-import { lastsFor, SWIMS } from "../play/effects";
-import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
+import { SWIMS, lastsFor } from "../play/effects";
+import { DEALS, PLACES, badgeOf, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
-import { aimOf, MOST_AIMS } from "../play/hitlist";
+import { MOST_AIMS, aimOf } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
-import { type Loose, standing } from "../play/loose";
+import { standing, type Loose } from "../play/loose";
 import type { Line as ShotLine } from "../play/seats";
 import type { Shove } from "../play/shove";
 import { fellIn } from "../play/sinking";
@@ -37,7 +37,7 @@ import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { HASTES, type Leaver } from "../shops/comings";
-import { type Company, shopId } from "../shops/company";
+import { shopId, type Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
@@ -56,27 +56,12 @@ import { afloat, deckOf } from "./mirror/decks";
 import { happened } from "./mirror/events";
 import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
-import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
+import { FOLLOWS, pageSystemsOf, type PageSystems } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
-import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
-import {
-  type Controls,
-  FLEET,
-  isNewer,
-  MOST_LINES,
-  MOST_REPORTS,
-  NEUTRAL,
-  type Near,
-  type NearBody,
-  type NearCar,
-  type NearWalker,
-  type Pose,
-  packControls,
-  type Report,
-  soundOfCar,
-  type TownEvent,
-} from "./wire";
+import { Track, curve, mix, mixTurn, type Sample } from "./tempo";
+import { FLEET, MOST_LINES, MOST_REPORTS, NEUTRAL, isNewer, packControls, soundOfCar, type Controls, type Near, type NearBody, type NearCar, type NearWalker, type Pose, type Report, type TownEvent } from "./wire";
+import { HelicopterOnPage } from "./mirror/helicopter";
 
 /** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
 const [OWN, BLEND] = [0.45, 0.4];
@@ -277,6 +262,8 @@ export class Mirror extends Town {
   readonly oils = new OilOnPage(this);
   /** Where the loose parts of piers are in the town. */
   readonly jetties = new RaftsOnPage(this);
+  /** The helicopter that is close by. */
+  readonly chopper = new HelicopterOnPage(this);
   declare readonly flow: MirrorFlow;
   declare readonly systems: PageSystems;
   /** These, and some others that are not private, are for the pieces in `mirror/`: see `ThisPage` there. */
@@ -454,7 +441,7 @@ export class Mirror extends Town {
     }
     this.strips.splice(0, this.strips.length, ...near.strips);
     this.closed.splice(0, this.closed.length, ...near.closed);
-    this.hovers(near);
+    this.chopper.hovers(near);
     if (near.jails !== this.jails) {
       this.jails = near.jails;
       me?.jailed();
@@ -845,7 +832,7 @@ export class Mirror extends Town {
       }
     }
     for (const [car, f] of [...this.cars]) this.rolls(car, f, now, known);
-    this.flies(passed);
+    this.chopper.flies(passed);
     this.hooks.swings(now);
   }
 
@@ -1377,37 +1364,14 @@ export class Mirror extends Town {
   }
   /** Only the town says who has flat tyres. */
   override spikes() {}
-  /** The police helicopter as this page shows it, and as the town said last. It flies there softly. */
-  private air: Flying | null = null;
-  private told: Flying | null = null;
-  /** The news about it. */
-  private hovers(near: Near) {
-    this.told = near.air;
-  }
+
+
+
   override get flying(): Flying | null {
-    return this.air;
-  }
-  private flies(passed: number) {
-    const { told } = this;
-    if (!told || !this.air || Math.hypot(told.x - this.air.x, told.y - this.air.y) > 40) {
-      this.air = told && { ...told };
-      return;
-    }
-    const { air } = this;
-    const k = 1 - Math.exp(-passed * 9);
-    const soft = (key: "x" | "y" | "h" | "lx" | "ly" | "gx" | "gy") => {
-      air[key] += (told[key] - air[key]) * k;
-    };
-    for (const key of ["x", "y", "h", "lx", "ly"] as const) soft(key);
-    air.dir = mixTurn(air.dir, told.dir, k);
-    // The spot of its gun begins somewhere else every time.
-    if (air.gun === "off") [air.gx, air.gy] = [told.gx, told.gy];
-    else for (const key of ["gx", "gy"] as const) soft(key);
-    const { sees, falls, whole, army, gun } = told;
-    Object.assign(air, { sees, falls, whole, army, gun });
+    return this.chopper.air;
   }
   override hitAir(much: number) {
-    if (this.air) this.flash("glass", this.air.x, this.air.y);
+    if (this.chopper.air) this.flash("glass", this.chopper.air.x, this.chopper.air.y);
     this.send(["air", Math.min(100, much)]);
   }
   override mend(car: Loose) {
