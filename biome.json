@@ -20,6 +20,7 @@
         "games/crime-or-die/src/play/actions.ts",
         "games/crime-or-die/src/play/places.ts",
         "games/crime-or-die/src/room/apps.tsx",
+        "games/crime-or-die/src/room/boardparts.ts",
         "games/crime-or-die/src/room/handlers.ts",
         "games/crime-or-die/src/room/lines.ts",
         "games/crime-or-die/src/room/pagesystems.ts",

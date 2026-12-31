@@ -27,8 +27,8 @@ import { mixer } from "../sound/mixer";
 import { Board } from "./Board";
 import { type Head, WAITS } from "./game";
 import { isOld } from "./levels";
-import { RoomPage } from "./page";
-import { newRun, type Run } from "./run";
+import { COLOURS, RoomPage } from "./page";
+import { newRun, noTally, type Run } from "./run";
 import { NEUTRAL } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
@@ -421,6 +421,204 @@ describe("before a day, and at night", () => {
     await shows(headOf({ run: runOf({ phase: "over", report: REPORT as never }) }));
     expect(parts().over).toHaveLength(1);
     expect(parts().over[0]).toMatch(/cod-night/);
+  });
+});
+
+describe("what each part of the screen is handed, and what it says back", () => {
+  const button = (text: string, where = "") =>
+    [...box.querySelectorAll<HTMLButtonElement>(`${where} button`)].find((b) =>
+      b.textContent?.startsWith(text),
+    );
+  const press = (text: string, where?: string) => act(() => button(text, where)?.click());
+  const said = () => acts.mock.calls.map(([action]) => action);
+  const FILM: JobNow = { ...JOB, id: "reality-check", step: "film", crew: ["ann", "bo"] };
+  const sight = {
+    ...{ marks: [["goal", 0, 0]], raids: [], clues: [], work: null, loaded: 0, said: null },
+    ...{ carries: false, step: null },
+  };
+  const talks = (what: "board" | "snow-day") => {
+    Object.assign(page.world as World, { offers: () => what });
+    act(() => page.world?.talk?.(what));
+  };
+
+  test("the line of a job has everybody's own name, and the message on the phone says you", async () => {
+    await shows(headOf({ jobs: { ...NO_JOBS, now: FILM } }), {}, (me) => {
+      Object.defineProperty(me, "job", { value: sight, configurable: true });
+    });
+    wait(400);
+    expect(box.querySelector("section.cod-job strong")?.textContent).toBe(
+      "Keep Ann in the picture",
+    );
+    expect(box.querySelector(".cod-buzzes strong")?.textContent).toBe("Keep you in the picture");
+    expect(box.querySelector(".cod-buzzes span")?.textContent).toBe("Reality Check");
+    const mark = vi.fn();
+    Object.assign(page.world as World, { mark });
+    press("Set a waypoint", ".cod-buzzes");
+    expect(mark).toHaveBeenCalledWith({ name: "Reality Check", x: 0, y: 0, job: "goal" });
+    expect(box.querySelector(".cod-buzzes")).toBeNull();
+  });
+  test("the line of a job that asks counts who is connected, and lets them in", async () => {
+    const asks: JobNow = { ...JOB, phase: "asks", until: NOW + 20 };
+    await shows(headOf({ jobs: { ...NO_JOBS, now: asks } }));
+    expect(box.querySelector("section.cod-job")?.textContent).toContain("1 of 2 are in, 20 s");
+    press("Never mind", "section.cod-job");
+    expect(said()).toEqual([{ type: "job", id: "snow-day", what: "leave" }]);
+  });
+  test("who tells about a job: they say yes, and it goes away", async () => {
+    await shows(headOf());
+    talks("snow-day");
+    expect([...box.querySelectorAll(".cod-talk h3")].map((h) => h.textContent)).toEqual([
+      "Snow Day",
+    ]);
+    press("Ask who is in", ".cod-talk");
+    expect(said()).toEqual([{ type: "job", id: "snow-day", what: "join" }]);
+    expect(box.querySelector(".cod-talk")).toBeNull();
+  });
+  test("who takes that back stays there, and Back only puts it away", async () => {
+    const asks: JobNow = { ...JOB, phase: "asks", crew: ["ann", "bo"] };
+    await shows(headOf({ jobs: { ...NO_JOBS, now: asks } }));
+    talks("snow-day");
+    expect(box.querySelector(".cod-talk")?.textContent).toContain("In it: You, Bo (2 of 2)");
+    press("Leave the job", ".cod-talk");
+    expect(said()).toEqual([{ type: "job", id: "snow-day", what: "leave" }]);
+    expect(box.querySelector(".cod-talk")).not.toBeNull();
+    press("Back", ".cod-talk");
+    expect(box.querySelector(".cod-talk")).toBeNull();
+    expect(said()).toHaveLength(1);
+  });
+  test("the table in a safehouse has all jobs of the day, and at night those of tomorrow", async () => {
+    const titles = () => [...box.querySelectorAll(".cod-talk h3")].map((h) => h.textContent);
+    const names = (day: number, police = true) =>
+      cardsOf(city.code, day, police).map((id) => JOBS[id].name);
+    home = true;
+    await shows(headOf({ run: runOf(), jobs: { ...NO_JOBS, done: ["snow-day"] } }));
+    talks("board");
+    expect(titles()).toEqual(names(2));
+    draws({ ...now.head, run: runOf({ phase: "night" }) } as Head);
+    talks("board");
+    expect(titles()).toEqual(names(3));
+    expect(box.querySelector(".cod-talk")?.textContent).toContain("These are for tomorrow");
+    draws({ ...now.head, police: "off" } as Head);
+    expect(titles()).toEqual(names(3, false));
+    // With another city tomorrow nobody knows.
+    draws({ ...now.head, dice: { nr: 1 } } as unknown as Head);
+    expect(titles()).toEqual([]);
+    expect(box.querySelector(".cod-talk")?.textContent).toContain("Nobody knows what there is");
+  });
+  test("another day puts the talk and the report away", async () => {
+    await shows(headOf({ run: runOf({ report: REPORT as never }) }));
+    talks("board");
+    act(() => page.world?.report?.());
+    expect(parts().over).toHaveLength(2);
+    draws({ ...now.head, run: runOf({ day: 3, report: REPORT as never }) } as Head);
+    picture();
+    expect(parts().over).toEqual([]);
+  });
+
+  const ROWS = [
+    { ...noTally(), id: "bo", name: "Bo", earned: 500 },
+    { ...noTally(), id: "gone", name: "Cy", earned: 200 },
+  ];
+  test("the report they read by day: with a way back, without the chat, everybody in their colour", async () => {
+    const report = { ...REPORT, rows: ROWS } as never;
+    await shows(headOf({ run: runOf({ report }) }), { chat: CHAT });
+    act(() => page.world?.report?.());
+    const night = box.querySelector(".cod-night") as HTMLElement;
+    expect(night.textContent).not.toContain("All that was said");
+    const bars = [...night.querySelectorAll<HTMLElement>("li > i:last-child")];
+    const rgb = (i: number) => `rgb(${(COLOURS[i] ?? []).join(", ")})`;
+    expect(bars.map((el) => el.style.background)).toEqual([rgb(1), "rgb(196, 184, 212)"]);
+    press("Back", ".cod-night");
+    expect(parts()).toEqual({ map: [PLAY, "p.cod-room-rule “Day 2 begins”"], over: [] });
+  });
+  test("the report at night: they say that they are ready, and the owner goes on without who is not", async () => {
+    const report = REPORT as never;
+    const night = { phase: "night", since: NOW - 100, report } as const;
+    await shows(headOf({ run: runOf(night) }));
+    expect(button("Back", ".cod-night")).toBeUndefined();
+    expect(box.querySelector(".cod-night")?.textContent).toContain("Waiting for Bo");
+    // It counts on from the day of the report.
+    press("Ready for day 2");
+    expect(said()).toEqual([{ type: "ready", on: true }]);
+    draws({ ...now.head, run: runOf({ ...night, yes: ["ann"] }) } as Head);
+    wait(500);
+    press("Not ready");
+    press("Begin without them");
+    expect(said().slice(1)).toEqual([{ type: "ready", on: false }, { type: "go" }]);
+    // Of a guest nobody asks that.
+    draws(now.head, { isOwner: false });
+    expect(button("Begin without them")).toBeUndefined();
+  });
+  test("the report at night with Random: another city, that has to be made first", async () => {
+    const night: Partial<Run> = { phase: "night", report: REPORT as never, yes: ["bo"] };
+    const dice = (nr: number) => ({ nr }) as never;
+    await shows(headOf({ run: runOf(night), dice: dice(3) }));
+    expect(box.querySelector(".cod-night")?.textContent).toContain("in another city");
+    draws({ ...now.head, dice: dice(1) } as Head);
+    const ready = button("Making the city", ".cod-night");
+    expect([ready?.textContent, ready?.disabled]).toEqual(["Making the city… 0%", true]);
+  });
+  test("it is over: only the owner begins another run", async () => {
+    const backToLobby = vi.fn(async () => {});
+    const head = headOf({ run: runOf({ phase: "over", report: REPORT as never }) });
+    await shows(head, { backToLobby });
+    press("New run");
+    expect(backToLobby).toHaveBeenCalledTimes(1);
+    draws(now.head, { isOwner: false });
+    expect(box.querySelector(".cod-night")?.textContent).toContain("The owner can begin");
+  });
+  test("the line at night: who still has to come, and the owner can go on without them", async () => {
+    home = true;
+    const night = { phase: "night", since: NOW - 100, until: 0 } as const;
+    await shows(headOf({ run: runOf(night) }));
+    expect(box.querySelector("section.cod-job")?.textContent).toContain("Waiting for you and Bo");
+    wait(500);
+    press("Begin without them", "section.cod-job");
+    expect(said()).toEqual([{ type: "go" }]);
+    draws(now.head, { isOwner: false });
+    expect(button("Begin without them")).toBeUndefined();
+    draws({ ...now.head, dice: { nr: 1 } } as unknown as Head);
+    expect(box.querySelector("section.cod-job")?.textContent).toContain("Making the city of");
+  });
+  test("where the day begins is a vote, and it waits for who is not there yet", async () => {
+    await shows(headOf({ run: runOf({ phase: "wait", until: 0, picks: { bo: 0 } }) }));
+    const morning = box.querySelector(".cod-morning") as HTMLElement;
+    expect(morning.textContent).toContain("Waiting for Bo");
+    const homes = [...morning.querySelectorAll<HTMLElement>(".cod-home")];
+    expect(homes.length).toBeGreaterThan(1);
+    const [first] = homes;
+    expect(first?.querySelector("i")?.style.background).toBe(
+      `rgb(${(COLOURS[1] ?? []).join(", ")})`,
+    );
+    act(() => homes[1]?.click());
+    expect(said()).toEqual([{ type: "pick", place: 1 }]);
+    const mate = vi.spyOn(page, "mate").mockReturnValue({} as never);
+    draws(now.head, now.also);
+    expect(morning.textContent).toContain("Most votes wins");
+    mate.mockRestore();
+  });
+  test("who roams free comes in at the one they tap, at the place of their seat", async () => {
+    await shows(headOf(), { me: "bo" } as Also);
+    Object.assign(page as unknown as object, { asks: true });
+    picture();
+    const begins = vi.spyOn(page, "begin").mockImplementation(() => {
+      Object.assign(page as unknown as object, { asks: false });
+    });
+    act(() => box.querySelectorAll<HTMLElement>(".cod-home")[1]?.click());
+    press("Begin here");
+    expect(begins).toHaveBeenCalledWith(1, 1);
+    expect(parts()).toEqual({ map: [PLAY], over: [] });
+    expect(said()).toEqual([]);
+  });
+  test("what happens in the city is said by name, and it stays while something lies over the game", async () => {
+    await shows(headOf({ run: runOf({ report: REPORT as never }) }));
+    const news = () => box.querySelector(".cod-room-rule")?.textContent;
+    act(() => page.onBanked?.("bo", 700));
+    expect(news()).toBe("Bo brought $700 to the bank$5,000 to go");
+    act(() => page.onBanked?.("ann", 50));
+    expect(news()).toBe("You brought $50 to the bank$5,000 to go");
+    act(() => page.world?.report?.());
+    expect(parts().map).toEqual(["p.cod-room-rule “You brought $50 to the bank”"]);
   });
 });
 

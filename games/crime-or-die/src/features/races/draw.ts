@@ -1,20 +1,11 @@
 /** A boat race on the water: the ring and the line where it begins, the way round the next buoy, and an arrow to it. */
-import { type Mark as Buoy, type Course, RING } from "../play/course";
-import { carOf } from "../play/guest";
-import type { World } from "../play/world";
-import type { Mark } from "./minimap";
-import type { Drawer, Drawing } from "./part";
-import { type Colour, PATTERN, type Solids } from "./solids";
+import type { Drawer, Drawing } from "../../draw/part";
+import { type Colour, PATTERN, type Solids } from "../../draw/solids";
+import { carOf } from "../../play/guest";
+import { DARK, LIGHT, NEXT, PALE } from "./draw-colours";
+import { RING } from "./rules-course";
+import type { Mark as Buoy, Course } from "./types";
 
-const [LIGHT, NEXT]: readonly [Colour, Colour] = [
-  [120, 220, 255],
-  [255, 224, 80],
-];
-const [PALE, DARK, FOE]: readonly [Colour, Colour, Colour] = [
-  [236, 236, 240],
-  [34, 32, 44],
-  [255, 122, 74],
-];
 /** From how far the line is drawn, in metres, and how high something floats: above the waves of a storm. */
 const [SEEN, UP] = [120, 0.55] as const;
 
@@ -86,27 +77,3 @@ function drawRace({ life, world, clock }: Drawing) {
   arrow(s.at(car.x + dx * off, car.y + dy * off, dx, dy), 0.8, 1.5, 1.6, NEXT);
 }
 export const RACES: Drawer = { street: drawRace };
-
-/** What both maps point out of it: the buoys, the next one, and who they race against. */
-export function raceMarks(world: World): (Mark & { name: string })[] {
-  const { race, town } = world;
-  const { course } = town.systems.races;
-  if (!course) return [];
-  if (!race?.mine || race.phase === "over") {
-    const asks = race?.phase === "asks" && !race.mine;
-    return asks ? [{ ...course.start, colour: NEXT, kind: "goal", name: "Boat race" }] : [];
-  }
-  const out: (Mark & { name: string })[] = [];
-  for (const id of race.foes) {
-    const car = town.numbered(id);
-    if (car) out.push({ x: car.x, y: car.y, colour: FOE, kind: "ship", name: "Rival" });
-  }
-  const next = world.nextMark;
-  if (next) out.push({ x: next.x, y: next.y, colour: NEXT, kind: "goal", name: "Next buoy" });
-  return out;
-}
-/** The line where a race begins, for the big map and for who sails close by. */
-export const startMark = (world: World): (Mark & { name: string })[] => {
-  const { course } = world.town.systems.races;
-  return course ? [{ ...course.start, colour: LIGHT, kind: "ring", name: "Boat races" }] : [];
-};

@@ -169,6 +169,23 @@ describe("the job of the group", () => {
     expect([me.works, does.mock.calls.length]).toEqual([false, 2]);
   });
 
+  test("nobody fights while they work, and a friend on the ground goes first", () => {
+    const { me, does, lies, run } = job({ can: "work" });
+    const fights = vi.spyOn(me.fight, "step").mockImplementation(() => {});
+    const both = { fire: true, tap: true };
+    run(STEP / 2, { ...both, help: true });
+    expect(me.works).toBe(true);
+    expect(fights.mock.lastCall?.[0]).toMatchObject({ fire: false, tap: false });
+    run(STEP / 2, both);
+    expect(me.works).toBe(false);
+    expect(fights.mock.lastCall?.[0]).toMatchObject(both);
+    does.mockClear();
+    me.friends = [lies("bo")];
+    run(STEP / 2, { help: true });
+    expect([me.tending?.id, me.works]).toEqual(["bo", false]);
+    expect(does).not.toHaveBeenCalled();
+  });
+
   test("they pick something up or put it down, on their feet", () => {
     const { me, hero, does, sight, seat } = job({});
     const handles = (can: Does) => {

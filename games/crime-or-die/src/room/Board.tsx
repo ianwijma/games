@@ -2,6 +2,9 @@
 /**
  * The screen of a room: the city from edge to edge, the controls of the map page over it, the names of the
  * others, and a small menu. The city itself is made here from the same settings as on the owner's device.
+ *
+ * What else is on it, such as the report of a day, is a list: `boardparts.ts`. This file knows what lies over the game now, and with that
+ * whether the game itself is on the screen.
  */
 import "../designer/designer.css";
 import "./room.css";

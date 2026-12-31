@@ -8,6 +8,7 @@
  * them shows, such as the sack, stays here.
  */
 import type { ReactElement } from "react";
+import { race } from "../features/races/icons";
 import type { Sign } from "../play/actions";
 
 /** A duffel bag from the side: two handles, and a strap on each end. */
@@ -81,13 +82,7 @@ const SIGNS: Record<Sign, ReactElement> = {
       d="M12 1.500a3.300 3.300 0 0 1 1.500 6.200V10H17v2.600h-3.500v6.500c2.600-.5 4.500-2 5.300-4.300L16.500 15.500 20 10.500l2.500 5.200-1.900-.5C19.600 19.700 16.200 22 12 22s-7.600-2.300-8.600-6.800l-1.900.5L4 10.500l3.500 5-2.300-.7c.8 2.300 2.700 3.800 5.300 4.300v-6.500H7V10h3.500V7.700A3.300 3.300 0 0 1 12 1.500zm0 2a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z"
     />
   ),
-  // The flag at the end of a race.
-  race: (
-    <path
-      fillRule="evenodd"
-      d="M3 2h2.500v20H3zM7 3h15v12H7zM9.500 5v2.500H12V5zM14.500 5v2.500H17V5zM12 7.500V10h2.500V7.500zM17 7.500V10h2.500V7.500zM9.500 10v2.500H12V10zM14.500 10v2.500H17V10z"
-    />
-  ),
+  race,
   // A ladder that goes down through a frame, and water.
   hatch: (
     <path d="M2 3h20v3H2zM7 7h2.500v2h5V7H17v9h-2.500v-1.500h-5V16H7zM9.500 11v1.500h5V11zM2 20c2-2 4-2 6 0s4 2 6 0 4-2 8 0v2H2z" />
