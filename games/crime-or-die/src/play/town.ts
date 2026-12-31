@@ -7,56 +7,22 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
-import {
-  type Boost,
-  type Box,
-  collide,
-  collideTrailer,
-  drive,
-  HANDS_OFF,
-  harm,
-  harmAfloat,
-  inBox,
-  ON_WATER,
-  STEP,
-  type Steering,
-  speedOf,
-} from "../drive/car";
-import { drifts, isGliding, LEE, type Moor } from "../drive/drift";
+import { HANDS_OFF, ON_WATER, STEP, collide, collideTrailer, drive, harm, harmAfloat, inBox, speedOf, type Boost, type Box, type Steering } from "../drive/car";
+import { LEE, drifts, isGliding, type Moor } from "../drive/drift";
 import { blast, crashTips, giveHeft, hasHeft, heave, isSettled } from "../drive/heft";
-import {
-  colourOf,
-  DRIVES,
-  isBoat,
-  ON_ROUND,
-  type Rgb,
-  seatsIn,
-  TRAMCAR,
-  type TrailerName,
-  type Vehicle,
-  vehicleOf,
-} from "../drive/vehicles";
+import { DRIVES, ON_ROUND, TRAMCAR, colourOf, isBoat, seatsIn, type Rgb, type TrailerName, type Vehicle, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { hash, hashText, unit } from "../map/num";
-import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "../people/arms";
-import type { Look } from "../people/folk";
-import { BRAWLS, type Tool, toolOf } from "../people/temper";
+import { DAZED, LOUD, PANIC, numberOfArm, type Carry } from "../people/arms";
+import { BRAWLS, toolOf, type Tool } from "../people/temper";
 import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
-import { type Company, isHall, shopId } from "../shops/company";
+import { isHall, shopId, type Company } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import { GUN } from "../shops/lawconsts";
 import type { Foe } from "../shops/person";
-import {
-  type Breaks,
-  frontKey,
-  liftKey,
-  type Piece,
-  paysFor,
-  SORTS,
-  shutIn,
-} from "../shops/pieces";
+import { SORTS, frontKey, liftKey, paysFor, shutIn, type Breaks, type Piece } from "../shops/pieces";
 import type { Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
@@ -68,53 +34,53 @@ import { isOn, type Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
-import { isSoldier, isTank, OFFICER, paddingOf } from "./army";
-import { type Bang, BOOM, bangOf, STARS } from "./bang";
+import { OFFICER, isSoldier, isTank, paddingOf } from "./army";
+import { BOOM, STARS, bangOf, type Bang } from "./bang";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import { boxesOf, boxesOfHauler, boxOfTractor, onRampOf } from "./boxes";
+import { boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import { Burglaries } from "./burglary";
 import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
-import { Combos, type Hit, jumpOf, wreckOf } from "./combo";
+import { Combos, jumpOf, type Hit, wreckOf } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import { detour } from "./detour";
-import { type Dock, docksOf } from "./docks";
+import { docksOf, type Dock } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import type { BagMark, Drop } from "./drop";
-import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
+import { SWIMS, lastsFor, type Effect, type Fire, type Sight } from "./effects";
 import { FerryCars } from "./ferrycars";
-import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
-import { type Giver, giversOf, type Today } from "./givers";
+import { placeOf, tuneOf, type Deal, type Garage } from "./garage";
+import { giversOf, type Giver, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { DENTS, HURTS, TOUCH } from "./gunship";
-import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { APART, Floors, TRUCK_RAMP, type Ramp } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
-import { type HoseLine, Hoses } from "./hoses";
-import { type JobId, Jobs } from "./jobs";
+import { Hoses, type HoseLine } from "./hoses";
+import { Jobs, type JobId } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
-import { ARMOUR, CREEPS, chanceOf, STEEL, type Strength } from "./law";
-import { type End, shooterOf } from "./lives";
+import { ARMOUR, CREEPS, STEEL, chanceOf, type Strength } from "./law";
+import { shooterOf, type End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
 import { Machines } from "./machines";
-import { type Marina, marinasOf } from "./marinas";
+import { marinasOf, type Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { boxOfKerb, CLOSE, type Nearby, pushOut, STRIP, Stands } from "./nearby";
+import { CLOSE, STRIP, Stands, boxOfKerb, pushOut, type Nearby } from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
-import { type RaceAsk, type RaceSight, Races } from "./races";
-import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
+import { Races, type RaceAsk, type RaceSight } from "./races";
+import { MOST_RAFTS, Rafts, hangsOn, leansOn, type Pose, type Raft } from "./rafts";
 import { Sea } from "./sea";
-import { type Line, seatHit, seatOf } from "./seats";
+import type { Line } from "./seats";
 import { Shards } from "./shards";
 import type { Pool } from "./shells";
 import { Ships } from "./ships";
@@ -122,56 +88,22 @@ import { boxAhead, trace } from "./shots";
 import { BODY, type Shot, type Shove } from "./shove";
 import { fellIn, isSinking, isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
-import { bobs, Spills } from "./spills";
+import { Spills, bobs } from "./spills";
 import { Spread } from "./spread";
-import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
-import { dogsOf, Strays } from "./strays";
+import { TRUCK_NEAR, hasRoom, stockOf } from "./stock";
+import { Strays, dogsOf } from "./strays";
 import { Supplies } from "./supplies";
-import {
-  AFTER,
-  BEFORE,
-  BEGINS,
-  SAILORS,
-  STAYS,
-  STEERS,
-  type Systems,
-  systemsOf,
-  TICKS,
-} from "./systems";
-import {
-  again,
-  allJump,
-  batter,
-  boards,
-  derail,
-  FALLS_IN,
-  fallsIn,
-  floaters,
-  free,
-  haulers,
-  leaveAgain,
-  number,
-  offField,
-  offLine,
-  offRound,
-  outOfTraffic,
-  outOfYard,
-  overboard,
-  planes,
-  refOf,
-  remove,
-  stays,
-  tractors,
-  unpark,
-} from "./town/cars";
+import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS, systemsOf, type Systems } from "./systems";
+import { FALLS_IN, again, allJump, batter, boards, derail, fallsIn, floaters, free, haulers, leaveAgain, number, offField, offLine, offRound, outOfTraffic, outOfYard, overboard, planes, refOf, remove, stays, tractors, unpark } from "./town/cars";
 import { crush, liftable, unstack } from "./town/lifting";
 import { crosses } from "./town/spikes";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
-import { type Trains, takesAlong } from "./tracks";
-import { holdsSpikes, PLAIN, type Tune } from "./tuning";
+import { takesAlong, type Trains } from "./tracks";
+import { PLAIN, holdsSpikes, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
-import { type Floating, isShip, type Rider, SHIP } from "./vessel";
+import { SHIP, isShip, type Floating, type Rider } from "./vessel";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
+import { board, crewed, empties, flee, hasSiren, heal, letOut, mend, respray, shootsInto } from "./town/aboard";
 
 /** Metres round whoever plays where boats on their round make waves. */
 const AWASH = 150;
@@ -833,180 +765,37 @@ export class Town {
   /** What each tram took so far, by its number in the traffic. */
   readonly worn = new Map<number, number>();
 
-  // --- Who sits in them ---
+  // --- Who sits in them: see `town/aboard.ts` ---
 
-  /** How high the ground is for who gets out there, of a car that is `h` metres up: a highway, the deck of a ferry, or the street. */
-  private floorBeside(x: number, y: number, h: number): number {
-    const { highways } = this.flow;
-    const holds = highways.carries(x, y, h) || this.ships.onFerry(x, y, h) !== null;
-    return holds ? h : Math.min(0, h);
-  }
-  /** Somebody who gets out there, or falls out. On a ferry the closest street can be far away. */
-  private joins(car: Loose, x: number, y: number, look: Look): Walker | null {
-    const far = this.ships.onFerry(car.x, car.y, car.h) ? 4000 : 60;
-    return this.flow.people.join(x, y, look, undefined, far);
-  }
-
-  /** The next one gets out and runs off: the driver on the left, everybody else on the right. */
   letOut(car: Loose, danger: boolean): Walker | null {
-    if (isBoat(car) || fellIn(car)) return this.overboard(car);
-    const { x: hx, y: hy } = this.closest(car.x, car.y)?.guest.hero ?? car;
-    const driver = car.driven;
-    const look = car.aboard.shift();
-    if (!look) return null;
-    car.driven = false;
-    const walls = this.nearTo(car.x, car.y)?.wallsAt(car.h) ?? [];
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const long = car.long > 9 ? car.long * 0.36 : driver ? 0.3 : -0.5;
-    const first = driver ? -1 : car.long > 9 || car.aboard.length % 2 === 0 ? 1 : -1;
-    for (const side of [first, -first]) {
-      const off = side * (car.wide / 2 + 0.55);
-      const [x, y] = [car.x + c * long - s * off, car.y + s * long + c * off];
-      if (walls.some((w) => !w.bar && inBox(w, x, y, BODY))) continue;
-      const w = this.joins(car, x, y, look);
-      if (!w) return null;
-      w.low = this.floorBeside(x, y, car.h);
-      // Away from the door, and a bit away from whoever pulled them out.
-      const far = Math.hypot(x - hx, y - hy) || 1;
-      const [ax, ay] = [-s * side + ((x - hx) / far) * 0.4, c * side + ((y - hy) / far) * 0.4];
-      const back = danger ? 0.5 * Math.sign(long || 1) : 0;
-      const [ux, uy] = [ax + c * back, ay + s * back];
-      const len = Math.hypot(ux, uy) || 1;
-      this.flow.people.away(w, ux / len, uy / len, danger ? 2.6 : 0.7);
-      // Its medics turn round again for whoever lies there.
-      if (car.vehicle.name === "ambulance") this.flow.rescue.enlist(w, car);
-      return w;
-    }
-    return null;
+    return letOut(this, car, danger);
   }
-
-  /**
-   * Bullets go through a car (feedback 283). Whoever sits in their way is dead, and falls out of it. Of one gun every bullet can hit
-   * another one. The steel of a tank stops them, and on a boat nobody sits.
-   */
   shootsInto(car: Loose, lines: readonly Line[], by: Guest | null) {
-    const { name } = car.vehicle;
-    if (STEEL[name] || name === TRAMCAR || isBoat(car) || this.spares(car, by)) return;
-    const own = this.police.unitOf(car);
-    // Not the crew of a boat: see above.
-    const unit = own && "shotAt" in own ? own : null;
-    for (const line of lines) {
-      // Once the driver is gone the first one of those who are left sits beside that seat.
-      const first = car.driven || unit ? 0 : 1;
-      const n = seatHit(car, first, car.aboard.length, line);
-      const look = car.aboard[n];
-      if (n < 0 || !look) continue;
-      if (unit) unit.shotAt(n);
-      else car.aboard.splice(n, 1);
-      this.fallsOut(car, look, seatOf(car, first + n), line.way + car.dir, by, unit !== null);
-      if (n === 0 && car.driven) {
-        // It rolls on into whatever is there.
-        [car.driven, car.wild] = [false, true];
-        if (speedOf(car) > 1) car.by = by ?? car.by;
-      }
-      // The others do not wait for the next one.
-      if (!unit) [car.scared, car.next] = [true, 0.35];
-    }
+    return shootsInto(this, car, lines, by);
   }
-  /** The body of who sat there lands beside the car, on the side where they sat, with some of its speed. */
-  private fallsOut(
-    car: Loose,
-    look: Look,
-    seat: { a: number; b: number },
-    way: number,
-    by: Guest | null,
-    duty: boolean,
-  ) {
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const [px, py] = [Math.cos(way), Math.sin(way)];
-    // Off a bike they go the way of the bullet.
-    const side = Math.sign(seat.b) || Math.sign(py * c - px * s) || 1;
-    const walls = this.nearTo(car.x, car.y)?.wallsAt(car.h) ?? [];
-    const spots = [side, -side].map((k) => {
-      const off = k * (car.wide / 2 + 0.45);
-      return { k, x: car.x + c * seat.a - s * off, y: car.y + s * seat.a + c * off };
-    });
-    const free = spots.find((o) => !walls.some((w) => !w.bar && inBox(w, o.x, o.y, BODY)));
-    const { k, x, y } = free ?? (spots[0] as (typeof spots)[number]);
-    const w = this.joins(car, x, y, look);
-    if (!w) return;
-    w.low = this.floorBeside(x, y, car.h);
-    // An officer still counts as one in this moment.
-    w.duty = duty;
-    this.dolls.because(w, "shot");
-    const [vx, vy] = [car.vx * 0.6 - s * k * 2.4 + px * 1.6, car.vy * 0.6 + c * k * 2.4 + py * 1.6];
-    this.runDown(w, vx, vy, by, true);
-    w.duty = false;
+  empties(car: Loose) {
+    return empties(this, car);
   }
-
-  /** Everybody wants out of a car that was stolen, hit or burns, but nobody jumps while it drives. */
-  private empties(car: Loose) {
-    if (car.aboard.length === 0) return;
-    const burns = car.scared || car.fuse !== Infinity;
-    if (!burns && (this.ships.has(car) || this.passengers.has(car))) return;
-    if (speedOf(car) > (burns ? 3 : 1.4)) return;
-    car.next -= STEP;
-    if (car.next > 0) return;
-    // Some are too scared to move. But nobody stays in the water.
-    if (burns && !fellIn(car) && car.aboard.length === 1 && car.dice < 0.3) return;
-    this.letOut(car, burns);
-    car.next = burns ? 0.3 : car.long > 9 ? 0.5 : 0.7;
-  }
-
-  /** Something here is about to explode. Whoever stands in traffic close by leaves the car and runs. */
   flee(car: Loose) {
-    const { flow } = this;
-    flow.people.alarm(car.x, car.y, 13);
-    car.next = 0.2;
-    for (const b of [...flow.bodies]) {
-      const far = Math.hypot(b.x - car.x, b.y - car.y, b.h - car.h);
-      if (!b.vehicle || b.v > 2.5 || b.stop !== null || far > 12 || b.dice < 0.2) continue;
-      const other = this.outOfTraffic(b);
-      if (!other) continue;
-      other.next = 0.2 + b.dice * 0.8;
-      other.scared = true;
-    }
+    return flee(this, car);
   }
-
-  /** Somebody gets in. Whoever drove it is pulled out, and the others get out when it stands still. */
   board(who: Guest, car: Loose) {
-    const { police } = this;
-    const jacked = car.driven && car.aboard.length > 0;
-    // One that somebody stole before is nobody's any more.
-    const theft = car.from !== "" && car.by === null;
-    if (!police.stolen(car, who)) {
-      const driver = car.driven ? this.letOut(car, false) : null;
-      if (jacked) police.crime(who, "jacking", car.x, car.y, driver);
-      else if (theft) police.crime(who, "theft", car.x, car.y);
-    }
-    car.driven = false;
-    this.allJump(car);
-    this.ships.letGo(car);
-    [car.idle, car.wild, car.by] = [0, false, who];
-    // Who sees that runs off, or stands and looks.
-    this.flow.people.alarm(car.x, car.y, 7, 0, "blow");
+    return board(this, who, car);
   }
-  /** A garage makes it as good as new, unless it is a wreck. */
   mend(car: Loose) {
-    if (car.damage < 100 && this.loose.includes(car)) this.heal(car, 0);
+    return mend(this, car);
   }
-  /** Another colour. The police do not know it any more (row 122). */
   respray(car: Loose, colour: Rgb) {
-    car.colour = colour;
-    this.police.forgets(car);
+    return respray(this, car, colour);
   }
-  /** Whether its lights are on, because the police are on their way to something in it. */
   hasSiren(car: Loose): boolean {
-    return this.police.has(car) && this.police.unitOf(car)?.siren === true;
+    return hasSiren(this, car);
   }
   heal(car: Loose, damage: number) {
-    [car.damage, car.fuse, car.flat] = [damage, Infinity, false];
-    car.mends++;
+    return heal(this, car, damage);
   }
-
-  /** Whether somebody of the police or the army sits in it now. */
   crewed(car: Loose): boolean {
-    return this.police.has(car);
+    return crewed(this, car);
   }
 
   // --- The police in the air ---
