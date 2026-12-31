@@ -2,14 +2,12 @@
  * What the vehicle that they are in does besides driving: the button for it, the water of a fire engine, and the arm of a digger. Cranes
  * and forks: `machines.ts`. No screen.
  */
-import { STEP, inBox } from "../../drive/car";
+import { inBox, STEP } from "../../drive/car";
 import type { Jet } from "../../traffic/brigade";
 import { APART } from "../height";
 import type { Loose } from "../loose";
 import { Part } from "../part";
 import type { Wish } from "../world";
-
-
 
 export class Special extends Part {
   /** The water of their own cannon, when they shoot with it. */
