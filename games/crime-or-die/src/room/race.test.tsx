@@ -189,8 +189,11 @@ describe("the end is heard once", () => {
     heard.length = 0;
     const end = { ...END, ...more };
     shows({ kind, time: 60, end });
+    // As soon as they are there. The rest can still sail for forty seconds, and then nothing is heard again.
+    const atOnce = heard.join();
     shows({ kind, phase: "over", time: 9, end: { ...end } });
-    return heard.join();
+    expect(heard.join()).toBe(atOnce);
+    return atOnce;
   };
   test("as a win, as money, or as nothing", () => {
     expect(hears({})).toBe("win");

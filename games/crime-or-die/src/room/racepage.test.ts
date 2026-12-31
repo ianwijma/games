@@ -38,6 +38,9 @@ describe("the clock of a race on a page", () => {
 
   test("runs up while they race", () => {
     expect(seen(0.25, {})).toEqual({ ...SIGHT, time: 12.75 });
+    // However often one picture asks for it: what the news said stays what it was.
+    const page = pageAfter(0.25, SIGHT);
+    expect([1, 2, 3].map(() => page.me.race?.time)).toEqual([12.75, 12.75, 12.75]);
   });
 
   test("runs down before the start and after the end, and never below nothing", () => {
