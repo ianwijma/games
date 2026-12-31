@@ -44,7 +44,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | Something a player does | `play/actions.ts` for the button. Add a report only when the host needs to know           |
 | A report                | `Report` and its check in `SHAPES`, both in `room/wire.ts`. Then `hear` in `room/city.ts` |
 | Something others see    | `Near` or `TownEvent` in `room/wire.ts`, read by `room/mirror.ts`                         |
-| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                       |
+| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/ownapps.tsx`                    |
 | A sound                 | `sound/ears.ts` when it happens once, `sound/hums.ts` when it goes on                     |
 
 ## Which folder may import which

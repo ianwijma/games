@@ -1,10 +1,19 @@
 /** The line under the health: what they are in, and something about it. */
+import type { CSSProperties } from "react";
 import { walkWord, wordFor } from "./ownkeys";
 import type { Seen } from "./seen";
-import type { Top } from "./top";
+
+/** What they are in or doing, such as how fast they drive. */
+export interface Line {
+  title: string;
+  about: string;
+  whole: number | null;
+  /** How full the tank with nitro is, from 0 to 1. Null: there is none in this car. */
+  nitro: number | null;
+}
 
 /** What it says under the health: what they are in, and something about it. On foot there is nothing to say. */
-export function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["line"] {
+export function lineOf(s: Seen | null, fingers: boolean): Line | null {
   const says = (title: string, about: string, whole: number | null = null) => {
     return { title, about, whole, nitro: s?.nitro ?? null };
   };
@@ -31,4 +40,26 @@ export function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>
   const keys = `${walkWord()} moves the hook${lower ? `, hold ${lower} to lower it` : ""}`;
   const how = fingers ? "Drag to move the hook" : keys;
   return says("In the crane", how);
+}
+
+export function HudLine({ line }: { line: Line | null }) {
+  if (!line) return null;
+  return (
+    <p className="cod-hud-line">
+      <strong>{line.title}</strong>
+      <span>{line.about}</span>
+      {line.whole !== null && (
+        <meter min={0} max={100} value={line.whole} aria-label="How whole the car is" />
+      )}
+      {line.nitro !== null && (
+        <i
+          className="cod-nitro"
+          role="img"
+          aria-label={line.nitro >= 1 ? "Nitro is ready" : "Nitro is filling up"}
+          data-ready={line.nitro >= 1 || undefined}
+          style={{ "--full": line.nitro } as CSSProperties}
+        />
+      )}
+    </p>
+  );
 }
