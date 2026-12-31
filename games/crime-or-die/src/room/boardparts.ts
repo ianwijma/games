@@ -16,7 +16,7 @@
  *
  * It loads style sheets, so `Board.tsx` has to import this one below its others.
  */
-import type { BoardPart } from "./boardpart";
+import type { BoardPart, Says } from "./boardpart";
 import { till, wish } from "./boardparts/crime";
 import { bank, message, morning, nightLine, notices, report, saves } from "./boardparts/day";
 import { friendlyFire } from "./boardparts/friendly";
@@ -35,3 +35,7 @@ export const NEWS: readonly BoardPart[] = [
   hits,
 ];
 export const OVER: readonly BoardPart[] = [saves, report, talk, morning];
+
+/** What all these parts say of an event, by its name. */
+export const saysOf = (parts: readonly BoardPart[]): Says =>
+  Object.assign({}, ...parts.map((part) => part.says));

@@ -34,13 +34,13 @@ import { isOld, keepLevel, keptLevel } from "./levels";
 import { useUnread } from "./news";
 import type { Wants } from "./oddjobs";
 import { COLOURS, RoomPage } from "./page";
-import { dayNow, saysOf } from "./today";
+import { dayNow } from "./today";
 import { NEUTRAL } from "./wire";
 
 // It loads sheets that come behind those of the others, so it stands below them. The guard has their order under `sheets` in
 // `structure.json`.
 
-import { BESIDE, NEWS, OVER } from "./boardparts";
+import { BESIDE, NEWS, OVER, saysOf } from "./boardparts";
 
 /** What all of them say when something happens, whether they are on the screen now or not. */
 const SAYS = saysOf([...BESIDE, ...NEWS, ...OVER]);

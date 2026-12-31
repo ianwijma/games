@@ -5,7 +5,7 @@ import { clockOf, countdown } from "../designer/clock";
 import { moneyText } from "../designer/moneytext";
 import type { DayNow } from "../play/daynow";
 import { blowText, windText } from "../sky/wind";
-import type { BoardPart, Notice, Says } from "./boardpart";
+import type { Notice, Says } from "./boardpart";
 import type { RoomPage } from "./page";
 import { EVENING, isWaiting, LAST_CALL, madeIt, type Run } from "./run";
 
@@ -109,10 +109,6 @@ export function Today({
 
 /** Milliseconds between two looks at the clock, and seconds until it says again that everybody sees their cash. */
 const [LOOK, QUIET] = [400, 60];
-
-/** What all these parts say of an event, by its name. */
-export const saysOf = (parts: readonly BoardPart[]): Says =>
-  Object.assign({}, ...parts.map((part) => part.says));
 
 /**
  * What everybody has to know at that moment. What the day says by itself is here: it begins, it is almost over, everybody sees their cash.

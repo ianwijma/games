@@ -9,6 +9,7 @@ import { GameError } from "@games/game";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { ACTS } from "./acts";
 import type { Says } from "./boardpart";
+import { saysOf } from "./boardparts";
 import { game, lobbyOf } from "./game";
 import { HAPPENINGS, happened } from "./happenings";
 import type { Head } from "./head";
@@ -17,7 +18,6 @@ import type { RoundPart, Tick } from "./roundpart";
 import { KEPT, STEPS } from "./roundparts";
 import { tellsPage } from "./tells";
 import { kindsOf, TestDay } from "./testday";
-import { saysOf } from "./today";
 
 interface Farm {
   weeds: number;
