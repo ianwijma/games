@@ -78,7 +78,7 @@ export class Around {
     v.shown.push({ list, index, key });
     return true;
   }
-  /** Everything came by: what they heard of long ago and is not here any more is forgotten. */
+  /** Every part had its turn: what they heard of long ago and did not come by now is forgotten. */
   forgets() {
     const { told } = this.v;
     if (told.size <= MOST_TOLD) return;

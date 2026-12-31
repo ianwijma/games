@@ -68,6 +68,8 @@ const LIST = [
  *   order everybody has another number, and that is in the bytes, in the reports of a page (`b:7`) and in what is told a second time.
  * - **The first four come with looks.** Each list has a share of its own there, and the numbers under which `Around` keeps them never
  *   meet, so among those four only the first point counts.
+ * - **Behind the last one, `gathers` throws old names away:** `Around.forgets`. That is no part. What asked for its looks in this message
+ *   is still there and stays known, so it can only come after everybody who asks. Any earlier, and a raft would come with its looks again.
  *
  * All others only look, and none asks what another one filled in. They stand as they always did, so nobody has to think about it.
  */
@@ -185,6 +187,7 @@ export const HEARING: readonly Step[] = whole(HEARS, {});
 export function gathers(host: Host, v: Visitor, around: Around): Near {
   const near = {} as Near;
   for (const part of GATHERING) part.near(host, v, near, around);
+  around.forgets();
   return near;
 }
 /** A page takes in what came. */

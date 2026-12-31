@@ -4,11 +4,13 @@
  *
  * - What a feature draws is no pass. It is a `Drawer` in `drawers.ts`, and its boxes go along with those of the street.
  * - Who adds one puts it in the list, says at its top what it finds and leaves on the card, and gives it something in a moment of
- *   `testmoments.ts`. The names in this order are in `viewmoments.test.ts` too.
+ *   `testmoments.ts`. The names in this order are in `frames.test.ts` too.
  * - A pass that asks something of the `Frame` that another one found has to come after that one: all of the street needs `finds`.
  */
 import type { Pass } from "./frame";
 import { GROUND } from "./viewground";
+import { carPark, rain, shop } from "./viewinside";
+import { below } from "./viewmetro";
 import {
   above,
   boxes,
@@ -43,6 +45,8 @@ const deepens: Pass = ({ gl }) => {
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LESS);
 };
+/** Whoever makes a list for the card next, between two pictures, does not write in the last one of this. */
+const ends: Pass = ({ gl }) => gl.bindVertexArray(null);
 
 export const PASSES: readonly Pass[] = [
   clears,
@@ -59,4 +63,9 @@ export const PASSES: readonly Pass[] = [
   through,
   glows,
   above,
+  shop,
+  carPark,
+  rain,
+  below,
+  ends,
 ];

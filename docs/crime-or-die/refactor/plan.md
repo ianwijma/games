@@ -745,8 +745,10 @@ Done when: Every scene is the same.
 #### H7 · town.ts: blasts and fire
 
 - About 280 lines.
-- **Members:** `bang` `boom` `tears` `torch` `light` `scald` `hosesFor` `flames` `kindles` `unboxes` `burn` `kindle` `blaze` `jetOf` `spray` `explode` `burst`
-- **Needs:** `heads` for the section that begins at `burn`. `outside`: `CANNON`. `burn` and `blaze` cannot be `hidden`: `play/townstep.test.ts` listens to them.
+- **Fire and water, `fire.ts`:** `torch` `fall` `light` `scald` `hosesFor` `flames` `kindles` `unboxes` `kindle` `blaze` `jetOf` `spray`. `outside`: `CANNON`.
+- **Shots and explosions, `blasts.ts`:** `bang` `boom` `tears` `burn` `explode` `burst`. `hidden`: `explode`, `heads` for the section that begins at `burn`, so this one goes second. It takes `CHAIN` from `rubble.ts`.
+- `fall` was in no part. It shares `torched` with `torch`, so it went along here.
+- `burn` and `blaze` cannot be `hidden`: `play/townstep.test.ts` listens to them. State stays: `banged`, `torched` and `lastTram` are visible now.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 

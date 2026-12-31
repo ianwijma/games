@@ -48,6 +48,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | Something others see    | `room/part.ts` says how, and a line in the three lists of `room/parts.ts`. Or once: below  |
 | What only happens once  | `TownEvent` in `room/wire/events.ts`. Read by `room/mirror/events.ts`                      |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                     |
+| Something in a picture  | A drawer: `draw/part.ts` says how, a line in `draw/drawers.ts`. The steps: `passes.ts`     |
 | Something on the screen | `designer/hudparts.ts`. What only a room has: `room/lines.ts`, or `room/boardparts.ts`     |
 | An app on the phone     | `designer/apppart.ts` says how. A line in `room/apps.tsx`, or without a room `ownapps.tsx` |
 | A mark on the maps      | `draw/markpart.ts` says how, and a line in `SMALL`, `BIG` or both of `draw/mapmarks.ts`    |
@@ -160,10 +161,9 @@ edit in the hub.
 
 - Rules: `play/town.ts`, `play/world.ts`, `play/indoors.ts`
 - Network: `room/city.ts`, `room/mirror.ts`, `room/page.ts`, `room/game.ts`
-- Screen: `draw/view.ts`
 
 Cut already, so your edit there is one line or none: `room/wire.ts`, `designer/play.tsx`, `designer/top.tsx`, `designer/designer.css`,
-`draw/play.ts`.
+`draw/play.ts`, `draw/view.ts`.
 
 **The sections of `Town` go to `play/town/`,** as functions that get the `town` first. The method stays in the class as one line, and
 everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its state is a field of `Town`.
