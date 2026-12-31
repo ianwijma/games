@@ -258,6 +258,11 @@ test("at the race: when each of it is heard", () => {
   const ran = { round: 1, phase: "race" } as const;
   const lost = { round: 1, phase: "paid", over: true } as const;
   expect(when([0, put(5, ran)], [1, put(5, lost)], [1.5, put(5, lost)])).toEqual([["rake", 1.1]]);
+  const [rake] = hears(2, [0, put(5, ran)], [1, put(5, lost)]);
+  expect(rake?.at).toBeGreaterThan(1.09);
+  expect(rake?.at).toBeLessThan(1.125);
+  // Whoever gets up in that moment does not hear it when they sit down again.
+  expect(when([0, put(5, ran)], [1, put(5, lost)], [1.05, null], [2, put(5, lost)])).toEqual([]);
   expect(when([0, put(0, ran)], [1, put(0, lost)])).toEqual([]);
   expect(when([0, put(5, ran)], [1, put(5, { ...lost, won: 60 })])).toEqual([["jackpot", 1]]);
 });
