@@ -43,7 +43,7 @@ beforeEach(() => {
   place = document.createElement("div");
   document.body.append(place);
   root = createRoot(place);
-  (LINES as LinePart[]).unshift(STAND_IN);
+  (LINES as LinePart[]).push(STAND_IN);
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -53,8 +53,13 @@ afterEach(() => {
 });
 
 /** Draws them for somebody to whom all of this happens. Gives the name of every line. */
-function shows({ job = null as JobNow | null, ...world }: Partial<Record<keyof World, unknown>>) {
-  const page = { world: { score: 7, race: null, hits: [], ...world }, now: NOW };
+function shows({
+  job = null as JobNow | null,
+  race = null,
+  ...world
+}: Partial<Record<keyof World, unknown>>) {
+  const town = { systems: { races: { sight: () => race } } };
+  const page = { world: { score: 7, town, hits: [], ...world }, now: NOW };
   act(() =>
     root.render(
       <RoomLines
@@ -71,7 +76,7 @@ function shows({ job = null as JobNow | null, ...world }: Partial<Record<keyof W
 }
 
 describe("the lines of a room", () => {
-  test("stand below each other in this order: a job, a boat race, those of the list, and their own", () => {
+  test("stand below each other in this order: a job, those of the list with the boat race first, and their own", () => {
     expect(shows({ job: JOB, race: RACE, hits: [HIT] })).toEqual([
       ...["Snow Day", "Boat race", "Of the list", "Your hit list"],
     ]);
