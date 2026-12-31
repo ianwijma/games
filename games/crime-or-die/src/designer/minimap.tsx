@@ -1,19 +1,14 @@
 /** The small map at the top of the screen: streets, water, friends and the way to go. */
 import { memo, useEffect, useRef } from "react";
-import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
-import { lawMarks, shutMarks } from "../draw/law";
-import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY, windOn } from "../draw/minimap";
+import { SMALL } from "../draw/mapmarks";
+import { drawMinimap, type Mark, WAY, windOn } from "../draw/minimap";
 import type { Other } from "../draw/other";
-import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { carOf } from "../play/guest";
 import type { Guide, Waypoint } from "../play/guide";
 import type { World } from "../play/world";
-import { bankDoor } from "../shops/bank";
-import { denDoor } from "../shops/den";
-import { FOAM } from "../traffic/ferries";
 
 /** Metres from left to right on the minimap, on foot and in a fast car. */
 const [CLOSE, WIDE] = [230, 520];
@@ -46,17 +41,8 @@ export const Minimap = memo(function Minimap({
     const c = canvas.current?.getContext("2d");
     if (!c) return;
     let metres = CLOSE;
-    const vaults = banks ? world.banks.map(bankDoor).map(([x, y]) => ({ x, y })) : [];
-    const fronts = world.dens.map((u) => denDoor(u)).map(([x, y]) => ({ x, y }));
-    const { waterDoors } = world.town;
-    const chops = world.dealers.all.filter((p) => p.what === "chop");
-    const docks = world.dealers.all.filter((p) => p.what === "dock");
-    const marinas = world.town.marinas.map(({ x, y }): Mark => {
-      return { x, y, colour: SAIL, kind: "sail" };
-    });
-    const landings = world.landings.map(({ x, y }): Mark => {
-      return { x, y, colour: FOAM, kind: "ship" };
-    });
+    /** What stands still, by its entry in the list. */
+    const fixed = new Map(SMALL.filter((m) => m.small.once).map((m) => [m, m.spots(world)]));
     const draw = () => {
       const { hero } = world;
       const { x, y } = world.focus();
@@ -68,35 +54,26 @@ export const Minimap = memo(function Minimap({
       metres += (Math.max(goal, hunt ? hunt.r * 2.5 : 0) - metres) * 0.08;
       const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
       const marks: Mark[] = [];
-      const far = (s: { x: number; y: number }) => Math.hypot(s.x - x, s.y - y);
-      /** The closest one, at the edge when it is further away, and all that are on the map. */
-      const point = (all: readonly { x: number; y: number }[], more: Omit<Mark, "x" | "y">) => {
-        const least = all.reduce((a, s) => Math.min(a, far(s)), Infinity);
-        for (const s of all) {
-          if (far(s) <= Math.max(least, metres / 2)) marks.push({ x: s.x, y: s.y, ...more });
-        }
+      const far = (s: Mark) => Math.hypot(s.x - x, s.y - y);
+      /** What of these it shows: see `OnSmall`. */
+      const some = {
+        all: (spots: readonly Mark[]) => spots,
+        near: (spots: readonly Mark[]) =>
+          spots.filter((m) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2),
+        closest: (spots: readonly Mark[]) => {
+          const least = spots.reduce((a, s) => Math.min(a, far(s)), Infinity);
+          return spots.filter((s) => far(s) <= Math.max(least, metres / 2));
+        },
       };
       const afloat = hero.swims || (car !== null && isBoat(car));
-      const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
-      // In a job of the group only that counts, and what they cannot do without (feedback 321).
-      if (!world.job) {
-        // On foot there is nothing to sell.
-        if (car && afloat) point(docks, { colour: CHOP, kind: "ship" });
-        else if (car) point(chops, { colour: CHOP, kind: "chop" });
-        point(vaults, { colour: VAULT, kind: "bank" });
-        point(world.ownCars, { colour: DEN, kind: "chop" });
-        // Only when it is close: along the edge it would be in the way all day.
-        marks.push(...marinas.filter(on), ...landings.filter(on));
-        // Whoever has a job you run into: only the big map says where all of them are.
-        marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
-        marks.push(...startMark(world).filter(on));
+      const now = { drives: car !== null, afloat, banks };
+      const { job } = world;
+      for (const part of SMALL) {
+        const { shows, free, when, kind } = part.small;
+        if ((free && job) || when?.(now) === false) continue;
+        const spots = some[shows](fixed.get(part) ?? part.spots(world));
+        marks.push(...(kind ? spots.map((m) => ({ ...m, kind })) : spots));
       }
-      if (world.ownBoat) marks.push({ ...world.ownBoat, colour: DEN, kind: "ship" });
-      // On the water it says where they can go in from there.
-      point(afloat ? waterDoors : fronts, { colour: DEN, kind: "den" });
-      point(world.town.bags, { colour: SACK, kind: "bag" });
-      marks.push(...lawMarks(world).filter(on), ...shutMarks(world), ...raceMarks(world));
-      marks.push(...jobMarks(world));
       for (const to of [guide?.goal, waypoint?.goal]) {
         if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
       }
