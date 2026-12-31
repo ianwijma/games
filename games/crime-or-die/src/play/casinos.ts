@@ -38,6 +38,7 @@ import type { Placed } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
 import type { Guest } from "./guest";
+import type { Day } from "./theday";
 import type { Town } from "./town";
 
 /** In these arcades nobody asks who filled the machines. */
@@ -146,6 +147,12 @@ export class Casinos {
   private readonly games = new Map<string, Game>();
   private readonly seated = new Map<Guest, Seated>();
   constructor(private readonly town: Town) {}
+
+  /** Every city and every day has luck of its own. And what they can lose follows from the day, when there are any. */
+  today({ quota, alone, throws }: Day) {
+    if (this.secret === 0) this.secret = 1 + throws(0x7ffffffe);
+    if (quota !== null) this.stakes = { all: quota, each: alone, free: false };
+  }
 
   houseOf(shop: Unit, level: Level): House {
     const own = this.houses.get(shop.key) ?? new House(level, this.stakes);

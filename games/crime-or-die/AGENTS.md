@@ -83,8 +83,8 @@ No files take **values** from each other in a circle, and the guard is red when 
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
 and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Tests are not counted.
 
-**With types there are 10 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
-part S5. So a type that many files need goes in a small file too, such as `play/kerb.ts`. What a page shows of a casino game is in `casino/<game>view.ts`, and not in the file of the game: `table.ts` needs
+**With types there are 9 such circles, and no file may join one.** So a type that many files need goes in a small file too, such as
+`play/kerb.ts`. The pieces of `draw/view.ts` take an interface from `draw/viewstate.ts` for that: `Viewed`. What a page shows of a casino game is in `casino/<game>view.ts`, and not in the file of the game: `table.ts` needs
 it, and every game needs `table.ts`. Four are still in their game, because the scenes read them there: blackjack, claw, dice and
 slots.
 
@@ -184,7 +184,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
 | `play/testasked.ts`  | A list that only asks a player: somebody who answers, and writes down what they were asked      |
 | `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
-| `draw/testworlds.ts` | Fixed moments to draw. Something new that is drawn goes in one. A new one: at the end           |
+| `draw/testworlds.ts` | Moments to draw. What is new goes in one, and a new one at the end. `testmoments.ts`: rare ones |
 | `draw/teststeps.ts`  | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
 | `draw/testview.ts`   | The view of the game with its own clock: gives what is drawn, without a picture                 |
 | `draw/testcard.ts`   | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |

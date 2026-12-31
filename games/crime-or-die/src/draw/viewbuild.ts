@@ -67,7 +67,6 @@ import { trailTiles } from "./trails";
 import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { viaductSolids } from "./viaducts";
-import type { CityView } from "./view";
 import {
   BOX_FIELDS,
   BUILDING_FIELDS,
@@ -80,7 +79,7 @@ import {
   SQUARE_FIELDS,
   TILTED_FIELDS,
 } from "./viewfields";
-import type { Layer } from "./viewstate";
+import type { Layer, Viewed } from "./viewstate";
 import { Waves } from "./water";
 
 export function boundsOf(points: Float32Array, margin: number): Bounds {
@@ -95,7 +94,7 @@ export function boundsOf(points: Float32Array, margin: number): Bounds {
 }
 
 /** Everything on the graphics card that is the same for every city. */
-export function setUp(me: CityView) {
+export function setUp(me: Viewed) {
   const { gl } = me;
   me.kit.programs = {
     ground: makeProgram(gl, GROUND_VERTEX, GROUND_FRAGMENT),
@@ -157,7 +156,7 @@ export function setUp(me: CityView) {
 }
 
 /** Every list of things of this city that are on the graphics card. */
-export function layers(me: CityView): Layer[][] {
+export function layers(me: Viewed): Layer[][] {
   return [
     me.laid.coasts,
     me.laid.bays,
@@ -186,7 +185,7 @@ export function layers(me: CityView): Layer[][] {
 }
 
 /** Puts a part of the city on the graphics card. */
-export function build(me: CityView, step: Step) {
+export function build(me: Viewed, step: Step) {
   const { gl } = me;
   switch (step.type) {
     case "coast": {
@@ -299,7 +298,7 @@ export function build(me: CityView, step: Step) {
 }
 
 /** The railway of one island, with its half of the bridge. That lies far outside the blocks. */
-function layRails(me: CityView, { transit, waters, crossings }: Ground) {
+function layRails(me: Viewed, { transit, waters, crossings }: Ground) {
   const line = transit.lines.find((l) => l.system === "train");
   if (!line) return;
   const area = boundsOf(line.path, 60);
@@ -315,7 +314,7 @@ function layRails(me: CityView, { transit, waters, crossings }: Ground) {
 }
 
 /** Hands the hills to the graphics card: per point the height, and how much light it catches. */
-function fillLand(me: CityView) {
+function fillLand(me: Viewed) {
   const { gl } = me;
   const { terrain: t } = me.known;
   const [w, h] = [Math.max(1, t.wide), Math.max(1, t.high)];
@@ -339,14 +338,14 @@ function fillLand(me: CityView) {
 }
 
 /** Puts tiles on the graphics card one by one. */
-function pile(me: CityView, list: Layer[], tiles: Iterable<Tile>, fields: Field[]) {
+function pile(me: Viewed, list: Layer[], tiles: Iterable<Tile>, fields: Field[]) {
   for (const { data, bounds } of tiles) {
     list.push({ mesh: makeMesh(me.gl, data, fields), bounds });
   }
 }
 
 /** One mesh of flat things that keep their order. Only the runs of it that are on the screen are drawn. */
-function flat(me: CityView, data: Uint8Array<ArrayBuffer>, fields: Field[]): Layer {
+function flat(me: Viewed, data: Uint8Array<ArrayBuffer>, fields: Field[]): Layer {
   const runs = runsOf(data, strideOf(fields), fields === GROUND_FIELDS ? 11 : undefined);
   const bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (const { bounds: b } of runs) {
@@ -356,7 +355,7 @@ function flat(me: CityView, data: Uint8Array<ArrayBuffer>, fields: Field[]): Lay
   return { mesh: makeMesh(me.gl, data, fields), bounds, runs };
 }
 /** What stands on the ground there, in tiles. */
-function boxes(me: CityView, data: Uint8Array<ArrayBuffer>, area: Bounds): Layer[] {
+function boxes(me: Viewed, data: Uint8Array<ArrayBuffer>, area: Bounds): Layer[] {
   const side = boxSide(Math.max(area.x1 - area.x0, area.y1 - area.y0));
   return Array.from(solidTiles(data, side), ({ data: own, bounds }) => ({
     mesh: makeMesh(me.gl, own, SOLID_FIELDS, me.kit.box),
@@ -365,7 +364,7 @@ function boxes(me: CityView, data: Uint8Array<ArrayBuffer>, area: Bounds): Layer
 }
 
 /** Builds the metro of the islands that have none yet. Only when someone looks at it. */
-export function metro(me: CityView) {
+export function metro(me: Viewed) {
   const { gl } = me;
   for (const t of me.transit.slice(me.laid.dug)) {
     const bounds = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };

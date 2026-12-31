@@ -6,26 +6,25 @@ import { numberOf } from "../map/settings";
 import type { Life } from "../map/things";
 import { type Bounds, dropMesh, makeMesh } from "./gl";
 import { layPatch, type PatchEntry } from "./meshes";
-import type { CityView } from "./view";
 import { GLOW_FIELDS, SIGN_FIELDS, SOLID_FIELDS, SPRITE_FIELDS } from "./viewfields";
-import type { Things } from "./viewstate";
+import type { Things, Viewed } from "./viewstate";
 
 const KEEP_PATCHES = 700;
 /** From lower than this small things are made ahead, and how far from the middle of the screen, in metres. */
 const [SOON, CLOSE] = [2600, 260];
 
-function dropPatch(me: CityView, t: Things) {
+function dropPatch(me: Viewed, t: Things) {
   for (const mesh of [t.sprites, t.shades, t.glows, t.solids, t.signs]) dropMesh(me.gl, mesh);
 }
 
-function dropThing(me: CityView, key: string) {
+function dropThing(me: Viewed, key: string) {
   const t = me.patches.things.get(key);
   if (t) dropPatch(me, t);
   me.patches.things.delete(key);
   me.patches.stale.delete(key);
 }
 
-export function dropThings(me: CityView) {
+export function dropThings(me: Viewed) {
   for (const t of me.patches.things.values()) dropPatch(me, t);
   me.patches.things.clear();
   me.patches.stale.clear();
@@ -33,7 +32,7 @@ export function dropThings(me: CityView) {
 }
 
 /** The patches of small things on the screen. New ones are worked out a few per frame. */
-export function visibleThings(me: CityView, view: Bounds, now: number): Things[] {
+export function visibleThings(me: Viewed, view: Bounds, now: number): Things[] {
   const { city, camera } = me;
   const { totals } = me.known;
   // Not close enough to see any yet: those in the middle of the screen are made ahead.
