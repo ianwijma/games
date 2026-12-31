@@ -8,10 +8,10 @@ import { describe, expect, test } from "vitest";
 import { type HouseName, PaperHouse } from "../play/testcasino";
 import type { ThingName } from "../shops/kind";
 import { BET, DEAL, SEEN, STAND } from "./blackjack";
+import type { GameName } from "./games";
 import { takingsOf } from "./moments";
 import { entryOf, IN, STAY } from "./poker";
 import { PRIZES } from "./prizes";
-import type { GameName } from "./seats";
 import { BUY, PULL, SPINS, TICK } from "./slots";
 import type { TableView } from "./table";
 

@@ -5,7 +5,7 @@
  * somebody plays another game than yesterday.
  */
 import { expect, test } from "vitest";
-import type { GameName } from "../casino/seats";
+import type { GameName } from "../casino/games";
 import { hashText, Rng } from "../map/num";
 import type { ThingName } from "../shops/kind";
 import pins from "./casinoevening.json";
