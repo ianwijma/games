@@ -80,7 +80,7 @@ function start() {
   const look = vi.fn();
   const near = {
     ...{ doors: [] as Unit[], houses: [] as House[], panels: [] as Panel[] },
-    ...{ look, wallsAt: () => walls },
+    ...{ look, wallsAt: (_h: number) => walls },
   };
   const nearby = near as unknown as Nearby;
   vi.spyOn(town, "nearTo").mockReturnValue(nearby);
@@ -337,6 +337,27 @@ test("at the seam between two shops both of them open, and the hardest of the tw
   }
 });
 
+test("two walls at a seam are one crash: it costs speed once, and is not twice as hard", () => {
+  const { car, shop, beside, goes, bumped } = start();
+  const u = shop("a", 0.6, SOLID);
+  beside(u, "b", SOLID);
+  expect(goes(u, { a: 10, v: 12 })).toHaveLength(4);
+  expect(Math.hypot(car.vx, car.vy)).toBeCloseTo(12 * 0.66);
+  expect(car.damage).toBeCloseTo(harm(12, car.mass, 0));
+  expect(bumped).toHaveBeenCalledOnce();
+});
+
+test("a shop far away, or one that it only touches, does not keep it out of the next", () => {
+  for (const turn of TURNS) {
+    const { shop, beside, goes } = start();
+    shop("far", turn, SOLID, { x: HERE.x + 60, y: HERE.y });
+    // Just past the end of this one, where it has nothing that breaks.
+    const quiet = shop("quiet", turn, { pieces: [], room: { door: 90 } });
+    beside(quiet, "b", SOLID);
+    expect(goes(quiet, { a: 10.9, v: 14 })).toEqual(["front:b", "wall:all"]);
+  }
+});
+
 test("what is left of the speed, and what it costs: a wall is a crash, and glass next to nothing", () => {
   const { me, car, shop, goes, bumped } = start();
   const u = shop("a", 0.6);
@@ -478,7 +499,19 @@ test("with a storeroom right behind it a wall holds, also when only one end of t
     const u = shop("a", 0.6, behind);
     near.doors = [u];
     expect(goes(u, { a, v: 14 })).toHaveLength(many);
+    // Where it goes, and not where it looks.
+    expect(goes(u, { a, v: 14, back: true })).toHaveLength(many);
   }
+});
+
+test("where two shops lie over each other it is the first that says whether there is room", () => {
+  const { near, shop, goes } = start();
+  const u = shop("a", 0.6, SOLID);
+  const [x, y] = onMapOf(u, 0, 1);
+  shop("over", 0.6, { pieces: [], room: { door: 90 } }, { x, y });
+  expect(goes(u, { a: 5, v: 14 })).toEqual(["front:a", "wall:all"]);
+  near.doors.reverse();
+  expect(goes(u, { a: 5, v: 14 })).toEqual([]);
 });
 
 test("a shop beside it that is still closed holds it too, and one that is open does not", () => {
@@ -526,6 +559,19 @@ test("past the corner of the building is the street, when nothing stands there",
       expect(goes(u, far)).toHaveLength(2);
     }
   }
+});
+
+test("off the street it is the walls of its own height that count there", () => {
+  const { car, near, shop, goes } = start();
+  const u = shop("a", 0.6, SOLID);
+  const [x, y] = onMapOf(u, 14, 0);
+  const wall: Wall = { ...STILL, x, y, dir: 0.6, long: 7.9, wide: 9 };
+  const far = { a: 9.87, v: 16, off: -0.7 };
+  car.h = 1.2;
+  near.wallsAt = (h) => (h === 1.2 ? [wall] : []);
+  expect(goes(u, far)).toEqual([]);
+  near.wallsAt = (h) => (h === 1.2 ? [] : [wall]);
+  expect(goes(u, far)).toHaveLength(2);
 });
 
 // --- A bite out of a house ---
@@ -602,13 +648,15 @@ test("what that costs: as every other wall, and the hardest of both ways counts"
 
 test("only what is not gone yet, of one house, and with nobody at the wheel too", () => {
   const all = start();
-  const { town, car, nearby, goes, torn, bumped } = all;
+  const { town, car, nearby, goes, torn, crime, bumped } = all;
   const { front } = house(all, 0.6);
   house(all, 0.6, 2);
   // Between the first two of its three.
   const [one, two] = ["bite:0:1:0:0:0", "bite:0:1:0:0:1"];
   const way = { a: 3.33, v: 14 };
   expect(goes(front, way).sort()).toEqual([one, two]);
+  // That is one crash, for the police too.
+  expect(crime).toHaveBeenCalledOnce();
   town.stands.taken.add(one);
   expect(goes(front, way)).toEqual([two]);
   town.stands.taken.add(two);
@@ -650,6 +698,11 @@ test("not a car park, and not a house that is too far away to be hit", () => {
   house(all, 0.6, 2);
   vi.spyOn(all.town.stands.garages, "of").mockImplementation((o) => (o === h ? {} : null) as never);
   expect(all.goes(front, { a: 5, v: 14 })).toEqual(["bite:0:2:0:0:1"]);
+  // One far away does not keep it out of the next either.
+  const last = start();
+  house(last, 0.6, 1, { x: HERE.x + 60 });
+  const { front: here } = house(last, 0.6, 2);
+  expect(last.goes(here, { a: 5, v: 14 })).toEqual(["bite:0:2:0:0:1"]);
 });
 
 test("where a shop is, or right beside one, a house does not break", () => {

@@ -1,5 +1,7 @@
 /** Checks of what comes out of a save, that can come from a file. They throw on whatever has the wrong shape. */
 
+/** Something with names in it, of which nobody looked yet at what is under those. */
+export type Bag = Readonly<Record<string, unknown>>;
 export const isBag = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 /** Never without an end: at 1e300 metres adding one changes nothing, and a loop over a grid never stops. */
