@@ -865,6 +865,7 @@ _High risk._
 - One `Frame` object. The ground is painted in order, without depth: that order stays in one list.
 - One agent. The riskiest cut.
 - The pieces that S3 cut out take the type `CityView`, so they are in a circle of types with `view.ts`: see `typeCircles` in `structure.json`. When `draw()` is cut it is known what each piece needs: ask then whether an interface takes `view.ts` out of its circle.
+- `viewsteps.json` has the names of the fields of `Laid` in it, in their order, and `teststeps.ts` finds the state objects as direct fields of the view.
 
 Owns: `draw()` in `draw/view.ts`
 
@@ -883,6 +884,7 @@ Done when: The sound tests pass unchanged.
 
 - `enliven` calls the drawing of each feature. It becomes entries in the list of drawers.
 - S3 puts `draw/enliven.ts` in the circle of types of `view.ts`. It goes out of `typeCircles` when nothing in there takes the view any more.
+- Three mistakes in `enliven` that no test sees, so look at them by hand: `park` before `flow.advance`, `alive.sails` set after `alive.fill`, and `bites` that are not emptied.
 
 Owns: `draw/enliven.ts`, `draw/drawers.ts`
 
