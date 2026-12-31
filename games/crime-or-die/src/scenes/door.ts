@@ -164,6 +164,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
+    ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
   },
   /** `Visitor`: a player as the host knows them. */
   guest: {},

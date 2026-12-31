@@ -1,6 +1,6 @@
 /** Everybody on the street who does not play. */
 import type { Around } from "../around";
-import type { Host, Tells } from "../part";
+import type { Host, WirePart } from "../part";
 import type { Visitor } from "../visitor";
 import { folkLook, readFolkLook } from "./looks";
 import type { Near, NearReader, NearWalker, NearWriter } from "./near";
@@ -60,8 +60,11 @@ function tellWalkers(host: Host, v: Visitor, near: Pick<Near, "walkers">, around
     return { id, x, y, z, low, dir, v: p.v, state, hurt, burns, look };
   });
 }
-export const WALKERS: Tells<"walkers"> = {
+export const WALKERS: WirePart<"walkers"> = {
   near: tellWalkers,
   pack: packWalkers,
   read: readWalkers,
+  hear(page, { walkers }, { t }) {
+    page.hearsPeople(walkers, t);
+  },
 };

@@ -11,9 +11,8 @@ export class CasinoOnPage extends Piece {
   /** Who watches them there, and the shops that do not let them in any more. */
   eyes: Watched | null = null;
   shutFor: readonly number[] = [];
-  /** The news about all of that. */
-  playing(near: Near) {
-    if (near.ack >= this.sat) this.table = this.page.me?.seat ? near.table : null;
-    [this.eyes, this.shutFor] = [near.watched, near.barred];
+  /** The news about where they play. `ack`: the last report that the town knew then. */
+  hears(table: Near["table"], ack: number) {
+    if (ack >= this.sat) this.table = this.page.me?.seat ? table : null;
   }
 }

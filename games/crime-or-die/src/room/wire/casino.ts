@@ -1,7 +1,7 @@
 /** What somebody in a casino sees: their table, who watches them, and the doors that stay closed to them. */
 import type { Watched } from "../../casino/eyes";
 import type { TableView } from "../../casino/table";
-import type { Tells } from "../part";
+import type { WirePart } from "../part";
 import type { Near, NearReader, NearWriter } from "./near";
 
 function packTable(w: NearWriter, near: Pick<Near, "table">) {
@@ -35,24 +35,34 @@ function readWatched(r: NearReader, near: Pick<Near, "watched">) {
     near.watched = { ...what, card: card === 0 ? null : card - 2 };
   }
 }
-export const TABLE: Tells<"table"> = {
+/** `ack`, out of `PLAYER`: what the town said before it knew that they sat down is about another table. */
+export const TABLE: WirePart<"table", "ack"> = {
   near({ town }, v, near) {
     near.table = town.casinos.view(v);
   },
   pack: packTable,
   read: readTable,
+  hear({ gambling }, { table, ack }) {
+    gambling.hears(table, ack);
+  },
 };
-export const BARRED: Tells<"barred"> = {
+export const BARRED: WirePart<"barred"> = {
   near({ town }, v, near) {
     near.barred = town.barred(v);
   },
   pack: packBarred,
   read: readBarred,
+  hear({ gambling }, { barred }) {
+    gambling.shutFor = barred;
+  },
 };
-export const WATCHED: Tells<"watched"> = {
+export const WATCHED: WirePart<"watched"> = {
   near({ town }, v, near) {
     near.watched = town.watched(v);
   },
   pack: packWatched,
   read: readWatched,
+  hear({ gambling }, { watched }) {
+    gambling.eyes = watched;
+  },
 };

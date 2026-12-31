@@ -2,7 +2,7 @@
 import type { Mouth, Strip } from "../../play/blocks";
 import { type Law, noLaw } from "../../play/law";
 import { KNOWN } from "../../shops/lawconsts";
-import type { Tells } from "../part";
+import type { WirePart } from "../part";
 import type { Near, NearReader, NearWriter } from "./near";
 
 /** How many rows of spikes somebody hears of. */
@@ -79,27 +79,36 @@ function readClosed(r: NearReader, near: Pick<Near, "closed">) {
     return { x: mx, y: my, dx: Math.cos(dir), dy: Math.sin(dir), half: r.u8() / 10 };
   });
 }
-/** With how often they were brought to a station: that stands between its bytes. */
-export const LAW: Tells<"law" | "jails"> = {
+/** With how often they were brought to a station: that stands between its bytes. A page takes that in with `PLAYER`. */
+export const LAW: WirePart<"law" | "jails"> = {
   near(_host, v, near) {
     near.law = v.law;
     near.jails = v.jails;
   },
   pack: packLaw,
   read: readLaw,
+  hear({ me }, { law }) {
+    if (me) Object.assign(me.law, law);
+  },
 };
-export const STRIPS: Tells<"strips"> = {
+export const STRIPS: WirePart<"strips"> = {
   near({ town }, _v, near, around) {
     // Far enough for the minimap.
     near.strips = around.closest(town.strips, 80, MOST_STRIPS);
   },
   pack: packStrips,
   read: readStrips,
+  hear(page, { strips }) {
+    page.strips.splice(0, page.strips.length, ...strips);
+  },
 };
-export const CLOSED: Tells<"closed"> = {
+export const CLOSED: WirePart<"closed"> = {
   near({ town }, _v, near) {
     near.closed = town.closed;
   },
   pack: packClosed,
   read: readClosed,
+  hear(page, { closed }) {
+    page.closed.splice(0, page.closed.length, ...closed);
+  },
 };

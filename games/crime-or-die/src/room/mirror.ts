@@ -27,7 +27,7 @@ import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
-import { type Loose, standing } from "../play/loose";
+import type { Loose } from "../play/loose";
 import type { Line as ShotLine } from "../play/seats";
 import type { Shove } from "../play/shove";
 import { fellIn } from "../play/sinking";
@@ -53,14 +53,16 @@ import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
 import { CasinoOnPage } from "./mirror/casino";
 import { CranesOnPage } from "./mirror/cranes";
-import { afloat, deckOf } from "./mirror/decks";
+import { afloat } from "./mirror/decks";
 import { happened } from "./mirror/events";
+import { FindsOnPage } from "./mirror/finds";
+import { HearingOnPage } from "./mirror/hearing";
 import { HelicopterOnPage } from "./mirror/helicopter";
 import { JobOnPage } from "./mirror/jobs";
 import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
 import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
-import { FEATURES } from "./parts";
+import { hears } from "./parts";
 import type { Took } from "./saved";
 import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
 import {
@@ -275,17 +277,19 @@ export class Mirror extends Town {
   /** Who plays on this page. */
   me: World | null = null;
   /** The cranes, and what hangs on them. */
-  readonly hooks = new CranesOnPage(this);
+  readonly hooks: CranesOnPage = new CranesOnPage(this);
   /** What it heard of the oil on the sea. */
-  readonly oils = new OilOnPage(this);
+  readonly oils: OilOnPage = new OilOnPage(this);
   /** Where the loose parts of piers are in the town. */
-  readonly jetties = new RaftsOnPage(this);
+  readonly jetties: RaftsOnPage = new RaftsOnPage(this);
   /** The helicopter that is close by. */
-  readonly chopper = new HelicopterOnPage(this);
+  readonly chopper: HelicopterOnPage = new HelicopterOnPage(this);
   /** The job that they are in. */
-  readonly work = new JobOnPage(this);
+  readonly work: JobOnPage = new JobOnPage(this);
   /** Where they play, and who watches them there. */
-  readonly gambling = new CasinoOnPage(this);
+  readonly gambling: CasinoOnPage = new CasinoOnPage(this);
+  /** What lies about, and what they picked up of that. */
+  readonly finds: FindsOnPage = new FindsOnPage(this);
   declare readonly flow: MirrorFlow;
   declare readonly systems: PageSystems;
   /** These, and some others that are not private, are for the pieces in `mirror/`: see `ThisPage` there. */
@@ -432,38 +436,41 @@ export class Mirror extends Town {
 
   // --- What comes in ---
 
-  /** What is close now, `t` seconds on the clock of the city. */
+  /** What is close now, `t` seconds on the clock of the city. Who takes in what, and in which order: `HEARS` in `parts.ts`. */
   hear(t: number, near: Near) {
     this.heard.push(t);
     if (this.heard.length > 8) this.heard.shift();
-    const { me, flow } = this;
-    if (this.fresh) {
-      this.fresh = false;
-      // After a short break in the connection the numbers still fit, and what waits here still has to get
-      // there. An owner's device that began again from a save counts from the start, and what waits is about
-      // a town that is not there any more.
-      if (near.ack < this.first - 1) {
-        this.reports.length = 0;
-        [this.first, this.boarded, this.outed, this.paid] = [near.ack + 1, 0, 0, 0];
-        [this.joined, this.gambling.sat] = [0, 0];
-        this.grabbed.clear();
-        // That they got into this one never arrived, and it has no number to ask for.
-        const own = me?.hero.car;
-        if (own && this.cars.get(own)?.id === 0) this.stepOut(own, near);
-      }
-      // A reload does not make anybody better.
-      if (this.arrives) me?.comeBack(near.health, near.armour, near.gear);
-      this.returns = this.arrives;
-      this.arrives = false;
-      [this.helped, this.jails] = [near.helped, near.jails];
+    hears(this, near, new HearingOnPage(this, near, t));
+  }
+
+  // What the page itself does with it, in that order.
+
+  /** The first message of a page that is new, or after a break in the connection. */
+  begins(near: Near) {
+    if (!this.fresh) return;
+    const { me } = this;
+    this.fresh = false;
+    // After a short break in the connection the numbers still fit, and what waits here still has to get
+    // there. An owner's device that began again from a save counts from the start, and what waits is about
+    // a town that is not there any more.
+    if (near.ack < this.first - 1) {
+      this.reports.length = 0;
+      [this.first, this.boarded, this.outed, this.paid] = [near.ack + 1, 0, 0, 0];
+      [this.joined, this.gambling.sat] = [0, 0];
+      this.finds.grabbed.clear();
+      // That they got into this one never arrived, and it has no number to ask for.
+      const own = me?.hero.car;
+      if (own && this.cars.get(own)?.id === 0) this.stepOut(own, near);
     }
-    if (me) {
-      Object.assign(me.law, near.law);
-      me.ups = near.ups;
-    }
-    this.strips.splice(0, this.strips.length, ...near.strips);
-    this.closed.splice(0, this.closed.length, ...near.closed);
-    this.chopper.hovers(near);
+    // A reload does not make anybody better.
+    if (this.arrives) me?.comeBack(near.health, near.armour, near.gear);
+    this.returns = this.arrives;
+    this.arrives = false;
+    [this.helped, this.jails] = [near.helped, near.jails];
+  }
+  /** What happened to them, which of their reports the town knows by now, and their money. */
+  hearsPlayer(near: Pick<Near, "ack" | "money" | "helped" | "jails" | "car" | "along">) {
+    const { me } = this;
     if (near.jails !== this.jails) {
       this.jails = near.jails;
       me?.jailed();
@@ -479,53 +486,39 @@ export class Mirror extends Town {
       this.first++;
     }
     if (me && near.ack >= this.paid) me.score = near.money;
-    this.gambling.playing(near);
-    this.work.hired(near);
-    flow.absent = near.missing;
-    flow.brigade.jets = near.jets;
-    this.lines = near.hoses;
-    for (const b of near.bodies) this.body(t, b);
+  }
+  hearsTraffic(bodies: Near["bodies"], t: number) {
+    const { flow } = this;
+    for (const b of bodies) this.body(t, b);
     // What they took themselves stays away until the owner's device has heard of it.
     for (const id of flow.took) {
-      if (near.bodies.some((b) => b.id === id)) continue;
+      if (bodies.some((b) => b.id === id)) continue;
       flow.took.delete(id);
       // The picture is a bit behind the messages. Left there it would drive again for that long, beside the
       // loose one, and whoever touches it takes a second one out.
       this.puppets.delete(id);
     }
-    for (const w of near.walkers) this.walker(t, w);
-    const own = me?.hero.car;
+  }
+  hearsPeople(walkers: Near["walkers"], t: number) {
+    for (const w of walkers) this.walker(t, w);
+  }
+  /** The car they got into has a number now, when they took it loose themselves. */
+  getsNumber(near: Near) {
+    const own = this.me?.hero.car;
     const f = own && this.cars.get(own);
-    if (own && f?.id === 0 && near.ack >= this.boarded && near.car > 0) {
-      // The car they got into has a number now.
-      const other = this.byId.get(near.car);
-      if (other) this.remove(other);
-      f.id = near.car;
-      this.byId.set(near.car, own);
-    }
-    this.jetties.adrift(near.rafts);
-    this.oils.slicks(near.oil);
-    for (const c of near.cars) this.car(t, c);
-    this.hooks.lifted(t, near);
-    this.hangers(near.trailers);
-    this.burning(near.fires);
-    const { all } = this.supplies;
-    // It only comes with what is on the street, or in the shop they are in.
-    const shop = me?.shop ?? 0;
-    for (const [id, when] of this.grabbed) if (near.ack >= when) this.grabbed.delete(id);
-    const onDeck = deckOf(this, t, near);
-    const drops = near.drops.filter((d) => !this.grabbed.has(d.id)).map(onDeck);
-    all.splice(0, all.length, ...drops.map((d) => ({ ...d, much: 0, from: "", shop })));
-    this.sacks = near.bags.map(onDeck);
-    const { pools } = this.shells;
-    const burns = near.pools.map(({ mine, ...p }) => {
-      return { ...onDeck(p), by: mine ? me : null, shop };
-    });
-    pools.splice(0, pools.length, ...burns);
-    for (const p of pools) this.shells.over(p.x, p.y, 2);
+    if (!own || f?.id !== 0 || near.ack < this.boarded || near.car <= 0) return;
+    const other = this.byId.get(near.car);
+    if (other) this.remove(other);
+    f.id = near.car;
+    this.byId.set(near.car, own);
+  }
+  hearsCars(cars: Near["cars"], t: number) {
+    for (const c of cars) this.car(t, c);
+  }
+  /** Whether they sit where the town has them: at the wheel, or beside who drives. */
+  sits(near: Near) {
     this.whose(near);
     this.seated(near);
-    for (const part of FEATURES) part.hear(this, near);
   }
 
   /**
@@ -543,7 +536,8 @@ export class Mirror extends Town {
       later(this.paid),
       later(this.joined),
     ];
-    for (const [id, when] of this.grabbed) this.grabbed.set(id, later(when));
+    const { grabbed } = this.finds;
+    for (const [id, when] of grabbed) grabbed.set(id, later(when));
     this.first += more;
   }
 
@@ -791,31 +785,6 @@ export class Mirror extends Town {
       return p.fx === 0 && p.fy === 0 ? null : p;
     }
     return null;
-  }
-
-  private hangers(list: Near["trailers"]) {
-    const keep = new Map(this.trailers.map((t) => [t.id, t]));
-    this.trailers.length = 0;
-    for (const t of list) {
-      const old = keep.get(t.id);
-      const { x, y, dir } = t;
-      if (old) this.trailers.push(Object.assign(old, { x, y, dir }));
-      else this.trailers.push(standing(t));
-    }
-  }
-
-  private burning(list: Near["fires"]) {
-    const old = [...this.fires];
-    this.fires.length = 0;
-    for (const f of list) {
-      const same = old.find((o) => Math.hypot(o.x - f.x, o.y - f.y) < 0.5);
-      if (same) {
-        this.fires.push(Object.assign(same, { left: f.left, water: f.water }));
-        continue;
-      }
-      const tree = { x: f.x, y: f.y, h: f.h } as Kerb;
-      this.fires.push({ ...f, tree, car: null, since: this.now, high: 4.4, size: 2.6 });
-    }
   }
 
   // --- What happened: see `mirror/events.ts` ---
@@ -1372,7 +1341,7 @@ export class Mirror extends Town {
     return price;
   }
   /** The hoses of the fire brigade, on the floor this player looks at. */
-  private lines: Near["hoses"] = [];
+  lines: Near["hoses"] = [];
   override hosesFor(): Near["hoses"] {
     return this.lines;
   }
@@ -1418,12 +1387,8 @@ export class Mirror extends Town {
   override deposit() {
     this.paid = this.send(["bank"]);
   }
-  /** Bags they picked up here, and the report of it. Until the town knows that they still come in. */
-  private readonly grabbed = new Map<number, number>();
-  /** All bags there are, as the town said last. */
-  private sacks: Near["bags"] = [];
   override get bags(): Near["bags"] {
-    return this.sacks;
+    return this.finds.sacks;
   }
   override leaveBag(_who: Guest, _much: number, x: number, y: number, lost = false) {
     this.paid = this.send(["bag", x, y, lost]);
@@ -1432,7 +1397,7 @@ export class Mirror extends Town {
   override grab(_who: Guest, bag: Drop) {
     const { all } = this.supplies;
     all.splice(0, all.length, ...all.filter((d) => d !== bag));
-    this.grabbed.set(bag.id, this.send(["grab", bag.id]));
+    this.finds.grabbed.set(bag.id, this.send(["grab", bag.id]));
   }
   override rob(friend: string) {
     this.send(["rob", friend]);
