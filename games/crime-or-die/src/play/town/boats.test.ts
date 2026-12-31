@@ -496,7 +496,7 @@ const MASS = 1800;
 /** A boat on open water with somebody at the wheel, and all that the town asks for while it sails one step. */
 function sailing(more: Partial<Loose> = {}, name = "splashback") {
   const sea = start();
-  const { town, boat, log, listens, ground, me } = sea;
+  const { town, boat, listens, ground, me } = sea;
   Object.assign(ground, { wet: () => true });
   const car = boat(300, 40, { vx: 4, vy: 1, mass: MASS, by: OTHER, ...more }, name);
   me.hero.car = car;
