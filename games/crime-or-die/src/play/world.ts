@@ -3,36 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
-import { isAtHatch, upFrom } from "../shops/den";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BURNS, DROWNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
@@ -41,15 +19,14 @@ import { GUN } from "../shops/lawconsts";
 import type { Foe, Person } from "../shops/person";
 import type { Point } from "../shops/spots";
 import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
 import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -62,14 +39,14 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
@@ -87,8 +64,8 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import { type Floating, HELM, helmOf, isShip, lookoutOf, SHIP } from "./vessel";
-import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
+import { HELM, SHIP, helmOf, isShip, lookoutOf, type Floating } from "./vessel";
+import type { WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
 import { Chores } from "./world/chores";
@@ -102,6 +79,7 @@ import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
 import { Special } from "./world/special";
 import { Visits } from "./world/visits";
 import { Wearing } from "./world/wearing";
+import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -1000,43 +978,13 @@ export class World extends Indoors implements Guest {
     return this.visits.visitStop(system);
   }
 
-  // --- The door of a safehouse at the water (row 135) ---
+  // --- The door of a safehouse at the water: see `world/waterdoor.ts` ---
 
-  /**
-   * The one they can go through from here: on foot at the hatch, out of a boat that lies beside it, or at the ladder in the
-   * safehouse. At night nobody goes out.
-   */
   waterDoor(): WaterDoor | null {
-    const { hero, town, inside, machines } = this;
-    if (hero.down > 0 || hero.z > 0 || machines.run) return null;
-    if (this.shut || this.held || this.seat) return null;
-    const car = carOf(hero);
-    const { waterDoors } = town;
-    if (inside) {
-      const { unit } = inside;
-      if (car || !this.safe || !isAtHatch(unit, inside.toRoom(hero.x, hero.y))) return null;
-      return waterDoors.find((d) => d.unit.key === unit.key) ?? null;
-    }
-    if (this.away || Math.abs(hero.h) > APART) return null;
-    if (car && (!isBoat(car) || isShip(car) || speedOf(car) > SLOW)) return null;
-    const far = car ? FROM_BOAT + car.wide / 2 : hero.swims ? FROM_BOAT / 2 : STEPS_ON;
-    const at = car ?? hero;
-    return waterDoors.find((d) => Math.hypot(d.x - at.x, d.y - at.y) < far) ?? null;
+    return waterDoor(this);
   }
-  /** In or out. A boat stays where it is. */
   usesWaterDoor(): boolean {
-    const door = this.waterDoor();
-    if (!door) return false;
-    const { unit, x, y, dx, dy } = door;
-    const still = { rides: null, swims: false, z: 0, vz: 0, vx: 0, vy: 0 };
-    if (this.inside) this.send({ x, y, dx, dy, ...still });
-    else {
-      const { a, b } = upFrom(unit);
-      const [px, py] = onMapOf(unit, a, b);
-      this.send({ x: px, y: py, dx: -unit.uy, dy: unit.ux, ...still });
-      this.goesInto(unit);
-    }
-    return true;
+    return usesWaterDoor(this);
   }
 
   // --- What their vehicle does besides driving: see `world/special.ts` ---
