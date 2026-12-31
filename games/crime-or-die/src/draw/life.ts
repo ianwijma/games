@@ -2,6 +2,7 @@
 
 import { HITCH } from "../drive/vehicles";
 import { type City, heightAt, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import { toolOf } from "../people/temper";
 import { ofArmy } from "../play/army";
 import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
@@ -15,7 +16,6 @@ import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
 import type { Walker } from "../traffic/people";
 import { isSmall } from "../traffic/roads";
-import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
 import { drawDoll } from "./doll";

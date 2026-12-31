@@ -2,12 +2,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { CANNON } from "../play/arms";
+import { CANNON } from "../people/arms";
+import { CREW, lookOf } from "../people/folk";
 import { TANK } from "../play/army";
 import { Patrol } from "../play/patrol";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/town";
-import { CREW, lookOf } from "../traffic/folk";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { FOLK, type Kind, lookOf } from "../people/folk";
 import { testSpot } from "../play/testspot";
-import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 import { packSeats, readSeats, type Seen, soundOfCar, soundsOf } from "./wire";

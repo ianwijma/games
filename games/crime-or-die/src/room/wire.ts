@@ -10,7 +10,17 @@ import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import type { Turned } from "../drive/heft";
 import { FLEET, type Rgb, TRAILERS, type TrailerName } from "../drive/vehicles";
-import { type Gear, NONE } from "../play/arms";
+import { type Gear, NONE } from "../people/arms";
+import {
+  ALLEY_FOLK,
+  CREW,
+  FOLK,
+  type Head,
+  type Item,
+  type Kind,
+  type Look,
+  YARD_FOLK,
+} from "../people/folk";
 import type { Mouth, Strip } from "../play/blocks";
 import type { Haul } from "../play/burglary";
 import type { Flying } from "../play/chopper";
@@ -32,16 +42,6 @@ import type { Wanted } from "../play/wanted";
 import { HASTES } from "../shops/comings";
 import { FINDS, type Find } from "../shops/finds";
 import { KNOWN } from "../shops/lawconsts";
-import {
-  ALLEY_FOLK,
-  CREW,
-  FOLK,
-  type Head,
-  type Item,
-  type Kind,
-  type Look,
-  YARD_FOLK,
-} from "../traffic/folk";
 import type { State } from "../traffic/people";
 import { Reader, Writer } from "./bytes";
 import type { Dice } from "./cities";

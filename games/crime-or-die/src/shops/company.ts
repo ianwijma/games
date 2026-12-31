@@ -2,7 +2,7 @@
  * The people round whoever plays that live on every page by themselves: those in a shop, on a floor of a mall or in a
  * station. What somebody does to them goes over the wire by the number of the place and their number in it. No screen.
  */
-import type { Trouble } from "../traffic/temper";
+import type { Trouble } from "../people/temper";
 import type { Person } from "./inside";
 import type { Point } from "./layout";
 import type { Foe } from "./nerves";

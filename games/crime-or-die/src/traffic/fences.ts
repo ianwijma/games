@@ -3,6 +3,7 @@
  * that stands there: how high, how fast a car has to go to break through, and how long it takes to climb
  * over. The numbers come from docs/crime-or-die/research/36-industry-and-harbour.md, section 5.
  */
+import type { FenceKind } from "../drive/fencekind";
 import {
   type City,
   type Finder,
@@ -15,27 +16,6 @@ import {
 import { entrancesOf, onWay } from "../shops/entrances";
 import { Clearways } from "./clearways";
 
-export interface FenceKind {
-  name:
-    | ("picket" | "hedge" | "thick" | "boards" | "wire" | "barbed" | "railing")
-    // What a building is made of, and what stands in it: see `shops/pieces.ts`.
-    | ("wall" | "glass" | "metal");
-  high: number;
-  /** Metres to each side of its middle. */
-  half: number;
-  /** A car goes through from this many metres per second. A heavy one from half of that. */
-  breaks: number;
-  /** Only something heavy gets through. */
-  heavy?: boolean;
-  /** What is left of the speed. */
-  keeps: number;
-  /** Seconds to get over it on foot. 0: nobody can. */
-  climb: number;
-  /** It cuts whoever climbs it. */
-  sharp?: boolean;
-  /** No bat breaks it. */
-  solid?: boolean;
-}
 const kind = (
   name: FenceKind["name"],
   high: number,

@@ -5,6 +5,7 @@ import { forwards, inBox, speedOf } from "../drive/car";
 import { buildOf, turned, upOf } from "../drive/heft";
 import { isBoat, type Rgb } from "../drive/vehicles";
 import { hashText, heightAt } from "../map/index";
+import { CREW, FOLK, type Look, lookOf } from "../people/folk";
 import { isTank } from "../play/army";
 import type { Concourse } from "../play/concourse";
 import { APART } from "../play/height";
@@ -23,7 +24,6 @@ import { OWN } from "../shops/wear";
 import type { Jet } from "../traffic/brigade";
 import { CRAFT } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
-import { CREW, FOLK, type Look, lookOf } from "../traffic/folk";
 import {
   bagOn,
   drawAim,

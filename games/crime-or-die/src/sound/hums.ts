@@ -5,7 +5,7 @@
 import { speedOf } from "../drive/car";
 import { DRIVES } from "../drive/vehicles";
 import type { ZoneName } from "../map/index";
-import { armOf } from "../play/arms";
+import { armOf } from "../people/arms";
 import { reachOf } from "../play/oil";
 import { isDoomed } from "../play/shipwreck";
 import { carOf, type Loose } from "../play/town";

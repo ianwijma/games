@@ -13,7 +13,8 @@ import { Sky } from "../draw/weather";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, Finder, onMap, SPOT, SPOT_STRIDE, type Station } from "../map/index";
-import { ARMS, NONE, numberOfArm } from "../play/arms";
+import { ARMS, NONE, numberOfArm } from "../people/arms";
+import { CREW, FOLK, lookOf } from "../people/folk";
 import { Blocks } from "../play/blocks";
 import { Burglaries } from "../play/burglary";
 import { Callers } from "../play/callers";
@@ -70,7 +71,6 @@ import { Decks } from "../traffic/decks";
 import { Fences } from "../traffic/fences";
 import { Ferries, FerryLine } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
-import { CREW, FOLK, lookOf } from "../traffic/folk";
 import { Freight } from "../traffic/freight";
 import { Hollows } from "../traffic/hollows";
 import { Junctions } from "../traffic/junctions";
@@ -407,13 +407,13 @@ export function warmUp({ rounds, works }: Flow) {
 
 export { speedOf } from "../drive/car";
 export { Finder, hashText } from "../map/index";
-export { ARMS, NONE, numberOfArm } from "../play/arms";
+export { ARMS, NONE, numberOfArm } from "../people/arms";
+export { CREW, FOLK, lookOf } from "../people/folk";
 export { freeShops, outside } from "../play/testshops";
 export { homesOf } from "../room/homes";
 export { roomOf } from "../shops/floors";
 export type { Inside } from "../shops/inside";
 export { inUnit, onMapOf, type Unit, unitsOf } from "../shops/units";
-export { CREW, FOLK, lookOf } from "../traffic/folk";
 
 // --- On the road (`road/`) ---
 
@@ -715,8 +715,8 @@ export { levelOf } from "../casino/house";
 export * as pusher from "../casino/pusher";
 export { dealersOf, type GameName, placesOf } from "../casino/seats";
 export * as slots from "../casino/slots";
+export { HELP_TIME, HOSPITAL } from "../people/health";
 export { searchSpot } from "../play/burglary";
-export { HELP_TIME, HOSPITAL } from "../play/health";
 export { hasTill, isShut } from "../play/holdups";
 export { JOB_IDS, type JobId } from "../play/jobs";
 export { type Action, game, type Head, type Scratch } from "../room/game";

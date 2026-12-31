@@ -1,6 +1,6 @@
 /** Somebody limp, drawn from the points of their ragdoll: every limb is a bar between two of them. */
+import type { Look } from "../people/folk";
 import { type Doll, PART } from "../play/ragdoll";
-import type { Look } from "../traffic/folk";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const BLACK: Colour = [32, 28, 38];

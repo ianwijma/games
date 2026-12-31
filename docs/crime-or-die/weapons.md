@@ -36,7 +36,7 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 
 ## Health, as built
 
-All numbers are a first guess, to be tuned by playing. They are together in `play/health.ts`.
+All numbers are a first guess, to be tuned by playing. They are together in `people/health.ts`.
 
 | What hurts                           | How much, of 100                                                  |
 | ------------------------------------ | ----------------------------------------------------------------- |
@@ -81,7 +81,7 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 
 ## Fists and the bat, as built
 
-The numbers are a first guess too, together in `play/arms.ts`. What a blow does is in `play/fight.ts`.
+The numbers are a first guess too, together in `people/arms.ts`. What a blow does is in `play/fight.ts`.
 
 |                     | Fists                       | Bat                                         |
 | ------------------- | --------------------------- | ------------------------------------------- |
@@ -109,7 +109,7 @@ The numbers are a first guess too, together in `play/arms.ts`. What a blow does 
 
 ## Guns, as built
 
-Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`.
+Also a first guess, in `people/arms.ts`. The way of a bullet is in `play/shots.ts`.
 
 |                     | Pistol    | SMG                 | Shotgun            |
 | ------------------- | --------- | ------------------- | ------------------ |
@@ -157,7 +157,7 @@ Asked for in feedback 229, 233 and 241. A first guess too (proposed, questions 1
 
 - **One pocket for all pistols** (row 428): the pistol and the revolver use the same bullets, and a box counts once.
 - **A soldier takes twice as many bullets of every gun, but one of a sniper rifle is enough** (feedback 349): nothing that
-  somebody wears stops it (`pierces` in `play/arms.ts`).
+  somebody wears stops it (`pierces` in `people/arms.ts`).
 - **With a sniper rifle you see further:** while you aim the picture goes almost twice as far away. Beyond 34 metres only
   buildings stop its bullet, because nothing else is known that far away.
 
@@ -284,7 +284,7 @@ An explosion on the street does more (feedback 273 to 275):
 ## People hit back, as built
 
 What somebody does when you hurt them follows from who they are (rows 131, 132 and 284). The numbers are in
-`traffic/temper.ts`, and the police will be built on the same behaviour.
+`people/temper.ts`, and the police will be built on the same behaviour.
 
 | Who                    | Runs | Stares | Fights |
 | ---------------------- | ---- | ------ | ------ |
@@ -331,7 +331,7 @@ What somebody does who only sees or hears it (row 560), on the street and in a s
 | An explosion                       | As far as it reaches | 100% |                      |               |
 
 - **Who fights** has something good enough on them, such as a gun, and goes for who shoots. See `reactionTo` in
-  `traffic/temper.ts`: the same person always does the same.
+  `people/temper.ts`: the same person always does the same.
 
 ## Drivers, as built
 
@@ -361,7 +361,7 @@ decides, with the same odds as on foot. The code is `play/drivers.ts`.
 ## Weapons inside, as built
 
 All eight work in malls, shops and hotels too (row 280). One switch turns that off: `ARMS_INSIDE` in
-`play/arms.ts`. A test proves that the switch does it.
+`people/arms.ts`. A test proves that the switch does it.
 
 - **People inside** flinch, fall and burn as on the street. After a punch they get up in 5 seconds, and run. After
   something worse they stay down. No ambulance comes in, so after five minutes they are gone, and somebody else comes in

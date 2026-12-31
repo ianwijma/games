@@ -1,6 +1,6 @@
 /** A carrier of the army with its squad in it, for the tests. */
 import { vehicleOf } from "../drive/vehicles";
-import { CREW, lookOf } from "../traffic/folk";
+import { CREW, lookOf } from "../people/folk";
 import { CARRIER, SQUAD } from "./army";
 import { Patrol } from "./patrol";
 import type { Police } from "./police";

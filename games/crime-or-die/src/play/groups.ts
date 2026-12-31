@@ -2,7 +2,7 @@
  * Weapons by kind, for the wheel with eight slices (rows 415 and 416). One slice is one group, always in the same place, and
  * gives them the weapon of it that they used last. Only what belongs together: no screen, and what they have is in `fight.ts`.
  */
-import { ARMS, type ArmId, armOf, type Gear, NONE, numberOfArm } from "./arms";
+import { ARMS, type ArmId, armOf, type Gear, NONE, numberOfArm } from "../people/arms";
 
 export interface Group {
   id: "hands" | "pistols" | "smg" | "shotgun" | "rifles" | "sniper" | "heavy" | "throw";

@@ -3,12 +3,12 @@ import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { numberOfArm } from "../play/arms";
-import { FULL } from "../play/health";
+import { numberOfArm } from "../people/arms";
+import { FOLK, type Kind, type Look, lookOf } from "../people/folk";
+import { FULL } from "../people/health";
+import { type Temper, type Tool, temperOf, toolOf } from "../people/temper";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
-import { FOLK, type Kind, type Look, lookOf } from "../traffic/folk";
-import { type Temper, type Tool, temperOf, toolOf } from "../traffic/temper";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000 });

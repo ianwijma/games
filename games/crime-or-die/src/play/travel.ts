@@ -12,102 +12,23 @@ import {
   type Station,
   type StationFloor,
   type System,
-  type Timetable,
   type Transit,
   type TransitLine,
   type TransitStop,
-  type TripKind,
   Trips,
   titleOf,
 } from "../map/index";
 import { hallId } from "../shops/company";
+import type { Departure, Passing, Standing, VehicleId, Vehicles } from "../traffic/departures";
 import { Concourse } from "./concourse";
 import { type Footing, type Stand, type StationWalk, walkAt } from "./stationwalk";
 
-/** One tram, train or bus: which line, and which one of that line. */
-export interface VehicleId {
-  service: number;
-  number: number;
-}
-export interface Departure {
-  /** "Bus B3", "M1", and where it goes. */
-  title: string;
-  towards: string;
-  system: TripKind;
-  colour: readonly [number, number, number];
-  /** Seconds until it comes in. 0: it stands here now. And until the one after it. */
-  in: number;
-  after: number;
-  /** The next stops after this one, four at most. */
-  via: string[];
-}
 /** What the sign says where somebody waits. */
 export interface Board {
   name: string;
   list: Departure[];
   /** The last stop of a line: here they only get off, and it goes back from the other side. */
   ends?: boolean;
-}
-/** One that stands still and lets people on and off. */
-export interface Standing {
-  id: VehicleId;
-  title: string;
-  towards: string;
-  system: System;
-  island: number;
-  /** A place in `Transit.lines`. */
-  line: number;
-  /** At the end of its line it goes back, and still stands on the track where it came in. */
-  back?: boolean;
-}
-export interface Passes {
-  vx: number;
-  vy: number;
-  high: number;
-}
-/** One that drives by: where it is closest, and how many metres it does in a second. */
-export interface Passing {
-  id: VehicleId;
-  x: number;
-  y: number;
-  v: number;
-}
-export interface Vehicles extends Timetable {
-  /** What calls at these stops of an island, the first one first. `side`: only what drives that way. */
-  departures(
-    island: number,
-    stops: readonly number[],
-    now: number,
-    side?: readonly [number, number],
-  ): Departure[];
-  /** The closest one that stands still, no more than `reach` metres from its side. */
-  standing(
-    x: number,
-    y: number,
-    reach: number,
-    now: number,
-    systems: readonly System[],
-  ): Standing | null;
-  /** The one that is over this spot, how it moves in metres per second, and how high its rails lie. */
-  over(x: number, y: number, now: number, system: System): Passes | null;
-  /** The closest one, no more than `reach` metres from any part of it. */
-  passing(
-    x: number,
-    y: number,
-    reach: number,
-    now: number,
-    systems: readonly System[],
-  ): Passing | null;
-  /** Metres from the front of one to a spot on its way. Null when that is not on it, or further than `most`. */
-  nears(id: VehicleId, x: number, y: number, now: number, most: number): number | null;
-  /** Whether this one stands still now. */
-  stands(id: VehicleId, now: number): Standing | null;
-  where(
-    id: VehicleId,
-    now: number,
-  ): { x: number; y: number; high: number; dx: number; dy: number } | null;
-  /** Where it stops next, and in how many seconds. The closest one first. */
-  ahead(id: VehicleId, now: number, many: number): { name: string; seconds: number }[];
 }
 
 /** Somewhere in a station, from the first stair to the rails, or on board. */

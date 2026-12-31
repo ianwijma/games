@@ -1,14 +1,10 @@
 /**
  * What somebody has in their hands and what they do with it: which way a blow or a shot goes, when it lands, and
- * on whom or what. What that does to the town is in `town.ts`, the weapons themselves are in `arms.ts`, and the
+ * on whom or what. What that does to the town is in `town.ts`, the weapons themselves are in `people/arms.ts`, and the
  * way of a bullet is in `shots.ts`. No screen.
  */
 import { inBox, STEP, turnTo } from "../drive/car";
 import { hash, unit } from "../map/index";
-import type { Company } from "../shops/company";
-import type { Inside } from "../shops/inside";
-import type { Piece } from "../shops/pieces";
-import type { Walker } from "../traffic/people";
 import {
   ARMS,
   ARMS_INSIDE,
@@ -28,11 +24,15 @@ import {
   START,
   sharesWith,
   takesBullets,
-} from "./arms";
+} from "../people/arms";
+import type { Friend } from "../people/health";
+import type { Company } from "../shops/company";
+import type { Inside } from "../shops/inside";
+import type { Piece } from "../shops/pieces";
+import type { Walker } from "../traffic/people";
 import { isTank, paddingOf, trains } from "./army";
 import { BROAD } from "./chopper";
 import { groupOf, nextOf, type Only, pickOf } from "./groups";
-import type { Friend } from "./health";
 import { APART } from "./height";
 import type { End } from "./lives";
 import { boxOfKerb } from "./nearby";

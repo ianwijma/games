@@ -4,7 +4,7 @@
  */
 import type { ReactElement } from "react";
 import { useEffect, useRef } from "react";
-import { type Arm, type ArmId, isThrown } from "../play/arms";
+import { type Arm, type ArmId, isThrown } from "../people/arms";
 import { FAR, type Thumb } from "./thumb";
 
 const RED = "#c8322c";

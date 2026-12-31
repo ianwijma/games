@@ -5,8 +5,8 @@
  * and drive off. Nobody who is hurt gets up without them.
  */
 import { hash } from "../map/index";
+import { CREW, lookOf } from "../people/folk";
 import type { Body, Flow } from "./flow";
-import { CREW, lookOf } from "./folk";
 import type { Walker } from "./people";
 import type { Lane, Turn } from "./roads";
 

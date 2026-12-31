@@ -5,7 +5,7 @@
  */
 import { isBoat } from "../drive/vehicles";
 import { drivable } from "../map/index";
-import { NONE, threatOf } from "../play/arms";
+import { NONE, threatOf } from "../people/arms";
 import {
   A_DAY,
   aimOf,
