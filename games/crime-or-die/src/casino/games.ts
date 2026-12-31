@@ -2,8 +2,9 @@
  * Every game in a casino or an arcade, in one list: a line for each, and its definition in `games/<game>.ts`. What such a definition says is in
  * `gamedef.ts`. The names, and what a page can show, follow from this list. Pure.
  *
- * **It is light on purpose.** The sound and the screen take it for every picture, by `moments.ts`. A definition with the class in it that plays
- * the game would save one line, and make 85 files with all their engines out of the few that it is now, for 23 files of the sound and the screen.
+ * **It is light on purpose.** The sound and the screen ask it in every picture, by `moments.ts`. A definition with the class in it that plays the
+ * game would save a line in a second list, and bring every engine along: 14 of our packages in the place of 2, for 23 files of the sound and
+ * the screen. The compiler says when a game is in this list and not in the other one.
  *
  * The order says nothing: nobody stores it or sends it. A page hears of a game by its name, and of a table by its place in the room.
  */
