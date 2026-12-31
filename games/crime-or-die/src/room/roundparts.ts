@@ -53,11 +53,24 @@ type Vague<Part> = Part extends { readonly name: infer Name extends string }
     ? `${Name}: write it with satisfies`
     : never
   : never;
-/** What is wrong with the first list: the fields that no part keeps, those that two of them do, and whoever does not say what it does. */
+/** A part that takes what it remembers in `steps` and has no `remembers`: what it reckons with is not there. Or it is no object to write in. */
+type Forgetful<Part> = Part extends { readonly name: infer Name extends string }
+  ? Part extends { remembers(): infer Memory }
+    ? Memory extends object
+      ? never
+      : `${Name}: what it remembers has to be an object`
+    : Part extends { steps(...given: infer Given): void }
+      ? Given["length"] extends 0 | 1 | 2
+        ? never
+        : `${Name}: it has no remembers`
+      : never
+  : never;
+/** What is wrong with the first list: the fields that no part keeps, those that two of them do, and what is wrong with a part itself. */
 export type WrongIn<List extends Parts> =
   | Exclude<keyof HeadParts, NamesOf<List>>
   | Again<List>
-  | Vague<List[number]>;
+  | Vague<List[number]>
+  | Forgetful<List[number]>;
 /** What is wrong with the second one: who does something and is not in there, and who is in there without doing anything, or twice. */
 export type WrongAmong<List extends Parts, Kept extends Parts> =
   | Exclude<Busy<Kept>, NamesOf<List>>

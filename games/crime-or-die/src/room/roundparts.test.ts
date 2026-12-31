@@ -4,9 +4,9 @@
  * fields: `saveround.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import type { HeadParts } from "./head";
+import type { Head, HeadParts } from "./head";
 import type { GARAGE } from "./round/garage";
-import type { RoundPart } from "./roundpart";
+import type { RoundPart, Tick } from "./roundpart";
 import {
   dayBreaks,
   duskFalls,
@@ -81,6 +81,21 @@ describe("the lists do not compile", () => {
     const vague: Record<WrongIn<readonly [RoundPart<"garage">, Others]>, never> = {};
     const said: Record<WrongIn<readonly [typeof GARAGE, Others]>, never> = {};
     expect([vague, said]).toEqual([{}, {}]);
+  });
+
+  test("when a part steps with something that it does not remember, or that nobody can write in", () => {
+    type Steps = (head: Head, ctx: Tick, memory: { empty: number }) => void;
+    type Forgot = { name: "garage"; steps: Steps };
+    // @ts-expect-error: there is no `empty`, so all that it reckons with it is no number.
+    const forgot: Record<WrongIn<readonly [Forgot, Others]>, never> = {};
+    type Loose = { name: "garage"; steps: Steps; remembers: () => number };
+    // @ts-expect-error: a number stays what it was, whatever `steps` makes of it.
+    const loose: Record<WrongIn<readonly [Loose, Others]>, never> = {};
+    type Knows = { name: "garage"; steps: Steps; remembers: () => { empty: number } };
+    const knows: Record<WrongIn<readonly [Knows, Others]>, never> = {};
+    type Needs = { name: "garage"; steps: (head: Head, ctx: Tick) => void };
+    const needs: Record<WrongIn<readonly [Needs, Others]>, never> = {};
+    expect([forgot, loose, knows, needs]).toEqual([{}, {}, {}, {}]);
   });
 
   test("when a part does something in a tick and is not in the list for that, or is in there twice or for nothing", () => {
