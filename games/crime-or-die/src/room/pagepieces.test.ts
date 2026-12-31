@@ -334,6 +334,45 @@ describe("what hangs on their hook", () => {
     own.hears(102.4, { cars });
     expect(rolls(own, 102.45)).toEqual([]);
   });
+  test("with nothing on the hook after it, it goes to where the town has it when those seconds are over", () => {
+    const own = open({ cars });
+    const held = holds(own, 7);
+    own.mirror.step();
+    own.me.machines.holds = null;
+    expect(rolls(own, 100.2)).toEqual([held]);
+    const further = cars.map((c) => ({ ...c, x: c.x + 20 }));
+    for (const t of [102.3, 102.4, 102.5]) own.hears(t, { cars: further });
+    expect(rolls(own, 102.35)).toEqual([held]);
+    expect(rolls(own, 102.45)).toEqual([]);
+    // From there it slides, for a moment.
+    own.hears(103, { cars: further });
+    expect(rolls(own, 103)).toEqual([]);
+    expect(held.x).toBeCloseTo((cars[0]?.x ?? 0) + 20, 1);
+  });
+
+  /** A crate, and a lorry of somebody else whose trailer stands right there and gets a crate on it. Whether the first one is still here. */
+  const crateStays = (letsGo: boolean) => {
+    const crate = car(7, {
+      look: carLook({ vehicle: FLEET.findIndex((v) => v.name === "steelbox1"), was: 7, aboard: 0 }),
+    });
+    const lorry = (trailer: "low" | "box") =>
+      car(8, { trailer: { ...near(4, 4), dir: 0 }, look: carLook({ was: 8, trailer }) });
+    const own = open({ cars: [crate, lorry("low")] });
+    const held = holds(own, 7);
+    for (let k = 0; k < 2; k++) own.mirror.step();
+    const { x, y } = must(own.numbered(8).trailer);
+    Object.assign(held, { x, y });
+    if (letsGo) own.me.machines.holds = null;
+    own.mirror.step();
+    own.hears(100.1, { cars: [crate, lorry("box")] });
+    return own.mirror.loose.includes(held);
+  };
+  test("what still hangs on it is not what somebody put on a trailer below it", () => {
+    expect(crateStays(false)).toBe(true);
+    // But when they let it go there it is on the trailer now, and not here twice.
+    expect(crateStays(true)).toBe(false);
+  });
+
   test("one that the town had on their hook is free at that moment", () => {
     const held = cars.map((c) => ({ ...c, held: true }));
     const own = open({ cars: held });
@@ -762,6 +801,94 @@ describe("the job", () => {
     expect(seats()).toEqual([true, false]);
     own.hears(100.2, { cars });
     expect(seats()).toEqual([true, true]);
+    // One without a number is not the car with number 0.
+    expect(own.mirror.hasSeat(own.mirror.free(must(FLEET[0]), [1, 2, 3], 0.5, 1, 2, 0))).toBe(true);
+  });
+});
+
+describe("after a break in the connection", () => {
+  test("the helicopter, the job, the table and who watches them are still there until there is news", () => {
+    const own = open();
+    const { mirror, me } = own;
+    const air: Flying = {
+      ...{ ...near(0, 0), h: 9, dir: 1, lx: 1, ly: 2, sees: true, whole: 1, falls: false },
+      ...{ army: false, gun: "off", gx: 3, gy: 4 },
+    };
+    const [job, table] = [{ part: 0.5 }, { game: "one" }] as never[];
+    const watched = { nerves: 1, blind: false, card: null, told: false } as const;
+    me.seat = { place: {} } as never;
+    own.hears(100.1, { air, job: must(job), table: must(table), watched, barred: [4] });
+    own.shows(100.1);
+    mirror.forget();
+    const all = () => [mirror.jobOf(), mirror.tableOf(), mirror.watched(), mirror.barred()];
+    expect([mirror.flying, ...all()]).toEqual([air, job, table, watched, [4]]);
+    own.shows(100.2);
+    expect([mirror.flying, ...all()]).toEqual([air, job, table, watched, [4]]);
+  });
+
+  test("the car that is locked is still that one, for who sits in it", () => {
+    const cars = [car(8, { look: carLook({ aboard: 0 }) })];
+    const own = open({ cars });
+    own.hears(100.1, { cars, locked: 8 });
+    const locked = own.numbered(8);
+    own.me.hero.rides = locked;
+    own.mirror.forget();
+    expect(own.mirror.hasSeat(locked)).toBe(false);
+  });
+  test("news from before they sat down is still old", () => {
+    const own = open();
+    own.mirror.pay(1);
+    own.me.seat = { place: {} } as never;
+    own.mirror.sitDown(own.me, { unit: {} as never, place: { n: 3 } as never, stool: 2 });
+    own.hears(100.1, { ack: 1 });
+    own.mirror.forget();
+    own.hears(100.2, { ack: 1, table: { game: "one" } as never });
+    expect(own.mirror.tableOf()).toBeNull();
+  });
+  test("what they let go of right after it falls as always, and then goes to where the town has it", () => {
+    const cars = [car(7, { look: carLook({ aboard: 0 }) })];
+    const own = open({ cars });
+    const held = own.numbered(7);
+    own.me.machines.holds = held;
+    own.mirror.step();
+    own.mirror.forget();
+    own.shows(200);
+    own.me.machines.holds = null;
+    own.mirror.step();
+    const roll = vi.spyOn(own.mirror, "roll").mockImplementation(() => {});
+    own.hears(202, { cars });
+    own.shows(202);
+    own.mirror.step();
+    expect(roll.mock.calls).toEqual([[held]]);
+    own.hears(202.3, { cars });
+    own.shows(202.3);
+    own.mirror.step();
+    expect(roll).toHaveBeenCalledTimes(1);
+  });
+
+  const bag = { id: 5, what: "cash" as const, ...near(1, 1), h: 0 };
+  const lies = ({ mirror }: Own) => mirror.supplies.all.map((d) => d.id);
+  test("a bag that they took lies there again when the town begins again from before that", () => {
+    const own = open();
+    own.mirror.pay(1);
+    own.mirror.pay(2);
+    own.hears(100.1, { ack: 2, drops: [bag] });
+    own.mirror.grab(own.me, must(own.mirror.supplies.all[0]));
+    own.hears(100.2, { ack: 2, drops: [bag] });
+    expect(lies(own)).toEqual([]);
+    own.mirror.forget();
+    own.hears(100.3, { ack: 0, drops: [bag] });
+    expect(lies(own)).toEqual([5]);
+  });
+  test("a bag that they took stays away until the town knows, also when that counted further", () => {
+    const own = open();
+    own.hears(100.1, { drops: [bag] });
+    own.mirror.grab(own.me, must(own.mirror.supplies.all[0]));
+    // What they took is number 51 now.
+    own.hears(100.2, { ack: 50, drops: [bag] });
+    expect(lies(own)).toEqual([]);
+    own.hears(100.3, { ack: 51, drops: [bag] });
+    expect(lies(own)).toEqual([5]);
   });
 });
 
