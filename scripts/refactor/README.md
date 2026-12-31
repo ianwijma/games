@@ -58,6 +58,9 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
   - `shared` stays in the class: it is a getter with a setter. So does `isCarOf`, that takes any number.
   - A private method that keeps its line is not private any more, such as `dice`. The proof says which, and so does the pull request.
     Nobody calls one from outside: one more `town.dice()` shifts the row of dice for all.
+- **A guest's page, for part N3:** `part-plans-mirror.mjs`. `room/mirror.ts` is in no circle of types, so what comes out of it may not know
+  `Mirror`. With `host` in a plan the functions get another type, `ThisPage`, that says by name what they take. With `base` a part extends
+  another class than `Part`. Whatever that type asks has to be visible in the class before the move.
 - **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
   then. `through` in the plan keeps such a name on the player. **The move and the proof stop** when somebody in the game, its tests or
   `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it

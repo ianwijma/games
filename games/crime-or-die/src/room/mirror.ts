@@ -8,14 +8,13 @@ import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
 import { hang, STEP, turnTo } from "../drive/car";
 import { type Moor, ROPE } from "../drive/drift";
-import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
+import { crashTips, giveHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
 import { heightAt } from "../map/terrain";
 import type { City } from "../map/types";
 import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
-import { BOOM } from "../play/bang";
 import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
@@ -30,7 +29,6 @@ import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
 import { type Loose, standing } from "../play/loose";
 import type { Patch } from "../play/oil";
-import { PATROL } from "../play/patrol";
 import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
 import type { Raft } from "../play/rafts";
 import type { Line as ShotLine } from "../play/seats";
@@ -49,7 +47,6 @@ import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import { type Area, wider } from "../traffic/areas";
 import type { Jet } from "../traffic/brigade";
-import { CRAFT, type Told } from "../traffic/ferries";
 import { Body, Flow, type Service } from "../traffic/flow";
 import { Line } from "../traffic/line";
 import { Walker } from "../traffic/people";
@@ -57,6 +54,8 @@ import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
+import { afloat, deckOf } from "./mirror/decks";
+import { happened } from "./mirror/events";
 import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
@@ -65,7 +64,6 @@ import {
   type Controls,
   FLEET,
   isNewer,
-  lookFrom,
   MOST_LINES,
   MOST_REPORTS,
   NEUTRAL,
@@ -287,8 +285,9 @@ export class Mirror extends Town {
   me: World | null = null;
   declare readonly flow: MirrorFlow;
   declare readonly systems: PageSystems;
-  private readonly cars = new Map<Loose, Followed>();
-  private readonly byId = new Map<number, Loose>();
+  /** These, and some others that are not private, are for the pieces in `mirror/`: see `ThisPage` there. */
+  readonly cars = new Map<Loose, Followed>();
+  readonly byId = new Map<number, Loose>();
   private readonly puppets = new Map<number, Puppet>();
   private readonly folk = new Map<number, Shown>();
   /** Moments of the messages that came in, the newest last. */
@@ -308,7 +307,7 @@ export class Mirror extends Town {
   private helped = 0;
   private jails = 0;
   /** The car they drove after the last step, and the one they sat in beside the driver. */
-  private wheel: Loose | null = null;
+  wheel: Loose | null = null;
   private beside: Loose | null = null;
 
   constructor(flow: MirrorFlow, look: ParkedLook, diceOf?: (spot: number) => number) {
@@ -325,7 +324,7 @@ export class Mirror extends Town {
   /** Goes up when the owner's device goes on from a save. */
   epoch = 0;
   /** What is gone here, and in which epoch that was heard as news. Below zero: it is in the list. */
-  private readonly names = new Map<string, { x: number; y: number; epoch: number }>();
+  readonly names = new Map<string, { x: number; y: number; epoch: number }>();
   /** The list that came in last, how far it is handled, and whether what is not in it came back. */
   private list: Gone["list"] = [];
   private handled = 0;
@@ -531,7 +530,7 @@ export class Mirror extends Town {
     // It only comes with what is on the street, or in the shop they are in.
     const shop = me?.shop ?? 0;
     for (const [id, when] of this.grabbed) if (near.ack >= when) this.grabbed.delete(id);
-    const onDeck = this.deckOf(t, near);
+    const onDeck = deckOf(this, t, near);
     const drops = near.drops.filter((d) => !this.grabbed.has(d.id)).map(onDeck);
     all.splice(0, all.length, ...drops.map((d) => ({ ...d, much: 0, from: "", shop })));
     this.sacks = near.bags.map(onDeck);
@@ -544,31 +543,6 @@ export class Mirror extends Town {
     this.whose(near);
     this.seated(near);
     for (const part of FEATURES) part.hear(this, near);
-  }
-
-  /**
-   * A message says where a fire or a bag was on the map when it left. A ship that sails is somewhere else here: a bit behind the
-   * messages, or ahead of them for who steers it. So on a deck it comes on the same spot of that deck.
-   */
-  private deckOf(
-    t: number,
-    near: Near,
-  ): <T extends { x: number; y: number; h?: number }>(o: T) => T {
-    const decks = this.ships.all.flatMap((v) => {
-      const id = this.cars.get(v.car as Loose)?.id;
-      const then = near.cars.find((c) => c.id === id && c.id !== 0);
-      return then ? [{ v, then }] : [];
-    });
-    return (o) => {
-      for (const { v, then } of decks) {
-        const at = v.carries(o.h ?? v.plan.deck) ? v.since(then, o.x, o.y) : null;
-        if (at) return { ...o, x: at[0], y: at[1] };
-      }
-      // Of a ferry the clock says where it was, and where it is.
-      const { ferries } = this.flow;
-      const at = ferries.shift(o.x, o.y, o.h ?? CRAFT.deck, t, this.ships.clock ?? this.now);
-      return at ? { ...o, x: at.x, y: at.y } : o;
-    };
   }
 
   /** The cranes of the others, and for how many messages the town disagreed about what hangs on theirs. */
@@ -911,84 +885,10 @@ export class Mirror extends Town {
     }
   }
 
-  /** Something happened. `by` this player: then they saw it already. */
-  happened(e: TownEvent, myself: string | null) {
-    if (e.k === "took") {
-      for (let i = 0; i + 2 < e.keys.length; i += 3) {
-        const [name, x, y] = [e.keys[i] as string, Number(e.keys[i + 1]), Number(e.keys[i + 2])];
-        this.stands.gone(name, x, y);
-        this.names.set(name, { x, y, epoch: this.epoch });
-      }
-      return;
-    }
-    if (e.k === "blow" && e.to === myself) this.me?.fight.beaten(e.much, e.vx, e.vy, e.how);
-    if (e.k === "bill" && e.to === myself && this.me) this.me.bill = e.bill;
-    if (e.k === "stats" && e.to === myself) this.stats = e.stats;
-    if (e.k === "burn" && e.to === myself) this.me?.fight.scalded(e.much);
-    if (e.k === "shell" && e.by !== myself && this.me) {
-      const car = this.byId.get(e.car) ?? null;
-      // Of nobody who plays: then it is of the army.
-      const by = e.by === "" ? PATROL : null;
-      this.shells.launch(by, e.arm, e, e.far, this.me.near, e.shop, car);
-    }
-    if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
-    if (e.k === "haul" && e.to === myself) this.me?.hauled(e);
-    if (e.k === "inside") this.within(e, myself);
-    if (e.k === "fled") {
-      this.callers.fled(e.shop);
-      this.me?.hearsOf(e.shop, e.x, e.y);
-    }
-    if (e.k === "caller") {
-      const look = lookFrom(e);
-      const caller = look && { slot: e.slot, trip: e.trip, look };
-      if (caller) this.callers.met(e.shop, caller);
-      if (caller) this.me?.knows(e.shop)?.comings.welcomes(caller, e.door);
-    }
-    if (e.k === "holdup" && e.by !== myself) this.me?.seesHoldup(e.shop, e.stall);
-    if (e.k === "gain" && e.to === myself) this.me?.gains(e, e.x, e.y);
-    if (e.k === "ram" && e.to === myself) this.felt(e);
-    if (e.k === "shot") this.me?.glimpse(e, e.arm, e.shop);
-    if (e.k === "boom" && this.me?.shop === e.shop) {
-      const { x, y, h, size = BOOM } = e;
-      this.shells.over(x, y, 5);
-      super.show({ kind: "blast", x, y, h, size });
-      if (size < BOOM) super.show({ kind: "party", x, y, h, size });
-      if (this.friendlyFire || e.by === myself) this.me.blasted(x, y, size, null, e.shop);
-      if (e.by === myself) this.me.quake(x, y, size);
-    }
-    if (e.k !== "see" || (e.by !== undefined && e.by === myself)) return;
-    // Through the walls of a shop nobody sees anything.
-    if (e.shop !== undefined && e.shop !== this.me?.shop) return;
-    const { me } = this;
-    super.show(e.s);
-    if (e.s.kind !== "blast" || !me) return;
-    const { x, y, size } = e.s;
-    const car = e.car === undefined ? undefined : this.byId.get(e.car);
-    if (car) Object.assign(car, { damage: 100, fuse: -2 });
-    if (car && me.hero.car === car) this.wheel = null;
-    this.shells.over(x, y, 8);
-    // The rocket of a friend, while friendly fire is off.
-    if (e.of !== undefined && e.of !== myself && !this.friendlyFire) return;
-    me.blasted(x, y, size, car ?? null);
-    // Only this page moves the car they drive, so only here the blast can throw it.
-    const own = me.hero.car;
-    if (own && own !== car && hasHeft(own)) blast(own, x, y, size);
-  }
+  // --- What happened: see `mirror/events.ts` ---
 
-  /** Somebody in a shop was hit. Who did it saw it already, but not when several blows count as one. */
-  private within(e: Extract<TownEvent, { k: "inside" }>, myself: string | null) {
-    if (e.by === myself && !e.down) return;
-    // Also for a shop they only walk past, or are not even close to: when they come in, the same people lie there.
-    const { me } = this;
-    if (e.down && e.hurts) this.remembers(e.shop, e.n);
-    for (const place of me ? [...me.shops.values(), ...me.halls] : []) {
-      if (place.id !== e.shop) continue;
-      if (place === me?.company || place === me?.hole) {
-        // The people there know who it was, also when that is somebody on another page.
-        const foe = e.by === myself ? me.foeIn(place) : me.rivalIn(place, e.by);
-        this.brawled(place, e.n, e.down, e, foe);
-      } else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
-    }
+  happened(e: TownEvent, myself: string | null) {
+    return happened(this, e, myself);
   }
 
   // --- Where everything is, for one picture ---
@@ -1062,17 +962,12 @@ export class Mirror extends Town {
     }
     this.flow.bodies.push(p);
   }
-
-  /** What a message said about something, on the deck of a ferry as it lies now: see `Ferries.sailed`. */
-  private afloat<S extends Told>(s: S, now: number): S {
-    return this.flow.ferries.sailed(s, this.ships.clock ?? now);
-  }
   private walks(w: Shown, now: number, passed: number) {
     const at = w.track.at(now);
     if (!at) return;
     const { part } = at;
     const [a, b] = [at.a, at.b].map((s) => {
-      const { x, y, dir } = this.afloat({ t: s.t, x: s.x, y: s.y, h: s.low, dir: s.dir }, now);
+      const { x, y, dir } = afloat(this, { t: s.t, x: s.x, y: s.y, h: s.low, dir: s.dir }, now);
       return { ...s, x, y, dir };
     }) as [typeof at.a, typeof at.b];
     if (w.own > now && b.state !== "fly" && b.state !== "lie") {
@@ -1116,7 +1011,7 @@ export class Mirror extends Town {
     const at = f.track.at(now);
     if (!at) return;
     const { part } = at;
-    const [a, b] = [this.afloat(at.a, now), this.afloat(at.b, now)];
+    const [a, b] = [afloat(this, at.a, now), afloat(this, at.b, now)];
     const t = Math.min(part, 2.5);
     const inside = Math.min(1, t);
     const long = Math.max(0.01, b.t - a.t);
@@ -1364,7 +1259,7 @@ export class Mirror extends Town {
     return f !== undefined && f.driver !== null && f.own > this.shownAt;
   }
   /** On the page of another player they were hit. When they did not feel it here, they do now. */
-  private felt({ car, dvx, dvy, dspin, hard }: Extract<TownEvent, { k: "ram" }>) {
+  felt({ car, dvx, dvy, dspin, hard }: Extract<TownEvent, { k: "ram" }>) {
     const { me } = this;
     const own = me?.hero.car;
     const other = this.byId.get(car);

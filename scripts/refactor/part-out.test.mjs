@@ -1061,6 +1061,47 @@ describe("a section of a class below it", () => {
   });
 });
 
+describe("a section that may not know its class", () => {
+  const PIECE = { base: { name: "Piece", from: "play/world/piece" }, self: "page" };
+  const HOST = { host: { name: "ThisPage", from: "play/world/piece" }, self: "page" };
+  test("a part extends another class, and has its player under the name of that", () => {
+    const own = { ...plan, ...PIECE };
+    const { left, out } = moved(WAS, own);
+    assert.match(out, /^export class Jumps extends Piece \{$/m);
+    assert.match(out, /^import \{ Piece \} from "\.\/piece";$/m);
+    assert.match(out, /const \{ hero \} = this\.page;\s+const \{ high \} = this;/);
+    assert.match(out, /this\.page\.tells\(this\.page\);/);
+    assert.doesNotMatch(out, /World|\bme\b|play\/part/);
+    assert.match(verify(WAS, left, out, own), /^The same: 4 members/);
+    for (const [from, to, says] of [
+      ["extends Piece", "extends Part", /What the part extends/],
+      ["tells(this.page)", "tells(this)", /gives itself away/],
+      ["this.page.tells(", "this.me.tells(", /jump is not the same/],
+      ['"./piece"', '"./pieces"', /Where Piece comes from/],
+    ]) {
+      assert.ok(out.includes(from), from);
+      assert.throws(() => verify(WAS, left, out.replace(from, to), own), says);
+    }
+  });
+  test("functions get a type that says what they use, and not the class", () => {
+    const own = { ...plan, ...HOST, as: "functions", names: ["jump", "land"], stays: { jump: "" } };
+    const { left, out } = moved(WAS, own);
+    assert.match(out, /^import type \{ ThisPage \} from "\.\/piece";$/m);
+    assert.match(out, /function jump\(page: ThisPage, to: Spot, far = 1\): boolean \{/);
+    assert.match(out, /function land\(page: ThisPage\) \{/);
+    assert.doesNotMatch(out, /World/);
+    assert.match(verify(WAS, left, out, own), /^The same: 2 members/);
+    for (const [from, to, says] of [
+      ["land(page: ThisPage)", "land(page: World)", /land does not begin with the player/],
+      ["import type { ThisPage }", "import { ThisPage }", /takes a value of play\/world\/piece/],
+      ['"./piece"', '"./pieces"', /Where ThisPage comes from/],
+    ]) {
+      assert.ok(out.includes(from), from);
+      assert.throws(() => verify(WAS, left, out.replace(from, to), own), says);
+    }
+  });
+});
+
 describe("a section without state becomes functions", () => {
   const own = {
     ...{ from: "play/world.ts", of: "World", to: "play/world/selling.ts", as: "functions" },
