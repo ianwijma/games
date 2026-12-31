@@ -951,8 +951,8 @@ export class Mirror extends Town {
     if (e.k === "boom" && this.me?.shop === e.shop) {
       const { x, y, h, size = BOOM } = e;
       this.shells.over(x, y, 5);
-      super.show({ kind: "blast", x, y, h, size });
-      if (size < BOOM) super.show({ kind: "party", x, y, h, size });
+      this.show({ kind: "blast", x, y, h, size });
+      if (size < BOOM) this.show({ kind: "party", x, y, h, size });
       if (this.friendlyFire || e.by === myself) this.me.blasted(x, y, size, null, e.shop);
       if (e.by === myself) this.me.quake(x, y, size);
     }
@@ -960,7 +960,7 @@ export class Mirror extends Town {
     // Through the walls of a shop nobody sees anything.
     if (e.shop !== undefined && e.shop !== this.me?.shop) return;
     const { me } = this;
-    super.show(e.s);
+    this.show(e.s);
     if (e.s.kind !== "blast" || !me) return;
     const { x, y, size } = e.s;
     const car = e.car === undefined ? undefined : this.byId.get(e.car);
