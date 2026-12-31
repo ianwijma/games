@@ -109,7 +109,7 @@ export function partsShow(page: PageTown, head: Head, me: string) {
   for (const part of KEPT) part.shows?.(page, head[part.name], me);
 }
 
-type Remembering =Extract<(typeof KEEPS)[number], { remembers: unknown }>;
+type Remembering = Extract<(typeof KEEPS)[number], { remembers: unknown }>;
 /** What the owner's device remembers of them, each under its name. */
 export type Memories = {
   [Part in Remembering as Part["name"]]: ReturnType<Part["remembers"]>;
