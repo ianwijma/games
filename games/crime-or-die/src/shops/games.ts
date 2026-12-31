@@ -5,6 +5,7 @@
  * Everybody in a club is an adult and wears clothes.
  *
  * The places are in `games/`, a file for each sort. Which shop stands where is a roll over this list in its order: `kinds.ts`.
+ * One more gives every city other shops: `kinds.test.ts` is red then.
  */
 import { ARCADES } from "./games/arcades";
 import { CASINOS } from "./games/casinos";
