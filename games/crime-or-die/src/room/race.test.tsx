@@ -4,9 +4,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { RaceSight } from "../play/races";
+import type { World } from "../play/world";
 import { mixer } from "../sound/mixer";
-import type { RoomPage } from "./page";
-import { placeText, RaceLine, timeText } from "./race";
+import { placeText, RACES, timeText } from "./race";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -33,12 +33,15 @@ beforeEach(() => {
   root = createRoot(place);
   [race, heard] = [null, []];
   vi.spyOn(mixer, "play").mockImplementation((name) => void heard.push(name));
+  // Somebody new every time, as in another city: a line that keeps the first one shows the race of the last city.
   const page = {
     get world() {
-      return { race };
+      const sight = race;
+      return { town: { systems: { races: { sight: () => sight } } } } as unknown as World;
     },
-  } as unknown as RoomPage;
-  act(() => root.render(<RaceLine page={page} name={(id) => `Player ${id}`} />));
+  };
+  const { Line } = RACES;
+  act(() => root.render(<Line page={page} name={(id) => `Player ${id}`} />));
 });
 afterEach(() => {
   act(() => root.unmount());

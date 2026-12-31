@@ -4,14 +4,14 @@
  */
 import "./wanted.css";
 import type { ReactElement } from "react";
+import { useBeat } from "../designer/beat";
 import { countdown } from "../designer/clock";
+import { moneyText } from "../designer/moneytext";
 import type { Goal } from "../play/goal";
 import { cargoOf, goalOf, type Hit, type HitKind, saysOf } from "../play/hitlist";
 import { farText } from "../play/places";
 import type { World } from "../play/world";
-import { useBeat } from "./oddjobs";
 import type { RoomPage } from "./page";
-import { dollars } from "./today";
 import { Picture } from "./wanted";
 
 const PICTURES: Record<Exclude<HitKind, "wreck">, ReactElement> = {
@@ -127,7 +127,7 @@ export function YourHits({
             )}
             <div>
               <h3>{title}</h3>
-              <b>{dollars(pays)}</b>
+              <b>{moneyText(pays)}</b>
             </div>
             <p>{stepOf(hit, world, page.now)}</p>
             {state !== "done" && <p data-says>“{about}”</p>}
@@ -169,7 +169,7 @@ export function HitLine({ page }: { page: RoomPage }) {
       <p>
         <strong>{line}</strong>
         <span>
-          {about}, {dollars(pays)}
+          {about}, {moneyText(pays)}
         </span>
       </p>
     </section>
