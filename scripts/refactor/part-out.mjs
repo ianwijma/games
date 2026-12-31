@@ -37,7 +37,7 @@
 // It reads the code as a tree. A member moves as its own piece of text, with the comment above it. In there `this.hero` becomes
 // `this.me.hero`, and what moved along stays `this.above`. In the class that is left `this.above` becomes `this.climbs.above`.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
@@ -108,12 +108,159 @@ function edited(text, edits) {
   return out;
 }
 
+// --- What cannot move ---
+//
+// Each of these would give code that runs, and that does something else. The move and the proof both ask them.
+
+const some = (node, is) =>
+  is(node) || (ts.forEachChild(node, (n) => some(n, is) || undefined) ?? false);
+const isSuper = (n) => n.kind === SyntaxKind.SuperKeyword;
+/** A function, a method in `{ … }` or a class: a `this` in there is another one. Not an arrow. */
+const isScope = (n) =>
+  ts.isFunctionExpression(n) ||
+  ts.isFunctionDeclaration(n) ||
+  ts.isClassLike(n) ||
+  (ts.isObjectLiteralExpression(n.parent) && (ts.isMethodDeclaration(n) || ts.isAccessor(n)));
+const hasOwnThis = (n) => isScope(n) && some(n, isThis);
+const isAsync = (m) => m.modifiers?.some(({ kind }) => kind === SyntaxKind.AsyncKeyword) ?? false;
+const isStatic = ({ kind }) => kind === SyntaxKind.StaticKeyword;
+/** `this`, also when it stands in a cast or between brackets. */
+function isPlayer(n) {
+  if (isThis(n)) return true;
+  const isAround =
+    ts.isAsExpression(n) || ts.isParenthesizedExpression(n) || ts.isNonNullExpression(n);
+  return (isAround || ts.isSatisfiesExpression(n)) && isPlayer(n.expression);
+}
+/** Whether something runs when a field gets its first value, or looks at the player. What is in an arrow runs later. */
+function runsAtOnce(n) {
+  if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) return false;
+  // A new list with nothing in it asks nobody.
+  const isEmpty =
+    ts.isNewExpression(n) &&
+    /^(Weak)?(Map|Set)$/.test(n.expression.getText()) &&
+    (n.arguments?.length ?? 0) === 0;
+  if (isEmpty) return false;
+  if (ts.isCallExpression(n) || ts.isNewExpression(n) || isThis(n)) return true;
+  if (ts.isTaggedTemplateExpression(n)) return true;
+  return ts.forEachChild(n, (c) => runsAtOnce(c) || undefined) ?? false;
+}
+
+/** Stops a plan that would change what the game does. `own`: the class before the move. */
+function mayMove(plan, own) {
+  const { names, stays, through = [] } = plan;
+  const isMoved = new Set(names);
+  const byName = (name) => own.members.filter((m) => nameOf(m) === name);
+  const isMethod = (name) => byName(name).some(ts.isMethodDeclaration);
+  for (const name of Object.keys(stays)) if (!isMoved.has(name)) fail(`${name} does not move`);
+  for (const name of through) if (!(name in stays)) fail(`${name} has to stay to go through it`);
+
+  for (const name of names) {
+    const [m, more] = byName(name);
+    if (!m) fail(`${plan.of} has no ${name}`);
+    if (more || ts.isSetAccessor(m)) fail(`${name} is there twice, or is only written`);
+    if (m.modifiers?.some(isStatic)) fail(`${name} is of the class, and not of a player`);
+    if (!ts.isPropertyDeclaration(m) && !m.body) fail(`${name} has no body`);
+    if (some(m, isSuper)) fail(`${name} has a \`super\`: outside it is another`);
+    if (some(m, hasOwnThis)) fail(`${name} has a \`this\` of its own in there`);
+    if (some(m, ts.isThisTypeNode)) fail(`${name} has \`this\` as a type: outside it is another`);
+    if (some(m, (n) => ts.isIdentifier(n) && n.text === "arguments" && isMeant(n))) {
+      fail(`${name} counts its \`arguments\``);
+    }
+    if (m.modifiers?.some(isOverride) && !(name in stays)) {
+      fail(
+        `${name} has an \`override\`, so it has to stay: ${plan.of} would get the one below again`,
+      );
+    }
+    if (!(name in stays) || ts.isPropertyDeclaration(m)) continue;
+    // The line that hands it on has the same head, and runs first.
+    if (isAsync(m) || m.asteriskToken)
+      fail(`${name} gives something later: that cannot be handed on`);
+    for (const p of m.parameters) {
+      if (p.initializer && runsAtOnce(p.initializer)) {
+        fail(`${name} works out what it takes: that would be done twice`);
+      }
+    }
+  }
+
+  // How something of the player is asked for, in what moves and in what stays.
+  for (const m of own.members) {
+    const goes = isMoved.has(nameOf(m));
+    const says = (n) =>
+      `${nameOf(m) ?? "The constructor"} has ${n.getText().replace(/\s+/g, " ").slice(0, 60)}`;
+    /** Whether that name is at another place than before for the code of `m`. */
+    const isElsewhere = (name) => {
+      if (!isMoved.has(name) || through.includes(name)) return false;
+      return goes || !isFunctions(plan) || !(name in stays);
+    };
+    const visit = (n) => {
+      if (hasOwnThis(n)) return;
+      if (ts.isPropertyAccessExpression(n) && isPlayer(n.expression)) {
+        const name = n.name.text;
+        const isCast = !isThis(n.expression);
+        if (isMoved.has(name) && isCast) fail(`${says(n)}: a cast on something that moves`);
+        const isCalled = ts.isCallExpression(n.parent) && n.parent.expression === n;
+        // Such as `this.land.bind(this)`: it would get the wrong \`this\`.
+        if (isElsewhere(name) && isMethod(name) && !isCalled) {
+          fail(`${says(n.parent)}: ${name} is not only called`);
+        }
+      }
+      if (ts.isElementAccessExpression(n) && isPlayer(n.expression)) {
+        const name = ts.isStringLiteralLike(n.argumentExpression) && n.argumentExpression.text;
+        if (name === false || isMoved.has(name)) fail(`${says(n)}: nobody can say where that is`);
+      }
+      if ((ts.isSpreadAssignment(n) || ts.isSpreadElement(n)) && isPlayer(n.expression)) {
+        fail(`${says(n)}: a copy of the player has less in it`);
+      }
+      if (ts.isVariableDeclaration(n) && n.initializer && isPlayer(n.initializer)) {
+        for (const e of ts.isObjectBindingPattern(n.name) ? n.name.elements : []) {
+          const name = (e.propertyName ?? e.name).getText();
+          if (e.dotDotDotToken) fail(`${says(n)}: the rest of the player is less`);
+          if (isElsewhere(name) && isMethod(name)) fail(`${says(n)}: ${name} is not only called`);
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(m);
+  }
+
+  if (isFunctions(plan)) {
+    for (const name of names) {
+      if (byName(name).some(ts.isPropertyDeclaration)) fail(`${name} is state: that needs a part`);
+    }
+    return;
+  }
+  // A part is made where its field stands, and with it all its fields get their first value.
+  const all = own.members.map(nameOf);
+  const made = all.indexOf(plan.after);
+  if (made < 0) fail(`${plan.of} has no ${plan.after}`);
+  for (const [k, m] of own.members.entries()) {
+    if (!ts.isPropertyDeclaration(m) || !m.initializer) continue;
+    const between = all.slice(made + 1, k);
+    if (isMoved.has(nameOf(m))) {
+      const isThere = made < k && between.every((name) => isMoved.has(name));
+      if (runsAtOnce(m.initializer) && !isThere) {
+        fail(`${nameOf(m)} works out its first value: then \`after\` has to be right above it`);
+      }
+    } else if (k <= made && asksAtOnce(m.initializer, isMoved)) {
+      fail(`${nameOf(m)} asks for something that moves, before the part is there`);
+    }
+  }
+}
+/** Whether a first value looks at one of these. */
+function asksAtOnce(n, names) {
+  if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) return false;
+  if (ts.isPropertyAccessExpression(n) && isThis(n.expression)) return names.has(n.name.text);
+  return ts.forEachChild(n, (c) => asksAtOnce(c, names) || undefined) ?? false;
+}
+
 // --- The move ---
 
 /** What has to change inside a node, when `homeOf` says where something of `this` is now. `bare`: what `this` by itself becomes. */
 function rehomed(node, homeOf, bare) {
   const edits = [];
   const visit = (n) => {
+    // In something that stays: what is in there is not the player.
+    if (hasOwnThis(n)) return;
     if (ts.isPropertyAccessExpression(n) && isThis(n.expression)) {
       const home = homeOf(n.name.text);
       if (home !== "this") edits.push([n.expression.getStart(), n.expression.end, home]);
@@ -128,17 +275,11 @@ function rehomed(node, homeOf, bare) {
       return;
     }
     if (isThis(n) && bare !== "this") edits.push([n.getStart(), n.end, bare]);
-    hasNoOther(n);
     ts.forEachChild(n, visit);
   };
   visit(node);
   return edits;
 }
-function hasNoOther(n) {
-  if (ts.isFunctionExpression(n) || ts.isClassLike(n)) fail("A `this` of its own in there");
-}
-const hasSuper = (n) =>
-  n.kind === SyntaxKind.SuperKeyword || (ts.forEachChild(n, hasSuper) ?? false);
 
 /**
  * The same for functions. `this.sale()` becomes `sale(me)` for each name that `isDirect`, and `this.car` becomes `me.car`. `self`: what
@@ -148,6 +289,7 @@ function calledDirectly(node, all, plan, isDirect, self) {
   const edits = [];
   const calls = new Set();
   const visit = (n) => {
+    if (hasOwnThis(n)) return;
     if (ts.isPropertyAccessExpression(n) && isThis(n.expression) && isDirect(n.name.text)) {
       const name = n.name.text;
       const now = calledNow(plan, name);
@@ -156,10 +298,9 @@ function calledDirectly(node, all, plan, isDirect, self) {
         edits.push([n.getStart(), n.end, `${now}(${self})`]);
         return;
       }
+      // `mayMove` made sure that it is a call.
       const { parent } = n;
-      const isCall = ts.isCallExpression(parent) && parent.expression === n;
-      if (!isCall || parent.questionDotToken)
-        fail(`${name} is not only called: ${parent.getText()}`);
+      if (parent.questionDotToken) fail(`${name} is always there: ${parent.getText()}`);
       const isMore = parent.arguments.length > 0;
       edits.push([n.getStart(), parent.arguments.pos, `${now}(${self}${isMore ? ", " : ""}`]);
       return;
@@ -172,7 +313,6 @@ function calledDirectly(node, all, plan, isDirect, self) {
       }
     }
     if (isThis(n) && self !== "this") edits.push([n.getStart(), n.end, self]);
-    hasNoOther(n);
     ts.forEachChild(n, visit);
   };
   visit(node);
@@ -195,13 +335,12 @@ function calledDirectly(node, all, plan, isDirect, self) {
 function functionOf(m, all, plan, isDirect, isSeen) {
   const text = m.getSourceFile().text;
   const name = nameOf(m);
-  if (m.modifiers?.some((x) => !isHiding(x) && !isOverride(x))) fail(`What is ${name}?`);
   const start = m.getFullStart();
   const inside = calledDirectly(m, all, plan, isDirect, "me");
   const isMore = m.parameters.length > 0;
   inside.push([
     ...[m.getStart(), m.name.end],
-    `${isSeen ? "export " : ""}function ${calledNow(plan, name)}`,
+    `${isSeen ? "export " : ""}${isAsync(m) ? "async " : ""}function${m.asteriskToken ? "*" : ""} ${calledNow(plan, name)}`,
   ]);
   inside.push([m.parameters.pos, m.parameters.pos, `me: ${plan.of}${isMore ? ", " : ""}`]);
   const at = inside.map(([from, to, by]) => [from - start, to - start, by]);
@@ -396,21 +535,12 @@ export function moved(text, plan) {
   const { names, field, part, outside, stays, through = [], heads = [] } = plan;
   const tree = treeOf(text);
   const own = classIn(tree, plan.of);
+  mayMove(plan, own);
   const all = new Map(own.members.map((m) => [nameOf(m), m]));
-  const goes = names.map((name) => all.get(name) ?? fail(`${plan.of} has no ${name}`));
-  for (const name of Object.keys(stays)) if (!names.includes(name)) fail(`${name} does not move`);
-  for (const name of through) if (!(name in stays)) fail(`${name} has to stay to go through it`);
-  for (const m of goes)
-    if (hasSuper(m)) fail(`${nameOf(m)} has a \`super\`: outside it is another`);
+  const goes = names.map((name) => all.get(name));
   const isMoved = new Set(names);
   const isAlone = isFunctions(plan);
-  if (isAlone) {
-    nameIsFree(tree, plan);
-    for (const m of goes) {
-      if (!ts.isGetAccessor(m) && !ts.isMethodDeclaration(m))
-        fail(`${nameOf(m)} is state: that needs a part`);
-    }
-  }
+  if (isAlone) nameIsFree(tree, plan);
 
   // The class that is left.
   const homeLeft = (name) =>
@@ -460,7 +590,7 @@ export function moved(text, plan) {
   }
   if (!isAlone) {
     if (all.has(field)) fail(`${plan.of} has a ${field} already`);
-    const last = all.get(plan.after) ?? fail(`${plan.of} has no ${plan.after}`);
+    const last = all.get(plan.after);
     edits.push([last.end, last.end, `\n  ${plan.says}\n  readonly ${field} = new ${part}(this);`]);
   }
   const outer = [
@@ -552,48 +682,122 @@ export function moved(text, plan) {
 
 // --- The proof ---
 //
-// Both files are read as rows of words, comments too. `this.me` and `this.climbs` are read as `this`, and so are the `me` of a function
-// and `sale(me)`. So it does not see whether something goes through the player, as `through` in the plan asks. Then every member of the class
-// and everything outside of it has to be there once, with the same words as before. What is new in the class is the field and the lines
-// that hand something on, and those have to be exactly what the plan makes. Every name has to come from the same file as before.
+// Four things, one after the other:
+//
+// 1. Nothing goes that cannot: the list above once more.
+// 2. Both files are read as rows of words, comments too. `this.me` and `this.climbs` are read as `this`, and so are the `me` of a function
+//    and `sale(me)`. Then every member of the class and everything outside of it has to be there once, with the same words as before.
+//    What is new in the class is the field and the lines that hand something on, exactly as the plan makes them.
+// 3. Every name comes from the same file as before, and is exported there.
+// 4. The move is made again, and has to give this very code. That alone would say nothing about the move itself. The others do.
+//
+// By hand it also asks `missedBy`, with the class as it was: whether somebody writes or replaces a name in a way that misses it now.
 
-/** The words of a piece of code in a row. */
-function wordsOf(node, homes) {
+/**
+ * The words of a piece of code in a row. `homes`: what `this.me` or `this.climbs` is read as `this` for. `calls`: how a function is read
+ * as the member that it was, see `callsOf`. `raw`: the lines above a section count too, and nothing is put in another order.
+ */
+function wordsOf(node, { homes = [], calls, raw = false } = {}) {
   const text = node.getSourceFile().text;
   const words = [];
   const says = (comments) => {
     for (const { pos, end } of comments ?? []) {
       const said = text.slice(pos, end);
-      if (!isHead(said)) words.push(said.replace(/\s+/g, " "));
+      if (raw || !isHead(said)) words.push(said.replace(/\s+/g, " "));
     }
+  };
+  /** These words in the place of a node, with the comments around it. */
+  const instead = (n, ...by) => {
+    says(ts.getLeadingCommentRanges(text, n.getFullStart()));
+    words.push(...by);
+    says(ts.getTrailingCommentRanges(text, n.end));
   };
   // A comment with two stars is a node too. Those are read as comments, before the word that comes after them.
   const { FirstJSDocNode, LastJSDocNode } = SyntaxKind;
   const visit = (n) => {
     if (n.kind >= FirstJSDocNode && n.kind <= LastJSDocNode) return;
+    if (ts.isPropertyAccessExpression(n) && isThis(n.expression) && homes.includes(n.name.text)) {
+      instead(n, "this");
+      return;
+    }
+    if (isThis(n) && homes.includes("me")) {
+      const { parent } = n;
+      const isTaken = ts.isVariableDeclaration(parent) && ts.isObjectBindingPattern(parent.name);
+      // `this` alone is the player. In a part it may not be the part.
+      if (!isTaken && !(ts.isPropertyAccessExpression(parent) && parent.expression === n)) {
+        fail(`A part gives itself away: ${parent.getText()}`);
+      }
+    }
+    if (calls && ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
+      const [who, ...given] = n.arguments;
+      const was = calls.names.get(n.expression.text);
+      if (was && who && calls.isSelf(who)) {
+        if (was.isGetter && given.length > 0) fail(`${n.getText()} takes something`);
+        instead(n.expression, "this", ".", was.name);
+        if (was.isGetter) return;
+        words.push("(");
+        for (const [k, arg] of given.entries()) {
+          if (k > 0) words.push(",");
+          visit(arg);
+        }
+        words.push(")");
+        says(ts.getTrailingCommentRanges(text, n.end));
+        return;
+      }
+    }
+    if (calls && ts.isIdentifier(n) && calls.isSelf(n) && isMeant(n)) {
+      instead(n, "this");
+      return;
+    }
+    if (n === node && calls && ts.isFunctionDeclaration(n)) {
+      asMember(n);
+      return;
+    }
     if (n.getChildCount() > 0) {
       for (const c of n.getChildren()) visit(c);
       return;
     }
-    if (n.end === n.getStart()) return;
-    says(ts.getLeadingCommentRanges(text, n.getFullStart()));
-    words.push(n.getText());
-    says(ts.getTrailingCommentRanges(text, n.end));
+    if (n.end > n.getStart()) instead(n, n.getText());
+  };
+  /** The head of a function as that of the member it was, and then all that is in it. */
+  const asMember = (f) => {
+    const was = calls.names.get(f.name.text);
+    const [me, ...given] = f.parameters;
+    if (me?.getText() !== `me: ${calls.of}`) fail(`${f.name.text} does not begin with the player`);
+    says(ts.getLeadingCommentRanges(text, f.getFullStart()));
+    if (isAsync(f)) words.push("async");
+    if (f.asteriskToken) words.push("*");
+    if (was.isGetter) words.push("get");
+    words.push(was.name);
+    const after = f.getChildren();
+    for (const c of after.slice(after.indexOf(f.name) + 1)) {
+      if (c.kind !== SyntaxKind.SyntaxList || c.getStart() !== me.getStart()) visit(c);
+      else {
+        for (const [k, p] of given.entries()) {
+          if (k > 0) words.push(",");
+          visit(p);
+        }
+      }
+    }
   };
   visit(node);
-  let row = words.join(" ");
-  // `this` alone is the player. In a part it may not be the part.
-  if (homes.includes("me") && / this (?!\.|;)/.test(row)) fail(`A part gives itself away: ${row}`);
-  for (const home of homes) row = row.replace(new RegExp(`\\bthis \\. ${home}\\b`, "g"), "this");
-  return settled(row);
+  // The formatter puts a comma at the end of a list when it is on more than one line.
+  const row = words.filter((w, k) => w !== "," || !/^[)\]}]$/.test(words[k + 1] ?? "")).join(" ");
+  return raw ? row : settled(row);
 }
-/**
- * Two lines that take something out of `this` are the same as one, in any order: nothing runs in between. And the formatter puts commas
- * at the end of a list when it is on more than one line.
- */
+/** How functions are read as members: `sale(me, 3)` as `this.sale(3)`, and in a function `me` as `this`. */
+function callsOf(plan, all, isSelf) {
+  const names = plan.names.map((name) => [
+    calledNow(plan, name),
+    { name, isGetter: ts.isGetAccessor(all.get(name)) },
+  ]);
+  return { of: plan.of, names: new Map(names), isSelf };
+}
+const isMe = (n) => ts.isIdentifier(n) && n.text === "me";
+/** Two lines that take something out of `this` are the same as one, in any order: nothing runs in between. */
 function settled(row) {
   const takes = /(?:const \{ [^{}]* \} = this ; ?)+/g;
-  return row.replace(/, ([)\]}])/g, "$1").replace(takes, (all) => {
+  return row.replace(takes, (all) => {
     const names = [...all.matchAll(/const \{ ([^{}]*) \}/g)].flatMap(([, list]) =>
       list.trim().split(" , "),
     );
@@ -603,36 +807,19 @@ function settled(row) {
 const withoutHiding = (row) =>
   row.replace(/^((?:\/\*.*?\*\/ )*)(?:private |protected )?(?:override )?/, "$1");
 
-/** The row of words of a function, as that of the member it was. */
-function asMember(row, name, all, plan) {
-  const isGetter = ts.isGetAccessor(all.get(name));
-  const now = calledNow(plan, name);
-  const begins = new RegExp(
-    `^((?:/\\*.*?\\*/ )?)(?:export )?function ${now} (.*?)\\( me : ${plan.of} (?:, )?`,
-  );
-  if (!begins.test(row))
-    fail(`${now} does not begin as a function of ${plan.of}: ${row.slice(0, 200)}`);
-  const own = row.replace(begins, `$1${isGetter ? "get " : ""}${name} $2( `);
-  // A dot between two names stands alone. One at the end of a comment does not.
-  const alone = /(?<! \. )\bme\b(?= (?!:))/g;
-  return settled(calledOnThis(own, "me", all, plan).replace(alone, "this"));
-}
-/** `sale ( me , 3 )` as `this . sale ( 3 )`. */
-function calledOnThis(row, self, all, plan) {
-  let out = row;
-  for (const name of plan.names) {
-    const now = calledNow(plan, name);
-    const call = new RegExp(`(?<! \\. |function )\\b${now} \\( ${self} (, )?`, "g");
-    out = ts.isGetAccessor(all.get(name))
-      ? out.replace(new RegExp(`(?<! \\. )\\b${now} \\( ${self} \\)`, "g"), `this . ${name}`)
-      : out.replace(call, `this . ${name} ( `);
-  }
-  return out;
+/** A whole file as rows of words: its imports in one order, for the formatter sorts them, and then every statement as it stands. */
+function rowsOf(text, file) {
+  const tree = treeOf(text);
+  const top = (ts.getLeadingCommentRanges(text, 0) ?? []).map((c) => text.slice(c.pos, c.end));
+  const imports = [...broughtBy(tree, file)].map((one) => JSON.stringify(one)).sort();
+  const rest = tree.statements.filter((s) => !ts.isImportDeclaration(s));
+  return [...top, ...imports, ...rest.map((s) => wordsOf(s, { raw: true }))].join("\n");
 }
 
 export function verify(was, left, out, plan) {
   const [before, after, part] = [was, left, out].map(treeOf);
   const [old, rest] = [classIn(before, plan.of), classIn(after, plan.of)];
+  mayMove(plan, old);
   const isAlone = isFunctions(plan);
   const own = isAlone ? undefined : classIn(part, plan.part);
   const isMoved = new Set(plan.names);
@@ -644,14 +831,12 @@ export function verify(was, left, out, plan) {
     const near = (row) => row.slice(Math.max(0, k - 60), k + 80);
     fail(`${what} is not the same.\n  was: ${near(a)}\n  is:  ${near(b)}`);
   };
-  const listOf = (c, homes) => c.members.map((m) => [nameOf(m), wordsOf(m, homes)]);
+  const listOf = (c, how) => c.members.map((m) => [nameOf(m), wordsOf(m, how)]);
   // Members that stayed, in their order, and those that moved, in theirs.
-  const stayed = listOf(old, []).filter(([name]) => !isMoved.has(name));
+  const stayed = listOf(old).filter(([name]) => !isMoved.has(name));
   const isNew = ([name]) => (!isAlone && name === plan.field) || isMoved.has(name);
-  const now = listOf(rest, isAlone ? [] : [plan.field]);
-  const kept = now
-    .filter((m) => !isNew(m))
-    .map(([name, words]) => [name, isAlone ? calledOnThis(words, "this", all, plan) : words]);
+  const inClass = isAlone ? { calls: callsOf(plan, all, isThis) } : { homes: [plan.field] };
+  const kept = listOf(rest, inClass).filter((m) => !isNew(m));
   differs("The list of members", stayed.map(([n]) => n).join(" "), kept.map(([n]) => n).join(" "));
   const opened = openedBy(plan, all);
   for (const [k, [name, words]] of stayed.entries()) {
@@ -659,15 +844,13 @@ export function verify(was, left, out, plan) {
     const now = /^((?:\/\*.*?\*\/ )*)(?:private|protected) /;
     differs(name, opened.includes(name) ? words.replace(now, "$1") : words, kept[k][1]);
   }
-  const went = listOf(old, []).filter(([name]) => isMoved.has(name));
+  const went = listOf(old).filter(([name]) => isMoved.has(name));
   const oldName = new Map(plan.names.map((name) => [calledNow(plan, name), name]));
   const functions = part.statements.filter((s) => isAlone && oldName.has(s.name?.text));
+  const calls = isAlone && callsOf(plan, all, isMe);
   const there = isAlone
-    ? functions.map((s) => {
-        const name = oldName.get(s.name.text);
-        return [name, asMember(wordsOf(s, []), name, all, plan)];
-      })
-    : listOf(own, ["me"]);
+    ? functions.map((s) => [oldName.get(s.name.text), wordsOf(s, { calls })])
+    : listOf(own, { homes: ["me"] });
   if (own) {
     const extending = own.heritageClauses?.map((h) => h.getText()).join(" ");
     differs("What the part extends", `extends ${partOf(plan)}`, extending ?? "");
@@ -694,7 +877,7 @@ export function verify(was, left, out, plan) {
   const field = isAlone ? "" : `${plan.says}\nreadonly ${plan.field} = new ${plan.part}(this);`;
   const made = classIn(treeOf(`class ${plan.of} {\n${field}\n${lines.join("\n")}\n}`), plan.of);
   const fresh = (c) =>
-    listOf(c, [])
+    listOf(c)
       .filter(isNew)
       .map(([, words]) => words)
       .join("\n");
@@ -703,7 +886,7 @@ export function verify(was, left, out, plan) {
   const outer = (tree, not) =>
     tree.statements
       .filter((s) => !ts.isImportDeclaration(s) && s !== not && !functions.includes(s))
-      .map((s) => `${outerName(s) ?? ""}: ${wordsOf(s, [])}`);
+      .map((s) => `${outerName(s) ?? ""}: ${wordsOf(s)}`);
   const bare = (row) => row.replace(/(: (?:\/\*.*?\*\/ )?)export /, "$1");
   const gone = before.statements.filter((s) => plan.outside.some((name) => isCalled(s, name)));
   const goes = (row) => gone.some((s) => row.startsWith(`${outerName(s)}: `));
@@ -731,7 +914,11 @@ export function verify(was, left, out, plan) {
       const isOurs = from.from === module || from.from === player || isPart;
       if (from.from === module && from.name !== as) fail(`${from.name} is called ${as}`);
       if (!isOurs)
-        differs(`Where ${as} comes from`, JSON.stringify(brought.get(as)), JSON.stringify(from));
+        differs(
+          `Where ${as} comes from`,
+          JSON.stringify(brought.get(as) ?? "nowhere"),
+          JSON.stringify(from),
+        );
     }
   }
   // And every name that one of them uses is made in there or imported, and what they take from each other is exported there.
@@ -751,6 +938,11 @@ export function verify(was, left, out, plan) {
       if (!made || !isExported(made)) fail(`${file} takes ${name}, and it is not exported`);
     }
   }
+  // And the move once more: it has to give this very code, but for the formatter. So nothing was done by hand, and what the plan wants to
+  // go `through` the player does.
+  const again = moved(was, plan);
+  differs("Moved again, the old file", rowsOf(again.left, plan.from), rowsOf(left, plan.from));
+  differs("Moved again, the new file", rowsOf(again.out, plan.to), rowsOf(out, plan.to));
   const seen = opened.length > 0 ? ` Visible now: ${opened.join(", ")}.` : "";
   return `The same: ${went.length} members of ${plan.of} are in ${plan.to} now, ${stayed.length} stayed, and ${lines.length} hand something on.${seen}`;
 }
@@ -761,15 +953,21 @@ export function verify(was, left, out, plan) {
  * Every place where a file could write one of these names on somebody, or put something else in its place: `me.wild = true`,
  * `me["wild"] = true`, `Object.assign(me, { wild: true })`, `vi.spyOn(me, "hurt")`, a cast, and a class on top that has one of its own.
  * Only by the name: whose it is it does not know, so somebody has to look. Types see none of these when there is a cast in between.
+ *
+ * - `name` is null when the code does not say it: `me[key] = 1`, `Object.assign(me, all)`. `given`: what the names are in then.
+ * - `how`: it is written, something else is put in its place, or somebody makes another one of it: `Object.create(me)`.
+ * - `on`: whose name it is, as it stands in the code.
  */
 export function writesIn(tree, names) {
   const { text } = tree;
   const found = [];
-  /** `on`: whose name it is, as it stands in the code. */
-  const adds = (node, name, on) => {
-    if (!names.includes(name)) return;
+  const adds = (node, name, on, how = "write", given = undefined) => {
+    if (name !== null && !names.includes(name)) return;
     const line = tree.getLineAndCharacterOfPosition(node.getStart()).line;
-    found.push({ name, line: line + 1, text: text.split("\n")[line].trim(), on });
+    // `me.wild = 1` itself, and not a name in something that is given to a function.
+    const isPlain = ts.isPropertyAccessExpression(node);
+    const said = text.split("\n")[line].trim();
+    found.push({ name, how, line: line + 1, text: said, on, given, isPlain });
   };
   const nameIn = (n) => {
     if (ts.isPropertyAccessExpression(n)) return n.name.text;
@@ -781,8 +979,39 @@ export function writesIn(tree, names) {
   /** What is on the left: also in `[a.x, b.y] = …`, `({ x: a.x } = …)` and through a cast. */
   const written = (n) => {
     if (nameIn(n)) adds(n, nameIn(n), n.expression);
-    else if (ts.isPropertyAssignment(n)) written(n.initializer);
+    else if (ts.isElementAccessExpression(n)) {
+      adds(n, null, n.expression, "write", n.argumentExpression);
+    } else if (ts.isPropertyAssignment(n)) written(n.initializer);
     else if (!ts.isIdentifier(n)) ts.forEachChild(n, written);
+  };
+  const called = (n) => {
+    const [name, [on, ...given]] = [n.expression.getText(), n.arguments];
+    if (/^(Object|Reflect)\.(create|setPrototypeOf)$/.test(name)) {
+      for (const one of n.arguments) adds(n, null, one, "copy");
+      return;
+    }
+    const isAssign = name === "Object.assign" || name === "Reflect.set";
+    const isOther = /^(Object|Reflect)\.(definePropert(y|ies)|deleteProperty)$/.test(name);
+    // Also when somebody took it out of `vi`, and that of Node.
+    const isSpy = /(^|\.)spyOn$|(^|\.)mock\.method$/.test(name);
+    if (!on || !(isAssign || isOther || isSpy)) return;
+    const how = isAssign ? "write" : "replace";
+    const look = (a) => {
+      if (ts.isStringLiteralLike(a)) adds(a, a.text, on, how);
+      else if (ts.isObjectLiteralExpression(a)) {
+        for (const p of a.properties) {
+          if (ts.isSpreadAssignment(p)) look(p.expression);
+          else if (ts.isComputedPropertyName(p.name)) adds(p, null, on, how, p.name.expression);
+          else adds(p, p.name.text, on, how);
+        }
+      } else if (ts.isParenthesizedExpression(a) || ts.isAsExpression(a)) look(a.expression);
+      else if (ts.isBinaryExpression(a)) look(a.right);
+      else if (ts.isConditionalExpression(a))
+        for (const one of [a.whenTrue, a.whenFalse]) look(one);
+      else adds(a, null, on, how, a);
+    };
+    // Of `Object.assign` all that is given has names in it. Of the others only the first, and after that comes what it is.
+    for (const a of name === "Object.assign" ? given : given.slice(0, 1)) look(a);
   };
   const visit = (n) => {
     if (ts.isBinaryExpression(n)) {
@@ -792,25 +1021,13 @@ export function writesIn(tree, names) {
     if (ts.isPostfixUnaryExpression(n) || ts.isDeleteExpression(n))
       written(n.operand ?? n.expression);
     if (ts.isPrefixUnaryExpression(n) && /^(\+\+|--)/.test(n.getText())) written(n.operand);
-    if (ts.isCallExpression(n)) {
-      const called = n.expression.getText();
-      if (
-        /^(Object\.(assign|defineProperty|defineProperties)|Reflect\.\w+|vi\.spyOn)$/.test(called)
-      ) {
-        const [on, ...given] = n.arguments;
-        const look = (a) => {
-          if (ts.isStringLiteralLike(a)) adds(a, a.text, on);
-          else if (ts.isObjectLiteralExpression(a)) {
-            for (const p of a.properties) {
-              if (ts.isSpreadAssignment(p)) look(p.expression);
-              else adds(p, p.name.text, on);
-            }
-          } else ts.forEachChild(a, look);
-        };
-        given.forEach(look);
-      }
+    if ((ts.isForOfStatement(n) || ts.isForInStatement(n)) && ts.isExpression(n.initializer)) {
+      written(n.initializer);
     }
-    if (ts.isClassLike(n) && n.heritageClauses) for (const m of n.members) adds(m, nameOf(m));
+    if (ts.isCallExpression(n)) called(n);
+    if (ts.isClassLike(n) && n.heritageClauses) {
+      for (const m of n.members) if (m.name) adds(m, nameOf(m), undefined, "replace");
+    }
     ts.forEachChild(n, visit);
   };
   visit(tree);
@@ -821,11 +1038,14 @@ export function writesIn(tree, names) {
  * Why a plan may not run: somebody writes one of its names on a player in a way that would miss it after the move, or puts something else
  * in its place. TypeScript says whose name it is. What it cannot say, because of a cast, counts as that of a player.
  *
- * - A method or a getter that somebody replaces has to be in `through`: what moved calls it on the player then.
+ * - A name that somebody replaces has to be in `through`: what moved asks it of the player then. For a field that is `spyOn` with "get"
+ *   and `defineProperty`: those change the line that hands it on, and the part keeps its own value.
  * - A field that somebody writes has to be in `stays`, and not only to read.
- * - A member with `override` has to be in `stays`, or the class below gets its own again.
  * - What somebody only reads or calls through a cast has to be in `stays` too.
- * - `others: { "lit casino/pusher.test.ts": "that of a slot machine" }` in the plan says why the one in that file is not a player's.
+ * - A write on a player that does not say its name stops it when its type has one of these, or says nothing.
+ * - Nobody may make another player out of one: its parts would go on asking the first.
+ * - `others: { "lit casino/pusher.test.ts": "that of a slot machine" }` in the plan says why the one in that file is not a player's. For
+ *   one without a name: `"? casino/pusher.test.ts"`. The proof prints them all, and each stands in the pull request.
  */
 export function missedBy(plan, program) {
   const checker = program.getTypeChecker();
@@ -856,32 +1076,37 @@ export function missedBy(plan, program) {
   }
   const onTop = classes.filter((c) => family.has(c.name?.text) && c !== own);
 
-  /** Whether that can be a player: one of the family, or something without a name of its own. */
-  const canBePlayer = (on) => {
+  /** Whether that can be a player: one of the family, or something without a name of its own. `sure`: only the first. */
+  const canBePlayer = (on, sure = false) => {
     const type = checker.getApparentType(checker.getTypeAtLocation(on));
     const parts = type.isUnionOrIntersection() ? type.types : [type];
     return parts.some((t) => {
       const made = t.symbol?.declarations ?? [];
       const named = made.filter((d) => ts.isClassLike(d) || ts.isInterfaceDeclaration(d));
-      return named.length === 0 || named.some((d) => family.has(d.name?.text));
+      if (named.length === 0) return !sure;
+      return named.some((d) => family.has(d.name?.text));
     });
+  };
+  /** The names that a value can have in it, or that a key can be. Null: its type does not say. */
+  const namesIn = (given) => {
+    const type = checker.getTypeAtLocation(given);
+    const parts = type.isUnion() ? type.types : [type];
+    if (parts.every((t) => t.isStringLiteral())) return parts.map((t) => t.value);
+    const { Any, Unknown, String: Text, NonPrimitive } = ts.TypeFlags;
+    const isOpen = (t) =>
+      (t.flags & (Any | Unknown | Text | NonPrimitive)) !== 0 ||
+      t.getStringIndexType() !== undefined;
+    return parts.some(isOpen) ? null : parts.flatMap((t) => t.getProperties().map((p) => p.name));
   };
 
   const why = [];
-  for (const name of plan.names) {
-    const m = all.get(name);
-    if (m?.modifiers?.some(isOverride) && !(name in stays)) {
-      why.push(
-        `${name} has an \`override\`, so it has to stay: ${plan.of} would get the one below again`,
-      );
-    }
-  }
-  const says = (name, fileName, line, text) => {
+  const says = (name, how, fileName, line, text) => {
     const m = all.get(name);
     const isField = m && ts.isPropertyDeclaration(m);
-    if (isField && typeof stays[name] === "string") return;
-    if (!isField && through.includes(name)) return;
-    const has = isField ? "a line in `stays` that writes it" : "to be in `through`";
+    if (through.includes(name)) return;
+    if (isField && how === "write" && typeof stays[name] === "string") return;
+    const isWritten = isField && how === "write";
+    const has = isWritten ? "a line in `stays` that writes it" : "to be in `through`";
     why.push(`${name} needs ${has}: ${short({ fileName })}:${line}  ${text}`);
   };
   for (const c of onTop) {
@@ -889,18 +1114,46 @@ export function missedBy(plan, program) {
     for (const m of c.members) {
       if (!plan.names.includes(nameOf(m))) continue;
       const line = file.getLineAndCharacterOfPosition(m.getStart()).line;
-      says(nameOf(m), file.fileName, line + 1, file.text.split("\n")[line].trim());
+      says(nameOf(m), "replace", file.fileName, line + 1, file.text.split("\n")[line].trim());
     }
   }
   for (const file of files) {
-    for (const { name, line, text, on } of writesIn(file, plan.names)) {
-      // The class writes its own names: the move changes those along.
-      const isOwn = file === from && on && isThis(on);
-      if (!on || isOwn || hasReason(name, file) || !canBePlayer(on)) continue;
-      says(name, file.fileName, line, text);
+    for (const { name, how, line, text, on, given, isPlain } of writesIn(file, plan.names)) {
+      // The class writes its own names: the move changes those along. But not the names in `Object.assign(this, { … })`.
+      const isOwn = isPlain && file === from && on && isThis(on);
+      if (!on || isOwn || hasReason(name ?? "?", file)) continue;
+      const isSure = (n) => canBePlayer(n, true);
+      const known = given && namesIn(given);
+      if (name === null) {
+        // Every list is written with a key. So here it has to be a player, or a cast on one.
+        if (!isSure(on) && !isCastOf(checker, on, isSure)) continue;
+        const what =
+          how === "copy" ? "another player is made out of one" : "nobody says which name";
+        if (!known) why.push(`${what}: ${short(file)}:${line}  ${text}`);
+        if (!known) continue;
+      } else if (!canBePlayer(on)) continue;
+      for (const one of name === null ? known.filter((o) => plan.names.includes(o)) : [name]) {
+        says(one, how, file.fileName, line, text);
+      }
     }
     // Who only reads or calls it through a cast gets nothing any more. Without a cast the types say so.
     const look = (n) => {
+      // Something that a test makes in the place of a player.
+      if (
+        ts.isAsExpression(n) &&
+        ts.isObjectLiteralExpression(insideOf(n)) &&
+        canBePlayer(n, true)
+      ) {
+        for (const p of insideOf(n).properties) {
+          const name = p.name?.text;
+          if (plan.names.includes(name) && !(name in stays) && !hasReason(name, file)) {
+            const { line } = file.getLineAndCharacterOfPosition(p.getStart());
+            why.push(
+              `${name} has to be in \`stays\`: ${short(file)}:${line + 1}  somebody plays a player`,
+            );
+          }
+        }
+      }
       if (ts.isPropertyAccessExpression(n) && plan.names.includes(n.name.text)) {
         const name = n.name.text;
         const made = checker.getTypeAtLocation(n.expression).symbol?.declarations ?? [];
@@ -919,15 +1172,15 @@ export function missedBy(plan, program) {
   }
   return [...new Set(why)];
 }
-const short = (file) => file.fileName.replace(/^.*\/src\//, "");
+const short = (file) => file.fileName.replace(/^.*\/(?:src|crime-or-die)\//, "");
+/** What a cast is on. */
+function insideOf(n) {
+  return ts.isAsExpression(n) || ts.isParenthesizedExpression(n) ? insideOf(n.expression) : n;
+}
 /** Whether that is a player with a cast, or a constant that was made of one. */
 function isCastOf(checker, node, canBePlayer) {
   if (ts.isParenthesizedExpression(node)) return isCastOf(checker, node.expression, canBePlayer);
-  if (ts.isAsExpression(node)) {
-    let from = node.expression;
-    while (ts.isAsExpression(from) || ts.isParenthesizedExpression(from)) from = from.expression;
-    return canBePlayer(from);
-  }
+  if (ts.isAsExpression(node)) return canBePlayer(insideOf(node));
   const [made] = checker.getSymbolAtLocation(node)?.declarations ?? [];
   // What came in as a parameter with a type like that: nobody can say.
   if (made && ts.isParameter(made)) return true;
@@ -939,8 +1192,8 @@ function isCastOf(checker, node, canBePlayer) {
       isCastOf(checker, made.initializer, canBePlayer),
   );
 }
-/** All of the game with its tests, as TypeScript reads it. */
-function wholeGame() {
+/** All of the game with its tests, as TypeScript reads it. `was`: the text of files as they were, by their name. */
+function wholeGame(was = {}) {
   const config = join(ROOT, "games/crime-or-die/tsconfig.json");
   const { fileNames, options } = ts.getParsedCommandLineOfConfigFile(
     config,
@@ -950,7 +1203,22 @@ function wholeGame() {
       onUnRecoverableConfigFileDiagnostic: ({ messageText }) => fail(String(messageText)),
     },
   );
-  return ts.createProgram(fileNames, options);
+  const host = ts.createCompilerHost(options);
+  const { readFile, getSourceFile } = host;
+  const old = new Map(Object.entries(was).map(([file, text]) => [join(ROOT, SRC, file), text]));
+  host.readFile = (file) => old.get(file) ?? readFile(file);
+  host.getSourceFile = (file, how, ...more) =>
+    old.has(file)
+      ? ts.createSourceFile(file, old.get(file), how, true)
+      : getSourceFile(file, how, ...more);
+  return ts.createProgram(fileNames, options, host);
+}
+function mustMissNothing(plan, was) {
+  const why = missedBy(plan, wholeGame({ [plan.from]: was }));
+  if (why.length > 0) fail(`After the move this would do something else:\n  ${why.join("\n  ")}`);
+  for (const [what, reason] of Object.entries(plan.others ?? {})) {
+    console.log(`Not of a player, says the plan: ${what}. ${reason}`);
+  }
 }
 
 // --- By hand ---
@@ -962,22 +1230,24 @@ function main([name, flag, ref]) {
   if (flag === "--verify") {
     const show = ["show", `${ref ?? fail("Of which commit?")}:${SRC}/${plan.from}`];
     const was = execFileSync("git", show, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
-    console.log(verify(was, read(plan.from), read(plan.to), plan));
+    const says = verify(was, read(plan.from), read(plan.to), plan);
+    mustMissNothing(plan, was);
+    console.log(says);
     return;
   }
   if (flag === "--writes") {
-    for (const file of readdirSync(join(ROOT, SRC), { recursive: true })) {
-      if (!/\.tsx?$/.test(file) || file === plan.from) continue;
-      for (const { name, line, text } of writesIn(treeOf(read(file)), plan.names)) {
-        console.log(`${name.padEnd(14)} ${file}:${line}  ${text}`);
+    for (const file of wholeGame().getSourceFiles()) {
+      if (file.fileName.includes("node_modules")) continue;
+      for (const { name, how, line, text } of writesIn(treeOf(file.text), plan.names)) {
+        const what = name ?? (how === "copy" ? "(a copy)" : "(no name)");
+        console.log(`${what.padEnd(14)} ${short(file)}:${line}  ${text}`);
       }
     }
     return;
   }
   if (existsSync(at(plan.to))) fail(`${plan.to} is there already`);
-  const why = missedBy(plan, wholeGame());
-  if (why.length > 0) fail(`After the move this would do something else:\n  ${why.join("\n  ")}`);
   const { left, out } = moved(read(plan.from), plan);
+  mustMissNothing(plan, read(plan.from));
   mkdirSync(dirname(at(plan.to)), { recursive: true });
   writeFileSync(at(plan.from), left);
   writeFileSync(at(plan.to), out);

@@ -36,13 +36,26 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
 - **A plan for each section:** those of `World` in `part-plans-world.mjs`, those of `Indoors` in `part-plans-indoors.mjs`. Functions
   can come out of any class: part S3 has those of `CityView` in `draw/view.ts` in `part-plans-view.mjs`.
 - **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
-  then. `through` in the plan keeps such a name on the player. The proof does not see the difference, so **the move stops** when
-  somebody replaces, writes or reads a name in a way that would miss it, and says where. TypeScript tells it whose name it is. What it
-  cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not.
-- **What `plant.mjs` costs:** one process of about 3 GB. First 4 to 5 minutes for all scenes without a mistake, whatever the number of
-  names, so take a few sections together. Then 3 to 5 seconds for a mistake that a scene sees, and up to minutes for one that none
-  sees. `--part 1/2` makes it two processes, and twice the memory. With `--tests` Vitest runs after that with two workers, for each
-  mistake that is left. Only one at a time on a machine that others use too.
+  then. `through` in the plan keeps such a name on the player. **The move and the proof stop** when somebody in the game, its tests or
+  `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it
+  cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not. **Each line of `others`
+  goes in the text of the pull request, with its reason.** The proof prints them.
+- **A field that is only read** (`{ reads: … }`): who writes it gets an error, also through a cast or `Object.assign`. Not with
+  `Object.defineProperty` or a getter spy: those change the line that hands it on, and the part keeps its own value. The tool stops on
+  both.
+- **What does not move at all:** a member with a `this` of its own in it, `arguments`, `super`, a cast on something that moves, a first
+  value that calls something while the part is made elsewhere, and more. The list is in `mayMove`, each with its reason.
+- **The proof makes the move again** and compares. So change nothing by hand in the commit of the move or of the formatter.
+
+And for `plant.mjs`:
+
+- **Use `--scenes` on a machine that others use too,** with the few scenes that are about the section. One process, about 3 GB, a minute
+  before it begins. With all scenes that is 4 to 5 minutes, and everything after it takes longer.
+- **Then** 3 to 5 seconds for a mistake that a scene sees, and six scenes for one that none sees. `--part 1/2` makes it two processes and
+  twice the memory. With `--tests` Vitest runs with two workers for each mistake that is left.
+- **Every 40 mistakes, and at the end, the scenes play without one again.** When one is not the same any more, it stops.
+- **What it does not plant:** two lines in another order, the head of a loop, and a condition with `await` in it. Whoever moves those looks
+  at them by hand.
 
 ## The commits to take
 

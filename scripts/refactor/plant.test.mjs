@@ -2,7 +2,7 @@
 //
 // The code with all mistakes in it has to do the same as before while none is on, and something else with one.
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { beforeEach, describe, test } from "node:test";
 import ts from "typescript";
 import { planted } from "./plant.mjs";
 
@@ -91,6 +91,78 @@ test("a mistake that is met makes another game, and one that is not met does not
   }
   assert.notEqual(plays(of("this.far = 5;", "(gone)")).says, says);
   assert.notEqual(plays(of("runs", "true")).says, says);
+});
+describe("one line at a time", () => {
+  /** Runs this as the body of a function `run(tells, n)`, with that mistake on. */
+  const line = (body) => {
+    const text = `function run(tells: (x: unknown) => number, n: number): unknown {\n${body}\n}`;
+    const own = planted(text, ["run"]);
+    const { outputText } = ts.transpileModule(own.code, {
+      compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+    });
+    const run = (on, n = 1) => {
+      globalThis.planted = { on, met: new Set() };
+      const told = [];
+      const tells = (x) => told.push(x);
+      const gives = new Function(`${outputText}\nreturn run;`)()(tells, n);
+      return { gives, told, met: [...globalThis.planted.met] };
+    };
+    const find = (was, what) => own.all.findIndex((m) => m.was === was && m.what === what);
+    return { ...own, run, find };
+  };
+
+  test("a function that gives nothing back", () => {
+    const { run, find } = line("if (n > 5) { return 5; }\nreturn n;");
+    assert.equal(run(-1).gives, 1);
+    assert.equal(run(find("return n;", "(gives nothing back)")).gives, undefined);
+  });
+  test("an operator in a text is left alone", () => {
+    const { all } = line('return "a" + n + `b${n}`;');
+    assert.deepEqual(
+      all.filter((m) => m.what.includes("-")),
+      [],
+    );
+  });
+  test("what calls something does not run twice to see what it would say", () => {
+    const { run, find, all } = line("return tells(n) * 2;");
+    assert.deepEqual(run(-1).told, [1], "once, and not once more for the other operator");
+    assert.ok(all.length > 0 && run(-1).met.includes(find("tells(n) * 2", "(tells(n) / 2)")));
+  });
+  test("a type and the name of a field are no number of the game", () => {
+    const { all } = line("const a: 3 | 4 = 3;\nconst b = { 5: a, c: 6 };\nreturn b;");
+    assert.deepEqual(
+      all.map((m) => m.was),
+      ["3", "6", "return b;"],
+    );
+  });
+  test("a mistake is only met where it would say something else", () => {
+    const { run, find } = line("const is = n > 3 && n < 9;\nreturn is ? 1 : 1;");
+    const [low, high] = [find("n > 3", "true"), find("n < 9", "true")];
+    assert.ok(low >= 0 && high >= 0);
+    assert.deepEqual(
+      [1, 5, 20].map((n) => run(-1, n).met.includes(low)),
+      [true, false, false],
+    );
+    assert.deepEqual(
+      [1, 5, 20].map((n) => run(-1, n).met.includes(high)),
+      [false, false, true],
+    );
+    assert.ok(!run(-1).met.includes(find("is ? 1 : 1", "(1)")), "both answers are the same");
+  });
+  test("an if says which of the two would be another one", () => {
+    const { run, find } = line("if (n > 3) tells(n);\nreturn n;");
+    const [yes, no] = [find("n > 3", "true"), find("n > 3", "false")];
+    assert.deepEqual([run(-1, 1).met.includes(yes), run(-1, 1).met.includes(no)], [true, false]);
+    assert.deepEqual([run(-1, 5).met.includes(yes), run(-1, 5).met.includes(no)], [false, true]);
+    assert.deepEqual([run(yes, 1).told, run(no, 5).told], [[1], []]);
+  });
+  test("what waits for something still loads", () => {
+    const text =
+      "async function run(a: Promise<number>) {\n  if (await a) return 2;\n  return (await a) + 1;\n}";
+    const { code } = planted(text, ["run"]);
+    const { diagnostics } = ts.transpileModule(code, { reportDiagnostics: true });
+    assert.deepEqual(diagnostics, []);
+  });
 });
 test("a name that is not there stops it", () => {
   assert.throws(() => planted(WAS, ["fly"]), /There is no fly/);

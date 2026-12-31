@@ -24,6 +24,8 @@ import ts from "typescript";
 
 const GAME = join(import.meta.dirname, "../../games/crime-or-die");
 const { SyntaxKind } = ts;
+/** After so many mistakes the scenes play without one again. */
+const CHECKS = 40;
 
 const fail = (why) => {
   throw new Error(why);
@@ -128,12 +130,15 @@ export function planted(text, names) {
     }
     if (ts.isIfStatement(node)) {
       const { expression, thenStatement, elseStatement } = node;
+      if (waits(expression)) return inside(node);
       const [yes, no] = [adds(expression, "true"), adds(expression, "false")];
       const other = elseStatement ? ` else { ${written(elseStatement)} }` : "";
       const asked = `plant.asks(${yes}, ${no}, () => (${written(expression)}))`;
       return `if (${asked}) { ${written(thenStatement)} }${other}`;
     }
     let out = inside(node);
+    // An arrow cannot wait for something in the place of the function that it is in.
+    if (waits(node)) return out;
     const isSide = forgotten(node);
     for (const [by] of isSide ?? (isAsked(node) ? [] : mistakesAt(node))) {
       const k = adds(node, by);
@@ -164,6 +169,10 @@ export function planted(text, names) {
   // At the top: a constant outside of the class asks while the file loads.
   return { code: ASKS + out, all };
 }
+const waits = (node) =>
+  ts.isAwaitExpression(node) ||
+  ts.isYieldExpression(node) ||
+  (ts.forEachChild(node, waits) ?? false);
 /** Whether a piece of code calls or changes something. Then it may not run a second time, only to see what it would say. */
 function doesThings(node) {
   if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
@@ -285,13 +294,26 @@ async function main() {
   const missed = [];
   // The scene that saw the last one goes first: it often sees the next one too.
   let order = [...own.keys()].sort((a, b) => own.get(b).met.size - own.get(a).met.size);
-  for (const k of mine) {
+  // What a mistake leaves behind would make the ones after it look as if they were seen. So the scenes that played go again without any.
+  const played = new Set();
+  const mustBeClean = async (last) => {
+    for (const scene of played) {
+      if ((await filmOf(scene, -1)).film === own.get(scene).film) continue;
+      fail(
+        `${scene.name} is not what it was, without a mistake. Do not trust the last ones: ${last}`,
+      );
+    }
+    played.clear();
+  };
+  for (const [n, k] of mine.entries()) {
+    if (n > 0 && n % CHECKS === 0) await mustBeClean(`${n - CHECKS} to ${n}`);
     const { atLoad } = all[k];
     // Which scene uses a constant it does not know. So all that get to this code at all.
     const reach = atLoad ? order : order.filter((s) => own.get(s).met.has(k));
     const game = atLoad ? await loadWith(k) : usual;
     let seen;
     for (const scene of reach.slice(0, Number(values.most))) {
+      played.add(scene);
       if ((await filmOf(scene, k, game)).film === own.get(scene).film) continue;
       seen = scene;
       break;
@@ -300,6 +322,8 @@ async function main() {
     else missed.push([k, reach.length]);
     if (seen) console.log(`seen    ${say(k)}  (${seen.name})`);
   }
+  await mustBeClean("all since the check before");
+  console.log("Without a mistake every scene is still the same.");
   await server.close();
   console.log(`No scene sees ${missed.length} of them.`);
 

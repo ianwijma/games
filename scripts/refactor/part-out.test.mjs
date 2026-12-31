@@ -104,14 +104,14 @@ describe("a section goes out as a part", () => {
   }
   test("a plan that would lose something does not run", () => {
     assert.throws(() => moved(WAS, { ...plan, names: [...plan.names, "walk"] }), /section of its/);
-    assert.throws(() => moved(WAS, { ...plan, names: ["high", "fly"] }), /World has no fly/);
+    assert.throws(
+      () => moved(WAS, { ...plan, names: ["high", "fly"], stays: {} }),
+      /World has no fly/,
+    );
     assert.throws(() => moved(WAS, { ...plan, stays: { walk: "" } }), /walk does not move/);
     assert.throws(() => moved(WAS, { ...plan, field: "hero" }), /has a hero already/);
     assert.throws(() => moved(WAS, { ...plan, through: ["land"] }), /land has to stay/);
-    const above = WAS.replace("return this.high === 0", "return super.canJump()");
-    assert.throws(() => moved(above, plan), /canJump has a `super`/);
-    // What stays may have one.
-    moved(WAS.replace("who.hero.z = 1", "super.tells(who)"), plan);
+    assert.throws(() => moved(WAS, { ...plan, after: "nobody" }), /World has no nobody/);
   });
   test("what it needs of the old file comes along, or it says so", () => {
     assert.throws(() => moved(WAS, { ...plan, outside: ["UP"] }), /It needs DOWN, that stays/);
@@ -188,11 +188,29 @@ Object.assign(me, { high: 3 }, isIt && { ...{ land: 4 } });
 vi.spyOn(me, "jump");
 class Page extends World { override canJump() { return false; } }
 const read = me.high + other.land();
-const own = { high: 3 };`;
+const own = { high: 3 };
+++me.high;
+({ x: me.high } = own);
+for (me.high of all);
+Object.defineProperty(me, "high", { value: 1 });
+Reflect.set(me, "high", 1);
+spyOn(me, "jump", "get");
+t.mock.method(me, "jump", next);
+delete me.high;
+me[key] = 1;
+Object.assign(me, patch, key ? { land: 1 } : {});
+Object.create(me);
+Object.setPrototypeOf(own, me);
+Object.assign(me, { [key]: 1 });`;
     const tree = ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
-    const found = writesIn(tree, plan.names).map(({ line, name }) => `${line} ${name}`);
-    const all = ["1 high", "2 high", "3 high", "4 high", "5 high", "5 land", "6 jump", "7 canJump"];
-    assert.deepEqual(found, all);
+    const found = writesIn(tree, plan.names).map(({ line, name, how }) => `${line} ${name} ${how}`);
+    assert.deepEqual(found, [
+      ...["1 high write", "2 high write", "3 high write", "4 high write", "5 high write"],
+      ...["5 land write", "6 jump replace", "7 canJump replace", "10 high write", "11 high write"],
+      ...["12 high write", "13 high replace", "14 high write", "15 jump replace"],
+      ...["16 jump replace", "17 high write", "18 null write", "19 null write", "19 land write"],
+      ...["20 null copy", "21 null copy", "21 null copy", "22 null write"],
+    ]);
   });
   test("a constant in a list goes along, and the old file gets the ones that it still needs", () => {
     const lists = {
@@ -233,12 +251,190 @@ const own = { high: 3 };`;
     assert.match(out, /^import \{ STEP \} from/m);
     assert.match(left, /^import \{ STEP, far \} from/m);
   });
-  test("what somebody can replace on the player is called there", () => {
+  test("what somebody can replace on the player is called there, by both", () => {
+    const was = WAS.replace("if (high > 0) this.land();", "if (this.canJump()) this.land();");
     const by = { ...plan, through: ["canJump"] };
-    const { left, out } = moved(WAS, by);
+    const { left, out } = moved(was, by);
     assert.match(out, /if \(!this\.me\.canJump\(\) \|\| high > 0\)/);
     assert.match(left, /return this\.jumps\.canJump\(\);/);
-    assert.match(verify(WAS, left, out, by), /^The same/);
+    assert.match(left, /if \(this\.canJump\(\)\) this\.jumps\.land\(\);/);
+    assert.match(verify(was, left, out, by), /^The same/);
+    // By hand it goes past the player again. Only the move made once more sees that.
+    const past = out.replace("this.me.canJump()", "this.canJump()");
+    assert.throws(() => verify(was, left, past, by), /Moved again, the new file is not the same/);
+    const other = left.replace("if (this.canJump())", "if (this.jumps.canJump())");
+    assert.throws(() => verify(was, other, out, by), /Moved again, the old file is not the same/);
+    // And without it both ask the part.
+    assert.match(moved(was, plan).left, /if \(this\.jumps\.canJump\(\)\) this\.jumps\.land\(\);/);
+  });
+  test("the proof names a part that gives itself in the place of the player", () => {
+    const was = WAS.replace(
+      "  private land() {",
+      "  private land() {\n    if (this.high < 0) return this;",
+    );
+    const { left, out } = moved(was, plan);
+    assert.match(out, /return this\.me;/);
+    assert.match(verify(was, left, out, plan), /^The same/);
+    const wrong = out.replace("return this.me;", "return this;");
+    assert.throws(() => verify(was, left, wrong, plan), /gives itself away/);
+  });
+  test("the proof names something else at the top of the old file", () => {
+    const was = WAS.replace("export class", "const STAYS = 1;\nexport class");
+    const { left, out } = moved(was, plan);
+    const wrong = left.replace("STAYS = 1", "STAYS = 2");
+    assert.throws(() => verify(was, wrong, out, plan), /What stands outside is not the same/);
+  });
+});
+
+describe("what would do something else is not moved, and not called the same", () => {
+  /** In `jump`, that moves, and in `walk`, that stays. */
+  const inJump = (line) => WAS.replace("this.tells(this);", `${line}\n    this.tells(this);`);
+  const inWalk = (line) =>
+    WAS.replace("    if (high > 0) this.land();", `    ${line}\n    if (high > 0) this.land();`);
+  const inPlace = (from, to) => {
+    assert.ok(WAS.includes(from), from);
+    return WAS.replace(from, to);
+  };
+  const cases = [
+    ["a method in an object", inJump("const o = { f() { return this; } };"), /`this` of its own/],
+    [
+      "a getter in an object",
+      inJump("const o = { get f() { return this; } };"),
+      /`this` of its own/,
+    ],
+    ["a function in it", inJump("function f() { return this; }"), /`this` of its own/],
+    [
+      "a function as a value",
+      inJump("const f = function () { return this; };"),
+      /`this` of its own/,
+    ],
+    ["a class in it", inJump("const f = class { x = this; };"), /`this` of its own/],
+    [
+      "a super",
+      inPlace("return this.high === 0", "return super.canJump()"),
+      /canJump has a `super`/,
+    ],
+    [
+      "an override without a line that stays",
+      inPlace("private land", "override land"),
+      /land has an `override`/,
+    ],
+    ["this as a type", inPlace("canJump(): boolean", "canJump(): this"), /`this` as a type/],
+    ["arguments", inJump("round(arguments.length);"), /counts its `arguments`/],
+    ["a static one", inPlace("  canJump()", "  static canJump()"), /is of the class/],
+    [
+      "one that is there twice",
+      inPlace("  canJump()", "  set canJump(x) {}\n  canJump()"),
+      /there twice/,
+    ],
+    ["a setter", inPlace("canJump(): boolean {", "set canJump(x) {"), /only written/],
+    [
+      "one without a body",
+      inPlace("  canJump()", "  abstract canJump(): boolean;\n  can()"),
+      /has no body/,
+    ],
+    [
+      "an async one that is handed on",
+      inPlace("  jump(", "  async jump("),
+      /gives something later/,
+    ],
+    ["a generator that is handed on", inPlace("  jump(", "  *jump("), /gives something later/],
+    ["a call for what it takes", inPlace("far = 1", "far = next()"), /works out what it takes/],
+    ["the player for what it takes", inPlace("far = 1", "far = this.hero.x"), /works out what/],
+    ["bind", inJump("round(this.land.bind(this));"), /land is not only called/],
+    ["call, in what stays", inWalk("this.land.call(this);"), /land is not only called/],
+    ["a method taken out", inJump("const { canJump } = this;"), /canJump is not only called/],
+    ["a method taken out, in what stays", inWalk("const { land } = this;"), /land is not only/],
+    ["a name that is worked out", inJump("this[to.x]();"), /nobody can say where that is/],
+    ["the same through a cast", inJump("(this as any)[to.x]();"), /nobody can say where/],
+    ["the same in what stays", inWalk("(this as any)[hero.x]();"), /nobody can say where/],
+    ["a name in quotes", inJump('this["land"]();'), /nobody can say where that is/],
+    ["a cast on it", inJump("(this as World).land();"), /a cast on something that moves/],
+    ["a copy of the player", inWalk("round({ ...this });"), /a copy of the player/],
+    [
+      "the rest of the player",
+      inWalk("const { hero: h, ...rest } = this;"),
+      /the rest of the player/,
+    ],
+    [
+      "a first value that calls something",
+      inPlace("high = 0", "high = next()"),
+      /high works out its first value/,
+      { after: "hero" },
+    ],
+    [
+      "a first value that asks the player",
+      inPlace("high = 0", "high = this.hero.x"),
+      /high works out its first value/,
+      { after: "hero" },
+    ],
+    [
+      "a list that begins with something",
+      inPlace("high = 0", "high = new Map(all)"),
+      /high works out its first value/,
+      { after: "hero" },
+    ],
+    [
+      "a thing of its own",
+      inPlace("high = 0", "high = new Samples()"),
+      /high works out its first value/,
+      { after: "hero" },
+    ],
+    [
+      "a part that is made below it",
+      WAS.replace("  tells(who", "  readonly last = 1;\n  tells(who").replace(
+        "high = 0",
+        "high = next()",
+      ),
+      /high works out its first value/,
+      { after: "last" },
+    ],
+    [
+      "a field that looks at it before it is there",
+      inPlace("hero = { x: 0, z: 0 }", "hero = { x: this.high, z: 0 }"),
+      /hero asks for something that moves/,
+    ],
+  ];
+  for (const [what, was, says, more] of cases) {
+    test(what, () => {
+      assert.throws(() => moved(was, { ...plan, ...more }), says);
+      // The proof looks at that before it looks at the result.
+      assert.throws(() => verify(was, was, "", { ...plan, ...more }), says);
+    });
+  }
+
+  const fine = [
+    ["a function without a this", inJump("round(function () { return 1; });")],
+    ["an arrow", inJump("round(() => this.land());")],
+    ["another field in quotes", inJump('this["hero"].x = 1;')],
+    ["a cast on what stays", inJump("(this as World).hero.x = 1;")],
+    ["a super in what stays", inPlace("who.hero.z = 1", "super.tells(who)")],
+    ["an async one that only the class calls", inPlace("private land", "private async land")],
+    ["a constant for what it takes", inPlace("far = 1", "far = UP")],
+    ["a call right below the part", inPlace("high = 0", "high = next()")],
+    [
+      "an empty list anywhere",
+      inPlace("high = 0", "high = new Map<string, Spot>()"),
+      { after: "hero" },
+    ],
+    [
+      "a function as a first value",
+      inPlace("high = 0", "high = () => next(this.hero)"),
+      { after: "hero" },
+    ],
+  ];
+  for (const [what, was, more] of fine) {
+    test(`${what} may go`, () => {
+      const by = { ...plan, ...more };
+      const { left, out } = moved(was, by);
+      assert.match(verify(was, left, out, by), /^The same/);
+    });
+  }
+  test("in what stays, somebody else's this is left alone", () => {
+    const was = inWalk("const o = { high: 1, f() { return this.high; } };");
+    const { left, out } = moved(was, plan);
+    assert.match(left, /f\(\) \{ return this\.high; \}/);
+    assert.match(verify(was, left, out, plan), /^The same/);
   });
 });
 
@@ -338,11 +534,46 @@ const [me, slot] = [new World(), new Slot()];`;
     ],
     ["who reads something else", "const w = { low: 1 }; w.low; (slot as { low?: 1 }).low;", ""],
     [
-      "an override that does not stay",
-      "",
-      /rests has an `override`/,
-      { stays: { high: "number" } },
+      "a getter spy on a field that is handed on",
+      'vi.spyOn(me, "high");',
+      /high needs to be in `th/,
     ],
+    ["the same through the player", 'vi.spyOn(me, "high");', "", { through: ["high"] }],
+    [
+      "another line for a field",
+      'Object.defineProperty(me, "high", {});',
+      /high needs to be in `th/,
+    ],
+    ["a loop that writes it", "for (me.low of []);", /low needs a line/],
+    ["a list of names", "declare const p: { low: number }; Object.assign(me, p);", /low needs a/],
+    ["a list without one of them", "declare const p: { x: number }; Object.assign(me, p);", ""],
+    [
+      "a list that does not say",
+      "declare const p: any; Object.assign(me, p);",
+      /nobody says which/,
+    ],
+    ["a key that is one of them", 'declare const k: "low" | "x"; me[k] = 1;', /low needs a line/],
+    ["a key that does not say", "declare const k: string; me[k] = 1;", /nobody says which name/],
+    [
+      "the same with a reason",
+      "declare const k: string; me[k] = 1;",
+      "",
+      { others: { "? it.test.ts": "only x" } },
+    ],
+    ["a key of something else", "declare const k: string; slot[k] = 1;", ""],
+    ["a key of a list", 'declare const k: "low"; const all = { low: 1 }; all[k] = 2;', ""],
+    [
+      "a key through a cast",
+      "declare const k: string; (me as unknown as { [k: string]: number })[k] = 1;",
+      /nobody says which name/,
+    ],
+    ["a spy that was taken out", 'const { spyOn } = vi; spyOn(me, "jump");', /jump needs to be in/],
+    ["the spy of Node", 't.mock.method(me, "jump");', /jump needs to be in/],
+    ["a player that is played", "({ low: 1 }) as unknown as World;", /low has to be in `stays`/],
+    ["the same with what stays", "({ high: 1 }) as unknown as World;", ""],
+    ["one made out of a player", "Object.create(me);", /another player is made out of one/],
+    ["one on top of a player", "Object.setPrototypeOf({}, me);", /another player is made/],
+    ["one made out of something else", "Object.create(slot);", ""],
   ];
   for (const [what, text, expected, more] of cases) {
     test(what, () => {
@@ -350,6 +581,13 @@ const [me, slot] = [new World(), new Slot()];`;
       else assert.match(says(text, more), expected);
     });
   }
+  test("the class itself, when it does not say `this.low = 1`", () => {
+    const own = (line) => ({
+      "/src/play/world.ts": game["/src/play/world.ts"].replace("this.high = 1;", line),
+    });
+    assert.equal(says("", {}, own("this.low = 1;")), "");
+    assert.match(says("", {}, own("Object.assign(this, { low: 1 });")), /low needs a line/);
+  });
   test("the class on top replaces one of the class below", () => {
     const below = {
       from: "play/indoors.ts",
@@ -386,6 +624,9 @@ describe("a section of a class below it", () => {
     assert.throws(() => verify(was, left, wrong, below), /What the part extends/);
     const circle = out.replace("import type { Indoors }", "import { Indoors }");
     assert.throws(() => verify(was, left, circle, below), /takes a value of play\/indoors/);
+    // The class on top of it takes `Indoors`, so that is a circle too.
+    const above = `import { World } from "../world";\n${out.replace("Part<Indoors> {", "Part<Indoors> {\n")}`;
+    assert.throws(() => verify(was, left, above, below), /Where World comes from/);
   });
 });
 
@@ -540,7 +781,39 @@ export class World {
     assert.match(left, /from "\.\/view\/selling";$/m);
     assert.match(verify(drawn, left, out, view), /^The same: 5 members of CityView/);
   });
+  test("the word me in a text or a comment is only a word", () => {
+    const told = was.replace(
+      "    this.counts();\n    this.tells",
+      '    // Not by me.\n    this.counts();\n    round("me or this", { me: 1 });\n    this.tells',
+    );
+    const { left, out } = moved(told, own);
+    assert.match(out, /\/\/ Not by me\.\n +counts\(me\);\n +round\("me or this", \{ me: 1 \}\);/);
+    assert.match(verify(told, left, out, own), /^The same/);
+    const wrong = out.replace("me or this", "me or me");
+    assert.throws(() => verify(told, left, wrong, own), /sell is not the same/);
+  });
+  test("one that gives something later does so as a function", () => {
+    const later = was
+      .replace("private counts()", "private async counts()")
+      .replace("private beside(pad: Pad)", "private *beside(pad: Pad)");
+    const { left, out } = moved(later, own);
+    assert.match(out, /export async function counts\(me: World\)/);
+    assert.match(out, /export function\* beside\(me: World, pad: Pad\)/);
+    assert.match(verify(later, left, out, own), /^The same/);
+    const now = out.replace("async function counts", "function counts");
+    assert.throws(() => verify(later, left, now, own), /counts is not the same/);
+  });
+  test("the proof names a function that takes something else", () => {
+    const other = out.replace("counts(me: World)", "counts(me: Other)");
+    assert.throws(() => verify(was, left, other, own), /counts does not begin with the player/);
+    const more = out.replace("price(me) - less", "price(me, 1) - less");
+    assert.throws(() => verify(was, left, more, own), /price\(me, 1\) takes something/);
+  });
   test("a plan that would make other code does not run", () => {
+    const mine = was.replace("this.score += sale;", "const me = sale;\n    this.score += me;");
+    assert.throws(() => moved(mine, own), /sell has a me of its own/);
+    const maybe = was.replace("this.counts();\n    this.tells", "this.counts?.();\n    this.tells");
+    assert.throws(() => moved(maybe, own), /counts is always there/);
     const tries = (more) => () => moved(was, { ...own, ...more });
     assert.throws(tries({ named: {} }), /sell has a sale of its own/);
     assert.throws(tries({ named: { sale: "round" } }), /There is a round already/);
