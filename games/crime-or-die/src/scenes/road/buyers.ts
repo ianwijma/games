@@ -36,7 +36,7 @@ export const BUYERS: Scene = {
     on.sure("the friend is paid", moneyOf(0) > before);
     on.sure("the crane is at it", buyers.deals.length === 1);
 
-    // The list of today, as the rules of the game make it (`hunts` in `room/game.ts`): the car is somewhere in a circle.
+    // The list of today, as the rules of the game make it (`room/round/wanted.ts`): the car is somewhere in a circle.
     let k = 0;
     const spot = room.live.hides(0, MODEL, 0, () => (++k * 0.618) % 1);
     const hidden = room.live.hidden(0);

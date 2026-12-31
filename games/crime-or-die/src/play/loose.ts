@@ -9,6 +9,8 @@ import type { Guest } from "./guest";
 
 /** Faster than this nobody gets into a car, in the traffic or beside a friend. */
 export const SLOW = 5;
+/** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
+export const JUMP = 4;
 
 export interface Loose extends Car {
   /** Its own number, for who hears about it from somewhere else. */

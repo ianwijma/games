@@ -327,6 +327,10 @@ test("for a while what explodes after it is theirs too, and nobody's bang leaves
   expect(town.chains.size).toBe(0);
   town.burst(AT, BANG, me, null);
   expect([...town.chains]).toEqual([[me, 50 + CHAIN]]);
+  // Every bang makes it longer.
+  town.now = 51;
+  town.burst(AT, BANG, me, null);
+  expect([...town.chains]).toEqual([[me, 51 + CHAIN]]);
 });
 
 test("the shops round it: glass, what stands there and then fire. From a bridge only what is as high breaks", () => {
@@ -868,6 +872,8 @@ test("when its time is over it explodes, once: it is a wreck that burns, and who
     seen.push([at, bang, by, car, car?.damage, car?.fuse, kindle.mock.calls.length]);
   });
   const car = make(MERROW, 3, 0.6, { damage: 90, fuse: STEP * 1.5, h: 0.7, by: me });
+  // Somebody else set something off a moment ago. This one is not theirs.
+  town.chains.set(OTHER, 99);
   burns(car);
   expect(burst).not.toHaveBeenCalled();
   burns(car);

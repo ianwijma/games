@@ -53,9 +53,6 @@ import {
   type Whereabouts,
 } from "./wire";
 
-export { WAITS } from "./acts/rules";
-export { tomorrow } from "./cities";
-export type { Action, Gone, Head } from "./head";
 export const MOST_PLAYERS = 8;
 type Json = WorldSave<unknown>["world"];
 

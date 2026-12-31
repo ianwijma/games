@@ -61,8 +61,10 @@ import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
+import { Caught } from "../play/world/caught";
 import { Chores } from "../play/world/chores";
 import { Climbing } from "../play/world/climbing";
+import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
 import { Helping } from "../play/world/helping";
 import { Mooring } from "../play/world/mooring";
@@ -78,7 +80,8 @@ import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
 import { LiveCity } from "../room/city";
 import { weatherIn } from "../room/clock";
-import { type Action as Asks, game } from "../room/game";
+import { game } from "../room/game";
+import type { Action as Asks } from "../room/head";
 import { Mirror, MirrorFlow } from "../room/mirror";
 import { readWorld, type SavedWorld } from "../room/saved";
 import { Page, type TestRoom } from "../room/testroom";
@@ -186,6 +189,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "waking.sentenced": "sentenced", "waking.woke": "woke" },
     ...{ "deck.stood": "stood", "deck.crossing": "crossing" },
     ...{ "transit.halls": "halls", "transit.turns": "turns" },
+    ...{ "custody.arrested": "arrested", "custody.givesIn": "givesIn", "custody.grab": "grab" },
+    ...{ "custody.looks": "looks", "custody.shots": "shots", "finding.found": "found" },
     // Of `Indoors`, on which a player is made.
     ...{ "holes.hole": "hole", "holes.broken": "broken", "holes.smelled": "smelled" },
     ...{ "holes.aimed": "aimed", "holes.glance": "glance" },
@@ -241,6 +246,8 @@ const WITHOUT: Fields = [
   [Waking, "me"],
   [OnDeck, "me"],
   [Transit, "me"],
+  [Caught, "me"],
+  [Finding, "me"],
   [Holes, "me"],
   [Rooms, "me"],
   [Lifts, "me"],
@@ -865,9 +872,9 @@ export { HELP_TIME, HOSPITAL } from "../people/health";
 export { searchSpot } from "../play/burglary";
 export { hasTill, isShut } from "../play/holdups";
 export { JOB_IDS, type JobId } from "../play/jobs";
-export { type Action, game, type Head, type Scratch } from "../room/game";
+export { game, type Scratch } from "../room/game";
+export type { Action, Head } from "../room/head";
 export { todayOf } from "../room/homes";
-// What a page makes of the head of a round. `round.ts` can take this in place of its own copy as soon as the base of a pull request has it.
 export { tellsPage } from "../room/tells";
 export { bankDoor, banksOf } from "../shops/bank";
 export { across, denDoor, densOf } from "../shops/den";

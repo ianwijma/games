@@ -1,11 +1,29 @@
 /** The first stretch of the message: the player who hears it. */
 import { packOwn, unpackOwn } from "../../play/upgrades";
-import type { Near, NearReader, NearWriter, Packs } from "./near";
+import type { Host, Tells } from "../part";
+import type { Visitor } from "../visitor";
+import type { Near, NearReader, NearWriter } from "./near";
 
 /** How they are and where, by what the town knows. It comes first: all the rest is measured from there. */
 type Player =
   | ("ack" | "money" | "health" | "armour" | "helped" | "asks" | "gear" | "ups")
   | ("car" | "along" | "load" | "x" | "y");
+function tellPlayer(_host: Host, v: Visitor, near: Pick<Near, Player>) {
+  const { hero, load } = v;
+  near.ack = v.done;
+  near.money = v.money;
+  near.health = v.health;
+  near.armour = v.armour;
+  near.helped = v.helped;
+  near.asks = v.asks;
+  near.gear = v.gear;
+  near.ups = v.ups;
+  near.car = hero.car?.id ?? 0;
+  near.along = hero.rides?.id ?? 0;
+  near.load = load?.id ?? 0;
+  near.x = hero.x;
+  near.y = hero.y;
+}
 function packPlayer(w: NearWriter, near: Pick<Near, Player>) {
   w.u32(near.ack);
   w.i32(near.money);
@@ -33,4 +51,4 @@ function readPlayer(r: NearReader, near: Pick<Near, Player>) {
   near.x = r.x = r.i32() / 100;
   near.y = r.y = r.i32() / 100;
 }
-export const PLAYER: Packs<Player> = { pack: packPlayer, read: readPlayer };
+export const PLAYER: Tells<Player> = { near: tellPlayer, pack: packPlayer, read: readPlayer };
