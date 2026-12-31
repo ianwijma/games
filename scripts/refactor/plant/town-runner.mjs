@@ -1,16 +1,13 @@
 // How Vitest runs a test for `town.mjs`: the same test again and again, each time with another mistake switched on. Only that uses this.
 //
-// `PLANT_TOWN` is a folder. With a `plan.json` in it a test plays its turns: a mistake each, and none first, last and after every 40.
-// Without one every test runs once and says which mistakes made a difference on the spot. What it finds is one line of JSON for each test.
+// `PLANT_TOWN` is a folder. With a `plan.json` in it a test plays its turns: see `turns.mjs`. Without one every test runs once and says
+// which mistakes made a difference on the spot. What it finds is one line of JSON for each test.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { TestRunner } from "vitest";
+import { NONE, readTurns, turnsOf } from "./turns.mjs";
 
 const FOLDER = process.env.PLANT_TOWN;
-/** After so many mistakes a test has to be green again without one. */
-const CHECKS = 40;
-const NONE = -1;
-
 const at = join(FOLDER, "plan.json");
 /** For every test the mistakes that it plays, by its number. */
 const plan = existsSync(at) ? JSON.parse(readFileSync(at, "utf8")) : null;
@@ -21,36 +18,6 @@ const { planted, plantedSeen: seen } = globalThis;
 
 const tells = (line) => appendFileSync(join(FOLDER, "found.jsonl"), `${JSON.stringify(line)}\n`);
 const nameOf = (test) => `${test.file.name} > ${test.name}`;
-
-/** The turns of a test: none first, last and in between. */
-export function turnsOf(mistakes, checks = CHECKS) {
-  const turns = [NONE];
-  for (const [n, k] of mistakes.entries()) {
-    turns.push(k);
-    if (n % checks === checks - 1) turns.push(NONE);
-  }
-  if (turns.at(-1) !== NONE) turns.push(NONE);
-  return turns;
-}
-/**
- * What the turns say. A turn without a mistake that is red says that one before it left something behind. So all since the last green one
- * is worth nothing, and nothing after it either: `again` has to be asked in a process of its own.
- */
-export function readTurns(turns, isRed) {
-  const [kills, again] = [[], []];
-  let since = [];
-  for (const [n, k] of turns.entries()) {
-    if (k !== NONE) since.push([k, isRed[n] === true]);
-    else if (isRed[n] !== false) {
-      again.push(...since.map(([one]) => one), ...turns.slice(n).filter((one) => one !== NONE));
-      return { kills, again };
-    } else {
-      kills.push(...since.filter(([, red]) => red).map(([one]) => one));
-      since = [];
-    }
-  }
-  return { kills, again };
-}
 
 export default class extends TestRunner {
   turns = [NONE];
@@ -67,10 +34,14 @@ export default class extends TestRunner {
     test.repeats = this.turns.length - 1;
     await super.onBeforeRunTask(test);
   }
-  onBeforeTryTask(test, options) {
+  async onBeforeTryTask(test, options) {
+    // Without a pause every town of the turns before stays in memory.
+    await new Promise((done) => setImmediate(done));
     planted.on = this.turns[options.repeats] ?? NONE;
     // Whoever started this can see where it was when it does not end.
-    if (planted.on !== NONE) writeFileSync(join(FOLDER, `now-${process.pid}`), String(planted.on));
+    if (planted.on !== NONE) {
+      writeFileSync(join(FOLDER, `now-${process.pid}`), `${planted.on} ${nameOf(test)}`);
+    }
     super.onBeforeTryTask(test, options);
   }
   async onAfterRetryTask(test, options) {

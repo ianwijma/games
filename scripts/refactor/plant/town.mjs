@@ -76,13 +76,12 @@ export function townSees({ file, names, tests, mistakes, root, minutes = MINUTES
       if (turns.status === 0) break;
       // It did not end, or it broke the process: that is a mistake that somebody sees.
       const [now] = readdirSync(folder).filter((name) => name.startsWith("now-"));
-      const k = now === undefined ? undefined : Number(readFileSync(join(folder, now), "utf8"));
+      if (now === undefined) fail(`The tests stopped: ${turns.stdout}${turns.stderr}`.slice(0, 2000));
       // Vitest is gone, but the process with the test in it goes on for ever.
-      if (now !== undefined) stop(Number(now.slice("now-".length)));
-      if (k === undefined || seen.has(k)) {
-        fail(`The tests stopped: ${turns.stdout}${turns.stderr}`.slice(0, 2000));
-      }
-      seen.set(k, "it does not end, or breaks the process");
+      stop(Number(now.slice("now-".length)));
+      const [, k, name] = /^(\d+) ([^]*)$/.exec(readFileSync(join(folder, now), "utf8"));
+      if (seen.has(Number(k))) fail(`It stops at ${k} again: ${turns.stdout}${turns.stderr}`);
+      seen.set(Number(k), `${name}: it does not end, or breaks the process`);
       rmSync(join(folder, now));
     }
     for (const k of seen.keys()) alone.delete(k);
