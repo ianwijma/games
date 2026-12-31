@@ -2,7 +2,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { type City, defaults, hashText, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { hashText } from "../map/num";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { shopId } from "../shops/company";
 import { floorAt } from "../shops/floors";
 import { squaresOf } from "../shops/squares";

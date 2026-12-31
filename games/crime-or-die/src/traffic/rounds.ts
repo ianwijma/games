@@ -5,24 +5,13 @@
  */
 
 import { vehicleOf } from "../drive/vehicles";
-import {
-  type City,
-  centroid,
-  extent,
-  type Finder,
-  finish,
-  hash,
-  holder,
-  holds,
-  mooringsOf,
-  PATH,
-  type Poly,
-  polyAt,
-  Rng,
-  Stream,
-  spanAt,
-  unit,
-} from "../map/index";
+import { finish } from "../map/bites";
+import type { Finder } from "../map/finder";
+import { mooringsOf } from "../map/moorings";
+import { hash, Rng, unit } from "../map/num";
+import { centroid, extent, holder, holds, type Poly, polyAt, spanAt } from "../map/poly";
+import { Stream } from "../map/stream";
+import { type City, PATH } from "../map/types";
 import { courseOf, RHYTHM, Shoals, stretchesOf, Timetable } from "./courses";
 import type { Decks } from "./decks";
 import { hullsOf } from "./lying";

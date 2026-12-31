@@ -39,7 +39,7 @@ import {
   WAITS,
 } from "../../casino/poker";
 import { detailOf } from "../../draw/detail";
-import { Rng } from "../../map/index";
+import { Rng } from "../../map/num";
 import { casinoLook, STRAIGHT, valuesOf } from "../cardlook";
 import { type CasinoProps, Clock, dollars } from "../casinoparts";
 import { setComfort, useComfort } from "../comfort";

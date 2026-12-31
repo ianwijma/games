@@ -1,7 +1,10 @@
 /** Two friends on the ferry, over the wire (rows 493 to 496): each sees the other on the spot where they really are, at 90 km/h too. */
 import { expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, withQuays } from "../map/index";
+import { makeCity } from "../map/generate";
+import { withQuays } from "../map/quays";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import type { Loose } from "../play/town";
 import { CRAFT, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { TICK } from "./city";

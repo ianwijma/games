@@ -1,6 +1,8 @@
 /** People on foot and a car that comes at them: most get away, and who is slow gets away less often. */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { LOUD, PANIC } from "../people/arms";
 import { FOLK, type Kind, lookOf } from "../people/folk";
 import { PLAIN, testSpot } from "../play/testspot";

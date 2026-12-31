@@ -4,7 +4,10 @@
  * never meet. Where they are follows from the clock alone, as with the herds: nobody keeps it up to date.
  * The ways come from `map/airroutes.ts`, the speeds from research 43.
  */
-import { type Airfield, type City, deckHigh, type Gate, hash, heightAt, unit } from "../map/index";
+import { deckHigh } from "../map/airground";
+import { hash, unit } from "../map/num";
+import { heightAt } from "../map/terrain";
+import type { Airfield, City, Gate } from "../map/types";
 
 export interface Plane {
   small: boolean;

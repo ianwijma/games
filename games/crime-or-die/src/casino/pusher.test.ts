@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { type Engine, loadEngine, type Table } from "@games/chip-pusher";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { APART, type Kept, startPush, whatOf } from "../designer/pusher/push";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import { prizeOf, prizesIn } from "./prizes";
 import {
   BLUE,

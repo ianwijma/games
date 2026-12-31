@@ -3,7 +3,9 @@
  * platform, get on a train and off it, and leave by an exit. A blow or a bang does to them what it does to people in a
  * shop. Every page lets its own people walk, from the same dice. No screen.
  */
-import { hash, inStation, onMap, Rng, type Station, type System } from "../map/index";
+import { hash, Rng } from "../map/num";
+import { inStation, onMap } from "../map/stations";
+import type { Station, System } from "../map/types";
 import { FOLK, type Item, lookOf } from "../people/folk";
 import { reactionTo, type Trouble } from "../people/temper";
 import type { Company } from "../shops/company";

@@ -2,7 +2,8 @@
  * The bays of a car park. The map has them as one rectangle, but a plot can have slanted sides, and then they would go
  * on over the pavement and the street (feedback 144). Only bays that lie inside the plot are painted.
  */
-import { FIELD_STRIDE, holds, type Island, PARKING, type Poly, polyAt, SPORT } from "../map/index";
+import { holds, type Poly, polyAt } from "../map/poly";
+import { FIELD_STRIDE, type Island, PARKING, SPORT } from "../map/types";
 
 /** Metres that a corner of a bay can lie over the edge: nobody sees that. */
 const EDGE = 0.2;

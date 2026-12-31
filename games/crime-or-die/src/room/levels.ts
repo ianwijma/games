@@ -6,7 +6,9 @@
  */
 import { GameError } from "@games/game";
 import { type Level, openLevel, packLevel } from "../level/index";
-import { fromQuery, GENERATOR_VERSION, makeCity, type Settings } from "../map/index";
+import { makeCity } from "../map/generate";
+import { fromQuery, GENERATOR_VERSION } from "../map/link";
+import type { Settings } from "../map/settings";
 
 const [DATABASE, STORE] = ["crime-or-die:levels", "levels"];
 /** How many cities are kept. One is about 2.6 MB, the biggest 6.5. The one that was used longest ago goes. */

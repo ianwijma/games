@@ -21,7 +21,7 @@ import { OpenUp, type OpenView } from "../../casino/domeopen";
 import { Streak, type StreakView } from "../../casino/domestreak";
 import { FREE, House } from "../../casino/house";
 import type { DomeTableView } from "../../casino/table";
-import { Rng } from "../../map/index";
+import { Rng } from "../../map/num";
 import { NEWS, type News, newsNow, newsText, placeOf } from "./news";
 import { canBe, fieldName, fieldSays, liarText, openText, paysText, streakText } from "./words";
 

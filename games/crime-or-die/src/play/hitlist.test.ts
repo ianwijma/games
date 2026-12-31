@@ -1,6 +1,6 @@
 /** The three jobs that everybody has for themselves (row 50): which ones, when they are done, and what a save keeps. */
 import { describe, expect, test } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import {
   A_DAY,
   aimed,

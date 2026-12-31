@@ -1,7 +1,8 @@
 /** Looks at one building up close: every design of this map, one after the other, also from the inside. */
 import { useEffect, useMemo, useState } from "react";
 import type { CityView } from "../draw/index";
-import { DESIGNS, type House } from "../map/index";
+import { DESIGNS } from "../map/designs";
+import type { House } from "../map/finder";
 import { levelsOf, towerOf } from "../shops/floors";
 import { type Unit, unitsOf } from "../shops/units";
 

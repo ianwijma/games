@@ -2,16 +2,11 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import {
-  type City,
-  defaults,
-  ferryOf,
-  type Landing,
-  makeCity,
-  type Ride,
-  Trips,
-  withQuays,
-} from "../map/index";
+import { makeCity } from "../map/generate";
+import { type Ride, Trips } from "../map/journey";
+import { ferryOf, type Landing, withQuays } from "../map/quays";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { CRAFT, type FerryLine, LIES, onMapFrom } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";

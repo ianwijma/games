@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { seedFrom } from "../level/seeds";
-import { fromQuery } from "../map/index";
+import { fromQuery } from "../map/link";
 import { NONE, numberOfArm, START } from "../people/arms";
 import { DEALS, STOCK } from "../play/garage";
 import type { Hit, HitKind } from "../play/hitlist";

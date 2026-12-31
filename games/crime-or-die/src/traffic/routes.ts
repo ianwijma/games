@@ -2,7 +2,8 @@
  * The way a vehicle really drives: there on its own track, round at the end of the line, and back on the
  * other one. It is one smooth line from start to end, so nothing ever jumps to the other side.
  */
-import { along, PART_STRIDE, type Transit, type TransitLine } from "../map/index";
+import { along } from "../map/along";
+import { PART_STRIDE, type Transit, type TransitLine } from "../map/types";
 import { beside, type Spot, Track } from "./track";
 
 /** A way from one end to the other, to find any spot on it by its distance from the start. */

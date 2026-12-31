@@ -2,7 +2,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { type City, defaults, finderOf, makeCity } from "../map/index";
+import { finderOf } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { type Wish, World } from "../play/world";
 import { doorOf } from "../shops/layout";
 import { GROUPS, sortOf } from "../shops/sorts";

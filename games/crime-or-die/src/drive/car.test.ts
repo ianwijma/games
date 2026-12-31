@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ZONES } from "../map/index";
+import { ZONES } from "../map/settings";
 import {
   type Car,
   collide,

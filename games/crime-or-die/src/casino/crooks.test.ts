@@ -1,7 +1,7 @@
 /** The race of the tin crooks for real money: that it is fair whatever somebody does, and that no dollar comes or goes. */
 import { asSeen, chancesNow, everybody, TICK } from "@games/race";
 import { describe, expect, test, vi } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import {
   AGAIN,
   CHIP,

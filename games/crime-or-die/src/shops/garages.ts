@@ -6,18 +6,11 @@
  */
 import type { Box } from "../drive/car";
 import type { Surface } from "../drive/surface";
-import {
-  BUILDING_STRIDE,
-  type City,
-  DESIGNS,
-  type Finder,
-  finderOf,
-  type House,
-  hash,
-  unit,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
+import { DESIGNS } from "../map/designs";
+import { type Finder, finderOf, type House } from "../map/finder";
+import { hash, unit } from "../map/num";
+import { ZONES, type ZoneName } from "../map/settings";
+import { BUILDING_STRIDE, type City } from "../map/types";
 
 /** A place where a car stands: `a` metres along the front, `b` metres inwards. */
 export interface Bay {

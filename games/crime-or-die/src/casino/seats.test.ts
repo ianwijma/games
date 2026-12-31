@@ -1,6 +1,8 @@
 /** In every casino of the city: that people can really get to the machines and the tables, and that all games are there. */
 import { describe, expect, test, vi } from "vitest";
-import { defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { SHOP_KINDS } from "../shops/kinds";

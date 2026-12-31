@@ -1,6 +1,6 @@
 /** The cars that somebody wants today: which ones, what they pay, and that each of them pays only once (row 135). */
 import { describe, expect, test } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import {
   MODELS,
   NOTHING_WANTED,

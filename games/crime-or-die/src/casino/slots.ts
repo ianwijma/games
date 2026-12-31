@@ -24,7 +24,7 @@ import {
   TURNS,
   tick,
 } from "@games/wheels/slots";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { House, Level } from "./house";
 import type { Game, Own, Paid, View } from "./table";
 

@@ -2,7 +2,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { DRIVES, vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, withQuays } from "../map/index";
+import { makeCity } from "../map/generate";
+import { withQuays } from "../map/quays";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { type Course, courseOf, type Mark, passes, RING } from "./course";
 import { lapsFor, mayRace, timesFor } from "./races";
 import { policeTown } from "./testpolice";

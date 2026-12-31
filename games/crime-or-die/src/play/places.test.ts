@@ -2,7 +2,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { clockOf } from "../designer/clock";
 import { parkedIn } from "../drive/parked";
-import { defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { farText, friendsOf, placesOf, search, spotOf, teleport } from "./places";

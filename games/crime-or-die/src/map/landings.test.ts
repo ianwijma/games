@@ -1,7 +1,10 @@
 /** Where the ferry goes (rows 493 and 494): that every city has a line, that it is quicker than driving, and that nothing is in its way. */
 import { describe, expect, test, vi } from "vitest";
-import { defaults, ferryOf, holds, makeCity, piersOf, quaysOf, withQuays } from "./index";
+import { makeCity } from "./generate";
 import { SAILS, sharpest } from "./landings";
+import { holds } from "./poly";
+import { ferryOf, piersOf, quaysOf, withQuays } from "./quays";
+import { defaults } from "./settings";
 import type { City } from "./types";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

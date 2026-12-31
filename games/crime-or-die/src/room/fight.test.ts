@@ -1,7 +1,9 @@
 /** Fists and a bat: what they do to people on the street, to cars, to things, and to each other. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS } from "../people/arms";
 import { FOLK, type Kind, lookOf } from "../people/folk";
 import { FULL } from "../people/health";

@@ -3,7 +3,7 @@
  * the one you are on. And the sign that says which tram, train or bus the camera stays with.
  */
 import type { Colour } from "../draw/solids";
-import type { Storeys } from "../map/index";
+import type { Storeys } from "../map/floors";
 
 /** With more floors than this there is a number instead of a stripe for each. */
 const STRIPES = 12;

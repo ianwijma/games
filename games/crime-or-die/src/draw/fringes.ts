@@ -5,8 +5,8 @@
  */
 
 import { coastRoadAt } from "../map/coastroad";
-import { type Built, type Coast, holder, holds, PARK, PATH, type Poly, polyAt } from "../map/index";
-import { area, clip, type PolySet } from "../map/poly";
+import { area, clip, holder, holds, type Poly, type PolySet, polyAt } from "../map/poly";
+import { type Built, type Coast, PARK, PATH } from "../map/types";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE, type SurfaceName } from "./art";
 import { type Packer, type Tile, tilesOf } from "./gl";
 import { NO_ZONE, POINT, SHORE_LOOK, triangle, trianglesOf } from "./ground";

@@ -4,7 +4,11 @@
  * its own, stairs and sometimes a lift. The drawings are in `stationplans.ts` and `hospitalplans.ts`, and where they fit in
  * `civicsite.ts`. No screen.
  */
-import { type City, diceOf, type House, hash, Rng, ZONES, type ZoneName } from "../map/index";
+import { diceOf } from "../map/code";
+import type { House } from "../map/finder";
+import { hash, Rng } from "../map/num";
+import { ZONES, type ZoneName } from "../map/settings";
+import type { City } from "../map/types";
 import type { Item, Look } from "../people/folk";
 import { headingOf, nameRooms, Places, plain, thin } from "./civicplace";
 import { civicExits, civicHouses, civicPlanOf, civicSiteOf, levelsIn } from "./civicsite";

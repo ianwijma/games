@@ -1,14 +1,8 @@
 /** Beaches with dunes, wild ones and those with fishing boats: the land there and what lies on it. See `map/beaches.ts`. */
-import {
-  type BeachKind,
-  baysOf,
-  type City,
-  duneFrom,
-  FENCE,
-  type Flotsam,
-  type Island,
-} from "../map/index";
+import { type BeachKind, baysOf, duneFrom } from "../map/beaches";
+import { FENCE, type Flotsam } from "../map/flotsam";
 import { pieceOf } from "../map/shore";
+import type { City, Island } from "../map/types";
 import { SURFACE } from "./art";
 import { Packer } from "./gl";
 import { NO_ZONE, PROMENADE } from "./ground";

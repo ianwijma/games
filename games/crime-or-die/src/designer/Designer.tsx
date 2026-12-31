@@ -9,28 +9,13 @@ import { encode } from "uqr";
 import { type Camera, CityView, type Stats } from "../draw/index";
 import { type Level, LevelError, levelFile, packLevel } from "../level/index";
 import { mapPart, sameMap } from "../level/mapparts";
-import {
-  BUILDING_STRIDE,
-  type City,
-  type FromLink,
-  floorOf,
-  fromQuery,
-  GENERATOR_VERSION,
-  type Label,
-  LOOK_SETTINGS,
-  landOn,
-  leavingAt,
-  MAP_SETTINGS,
-  PRESETS,
-  type Preset,
-  type Settings,
-  type Step,
-  type Storeys,
-  stepsOf,
-  Trips,
-  toQuery,
-  type Value,
-} from "../map/index";
+import { floorOf, landOn, type Storeys } from "../map/floors";
+import { stepsOf } from "../map/generate";
+import { leavingAt, Trips } from "../map/journey";
+import { type FromLink, fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
+import { PRESETS, type Preset } from "../map/presets";
+import { LOOK_SETTINGS, MAP_SETTINGS, type Settings, type Value } from "../map/settings";
+import { BUILDING_STRIDE, type City, type Label, type Step } from "../map/types";
 import { type Check, type Score, scoreMap } from "../score/score";
 import { type Picked, StopBoard, stopAt } from "./board";
 import { Buildings } from "./buildings";

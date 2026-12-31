@@ -12,7 +12,7 @@ import { BUY, PULL, Slots } from "../casino/slots";
 import type { TableView } from "../casino/table";
 import { handOf } from "../casino/wheel";
 import { FiveColours } from "../casino/wheelcolours";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import type { Hear, Speaker } from "./mixer";
 import { Tables } from "./tables";
 

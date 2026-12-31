@@ -2,7 +2,7 @@
  * The belt of a sushi train: an island in the middle of the shop with the cooks in it, a belt with plates
  * along its edge, and stools all round. The island comes in several shapes. Pure: `draw/room.ts` draws it.
  */
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { Point, Rect, Stand } from "./layout";
 
 export interface Belt {

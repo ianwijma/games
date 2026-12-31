@@ -1,7 +1,9 @@
 /** Two kinds of ground run into each other, and never over a road, a pavement or a garden that has nothing to do with it. */
 import { describe, expect, test } from "vitest";
-import { defaults, holder, type Island, makeCity, PARK, PATH, polyAt } from "../map/index";
-import type { PolySet } from "../map/poly";
+import { makeCity } from "../map/generate";
+import { holder, type PolySet, polyAt } from "../map/poly";
+import { defaults } from "../map/settings";
+import { type Island, PARK, PATH } from "../map/types";
 import { LOT_SURFACE, PARK_SURFACE, SURFACE } from "./art";
 import { FRINGE, fringeTiles, mouthTiles, PATCHES } from "./fringes";
 import type { Tile } from "./gl";

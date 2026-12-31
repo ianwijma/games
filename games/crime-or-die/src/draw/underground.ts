@@ -3,18 +3,11 @@
  * from one line to the other. Everything lies right under its place in the city. The halls come apart
  * from the rest, so you can take them off and look at the platforms below them.
  */
-import {
-  along,
-  floorOfLine,
-  HALF_METRO as HALF,
-  heightAt,
-  onMap,
-  STATION_LOOKS,
-  type Station,
-  type Terrain,
-  type Transit,
-  type TransitLine,
-} from "../map/index";
+import { along } from "../map/along";
+import { floorOfLine } from "../map/floors";
+import { HALF_METRO as HALF, onMap, STATION_LOOKS } from "../map/stations";
+import { heightAt } from "../map/terrain";
+import type { Station, Terrain, Transit, TransitLine } from "../map/types";
 import { isFree, standersOf } from "../play/standers";
 import { lineColour } from "../traffic/linecolours";
 import { overSwitch } from "../traffic/routes";

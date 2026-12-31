@@ -1,7 +1,9 @@
 /** Store hold-ups in a room (rows 63, 126 and 135): who gets what, when a shop closes, and what the others see. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { stateIn } from "../draw/room";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "../play/holdups";
 import { freeShops, outside } from "../play/testshops";
 import { PLAIN } from "../play/testspot";

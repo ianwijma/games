@@ -2,7 +2,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { type City, defaults, makeCity, type System } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City, System } from "../map/types";
 import { isHall } from "../shops/company";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";

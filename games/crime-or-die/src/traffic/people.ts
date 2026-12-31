@@ -4,18 +4,13 @@
  * danger, and fly through the air when they are hit. After a soft hit they get up again. After a hard one
  * they stay down until an ambulance comes: see `rescue.ts`.
  */
-import {
-  type BlockAt,
-  hash,
-  inset,
-  outline,
-  type Poly,
-  Rng,
-  ROAD,
-  unit,
-  type ZoneName,
-  zebraShift,
-} from "../map/index";
+import type { BlockAt } from "../map/finder";
+import { hash, Rng, unit } from "../map/num";
+import { inset, type Poly } from "../map/poly";
+import type { ZoneName } from "../map/settings";
+import { outline } from "../map/taken";
+import { ROAD } from "../map/types";
+import { zebraShift } from "../map/zebras";
 import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "../people/folk";
 import { BRAWLS, dares, reactionTo, type Trouble, temperOf, toolOf } from "../people/temper";
 import { alleysOf } from "./alleys";

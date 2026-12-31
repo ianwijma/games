@@ -1,5 +1,5 @@
 /** Draws a shop from the inside: floor, walls, what stands there and who is in it. */
-import { DESIGNS } from "../map/index";
+import { DESIGNS } from "../map/designs";
 import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
 import { STRIP } from "../play/nearby";

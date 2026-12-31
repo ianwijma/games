@@ -3,7 +3,7 @@
  * is for sale stands beside it, so nothing can ever block it. Everything lies on a grid of half a metre.
  * Pure, and fast enough to do when somebody walks up to the door.
  */
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import { type Belt, beltIn } from "./belt";
 import { casinoFloor, guardPosts, type Tables } from "./casino";
 import { CELL, FREE, KEPT, SOLID } from "./cells";

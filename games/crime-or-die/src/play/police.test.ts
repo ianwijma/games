@@ -2,7 +2,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { HOSPITAL } from "../people/health";
 import { KNOWN } from "../shops/lawconsts";
 import type { Walker } from "../traffic/people";

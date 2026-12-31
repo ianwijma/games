@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { FREE, House } from "../../casino/house";
 import { entryOf, IN, Poker, type PokerView, STAY } from "../../casino/poker";
 import { GUESTS } from "../../casino/pokerguests";
-import { Rng } from "../../map/index";
+import { Rng } from "../../map/num";
 import {
   costText,
   doubledText,

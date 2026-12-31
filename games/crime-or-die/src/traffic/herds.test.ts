@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { animalsAt, herdsOf } from "./herds";
 
 vi.setConfig({ testTimeout: 60_000 });

@@ -2,17 +2,15 @@
  * The pieces every station is drawn with: floors with holes for the stairs, stairs with landings,
  * walls where a floor ends, gates, benches, boards. Where each stands comes from the map.
  */
-import {
-  holesIn,
-  onMap,
-  piecesOf,
-  type Span,
-  type Station,
-  type StationFloor,
-  type StationSpot,
-  type StationThing,
-  type StationWay,
-} from "../map/index";
+import { holesIn, onMap, piecesOf } from "../map/stations";
+import type {
+  Span,
+  Station,
+  StationFloor,
+  StationSpot,
+  StationThing,
+  StationWay,
+} from "../map/types";
 import { DARK, GLASS, PAPER, STEEL, WARM } from "./palette";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { shade } from "./stationlooks";

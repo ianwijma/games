@@ -5,8 +5,10 @@
 import { vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { type City, defaults, hashText, type Settings } from "../map/index";
+import { hashText } from "../map/num";
+import { defaults, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
+import type { City } from "../map/types";
 import { type Wish, World } from "../play/world";
 import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { Card, canvasOn, type Drawn, plainCanvas } from "./testcard";

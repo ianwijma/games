@@ -1,5 +1,7 @@
 /** The stations of the elevated railway and the stops of the trams, as you see them in the street. */
-import { heightAt, onMap, STATION_LOOKS, type Station, type Terrain } from "../map/index";
+import { onMap, STATION_LOOKS } from "../map/stations";
+import { heightAt } from "../map/terrain";
+import type { Station, Terrain } from "../map/types";
 import { CONCRETE, STEEL, WARM } from "./palette";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { OVER, type Over, STREET, type Street, shade } from "./stationlooks";

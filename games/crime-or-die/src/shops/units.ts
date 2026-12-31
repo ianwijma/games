@@ -2,21 +2,13 @@
  * Which shops are open in a building, and where in it. Works from the seed and the numbers of the building
  * alone, so nothing has to be stored and everybody finds the same shop behind the same door.
  */
-import {
-  type City,
-  DESIGNS,
-  type Design,
-  diceOf,
-  finderOf,
-  type House,
-  hash,
-  hashText,
-  heightAt,
-  type Part,
-  Rng,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
+import { diceOf } from "../map/code";
+import { DESIGNS, type Design, type Part } from "../map/designs";
+import { finderOf, type House } from "../map/finder";
+import { hash, hashText, Rng } from "../map/num";
+import { ZONES, type ZoneName } from "../map/settings";
+import { heightAt } from "../map/terrain";
+import type { City } from "../map/types";
 import { backWish } from "./back";
 import { siteOf } from "./hotelsite";
 import type { ShopKind } from "./kind";

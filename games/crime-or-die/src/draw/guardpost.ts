@@ -2,7 +2,7 @@
  * The bars of the guard posts on the rich island (row 506): one over the road on both sides of the booth, and they go up for everybody who
  * comes near. They are only a picture, so every page moves them by itself, and nobody ever has to wait. The booth is in `props.ts`.
  */
-import { type City, SPOT, SPOT_STRIDE } from "../map/index";
+import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Bounds } from "./gl";
 import { PAPER, RED } from "./palette";
 import type { Solids } from "./solids";

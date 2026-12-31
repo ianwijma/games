@@ -1,7 +1,11 @@
 /** The timetable of the ferry (rows 493 to 495): where it is at any moment, that it sails smoothly, and that two never touch. */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, ferryOf, holds, makeCity, withQuays } from "../map/index";
+import { makeCity } from "../map/generate";
 import { SAILS } from "../map/landings";
+import { holds } from "../map/poly";
+import { ferryOf, withQuays } from "../map/quays";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { CRAFT, Ferries, LIES, onDeckFrom, onMapFrom, type Sailing, WAITS } from "./ferries";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

@@ -10,7 +10,7 @@
  * It begins as a real one does, with what the standard says: a texture that nobody gave a filter asks for smaller copies of itself,
  * and without those it is black. What a real one refuses stops the test here.
  */
-import { hashText } from "../map/index";
+import { hashText } from "../map/num";
 import { boundsIn } from "./gl";
 import * as shaders from "./shaders";
 import * as skies from "./skyshaders";

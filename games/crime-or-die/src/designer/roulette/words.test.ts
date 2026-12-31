@@ -3,7 +3,7 @@ import { FIELDS, RED } from "@games/wheels";
 import { expect, test } from "vitest";
 import { BoardGame, type BoardView, FIELD, GO, type Stake } from "../../casino/board";
 import { FREE, House } from "../../casino/house";
-import { Rng } from "../../map/index";
+import { Rng } from "../../map/num";
 import { alike, endText, heap, nameOf, on, pileOf, resultText, whoText, wonOf } from "./words";
 
 test("chips together, by field", () => {

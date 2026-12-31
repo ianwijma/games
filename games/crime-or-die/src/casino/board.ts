@@ -4,7 +4,7 @@
  */
 import { seekSpin } from "@games/wheels";
 import { PACE } from "@games/wheels/table";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import { ROULETTE, type Thrown } from "./boards";
 import type { House } from "./house";
 import type { Game, Own, Paid, View } from "./table";

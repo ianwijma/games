@@ -15,7 +15,10 @@ import {
 import { FIELD, GO } from "../casino/board";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { baccaratIn } from "../play/casinos";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";

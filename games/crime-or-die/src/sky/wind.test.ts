@@ -4,7 +4,7 @@ import type { Wind } from "../drive/boat";
 import { parked, STEP, speedOf } from "../drive/car";
 import { drifts, isGliding, type Moor, ROPE } from "../drive/drift";
 import { FLOATS, RACERS, vehicleOf, YACHTS } from "../drive/vehicles";
-import type { City } from "../map/index";
+import type { City } from "../map/types";
 import { heightsOf, MOST_SWELLS, Sea, SWELLS, sizeOf, wayOf } from "../play/sea";
 import { WEATHERS, type Weather } from "./weather";
 import { blowText, windText, withWind } from "./wind";

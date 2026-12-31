@@ -1,7 +1,9 @@
 /** Getting hurt, going down, and being helped up: alone, and with others in one city. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import {
   BESIDE,
   FULL,

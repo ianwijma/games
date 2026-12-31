@@ -2,7 +2,10 @@
  * The lines over the map, like the map on the wall of a station: a colour per line, a white dot per
  * stop. Always as thick on the screen, however far away you are.
  */
-import { floorOfLine, type Leg, onMap, type Transit, type TransitLine } from "../map/index";
+import { floorOfLine } from "../map/floors";
+import type { Leg } from "../map/journey";
+import { onMap } from "../map/stations";
+import type { Transit, TransitLine } from "../map/types";
 import { FOAM, LIVERY } from "../traffic/ferries";
 import { lineColour } from "../traffic/linecolours";
 import type { Colour } from "./solids";

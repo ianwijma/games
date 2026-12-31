@@ -6,7 +6,7 @@
 import { afloat, bobs, type Float, type Hull, hullOf, type Wind, wakeOf } from "../drive/boat";
 import { type Car, STEP } from "../drive/car";
 import { ON_ROUND, vehicleOf } from "../drive/vehicles";
-import type { City } from "../map/index";
+import type { City } from "../map/types";
 import type { Weather } from "../sky/weather";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Rounder } from "../traffic/rounds";

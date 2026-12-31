@@ -1,6 +1,8 @@
 /** Shooting out of a shop, and at whoever is in one with you (feedback 344 and 345). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, lookOf } from "../people/folk";
 import { exitOf } from "../play/shots";

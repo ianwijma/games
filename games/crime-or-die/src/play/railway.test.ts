@@ -2,18 +2,11 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import {
-  along,
-  type City,
-  defaults,
-  inCutting,
-  makeCity,
-  onMap,
-  pointAt,
-  RAIL_STRIDE,
-  type Station,
-  type TransitLine,
-} from "../map/index";
+import { along, pointAt } from "../map/along";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import { inCutting, onMap } from "../map/stations";
+import { type City, RAIL_STRIDE, type Station, type TransitLine } from "../map/types";
 import { Flow } from "../traffic/flow";
 import { Overpasses } from "../traffic/overpasses";
 import { Rides } from "../traffic/rides";

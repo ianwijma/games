@@ -2,18 +2,18 @@
  * Everything of trams, elevated trains, the metro and buses that you see on the street: tracks,
  * platforms, the steel railway over the road, stairs and shelters.
  */
+import { along } from "../map/along";
+import { onMap } from "../map/stations";
+import { heightAt } from "../map/terrain";
+import { TRAM_HALF } from "../map/tramstop";
 import {
-  along,
-  heightAt,
   LEG_STRIDE,
-  onMap,
   PART_STRIDE,
   type Station,
   type Terrain,
-  TRAM_HALF,
   type Transit,
   type TransitLine,
-} from "../map/index";
+} from "../map/types";
 import { lineColour } from "../traffic/linecolours";
 import { overSwitch } from "../traffic/routes";
 import { beside, type Spot, Track } from "../traffic/track";

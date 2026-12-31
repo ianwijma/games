@@ -3,7 +3,9 @@
  * long as you stay. A friend in the shop makes it faster. After that the shop is closed for the day, and the police know what
  * you look like. See docs/crime-or-die/day.md. No screen.
  */
-import { type City, hash, unit, ZONES, type ZoneName } from "../map/index";
+import { hash, unit } from "../map/num";
+import { ZONES, type ZoneName } from "../map/settings";
+import type { City } from "../map/types";
 import type { Room } from "../shops/layout";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { isWeapon } from "./supplies";

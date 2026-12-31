@@ -3,7 +3,9 @@
  * day, and always where it fits: the one with the cash van waits before a bank. Every device works out the same ones. No screen.
  */
 import type { Rgb } from "../drive/vehicles";
-import { type City, diceOf, hash, hashText } from "../map/index";
+import { diceOf } from "../map/code";
+import { hash, hashText } from "../map/num";
+import type { City } from "../map/types";
 import { FOLK, type Head, type Item, type Kind, type Look, lookOf } from "../people/folk";
 import { bankDoor, banksOf } from "../shops/bank";
 import { civicDoor, civicsOf } from "../shops/civic";

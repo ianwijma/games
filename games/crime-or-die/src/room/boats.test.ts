@@ -1,7 +1,9 @@
 /** Several players in one boat: over the wire, with the town on the device of the owner. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ashore } from "../play/afloat";
 import { placeOf } from "../play/garage";
 import { testSpot } from "../play/testspot";

@@ -1,5 +1,5 @@
 /** The path of a line: where it is at any distance, how high, and how far apart its rails are. */
-import { RAIL_STRIDE, type TransitLine } from "../map/index";
+import { RAIL_STRIDE, type TransitLine } from "../map/types";
 
 /** A spot on a line: where, which way it runs, how high the rails are and how far apart the tracks. */
 export interface Spot {

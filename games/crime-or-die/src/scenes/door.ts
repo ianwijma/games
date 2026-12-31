@@ -12,7 +12,9 @@ import { Slots } from "../casino/slots";
 import { Sky } from "../draw/weather";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, Finder, onMap, SPOT, SPOT_STRIDE, type Station } from "../map/index";
+import { Finder } from "../map/finder";
+import { onMap } from "../map/stations";
+import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
 import { Blocks } from "../play/blocks";
@@ -89,7 +91,9 @@ import { digest, type Shape } from "./snap";
 
 export { STEP } from "../drive/car";
 export { vehicleOf } from "../drive/vehicles";
-export { type City, defaults, makeCity, type Settings } from "../map/index";
+export { makeCity } from "../map/generate";
+export { defaults, type Settings } from "../map/settings";
+export type { City } from "../map/types";
 export { actionsOf } from "../play/actions";
 export { PLAIN, testSpot } from "../play/testspot";
 export type { Loose, Town } from "../play/town";
@@ -406,7 +410,8 @@ export function warmUp({ rounds, works }: Flow) {
 // --- For every list ---
 
 export { speedOf } from "../drive/car";
-export { Finder, hashText } from "../map/index";
+export { Finder } from "../map/finder";
+export { hashText } from "../map/num";
 export { ARMS, NONE, numberOfArm } from "../people/arms";
 export { CREW, FOLK, lookOf } from "../people/folk";
 export { freeShops, outside } from "../play/testshops";
@@ -427,7 +432,9 @@ export type { Dealer, Pad } from "../play/dealers";
 export type { Wanted } from "../play/wanted";
 /** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
 export const buyersIn = (town: Town) => town.dealers;
-export { onMap, pointAt, RAIL_STRIDE, type Station } from "../map/index";
+export { pointAt } from "../map/along";
+export { onMap } from "../map/stations";
+export { RAIL_STRIDE, type Station } from "../map/types";
 /** Somebody stands on a platform at once, or in the hall: `a` metres along that station and `b` metres from its middle. */
 export function onPlatform(
   world: World,
@@ -491,7 +498,9 @@ export const carParks = (world: World) => world.garages.all;
 
 // --- On the water (`water/`) ---
 
-export { baysOf, type Flotsam, flotsamOf, quaysOf, withQuays } from "../map/index";
+export { baysOf } from "../map/beaches";
+export { type Flotsam, flotsamOf } from "../map/flotsam";
+export { quaysOf, withQuays } from "../map/quays";
 export { type Course, courseOf } from "../play/course";
 export type { RaceSight } from "../play/races";
 export { ROCKET } from "../play/shells";

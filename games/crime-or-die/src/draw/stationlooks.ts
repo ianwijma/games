@@ -3,7 +3,7 @@
  * read the sign. General types from all over the world, mixed into our own: none is a copy of a real
  * station. From docs/crime-or-die/research/26-stations-metro-and-elevated.md, section 6.
  */
-import type { STATION_LOOKS } from "../map/index";
+import type { STATION_LOOKS } from "../map/stations";
 import { type Colour, PATTERN } from "./solids";
 
 export type MetroLook = (typeof STATION_LOOKS.metro)[number];

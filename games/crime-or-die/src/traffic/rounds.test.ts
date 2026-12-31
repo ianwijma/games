@@ -1,16 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import {
-  defaults,
-  Finder,
-  holds,
-  makeCity,
-  mooringsOf,
-  PATH,
-  type Poly,
-  PRESETS,
-  polyAt,
-  withQuays,
-} from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { mooringsOf } from "../map/moorings";
+import { holds, type Poly, polyAt } from "../map/poly";
+import { PRESETS } from "../map/presets";
+import { withQuays } from "../map/quays";
+import { defaults } from "../map/settings";
+import { PATH } from "../map/types";
 import { Decks } from "./decks";
 import { BOATS, Rounds as Real, type Rounder } from "./rounds";
 

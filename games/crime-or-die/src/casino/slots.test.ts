@@ -1,7 +1,11 @@
 /** What a casino has in its safe, the slot machine, and the stools before it. */
 import { isOver, problemsOf, ready } from "@games/wheels/slots";
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity, Rng } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { Rng } from "../map/num";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { sortOf } from "../shops/sorts";

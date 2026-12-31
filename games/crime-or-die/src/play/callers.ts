@@ -4,7 +4,7 @@
  * see `shops/visits.ts`. In a room only the town of the owner lets people walk in and out. The pages tell who ran out, because
  * only they know where everybody in there stands. No screen.
  */
-import { hash, hashText, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/num";
 import type { Look } from "../people/folk";
 import { type Caller, isOnStreet, type Leaver } from "../shops/comings";
 import { isHall, shopId } from "../shops/company";

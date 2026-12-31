@@ -4,7 +4,10 @@
  */
 import { createRandom } from "@games/game";
 import { seedFrom } from "../level/seeds";
-import { Assembly, type City, generate, hashText, type Settings } from "../map/index";
+import { Assembly, generate } from "../map/generate";
+import { hashText } from "../map/num";
+import type { Settings } from "../map/settings";
+import type { City } from "../map/types";
 
 /** The seed of the first city, and which one this is, counted from 1. */
 export interface Dice {

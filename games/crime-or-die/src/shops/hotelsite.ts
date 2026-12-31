@@ -2,7 +2,10 @@
  * Where in a building its hotel lies. Along the front ordinary shops go on, with a small way in between
  * them, and behind those and on every floor above it is all hotel.
  */
-import { type City, DESIGNS, type House, heightAt } from "../map/index";
+import { DESIGNS } from "../map/designs";
+import type { House } from "../map/finder";
+import { heightAt } from "../map/terrain";
+import type { City } from "../map/types";
 import { onHouse } from "./sides";
 
 export type HotelStyle = "motel" | "budget" | "resort" | "grand" | "pods";

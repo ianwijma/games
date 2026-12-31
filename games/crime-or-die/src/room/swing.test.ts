@@ -1,7 +1,9 @@
 /** "Swing Shift" in a room: everybody has clues of their own, and sees what the other one lifts and drives away with. */
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { loadOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { freeGround, sideFor } from "../play/boxyards";
 import type { SwingShift } from "../play/swing";
 import type { Loose } from "../play/town";

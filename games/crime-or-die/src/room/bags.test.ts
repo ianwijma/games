@@ -1,7 +1,9 @@
 /** Bags with cash (rows 342 and 343): who drops them, who picks them up, and what everybody sees of them. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { actionsOf, wanted } from "../play/actions";
 import { Guide } from "../play/guide";
 import { movingOf, spotOf } from "../play/places";

@@ -1,15 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
-import {
-  type City,
-  codeOf,
-  defaults,
-  GENERATOR_VERSION,
-  type Island,
-  makeCity,
-  PRESETS,
-  type Settings,
-  ZONES,
-} from "../map/index";
+import { codeOf } from "../map/code";
+import { makeCity } from "../map/generate";
+import { GENERATOR_VERSION } from "../map/link";
+import { PRESETS } from "../map/presets";
+import { defaults, type Settings, ZONES } from "../map/settings";
+import type { City, Island } from "../map/types";
 import { LevelError, type Trouble } from "./error";
 import { type Level, levelFile, openLevel, packLevel, START } from "./level";
 import { LIST_NAMES, NAMES, type Names, renumber } from "./names";

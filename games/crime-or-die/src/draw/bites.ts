@@ -1,5 +1,5 @@
 /** What you see in a hole that somebody drove into the front of a house or an office: see `play/bites.ts`. */
-import { hashText } from "../map/index";
+import { hashText } from "../map/num";
 import type { Bite } from "../play/bites";
 import { type Colour, PATTERN, type Solids } from "./solids";
 

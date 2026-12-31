@@ -3,7 +3,9 @@
  * the lobby for a new world. Every save of that world has it, so the lobby can show it again.
  */
 import { mapPart, sameMap } from "../level/mapparts";
-import { defaults, fromQuery, PRESETS, type Preset, type Settings, toQuery } from "../map/index";
+import { fromQuery, toQuery } from "../map/link";
+import { PRESETS, type Preset } from "../map/presets";
+import { defaults, type Settings } from "../map/settings";
 import { CARRIES, type Carry } from "../people/arms";
 import { STRENGTHS, type Strength } from "../play/law";
 import { BREAKS, type Breaks } from "../shops/pieces";

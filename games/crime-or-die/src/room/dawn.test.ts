@@ -1,7 +1,9 @@
 /** Another day: the city is whole again for everybody, and nothing of yesterday comes along. */
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
 import { type Page, TestRoom } from "./testroom";

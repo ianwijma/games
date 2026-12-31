@@ -3,17 +3,12 @@
  * are four, by the part of town. It takes up a piece at one end of its building, so it has a second way out: round the
  * back, or in the side wall. Works like the ground floor of a mall: one big room with its own doors. No screen.
  */
-import {
-  type City,
-  diceOf,
-  finderOf,
-  type House,
-  hash,
-  heightAt,
-  Rng,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
+import { diceOf } from "../map/code";
+import { finderOf, type House } from "../map/finder";
+import { hash, Rng } from "../map/num";
+import { ZONES, type ZoneName } from "../map/settings";
+import { heightAt } from "../map/terrain";
+import type { City } from "../map/types";
 import { BANK_PLANS, type BankPlan, type BankStyle } from "./bankplans";
 import type { Rgb, ShopKind, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";

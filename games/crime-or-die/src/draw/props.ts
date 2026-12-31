@@ -12,14 +12,10 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import {
-  type Mooring,
-  type SpotName,
-  THINGS,
-  type ThingKind,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
+import type { Mooring } from "../map/moorings";
+import { ZONES, type ZoneName } from "../map/settings";
+import { THINGS, type ThingKind } from "../map/things";
+import type { SpotName } from "../map/types";
 import { kindFor, type Look, lookOf } from "../people/folk";
 import { figure } from "./folk";
 import {

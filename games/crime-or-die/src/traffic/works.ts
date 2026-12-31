@@ -4,20 +4,11 @@
  * follows from the clock and the map alone, as in `rounds.ts`: nobody keeps it up to date, everybody sees
  * the same, and what nobody looks at costs nothing.
  */
-import {
-  type City,
-  type Finder,
-  hash,
-  holds,
-  PATH,
-  type Poly,
-  polyAt,
-  SPOT,
-  SPOT_STRIDE,
-  type SpotName,
-  unit,
-} from "../map/index";
+import type { Finder } from "../map/finder";
+import { hash, unit } from "../map/num";
+import { holds, type Poly, polyAt } from "../map/poly";
 import { diceOf } from "../map/spotdice";
+import { type City, PATH, SPOT, SPOT_STRIDE, type SpotName } from "../map/types";
 import { type Haul, type HaulStop, haulOf, spotAt } from "./hauls";
 import type { Hollows } from "./hollows";
 

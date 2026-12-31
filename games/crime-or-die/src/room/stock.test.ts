@@ -1,7 +1,9 @@
 /** Supplies out of a yard, onto a truck and sold (L7), in a real room. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { VEHICLES, vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { actionsOf } from "../play/actions";
 import type { Kerb } from "../play/nearby";
 import { bedOf, EACH, stockOf } from "../play/stock";

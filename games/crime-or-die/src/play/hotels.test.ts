@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import type { Inside } from "../shops/inside";
 import type { Point } from "../shops/layout";
 import { Flow } from "../traffic/flow";

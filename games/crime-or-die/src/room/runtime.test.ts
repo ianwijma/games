@@ -1,7 +1,8 @@
 /** The game on the whole runtime: lobby, relay, and everybody who comes and goes. */
 import { createRealtimeTable } from "@games/realtime/testing";
 import { describe, expect, test, vi } from "vitest";
-import { fromQuery, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { fromQuery } from "../map/link";
 import { tidyConfig } from "./config";
 import { type Action, type Gone, game } from "./game";
 import { homesOf } from "./homes";

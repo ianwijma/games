@@ -3,18 +3,13 @@
  * the ground floor, and escalators in the middle. Every shop is an ordinary one, only its door is in the
  * hall. One floor is one big room, so walking, people and paying work as in any other shop.
  */
-import {
-  type City,
-  DESIGNS,
-  diceOf,
-  FLATS_LEVELS,
-  type House,
-  hash,
-  MALL_FLOOR,
-  Rng,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
+import { diceOf } from "../map/code";
+import { DESIGNS } from "../map/designs";
+import type { House } from "../map/finder";
+import { FLATS_LEVELS, MALL_FLOOR } from "../map/malls";
+import { hash, Rng } from "../map/num";
+import { ZONES, type ZoneName } from "../map/settings";
+import type { City } from "../map/types";
 import type { BankParts, BankSite } from "./bank";
 import type { Care, CivicParts, Crew, Rack } from "./civic";
 import type { CivicSite } from "./civicsite";

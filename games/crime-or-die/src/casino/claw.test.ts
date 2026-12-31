@@ -5,7 +5,7 @@ import { type Engine, loadEngine } from "@games/claw";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { type Kept, kindsOf, type Play, startBox } from "../designer/claw/box";
 import { BAG, thingOf } from "../designer/claw/things";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import { AT_ONCE, CLAWS, Claw, type ClawName, type ClawView, OUT, PLAY, TAKES } from "./claw";
 import { takingsOf } from "./moments";
 import { BIG_BEAR, PRIZES, prizeOf } from "./prizes";

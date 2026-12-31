@@ -7,7 +7,7 @@
  * house keeps nothing in any of them. The numbers are drawn here when somebody has shaken, and nobody gets them before the dome is
  * up. Only who has hold of it hears what comes, and from then on nothing can be changed. Pure.
  */
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import { FIELD } from "./board";
 import type { House } from "./house";
 import type { Game, Own, Paid, TableView, View } from "./table";

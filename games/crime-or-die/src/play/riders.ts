@@ -1,7 +1,8 @@
 /** Who sits in a car of the traffic. The first one drives. Always the same people for the same car. */
 import { deckOf } from "../drive/boatseats";
 import type { Vehicle } from "../drive/vehicles";
-import { hash, unit, type ZoneName } from "../map/index";
+import { hash, unit } from "../map/num";
+import type { ZoneName } from "../map/settings";
 import { CREW, FOLK, type Kind, kindFor, type Look, lookOf } from "../people/folk";
 import type { Body } from "../traffic/flow";
 import { CARRIER, ofArmy, SQUAD } from "./army";

@@ -3,19 +3,10 @@
  * with the tractors: nobody keeps it up to date. Whoever comes close pushes them away, so nobody ever
  * hits one.
  */
-import {
-  type City,
-  diceOf,
-  extent,
-  hash,
-  holds,
-  type Island,
-  PARK,
-  PATH,
-  type Poly,
-  polyAt,
-  Rng,
-} from "../map/index";
+import { diceOf } from "../map/code";
+import { hash, Rng } from "../map/num";
+import { extent, holds, type Poly, polyAt } from "../map/poly";
+import { type City, type Island, PARK, PATH } from "../map/types";
 
 export type AnimalName =
   | "horse"

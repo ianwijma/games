@@ -1,6 +1,8 @@
 /** Safehouses on a page without a town, as that of the map maker. */
 import { expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { asksSide, densOf } from "../shops/den";
 import { Studio } from "./testview";
 

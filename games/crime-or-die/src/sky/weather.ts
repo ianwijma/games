@@ -3,7 +3,7 @@
  * and the clock, so everybody who plays together sees the same without sending anything. The numbers come
  * from docs/crime-or-die/research/33-weather.md.
  */
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 
 export interface Weather {
   /** Everything from 0 to 1. Clouds take the colour out of the light and the shadows away. */

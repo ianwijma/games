@@ -2,6 +2,7 @@
  * Is this a city the rest of the game can work with? A level comes from anybody, and a number that
  * points past the end of a list would stop the page, or keep it busy for ever.
  */
+import type { PolySet } from "../map/poly";
 import {
   BRIDGES,
   BUILDING_STRIDE,
@@ -18,8 +19,7 @@ import {
   type StationWay,
   SYSTEMS,
   type Water,
-} from "../map/index";
-import type { PolySet } from "../map/poly";
+} from "../map/types";
 import { missing } from "./error";
 
 /** All the words of a type. The compiler sees to it that none is left out. */

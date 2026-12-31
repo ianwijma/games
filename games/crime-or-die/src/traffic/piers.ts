@@ -2,16 +2,8 @@
  * What people built out into the water, and where they dug water into the land: piers, quays and jetties. It says
  * where you can walk. What you see on top counts, as in the picture.
  */
-import {
-  type City,
-  holds,
-  isShorePath,
-  PATH,
-  type Poly,
-  polyAt,
-  SPOT,
-  SPOT_STRIDE,
-} from "../map/index";
+import { holds, type Poly, polyAt } from "../map/poly";
+import { type City, isShorePath, PATH, SPOT, SPOT_STRIDE } from "../map/types";
 
 const HARD = new Set<number>([
   PATH.planks,

@@ -2,7 +2,7 @@
  * The camera hangs straight above the map at `uEye.z` metres. A point at height z is drawn as if
  * seen from there, so tall buildings lean away from the middle of the screen by themselves.
  */
-import { RAIL_GAP, STACK } from "../map/index";
+import { RAIL_GAP, STACK } from "../map/types";
 import { GRID, MOST_SWELLS } from "../play/sea";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
 import { FRINGE, PATCHES } from "./fringes";

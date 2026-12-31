@@ -6,7 +6,7 @@
  * trick. Pure.
  */
 import { chanceOn, FIELDS, gives } from "@games/tumble/sicbo";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import { AGAIN, GO, LATE, type Stake, UNDO } from "./board";
 import {
   BETS,

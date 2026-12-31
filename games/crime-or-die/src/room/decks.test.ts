@@ -1,7 +1,10 @@
 /** Two players on a ferry that sails its round, and on a yacht at its pier (feedback 330): over the wire. */
 import { expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
-import { type City, defaults, makeCity, withQuays } from "../map/index";
+import { makeCity } from "../map/generate";
+import { withQuays } from "../map/quays";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { planOf } from "../play/decks";
 import type { Loose } from "../play/town";
 import type { Rounder } from "../traffic/rounds";

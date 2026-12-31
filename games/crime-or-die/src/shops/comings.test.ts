@@ -1,6 +1,9 @@
 /** Customers come and go, and everybody gets away from a gun or a fire (feedback 342). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { bankOf } from "./bank";
 import { doorsOf } from "./comings";
 import { levelsOf, roomOf } from "./floors";

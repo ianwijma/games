@@ -1,25 +1,20 @@
 import { describe, expect, test, vi } from "vitest";
+import { along } from "./along";
+import { makeCity } from "./generate";
+import { holds, polyAt } from "./poly";
+import { defaults, type Settings } from "./settings";
+import { inStation, onMap, PLATFORM, stationAt, TRAIN } from "./stations";
+import { OFF_CROSSING, STOP_LONG } from "./transit";
 import {
-  along,
-  defaults,
-  inStation,
-  makeCity,
-  onMap,
-  PLATFORM,
   RAIL_STRIDE,
-  type Settings,
   STATION_PLANS,
   type Station,
   type StationFloor,
   type StationSpot,
   type StationWay,
-  stationAt,
-  TRAIN,
   type Transit,
   type TransitStop,
-} from "./index";
-import { holds, polyAt } from "./poly";
-import { OFF_CROSSING, STOP_LONG } from "./transit";
+} from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 

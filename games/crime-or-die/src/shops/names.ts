@@ -2,7 +2,7 @@
  * Names for shops of one family. A chain is called the same everywhere, but no two pizzerias are. The name
  * comes from the number of the shop, so everybody reads the same one.
  */
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import type { ShopKind } from "./kind";
 
 export interface Family {

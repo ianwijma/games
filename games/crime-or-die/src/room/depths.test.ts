@@ -1,7 +1,9 @@
 /** Two in one car that falls in the water: both see it go down, and each has to get out by themselves (feedback 357). */
 import { expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { fellIn, floatsFor } from "../play/sinking";
 import { fromShore, testShore } from "../play/testshore";
 import type { Loose } from "../play/town";

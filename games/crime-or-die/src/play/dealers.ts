@@ -5,7 +5,8 @@
  * No screen in here. The prices are a first try.
  */
 import { isBoat, type Vehicle } from "../drive/vehicles";
-import { type City, holds, PATH, polyAt, SPOT, SPOT_STRIDE } from "../map/index";
+import { holds, polyAt } from "../map/poly";
+import { type City, PATH, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Machine, Works } from "../traffic/works";
 import { chopsOf, type Front } from "./chops";
 import { type Dock, ON_WATER } from "./docks";

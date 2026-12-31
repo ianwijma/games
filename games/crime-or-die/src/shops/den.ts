@@ -4,17 +4,12 @@
  * So all of them have the same floor, however small that building is, and only the look follows from where it stands. Works
  * like the ground floor of a mall: one big room with a door of its own. See docs/crime-or-die/safehouses.md. No screen.
  */
-import {
-  type City,
-  DESIGNS,
-  diceOf,
-  finderOf,
-  type House,
-  hash,
-  Rng,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
+import { diceOf } from "../map/code";
+import { DESIGNS } from "../map/designs";
+import { finderOf, type House } from "../map/finder";
+import { hash, Rng } from "../map/num";
+import { ZONES, type ZoneName } from "../map/settings";
+import type { City } from "../map/types";
 import type { Goods, Rgb, ShopKind, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";
 import {

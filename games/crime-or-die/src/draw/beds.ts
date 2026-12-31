@@ -2,7 +2,9 @@
  * Flower beds. On the ground they are only paint. Here they get a low stone edge and plants with some
  * height. You step over the edge and walk through: nothing of this stops anybody.
  */
-import { type City, hash, holds, PATH, type Poly, polyAt, unit } from "../map/index";
+import { hash, unit } from "../map/num";
+import { holds, type Poly, polyAt } from "../map/poly";
+import { type City, PATH } from "../map/types";
 import type { Colour, Solids } from "./solids";
 
 export interface Bed {

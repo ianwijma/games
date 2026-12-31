@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createDiceShow, loadEngine, readThrown } from "@games/tumble";
 import { BOXES, boxField, FIELDS, isBox, isOpen, SEVEN } from "@games/tumble/craps";
 import { describe, expect, test } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
 import {
   CHOOSES,

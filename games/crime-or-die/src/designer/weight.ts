@@ -1,5 +1,5 @@
 /** How big a map gets, worked out before it is made. A very big one can close the browser of a phone. */
-import { numberOf, type Settings } from "../map/index";
+import { numberOf, type Settings } from "../map/settings";
 
 /** Square kilometres of land, roughly. */
 export function landOf(settings: Settings): number {

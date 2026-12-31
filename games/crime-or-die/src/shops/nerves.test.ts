@@ -1,6 +1,9 @@
 /** Who runs, who keeps still and who hits back in a shop, and what its guards do (decisions 560 to 563). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { FOLK, lookOf } from "../people/folk";
 import { reactionTo, temperOf, toolOf } from "../people/temper";
 import { bankOf } from "./bank";

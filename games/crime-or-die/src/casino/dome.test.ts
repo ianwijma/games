@@ -1,7 +1,7 @@
 /** Three dice under a dome for real money: that every way to play is fair, that nobody sees too much, and that no dollar is lost. */
 import { BIG, chanceOn, dieField, FIELDS, SAME, SMALL, totalField } from "@games/tumble/sicbo";
 import { describe, expect, test } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
 import {
   BELIEVE,

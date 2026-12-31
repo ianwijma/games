@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { mapPart, sameMap } from "../level/mapparts";
-import { defaults, fromQuery, PRESETS, type Preset, toQuery } from "../map/index";
+import { fromQuery, toQuery } from "../map/link";
+import { PRESETS, type Preset } from "../map/presets";
+import { defaults } from "../map/settings";
 import { freeName, fromFile, isTaken, presetSettings, toFile } from "./shelf";
 
 const mine: Preset[] = [{ name: "My town", settings: mapPart({ ...defaults(), "hub-size": 3 }) }];

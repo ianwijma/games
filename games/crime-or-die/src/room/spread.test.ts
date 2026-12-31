@@ -1,6 +1,8 @@
 /** A shop that burns, for two friends: one inside with a bottle, and one on the street (feedback 203). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { numberOfArm } from "../people/arms";
 import { FULL } from "../people/health";
 import { freeShops, outside } from "../play/testshops";

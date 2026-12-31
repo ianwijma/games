@@ -1,5 +1,5 @@
 /** For tests: what is on the screen as lines of text, one for every element, so a difference is easy to read. */
-import { hashText } from "../map/index";
+import { hashText } from "../map/num";
 
 /** Two digits behind the point are enough, in a style or a label. */
 const tidy = (text: string) =>

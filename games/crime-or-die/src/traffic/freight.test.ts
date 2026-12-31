@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { Flow } from "./flow";
 
 vi.setConfig({ testTimeout: 110_000 });

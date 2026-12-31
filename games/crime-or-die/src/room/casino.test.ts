@@ -17,7 +17,10 @@ import {
   SPINS,
   TICK,
 } from "../casino/slots";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { actionsOf, wanted } from "../play/actions";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";

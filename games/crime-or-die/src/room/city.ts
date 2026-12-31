@@ -12,17 +12,12 @@ import { type Moor, ROPE } from "../drive/drift";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
 import { parkedIn } from "../drive/parked";
 import { isBoat, type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
-import {
-  type City,
-  type House,
-  hash,
-  hashText,
-  numberOf,
-  type Settings,
-  withQuays,
-  ZONES,
-} from "../map/index";
+import type { House } from "../map/finder";
+import { hash, hashText } from "../map/num";
+import { withQuays } from "../map/quays";
+import { numberOf, type Settings, ZONES } from "../map/settings";
 import { diceOf } from "../map/spotdice";
+import type { City } from "../map/types";
 import {
   ARMS,
   ARMS_INSIDE,

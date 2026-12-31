@@ -1,6 +1,8 @@
 /** Two friends in a safehouse: they see each other there, who takes their cash, and where they are after a reload (row 397). */
 import { beforeEach, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { garageOnRight } from "../play/chops";
 import { noOwn, noShared, UPS } from "../play/upgrades";
 import { across, asksSide, denDoor, densOf } from "../shops/den";

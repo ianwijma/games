@@ -3,7 +3,7 @@
  * passengers walk over it, and so do officers who come down after somebody. It takes a while to find out, so that goes a bit at a
  * time. No screen.
  */
-import type { Station } from "../map/index";
+import type { Station } from "../map/types";
 import type { Stand, StationWalk } from "./stationwalk";
 
 /** Metres between two spots. */
