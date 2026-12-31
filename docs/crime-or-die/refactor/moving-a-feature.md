@@ -26,6 +26,8 @@ in the comment at its top.
 **Why not into the folder first:** as soon as one file stands in there, only a list may take a value from it. The guard is red for every hub that still
 does. And a diff in which files move and code changes cannot be read.
 
+Is the second one big? Cut it in two: first the town, the network and the page, then the drawing, the screen and the sound. The pilot did (#423, #429).
+
 ## Before you begin: ask the guard what is in your way
 
 Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names everybody who takes a value from you.
@@ -63,7 +65,18 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 - **Pins:** let the test print the values, and put them in the `.json` with `Write`. Never `PINS=write`, and never again after this step.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
   mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
-- The pilot used the planter of #400 before its repairs. It could not read `.tsx`, and planted only the first of a getter and a setter.
+- The pilot used the planter of #400 before its repairs, for most of it. What it lists now can be longer.
+
+**What the planter does not think of.** A reviewer planted 89 mistakes by hand in the pilot, after the planter was done. These went through:
+
+| It stayed green because                                              | So in your test                                                       |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Everybody had the same boat, so nobody saw whose was asked           | Give two players different things                                     |
+| It looked at a whole second, and the order inside one tick was wrong | Go one tick at a time: `advance(10)` until it happens, and look there |
+| It looked at the end, and the sound came forty seconds late          | Look right after the first moment, and then that nothing comes twice  |
+| It never looked at a room without days                               | Ask that something does **not** happen, with a spy                    |
+| It tried none and four boats                                         | Try none, one and many                                                |
+| It asked a page once                                                 | Ask twice in one picture: the news may not change by being read       |
 
 ## Step 2: through the lists
 
@@ -82,6 +95,11 @@ layer: `RACES`. The class of the rules is `Races`, and that of a page `RacesOnPa
 | `sound`  | `sound/races.ts`          | An `Ear` or a `Hum`                                                            | `sound/parts.ts`                                                                                                  |
 
 **A line takes the place that its code has today.** Another place is another game, another message or another picture.
+
+**Leave the old name on the town until the end:** `get races() { return this.systems.races; }`. Then the tests of step 1 pass without an edit, and that is the
+best proof there is. The getter and the names in the tests go last, in a commit of their own. The pilot took it away at once, so its tests changed along with
+the code. With the getter left there all six test files pass as they were: the reviewer tried it. A town that a test makes up gets both names:
+`{ races, systems: { races } }`.
 
 - **`types`** has no file until step 3: the program takes them out of the rules then. When nobody else knows a type of yours, there is none.
 - **What stays where it is:** the shape of a report (`Report`, `SHAPES`), a `TownEvent` and who reads it. Those are no part of a feature.
@@ -172,4 +190,6 @@ call your system: `town.systems.<f>`. Never change what is in a save: `oldsave.t
 - **A step on a page,** and lines in `BEGINS`, `TICKS` and `AFTER`. Rockets have the first, the police and the ships the others.
 - **A part of a player with a state of its own.** See `play/world/climbing.ts`.
 - **`HUD`.** The race is a line of a room. See `designer/signs.tsx`.
+- **A drawer that needs more than the world and a clock.** `Drawing` has no camera, no edge of the view and no time since the last picture. What stands in
+  `draw/enliven.ts` needs those. Part S7 adds them: ask the lead when you are there first.
 - **More than one feature at a time.** Two that change the same list at the same moment conflict in one line. The second takes the first in.
