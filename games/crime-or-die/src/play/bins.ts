@@ -5,8 +5,8 @@
 import { inBox } from "../drive/car";
 import { SPOT } from "../map/types";
 import { type Kerb, pushOut } from "./nearby";
+import { Part } from "./part";
 import { BODY } from "./shove";
-import type { World } from "./world";
 
 /** Metres from the side of a bin to who can climb into it. */
 const AT_HAND = 0.75;
@@ -17,12 +17,11 @@ const boxOf = ({ x, y, dx, dy, size }: Kerb) => {
 };
 const isBin = (k: Kerb): boolean => k.what === "block" && k.front === SPOT.dumpster;
 
-export class Hideout {
+export class Hideout extends Part {
   /** The one they sit in now. */
   bin: Kerb | null = null;
   /** Where they stood when they climbed in. */
   private from = { x: 0, y: 0 };
-  constructor(private readonly me: World) {}
 
   /** The bin they stand beside, with both feet on the ground. Null: there is none, or they have their hands full. */
   here(): Kerb | null {

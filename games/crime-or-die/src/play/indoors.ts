@@ -185,16 +185,16 @@ export abstract class Indoors {
     return feels(this.style.sober, this.town.now);
   }
   /** One too many: they fall over. */
-  protected abstract topples(): void;
+  abstract topples(): void;
   /** In a room: the colour the others know them by, as long as they buy nothing else to wear. */
   colour: Rgb | null = null;
   /** The car they drove last. */
-  protected last: Loose | null = null;
+  last: Loose | null = null;
 
   constructor(readonly town: Town) {
     this.near = town.stands.watch();
   }
-  protected get flow() {
+  get flow() {
     return this.town.flow;
   }
 
@@ -220,7 +220,7 @@ export abstract class Indoors {
     }
     this.furnish(best);
   }
-  private furnish(unit: Unit): Inside {
+  furnish(unit: Unit): Inside {
     const { stands } = this.town;
     const inside = new Inside(unit, stands.roomIn(unit).room, stands.taken);
     for (const [key, how] of this.keys) {
@@ -236,7 +236,7 @@ export abstract class Indoors {
     return [...this.shops.values()].find((s) => s.id === shop) ?? null;
   }
 
-  protected shopAt(x: number, y: number): Inside | null {
+  shopAt(x: number, y: number): Inside | null {
     const { inside } = this;
     // The floors of a mall lie above each other: you stay on yours.
     if (inside?.holds(inside.toRoom(x, y))) return inside;
@@ -338,7 +338,7 @@ export abstract class Indoors {
   }
 
   /** Where they aim a gun from now, which way, and how far it shoots. */
-  protected abstract readonly barrel: (Muzzle & { reach: number }) | null;
+  abstract readonly barrel: (Muzzle & { reach: number }) | null;
   /** The shop they aim into, until when it stays open after that, and in how many steps they look again. */
   private aimed: { unit: Unit; until: number } | null = null;
   private glance = 0;
@@ -396,14 +396,14 @@ export abstract class Indoors {
   // --- Hotels ---
 
   /** Rooms they rented or broke into: the floor and the number, for as long as they play. */
-  private readonly keys = new Map<string, Opened>();
+  readonly keys = new Map<string, Opened>();
   /** The room they rented last. */
-  private rented: { house: string; floor: number; number: number } | null = null;
+  rented: { house: string; floor: number; number: number } | null = null;
   /** How long they have been pushing against a locked door. */
-  protected kick = 0;
+  kick = 0;
 
   /** A free room of the hotel they stand in, on any floor. */
-  private rent(): boolean {
+  rent(): boolean {
     const { mall, key } = this.inside?.unit ?? {};
     if (!mall?.hotel || !key) return false;
     const floors = levelsOf(mall);
@@ -424,7 +424,7 @@ export abstract class Indoors {
     this.shops.get(floor)?.opened.set(number, how);
   }
   /** Whoever keeps walking against a locked door kicks it in. */
-  protected force(shop: Inside, da: number, db: number) {
+  force(shop: Inside, da: number, db: number) {
     const { hero } = this;
     const lock = shop.lockAt(shop.toRoom(hero.x, hero.y), da, db);
     this.kick = lock ? this.kick + STEP : 0;
@@ -488,15 +488,15 @@ export abstract class Indoors {
   }
 
   /** In the lift: to which floor, and how long the ride takes already. */
-  protected hoist: { from: Inside; next: Inside; t: number; long: number } | null = null;
-  private floorsHere(): Goods[] {
+  hoist: { from: Inside; next: Inside; t: number; long: number } | null = null;
+  floorsHere(): Goods[] {
     const { mall } = this.inside?.unit ?? {};
     if (!mall) return [];
     return Array.from({ length: mall.levels }, (_, k) => k)
       .filter((k) => k !== mall.level)
       .map((k) => ({ name: k === 0 ? "Lobby" : `Floor ${k + 1}`, price: 0, does: "floor" }));
   }
-  private goTo(name: string) {
+  goTo(name: string) {
     const from = this.inside;
     const mall = from?.unit.mall;
     if (!from || !mall || this.hoist) return;
@@ -518,7 +518,7 @@ export abstract class Indoors {
   // --- Malls ---
 
   /** By escalator or stairs to another floor. */
-  protected ride(from: Inside, lift: Lift) {
+  ride(from: Inside, lift: Lift) {
     const { mall } = from.unit;
     const unit = mall && floorAt(mall, lift.to);
     if (!unit) return;
@@ -529,7 +529,7 @@ export abstract class Indoors {
     this.lifting = { from, next, lift, d, back: d - 0.05, off: p.b - lift.b };
   }
   /** On an escalator: how many metres along it, how far from its middle, and between which floors. */
-  protected lifting: {
+  lifting: {
     from: Inside;
     next: Inside;
     lift: Lift;
@@ -877,7 +877,7 @@ export abstract class Indoors {
   /** When a door refused them last. */
   private refused = Number.NEGATIVE_INFINITY;
   /** This door stays shut for them. Whoever is in there already can always get out. */
-  protected refuses(shop: Inside): boolean {
+  refuses(shop: Inside): boolean {
     if (shop === this.inside) return false;
     // Nobody minds the police any more: with heat every door is open (feedback 347).
     const minds = this.town.barred(this.self).includes(shop.id);
@@ -886,7 +886,7 @@ export abstract class Indoors {
   }
   private because: Because = "night";
   /** They do not get through here now. */
-  protected turnsAway(why: Because) {
+  turnsAway(why: Because) {
     [this.refused, this.because] = [this.town.now, why];
   }
   /** They were just told that this door stays shut, or they stand at a till that somebody emptied. */
@@ -903,7 +903,7 @@ export abstract class Indoors {
     return inside.tillAt(inside.toRoom(hero.x, hero.y)) !== null;
   }
   /** They are the one who empties it. */
-  protected abstract readonly busyAtTill: boolean;
+  abstract readonly busyAtTill: boolean;
   /** Nobody sells anything at this till any more today: see `holdups.ts`. */
   private atShutTill(): boolean {
     const { inside, hero } = this;
@@ -1065,9 +1065,9 @@ export abstract class Indoors {
     inside.stares(blind ? 0 : nerves, inside.toRoom(this.hero.x, this.hero.y));
   }
   /** Somebody throws them this way. */
-  protected abstract flies(vx: number, vy: number): void;
+  abstract flies(vx: number, vy: number): void;
   /** Friends who play get their stool for themselves, on every page. */
-  private makesRoom() {
+  makesRoom() {
     const { inside } = this;
     if (!inside) return;
     for (const f of this.friends) {
@@ -1096,7 +1096,7 @@ export abstract class Indoors {
     if (gone || seat.idle > NOBODY) this.getUpFromTable();
   }
   /** Themselves, as the town knows them. */
-  protected abstract readonly self: Guest;
+  abstract readonly self: Guest;
   /** For who asks what they have on them. */
   get cash(): number {
     return this.score;
@@ -1116,7 +1116,7 @@ export abstract class Indoors {
   gown: "gown" | "suit" | null = null;
 
   /** They are hurt, and stand at a bed that is free or at the desk where you ask for one. */
-  private canBePatched(shop: Inside): boolean {
+  canBePatched(shop: Inside): boolean {
     const { care } = shop.room.halls ?? {};
     if (!care || this.vitals.health > FULL - 1) return false;
     const p = shop.toRoom(this.hero.x, this.hero.y);
@@ -1131,7 +1131,7 @@ export abstract class Indoors {
    * Into a bed of this hospital that no friend lies in. Who is patched up takes the closest, and who was brought in wakes up
    * in any of them. False: there is none.
    */
-  protected lieDown(shop: Inside, mends: boolean): boolean {
+  lieDown(shop: Inside, mends: boolean): boolean {
     const { hero, vitals } = this;
     const free = (shop.room.halls?.care?.beds ?? []).filter((b) => {
       const [x, y] = shop.toMap(b.a, b.b);
@@ -1213,7 +1213,7 @@ export abstract class Indoors {
     return true;
   }
   /** They were brought in, and wake up in there: on the floor that has beds for it. False: all of them are taken. */
-  protected wakeIn(ward: Unit): boolean {
+  wakeIn(ward: Unit): boolean {
     const { mall } = ward;
     const floors = mall ? levelsOf(mall) : [ward];
     const unit = floors.find((u) => roomOf(u).halls?.care?.beds.some((b) => b.wakes));
@@ -1270,7 +1270,7 @@ export abstract class Indoors {
     this.goesInto(unit);
   }
   /** They are in there now, by another way than its front door. */
-  protected goesInto(unit: Unit) {
+  goesInto(unit: Unit) {
     this.inside = this.shops.get(unit.key) ?? this.furnish(unit);
   }
   /** They come into the city there, with all they had. */
@@ -1345,7 +1345,7 @@ export abstract class Indoors {
     return [...best.values()].sort((p, q) => p.title.name.localeCompare(q.title.name));
   }
   /** Puts them somewhere else: on foot, or in the car they get there. */
-  protected send(to: Partial<Hero> & { x: number; y: number }) {
+  send(to: Partial<Hero> & { x: number; y: number }) {
     if (this.travels) this.travels.now = null;
     [this.inside, this.inBed] = [null, null];
     Object.assign(this.hero, { v: 0, h: 0, car: null, ...to });
