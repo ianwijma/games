@@ -29,7 +29,7 @@ For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`pa
 How they work is at the top of each.
 
 ```sh
-node --max-semi-space-size=64 scripts/refactor/plant.mjs play/world.ts <names> --tests <files>   # what does nobody guard yet?
+node --max-semi-space-size=64 scripts/refactor/plant.mjs play/world.ts <names> --scenes none --tests src/play/<file>   # what does nobody guard?
 node scripts/refactor/part-out.mjs <plan> --writes       # who writes these names from outside, or replaces them?
 node scripts/refactor/part-out.mjs <plan>                # the move. A commit of its own
 npm run format                                           # a commit of its own
@@ -63,6 +63,8 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
   `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it
   cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not. Also at a record that is
   about a player, such as `is({ nitro })` in the tests of the screen: no scene can see that one.
+- **What the tool does not see yet:** who only reads a private name behind a cast, `(me as unknown as { broken: … }).broken`. Only that
+  test is red then. So run the tests that name the section, also those of `scenes/`.
 - **A reason in `others` is for one line of code:** `[name, file, the line as it stands there, why]`, with `"?"` for a line that says no
   name, and a number behind it when that line is there more than once. When the line changes or is gone, the tool stops. **Each goes in
   the text of the pull request, with its reason.** The proof prints them. Helpers of the tests that write on anything are in
@@ -80,14 +82,29 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
 
 And for `plant.mjs`:
 
-- **Use `--scenes` on a machine that others use too,** with the few scenes that are about the section. One process, about 3 GB, a minute
-  before it begins. With all scenes that is 4 to 5 minutes, and everything after it takes longer.
-- **Then** 3 to 5 seconds for a mistake that a scene sees, and six scenes for one that none sees. `--part 1/2` makes it two processes and
-  twice the memory. With `--tests` Vitest runs with two workers for each mistake that is left. First and last it runs without any: red
-  there stops it, and so does a run with fewer tests than that.
-- **Every 40 mistakes, and at the end, the scenes play without one again.** When one is not the same any more, it stops.
-- **What it does not plant:** two lines in another order, the head of a loop, and a condition with `await` in it. Whoever moves those looks
-  at them by hand.
+- **Tests first: `--scenes none --tests <files>`,** paths from `games/crime-or-die`: `src/play/safety.test.ts`. All mistakes are in one
+  copy, and Vitest starts three times. First each test says which of them make a difference in it. Then it plays once for each of those.
+  Last, each that was red plays once more, right after a turn without one, and only what is red again counts. Take the tests that check
+  these lines: a long one that only passes by costs much and sees nothing. It says how often they play before it begins.
+- **What it says:** `a test` is a mistake that a test sees, with which one, and `seen` one that a scene sees. `MISSED` is one that nobody
+  sees, and behind it stands why. `in no test it matters`: no test comes there, or not where it says something else. `the same in 3 of the
+  tests, where it does matter`: they come there, and do not look at what comes of it.
+- **What no test saw is asked again in a process of its own,** because a file can remember an answer from the test before. That is one run
+  of all these tests for each. `--fast` leaves it out, for while you still write them. The list in a pull request is from a run without.
+- **Then scenes, for what no test saw:** `--scenes` with the few that are about the section. One process, about 3 GB, a minute before it
+  begins, and 3 to 10 seconds for each mistake. With all scenes that is 4 to 5 minutes, and everything after it takes longer.
+- **How to get everything seen:** short tests where each thing stands exactly where it just counts and just does not, with a spy on what
+  the town would do. `play/bag.test.ts` and `play/digger.test.ts` of #409 are like that.
+- **It checks itself.** Each test is green and each scene the same without a mistake first, last and after every 40. What a mistake leaves
+  behind, what is red only once, or what breaks the process is asked again in a process of its own. What does not end, or breaks that
+  one too, is seen, and says so. After each of those the tests have to be green again without a mistake.
+- **`--more edge,default,rounds,dropped,swapped`:** other kinds of mistakes, that part N1 found of use. They are off, because of many of
+  them nobody can see: two lines that have nothing to do with each other may stand the other way round.
+- **What it does not plant:** the head of a loop, a condition with `await` in it, and two lines in another order when one of them makes
+  something. It stops at `test.concurrent`. A constant at the top of a file costs one run of Vitest.
+- **What it does not know:** a promise that nobody waits for and that goes wrong is not red, and a mistake that is asked in a process of its
+  own is not asked twice, so there a test that is red now and then counts. Not every check that it does has a test of its own.
+- **Give it a limit on a machine that others use too:** `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 <command>`.
 
 ## The commits to take
 
