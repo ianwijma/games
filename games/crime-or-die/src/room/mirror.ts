@@ -6,31 +6,29 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
-import { hang, STEP, turnTo } from "../drive/car";
-import { type Moor, ROPE } from "../drive/drift";
-import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
+import { STEP, hang, turnTo } from "../drive/car";
+import { ROPE, type Moor } from "../drive/drift";
+import { crashTips, giveHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
 import { heightAt } from "../map/terrain";
 import type { City } from "../map/types";
 import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
-import { BOOM } from "../play/bang";
 import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
-import { lastsFor, SWIMS } from "../play/effects";
-import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
+import { SWIMS, lastsFor } from "../play/effects";
+import { DEALS, PLACES, badgeOf, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
-import { aimOf, MOST_AIMS } from "../play/hitlist";
+import { MOST_AIMS, aimOf } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
-import { type Loose, standing } from "../play/loose";
+import { standing, type Loose } from "../play/loose";
 import type { Patch } from "../play/oil";
-import { PATROL } from "../play/patrol";
 import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
 import type { Raft } from "../play/rafts";
 import type { Line as ShotLine } from "../play/seats";
@@ -42,7 +40,7 @@ import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { HASTES, type Leaver } from "../shops/comings";
-import { type Company, shopId } from "../shops/company";
+import { shopId, type Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
@@ -57,32 +55,12 @@ import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
-import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
+import { FOLLOWS, pageSystemsOf, type PageSystems } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
-import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
-import {
-  type Controls,
-  FLEET,
-  isNewer,
-  lookFrom,
-  MOST_LINES,
-  MOST_REPORTS,
-  NEUTRAL,
-  type Near,
-  type NearBody,
-  type NearCar,
-  type NearCrane,
-  type NearOil,
-  type NearRaft,
-  type NearWalker,
-  type Pose,
-  packControls,
-  type Report,
-  type Rig,
-  soundOfCar,
-  type TownEvent,
-} from "./wire";
+import { Track, curve, mix, mixTurn, type Sample } from "./tempo";
+import { FLEET, MOST_LINES, MOST_REPORTS, NEUTRAL, isNewer, packControls, soundOfCar, type Controls, type Near, type NearBody, type NearCar, type NearCrane, type NearOil, type NearRaft, type NearWalker, type Pose, type Report, type Rig, type TownEvent } from "./wire";
+import { happened } from "./mirror/events";
 
 /** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
 const [OWN, BLEND] = [0.45, 0.4];
@@ -912,84 +890,10 @@ export class Mirror extends Town {
     }
   }
 
-  /** Something happened. `by` this player: then they saw it already. */
-  happened(e: TownEvent, myself: string | null) {
-    if (e.k === "took") {
-      for (let i = 0; i + 2 < e.keys.length; i += 3) {
-        const [name, x, y] = [e.keys[i] as string, Number(e.keys[i + 1]), Number(e.keys[i + 2])];
-        this.stands.gone(name, x, y);
-        this.names.set(name, { x, y, epoch: this.epoch });
-      }
-      return;
-    }
-    if (e.k === "blow" && e.to === myself) this.me?.fight.beaten(e.much, e.vx, e.vy, e.how);
-    if (e.k === "bill" && e.to === myself && this.me) this.me.bill = e.bill;
-    if (e.k === "stats" && e.to === myself) this.stats = e.stats;
-    if (e.k === "burn" && e.to === myself) this.me?.fight.scalded(e.much);
-    if (e.k === "shell" && e.by !== myself && this.me) {
-      const car = this.byId.get(e.car) ?? null;
-      // Of nobody who plays: then it is of the army.
-      const by = e.by === "" ? PATROL : null;
-      this.shells.launch(by, e.arm, e, e.far, this.me.near, e.shop, car);
-    }
-    if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
-    if (e.k === "haul" && e.to === myself) this.me?.hauled(e);
-    if (e.k === "inside") this.within(e, myself);
-    if (e.k === "fled") {
-      this.callers.fled(e.shop);
-      this.me?.hearsOf(e.shop, e.x, e.y);
-    }
-    if (e.k === "caller") {
-      const look = lookFrom(e);
-      const caller = look && { slot: e.slot, trip: e.trip, look };
-      if (caller) this.callers.met(e.shop, caller);
-      if (caller) this.me?.knows(e.shop)?.comings.welcomes(caller, e.door);
-    }
-    if (e.k === "holdup" && e.by !== myself) this.me?.seesHoldup(e.shop, e.stall);
-    if (e.k === "gain" && e.to === myself) this.me?.gains(e, e.x, e.y);
-    if (e.k === "ram" && e.to === myself) this.felt(e);
-    if (e.k === "shot") this.me?.glimpse(e, e.arm, e.shop);
-    if (e.k === "boom" && this.me?.shop === e.shop) {
-      const { x, y, h, size = BOOM } = e;
-      this.shells.over(x, y, 5);
-      this.show({ kind: "blast", x, y, h, size });
-      if (size < BOOM) this.show({ kind: "party", x, y, h, size });
-      if (this.friendlyFire || e.by === myself) this.me.blasted(x, y, size, null, e.shop);
-      if (e.by === myself) this.me.quake(x, y, size);
-    }
-    if (e.k !== "see" || (e.by !== undefined && e.by === myself)) return;
-    // Through the walls of a shop nobody sees anything.
-    if (e.shop !== undefined && e.shop !== this.me?.shop) return;
-    const { me } = this;
-    this.show(e.s);
-    if (e.s.kind !== "blast" || !me) return;
-    const { x, y, size } = e.s;
-    const car = e.car === undefined ? undefined : this.byId.get(e.car);
-    if (car) Object.assign(car, { damage: 100, fuse: -2 });
-    if (car && me.hero.car === car) this.wheel = null;
-    this.shells.over(x, y, 8);
-    // The rocket of a friend, while friendly fire is off.
-    if (e.of !== undefined && e.of !== myself && !this.friendlyFire) return;
-    me.blasted(x, y, size, car ?? null);
-    // Only this page moves the car they drive, so only here the blast can throw it.
-    const own = me.hero.car;
-    if (own && own !== car && hasHeft(own)) blast(own, x, y, size);
-  }
+  // --- What happened: see `mirror/events.ts` ---
 
-  /** Somebody in a shop was hit. Who did it saw it already, but not when several blows count as one. */
-  private within(e: Extract<TownEvent, { k: "inside" }>, myself: string | null) {
-    if (e.by === myself && !e.down) return;
-    // Also for a shop they only walk past, or are not even close to: when they come in, the same people lie there.
-    const { me } = this;
-    if (e.down && e.hurts) this.remembers(e.shop, e.n);
-    for (const place of me ? [...me.shops.values(), ...me.halls] : []) {
-      if (place.id !== e.shop) continue;
-      if (place === me?.company || place === me?.hole) {
-        // The people there know who it was, also when that is somebody on another page.
-        const foe = e.by === myself ? me.foeIn(place) : me.rivalIn(place, e.by);
-        this.brawled(place, e.n, e.down, e, foe);
-      } else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
-    }
+  happened(e: TownEvent, myself: string | null) {
+    return happened(this, e, myself);
   }
 
   // --- Where everything is, for one picture ---
