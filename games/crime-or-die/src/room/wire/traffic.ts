@@ -109,7 +109,7 @@ export const BODIES: WirePart<"bodies"> = {
   near: tellBodies,
   pack: packBodies,
   read: readBodies,
-  hear(page, { bodies }, { t }) {
-    page.hearsTraffic(bodies, t);
+  hear({ traffic }, { bodies }, { t }) {
+    traffic.hears(bodies, t);
   },
 };

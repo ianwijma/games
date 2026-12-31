@@ -82,7 +82,8 @@ import { LiveCity } from "../room/city";
 import { weatherIn } from "../room/clock";
 import { game } from "../room/game";
 import type { Action as Asks } from "../room/head";
-import { Mirror, MirrorFlow } from "../room/mirror";
+import { Mirror } from "../room/mirror";
+import { MirrorFlow } from "../room/mirror/flow";
 import { readWorld, type SavedWorld } from "../room/saved";
 import { Page, type TestRoom } from "../room/testroom";
 import { Visitor } from "../room/visitor";
@@ -170,6 +171,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
+    ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
   /** `Visitor`: a player as the host knows them. */
   guest: {},

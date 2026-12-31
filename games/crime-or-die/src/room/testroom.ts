@@ -12,7 +12,8 @@ import { type Wish, World } from "../play/world";
 import { Rides } from "../traffic/rides";
 import { besideHome, LiveCity } from "./city";
 import { TICK } from "./clock";
-import { Mirror, MirrorFlow } from "./mirror";
+import { Mirror } from "./mirror";
+import { MirrorFlow } from "./mirror/flow";
 import { readWorld, type SavedWorld } from "./saved";
 import { Tempo } from "./tempo";
 import {
