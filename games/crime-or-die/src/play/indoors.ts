@@ -4,46 +4,27 @@
  */
 import type { Watched } from "../casino/eyes";
 import { levelAt } from "../casino/house";
-import { besideStool, type Place, placesOf } from "../casino/seats";
+import { besideStool, placesOf, type Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import {
-  cureOf,
-  type Friend,
-  FULL,
-  Health,
-  mealOf,
-  PATCH_PRICE,
-  PATCH_TIME,
-} from "../people/health";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { FULL, Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
 import { banksOf } from "../shops/bank";
-import { type Cart, cartSize } from "../shops/carts";
+import { cartSize, type Cart } from "../shops/carts";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicplan";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  denDoor,
-  densOf,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  isAtPig,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, arrivesAt, bayAt, denDoor, densOf, inBay, isAtBoard, isAtControl, isAtGo, isAtPig } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { lootKey } from "../shops/hotel";
 import { Inside, type Opened } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { doorOf } from "../shops/layout";
 import { LIFT } from "../shops/mall";
 import { withUse } from "../shops/odds";
@@ -58,12 +39,12 @@ import { onMapOf, unitsOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
-import { AT_LOCK, AT_ROOM, lootText, PICKS, SEARCHES, searchSpot } from "./burglary";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
+import { AT_LOCK, AT_ROOM, PICKS, SEARCHES, lootText, searchSpot } from "./burglary";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { TALKS, type Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
@@ -82,6 +63,7 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { cracks } from "./indoors/windows";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -268,31 +250,10 @@ export abstract class Indoors {
   /** Where they aim a gun from now, which way, and how far it shoots. */
   abstract readonly barrel: (Muzzle & { reach: number }) | null;
 
-  // --- Shop windows ---
+  // --- Shop windows: see `indoors/windows.ts` ---
 
-  /**
-   * Something hits a spot, from inside or from the street: every shop window within `reach` metres of it breaks.
-   * `vx, vy`: which way the glass flies. How many panes that were.
-   */
   cracks(x: number, y: number, reach: number, vx: number, vy: number): number {
-    // What happens in a station stays there.
-    if (this.hall) return 0;
-    let count = 0;
-    // The floors of a mall lie above each other: only the one they are on counts.
-    const { inside } = this;
-    const { hole } = this.holes;
-    const shops = [...this.shops.values()].filter((s) => {
-      return s === inside || s === hole || !s.unit.mall;
-    });
-    for (const shop of shops) {
-      for (const { pane, at } of shop.panesNear(shop.toRoom(x, y), reach)) {
-        const [px, py] = shop.toMap(at.a, at.b);
-        this.town.tearDown(shop.paneKey(pane), px, py, vx, vy, "glass");
-        count++;
-        shop.panic(at, "blow", shop === inside ? this.foeIn(shop) : null, "runs");
-      }
-    }
-    return count;
+    return cracks(this, x, y, reach, vx, vy);
   }
 
   // --- Hotels ---
