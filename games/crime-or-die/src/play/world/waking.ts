@@ -7,10 +7,8 @@ import type { Gear } from "../../people/arms";
 import { BURNS, HELP_WINDOW } from "../../people/health";
 import type { Unit } from "../../shops/unit";
 import { carOf } from "../guest";
-import { POOL_HURTS } from "../shells";
 import { Part } from "../part";
-
-
+import { POOL_HURTS } from "../shells";
 
 export class Waking extends Part {
   /** A friend helped them up. */
@@ -108,7 +106,12 @@ export class Waking extends Part {
     const { machines } = this.me;
     machines.stop();
     machines.holds = null;
-    [this.me.climbs.climbing, this.me.climbs.above, this.me.tending, this.me.last] = [null, 0, null, null];
+    [this.me.climbs.climbing, this.me.climbs.above, this.me.tending, this.me.last] = [
+      null,
+      0,
+      null,
+      null,
+    ];
     this.me.shut = null;
     this.me.style.sober = 0;
     this.me.shops.clear();
