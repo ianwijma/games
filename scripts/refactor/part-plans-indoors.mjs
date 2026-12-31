@@ -224,6 +224,21 @@ export const PLANS = {
     outside: ["REACH", "LATER", "PATCHED", "AT_STALL"],
     stays: { place: "", cart: "", buyer: "", offer: "" },
     through: ["place", "offer"],
+    others: [
+      ...USUAL,
+      [
+        "cart",
+        "play/town.ts",
+        'if (!this.flow.carts.smashed.has(key)) this.rubble(by, "cart", SMASHED.cart, x, y);',
+        "what is left of a food cart on the street, and no name of a player",
+      ],
+      [
+        "offered",
+        "scenes/door.ts",
+        '[World, "offered"],',
+        "in which map of a player the order says nothing: the commit after the move changes this line to `Selling`",
+      ],
+    ],
     head: "  // --- What is for sale: see `indoors/selling.ts` ---",
   },
   buying: {
