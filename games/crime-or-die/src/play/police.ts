@@ -3,7 +3,7 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { inBox, speedOf } from "../drive/car";
+import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { hash, hashText, unit } from "../map/num";
 import { heightAt } from "../map/terrain";
 import { CREW, lookOf } from "../people/folk";
@@ -1119,6 +1119,10 @@ export class Police {
   /** Whether an officer drives this car or steers this boat now, so nobody else moves it or gets in. */
   has(car: Loose): boolean {
     return this.units.some((u) => u.car === car && u.manned) || this.cutters.of(car) !== null;
+  }
+  /** What the officer at the wheel does. */
+  wishOf(car: Loose): Steering {
+    return this.unitOf(car)?.wish ?? HANDS_OFF;
   }
   /** Any car or boat of theirs, also while they are out of it. */
   owns(car: Loose): boolean {
