@@ -71,6 +71,8 @@ test("you pay for it and it does something, and a few steps away nobody sells an
   expect(world.score).toBe(before - (goods[food]?.price ?? 0));
   expect(world.vitals.health).toBeGreaterThan(50);
   expect(standAt(n, s, 3).world.offer()).toBeNull();
+  world.hero.down = 1;
+  expect(world.offer(), "from the floor").toBeNull();
 });
 
 test("a long kiosk is a few stalls, and each sells something else", () => {
