@@ -7,7 +7,10 @@
 import { act, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { BET, DEAL, SEEN, STAND } from "../casino/blackjack";
 import type { GameName } from "../casino/games";
+import { takingsOf } from "../casino/moments";
+import { entryOf, IN, STAY } from "../casino/poker";
 import { PRIZES } from "../casino/prizes";
 import type { TableView } from "../casino/table";
 import { type HouseName, PaperHouse } from "../play/testcasino";
@@ -28,7 +31,6 @@ import { Liar } from "./dome/Liar";
 import { Open } from "./dome/Open";
 import { Streak } from "./dome/Streak";
 import { listenPad } from "./pads";
-import { Party } from "./party";
 import { Poker } from "./poker/Poker";
 import { Pusher } from "./pusher/Pusher";
 import { Roulette } from "./roulette/Roulette";
@@ -391,20 +393,55 @@ describe("the coins when they win", () => {
       expect(panel().querySelector(":scope > .cod-party")).toBeNull();
     },
   );
+  // Roulette is not in here: it waits for its ball, and that never comes to lie still without a graphics card.
   test.each([
-    ["roulette", { round, phase: "paid", won: 180, decided: 5 }, "+$175"],
-    ["dice", { round, won: 900, bet: 5 }, "+$895"],
-    ["moneywheel", { round, won: 900, bet: 5 }, "+$895"],
-    ["craps", { took: 90, jumps: 2, put: 5 }, "+$85"],
-    // It should say "+$50". What came back at baccarat has the name that a thing out of a machine has at the others.
-    ["baccarat", { round, got: 100, put: 50 }, "Yours!"],
-  ] as const)("of its own, inside the game: at %s, %o says %s", (game, more, said) => {
-    const table = seatAt(game);
-    const party = (own: object) =>
-      act(() => root.render(<Party table={{ ...table, ...own } as TableView} />));
-    party({});
-    party(more);
-    expect(place.querySelector(".cod-party b")?.textContent).toBe(said);
+    ["dice", "backroom", "sicbo", { round, won: 900, bet: 5 }, "+$895"],
+    ["dice", "slothall", "sicbo", { round, won: 900, bet: 5 }, "+$895"],
+    ["dice", "casino", "sicbo", { round, won: 900, bet: 5 }, "+$895"],
+    ["moneywheel", "slothall", "moneywheel", { round, won: 900, bet: 5 }, "+$895"],
+    ["moneywheel", "casino", "moneywheel", { round, won: 900, bet: 5 }, "+$895"],
+    ["craps", "backroom", "craps", { took: 90, jumps: 2, put: 5 }, "+$85"],
+    // It should say "+$50". What came back at baccarat has the name that a thing out of a machine has at the others: #507.
+    ["baccarat", "casino", "baccarat", { round, got: 100, put: 50 }, "Yours!"],
+  ] as const)(
+    "of its own, inside the game: %s in a %s, at the %s: %o says %s",
+    (game, house, thing, more, said) => {
+      const table = tableOf(game, house, thing);
+      expect(wins(table, more)[0]).toBe(said);
+      expect(panel().querySelectorAll(".cod-party")).toHaveLength(1);
+    },
+  );
+  test("and at the cards what came on top of all that they had put in", () => {
+    const hall = new PaperHouse("casino", ["blackjack", "poker"]);
+    const [ann, bob] = [hall.comes("ann"), hall.comes("bob")];
+    hall.sits(ann, hall.placeOf("blackjack"));
+    hall.sits(bob, hall.placeOf("poker"));
+    const won = (table: TableView) => takingsOf(table).won > takingsOf(table).bet;
+    const jack = () => hall.view<"blackjack">(ann);
+    const poker = () => hall.view<"poker">(bob);
+    const [first, second] = [jack(), poker()];
+    for (let k = 0; k < 40 && !won(jack()); k++) {
+      hall.asks(ann, SEEN);
+      for (const [what, much] of [[BET, 50], [DEAL], [STAND]] as const) hall.asks(ann, what, much);
+      hall.step();
+    }
+    for (let k = 0; k < 400 && !won(poker()); k++) {
+      if (["rest", "show"].includes(poker().cards.phase)) {
+        hall.asks(bob, 4);
+        hall.asks(bob, IN, entryOf(poker(), bob.cash));
+      } else for (const steps of [1, 2, 4]) hall.asks(bob, STAY, steps * poker().first);
+      hall.run(0.5);
+    }
+    // The cards have to turn first, and without a graphics card they never do. So it stands there as if that was a moment ago.
+    for (const [before, after, phase] of [
+      [first, jack(), "bet"],
+      [second, poker(), "rest"],
+    ] as const) {
+      const { won: much, bet } = takingsOf(after);
+      expect(much).toBeGreaterThan(bet);
+      const cards = { ...after.cards, phase };
+      expect(wins(before, { ...after, cards })[0]).toBe(`+$${(much - bet).toLocaleString("en")}`);
+    }
   });
   test("a coin pusher has the place for it, and never uses it: its coins are real", () => {
     expect(wins(seatAt("pusher"), { round: 6, won: 50, paid: 200 })).toEqual([null, null]);
