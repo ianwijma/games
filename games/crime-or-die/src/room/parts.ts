@@ -12,9 +12,9 @@
  * before the cars that came out of it. Neither is the order of the bytes, so those stay named calls until they get an order of their own.
  */
 import type { Visitor } from "./city";
-import type { Host, Packs, WirePart } from "./part";
+import type { Host, WirePart } from "./part";
 import type { Pieces } from "./wire";
-import type { Near } from "./wire/near";
+import type { Near, Packs } from "./wire/near";
 
 /** A stretch that `wire.ts` still packs and reads, by its name there. Taken from that file itself it would be a circle. */
 interface Today<P extends keyof Pieces = keyof Pieces> {

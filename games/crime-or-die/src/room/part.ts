@@ -19,7 +19,7 @@ import type { Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import type { Visitor } from "./city";
 import type { PlayerLook, TownEvent } from "./wire/events";
-import type { Near, NearReader, NearWriter } from "./wire/near";
+import type { Near, Packs } from "./wire/near";
 import type { Report } from "./wire/report";
 
 /**
@@ -75,16 +75,6 @@ export type PageHost = Town & {
   /** The number of the last report about money. News from before the town had that one is old. */
   paid: number;
 };
-
-/**
- * One stretch of the message: its bytes, and the same ones back. `K`: what it is about, by its names in `Near`. A page that somebody
- * still has open reads those bytes too, so they never change.
- */
-export interface Packs<K extends keyof Near = never> {
-  pack(w: NearWriter, near: Pick<Near, K>): void;
-  /** Fills in all of its names. */
-  read(r: NearReader, near: Pick<Near, K>): void;
-}
 
 /**
  * All that one feature adds to the message. What `near` fills in travels through `pack` and `read`, and comes out at `hear`.
