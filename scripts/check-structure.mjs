@@ -448,7 +448,10 @@ function whyNot({ from, to, kind }, rules) {
 function whyNoSheet({ from, to }, rules) {
   const [a, b] = [from, to].map((file) => placeOf(file, featuresOf(rules)));
   if ((!a && !b) || (a?.feature === b?.feature && a.layer && a.layer === b.layer)) return undefined;
-  return "The style sheet of a feature is `hud.css`. Only its own `hud.tsx` loads that, and no other one.";
+  return (
+    "The style sheet of a feature is `hud.css`, and that of its app on the phone `app.css`. Only the `.tsx` of the same name loads" +
+    " that, and no other one."
+  );
 }
 
 // --- Circles

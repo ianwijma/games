@@ -143,7 +143,7 @@ export interface WirePart<K extends keyof Near = never, Also extends keyof Near 
    * On the owner's device: fills in what this player has to know now, all of its names. It only looks. `around` says what is close to
    * them, and whether the looks of something come along: see `around.ts`.
    *
-   * With `host.handleOf` something gets its number at the first mention, and then the place in the order of `TELLS` counts.
+   * With `host.handleOf` something gets its number at the first mention, and then the place in the order of `GATHERS` counts.
    */
   near(host: Host, v: Visitor, near: Pick<Near, K>, around: Around): void;
   /** On the page: what it does with that. Its place in the order of `HEARS` counts as soon as it looks at anything else of the page. */

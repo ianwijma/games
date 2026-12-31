@@ -10,6 +10,7 @@ import { defaults, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
 import type { City } from "../map/types";
 import { type Wish, World } from "../play/world";
+import type { Pass } from "./frame";
 import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { Card, canvasOn, type Drawn, plainCanvas } from "./testcard";
 import { CityView } from "./view";
@@ -200,6 +201,23 @@ export class Studio {
       boxes: boxesOf(card.drawn, x, y, reach),
     };
   }
+}
+
+/**
+ * Which of these passes drew something in the last picture, by their names. It stands between them and the view, until `stops`. `all`: a
+ * list that `draw` walks.
+ */
+export function listens(all: readonly Pass[]): { drew: Set<string>; stops: () => void } {
+  const [list, own, drew] = [all as Pass[], [...all], new Set<string>()];
+  for (const [k, pass] of own.entries()) {
+    list[k] = (me, f) => {
+      if (k === 0) drew.clear();
+      const { calls } = me.stats;
+      pass(me, f);
+      if (me.stats.calls > calls) drew.add(pass.name);
+    };
+  }
+  return { drew, stops: () => void list.splice(0, own.length, ...own) };
 }
 
 /** One number for what is in a list for the card. */

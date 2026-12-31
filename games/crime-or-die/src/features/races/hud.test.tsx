@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { World } from "../../play/world";
+import type { LineNow } from "../../room/linepart";
 import { mixer } from "../../sound/mixer";
 import { placeText, RACES, timeText } from "./hud";
 import type { RaceSight } from "./types";
@@ -41,7 +42,9 @@ beforeEach(() => {
     },
   };
   const { Line } = RACES;
-  act(() => root.render(<Line page={page} name={(id) => `Player ${id}`} />));
+  // It needs no more of what a line gets.
+  const now = { page, name: (id: string) => `Player ${id}` } as unknown as LineNow;
+  act(() => root.render(<Line {...now} />));
 });
 afterEach(() => {
   act(() => root.unmount());

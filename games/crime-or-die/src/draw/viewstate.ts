@@ -16,6 +16,8 @@ import { type Bounds, type Mesh, Packer, type Program, type Run, type Shape } fr
 import type { Life as LifeSolids } from "./life";
 import type { layPatch, PatchIndex } from "./meshes";
 import type { Other } from "./other";
+import type { DrawnRides } from "./rides";
+import type { Solids } from "./solids";
 import { Spray, type Waves } from "./water";
 import type { Sky } from "./weather";
 
@@ -54,6 +56,8 @@ export interface Viewed {
   readonly live: Live;
   readonly drawn: Drawn;
   readonly sky: Sky;
+  readonly rides: DrawnRides;
+  readonly moving: Solids;
 
   readonly camera: Camera;
   readonly look: Settings;

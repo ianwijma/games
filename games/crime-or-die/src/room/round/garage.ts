@@ -24,6 +24,9 @@ export const GARAGE = {
   hears: (_own, { garage }) => garage,
   // Their own cars come along in the garage. From there they can go out.
   travels: evening,
+  tells(town, places, { run }) {
+    town.garage = { places, day: isDay(run) };
+  },
 
   dusk(head, ctx) {
     head.garage = evening(head.garage);

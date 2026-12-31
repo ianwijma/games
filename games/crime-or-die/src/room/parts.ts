@@ -3,7 +3,7 @@
  * same one: nothing adds itself. What a part is: `part.ts`.
  *
  * - `LIST` is the order of the bytes.
- * - `TELLS` is the order in which the owner's device looks round a player.
+ * - `GATHERS` is the order in which the owner's device looks round a player.
  * - `HEARS` is the order in which a page takes the message in.
  *
  * **Nothing in here ever changes places.** A feature that moves takes the place of its own line in all three, whatever the others did
@@ -71,7 +71,7 @@ const LIST = [
  *
  * All others only look, and none asks what another one filled in. They stand as they always did, so nobody has to think about it.
  */
-const TELLS = [
+const GATHERS = [
   BODIES,
   WALKERS,
   CARS,
@@ -178,13 +178,13 @@ const whole = <Part, const List extends readonly Part[]>(
   _wrong: Record<Wrong<List>, never>,
 ): readonly Part[] => list;
 export const PARTS: readonly WirePart[] = whole(LIST, {});
-export const TELLING: readonly WirePart[] = whole(TELLS, {});
+export const GATHERING: readonly WirePart[] = whole(GATHERS, {});
 export const HEARING: readonly Step[] = whole(HEARS, {});
 
 /** All that one player has to know now. */
-export function tells(host: Host, v: Visitor, around: Around): Near {
+export function gathers(host: Host, v: Visitor, around: Around): Near {
   const near = {} as Near;
-  for (const part of TELLING) part.near(host, v, near, around);
+  for (const part of GATHERING) part.near(host, v, near, around);
   return near;
 }
 /** A page takes in what came. */
