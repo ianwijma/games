@@ -10,7 +10,7 @@ export class RaftsOnPage extends Piece {
   /** Where the owner's device has each part of a pier that floats. */
   readonly floats = new Map<Raft, NearRaft>();
   /** News about those that are close. A device that took over counts from the start again, so what was here before is made again. */
-  adrift(all: readonly NearRaft[] | null) {
+  hears(all: readonly NearRaft[] | null) {
     if (!all) return;
     const { rafts } = this.page;
     const { floats } = this;

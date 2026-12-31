@@ -57,7 +57,8 @@ So the work is split.
 | `play/supplies.ts`    | What lies on the street to pick up, and who has it                                                  |
 | `room/wire.ts`        | Poses, reports and what is near, as small as possible, and the check of all that comes in           |
 | `room/wire/`          | Its parts. Up: `controls.ts`, `report.ts`. Down: `pose.ts`, `near.ts`, `events.ts`                  |
-| `room/parts.ts`       | What is near, in the order of its bytes. Each stretch is in `room/wire/`, and the race in `wire.ts` |
+| `room/parts.ts`       | What is near, part by part, in its three orders. A part is in `room/wire/`, or in its feature       |
+| `room/around.ts`      | What is close to one player, and whose looks come along this time                                   |
 | `room/city.ts`        | The town on the owner's device, in a worker. It says what is close to each player                   |
 | `room/handlers.ts`    | What the owner's device does with each kind of report. By subject in `room/hear/`                   |
 | `room/visitor.ts`     | One player, as the owner's device knows them                                                        |

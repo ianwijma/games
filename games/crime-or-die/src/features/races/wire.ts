@@ -13,7 +13,7 @@ export const RACES: WirePart<"race"> = {
     const races = r.string();
     near.race = races ? (JSON.parse(races) as RaceSight) : null;
   },
-  hear({ systems }, near) {
-    systems.races.hears(near.race);
+  hear({ systems }, { race }) {
+    systems.races.hears(race);
   },
 };

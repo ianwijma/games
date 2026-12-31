@@ -1,6 +1,6 @@
 /** The first stretch of the message: the player who hears it. */
 import { packOwn, unpackOwn } from "../../play/upgrades";
-import type { Host, Tells } from "../part";
+import type { Host, WirePart } from "../part";
 import type { Visitor } from "../visitor";
 import type { Near, NearReader, NearWriter } from "./near";
 
@@ -51,4 +51,15 @@ function readPlayer(r: NearReader, near: Pick<Near, Player>) {
   near.x = r.x = r.i32() / 100;
   near.y = r.y = r.i32() / 100;
 }
-export const PLAYER: Tells<Player> = { near: tellPlayer, pack: packPlayer, read: readPlayer };
+/**
+ * What a page does with it stays with the page: it is about its own row of reports, and about who sits where. It takes in here how often
+ * they were brought to a station, too: that comes right before how often they were helped up.
+ */
+export const PLAYER: WirePart<Player, "jails"> = {
+  near: tellPlayer,
+  pack: packPlayer,
+  read: readPlayer,
+  hear(page, near) {
+    page.hearsPlayer(near);
+  },
+};
