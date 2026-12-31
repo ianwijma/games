@@ -101,6 +101,12 @@ export const HELPERS = [
 export const PLAYERS = [
   [
     "?",
+    "play/teststreet.ts",
+    "const parts = Object.values(me).filter((o) => o?.me === me);",
+    "after a test it puts back every plain value of a player and of all their parts, wherever that is by then",
+  ],
+  [
+    "?",
     "draw/testworlds.ts",
     "Object.defineProperty(me, name, { get: () => value, set: () => {} });",
     "`shows` puts a value over what a player says, for a picture",
