@@ -105,6 +105,24 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   expect(effects).toEqual([]);
 });
 
+test("out of a car they say how it is at that moment, and here it rolls on with nobody in it", () => {
+  const { mirror, me, numbered } = open({ cars: [car(7, { look: carLook({ aboard: 0 }) })] });
+  const own = numbered(7);
+  me.hero.car = own;
+  mirror.step();
+  // It went round more often than fits in the report, and it can take no more than 100.
+  const moves = { x: 1, y: 2, dir: 700, vx: 3, vy: 4, spin: 5, h: 6 };
+  Object.assign(own, { ...moves, damage: 130, wild: true });
+  const roll = vi.spyOn(mirror, "roll").mockImplementation(() => {});
+  me.hero.car = null;
+  mirror.step();
+  mirror.step();
+  // 700 less a hundred times round.
+  expect(mirror.controls([60, 40]).r).toEqual([["out", 1, 2, 71.681, 3, 4, 5, 6, 100, true]]);
+  expect(own.wild).toBe(false);
+  expect(roll.mock.calls).toEqual([[own], [own]]);
+});
+
 describe("a page only shows it", () => {
   test("a bottle that comes down leaves no fire, and a fire there does not go out by itself", () => {
     const pool = { ...near(5, 5), h: 0, left: 3, wide: 2.6, mine: false };
