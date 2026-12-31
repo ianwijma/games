@@ -131,6 +131,14 @@ export class Stage {
         if (this.steps % SECOND === 0) this.print();
       });
     };
+    const lose = room.lose.bind(room);
+    room.lose = (page, seconds, meanwhile) => {
+      // The room keeps the last controls that were on their way. Only the game knows that those do not count any more, and without it
+      // they would drive on for the whole break: no session does that.
+      if (!("round" in room.live))
+        throw new Error("A connection only breaks in a scene with a Round");
+      lose(page, seconds, meanwhile);
+    };
   }
   private print() {
     this.prints.push(JSON.stringify(printOf(this.room, this.steps, this.lines)));
