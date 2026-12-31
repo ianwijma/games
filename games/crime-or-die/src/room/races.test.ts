@@ -110,6 +110,14 @@ test("a race pays a part of the quota. For who roams free that is what a first d
   expect(stops).toHaveBeenCalled();
 });
 
+test("while they vote where the day begins there is no race either", async () => {
+  const votes = await table(1, { mode: "quota" });
+  const stops = vi.spyOn(votes.city().town.systems.races, "stop");
+  await votes.t.advance(100);
+  expect(votes.head().run?.phase).toBe("wait");
+  expect(stops).toHaveBeenCalled();
+});
+
 test("the town hears of the day right before its step. So what was won in the last one of a day still counts", async () => {
   const days = await begun(1);
   const { run } = days.head();
