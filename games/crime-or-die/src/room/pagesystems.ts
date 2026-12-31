@@ -44,14 +44,14 @@ export interface PageSystems extends Systems {}
 export const PAGE_CLASSES: {
   readonly [Name in keyof PageSystems]: new (
     page: PageHost,
-  ) => PageSystems[Name] & PageSystem;
+  ) => PageSystems[Name];
 } = {
   drivers: Drivers,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
     Object.entries(PAGE_CLASSES).map(([name, Kind]) => [name, new Kind(page)]),
-  ) as PageSystems;
+  ) as unknown as PageSystems;
 
 /** What `Mirror` still does itself in a step, because its state is there. A feature that moves takes its own one out of here. */
 interface Itself {
