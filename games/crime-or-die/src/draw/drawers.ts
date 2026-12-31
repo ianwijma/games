@@ -9,9 +9,8 @@
  * layer, and what it remembers is its own. Keep it like that. When one does need another, say so at both.
  *
  * Who adds a drawer puts something of it in the world `everything` of `testworlds.ts`, and in `metro` when it has a `below`.
- * `frames.test.ts` is red without it, because then nobody would see that it changes places.
+ * `frames.test.ts` is red without it, because then nobody would see that it changes places. What a drawer is and gets: `part.ts`.
  */
-import type { World } from "../play/world";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
 import { drawJets, drawTreeFires } from "./brigade";
 import { drawHoses } from "./burning";
@@ -20,38 +19,13 @@ import { drawEffects } from "./effects";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawGivers, drawHits, drawJob, drawTill, drawWanted } from "./jobs";
 import { drawChopper, drawLasers, drawStrip } from "./law";
-import type { Life } from "./life";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
-import type { Other } from "./other";
 import { drawOthers } from "./others";
+import type { Drawer, Drawing } from "./part";
 import { drawRace } from "./races";
 import { drawWaterDoors } from "./waterdoor";
-
-/**
- * What every drawer gets for one picture. It is one object, so there can be more in it later without a change in any drawer.
- *
- * **A drawer may not change the game,** because a page draws as often as its screen wants. Nothing stops one that does: it gets the
- * whole `World` and the whole `Life`, and no type or test sees it. Into the `Life` all of them write, so there the order of the list
- * counts. Whoever switches something on in there, such as `drowns` of `life.solids`, switches it off again.
- */
-export interface Drawing {
-  /** Where everything goes that is drawn: on the street, in a shop, in a storm drain, or as light. */
-  readonly life: Life;
-  readonly world: World;
-  /** Everybody else who plays. */
-  readonly others: readonly Other[];
-  /** Seconds, on the clock of the picture. */
-  readonly clock: number;
-}
-
-export interface Drawer {
-  /** In the picture of the street, and of the shop somebody is in. */
-  street?(at: Drawing): void;
-  /** In the picture of the floor of the metro that whoever plays is on. */
-  below?(at: Drawing): void;
-}
 
 const mess = ({ life, world, clock }: Drawing) =>
   drawMess(life, world.flow, world.mess, clock, world.hero.h);

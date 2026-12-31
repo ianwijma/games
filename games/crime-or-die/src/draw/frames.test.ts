@@ -14,8 +14,9 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import type { City } from "../map/types";
-import { DRAWERS, type Drawer, type Drawing } from "./drawers";
+import { DRAWERS } from "./drawers";
 import type { Life } from "./life";
+import type { Drawer, Drawing } from "./part";
 import { type Picture, Studio } from "./testview";
 import { VIEWS, WORLDS } from "./testworlds";
 
