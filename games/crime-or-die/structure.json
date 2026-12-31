@@ -149,7 +149,8 @@
     "designer/part.ts": ["designer/hudparts.ts"],
     "play/part.ts": [],
     "room/part.ts": ["room/parts.ts"],
-    "sound/part.ts": ["sound/parts.ts"]
+    "sound/part.ts": ["sound/parts.ts"],
+    "draw/part.ts": ["draw/drawers.ts"]
   },
   "pure": ["map", "drive", "sky", "level", "score", "people", "shops", "traffic", "casino", "play"],
   "screens": ["react", "react-dom", "next", "@games/react", "@games/stage"],

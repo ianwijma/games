@@ -62,7 +62,7 @@ costs, is in the comment at the top of the file with the types.
 | `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing           | The same file               | Full           |
 | `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes | `room/part.ts`              | Full           |
 | `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on              | `sound/part.ts`             | Full           |
-| `draw/drawers.ts`      | What is drawn, in today's order                                                      | `draw/part.ts`, from S2     | Empty until S2 |
+| `draw/drawers.ts`      | What is drawn, in today's order                                                      | `draw/part.ts`              | Full           |
 | `designer/hudparts.ts` | The parts of the screen while you play                                               | `designer/part.ts`          | Full           |
 | `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together             | `room/linepart.ts`, from X0 | Empty until X0 |
 
