@@ -5,6 +5,7 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import type { HeadParts } from "./head";
+import type { GARAGE } from "./round/garage";
 import type { RoundPart } from "./roundpart";
 import {
   dayBreaks,
@@ -12,6 +13,7 @@ import {
   hearsPart,
   KEPT,
   newMemories,
+  newParts,
   partsStep,
   readParts,
   reseated,
@@ -70,6 +72,13 @@ describe("the lists do not compile", () => {
     const twice: Record<WrongIn<readonly [Garage, Others, Garage]>, never> = {};
     const whole: Record<WrongIn<readonly [Garage, Others]>, never> = {};
     expect([forgot, twice, whole]).toEqual([{}, {}, {}]);
+  });
+
+  test("when a part does not say what it does: `satisfies` keeps that, and a type before the `=` does not", () => {
+    // @ts-expect-error: whether it has steps nobody knows, so nobody would miss it in the list of a tick.
+    const vague: Record<WrongIn<readonly [RoundPart<"garage">, Others]>, never> = {};
+    const said: Record<WrongIn<readonly [typeof GARAGE, Others]>, never> = {};
+    expect([vague, said]).toEqual([{}, {}]);
   });
 
   test("when a part does something in a tick and is not in the list for that, or is in there twice or for nothing", () => {
@@ -135,12 +144,22 @@ describe("every part", () => {
   });
 
   test("begins anew for every round: what one of them changes the next one does not have", () => {
-    const [one, other] = [new TestDay(), new TestDay()];
-    one.arrives();
-    one.goes(6);
-    expect(Object.keys(one.head.hits)).toEqual(["ann", "bo"]);
-    expect(other.head.hits).toEqual({});
-    expect(new TestDay().head).toEqual(other.head);
+    const before = structuredClone(newParts());
+    const day = new TestDay();
+    day.live.hides = () => ({ colour: [1, 2, 3], x: 1, y: 2, area: "A" });
+    day.live.hidden = () => ({}) as never;
+    day.arrives();
+    day.goes(2);
+    day.guest("bo").money = 9000;
+    day.live.deals.push({ by: "bo", place: 0, deal: { what: "buy", stock: 0 } });
+    Object.assign(day.live.town.jobs, { fresh: true, done: ["slow-money"] });
+    day.goes(4);
+    // Something happened to every one of them.
+    for (const { name } of KEPT) expect(day.head[name], name).not.toEqual(before[name]);
+    expect(newParts()).toEqual(before);
+    // A list to buy in and one to add to are never the same one in two rounds.
+    const [one, other] = [newParts(), newParts()];
+    expect([one.garage === other.garage, one.hits === other.hits]).toEqual([false, false]);
   });
 
   test("gets what they remember, and writes in that. Another round remembers nothing", () => {

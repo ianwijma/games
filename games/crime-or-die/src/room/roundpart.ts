@@ -6,8 +6,12 @@
  *   it goes over the line and into a save.
  * - **A save never changes.** People have them, and each has to open for ever. So `reads` goes on taking what it takes today, also what it
  *   forgives, and refuses the rest with an error: then the save as a whole does not open. `oldsave.test.ts` and `saveround.test.ts`.
+ * - **Write it as `export const FARM = { … } satisfies RoundPart<"farm">`,** and never as `const FARM: RoundPart<"farm"> = { … }`. With
+ *   that second one nobody can see any more which of the methods it has, so nobody is told that it is not in the list of a tick. The lists
+ *   refuse it.
  * - **Whatever changes is news.** Every other device only has what it hears: a part that changes its field says so with an event of its own
- *   name, and does with that in `hears` what it did itself. Nothing changed: no event.
+ *   name, and does with that in `hears` what it did itself. Nothing changed: no event. **Nothing says that you forgot it:** then the owner
+ *   sees something else than all the others, until their page loads again. So a test asks for that event.
  * - **Only the owner's device** runs what gets a `Tick`. The rest runs on every device, or on the page that opens a save. All of it is pure:
  *   chance comes from `ctx.random`, and the time from `ctx.world.time`.
  *
