@@ -87,12 +87,17 @@ export function hiddenIn(code, file, plan) {
       ...[...created].map((name) => [name, `${name}.ts`]),
       ...[...files].map(([name, one]) => [name, one.file]),
     ]);
+    const isIn = (name) =>
+      patterns.some(({ not, pattern }) => !not && pattern.test(all.get(name))) &&
+      !patterns.some(({ not, pattern }) => not && pattern.test(all.get(name)));
+    // Nor does it matter that code goes from one file to another, when it reads the text of both.
+    const readsBoth = (name) => {
+      const own = plan.moves.filter(({ from, to }) => from === name || to === name);
+      return own.length > 0 && own.every(({ from, to }) => isIn(from) && isIn(to));
+    };
     const hit = [...all].find(
-      ([name, at]) =>
-        isTouched(name) &&
-        !(isText && plan.skips(file, name)) &&
-        patterns.some(({ not, pattern }) => !not && pattern.test(at)) &&
-        !patterns.some(({ not, pattern }) => not && pattern.test(at)),
+      ([name]) =>
+        isTouched(name) && isIn(name) && !(isText && (plan.skips(file, name) || readsBoth(name))),
     );
     if (hit) say(glob, `has a glob with ${hit[0]} in it`);
   };

@@ -156,6 +156,25 @@ const OUT = planOf({
   ],
 });
 
+/** Two files give to one new file, and one gives to a file that is there. What was private there is not any more. */
+const MIXED = planOf({
+  name: "mixed",
+  moves: [
+    { from: "src/play/town", to: "src/play/parts", about: "Parts.", names: ["Hero", "Standing"] },
+    { from: "src/map/code", to: "src/play/parts", names: ["codeOf"] },
+    { from: "src/play/town", to: "src/play/arms", names: ["BIG", "isBig"] },
+  ],
+  edits: [
+    {
+      file: "src/play/arms",
+      in: "BIG",
+      was: "const BIG",
+      is: "export const BIG",
+      why: "Others need it.",
+    },
+  ],
+});
+
 const game = (more = {}) => filesFrom({ ...GAME, ...more });
 /** Everything that is wrong with these files after that plan. */
 function wrongs(before, after, plan) {
@@ -252,6 +271,132 @@ describe("the move", () => {
     );
   });
 
+  test("two files give to one new file, and what comes to a file that is there stands below what it has", () => {
+    const { files } = move(game(), MIXED);
+    assert.deepEqual(wrongs(game(), files, MIXED), []);
+    assert.equal(
+      textOf(files, "src/play/parts"),
+      '/** Parts. */\nimport type { ArmId } from "./arms";\n\n/** A trailer. */\nexport interface Standing {\n  id: number;\n  arm: ArmId;\n}\nexport interface Hero {\n  car: Standing | null;\n}\nexport const codeOf = (n: number): string => `city${n}`;\n',
+    );
+    assert.equal(
+      textOf(files, "src/play/arms"),
+      `${GAME["src/play/arms.ts"]}/** How big. */\nexport const BIG = 3;\nexport const isBig = (n: number): boolean => n > BIG;\n`,
+    );
+    assert.deepEqual([...move(files, MIXED).files], [...files], "a second run changes nothing");
+  });
+
+  test("one new file out of two old ones: two types that name each other", () => {
+    // `Tour` is made of two of `Line`, and a `Line` holds one. So neither can go alone.
+    const files = game({
+      "src/traffic/tour.ts": `/** Rounds. */
+import type { Kind } from "../map/journey";
+import type { Line } from "./line";
+
+const two = 2;
+/** Both ways. */
+export class Tour {
+  constructor(readonly a: Line, readonly kind: Kind) {}
+  readonly long = this.a.long * two;
+}
+export const isLong = (n: number, kind: Kind): boolean => n > 9 && kind === "ride";
+`,
+      "src/traffic/line.ts": `/** Lines. */
+import type { Kind } from "../map/journey";
+import { isLong, Tour } from "./tour";
+
+/** One line. */
+export interface Line {
+  long: number;
+  kind: Kind;
+  tour?: Tour;
+}
+export const tourOf = (a: Line) => (isLong(a.long, a.kind) ? new Tour(a, a.kind) : null);
+`,
+    });
+    const both = { to: "src/traffic/both", about: "Lines and tours." };
+    const moves = [
+      { ...both, from: "src/traffic/line", names: ["Line"] },
+      { ...both, from: "src/traffic/tour", names: ["two", "Tour"] },
+    ];
+    const plan = planOf({ name: "both", moves });
+    const { files: after } = move(files, plan);
+    assert.equal(
+      textOf(after, "src/traffic/both"),
+      `/** Lines and tours. */
+import type { Kind } from "../map/journey";
+
+/** One line. */
+export interface Line {
+  long: number;
+  kind: Kind;
+  tour?: Tour;
+}
+
+const two = 2;
+/** Both ways. */
+export class Tour {
+  constructor(readonly a: Line, readonly kind: Kind) {}
+  readonly long = this.a.long * two;
+}
+`,
+    );
+    assert.match(
+      textOf(after, "src/traffic/line"),
+      /^\/\*\* Lines\. \*\/\nimport \{ type Line, Tour \} from "\.\/both";\nimport \{ isLong \} from "\.\/tour";\n\nexport const tourOf/,
+    );
+    assert.deepEqual(wrongs(files, after, plan), []);
+    assert.deepEqual([...move(after, plan).files], [...after], "a second run changes nothing");
+
+    // The other order is another file, and a mistake in it is named.
+    const turned = planOf({ name: "turned", moves: moves.toReversed() });
+    has(wrongs(files, after, turned), /src\/traffic\/both, statement 1, should be/);
+    has(
+      planted(plan, "src/traffic/both", "const two = 2;", "const two = 3;", files),
+      /src\/traffic\/both, statement 2, should be/,
+    );
+
+    const twice = [moves[0], { ...moves[1], about: "Tours." }];
+    assert.throws(() => planOf({ name: "x", moves: twice }), /has two comments at its top/);
+    const same = [moves[0], { ...moves[1], names: ["Line"] }];
+    assert.throws(() => planOf({ name: "x", moves: same }), /gets two things with one name/);
+    // The same name for two things that both sides bring along.
+    const other = copyOf(files);
+    other.set("src/traffic/tour", {
+      file: "src/traffic/tour.ts",
+      text: textOf(files, "src/traffic/tour").replace(
+        '{ Kind } from "../map/journey"',
+        '{ Settings as Kind } from "../map/settings"',
+      ),
+    });
+    assert.throws(() => move(other, plan), /would have two things called Kind/);
+  });
+
+  test("it stops when code cannot come below other code, or the file it goes to is not as the plan says", () => {
+    const one = (more) =>
+      move(
+        game(),
+        planOf({ name: "x", moves: [{ from: "src/play/town", names: ["BIG", "isBig"], ...more }] }),
+      );
+    assert.throws(() => one({ to: "src/play/none" }), /Too old: src\/play\/none is gone/);
+    assert.throws(() => one({ to: "src/play/arms", about: "Arms." }), /arms is there already/);
+    // Nothing is above it in its file, but for the comment of that file.
+    const first = { from: "src/map/spotdice", to: "src/play/arms", names: ["diceOf"] };
+    assert.throws(() => one(first), /diceOf is the first of src\/map\/spotdice/);
+  });
+
+  test("a file that gets code takes the imports of it along, and drops those of what it got", () => {
+    const plan = planOf({
+      name: "back",
+      moves: [{ from: "src/play/town", to: "src/play/crew", names: ["Hero", "carOf", "Standing"] }],
+    });
+    const { files } = move(game(), plan);
+    assert.deepEqual(wrongs(game(), files, plan), []);
+    assert.match(
+      textOf(files, "src/play/crew"),
+      /^import \{ diceOf \} from "\.\.\/map\/index";\nimport type \{ ArmId \} from "\.\/arms";\nimport type \{ Town \} from "\.\/town";\n\nexport class Crew/,
+    );
+  });
+
   test("past the barrel it is the file where a thing is made, under the name that the user knows", () => {
     const { files } = move(game(), PAST);
     assert.match(textOf(files, "src/play/crew"), /import \{ diceOf \} from "\.\.\/map\/code";/);
@@ -310,7 +455,7 @@ describe("the move", () => {
     assert.throws(() => move(other, DOWN), /Too old: src\/room\/page does not have this once/);
     const half = planOf({
       name: "half",
-      moves: [{ from: "src/play/town", to: "src/play/bang", about: "", names: ["isBig"] }],
+      moves: [{ from: "src/play/town", to: "src/play/bang", about: "Bangs.", names: ["isBig"] }],
     });
     assert.throws(() => move(game(), half), /src\/play\/bang would need BIG of src\/play\/town/);
     const star = game({
@@ -372,6 +517,14 @@ describe("the move", () => {
       PAST,
       'import.meta.glob(["../map/*.ts", "!../map/*.test.ts"], { query: "?raw", eager: true });',
     );
+    // Nor when it reads the text of both files that code goes between. When it sees one of the two, it reads less than before.
+    goes(OUT, 'import.meta.glob(["../play/*.ts", "!../play/*.test.ts"], { query: "?raw" });');
+    stops(
+      OUT,
+      'import.meta.glob("../play/t*.ts", { query: "?raw" });',
+      /has a glob with src\/play\/town in it/,
+    );
+    stops(OUT, 'import.meta.glob("../play/*.ts");', /has a glob with src\/play\/\w+ in it/);
     // What has nothing to do with it goes on.
     goes(DOWN, 'const CREW = "../play/crew";\nvi.mock(CREW);\nrequire("../play/town");');
     goes(DOWN, 'import.meta.glob(["../**/*.test.{ts,tsx}", "../../cli/**/*.test.ts"], {});');
@@ -390,6 +543,24 @@ describe("the move", () => {
 });
 
 describe("the proof names a mistake", () => {
+  test("in a file that got code: another text, another order, an export too many, an import that is gone", () => {
+    const wrong = (was, is, name = "src/play/arms") => planted(MIXED, name, was, is);
+    has(wrong("BIG = 3", "BIG = 4"), /src\/play\/arms, statement 4, should be/);
+    has(wrong("NONE = -1", "NONE = -2"), /src\/play\/arms, statement 3, should be/);
+    has(wrong("export const BIG", "const BIG"), /src\/play\/arms, statement 4, should be/);
+    has(
+      wrong("export interface Hero", "interface Hero", "src/play/parts"),
+      /statement 2, should be/,
+    );
+    has(
+      wrong('import type { ArmId } from "./arms";\n', "", "src/play/parts"),
+      /src\/play\/parts: no import of ArmId/,
+    );
+    const { files } = move(game(), MIXED);
+    const other = planOf({ ...MIXED.data, moves: MIXED.data.moves.toReversed() });
+    has(wrongs(game(), files, other), /src\/play\/parts, statement 1, should be/);
+  });
+
   test("another body, also in a file that moved whole", () => {
     has(
       planted(OUT, "src/play/bang", "n > BIG", "n >= BIG"),

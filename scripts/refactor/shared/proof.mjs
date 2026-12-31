@@ -110,7 +110,10 @@ function read(code, plan) {
       const declares = namesOf(node);
       const goes = gives.find((one) => splitBy(declares, one.names));
       const text = textOf(node, code.files, file, (to) => place(to, "*"));
-      const rank = goes ? source.statements.indexOf(node) : 0;
+      // What a file has itself comes first, and then what it gets, in the order of the plan.
+      const rank = goes
+        ? (plan.moves.indexOf(goes) + 1) * 1e6 + source.statements.indexOf(node)
+        : 0;
       (goes ? fileOf(goes.to) : own).pieces.push({ declares, names, text, rank });
     }
 
@@ -193,16 +196,19 @@ export function compareCode(before, after, plan) {
     if (!isOurs(name) && before.get(name)?.text !== after.get(name)?.text)
       wrong.push(`${name}: a package changed`);
   }
-  for (const { from, to, about } of plan.moves) {
+  for (const { from, to } of plan.moves) {
     for (const file of [from, to]) {
       const own = due.get(plan.files.get(file) ?? file);
-      if (own.isNew) own.pieces.sort((a, b) => a.rank - b.rank);
+      own.pieces.sort((a, b) => a.rank - b.rank);
       own.brings = needsOf(plan.files.get(file) ?? file, own.pieces);
     }
     // All that a new file has beside its code: this one comment, its imports right below it, and the end of its last line.
     const own = due.get(to);
+    if (own.isNew !== Boolean(plan.aboutOf(to)))
+      wrong.push(`${to}: the plan says it is ${own.isNew ? "there already" : "new"}`);
+    if (!own.isNew) continue;
     const hasImports = own.brings.size > 0;
-    own.top = `/** ${about} */\n`;
+    own.top = `/** ${plan.aboutOf(to)} */\n`;
     Object.assign(own, { above: hasImports ? [own.top.trim()] : [], tail: "\n" });
     own.rows = hasImports ? ["imports below 0 statements"] : [];
   }

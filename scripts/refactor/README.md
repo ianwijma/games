@@ -9,6 +9,9 @@ nothing else changed. They were tried in part U0; parts U7, U8 and U1 run them f
 | U8   | `past-the-barrel.mjs` | Nobody in `src/` takes things through `map/index.ts` any more                   | 431 files |
 | U1   | `out-of-town.mjs`     | What others take from `play/town.ts` goes to six small files, `JobSight` to one | 143 files |
 
+The four lanes of part U9, types to small files, use the same move and the same proof. How a plan is written is at the top of
+`shared/plan.mjs`. **`shared/` has one owner while they run: lane b.**
+
 The other scripts in this folder belong to parts that are done. Each says at its top what it did.
 
 ## The commits to take
