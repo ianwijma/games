@@ -817,8 +817,8 @@ describe("in a casino", () => {
     expect(me.seat).toBeNull();
     expect(me.inside).toBeNull();
     const out = inUnit(HALL, hero.x, hero.y);
-    expect(out.a).toBeCloseTo(inside.room.door.a);
-    expect(out.b).toBeCloseTo(inside.room.door.b - 1.2);
+    expect(out.a).toBeCloseTo(inside.room.door);
+    expect(out.b).toBeCloseTo(-1.2);
     expect([hero.dx, hero.dy]).toEqual([HALL.uy, -HALL.ux]);
     expect(flies.mock.calls).toEqual([[HALL.uy * 7.5, -HALL.ux * 7.5]]);
     expect(me.evicted).toBe(true);
