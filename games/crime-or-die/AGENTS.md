@@ -167,3 +167,5 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   on purpose, `GENERATOR_VERSION` in `map/link.ts` goes up, and old links and saves know it.
 - **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
   in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do.
+- **The order of your imports is the order of the style sheets.** It is pinned under `sheets` in `structure.json`, and the guard
+  is red when a sheet moves. A new sheet gets its line there.
