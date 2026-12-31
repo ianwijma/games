@@ -6,29 +6,10 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
-import {
-  type Boost,
-  type Box,
-  collide,
-  drive,
-  HANDS_OFF,
-  harm,
-  ON_WATER,
-  STEP,
-  type Steering,
-  speedOf,
-} from "../drive/car";
-import { drifts, LEE, type Moor } from "../drive/drift";
+import { HANDS_OFF, ON_WATER, STEP, collide, drive, harm, speedOf, type Boost, type Box, type Steering } from "../drive/car";
+import { LEE, drifts, type Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
-import {
-  DRIVES,
-  isBoat,
-  ON_ROUND,
-  type Rgb,
-  type TrailerName,
-  type Vehicle,
-  vehicleOf,
-} from "../drive/vehicles";
+import { DRIVES, ON_ROUND, isBoat, type Rgb, type TrailerName, type Vehicle, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
@@ -37,18 +18,18 @@ import type { Company } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
 import type { Inside } from "../shops/inside";
 import type { Foe } from "../shops/person";
-import { type Breaks, frontKey, liftKey } from "../shops/pieces";
+import { frontKey, liftKey, type Breaks } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
-import { isOn, type Plank } from "../traffic/planks";
+import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
-import { type Bang, BOOM, STARS } from "./bang";
+import { BOOM, STARS, type Bang } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { Burglaries } from "./burglary";
@@ -60,31 +41,31 @@ import { Combos, type Hit } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
-import { type Dock, docksOf } from "./docks";
+import { docksOf, type Dock } from "./docks";
 import { Dolls } from "./dolls";
 import type { BagMark, Drop } from "./drop";
-import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
+import { lastsFor, type Effect, type Fire, type Sight } from "./effects";
 import { FerryCars } from "./ferrycars";
 import type { Deal, Garage } from "./garage";
-import { type Giver, giversOf, type Today } from "./givers";
+import { giversOf, type Giver, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
-import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { APART, Floors, TRUCK_RAMP, type Ramp } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
-import { type HoseLine, Hoses } from "./hoses";
-import { type JobId, Jobs } from "./jobs";
+import { Hoses, type HoseLine } from "./hoses";
+import { Jobs, type JobId } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
-import { type Marina, marinasOf } from "./marinas";
+import { marinasOf, type Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { boxOfKerb, type Nearby, Stands } from "./nearby";
+import { Stands, boxOfKerb, type Nearby } from "./nearby";
 import { Police } from "./police";
-import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
+import { Rafts, type Pose, type Raft } from "./rafts";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
@@ -95,150 +76,30 @@ import { isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
 import { Spills } from "./spills";
 import { Spread } from "./spread";
-import { dogsOf, Strays } from "./strays";
+import { Strays, dogsOf } from "./strays";
 import { Supplies } from "./supplies";
-import {
-  AFTER,
-  BEFORE,
-  BEGINS,
-  SAILORS,
-  STAYS,
-  STEERS,
-  type Systems,
-  systemsOf,
-  TICKS,
-} from "./systems";
-import {
-  board,
-  crewed,
-  empties,
-  flee,
-  hasSiren,
-  heal,
-  letOut,
-  mend,
-  respray,
-  shootsInto,
-} from "./town/aboard";
+import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS, systemsOf, type Systems } from "./systems";
+import { board, crewed, empties, flee, hasSiren, heal, letOut, mend, respray, shootsInto } from "./town/aboard";
 import { bang, boom, burn, burst, tears } from "./town/blasts";
-import {
-  keepOut,
-  knockDown,
-  mugs,
-  punch,
-  runDown,
-  shove,
-  strike,
-  wayRound,
-  waysRound,
-} from "./town/blows";
-import {
-  again,
-  allJump,
-  batter,
-  boards,
-  derail,
-  fallsIn,
-  floaters,
-  free,
-  haulers,
-  leaveAgain,
-  number,
-  offField,
-  offLine,
-  offRound,
-  outOfTraffic,
-  outOfYard,
-  overboard,
-  planes,
-  refOf,
-  remove,
-  stays,
-  tractors,
-  unpark,
-} from "./town/cars";
+import { keepOut, knockDown, mugs, punch, runDown, shove, strike, wayRound, waysRound } from "./town/blows";
+import { again, allJump, batter, boards, derail, fallsIn, floaters, free, haulers, leaveAgain, number, offField, offLine, offRound, outOfTraffic, outOfYard, overboard, planes, refOf, remove, stays, tractors, unpark } from "./town/cars";
 import { crash, dent, meet, nick, rammed } from "./town/crashing";
-import {
-  blaze,
-  fall,
-  flames,
-  hosesFor,
-  jetOf,
-  kindle,
-  kindles,
-  light,
-  scald,
-  spray,
-  torch,
-  unboxes,
-} from "./town/fire";
-import {
-  around,
-  bags,
-  cameFrom,
-  closest,
-  driverOf,
-  earn,
-  grab,
-  harms,
-  hasPassenger,
-  hasSeat,
-  holdsOthers,
-  isHeld,
-  jumped,
-  leaveBag,
-  looseFrom,
-  nearTo,
-  numbered,
-  putOut,
-  rideAlong,
-  roundOf,
-  spares,
-  tellsWhere,
-  tuned,
-} from "./town/guests";
+import { blaze, fall, flames, hosesFor, jetOf, kindle, kindles, light, scald, spray, torch, unboxes } from "./town/fire";
+import { around, bags, cameFrom, closest, driverOf, earn, grab, harms, hasPassenger, hasSeat, holdsOthers, isHeld, jumped, leaveBag, looseFrom, nearTo, numbered, putOut, rideAlong, roundOf, spares, tellsWhere, tuned } from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
 import { crush, liftable, unstack } from "./town/lifting";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
-import {
-  clamp,
-  fells,
-  isOut,
-  isSeen,
-  paysOut,
-  rubble,
-  SMASHED,
-  smash,
-  tearDown,
-  throughWindow,
-  throwsDown,
-  together,
-} from "./town/rubble";
-import {
-  brawl,
-  brawled,
-  cut,
-  isFloored,
-  leaves,
-  loadsUp,
-  opens,
-  reaches,
-  remembers,
-  runsDry,
-  sell,
-  tally,
-  trade,
-  unloads,
-  welcomes,
-} from "./town/shops";
+import { fells, isOut, isSeen, paysOut, rubble, smash, tearDown, throughWindow, throwsDown, together } from "./town/rubble";
+import { brawl, brawled, cut, isFloored, leaves, loadsUp, opens, reaches, remembers, runsDry, sell, tally, trade, unloads, welcomes } from "./town/shops";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
 import { breakIn, over, ram, wrecks } from "./town/walls";
 import type { Trains } from "./tracks";
 import type { Tune } from "./tuning";
 import type { SharedSteps } from "./upgrades";
-import { type Floating, isShip, type Rider } from "./vessel";
+import { isShip, type Floating } from "./vessel";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
+import { comesOff, goesAdrift, hangsLoose, isAfloat, isSturdy, ploughs, slips, splinter, trample, type Spot } from "./town/piers";
 
 /** Metres round whoever plays where boats on their round make waves. */
 const AWASH = 150;
@@ -246,14 +107,10 @@ const AWASH = 150;
 const TOWERS = 15;
 /** Metres above or below the street from which something can be on the tracks of the railway. */
 const ON_STREET = 0.3;
-/** Metres per second from which a boat breaks a pier: slower it only bumps against it, however heavy it is. */
-const PLOUGHS = 2.2;
 /** How much of a blow is left when a boat hits a quay or a ship. */
 const SOFT = 0.7;
 /** The damage of a race boat that goes over backwards. */
 const OVER = 14;
-
-type Spot = { x: number; y: number };
 
 export class Town {
   readonly loose: Loose[] = [];
@@ -1324,197 +1181,38 @@ export class Town {
     return throwsDown(this, x, y, shop, reach, by);
   }
   /** What of a pier stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
-  private sturdy: readonly Spot[] | null = null;
+  sturdy: readonly Spot[] | null = null;
 
-  // --- Piers (row 469): see `traffic/planks.ts`, and `rafts.ts` for what floats away ---
+  // --- Piers (row 469): see `town/piers.ts` ---
 
   isSturdy(p: Plank): boolean {
-    this.sturdy ??= [
-      ...this.waterDoors,
-      ...this.dealers.all.flatMap((d) => (d.what === "dock" && d.foot ? [d.foot] : [])),
-    ];
-    return this.sturdy.some((o) => isOn(p, o.x, o.y, 1.4));
+    return isSturdy(this, p);
   }
-  /** A piece of a pier breaks, with what stands on it. Whoever stands there falls in the water. */
   splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
-    const { stands, flow } = this;
-    const { x, y, key } = p;
-    if (stands.taken.has(key)) {
-      const raft = this.rafts.of(key);
-      if (!raft) return;
-      // It floats somewhere else by now.
-      const [mx, my] = raft.toMap(x, y);
-      this.rubble(by, "pier", SMASHED.pier, mx, my);
-      this.show({ kind: "shatter", x: mx, y: my, h: 0, vx, vy, made: "boards" });
-      this.flash("plunge", mx, my);
-      this.comesOff(key);
-      return;
-    }
-    this.rubble(by, "pier", SMASHED.pier, x, y);
-    stands.take(key, x, y);
-    this.show({ kind: "shatter", x, y, h: 0, vx, vy, made: "boards" });
-    this.flash("plunge", x, y);
-    for (const k of stands.kerbsNear(x, y)) {
-      if (k.what !== "car" && !stands.taken.has(k.key) && isOn(p, k.x, k.y)) {
-        stands.take(k.key, k.x, k.y);
-      }
-    }
-    for (const w of [...flow.people.walkers]) {
-      if (Math.abs(w.low) > 1 || !isOn(p, w.x, w.y)) continue;
-      flow.people.leave(w);
-      this.flash("plunge", w.x, w.y, SWIMS + w.look.dice);
-    }
-    this.hangsLoose(p);
+    return splinter(this, p, vx, vy, by);
   }
-  /** What nothing holds to the land any more floats away (feedback 305). Only the device of the owner says so. */
   hangsLoose(p: Plank) {
-    for (const part of this.ground.planks.loosenedBy(p)) {
-      // What stays whatever happens stands on posts that hold the rest too.
-      if (!part.some((o) => this.isSturdy(o))) this.castsOff(part);
-    }
+    return hangsLoose(this, p);
   }
-  private castsOff(part: readonly Plank[]) {
-    const { stands, flow, ground, rafts } = this;
-    rafts.launch(part);
-    for (const { key, x, y } of part) stands.take(key, x, y);
-    for (const p of part) {
-      // The jolt throws over what stands on it.
-      for (const k of stands.kerbsNear(p.x, p.y)) {
-        if (k.what === "car" || stands.taken.has(k.key) || !isOn(p, k.x, k.y)) continue;
-        stands.take(k.key, k.x, k.y);
-        if (k.pole) this.show({ kind: "topple", x: k.x, y: k.y, h: k.h, vx: 1, vy: 1 });
-      }
-    }
-    // And who walks there jumps off.
-    for (const w of [...flow.people.walkers]) {
-      if (Math.abs(w.low) > 1 || w.state === "lie" || !part.some((p) => isOn(p, w.x, w.y)))
-        continue;
-      flow.people.leave(w);
-      this.flash("plunge", w.x, w.y, SWIMS + w.look.dice);
-    }
-    // The boats that were tied to it float freely now (feedback 306).
-    const holds = (x: number, y: number) => !ground.wet(x, y);
-    const isNear = ({ x, y }: Spot) => rafts.near(x, y, 60);
-    for (const k of stands.moored) {
-      if (stands.taken.has(k.key) || !isNear(k)) continue;
-      if (hangsOn(boxOfKerb(k, stands.vehicleAt(k)), part, holds)) this.unpark(k);
-    }
-    for (const c of this.loose) {
-      if (c.moor?.rope === 0 && isNear(c) && hangsOn(c, part, holds)) this.slips(c);
-    }
-    while (rafts.all.length > MOST_RAFTS) {
-      const [least] = [...rafts.all].sort((a, b) => a.planks.size - b.planks.size);
-      if (!least) break;
-      const { x, y } = least;
-      this.show({ kind: "shatter", x, y, h: 0, vx: 0, vy: 0, made: "boards" });
-      rafts.drop(least);
-    }
-  }
-  /** Whether that is still a ship, or a part of a pier, that somebody can stand on. */
   isAfloat(on: Floating): boolean {
-    return (
-      (this.ships.decks as Floating[]).includes(on) || (this.rafts.all as Floating[]).includes(on)
-    );
+    return isAfloat(this, on);
   }
-  /** What a boat was tied to is gone. */
   slips(car: Loose) {
-    for (const [who, own] of this.moored) if (own === car) this.moored.delete(who);
-    car.moor = null;
+    return slips(this, car);
   }
-  /** A piece breaks off one that floats. What is left can be two of them. */
   comesOff(key: string) {
-    this.rafts.loses(key);
+    return comesOff(this, key);
   }
-  private readonly rafted: { raft: Raft; was: Pose }[] = [];
-  /** One step for the parts of piers that float, with all that lies on them. */
   goesAdrift() {
-    const { rafts, rafted, stands, sea, ground } = this;
-    if (rafts.all.length === 0) return;
-    rafted.length = 0;
-    for (const raft of rafts.all) {
-      rafted.push({ raft, was: { x: raft.x, y: raft.y, dir: raft.dir } });
-    }
-    const riders = rafted.map(({ raft }) => this.liesOn(raft));
-    // Those that somebody steers say themselves where they are.
-    const steered: Box[] = this.loose.filter((c) => isBoat(c) && this.driverOf(c));
-    // And those on their round never give way.
-    for (const { x, y, far } of rafts.all) {
-      const reach = far + 20;
-      const { rounds, time } = this.flow;
-      for (const r of rounds.at(time, x - reach, y - reach, x + reach, y + reach)) {
-        if (r.boat) steered.push(boxOfRound(r));
-      }
-    }
-    rafts.step(ground.wet, (x, y) => sea.windAt(x, y, LEE), steered);
-    rafted.forEach(({ raft, was }, k) => {
-      raft.carry(was, riders[k] ?? []);
-    });
-    // About once a second: against a boat at a pier, and then that one is loose too.
-    if (this.now % 1 >= STEP) return;
-    for (const k of stands.moored) {
-      if (stands.taken.has(k.key) || !rafts.near(k.x, k.y, 40)) continue;
-      const box = boxOfKerb(k, stands.vehicleAt(k));
-      if (rafts.all.some((r) => leansOn(box, r))) this.unpark(k);
-    }
+    return goesAdrift(this);
   }
-  /** What goes along with one because it lies there. Whoever plays does that on their own page: see `World.carried`. */
-  private liesOn(raft: Raft): Rider[] {
-    const { mess, supplies, shells, flow } = this;
-    const on = (o: Spot, h: number) => Math.abs(h) < 0.6 && raft.at(o.x, o.y) !== null;
-    const cars = this.loose.filter((c) => !isBoat(c) && !this.driverOf(c) && on(c, c.h));
-    return [
-      ...[...mess.stains, ...shells.pools, ...supplies.all].filter((o) => on(o, o.h)),
-      ...flow.people.walkers.filter((w) => on(w, w.low)),
-      ...cars,
-    ];
+  ploughs(car: Loose, driver: Guest) {
+    return ploughs(this, car, driver);
   }
-  /** A boat goes through the pieces it hits, when it is heavy and fast enough. Those that hold stop it, as a quay does. */
-  private ploughs(car: Loose, driver: Guest) {
-    const { planks } = this.ground;
-    const { rafts } = this;
-    const tonnes = car.mass / 1000;
-    if (speedOf(car) < PLOUGHS) return;
-    const adrift = rafts.near(car.x, car.y, car.long / 2 + 2);
-    if (!adrift && planks.near(car.x, car.y, car.long / 2 + 2).length === 0) return;
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const [rows, cols] = [Math.ceil(car.long / 1.4), Math.ceil(car.wide / 1.2)];
-    for (let i = 0; i <= rows; i++) {
-      const a = 0.5 - i / rows;
-      // Its bow is narrow.
-      const half = a > 0.2 ? 0.5 - (a - 0.2) * 1.3 : 0.5;
-      for (let j = 0; j <= cols; j++) {
-        const [along, side] = [a * car.long, (j / cols - 0.5) * 2 * half * car.wide];
-        // A metre further: what is dry is known by the metre, so the pier would stop it before it hits the pier.
-        const v = speedOf(car);
-        const on = Math.max(1.2 / Math.max(v, 1), STEP * 2);
-        const x = car.x + c * along - s * side + car.vx * on;
-        const y = car.y + s * along + c * side + car.vy * on;
-        const floats = adrift ? rafts.plankAt(x, y) : null;
-        const p = floats?.plank ?? planks.at(x, y);
-        // One that floats gives way, and that takes a part of the blow.
-        const gives = floats ? floats.raft.mass / (floats.raft.mass + car.mass) : 1;
-        const energy = 0.5 * tonnes * v * v * gives;
-        if (!p || p.holds > energy || v < PLOUGHS) continue;
-        if (!floats && (planks.isAshore(p) || this.isSturdy(p))) continue;
-        this.splinter(p, car.vx * 0.5, car.vy * 0.5, driver);
-        const part = p.holds / energy;
-        const keeps = 1 - clamp(0.45 / (tonnes + 3) + part * 0.3, 0.005, 0.4);
-        [car.vx, car.vy] = [car.vx * keeps, car.vy * keeps];
-        car.damage = Math.min(100, car.damage + clamp(part * 10 + 8 / (tonnes + 2), 0.1, 12));
-        driver.shake = Math.min(0.35, driver.shake + 0.1);
-      }
-    }
+  trample(cart: Cart, vx: number, vy: number, by: Guest | null = null) {
+    return trample(this, cart, vx, vy, by);
   }
-
-  /** Somebody drives through a food cart. */
-  trample({ key, x, y }: Cart, vx: number, vy: number, by: Guest | null = null) {
-    if (!this.flow.carts.smashed.has(key)) this.rubble(by, "cart", SMASHED.cart, x, y);
-    this.stands.smashCart(key, x, y);
-    for (const made of ["wood", "metal", "bags"]) {
-      this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
-    }
-    this.flash("shout", x, y);
-  }
+  readonly rafted: { raft: Raft; was: Pose }[] = [];
 
   // --- Fire in a building: see `spread.ts` ---
 
