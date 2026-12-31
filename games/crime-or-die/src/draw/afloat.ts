@@ -11,9 +11,11 @@ import type { Solids } from "./solids";
 import { seatOn } from "./water";
 
 /** Metres that a boat goes up and down on the water. */
-export const swell = (c: Loose, clock: number): number => 0.05 + 0.05 * Math.sin(clock * 1.6 + c.dice * 9);
+export const swell = (c: Loose, clock: number): number =>
+  0.05 + 0.05 * Math.sin(clock * 1.6 + c.dice * 9);
 /** How a boat leans and jumps. Null: it lies flat. Under a bridge they all do, because what leans is not seen through that. */
-export const lying = (c: Loose): Float | null => (c.float && c.h >= -APART && !isShip(c) ? c.float : null);
+export const lying = (c: Loose): Float | null =>
+  c.float && c.h >= -APART && !isShip(c) ? c.float : null;
 /** Where a boat is drawn: below a bridge you see through that bridge. */
 export const waterOf = (life: Life, flow: Flow, { x, y, h }: Loose): Solids =>
   h < -APART && flow.decks.over(x, y) ? life.ghost : life.solids;
