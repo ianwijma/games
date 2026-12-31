@@ -69,6 +69,13 @@ test("so does what is there for every package, and what the workflow runs", () =
   }
 });
 
+test("the codemods have tests of their own, for who changes them", () => {
+  assert.ok(workflow.includes("grep -q '^scripts/refactor/'"));
+  assert.ok(existsSync(path.join(root, "scripts/refactor/codemods.test.mjs")));
+  assert.ok(workflow.includes("node --test scripts/refactor/codemods.test.mjs"));
+  assert.ok(!starts("scripts/refactor/shared/move.mjs"));
+});
+
 test("another game, a page of the site and the docs do not", () => {
   for (const file of [
     ...["games/roulette/src/game.ts", "games/crime-or-die-2/src/a.ts", "apps/web/app/page.tsx"],
