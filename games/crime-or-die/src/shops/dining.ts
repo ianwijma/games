@@ -12,9 +12,9 @@ import {
   type Fixture,
   type ShopKind,
   STYLES,
+  THING_SIZE,
   type ThingName,
 } from "./kind";
-import { THING_SIZE } from "./kind";
 import type { Stand, Turn } from "./spots";
 
 const BY_STYLE: Record<DiningStyle, string> = {
