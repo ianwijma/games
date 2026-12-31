@@ -583,7 +583,8 @@ describe("which of them a button or a key takes", () => {
     expect(onlyOf("pick", all)).toBe(helmet);
     expect(onlyOf("ride", all)).toBe(tram);
     expect(onlyOf("work", all)).toBe(crane);
-    expect(onlyOf("work", all.with(3, { ...(crane as Action), off: true }))).toBe(tie);
+    const refused = all.map((a) => (a === crane ? { ...a, off: true } : a));
+    expect(onlyOf("work", refused)).toBe(tie);
     expect(onlyOf("ride", all.slice(0, 2))).toBeNull();
   });
 
