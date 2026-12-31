@@ -7,7 +7,7 @@ import { armOf, type Gun } from "../people/arms";
 import type { Walker } from "../traffic/people";
 import { isSoldier } from "./army";
 import { BROAD } from "./chopper";
-import type { Guest } from "./guest";
+import { carOf, type Guest } from "./guest";
 import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
 import type { Nearby } from "./nearby";
@@ -123,8 +123,13 @@ export class Shells {
   readonly all: Shell[] = [];
   readonly pools: Pool[] = [];
   private ticks = 0;
-  constructor(private readonly town: Town) {}
+  constructor(protected readonly town: Town) {}
 
+  /** Somebody who plays sends off a rocket or a burning bottle, `far` metres. `out`: see `Town.launch`. */
+  shoots(by: Guest, arm: number, from: Muzzle, far: number, out: boolean) {
+    this.launch(by, arm, from, far, by.near, out ? 0 : by.shop, carOf(by.hero));
+  }
+  /** From now on it flies, whoever it is from. On a page too, when that heard of it. */
   launch(
     by: Guest | null,
     arm: number,
@@ -143,8 +148,11 @@ export class Shells {
     this.all.push({ what: gun.shot, by, near, shop, out, ...flies });
   }
 
+  step() {
+    this.moves(true);
+  }
   /** One step of `STEP` seconds. `real`: this is the town itself, and not a page that only shows it. */
-  step(real: boolean) {
+  protected moves(real: boolean) {
     for (const s of [...this.all]) {
       if (s.rests > 0) {
         s.rests += STEP;

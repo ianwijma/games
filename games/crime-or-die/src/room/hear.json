@@ -1,0 +1,793 @@
+{
+  "in": {
+    "a free car": ["board(ann, c:1)", "ann.car: null -> \"c:1\""],
+    "one that is gone": [],
+    "a wreck": [],
+    "it hangs on a crane": [],
+    "it is full": [],
+    "it is full, and they sit in it": [
+      "board(ann, c:1)",
+      "ann.car: null -> \"c:1\"",
+      "ann.rides: \"c:1\" -> null"
+    ],
+    "somebody drives it": [],
+    "they sit beside who drives it": [],
+    "and that one says nothing for a second": [
+      "board(ann, c:2)",
+      "ann.car: null -> \"c:2\"",
+      "ann.rides: \"c:2\" -> null",
+      "bo.car: \"c:2\" -> null"
+    ],
+    "or a bit less": [],
+    "who drives it says nothing, and they stand outside": []
+  },
+  "along": {
+    "a car with room": ["rideAlong(ann, c:2)"],
+    "one that is gone": [],
+    "one in the traffic": [],
+    "one that is parked": [],
+    "a wreck": [],
+    "it hangs on a crane": [],
+    "they drive another one": [],
+    "it is full": []
+  },
+  "off": {
+    "out of the seat": ["ann.rides: \"c:2\" -> null"]
+  },
+  "out": {
+    "it was as good as new": [
+      "ann.car: \"c:1\" -> null",
+      "c:1.x: 3008 -> 3011",
+      "c:1.y: 2008 -> 2012",
+      "c:1.dir: 1 -> 0.5",
+      "c:1.vx: 0 -> 3",
+      "c:1.vy: 0 -> 4",
+      "c:1.spin: 0 -> 0.25",
+      "c:1.h: 0 -> 1.5",
+      "c:1.wild: false -> true",
+      "c:1.idle: 9 -> 0",
+      "c:1.damage: 0 -> 37"
+    ],
+    "the town knows of more damage": [
+      "ann.car: \"c:1\" -> null",
+      "c:1.x: 3008 -> 3011",
+      "c:1.y: 2008 -> 2012",
+      "c:1.dir: 1 -> 0.5",
+      "c:1.vx: 0 -> 3",
+      "c:1.vy: 0 -> 4",
+      "c:1.spin: 0 -> 0.25",
+      "c:1.h: 0 -> 1.5",
+      "c:1.wild: true -> false"
+    ],
+    "they are in none": []
+  },
+  "pull": {
+    "something parked": [
+      "taken: [] -> [\"thing:28\"]",
+      "c:6.x: undefined -> 3002",
+      "c:6.y: undefined -> 2001",
+      "c:6.dir: undefined -> 0",
+      "c:6.vx: undefined -> 0",
+      "c:6.vy: undefined -> 0",
+      "c:6.spin: undefined -> 0",
+      "c:6.h: undefined -> 0",
+      "c:6.wild: undefined -> false",
+      "c:6.idle: undefined -> 0",
+      "c:6.damage: undefined -> 0",
+      "c:6.by: undefined -> null"
+    ],
+    "nothing there": []
+  },
+  "ram": {
+    "a hard one": [
+      "harms(ann, {\"what\":\"dent\",\"much\":55.082}, 3020, 2008)",
+      "tells {\"k\":\"ram\",\"to\":\"bo\",\"car\":1,\"dvx\":1,\"dvy\":2,\"dspin\":3,\"hard\":14}",
+      "c:2.damage: 0 -> 18.361",
+      "c:2.by: null -> \"ann\""
+    ],
+    "a soft one": [
+      "tells {\"k\":\"ram\",\"to\":\"bo\",\"car\":1,\"dvx\":1,\"dvy\":2,\"dspin\":3,\"hard\":6}",
+      "c:2.damage: 0 -> 0.734",
+      "c:2.by: null -> \"ann\""
+    ],
+    "a soft one, into a car that had some": [
+      "tells {\"k\":\"ram\",\"to\":\"bo\",\"car\":1,\"dvx\":1,\"dvy\":2,\"dspin\":3,\"hard\":6}",
+      "c:2.damage: 40 -> 40.734",
+      "c:2.by: null -> \"ann\""
+    ],
+    "so soft that it does nothing": [
+      "tells {\"k\":\"ram\",\"to\":\"bo\",\"car\":1,\"dvx\":1,\"dvy\":2,\"dspin\":3,\"hard\":3}",
+      "c:2.by: null -> \"ann\""
+    ],
+    "it breaks": [
+      "harms(ann, {\"what\":\"dent\",\"much\":15}, 3020, 2008)",
+      "tells {\"k\":\"ram\",\"to\":\"bo\",\"car\":1,\"dvx\":1,\"dvy\":2,\"dspin\":3,\"hard\":40}",
+      "c:2.damage: 95 -> 100",
+      "c:2.by: null -> \"ann\""
+    ],
+    "with a boat into a car": [
+      "harms(ann, {\"what\":\"dent\",\"much\":58.154}, 3020, 2008)",
+      "tells {\"k\":\"ram\",\"to\":\"bo\",\"car\":3,\"dvx\":1,\"dvy\":2,\"dspin\":3,\"hard\":14}",
+      "c:2.damage: 0 -> 19.385",
+      "c:2.by: null -> \"ann\""
+    ],
+    "with a boat into a boat": [
+      "harms(ann, {\"what\":\"dent\",\"much\":153.741}, 3020, 2008)",
+      "tells {\"k\":\"ram\",\"to\":\"bo\",\"car\":3,\"dvx\":1,\"dvy\":2,\"dspin\":3,\"hard\":14}",
+      "c:6.damage: 0 -> 51.247",
+      "c:6.by: null -> \"ann\""
+    ],
+    "just close enough": [
+      "harms(ann, {\"what\":\"dent\",\"much\":55.082}, 3020, 2008)",
+      "tells {\"k\":\"ram\",\"to\":\"bo\",\"car\":1,\"dvx\":1,\"dvy\":2,\"dspin\":3,\"hard\":14}",
+      "c:2.damage: 0 -> 18.361",
+      "c:2.by: null -> \"ann\""
+    ],
+    "too far away": [],
+    "nobody drives it": [],
+    "it is their own": [],
+    "they are in none": [],
+    "it is gone": [],
+    "a boat that is hit by a car": [
+      "harms(ann, {\"what\":\"dent\",\"much\":49.412}, 3008, 2020)",
+      "tells {\"k\":\"ram\",\"to\":\"bo\",\"car\":1,\"dvx\":1,\"dvy\":2,\"dspin\":3,\"hard\":14}",
+      "c:3.damage: 0 -> 16.471",
+      "c:3.by: null -> \"ann\""
+    ]
+  },
+  "shove": {
+    "a car": ["shove(c:1, 3, 4, ann)"],
+    "somebody drives it": [],
+    "it is gone": [],
+    "it is gone, and everybody drives": []
+  },
+  "batter": {
+    "a tram": ["batter(tram, 7, ann, 3000, 2000)"],
+    "just close enough": ["batter(tram, 7, ann, 3000, 2000)"],
+    "it is far away": [],
+    "a car in the traffic": [],
+    "it is gone": []
+  },
+  "run": {
+    "over somebody": ["runDown(walker, 13, 14, ann, true)"],
+    "and it does not say how": ["runDown(walker, 13, 14, ann, null)"],
+    "nobody there": []
+  },
+  "push": {
+    "somebody down": ["knockDown(walker, 13, 14, true)"],
+    "nobody there": []
+  },
+  "drop": {
+    "a trailer": ["uncouple(c:4)"],
+    "they are in none": []
+  },
+  "hook": {
+    "a trailer": ["trailers: [5] -> []", "c:4.trailer: undefined -> \"box\""],
+    "the second one": ["trailers: [5,6] -> [5]", "c:4.trailer: undefined -> \"tank\""],
+    "it is gone": [],
+    "they are in none": [],
+    "one hangs on it already": []
+  },
+  "jump": {
+    "two seconds": ["jumped(ann, 2)", "ann.tally.jump: 0 -> 20", "ann.leapt: null -> 0"],
+    "a longer one is known": ["jumped(ann, 2)", "ann.leapt: null -> 0"],
+    "just long enough after the last one": [
+      "jumped(ann, 2)",
+      "ann.tally.jump: 0 -> 20",
+      "ann.leapt: 28.39 -> 30"
+    ],
+    "too soon after the last one": [],
+    "they are in none": [],
+    "somebody else has the wheel": []
+  },
+  "mend": {
+    "a car": ["mend(c:1)"],
+    "it is gone": []
+  },
+  "paint": {
+    "a car": ["respray(c:1, [7,8,9])"],
+    "it is gone": []
+  },
+  "sell": {
+    "at the press": [
+      "at(c:1)",
+      "unloads(c:1, press)",
+      "sell(c:1, press)",
+      "ann.car: \"c:1\" -> null",
+      "ann.money: 250 -> 1750",
+      "ann.tally.earned: 0 -> 1500"
+    ],
+    "a car that somebody asked for": [
+      "at(c:1)",
+      "unloads(c:1, yard)",
+      "wish(c:1)",
+      "sell(c:1, yard)",
+      "tells {\"k\":\"wish\",\"by\":\"ann\",\"name\":\"cab\",\"much\":1500}",
+      "ann.car: \"c:1\" -> null",
+      "ann.money: 250 -> 1750",
+      "ann.tally.earned: 0 -> 1500"
+    ],
+    "one that nobody asked for": [
+      "at(c:1)",
+      "unloads(c:1, yard)",
+      "wish(c:1)",
+      "sell(c:1, yard)",
+      "ann.car: \"c:1\" -> null",
+      "ann.money: 250 -> 1750",
+      "ann.tally.earned: 0 -> 1500"
+    ],
+    "asked for, but this is the press": [
+      "at(c:1)",
+      "unloads(c:1, press)",
+      "sell(c:1, press)",
+      "ann.car: \"c:1\" -> null",
+      "ann.money: 250 -> 1750",
+      "ann.tally.earned: 0 -> 1500"
+    ],
+    "what was in it": [
+      "at(c:1)",
+      "unloads(c:1, press)",
+      "ann.money: 250 -> 950",
+      "ann.tally.earned: 0 -> 700"
+    ],
+    "nothing was left in it": ["at(c:1)", "unloads(c:1, press)"],
+    "nobody wants it": ["at(c:1)", "unloads(c:1, press)", "sell(c:1, press)"],
+    "nobody buys here": ["at(c:1)"],
+    "they are in none": []
+  },
+  "moor": {
+    "at an anchor": [
+      "moors(ann, c:3, {\"x\":3009,\"y\":2021,\"rope\":5})",
+      "c:3.x: 3008 -> 3009",
+      "c:3.y: 2020 -> 2021"
+    ],
+    "tied up": [
+      "moors(ann, c:3, {\"x\":3009,\"y\":2021,\"rope\":0})",
+      "c:3.x: 3008 -> 3009",
+      "c:3.y: 2020 -> 2021"
+    ],
+    "a very long rope": [
+      "moors(ann, c:3, {\"x\":3009,\"y\":2021,\"rope\":25})",
+      "c:3.x: 3008 -> 3009",
+      "c:3.y: 2020 -> 2021"
+    ],
+    "let go": ["moors(ann, c:3, null)"],
+    "it still moved": [
+      "moors(ann, c:3, {\"x\":3009,\"y\":2021,\"rope\":5})",
+      "c:3.x: 3008 -> 3009",
+      "c:3.y: 2020 -> 2021",
+      "c:3.vx: 3 -> 0",
+      "c:3.vy: 2 -> 0",
+      "c:3.spin: 1 -> 0"
+    ],
+    "their own": [
+      "moors(ann, c:3, {\"x\":3009,\"y\":2021,\"rope\":5})",
+      "c:3.x: 3008 -> 3009",
+      "c:3.y: 2020 -> 2021"
+    ],
+    "somebody else sails it": [],
+    "it is gone": [],
+    "a car": [],
+    "a ship": [],
+    "just close enough to where it is here": [
+      "moors(ann, c:3, {\"x\":3008,\"y\":2033.9,\"rope\":5})",
+      "c:3.y: 2020 -> 2033.9"
+    ],
+    "it is somewhere else here": []
+  },
+  "boards": {
+    "a boat at its pier": ["boards(thing:28)"],
+    "it is no boat": [],
+    "nothing there": [],
+    "the second one there": ["boards(thing:28)"],
+    "somebody was first": [],
+    "just close enough": ["boards(thing:9)"],
+    "it is far away": []
+  },
+  "unbox": {
+    "beside their boat": ["unboxes(ann, c:1)"],
+    "beside the one they sit in": ["unboxes(ann, c:1)"],
+    "they are in none": [],
+    "it is gone": [],
+    "just close enough": ["unboxes(ann, c:1)"],
+    "too far away": []
+  },
+  "race": {
+    "against the clock": ["asksRace(ann, clock)"],
+    "nobody knows what": []
+  },
+  "smash": {
+    "a lamp": ["smash(thing:22, 3, 4, ann)"],
+    "a parked car": [],
+    "nothing there": []
+  },
+  "cart": {
+    "a food cart": ["trample(cart:25, 3, 4, ann)"],
+    "nothing there": []
+  },
+  "panel": {
+    "a piece of fence": ["tearDown(fence:26, 3004, 2001, 3, 4, boards, ann)"],
+    "nothing there": [],
+    "a plank of a pier": ["splinter(pier:0:0:0:0, 3, 4, ann)"],
+    "just close enough": ["splinter(pier:0:0:0:0, 3, 4, ann)"],
+    "it is far away": [],
+    "it floated away from there": [],
+    "it floats beside them": ["splinter(pier:0:0:0:0, 3, 4, ann)"],
+    "a plank, and they are in no boat": [],
+    "a plank that never was": []
+  },
+  "glass": {
+    "a pane": [
+      "tearDown(glass:0:12:3, 3001, 2002, 3, 4, glass, ann)",
+      "alarm(3001, 2002, 9, 0, blow)"
+    ],
+    "a window on the street": [
+      "tearDown(front:0:12:3, 3001, 2002, 3, 4, wall, ann)",
+      "crime(ann, wreck, 3001, 2002)",
+      "alarm(3001, 2002, 16, 0, blow)"
+    ],
+    "a bite out of a wall": [
+      "tearDown(bite:0:12:3, 3001, 2002, 3, 4, wall, ann)",
+      "crime(ann, wreck, 3001, 2002)",
+      "alarm(3001, 2002, 16, 0, blow)"
+    ],
+    "a wall": [
+      "tearDown(wall:0:12:3, 3001, 2002, 3, 4, wall, ann)",
+      "alarm(3001, 2002, 16, 0, blow)"
+    ],
+    "what stands in there": [
+      "tearDown(stuff:0:12:3, 3001, 2002, 3, 4, boards, ann)",
+      "alarm(3001, 2002, 16, 0, blow)"
+    ],
+    "a window, from inside": [
+      "tearDown(front:0:12:3, 3001, 2002, 3, 4, wall, ann)",
+      "crime(ann, wreck, 3001, 2002)"
+    ],
+    "it is broken already": [],
+    "just close enough": [
+      "tearDown(glass:0:12:3, 3054.9, 2000, 3, 4, glass, ann)",
+      "alarm(3054.9, 2000, 9, 0, blow)"
+    ],
+    "it is far away": []
+  },
+  "punch": {
+    "somebody close by": ["punch(walker, 12, 3, 4, ann, true)"],
+    "as far as fists get": ["punch(walker, 12, 3, 4, ann, false)"],
+    "further than fists get": [],
+    "nobody there": []
+  },
+  "dent": {
+    "a car": ["dent(c:1, 12, 3, 4, ann)"],
+    "it is gone": []
+  },
+  "seat": {
+    "two bullets": [
+      "shootsInto(c:1, [{\"a\":1.5,\"b\":2.5,\"way\":3.5},{\"a\":4.5,\"b\":5.5,\"way\":6.5}], ann)"
+    ],
+    "five bullets": [
+      "shootsInto(c:1, [{\"a\":1,\"b\":2,\"way\":3},{\"a\":4,\"b\":5,\"way\":6},{\"a\":7,\"b\":8,\"way\":9},{\"a\":10,\"b\":11,\"way\":12},{\"a\":13,\"b\":14,\"way\":15}], ann)"
+    ],
+    "it is gone": [],
+    "with something that shoots no bullets": [],
+    "with their hands": [],
+    "nobody knows what they hold": []
+  },
+  "air": {
+    "the helicopter": ["hitAir(7, ann)"],
+    "it is not there": [],
+    "too far for their fists": []
+  },
+  "strike": {
+    "another player": [
+      "tells {\"k\":\"blow\",\"to\":\"bo\",\"by\":\"ann\",\"much\":12,\"vx\":3,\"vy\":4,\"how\":\"friend\"}",
+      "flash(shout, 3001, 2000)"
+    ],
+    "that is off here": [],
+    "too far for their fists": [],
+    "themselves": [],
+    "nobody there": [],
+    "they stand in a shop": ["unitsNear(3000, 2000, 55)"]
+  },
+  "scald": {
+    "another player": ["tells {\"k\":\"burn\",\"to\":\"bo\",\"by\":\"ann\",\"much\":12}"],
+    "that is off here": [],
+    "too far for their fists": [],
+    "themselves": [],
+    "nobody there": []
+  },
+  "launch": {
+    "a rocket": [
+      "launch(ann, 6, {\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}, 9, false)",
+      "tells {\"k\":\"shell\",\"by\":\"ann\",\"arm\":6,\"far\":9,\"shop\":0,\"car\":0,\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}"
+    ],
+    "further than it goes": [
+      "launch(ann, 6, {\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}, 32, false)",
+      "tells {\"k\":\"shell\",\"by\":\"ann\",\"arm\":6,\"far\":32,\"shop\":0,\"car\":0,\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}"
+    ],
+    "from as far as an arm": [
+      "launch(ann, 6, {\"x\":3007.9,\"y\":2000,\"h\":1.5,\"dir\":0.5}, 9, false)",
+      "tells {\"k\":\"shell\",\"by\":\"ann\",\"arm\":6,\"far\":9,\"shop\":0,\"car\":0,\"x\":3007.9,\"y\":2000,\"h\":1.5,\"dir\":0.5}"
+    ],
+    "from further away": [],
+    "one that they do not have": [],
+    "without rockets left": [
+      "launch(ann, 6, {\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}, 9, false)",
+      "tells {\"k\":\"shell\",\"by\":\"ann\",\"arm\":6,\"far\":9,\"shop\":0,\"car\":0,\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}"
+    ],
+    "from a car": [
+      "launch(ann, 6, {\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}, 34.35, false)",
+      "tells {\"k\":\"shell\",\"by\":\"ann\",\"arm\":6,\"far\":34.35,\"shop\":0,\"car\":1,\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}"
+    ],
+    "out of the seat beside the driver": [
+      "launch(ann, 6, {\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}, 9, false)",
+      "tells {\"k\":\"shell\",\"by\":\"ann\",\"arm\":6,\"far\":9,\"shop\":0,\"car\":2,\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}"
+    ],
+    "the cannon, without a tank": [],
+    "the cannon of a tank": [
+      "launch(ann, 15, {\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}, 9, false)",
+      "tells {\"k\":\"shell\",\"by\":\"ann\",\"arm\":15,\"far\":9,\"shop\":0,\"car\":6,\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}"
+    ],
+    "inside of a shop": [
+      "unitOf(SHOP, 3000, 2000)",
+      "launch(ann, 6, {\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}, 9, false)",
+      "tells {\"k\":\"shell\",\"by\":\"ann\",\"arm\":6,\"far\":9,\"shop\":4175962616,\"car\":0,\"x\":3001,\"y\":2000,\"h\":1.5,\"dir\":0.5}"
+    ],
+    "out of a shop": [
+      "unitOf(SHOP, 3000, 2000)",
+      "launch(ann, 6, {\"x\":3012,\"y\":2000,\"h\":1.5,\"dir\":0.5}, 20, true)",
+      "tells {\"k\":\"shell\",\"by\":\"ann\",\"arm\":6,\"far\":20,\"shop\":0,\"car\":0,\"x\":3012,\"y\":2000,\"h\":1.5,\"dir\":0.5}"
+    ],
+    "out of a shop, further than it goes": ["unitOf(SHOP, 3000, 2000)"]
+  },
+  "inside": {
+    "a blow in the shop they are in": [
+      "tally(4175962616, 5, 12, ann, {\"who\":\"office\",\"hurts\":false})",
+      "tells {\"k\":\"inside\",\"by\":\"ann\",\"shop\":4175962616,\"n\":5,\"down\":true,\"vx\":3,\"vy\":4,\"hurts\":false,\"burns\":true}"
+    ],
+    "it hurts": [
+      "tally(4175962616, 5, 12, ann, {\"who\":\"office\",\"hurts\":true})",
+      "tells {\"k\":\"inside\",\"by\":\"ann\",\"shop\":4175962616,\"n\":5,\"down\":true,\"vx\":3,\"vy\":4,\"hurts\":true,\"burns\":true}"
+    ],
+    "somebody who had one before": [
+      "tally(4175962616, 5, 12, ann, {\"who\":\"office\",\"hurts\":false})",
+      "tells {\"k\":\"inside\",\"by\":\"ann\",\"shop\":4175962616,\"n\":5,\"down\":false,\"vx\":3,\"vy\":4,\"hurts\":true,\"burns\":true}"
+    ],
+    "from the street": [
+      "unitsNear(3000, 2000, 55)",
+      "tally(4175962616, 5, 12, ann, {\"who\":\"office\",\"hurts\":false})",
+      "tells {\"k\":\"inside\",\"by\":\"ann\",\"shop\":4175962616,\"n\":5,\"down\":true,\"vx\":3,\"vy\":4,\"hurts\":false,\"burns\":true}"
+    ],
+    "from the street, of a shop that is not there": ["unitsNear(3000, 2000, 55)"],
+    "from another shop": [],
+    "in no shop": []
+  },
+  "torch": {
+    "somebody close by": ["torch(walker, 3, 4, ann)"],
+    "too far for their fists": [],
+    "nobody there": []
+  },
+  "light": {
+    "a tree": ["light(thing:23)"],
+    "a lamp": [],
+    "nothing there": []
+  },
+  "kindle": {
+    "on the street": ["kindles(3001, 2002, 0.5, 0, ann)"],
+    "in a shop": ["unitOf(SHOP, 3000, 2000)", "kindles(3001, 2002, 0, 4175962616, ann)"],
+    "out of a shop": ["unitOf(SHOP, 3000, 2000)", "kindles(3006, 2002, 0, 0, ann)"],
+    "with something else": [],
+    "nobody knows with what": [],
+    "too far away": []
+  },
+  "pay": {
+    "what they have": ["ann.money: 250 -> 238"],
+    "more than that": ["ann.money: 250 -> 0"]
+  },
+  "lose": {
+    "what they have": ["ann.money: 250 -> 238", "ann.tally.lost: 0 -> 12"],
+    "more than that": ["ann.money: 250 -> 0", "ann.tally.lost: 0 -> 250"]
+  },
+  "spend": {
+    "in a safehouse": ["bought: [] -> [13]"],
+    "elsewhere": []
+  },
+  "better": {
+    "in a safehouse": ["wishes: [] -> [{\"by\":\"ann\",\"id\":\"bag\",\"step\":2}]"],
+    "elsewhere": []
+  },
+  "garage": {
+    "in a safehouse": [
+      "deals: [] -> [{\"by\":\"ann\",\"place\":2,\"deal\":{\"what\":\"out\",\"stock\":5}}]"
+    ],
+    "elsewhere": []
+  },
+  "bank": {
+    "in a safehouse": ["tellers: [] -> [\"ann\"]"],
+    "at a teller": ["tellers: [] -> [\"ann\"]"],
+    "too far from the bank": [],
+    "in another place": [],
+    "on the street before it": []
+  },
+  "bag": {
+    "right beside them": ["leaveBag(ann, 250, 3001, 2002)", "ann.money: 250 -> 0"],
+    "they lost it": [
+      "leaveBag(ann, 250, 3001, 2002)",
+      "ann.money: 250 -> 0",
+      "ann.tally.lost: 0 -> 250"
+    ],
+    "as far as they throw": ["leaveBag(ann, 250, 3007.9, 2000)", "ann.money: 250 -> 0"],
+    "further than they throw": ["leaveBag(ann, 250, 3000, 2000)", "ann.money: 250 -> 0"],
+    "out of a fast car": ["leaveBag(ann, 250, 3020, 2000)", "ann.money: 250 -> 0"]
+  },
+  "grab": {
+    "a bag": ["grab(ann, 41)"]
+  },
+  "rob": {
+    "who lies there": [
+      "leaveBag(bo, 250, 3000.5, 2000)",
+      "bo.money: 250 -> 0",
+      "bo.tally.lost: 0 -> 250"
+    ],
+    "who stands": [],
+    "just close enough": [
+      "leaveBag(bo, 250, 3001.795, 2000)",
+      "bo.money: 250 -> 0",
+      "bo.tally.lost: 0 -> 250"
+    ],
+    "too far away": [],
+    "in another place": [],
+    "themselves": [],
+    "nobody there": []
+  },
+  "job": {
+    "they take it": ["jobDoes(ann, take, true)"],
+    "they let go": ["jobDoes(ann, take, false)"],
+    "nobody knows what": []
+  },
+  "gate": {
+    "of the warehouse": ["unitOf(SHOP, 3000, 2000)", "liftGate(ann, 0:12)"],
+    "nothing there": ["unitOf(SHOP, 3000, 2000)"]
+  },
+  "stock": {
+    "on a truck": ["loadsUp(ann, thing:24, c:4)"],
+    "from behind the wheel": [],
+    "nothing there": [],
+    "the truck is gone": []
+  },
+  "door": {
+    "of a room": ["unitOf(SHOP, 3000, 2000)", "opensRoom(ann, 0:12, 412, true)"],
+    "of a building they are not in": [],
+    "nothing there": ["unitOf(SHOP, 3000, 2000)"]
+  },
+  "search": {
+    "a room": ["unitOf(SHOP, 3000, 2000)", "searchesRoom(ann, 0:12, 412)"],
+    "in a building they are not in": [],
+    "nothing there": ["unitOf(SHOP, 3000, 2000)"]
+  },
+  "holdup": {
+    "a shop": [
+      "unitOf(SHOP, 3000, 2000)",
+      "begins(ann, 0:12, 3)",
+      "tells {\"k\":\"holdup\",\"by\":\"ann\",\"shop\":4175962616,\"stall\":3}"
+    ],
+    "nobody is afraid": ["unitOf(SHOP, 3000, 2000)", "begins(ann, 0:12, 3)"],
+    "from another shop": [],
+    "nothing there": ["unitOf(SHOP, 3000, 2000)"]
+  },
+  "till": {
+    "half of it": [
+      "ends(ann, 0.46)",
+      "tells {\"k\":\"till\",\"by\":\"ann\",\"name\":\"Guns\",\"much\":290}",
+      "robbed: [] -> [{\"by\":\"ann\",\"key\":\"0:12\",\"most\":true}]"
+    ],
+    "less than half": [
+      "ends(ann, 0.46)",
+      "tells {\"k\":\"till\",\"by\":\"ann\",\"name\":\"Guns\",\"much\":289}",
+      "robbed: [] -> [{\"by\":\"ann\",\"key\":\"0:12\",\"most\":false}]"
+    ],
+    "nothing": ["ends(ann, 0.46)"]
+  },
+  "leaves": {
+    "somebody who runs": [
+      "unitsNear(3000, 2000, 55)",
+      "leaves(ann, 0:12, {\"door\":1,\"who\":2,\"trip\":3,\"haste\":\"runs\"})"
+    ],
+    "somebody who walks": [
+      "unitsNear(3000, 2000, 55)",
+      "leaves(ann, 0:12, {\"door\":1,\"who\":2,\"trip\":3,\"haste\":\"walks\"})"
+    ],
+    "a shop that is not there": ["unitsNear(3000, 2000, 55)"]
+  },
+  "yield": {
+    "on the street": ["ann.givesIn: true -> false"]
+  },
+  "wanted": {
+    "in a station": ["suspects(ann, 4)"],
+    "on the street": []
+  },
+  "caught": {
+    "in a station": ["caught(ann)", "ann.tally.arrests: 0 -> 1"],
+    "on the street": []
+  },
+  "sit": {
+    "on a stool": ["unitOf(SHOP, 3000, 2000)", "sit(ann, 0:12, 6, 2)", "ann.idle: 2 -> 0"],
+    "somebody sits there": ["unitOf(SHOP, 3000, 2000)", "sit(ann, 0:12, 6, 2)"],
+    "nothing there": ["unitOf(SHOP, 3000, 2000)"]
+  },
+  "rise": {
+    "from it": ["stand(ann)"]
+  },
+  "bet": {
+    "some dollars": ["ask(ann, 11, 25)"]
+  },
+  "dice": {
+    "a throw": ["throws(ann, 3, [1.5,2.5,7])"]
+  },
+  "cough": {
+    "from behind the dealer": ["cough(ann)"]
+  },
+  "end": {
+    "in the water": [
+      "tells {\"k\":\"bill\",\"to\":\"ann\",\"bill\":{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":12,\"seconds\":62,\"heat\":3,\"how\":\"drown\"}}",
+      "ann.stats.lives: 0 -> 1",
+      "ann.stats.all: {\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":0} -> {\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":12}",
+      "ann.stats.now: {\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":12,\"seconds\":61.7,\"heat\":3} -> {\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":0,\"seconds\":0,\"heat\":0}",
+      "ann.stats.past: [] -> [{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":12,\"seconds\":62,\"heat\":3,\"how\":\"drown\"}]"
+    ],
+    "nobody knows how": [
+      "tells {\"k\":\"bill\",\"to\":\"ann\",\"bill\":{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":12,\"seconds\":62,\"heat\":3,\"how\":\"other\"}}",
+      "ann.stats.lives: 0 -> 1",
+      "ann.stats.all: {\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":0} -> {\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":12}",
+      "ann.stats.now: {\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":12,\"seconds\":61.7,\"heat\":3} -> {\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":0,\"seconds\":0,\"heat\":0}",
+      "ann.stats.past: [] -> [{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":12,\"seconds\":62,\"heat\":3,\"how\":\"other\"}]"
+    ]
+  },
+  "stats": {
+    "all their lives": [
+      "tells {\"k\":\"stats\",\"to\":\"ann\",\"stats\":{\"lives\":0,\"all\":{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":0},\"now\":{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":12,\"seconds\":61.7,\"heat\":3},\"past\":[]}}"
+    ]
+  },
+  "look": {
+    "other clothes": [
+      "unknown(ann)",
+      "dressed(ann, {\"top\":[1,2,3],\"hair\":null,\"legs\":[7,8,9]})"
+    ]
+  },
+  "help": {
+    "who lies there": ["bo.helped: 0 -> 1"],
+    "for the 256th time": ["bo.helped: 255 -> 0"],
+    "who stands": [],
+    "just close enough": ["bo.helped: 0 -> 1"],
+    "too far away": [],
+    "themselves": [],
+    "nobody there": []
+  },
+  "hit": {
+    "a car that nobody drives": [
+      "meet(c:1, c:4, =>)",
+      "  c:1 at [2977,2008,0.125,9,1,0.25]",
+      "  c:4 at [2980,2009,0.75,-2,-1,-0.5]",
+      "catchUp(c:4, 0.25)",
+      "c:4.x: 2980 -> 1",
+      "c:4.y: 2009 -> 2",
+      "c:4.dir: 1 -> 3",
+      "c:4.vx: 0 -> 4",
+      "c:4.vy: 0 -> 5",
+      "c:4.spin: 0 -> 6",
+      "c:4.damage: 0 -> 99"
+    ],
+    "just close enough to where it is here": [
+      "meet(c:1, c:4, =>)",
+      "  c:1 at [2977,2008,0.125,9,1,0.25]",
+      "  c:4 at [2980,2022.9,0.75,-2,-1,-0.5]",
+      "catchUp(c:4, 0.25)",
+      "c:4.x: 2980 -> 1",
+      "c:4.y: 2009 -> 2",
+      "c:4.dir: 1 -> 3",
+      "c:4.vx: 0 -> 4",
+      "c:4.vy: 0 -> 5",
+      "c:4.spin: 0 -> 6",
+      "c:4.damage: 0 -> 99"
+    ],
+    "it is somewhere else here": [
+      "meet(c:1, c:4, =>)",
+      "  c:1 at [2977,2008,0.125,9,1,0.25]",
+      "  c:4 at [2980,2009,1,0,0,0]",
+      "c:4.x: 2980 -> 1",
+      "c:4.y: 2009 -> 2",
+      "c:4.dir: 1 -> 3",
+      "c:4.vx: 0 -> 4",
+      "c:4.vy: 0 -> 5",
+      "c:4.spin: 0 -> 6",
+      "c:4.damage: 0 -> 99"
+    ],
+    "somebody drives it": [
+      "meet(c:1, c:2, =>)",
+      "  c:1 at [3010,2001,0,1,1,1]",
+      "  c:2 at [3020,2008,1,0,0,0]",
+      "c:2.x: 3020 -> 1",
+      "c:2.y: 2008 -> 2",
+      "c:2.dir: 1 -> 3",
+      "c:2.vx: 0 -> 4",
+      "c:2.vy: 0 -> 5",
+      "c:2.spin: 0 -> 6",
+      "c:2.damage: 0 -> 99"
+    ],
+    "it hangs on a crane": [
+      "meet(c:1, c:4, =>)",
+      "  c:1 at [2977,2008,0.125,9,1,0.25]",
+      "  c:4 at [2980,2009,1,0,0,0]",
+      "c:4.x: 2980 -> 1",
+      "c:4.y: 2009 -> 2",
+      "c:4.dir: 1 -> 3",
+      "c:4.vx: 0 -> 4",
+      "c:4.vy: 0 -> 5",
+      "c:4.spin: 0 -> 6",
+      "c:4.damage: 0 -> 99"
+    ],
+    "they are in none": [],
+    "it is their own": [],
+    "it is gone": []
+  },
+  "two in one message": {
+    "out of one car and into another": [
+      "board(ann, c:4)",
+      "ann.car: \"c:1\" -> \"c:4\"",
+      "c:1.x: 3008 -> 3011",
+      "c:1.y: 2008 -> 2012",
+      "c:1.dir: 1 -> 0.5",
+      "c:1.vx: 0 -> 3",
+      "c:1.vy: 0 -> 4",
+      "c:1.spin: 0 -> 0.25",
+      "c:1.h: 0 -> 1.5",
+      "c:1.wild: false -> true",
+      "c:1.damage: 0 -> 37"
+    ],
+    "into a car, and it lands": [
+      "board(ann, c:1)",
+      "jumped(ann, 2)",
+      "ann.car: null -> \"c:1\"",
+      "ann.tally.jump: 0 -> 20",
+      "ann.leapt: null -> 0"
+    ],
+    "out of the car, and it lands": [
+      "ann.car: \"c:1\" -> null",
+      "c:1.x: 3008 -> 3011",
+      "c:1.y: 2008 -> 2012",
+      "c:1.dir: 1 -> 0.5",
+      "c:1.vx: 0 -> 3",
+      "c:1.vy: 0 -> 4",
+      "c:1.spin: 0 -> 0.25",
+      "c:1.h: 0 -> 1.5",
+      "c:1.wild: false -> true",
+      "c:1.damage: 0 -> 37"
+    ],
+    "it lands twice at once": ["jumped(ann, 2)", "ann.tally.jump: 0 -> 20", "ann.leapt: null -> 0"],
+    "out of the seat, and into it as the driver": ["ann.rides: \"c:2\" -> null"],
+    "they give in, and go on spending": ["ann.givesIn: false -> true", "bought: [] -> [13]"],
+    "they pay, and lose the rest": [
+      "leaveBag(ann, 238, 3001, 2002)",
+      "ann.money: 250 -> 0",
+      "ann.tally.lost: 0 -> 238"
+    ],
+    "the same car twice to a buyer": [
+      "at(c:1)",
+      "unloads(c:1, press)",
+      "sell(c:1, press)",
+      "ann.car: \"c:1\" -> null",
+      "ann.money: 250 -> 1750",
+      "ann.tally.earned: 0 -> 1500"
+    ],
+    "two who help": ["bo.helped: 0 -> 2"],
+    "somebody who has nothing left": [
+      "leaveBag(bo, 250, 3000.5, 2000)",
+      "leaveBag(bo, 0, 3000.5, 2000)",
+      "bo.money: 250 -> 0",
+      "bo.tally.lost: 0 -> 250"
+    ],
+    "a trailer that is gone, and then one that hangs there": [
+      "trailers: [5] -> []",
+      "c:4.trailer: undefined -> \"box\""
+    ]
+  }
+}

@@ -63,9 +63,11 @@ export const WARD: Scene = {
     on.run(0.1);
     on.sure("nobody goes home in their own clothes", !guest.discharge());
 
-    // Brought in, both of them.
+    // Brought in, both of them. Whoever is brought in wakes up as good as new, as in the game.
+    owner.vitals.wake();
     on.sure("they wake up", owner.wakeIn(hall));
     on.run(0.2);
+    guest.vitals.wake();
     on.sure("in two beds", guest.wakeIn(hall) && guest.inBed?.bed !== owner.inBed?.bed);
     on.sure("in a gown", owner.gown === "gown" && guest.gown === "gown");
     on.wish(1, { toward: 2, push: 1 });

@@ -1,0 +1,20 @@
+/** Rockets, grenades and burning bottles on a page. Here they only fly. What they do comes from the owner's device. */
+import type { Guest } from "../../play/guest";
+import type { Muzzle } from "../../play/muzzle";
+import { Shells } from "../../play/shells";
+import type { PageHost } from "../part";
+
+export class ShellsOnPage extends Shells {
+  declare protected readonly town: PageHost;
+
+  /** At once here, and as a report. One from somebody else comes in by `launch`, and that says nothing. */
+  override shoots(by: Guest, arm: number, from: Muzzle, far: number, out: boolean) {
+    super.shoots(by, arm, from, far, out);
+    const { x, y, h, dir } = from;
+    this.town.send(["launch", arm, x, y, h, dir, far]);
+  }
+  /** What comes down lies there until there is news of the bang. */
+  follows() {
+    this.moves(false);
+  }
+}
