@@ -13,7 +13,7 @@ import { withQuays } from "../map/quays";
 import { defaults, numberOf, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
 import { heightAt } from "../map/terrain";
-import { type Life, measure } from "../map/things";
+import { measure } from "../map/things";
 import type { City, Label, Place, Step, Transit } from "../map/types";
 import { garageOnRight } from "../play/chops";
 import { feels } from "../play/feels";
@@ -22,7 +22,6 @@ import { type Wish, World } from "../play/world";
 import { asksSide } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
-import { nextDoor } from "../shops/nextdoor";
 import type { Unit } from "../shops/unit";
 import { Flow } from "../traffic/flow";
 import { animalsAt } from "../traffic/herds";
@@ -35,11 +34,11 @@ import { drawPoles, setBreeze } from "./breeze";
 import { firelight } from "./burning";
 import { drawGarage } from "./den";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
-import { garageSolids, nextFloor, rampSolids, roofOf, roofOver, shownFloor } from "./garage";
-import { type Bounds, dropMesh, type Mesh, makeMesh, type Program } from "./gl";
+import { roofOf, roofOver } from "./garage";
+import { type Bounds, dropMesh, type Mesh, type Program } from "./gl";
 import { drawBars } from "./guardpost";
 import { Life as LifeSolids } from "./life";
-import { indexPatches, layPatch, type PatchEntry } from "./meshes";
+import { indexPatches } from "./meshes";
 import type { Other } from "./other";
 import { drawOthers } from "./others";
 import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
@@ -47,12 +46,14 @@ import { drawPlane } from "./planes";
 import { drawBelow, drawPlay } from "./play";
 import { reachOf } from "./reach";
 import { DrawnRides } from "./rides";
-import { drawHoles, drawInside, restSolids, roomSolids } from "./room";
+import { drawHoles, drawInside } from "./room";
 import { MOST_BITES } from "./shaders";
 import { SOLID_BYTES, Solids, TILTED_BYTES } from "./solids";
 import { drawOil, drawOilFire, oilLight } from "./spill";
 import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
-import { GLOW_BYTES, GLOW_FIELDS, SIGN_FIELDS, SOLID_FIELDS, SPRITE_FIELDS } from "./viewfields";
+import { GLOW_BYTES } from "./viewfields";
+import { dropThings, visibleThings } from "./viewpatches";
+import { enter, leaveShop, levelOf, park } from "./viewrooms";
 import {
   Drawn,
   Indoors,
@@ -110,20 +111,12 @@ const RESTS = 0.15;
 const WAKES = { near: 4.5, waits: 1, lasts: 3.4 } as const;
 /** Seconds after somebody aimed that the camera stays further away. */
 const STAYS = 2;
-/**
- * Seconds between two times that a shop is drawn anew because something broke, and at least so many times what the last time
- * took: a whole mall that burns is a lot of work for a phone.
- */
-const [AGAIN, SPARES] = [0.12, 25];
 /** Metres from which the holes of a shop are seen. */
 const FAR_HOLES = 70;
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
 const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
-const KEEP_PATCHES = 700;
-/** From lower than this small things are made ahead, and how far from the middle of the screen, in metres. */
-const [SOON, CLOSE] = [2600, 260];
 
 export class CityView {
   camera: Camera = { x: 0, y: 0, height: 12_000 };
@@ -155,7 +148,7 @@ export class CityView {
   /** The tram, train or bus the camera stays with. */
   follow: RideId | null = null;
   /** When the last picture was made, for who taps on something that moves. */
-  private moment = 0;
+  moment = 0;
   /** Cars, people and traffic lights near the camera. There once the city is complete. */
   flow: Flow | null = null;
   private readonly moving = new Solids((x, y) =>
@@ -231,7 +224,7 @@ export class CityView {
       list.length = 0;
     }
     for (const l of Object.values(this.laid.bridges ?? {}).flat()) dropMesh(gl, l.mesh);
-    this.dropThings();
+    dropThings(this);
     this.laid.bridges = null;
     this.city = null;
     this.known.parts = new Assembly();
@@ -250,22 +243,10 @@ export class CityView {
     this.follow = null;
   }
 
-  private dropPatch(t: Things) {
-    for (const mesh of [t.sprites, t.shades, t.glows, t.solids, t.signs]) dropMesh(this.gl, mesh);
-  }
+  // --- Small things: see `viewpatches.ts` ---
 
-  private dropThing(key: string) {
-    const t = this.patches.things.get(key);
-    if (t) this.dropPatch(t);
-    this.patches.things.delete(key);
-    this.patches.stale.delete(key);
-  }
-
-  private dropThings() {
-    for (const t of this.patches.things.values()) this.dropPatch(t);
-    this.patches.things.clear();
-    this.patches.stale.clear();
-    this.patches.half = null;
+  visibleThings(view: Bounds, now: number): Things[] {
+    return visibleThings(this, view, now);
   }
 
   /** Adds a part of the city as the map maker hands it out. */
@@ -1157,11 +1138,11 @@ export class CityView {
   }
   stopPlay() {
     this.play = null;
-    this.park(null);
+    park(this, null);
     this.lens.climb = 0;
     this.peek(null);
     if (this.flow) [this.flow.others, this.flow.blazes] = [[], []];
-    this.dropThings();
+    dropThings(this);
   }
 
   /** Where they stand, how high, and from how many metres what hangs there fades. */
@@ -1280,142 +1261,21 @@ export class CityView {
     this.lens.climb += (high - this.lens.climb) * pull;
   }
 
-  /** How high the floor of a shop lies: that of its door. */
-  private levelOf({ unit: u, room }: Inside): number {
-    return heightAt(this.known.terrain, u.x + room.door * u.ux, u.y + room.door * u.uy);
+  // --- Inside: see `viewrooms.ts` ---
+
+  enter(play: Pick<World, "inside" | "hole" | "shops">, passed: number) {
+    return enter(this, play, passed);
   }
 
   /** Shows one shop from the inside without anybody playing, or closes it again with `null`. */
   peek(unit: Unit | null) {
     if (!unit) {
       this.indoors.peeked = null;
-      this.leaveShop();
+      leaveShop(this);
       return;
     }
     const inside = new Inside(unit, roomOf(unit));
     this.indoors.peeked = { inside, hole: null, shops: new Map([[unit.key, inside]]) };
-  }
-  private leaveShop() {
-    this.indoors.shop = null;
-    [this.indoors.gone, this.indoors.within] = [0, 0];
-    for (const { mesh } of this.indoors.rooms.values()) dropMesh(this.gl, mesh);
-    this.indoors.rooms.clear();
-    this.surround();
-  }
-  /** Has the dark blocks round the shop they are in ready, without the shops next door that they look into. */
-  private surround() {
-    const { shop, beside } = this.indoors;
-    const of = shop ? [shop, ...beside].map((s) => s.unit.key).join(" ") : null;
-    if (of === (this.indoors.rest?.of ?? null)) return;
-    if (this.indoors.rest) dropMesh(this.gl, this.indoors.rest.mesh);
-    this.indoors.rest = null;
-    if (!shop || of === null) return;
-    const { house } = shop.unit;
-    const design = this.city?.islands[house.island]?.buildingKind[house.index] ?? 0;
-    const data = restSolids(shop, beside, design, this.levelOf(shop)).out.done();
-    this.indoors.rest = { of, mesh: makeMesh(this.gl, data, SOLID_FIELDS, this.kit.box) };
-  }
-  private park(play: World | null) {
-    const garage = play?.garage ?? null;
-    const { alive } = this.live;
-    if (!play || !garage || !alive) {
-      for (const mesh of this.indoors.parkParts.values()) dropMesh(this.gl, mesh);
-      this.indoors.parkParts.clear();
-      this.indoors.parking = null;
-      if (alive) alive.garage = null;
-      return;
-    }
-    const { x, y, h, z } = play.hero;
-    const floor = shownFloor(garage, x, y, h + z);
-    const next = floor < garage.floors ? nextFloor(garage, x, y, h + z) : 0;
-    const left = garage.bays.reduce((n, b) => n + (play.taken.has(b.key) ? 1 : 0), 0);
-    const land = heightAt(this.known.terrain, garage.house.x, garage.house.y);
-    // Who comes up onto a floor stood below its ramp a moment ago: that comes in bit by bit too.
-    if (this.indoors.ramp.floor !== floor) {
-      const up =
-        this.indoors.parking?.garage === garage &&
-        floor > this.indoors.ramp.floor &&
-        floor < garage.floors;
-      this.indoors.ramp = { floor, seen: up ? 0 : 1, since: this.moment };
-    }
-    if (this.indoors.ramp.seen < 1)
-      this.indoors.ramp.seen = Math.min(1, (this.moment - this.indoors.ramp.since) / 0.45);
-    const used = new Set<string>();
-    const part = (key: string, on: number, seen: number, make: () => Solids) => {
-      used.add(key);
-      let mesh = this.indoors.parkParts.get(key);
-      if (!mesh) {
-        mesh = makeMesh(this.gl, make().out.done(), SOLID_FIELDS, this.kit.box);
-        this.indoors.parkParts.set(key, mesh);
-      }
-      return { mesh, on, seen };
-    };
-    const { parked } = this.detail;
-    const own = `${garage.key}:${left}:${parked}`;
-    const level = (n: number, seen: number) =>
-      part(`${own}:${n}`, n, seen, () => garageSolids(garage, n, land, play.taken, parked));
-    const parts = [
-      level(floor, 1),
-      part(`${garage.key}:ramp:${floor}`, floor, this.indoors.ramp.seen, () =>
-        rampSolids(garage, floor, land),
-      ),
-    ];
-    if (next > 0) parts.push(level(floor + 1, next));
-    this.indoors.parking = { garage, floor, parts };
-    for (const [key, mesh] of this.indoors.parkParts) {
-      if (used.has(key)) continue;
-      dropMesh(this.gl, mesh);
-      this.indoors.parkParts.delete(key);
-    }
-    alive.garage = garage;
-    alive.level = land;
-    const top = floor === garage.floors;
-    const low = (top ? floor - 1 : floor) * garage.storey;
-    // Halfway up you see who is on the next floor.
-    const high = low + garage.storey * (next > 0.5 ? 2 : 1) - 0.1;
-    alive.storey = { low, high: top ? Infinity : high };
-  }
-
-  /** Takes the building over their head away, and has the shops close by ready before they walk in. */
-  private enter(play: Pick<World, "inside" | "hole" | "shops">, passed: number) {
-    // One that somebody drove into is open for whoever stands before it too (feedback 187).
-    const here = play.inside ?? play.hole;
-    if (here && this.indoors.shop !== here) {
-      // From floor to floor in a mall the roof stays off.
-      if (this.indoors.shop?.unit.house !== here.unit.house) this.indoors.gone = 0;
-      this.indoors.shop = here;
-    }
-    this.indoors.gone = Math.min(
-      1,
-      Math.max(0, this.indoors.gone + (here ? passed : -passed) / 0.25),
-    );
-    this.indoors.within = Math.min(
-      1,
-      Math.max(0, this.indoors.within + (play.inside ? passed : -passed) / 0.25),
-    );
-    if (this.indoors.gone === 0 && !here) this.indoors.shop = null;
-    this.indoors.beside = this.indoors.shop ? nextDoor(this.indoors.shop, play.shops.values()) : [];
-    this.surround();
-    for (const [key, { mesh }] of this.indoors.rooms) {
-      if (play.shops.has(key)) continue;
-      dropMesh(this.gl, mesh);
-      this.indoors.rooms.delete(key);
-    }
-    for (const shop of here ? [here, ...play.shops.values()] : play.shops.values()) {
-      // One in every picture, and the one they stand in before all others. Where something broke it is made again, but not
-      // ten times a second.
-      const { key } = shop.unit;
-      const old = this.indoors.rooms.get(key);
-      const broken = shop.broken.length + shop.scorched.length;
-      if (old && (old.broken === broken || this.moment - old.since < old.waits)) continue;
-      const began = performance.now();
-      const data = roomSolids(shop, this.levelOf(shop)).out.done();
-      if (old) dropMesh(this.gl, old.mesh);
-      const mesh = makeMesh(this.gl, data, SOLID_FIELDS, this.kit.box);
-      const waits = Math.max(AGAIN, ((performance.now() - began) / 1000) * SPARES);
-      this.indoors.rooms.set(key, { mesh, broken, since: this.moment, waits });
-      break;
-    }
   }
 
   /** Lets the streets live up to this moment, and hands them to the graphics card. */
@@ -1450,7 +1310,7 @@ export class CityView {
     alive.hall = this.play?.hall ?? null;
     alive.sea = this.play?.town.sea ?? null;
     flow.advance(this.moment, view);
-    this.park(this.play);
+    park(this, this.play);
     // At the moment of the last step, as whoever stands on it.
     alive.sails = this.play?.town.ships.clock ?? null;
     alive.fill(flow, this.moment, view, camera.height, people);
@@ -1461,7 +1321,7 @@ export class CityView {
           x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
         // Their own one last, because the floor there is the one that all the rest stands on.
         for (const s of [...this.indoors.beside, shop]) {
-          alive.level = this.levelOf(s);
+          alive.level = levelOf(this, s);
           if (this.indoors.gone <= 0) continue;
           drawInside(alive.inner, s, this.moment, seen, alive.mess, alive.dolls);
         }
@@ -1536,103 +1396,6 @@ export class CityView {
     });
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.drawn.sea.buffer);
     this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, data);
-  }
-
-  /** The patches of small things on the screen. New ones are worked out a few per frame. */
-  private visibleThings(view: Bounds, now: number): Things[] {
-    const { city, camera } = this;
-    const { totals } = this.known;
-    // Not close enough to see any yet: those in the middle of the screen are made ahead.
-    const early = camera.height > numberOf(this.look, "detail-distance");
-    if (!city || !totals || (early && camera.height > SOON)) return [];
-    const examples: Life[] = [];
-    if (this.look["show-cars"] === true) examples.push("cars");
-    const { parked, ahead } = this.detail;
-    // The places for people stay empty: those that walk about are real.
-    const made = `${examples.join()} ${parked}`;
-    if (made !== this.patches.examples) {
-      this.patches.examples = made;
-      // One by one, so the street is never empty in between.
-      for (const key of this.patches.things.keys()) this.patches.stale.add(key);
-      this.patches.half = null;
-    }
-    // Where something was taken or broken, the patch is made again.
-    for (const c of this.play?.changed.splice(0) ?? []) {
-      for (const [key, p] of this.known.index) {
-        if (c.x < p.x0 - 3 || c.x > p.x1 + 3 || c.y < p.y0 - 3 || c.y > p.y1 + 3) continue;
-        if (this.patches.things.has(key)) this.patches.stale.add(key);
-        if (this.patches.half?.key === key) this.patches.half = null;
-      }
-    }
-    const wanted: { key: string; far: number; p: PatchEntry }[] = [];
-    // A bit of room for glows and tree tops that reach past the edge.
-    const at = (v: number, edge: number, way: number) =>
-      early ? v + CLOSE * way : edge + ahead * way;
-    const [x0, x1] = [at(camera.x, view.x0, -1), at(camera.x, view.x1, 1)];
-    const [y0, y1] = [at(camera.y, view.y0, -1), at(camera.y, view.y1, 1)];
-    for (const [key, p] of this.known.index) {
-      if (p.x1 < x0 || p.x0 > x1 || p.y1 < y0 || p.y0 > y1) continue;
-      const dx = (p.x0 + p.x1) / 2 - camera.x;
-      const dy = (p.y0 + p.y1) / 2 - camera.y;
-      wanted.push({ key, far: dx * dx + dy * dy, p });
-    }
-    wanted.sort((a, b) => a.far - b.far);
-    // What nobody sees is made again when somebody comes back.
-    const seen = new Set(wanted.map((w) => w.key));
-    for (const key of this.patches.stale) if (!seen.has(key)) this.dropThing(key);
-    if (this.patches.half && !seen.has(this.patches.half.key)) this.patches.half = null;
-    // First the one that is half done, then where something broke, then what is closest.
-    const rank = (key: string) =>
-      this.patches.half?.key === key ? 0 : this.patches.stale.has(key) ? 1 : 2;
-    const missing = wanted.filter(
-      ({ key }) => !this.patches.things.has(key) || this.patches.stale.has(key),
-    );
-    missing.sort((a, b) => rank(a.key) - rank(b.key));
-    const until = performance.now() + this.spare;
-    for (const { key, p: at } of missing) {
-      this.patches.half ??= {
-        key,
-        work: layPatch(city, totals, this.known.index, key, examples, this.play?.taken, parked),
-      };
-      // At least one bite in every picture, so it always gets there.
-      let step = this.patches.half.work.next();
-      while (!step.done && performance.now() < until) step = this.patches.half.work.next();
-      if (!step.done) break;
-      this.patches.half = null;
-      const p = step.value;
-      const again = this.patches.things.has(key);
-      this.dropThing(key);
-      this.patches.things.set(key, {
-        sprites: makeMesh(this.gl, p.sprites, SPRITE_FIELDS, this.kit.square),
-        upTo: p.upTo,
-        shades: makeMesh(this.gl, p.shades, SPRITE_FIELDS, this.kit.square),
-        glows: makeMesh(this.gl, p.glows, GLOW_FIELDS, this.kit.square),
-        solids: makeMesh(this.gl, p.solids, SOLID_FIELDS, this.kit.box),
-        signs: makeMesh(this.gl, p.signs, SIGN_FIELDS, this.kit.square),
-        bounds: { x0: at.x0 - 20, y0: at.y0 - 20, x1: at.x1 + 20, y1: at.y1 + 20 },
-        used: 0,
-        born: again ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
-      });
-      if (performance.now() >= until) break;
-    }
-    const out: Things[] = [];
-    for (const { key } of wanted) {
-      const t = this.patches.things.get(key);
-      if (t) t.used = this.patches.frame;
-      if (early) continue;
-      if (t) {
-        // They grow from the moment somebody sees them, or from before that when they are made ahead.
-        if (t.born === Number.POSITIVE_INFINITY) t.born = now;
-        const { x0, x1, y0, y1 } = t.bounds;
-        if (x0 < view.x1 && x1 > view.x0 && y0 < view.y1 && y1 > view.y0) out.push(t);
-      } else this.stats.waiting++;
-    }
-    if (this.patches.things.size > Math.max(KEEP_PATCHES, wanted.length * 2)) {
-      for (const [key, t] of this.patches.things) {
-        if (t.used <= this.patches.frame - 120) this.dropThing(key);
-      }
-    }
-    return out;
   }
 
   /** Everything that is still rising stands at once. */
