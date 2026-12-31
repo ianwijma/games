@@ -16,7 +16,8 @@ import type { Loose } from "../play/loose";
 import { Body, type Service } from "../traffic/flow";
 import { Walker } from "../traffic/people";
 import { Planks } from "../traffic/planks";
-import { LiveCity, TICK } from "./city";
+import { LiveCity } from "./city";
+import { TICK } from "./clock";
 import { game, type Head } from "./game";
 import { bytesOf, folkLook } from "./testnear";
 import {

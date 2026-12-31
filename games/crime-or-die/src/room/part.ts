@@ -18,7 +18,7 @@ import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import type { Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
-import type { Visitor } from "./city";
+import type { Visitor } from "./visitor";
 import type { PlayerLook, TownEvent } from "./wire/events";
 import type { Near, Packs } from "./wire/near";
 import type { Report } from "./wire/report";
