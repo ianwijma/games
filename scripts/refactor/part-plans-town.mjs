@@ -12,9 +12,49 @@ import { HELPERS } from "./part-others.mjs";
 
 /** `hears` in `play/townstep.test.ts` replaces these by a name that only runs there. So they keep their line, also what is private today. */
 const HEARD = ["waves", "rampsNear", "roll", "slide", "burn", "empties", "blaze", "dirty", "tell"];
+/**
+ * One test writes down which methods of `Mirror` itself the constructor of the town calls, by its prototype. A section of the town changes
+ * none of those, and what the constructor calls keeps its line.
+ */
+const MADE =
+  "listens to what `Mirror` itself has, that no section of the town moves, and puts it back";
+/** Two tests look which fields of a page are a piece of it. */
+const PIECES =
+  "asks which fields of a page are a `Piece`: those are of `Mirror`, and state stays where it is";
 /** Lines that `part-out.mjs` stops at for every section of the town: see the top of `part-others.mjs`. */
 const OTHERS = [
   ...HELPERS,
+  [
+    "?",
+    "room/pagesystems.test.ts",
+    "const { constructor: _, ...all } = Object.getOwnPropertyDescriptors(Mirror.prototype);",
+    MADE,
+  ],
+  ["?", "room/pagesystems.test.ts", 'if (!Object.hasOwn(this, "cars")) asked.push(name);', MADE],
+  [
+    "?",
+    "room/pagesystems.test.ts",
+    "Object.defineProperty(Mirror.prototype, name, { ...own, ...more });",
+    MADE,
+  ],
+  [
+    "?",
+    "room/pagesystems.test.ts",
+    "undo.push(() => Object.defineProperty(Mirror.prototype, name, own));",
+    MADE,
+  ],
+  [
+    "?",
+    "room/pagesystems.test.ts",
+    "expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(5);",
+    PIECES,
+  ],
+  [
+    "?",
+    "scenes/scenes.test.ts",
+    "const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));",
+    PIECES,
+  ],
   [
     "?",
     "map/towns.ts",
@@ -113,5 +153,31 @@ export const PLANS = {
     outside: ["CROWN"],
     heads: ["What the police put on the road"],
     head: "  // --- The police in the air and on the road: see `town/lawmen.ts` ---",
+  }),
+  "town-rubble": section({
+    to: "play/town/rubble.ts",
+    about: `/**
+ * What breaks and what that pays: something small on the street, a piece of a building, a window that a bottle goes through, and all that
+ * one explosion takes along as one amount. Also who is in the same place as somebody else, because a shop can be open to the street. No
+ * screen.
+ */`,
+    names: [
+      ...["smash", "isSeen", "together", "isOut", "throughWindow", "tearDown", "rubble"],
+      ...["fells", "paysOut", "throwsDown"],
+    ],
+    takes: { isSeen: ["who", "w"], isOut: ["who"] },
+    outside: ["SMASHED", "PERSON", "CHAIN", "sortOf", "clamp"],
+    head: "  // --- What breaks, and what that pays: see `town/rubble.ts` ---",
+  }),
+  "town-walls": section({
+    to: "play/town/walls.ts",
+    about: `/**
+ * Going through walls and glass: a car into a shop, out of the front of a house, over the low wall of an upper floor or through a fence.
+ * And an explosion before a front, that does the same. See docs/crime-or-die/driving-in.md. No screen.
+ */`,
+    names: ["over", "breakIn", "blowsOpen", "bitesInto", "ram", "wrecks"],
+    hidden: ["blowsOpen", "bitesInto"],
+    outside: ["THROUGH", "WEAK", "ONE_BLOW", "ALONG", "sameBlow", "Pair", "within"],
+    head: "  // --- Through walls and glass: see `town/walls.ts` ---",
   }),
 };
