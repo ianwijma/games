@@ -8,7 +8,7 @@ import { type Flying, LIGHT } from "../play/chopper";
 import type { Loose } from "../play/loose";
 import { outOf, trace } from "../play/shots";
 import type { World } from "../play/world";
-import type { Life } from "./life";
+import type { Layers } from "./layers";
 import type { Mark } from "./minimap";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
@@ -21,7 +21,7 @@ export const LAW: Colour = [96, 156, 255];
 const ARMED: Colour = [166, 224, 74];
 
 /** Their lights on a loose car, as `Life.car` does it for what drives in the traffic. */
-export function drawSiren(life: Life, { x, y, dir, h }: Loose, clock: number) {
+export function drawSiren(life: Layers, { x, y, dir, h }: Loose, clock: number) {
   const red = Math.sin(clock * 11) > 0;
   const [dx, dy] = [Math.cos(dir), Math.sin(dir)];
   const [r, g, b] = red ? RED : BLUE;
@@ -50,7 +50,7 @@ const [RUBBER, STEEL, AMBER]: [Colour, Colour, Colour] = [
   [255, 176, 40],
 ];
 /** Spikes across the road, with a lamp at both ends. Before that they lie rolled up at the kerb. */
-export function drawStrip(life: Life, { x, y, dir, long, out }: Strip, clock: number) {
+export function drawStrip(life: Layers, { x, y, dir, long, out }: Strip, clock: number) {
   const s = life.solids.at(x, y, Math.cos(dir), Math.sin(dir));
   const half = long / 2;
   if (!out) {
@@ -104,7 +104,7 @@ export function drawRims(s: Solids, { x, y, dir, h, vx, vy, long, wide }: Loose,
  * The red line of a sharpshooter who aims (feedback 232): it says that a shot comes, and where from. It stops at the first wall,
  * and at whoever stands in it.
  */
-export function drawLasers(life: Life, world: World, clock: number) {
+export function drawLasers(life: Layers, world: World, clock: number) {
   const { flow, hero, shop } = world;
   const { far } = shooterFor("sharpshooter");
   for (const w of flow.people.walkers) {
@@ -141,7 +141,7 @@ const [HULL, PANE, WHITE, PALE]: [Colour, Colour, Colour, Colour] = [
   [255, 250, 214],
 ];
 /** The light of their helicopter on the street: a ring that turns, and yellow with marks to the middle when it has somebody. */
-function drawLight(life: Life, { lx, ly, sees }: Flying, clock: number) {
+function drawLight(life: Layers, { lx, ly, sees }: Flying, clock: number) {
   const parts = 30;
   const s = life.solids;
   for (let k = 0; k < parts; k++) {
@@ -202,7 +202,7 @@ function gunship(o: Solids) {
   o.box([-1.06, -0.94], [-0.25, 0.25], [1.75, 1.78], [226, 224, 208]);
 }
 /** Where its bullets come down: a red ring that says so, and then the bullets themselves. */
-function drawGun(life: Life, { x, y, dir, gun, gx, gy }: Flying, clock: number) {
+function drawGun(life: Layers, { x, y, dir, gun, gx, gy }: Flying, clock: number) {
   if (gun === "off") return;
   const s = life.solids;
   const fires = gun === "fires";
@@ -237,7 +237,7 @@ function drawGun(life: Life, { x, y, dir, gun, gx, gy }: Flying, clock: number) 
   if (!life.calm) life.glow(nose.x, nose.y, 6, [255, 206, 120, 150]);
 }
 /** Their helicopter. It hangs over everything, so it is drawn over everything. */
-export function drawChopper(life: Life, air: Flying, clock: number) {
+export function drawChopper(life: Layers, air: Flying, clock: number) {
   const { x, y, h, dir, whole, falls } = air;
   if (!falls) drawLight(life, air, clock);
   const [c, d] = [Math.cos(dir), Math.sin(dir)];

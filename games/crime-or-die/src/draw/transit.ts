@@ -17,9 +17,10 @@ import {
 import { lineColour } from "../traffic/linecolours";
 import { overSwitch } from "../traffic/routes";
 import { beside, type Spot, Track } from "../traffic/track";
+import { Floor } from "./floor";
 import { Packer } from "./gl";
 import { CONCRETE, GLASS, PAPER, STEEL, WARM } from "./palette";
-import { type Colour, PATTERN, Solids } from "./solids";
+import { type Colour, PATTERN, type Solids } from "./solids";
 import { overStation, tramStop } from "./stopworks";
 import { bar } from "./track";
 
@@ -115,13 +116,6 @@ const partOf = (line: TransitLine, i: number) =>
 
 const RUST: Colour = [96, 74, 84];
 const GIRDER: Colour = [74, 92, 104];
-
-/** What stands on one floor. `big` you see from far away: the elevated railway. `small` is the rest. */
-export class Floor {
-  readonly big = new Solids();
-  readonly small = new Solids();
-  constructor(readonly floor: number) {}
-}
 
 /** Everything you see from the street up, per floor: 0 the street, 1 halls, 2 trains, 3 roofs. */
 export function transitSolids(

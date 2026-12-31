@@ -1206,7 +1206,7 @@ export class Mirror extends Town {
   override hasSiren(car: Loose): boolean {
     return this.cars.get(car)?.police === "on";
   }
-  protected override holdsOthers(car: Loose, than: Guest): boolean {
+  override holdsOthers(car: Loose, than: Guest): boolean {
     if (carOf(than.hero) === car) return false;
     const { driver = null, along = 0 } = this.cars.get(car) ?? {};
     return driver !== null || along > 0;
@@ -1220,7 +1220,7 @@ export class Mirror extends Town {
   override isHeld(car: Loose): boolean {
     return super.isHeld(car) || (this.cars.get(car)?.held ?? false);
   }
-  protected override refOf(b: Body): string {
+  override refOf(b: Body): string {
     return `b:${b.id}`;
   }
   override unpark(k: Kerb): Loose {
@@ -1353,7 +1353,7 @@ export class Mirror extends Town {
     if (Math.hypot(dvx, dvy) + Math.abs(dspin) < 0.05) return;
     this.send(["ram", this.refTo(car), dvx, dvy, dspin, hard]);
   }
-  protected override reels(car: Loose): boolean {
+  override reels(car: Loose): boolean {
     const f = this.cars.get(car);
     return f !== undefined && f.driver !== null && f.own > this.shownAt;
   }
@@ -1502,12 +1502,12 @@ export class Mirror extends Town {
     this.send(["panel", p.key, vx, vy]);
   }
   /** What nothing holds to the land any more, and what falls apart in two, the owner's device says. */
-  protected override hangsLoose() {}
-  protected override comesOff(key: string) {
+  override hangsLoose() {}
+  override comesOff(key: string) {
     this.rafts.of(key)?.planks.delete(key);
   }
   /** A wreck that goes down does that here as well, all of them in `step`. When it is gone the owner's device says. */
-  protected override goesUnder() {}
+  override goesUnder() {}
   /** What is in it the owner's device says. */
   override unboxes(_by: Guest, box: Loose) {
     if (this.once(`box:${this.refTo(box)}`)) this.send(["unbox", this.refTo(box)]);
@@ -1580,7 +1580,7 @@ export class Mirror extends Town {
     }
   }
   /** What is below a car that comes down from a crane, the owner's device says. */
-  protected override crush() {}
+  override crush() {}
   override uncouple(car: Loose): boolean {
     if (!car.trailer || Math.hypot(car.vx, car.vy) > 2) return false;
     this.send(["drop"]);
@@ -1616,7 +1616,7 @@ export class Mirror extends Town {
     return this.lines;
   }
   /** Only the town says who has flat tyres. */
-  protected override spikes() {}
+  override spikes() {}
   /** The police helicopter as this page shows it, and as the town said last. It flies there softly. */
   private air: Flying | null = null;
   private told: Flying | null = null;

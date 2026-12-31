@@ -10,7 +10,7 @@ import type { Find } from "../shops/finds";
 import type { Flow } from "../traffic/flow";
 import { flames, puff } from "./blast";
 import { drawOutside } from "./burning";
-import type { Life } from "./life";
+import type { Layers } from "./layers";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const STEEL: Colour = [186, 190, 204];
@@ -151,7 +151,7 @@ export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k
 }
 
 /** A short light at the end of the gun, and a line to where the bullet went. */
-export function drawShots(life: Life, flow: Flow, world: World) {
+export function drawShots(life: Layers, flow: Flow, world: World) {
   for (const { car, first, since, ...shot } of world.fight.traces) {
     const old = (world.now - since) / FLASH;
     if (old < 0 || old >= 1) continue;
@@ -174,7 +174,7 @@ export function drawShots(life: Life, flow: Flow, world: World) {
 
 /** The cone of fire of who has a flamethrower on. For any other weapon: nothing. `car`: the one they sit in. */
 export function drawFlame(
-  life: Life,
+  life: Layers,
   flow: Flow,
   world: World,
   from: Muzzle,
@@ -201,7 +201,7 @@ export function drawFlame(
 }
 
 /** Rockets and burning bottles on their way. */
-export function drawShells(life: Life, flow: Flow, world: World, clock: number) {
+export function drawShells(life: Layers, flow: Flow, world: World, clock: number) {
   for (const shell of world.town.shells.all) {
     const { h, dir, what, gone } = shell;
     if (shell.shop !== world.shop) continue;
@@ -293,7 +293,7 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
 /** With more squares on fire than this, each is drawn with less: together they still are a sea of flames. */
 const SEA = 14;
 /** Fire on the ground: where a bottle broke, and the floor of a building that burns, square by square. */
-export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
+export function drawPools(life: Layers, flow: Flow, world: World, clock: number) {
   const { town } = world;
   const all = town.flames;
   const sea = all.length > SEA;
@@ -326,7 +326,7 @@ export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
 
 /** One square of floor that burns: flames all over it, and smoke that drifts off. `sea`: one of many. */
 function burns(
-  life: Life,
+  life: Layers,
   flow: Flow,
   { x, y, h, wide, size }: { x: number; y: number; h: number; wide: number; size: number },
   clock: number,
@@ -353,7 +353,7 @@ function burns(
 }
 
 /** Where they would hit now: dots over the ground, and a mark at the end. */
-export function drawAim(life: Life, flow: Flow, world: World) {
+export function drawAim(life: Layers, flow: Flow, world: World) {
   const { hero, fight } = world;
   if (fight.aims === null) return;
   const sight = fight.sight(fight.aims);
@@ -485,7 +485,7 @@ export function bagOn(o: Solids, z: number, clock: number) {
   }
 }
 
-export function drawFinds(life: Life, flow: Flow, world: World, clock: number) {
+export function drawFinds(life: Layers, flow: Flow, world: World, clock: number) {
   for (const { id, what, x, y, h, shop } of world.town.supplies.all) {
     if (shop !== world.shop) continue;
     // A bag lies where it fell. All the rest floats, because it is yours when you walk over it.

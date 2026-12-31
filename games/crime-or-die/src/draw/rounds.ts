@@ -11,7 +11,7 @@ import {
 } from "../traffic/rounds";
 import { hull, wake } from "./boats";
 import { drawCrew } from "./crews";
-import type { Life } from "./life";
+import type { Layers } from "./layers";
 import { drawRailing } from "./rails";
 import { drawShip } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -236,12 +236,12 @@ export function drawOffRound(
 }
 
 /** A machine without its tractor. */
-export function drawLeft(life: Life, r: Rounder) {
+export function drawLeft(life: Layers, r: Rounder) {
   if (r.tractor) implement(life.solids.at(r.x, r.y, r.dx, r.dy), r.tractor, 0);
 }
 
 export function drawRound(
-  life: Life,
+  life: Layers,
   r: Rounder,
   clock: number,
   plain: boolean,
