@@ -17,7 +17,8 @@ const PLAIN = {
 };
 
 class Pen {
-  private path: string[] = [];
+  /** Something is on it from before, so it shows when somebody forgets to begin a new one. */
+  private path = ["(old)"];
   private dash = "";
   private readonly kept: (typeof PLAIN)[] = [];
   constructor(private readonly lines: string[]) {
@@ -68,6 +69,9 @@ class Pen {
     const all = Math.abs(to - from) >= Math.PI * 2;
     this.path.push(`O${list(all ? [x, y, r] : [x, y, r, from, to])}`);
   }
+  roundRect(...box: number[]) {
+    this.path.push(`R${list(box)}`);
+  }
   closePath() {
     this.path.push("Z");
   }
@@ -110,7 +114,8 @@ class Pen {
     this.text("text", this.now.fillStyle, text, x, y);
   }
   strokeText(text: string, x: number, y: number) {
-    this.text(`text ${short(this.now.lineWidth)} wide`, this.now.strokeStyle, text, x, y);
+    const { lineWidth, lineJoin, strokeStyle } = this.now;
+    this.text(`text ${short(lineWidth)} ${lineJoin}`, strokeStyle, text, x, y);
   }
   /** Every letter is half as wide as it is high. */
   measureText(text: string) {

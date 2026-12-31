@@ -231,6 +231,100 @@ describe("the big map", () => {
     const own: Pin = { x: 0, y: 130, colour: [1, 2, 3], kind: "ring", name: "A pin" };
     expect(names(400, { pins: [own] })).toEqual(["A pin"]);
   });
+  test("a pin off the map on any side has no name, and one on the edge does", () => {
+    const pin = (x: number, y: number): Pin => ({
+      ...{ x, y, colour: [1, 2, 3], kind: "ring", name: "x" },
+    });
+    // 400 metres from left to right, and 200 from top to bottom.
+    const has = (x: number, y: number) => names(200, { y: 300, pins: [pin(x, y)] }).length;
+    expect([has(-200, 300), has(200, 300), has(0, 200), has(0, 400)]).toEqual([1, 1, 1, 1]);
+    expect([has(-201, 300), has(201, 300), has(0, 199), has(0, 401)]).toEqual([0, 0, 0, 0]);
+  });
+  test("the same for the names of the city", () => {
+    const has = (x: number, y: number) => {
+      const islands = [{ ...CITY.islands[0], labels: [label("x", x, y, false)] }];
+      return names(200, { y: 300, city: { islands } as unknown as City }).length;
+    };
+    expect([has(-200, 300), has(200, 300), has(0, 200), has(0, 400)]).toEqual([1, 1, 1, 1]);
+    expect([has(-201, 300), has(201, 300), has(0, 199), has(0, 401)]).toEqual([0, 0, 0, 0]);
+  });
+  test("two names stay 12 pixels apart, to all sides", () => {
+    const pin = (name: string, x: number, y: number): Pin => ({
+      ...{ x, y, colour: [1, 2, 3], kind: "ring", name },
+    });
+    // Two letters are 14 wide, and 14 high. With 6 on every side that is 26 from middle to middle.
+    const both = (x: number, y: number) =>
+      names(200, { y: 300, pins: [pin("ab", 0, 300), pin("cd", x, 300 + y)] }).length === 2;
+    expect([both(26, 0), both(-26, 0), both(0, 26), both(0, -26)]).toEqual([
+      ...[true, true, true, true],
+    ]);
+    expect([both(25, 0), both(-25, 0), both(0, 25), both(0, -25)]).toEqual([
+      ...[false, false, false, false],
+    ]);
+  });
+  test("round whoever plays there is no name either: 11 pixels to all sides", () => {
+    const pin = (x: number, y: number): Pin => ({
+      ...{ x, y, colour: [1, 2, 3], kind: "ring", name: "ab" },
+    });
+    // The name stands 17 pixels above its pin.
+    const has = (x: number, y: number) => {
+      const map = mapOf();
+      Object.assign(map.camera, { x: 0, y: 0, height: 200 });
+      const me = { x: 0, y: 0, dir: 0 };
+      return drawn((c) => map.draw(c, [400, 200], 1, me, [pin(x, y + 17)], false)).some((line) =>
+        line.includes("“ab”"),
+      );
+    };
+    expect([has(24, 0), has(-24, 0), has(0, 24), has(0, -24)]).toEqual([true, true, true, true]);
+    expect([has(23, 0), has(-23, 0), has(0, 23), has(0, -23)]).toEqual([
+      ...[false, false, false, false],
+    ]);
+  });
+  test("the name of an island is big and yellow", () => {
+    const map = mapOf();
+    Object.assign(map.camera, { x: 0, y: 0, height: 1600 });
+    const lines = drawn((c) => map.draw(c, [400, 200], 1, null, [], false));
+    expect(lines.slice(-2)).toEqual([
+      "text 4 round rgb(18 12 28 / 0.9) “Hub Island” 200,87.5 800 19px system-ui center middle",
+      "text #ffd76a “Hub Island” 200,87.5 800 19px system-ui center middle",
+    ]);
+  });
+  test("it is never drawn outside of the city, and its squares are always soft", () => {
+    const map = mapOf();
+    Object.assign(map.camera, { x: 99_999, y: 0, height: 200 });
+    const [, squares] = drawn((c) => {
+      c.imageSmoothingEnabled = false;
+      map.draw(c, [400, 200], 1, null, [], false);
+    });
+    expect(squares).toBe("picture 2960,-100,400,200 soft");
+  });
+  test("ferries and trams only with the lines on, and a trip always", () => {
+    const tram = {
+      ...{ system: "tram", name: "T1", layer: 0, stops: [], parts: new Float32Array() },
+      path: new Float32Array([0, 0, 50, 0]),
+    };
+    const islands = [{ ...CITY.islands[0], labels: [], transit: { lines: [tram], stops: [] } }];
+    const map = mapOf({ islands } as unknown as City);
+    Object.assign(map, {
+      ferries: [
+        [
+          [0, 10],
+          [50, 10],
+        ],
+      ],
+    });
+    Object.assign(map.camera, { x: 0, y: 0, height: 200 });
+    const walk = { kind: "walk", path: new Float32Array([0, 20, 50, 20]) } as never;
+    const has = (lines: boolean, later: never[]) => {
+      const all = drawn((c) => map.draw(c, [400, 200], 1, null, [], lines, [], later));
+      return ["M200,110L250,110", "M200,100L250,100", "M200,120L250,120"].map((way) =>
+        all.some((line) => line.startsWith("line") && line.includes(way)),
+      );
+    };
+    expect(has(true, [])).toEqual([true, true, false]);
+    expect(has(false, [])).toEqual([false, false, false]);
+    expect(has(false, [walk])).toEqual([false, false, true]);
+  });
   test("the lines of buses are not on it: they go nearly everywhere", () => {
     const islands = [{ ...CITY.islands[0], transit: system("bus") }];
     const map = new BigMap({ ...CITY, islands } as unknown as City, SQUARES);

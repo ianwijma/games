@@ -1,0 +1,528 @@
+// @vitest-environment jsdom
+/**
+ * What is on the screen of a room at every moment of a round, in its order, and which apps are on the phone: by day and at night, for the
+ * owner and for a guest, with and without days. What each of those parts says has tests of its own.
+ *
+ * It is the whole `Board` with the real page of a player on it. Only three things are made up: the worker hands over a city that is there
+ * already, nothing comes in over the network, and nothing is drawn.
+ */
+import { FeedbackProvider } from "@games/react";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { Card, canvasOn, plainCanvas } from "../draw/testcard";
+import { makeCity } from "../map/generate";
+import { GENERATOR_VERSION, toQuery } from "../map/link";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
+import { noGarage } from "../play/garage";
+import type { Hit } from "../play/hitlist";
+import { type JobNow, NO_JOBS } from "../play/jobs";
+import { PLAIN, testSpot } from "../play/testspot";
+import { NOTHING_WANTED } from "../play/wanted";
+import type { World } from "../play/world";
+import { mixer } from "../sound/mixer";
+import { Board } from "./Board";
+import type { Head } from "./game";
+import { isOld } from "./levels";
+import { RoomPage } from "./page";
+import { newRun, type Run } from "./run";
+import { NEUTRAL } from "./wire";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+declare global {
+  var IS_REACT_ACT_ENVIRONMENT: boolean;
+}
+
+type Props = Parameters<typeof Board>[0];
+/** The clock of the city. */
+const NOW = 100;
+let city: City;
+let box: HTMLElement;
+let root: Root;
+let page: RoomPage;
+/** What the browser still has to draw. */
+const frames = new Map<number, FrameRequestCallback>();
+/** The worker says this of the city: nothing yet, a part of it, that it cannot be made, or all of it. */
+let makes: "nothing" | "fails" | "all" = "all";
+/** The host let them in, so they are in the city. */
+let enters = true;
+/** They are in a safehouse for the night. Null: this city has none. */
+let home: boolean | null = null;
+
+/** The parts of a page that nobody but the page itself asks for. */
+type Inside = {
+  enter(x: number, y: number, seat: number, head: Head): void;
+  whole(): void;
+  drawn: number;
+};
+/** The view of the first page that had the city. Building it takes seconds, so all others get the same one. */
+let built: RoomPage["view"] | null = null;
+
+class TestWorker {
+  onmessage: ((e: MessageEvent) => void) | null = null;
+  onerror: ((e: ErrorEvent) => void) | null = null;
+  postMessage() {
+    if (makes === "nothing") return;
+    const data = makes === "fails" ? { error: "it is too big" } : { level: { city }, ms: 1 };
+    this.onmessage?.({ data } as MessageEvent);
+  }
+  terminate() {
+    this.onmessage = null;
+  }
+}
+
+beforeAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  city = makeCity({ ...defaults(), ...PLAIN });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
+  let number = 0;
+  vi.stubGlobal("requestAnimationFrame", (call: FrameRequestCallback) => {
+    frames.set(++number, call);
+    return number;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (n: number) => frames.delete(n));
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    ...{ matches: false, media },
+    ...{ addEventListener() {}, removeEventListener() {} },
+  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("Worker", TestWorker);
+  vi.stubGlobal("fetch", async () => Response.json({ siteKey: "key" }));
+  const card = canvasOn(new Card(), 640, 360);
+  const flat = plainCanvas();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
+    // Neither map is drawn: that takes longer than all the rest.
+    kind === "webgl2"
+      ? card.getContext("webgl2")
+      : page?.world
+        ? null
+        : flat.getContext("2d")) as never);
+  vi.spyOn(mixer, "play").mockImplementation(() => {});
+  const { open } = RoomPage.prototype;
+  vi.spyOn(RoomPage.prototype, "open").mockImplementation(function (this: RoomPage, own) {
+    if (!built) {
+      open.call(this, own);
+      built = this.view;
+      return;
+    }
+    const { look, trafficOf } = this.view;
+    Object.assign(this, { view: Object.assign(built, { look, trafficOf }) });
+    (this as unknown as Inside).whole();
+  });
+  vi.spyOn(RoomPage.prototype, "dispose").mockImplementation(function (this: RoomPage) {
+    this.view.stopPlay();
+    Object.assign(this, { mirror: null, world: null });
+  });
+  vi.spyOn(RoomPage.prototype, "draw").mockImplementation(() => {});
+  vi.spyOn(RoomPage.prototype, "home", "get").mockImplementation(() => home);
+  vi.spyOn(RoomPage.prototype, "controls").mockReturnValue(NEUTRAL);
+  vi.spyOn(RoomPage.prototype, "hear").mockImplementation(function (this: RoomPage, frame) {
+    page = this;
+    const own = this as unknown as Inside;
+    own.drawn = NOW;
+    const { x, y } = testSpot(city);
+    if (enters && !this.world) own.enter(x, y, 0, frame.game?.game as Head);
+  });
+});
+afterAll(() => {
+  built?.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  localStorage.clear();
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+
+const RULES = { difficulty: "normal", growth: "step", minutes: 10 } as const;
+const runOf = (more: Partial<Run> = {}): Run => ({
+  ...newRun(RULES, NOW, 2),
+  ...{ phase: "day", day: 2, since: 50, until: 500, quota: 5000 },
+  ...more,
+});
+const REPORT = { day: 1, banked: 6000, quota: 5000, line: [0, 6000], heats: [0, 2], rows: [] };
+const look = (name: string) => ({ name, top: null, hair: null, legs: null, money: 0 });
+const headOf = (more: Partial<Head> = {}) =>
+  ({
+    ...{
+      map: "",
+      code: city.code,
+      start: 0,
+      since: 0,
+      home: null,
+      dice: null,
+      later: 0,
+      sky: null,
+    },
+    ...{ friendly: true, wait: 5, police: "normal", ammo: "normal", breaks: "normal", run: null },
+    ...{ jobs: NO_JOBS, garage: noGarage(), wanted: NOTHING_WANTED, hits: {} },
+    players: { ann: look("Ann"), bo: look("Bo") },
+    ...more,
+  }) as unknown as Head;
+const JOB: JobNow = {
+  ...{ id: "snow-day", crew: ["ann"], phase: "on", until: 900, step: "find", total: 6, enough: 3 },
+  ...{ brought: 0, lost: 0, got: 0, safe: 100, pay: 0, each: 0 },
+};
+const HIT: Hit = {
+  ...{ kind: "escape", text: 0, pays: 50, x: 0, y: 0, state: "on", until: 0 },
+};
+const CHAT = {
+  inline: () => <p>All that was said</p>,
+  messages: { subscribe: () => () => {}, getSnapshot: () => NOBODY },
+} as unknown as NonNullable<Props["chat"]>;
+const NOBODY: never[] = [];
+
+interface Also extends Partial<Props> {
+  /** The site takes reports. */
+  feedback?: boolean;
+}
+const acts = vi.fn(async (_: unknown) => ({ ok: true }));
+let now: { head: Head; also: Also };
+function draws(head: Head, { feedback = false, ...also }: Also = {}) {
+  now = { head, also: { feedback, ...also } };
+  const props = {
+    handle: {
+      act: acts,
+      ...{
+        setControls() {},
+        frame: () => ({ game: { game: now.head }, events: [], near: [], now: 0 }),
+      },
+    },
+    view: { game: { game: head, seats: ["ann", "bo"] } },
+    ...{ me: "ann", isOwner: true, phase: "playing", config: {}, areaCache: null, areaVersion: 0 },
+    players: [
+      { id: "ann", connected: true },
+      { id: "bo", connected: true },
+    ],
+    backToLobby: vi.fn(async () => {}),
+    leave: vi.fn(async () => {}),
+    serverNow: () => 0,
+    ...also,
+  } as unknown as Props;
+  const site = (inside: ReactNode) =>
+    feedback ? (
+      <FeedbackProvider url="https://f" game={{ id: "x", title: "X" }} version="1">
+        {inside}
+      </FeedbackProvider>
+    ) : (
+      inside
+    );
+  act(() => root.render(site(<Board {...props} />)));
+}
+/** One picture. */
+const picture = () => {
+  const all = [...frames.values()];
+  frames.clear();
+  act(() => {
+    for (const call of all) call(0);
+  });
+};
+/** Time passes on the screen. */
+const wait = (ms: number) => {
+  act(() => vi.advanceTimersByTime(ms));
+  picture();
+};
+async function shows(head: Head, also: Also = {}, sees?: (me: World) => void) {
+  box = document.createElement("div");
+  document.body.append(box);
+  root = createRoot(box);
+  const map = `${toQuery({ ...defaults(), ...PLAIN })}`;
+  draws({ ...head, map: head.map || map } as Head, also);
+  picture();
+  if (page?.world) sees?.(page.world);
+  picture();
+  // The answer of the site, when it takes reports.
+  await act(async () => {});
+  wait(150);
+}
+afterEach(() => {
+  act(() => root.unmount());
+  box.remove();
+  frames.clear();
+  acts.mockClear();
+  [makes, enters, home] = ["all", true, null];
+  // The next one is another page, that still has to draw its small pictures.
+  page = undefined as never;
+});
+
+const nameOf = (el: Element) => {
+  const [first] = el.classList;
+  const what = `${el.tagName.toLowerCase()}${first ? `.${first}` : ""}`;
+  const says = el.getAttribute("aria-label") ?? el.querySelector("strong, h2")?.textContent;
+  return says ? `${what} “${says}”` : what;
+};
+/** What stands on the screen, in its order: first what lies on the map, and then what lies over all of it. */
+const parts = () => {
+  const whole = box.querySelector(".cod-room") as Element;
+  const map = [...(whole.querySelector(".cod-map")?.children ?? [])].map(nameOf);
+  // Those are always there: the city, the names over the others, and what they earned.
+  expect(map.slice(0, 3)).toEqual(["canvas “The city”", "div.cod-room-names", "div.cod-gains"]);
+  const over = [...whole.children].filter((el) => !el.classList.contains("cod-map")).map(nameOf);
+  return { map: map.slice(3), over };
+};
+const PLAY = "section.cod-play “Walk and drive around”";
+const click = (where: string) =>
+  act(() => (box.querySelector(where) as HTMLElement | null)?.click());
+/** The apps on the phone, each with what is new in it. */
+const apps = () => {
+  click(".cod-clock");
+  const all = [...box.querySelectorAll(".cod-apps button")].map((b) =>
+    b.getAttribute("aria-label"),
+  );
+  const quit = box.querySelector(".cod-quit")?.textContent;
+  return { all, quit };
+};
+
+describe("while the city is made", () => {
+  test("only that it is made", async () => {
+    makes = "nothing";
+    await shows(headOf());
+    expect(parts()).toEqual({ map: [], over: ["div.cod-room-wait “Building the city”"] });
+  });
+  test("it cannot be made", async () => {
+    makes = "fails";
+    await shows(headOf());
+    const why = "This device could not make the city: it is too big.";
+    expect(parts()).toEqual({ map: [], over: [`div.cod-room-wait “${why}”`] });
+  });
+  test("it is there, and the host did not let them in yet", async () => {
+    enters = false;
+    await shows(headOf());
+    expect(parts()).toEqual({ map: [], over: ["div.cod-room-wait “Going into the city”"] });
+  });
+  test("this device made another one", async () => {
+    await shows(headOf({ code: "another" }));
+    const why = "This device made another city than the owner's. Reload, or use another browser.";
+    expect(parts().over).toEqual([`div.cod-room-wait “${why}”`]);
+  });
+  test("a map of another version comes from a file", async () => {
+    makes = "nothing";
+    const map = toQuery({ ...defaults(), ...PLAIN }, { generator: GENERATOR_VERSION - 1 });
+    expect(isOld(map)).toBe(true);
+    await shows(headOf({ map }));
+    expect(parts().over).toEqual(["div.cod-room-wait “Getting the city from the owner”"]);
+  });
+});
+
+describe("while they play", () => {
+  test("free roam: the game, and nothing else", async () => {
+    await shows(headOf());
+    expect(parts()).toEqual({ map: [PLAY], over: [] });
+  });
+  test("a job, what it says by itself, and their own list, in this order", async () => {
+    const job = { marks: [["goal", 0, 0]], raids: [], clues: [], work: null, loaded: 0 };
+    await shows(headOf({ jobs: { ...NO_JOBS, now: JOB } }), {}, (me) => {
+      Object.defineProperty(me, "job", { value: job, configurable: true });
+      Object.defineProperty(me, "hits", { value: [HIT], configurable: true });
+    });
+    wait(400);
+    wait(400);
+    expect(parts().map).toEqual([
+      PLAY,
+      "section.cod-job “Snow Day”",
+      "section.cod-job “Your hit list”",
+      "aside.cod-buzzes “A message on your phone”",
+    ]);
+    expect(box.querySelector(".cod-buzzes b")?.textContent).toBe("Odd Jobs");
+    click(".cod-buzzes button:last-child");
+    expect(parts().map).toHaveLength(3);
+  });
+  test("a day begins, the quota is there, and the message about that goes before the one of a job", async () => {
+    const run = runOf({ banked: 6000 });
+    const job = { marks: [["goal", 0, 0]], raids: [], clues: [], work: null, loaded: 0 };
+    await shows(headOf({ run, jobs: { ...NO_JOBS, now: JOB } }), {}, (me) => {
+      Object.defineProperty(me, "job", { value: job, configurable: true });
+    });
+    wait(3500);
+    wait(400);
+    const phone = box.querySelectorAll(".cod-buzzes");
+    expect([...phone].map((el) => el.querySelector("b")?.textContent)).toEqual(["Today"]);
+    expect(parts().map.slice(-1)).toEqual(["p.cod-room-rule “Day 2 begins”"]);
+    click(".cod-buzzes [data-does=yes]");
+    expect(acts).toHaveBeenLastCalledWith({ type: "ready", on: true });
+  });
+  test("somebody puts friendly fire off: it says so once, below what happened in the city", async () => {
+    await shows(headOf({ run: runOf() }));
+    draws({ ...now.head, friendly: false } as Head, now.also);
+    picture();
+    expect(parts().map).toEqual([
+      ...[PLAY, "p.cod-room-rule “Day 2 begins”", "p.cod-room-rule “Friendly fire is off”"],
+    ]);
+  });
+  test("somebody tells them about a job: only that, over the city", async () => {
+    await shows(headOf());
+    act(() => page.world?.talk?.("snow-day"));
+    // As long as they stand there.
+    Object.assign(page.world as World, { offers: () => "board" });
+    picture();
+    const { map, over } = parts();
+    expect(map).toEqual([]);
+    expect(over).toHaveLength(1);
+    expect(over[0]).toMatch(/^section\.cod-talk/);
+    // They walked away.
+    Object.assign(page.world as World, { offers: () => null });
+    picture();
+    expect(parts()).toEqual({ map: [PLAY], over: [] });
+  });
+  test("they read how the last day went, and go on", async () => {
+    await shows(headOf({ run: runOf({ report: REPORT as never }) }));
+    act(() => page.world?.report?.());
+    const { map, over } = parts();
+    expect(map).toEqual(["p.cod-room-rule “Day 2 begins”"]);
+    expect(over).toHaveLength(1);
+    expect(over[0]).toMatch(/cod-night/);
+  });
+  test("the round is over", async () => {
+    await shows(headOf(), { phase: "ended" } as Also);
+    expect(parts().over).toHaveLength(1);
+    expect(box.textContent).toContain("The round is over");
+  });
+});
+
+describe("before a day, and at night", () => {
+  test("they pick where it begins, with the city from above", async () => {
+    await shows(headOf({ run: runOf({ phase: "wait", until: 0 }) }));
+    const { map, over } = parts();
+    expect(map).toEqual([]);
+    expect(over).toHaveLength(1);
+    expect(over[0]).toMatch(/cod-morning/);
+  });
+  test("who roams free picks that alone", async () => {
+    await shows(headOf());
+    Object.assign(page as unknown as object, { asks: true });
+    picture();
+    expect(parts().over[0]).toMatch(/cod-morning/);
+  });
+  test("in the safehouse: they walk around in it, with a line about the next day and none about jobs", async () => {
+    home = true;
+    await shows(headOf({ run: runOf({ phase: "night" }), jobs: { ...NO_JOBS, now: JOB } }));
+    expect(parts()).toEqual({
+      map: [PLAY, "section.cod-job “The next day”", "p.cod-room-rule “Day 2 done”"],
+      over: [],
+    });
+  });
+  test("in a city without one everybody reads the report, with the chat beside it", async () => {
+    const run = runOf({ phase: "night", report: REPORT as never });
+    await shows(headOf({ run }), { chat: CHAT });
+    const { map, over } = parts();
+    expect(map).toEqual(["p.cod-room-rule “Day 2 done”"]);
+    expect(over).toHaveLength(1);
+    expect(box.textContent).toContain("All that was said");
+  });
+  test("it is over: the last report", async () => {
+    await shows(headOf({ run: runOf({ phase: "over", report: REPORT as never }) }));
+    expect(parts().over).toHaveLength(1);
+    expect(parts().over[0]).toMatch(/cod-night/);
+  });
+});
+
+describe("the apps on the phone", () => {
+  const OWN = ["Map", "Navigate", "Transit", "Radio"];
+  const ROOM = ["Odd Jobs", "Hit List", "Wanted", "Stats", "Team"];
+  test("free roam, for the owner", async () => {
+    await shows(headOf());
+    expect(apps()).toEqual({ all: [...OWN, ...ROOM, "Settings"], quit: "Save and quit" });
+  });
+  test("with days, a chat and a site that takes reports, for a guest", async () => {
+    await shows(headOf({ run: runOf() }), { isOwner: false, chat: CHAT, feedback: true });
+    expect(apps()).toEqual({
+      all: [...OWN, "Today", ...ROOM, "Chat", "Settings", "Feedback"],
+      quit: "Quit",
+    });
+  });
+  test("what is new: the quota, a job that somebody wants to do, and messages", async () => {
+    const said = ["1", "2", "3"].map((id) => ({ id, from: id === "3" ? "ann" : "bo", at: 5 }));
+    const chat = { ...CHAT, messages: { subscribe: () => () => {}, getSnapshot: () => said } };
+    const asks: JobNow = { ...JOB, phase: "asks", crew: ["bo"] };
+    const head = headOf({ run: runOf({ banked: 6000 }), jobs: { ...NO_JOBS, now: asks } });
+    await shows(head, { chat } as unknown as Also);
+    wait(3500);
+    expect(box.querySelector(".cod-clock .cod-news")?.textContent).toBe("4 new");
+    const { all } = apps();
+    expect(all.filter((name) => name?.includes("new"))).toEqual([
+      ...["Today, 1 new", "Odd Jobs, 1 new", "Chat, 2 new"],
+    ]);
+  });
+  test("nothing new about a job that they are in themselves", async () => {
+    const asks = { ...JOB, phase: "asks" } as const;
+    await shows(headOf({ jobs: { ...NO_JOBS, now: asks } }));
+    expect(apps().all).toContain("Odd Jobs");
+  });
+  /** Opens an app, says what its screen has as a title, and what is on it. */
+  const opens = (name: string) => {
+    const at = [...box.querySelectorAll<HTMLElement>(".cod-apps button")].find((b) =>
+      b.getAttribute("aria-label")?.startsWith(name),
+    );
+    act(() => at?.click());
+    const app = box.querySelector<HTMLElement>(".cod-app");
+    const title = box.querySelector(".cod-phone")?.getAttribute("aria-label");
+    const text = app?.textContent ?? "";
+    click(".cod-phone-bar button");
+    return `${app?.dataset.app}, ${title}: ${text.slice(0, 40)}`;
+  };
+  test("what is on each of them", async () => {
+    await shows(headOf({ run: runOf() }), { chat: CHAT });
+    apps();
+    expect(["Today", "Hit List", "Wanted", "Stats", "Team", "Chat"].map(opens)).toEqual([
+      "today, Today: Day 26:40until 23:00In the bank today$0Q",
+      "hits, Hit List: Nothing yet. Look again in a moment.",
+      "wanted, Wanted: Nobody wants anything now. Look again in",
+      "stats, Stats: One moment",
+      "team, Team: AnnYouBo",
+      "chat, Chat: All that was said",
+    ]);
+  });
+  test("the settings, and the screens behind them", async () => {
+    await shows(headOf());
+    apps();
+    expect(opens("Settings")).toMatch(/^settings, Settings: Sound/);
+    const more = () => [...box.querySelectorAll<HTMLElement>(".cod-app-next")];
+    const enter = () =>
+      act(() =>
+        [...box.querySelectorAll<HTMLElement>(".cod-apps button")]
+          .find((b) => b.getAttribute("aria-label") === "Settings")
+          ?.click(),
+      );
+    enter();
+    const titles = more().map((_, k) => {
+      act(() => more()[k]?.click());
+      const title = box.querySelector(".cod-phone")?.getAttribute("aria-label");
+      const { app } = box.querySelector<HTMLElement>(".cod-app")?.dataset ?? {};
+      // One screen back is the settings again, and not all of the apps.
+      click(".cod-phone-bar button");
+      expect(box.querySelector(".cod-phone")?.getAttribute("aria-label")).toBe("Settings");
+      return `${app}: ${title}`;
+    });
+    expect(titles).toEqual([
+      "graphics: Graphics",
+      "comfort: Easier to play",
+      "steer: Steering",
+      "keys: Your own keys",
+      "pad: Controller",
+    ]);
+  });
+  test("only the owner ends the round, and says how long the others wait", async () => {
+    const texts = () =>
+      [...box.querySelectorAll(".cod-app button, .cod-app legend")].map((b) => b.textContent);
+    await shows(headOf());
+    apps();
+    act(() => [...box.querySelectorAll<HTMLElement>(".cod-apps button")].at(-1)?.click());
+    expect(texts()).toContain("End this round");
+    expect(texts()).toContain("They wait for you");
+    act(() => root.unmount());
+    box.remove();
+    page = undefined as never;
+    await shows(headOf(), { isOwner: false });
+    apps();
+    act(() => [...box.querySelectorAll<HTMLElement>(".cod-apps button")].at(-1)?.click());
+    expect(texts()).not.toContain("End this round");
+    expect(texts()).not.toContain("They wait for you");
+    expect(box.querySelector(".cod-app-rule")?.textContent).toContain("Friendly fire is on");
+  });
+});

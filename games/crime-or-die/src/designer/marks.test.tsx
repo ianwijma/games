@@ -152,7 +152,7 @@ const WATER = () => ({
     { name: "Race harbour", boats: [1, 2, 3], ...at(0, 60) },
     { name: "Marina", boats: [1], ...at(0, 160) },
   ],
-  waterDoors: [{ unit: { title: { name: "Far Den" } }, ...at(0, 90) }],
+  waterDoors: [{ unit: { title: { name: "Far Den" } }, ...at(90) }],
   systems: { races: { course: { start: at(-70) } } },
 });
 const hit = (name: string, dx: number, more: object = {}) => ({
@@ -184,6 +184,12 @@ const paper = new Paper();
 /** Every picture that the browser still has to make, by its number. */
 const frames = new Map<number, FrameRequestCallback>();
 let clock = 0;
+/** What went wrong in something that listens to a finger. Without this it would stop all tests, and not only its own. */
+let broke: unknown = null;
+const breaks = (e: ErrorEvent) => {
+  e.preventDefault();
+  broke ??= e.error;
+};
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -198,7 +204,9 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", (n: number) => frames.delete(n));
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(paper.pen as never);
   Object.assign(Element.prototype, { setPointerCapture() {} });
-  // The big map takes this much of the page: 1.6 metres for a pixel when it opens.
+  broke = null;
+  window.addEventListener("error", breaks);
+  // The big map takes this much of the page: two metres for a pixel when it opens.
   for (const [side, long] of [
     ["clientWidth", 700],
     ["clientHeight", 350],
@@ -220,6 +228,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  window.removeEventListener("error", breaks);
+  expect(broke).toBeNull();
 });
 
 /** Where something leads them, for both maps. */
@@ -299,6 +309,8 @@ describe("the small map", () => {
   test("without a hint about banks there are none", () => {
     shows(worldOf(PLACES()), { banks: false });
     sees({ marks: [mark("ship", FOAM, 30), mark("den", HOME, 0, 400)] });
+    const { width, height } = box.querySelector("canvas") as HTMLCanvasElement;
+    expect([width, height]).toEqual([132, 84]);
   });
   test("of what is further away only the closest one, and all that fit on the map", () => {
     const ownCars = [116, 115, -115, 40].map((dx) => ({ name: "", ...at(dx) }));
@@ -352,7 +364,7 @@ describe("the small map", () => {
         mark("sail", SAIL, 0, 60),
         mark("ship", FOAM, 30),
         mark("ring", LINE, -70),
-        mark("den", HOME, 0, 90),
+        mark("den", HOME, 90),
       ],
       ...{ metres: 235.8, dir: 2, wind: [3, 4] },
     });
@@ -360,7 +372,7 @@ describe("the small map", () => {
   test("who swims sees the doors at the water too, but sells nothing and has no wind", () => {
     shows(worldOf({ ...PLACES(), landings: [], hero: { swims: true } }, WATER()), { banks: false });
     sees({
-      marks: [mark("sail", SAIL, 0, 60), mark("ring", LINE, -70), mark("den", HOME, 0, 90)],
+      marks: [mark("sail", SAIL, 0, 60), mark("ring", LINE, -70), mark("den", HOME, 90)],
     });
   });
   test("in a job of the group only that counts, and what they cannot do without", () => {
@@ -409,6 +421,8 @@ describe("the small map", () => {
     const loose = [
       ...[siren, { ...siren, ...at(300) }],
       ...[army(20, {}), army(21, { damage: 100 }), army(22, { crew: false })],
+      // Somebody sits in it, but it is not of the army.
+      army(23, { vehicle: vehicle("zizzer") }),
     ];
     const town = {
       hasSiren: (c: { vehicle: { name: string } }) => c.vehicle.name === "merrow",
@@ -581,7 +595,7 @@ describe("the big map", () => {
       line("chop", BUYER, "60,0", "The Press"),
       line("sail", SAIL, "0,60", "Race harbour, 3 boats"),
       line("sail", SAIL, "0,160", "Marina, 1 boats"),
-      line("ship", HOME, "0,90", "Far Den, from the water"),
+      line("ship", HOME, "90,0", "Far Den, from the water"),
       line("ring", LINE, "-70,0", "Boat races"),
       line("ring", WHITE, "20,0", "The Ward"),
       line("ring", WHITE, "130,0", "Hospital"),
