@@ -2,10 +2,12 @@
  * The people round whoever plays that live on every page by themselves: those in a shop, on a floor of a mall or in a
  * station. What somebody does to them goes over the wire by the number of the place and their number in it. No screen.
  */
+import type { Rng } from "../map/num";
 import type { Trouble } from "../people/temper";
-import type { Person } from "./inside";
-import type { Point } from "./layout";
-import type { Foe } from "./nerves";
+import type { Foe, Person } from "./person";
+import type { Room } from "./room";
+import type { Point, Stand } from "./spots";
+import type { Unit } from "./unit";
 
 export interface Company {
   /** This place as a number, the same on every device. Never 0, because that is the street. */
@@ -26,6 +28,18 @@ export interface Company {
   stagger(n: number, vx: number, vy: number, foe?: Foe | null): void;
   /** Something bad happens there, such as a shot, or it burns. */
   panic(at: Point, what?: Trouble | "fire", foe?: Foe | null): void;
+}
+
+/** What those who come, go and get scared need of the shop they are in: see `comings.ts` and `nerves.ts`. It is an `Inside`. */
+export interface ShopFloor {
+  readonly unit: Unit;
+  readonly room: Room;
+  readonly rng: Rng;
+  readonly people: readonly Person[];
+  browse(): Stand;
+  way(from: Point, to: Point): Point[] | null;
+  turns(p: Person, to: Stand, dt: number): void;
+  sees(p: Point, q: Point): boolean;
 }
 
 /** Stations have a number below this, and shops one above it. */

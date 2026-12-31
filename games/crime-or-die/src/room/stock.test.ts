@@ -5,8 +5,8 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { actionsOf } from "../play/actions";
+import type { Kerb } from "../play/kerb";
 import type { Loose } from "../play/loose";
-import type { Kerb } from "../play/nearby";
 import { bedOf, EACH, stockOf } from "../play/stock";
 import { type Page, TestRoom } from "./testroom";
 

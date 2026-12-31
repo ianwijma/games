@@ -10,35 +10,18 @@ import { finderOf, type House } from "../map/finder";
 import { hash, Rng } from "../map/num";
 import { ZONES, type ZoneName } from "../map/settings";
 import type { City } from "../map/types";
+import { DENS, type DenStyle } from "./buildingsites";
+import { Grid, WALL } from "./grid";
 import type { Goods, Rgb, ShopKind, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";
-import {
-  Grid,
-  type Placed,
-  type Rect,
-  type Room,
-  type Stand,
-  type Till,
-  type Turn,
-  WALL,
-} from "./layout";
-import { type Exit, type Halls, type Mall, outerWalls } from "./mall";
+import { outerWalls } from "./mall";
 import type { Title } from "./names";
+import type { Exit, Halls, Room, Till } from "./room";
 import { onHouse } from "./sides";
-import { onMapOf, type Unit } from "./units";
+import type { Placed, Rect, Stand, Turn } from "./spots";
+import type { Mall, Unit } from "./unit";
+import { onMapOf } from "./units";
 
-/** A hall for cars, a metro station that is on no map, what is behind a launderette, and a boathouse. */
-export const DENS = ["hall", "platform", "laundry", "boathouse"] as const;
-export type DenStyle = (typeof DENS)[number];
-
-export interface DenSite {
-  style: DenStyle;
-  /** The left end of its front on the map. Its front door is in the middle of the house, whatever its size. */
-  x: number;
-  y: number;
-  /** Built the other way round, because its garage door lies on the right of the front door (feedback 237). */
-  flip: boolean;
-}
 /** What says how a safehouse is built. */
 type Built = Pick<Unit, "mall">;
 
@@ -81,13 +64,6 @@ export const PIG: Rect = { a0: 17.2, a1: 18.9, b0: 0.6, b1: 1.8 };
 const FEEDS: Stand = { a: 18, b: 2.6, da: 0, db: -1 };
 /** A table between the sofas, with the jobs of the day on it (row 402). */
 export const BOARD: Rect = { a0: 18.7, a1: 21.1, b0: 11.9, b1: 13.4 };
-
-/** What is drawn in a way of its own: see `draw/den.ts`. */
-export interface Den {
-  style: DenStyle;
-  /** What hangs on the wall of mission control. */
-  screens: Rect;
-}
 
 interface Theme extends Title {
   colours: readonly [Rgb, Rgb];

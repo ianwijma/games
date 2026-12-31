@@ -10,7 +10,8 @@ import {
   STEPS,
 } from "@games/chip-pusher";
 import { soundStore } from "@games/react";
-import { METER, type PusherView } from "../../casino/pusher";
+import { METER } from "../../casino/pusher";
+import type { PusherView } from "../../casino/pusherview";
 import { loudNow } from "../loud";
 import { type Pictures, streetLook } from "./look";
 import { ALL_ON, type Kept, type News, RUNS, startPush } from "./push";

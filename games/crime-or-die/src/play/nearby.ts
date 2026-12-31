@@ -5,7 +5,7 @@
  */
 import type { Box } from "../drive/car";
 import type { FenceKind } from "../drive/fencekind";
-import { DEAR, mooredBy, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { DEAR, mooredBy, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import { baysOf, isOffBeach } from "../map/beaches";
 import { DESIGNS } from "../map/designs";
 import type { Finder, House } from "../map/finder";
@@ -13,7 +13,6 @@ import { bulkOf, FENCE, type Flotsam, flotsamOf } from "../map/flotsam";
 import { berthDice, mooringsOf } from "../map/moorings";
 import { hashText } from "../map/num";
 import { isBuiltOver } from "../map/quays";
-import type { ZoneName } from "../map/settings";
 import { measure, THINGS, type Totals, thingsOnBlock } from "../map/things";
 import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Cart } from "../shops/carts";
@@ -22,9 +21,12 @@ import { densOf } from "../shops/den";
 import { doorsOf, levelsOf, roomOf } from "../shops/floors";
 import { isOutOfPlace, mayBeOutOfPlace } from "../shops/fronts";
 import { type Garage, type Garages, garagesOf } from "../shops/garages";
-import { doorOf, type Rect, type Room } from "../shops/layout";
+import { doorOf } from "../shops/layout";
 import { floorIn, frontKey, homeOf, minus, type Piece, piecesOf } from "../shops/pieces";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Room } from "../shops/room";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
 import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
 import { FENCES, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
@@ -32,37 +34,8 @@ import { BODY_OF } from "../traffic/planes";
 import { AFLOAT } from "./afloat";
 import { type Bite, biteOf, blocksOf, holeOf } from "./bites";
 import { APART, EARTH_RAMP, type Ramp } from "./height";
+import type { Kerb, Panel, ParkedLook, Wall } from "./kerb";
 
-/** Which car stands on a parking place: the drawer knows, because it painted it there. */
-export type ParkedLook = (zone: ZoneName, dice: number) => { vehicle: Vehicle; colour: Rgb };
-
-/** A small thing on the kerb: a parked car, a tree or something that breaks. */
-export interface Kerb {
-  key: string;
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  dice: number;
-  zone: ZoneName;
-  what: "car" | "tree" | "loose" | "block";
-  /** A street lamp. */
-  pole?: boolean;
-  /** Metres from its middle that you cannot get through on foot. */
-  round?: number | undefined;
-  /** For a vehicle on a place of its own: which one. */
-  name?: string | undefined;
-  /** For a block: how long and how wide. */
-  size?: readonly [number, number] | undefined;
-  /** How high it stands: below zero on the floor of a storm drain. */
-  h: number;
-  /** What it is made of, for the pieces that fly when a car drives through it. */
-  made?: string | undefined;
-  /** For containers: how many stand on top of each other. */
-  box?: number | undefined;
-  /** For what can stand before a shop it does not fit: its number in `SPOT`. */
-  front?: number | undefined;
-}
 /** By the setting that counts them on the street, and by their name on a place of their own. */
 const MADE: Record<string, string> = {
   benches: "wood",
@@ -83,21 +56,6 @@ const MADE_SPOT: Partial<Record<number, string>> = {
   [SPOT.wheelie]: "bags",
   [SPOT.trash]: "bags",
 };
-/** One panel of a fence. `piece`: it belongs to a building that is open to the street, or stands in there. */
-export interface Panel extends Box {
-  key: string;
-  kind: FenceKind;
-  piece?: boolean;
-}
-/** A wall that stands on ground of its own. Without a height it goes for everybody. */
-export interface Wall extends Box {
-  h?: number;
-  /** In a car park building: see `GarageWall`. */
-  low?: boolean;
-  bar?: boolean;
-  /** What is left of a wall of an open building. For a car that is a panel, because it can break. */
-  piece?: boolean;
-}
 /**
  * Small things you walk round, by the setting that counts them on the street and by their name on a place
  * of their own: metres from the middle. A bench or a chair is not here, because you can sit on it. Of a

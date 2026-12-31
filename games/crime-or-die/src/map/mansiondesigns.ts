@@ -5,7 +5,7 @@
  *
  * A part that hangs in the air has `low`. You walk and drive under it, so a court behind one is a real court.
  */
-import type { Design, Part } from "./designs";
+import type { Design, Part } from "./designparts";
 
 interface More {
   /** Metres up where it begins. */

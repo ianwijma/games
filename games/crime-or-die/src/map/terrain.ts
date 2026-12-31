@@ -4,24 +4,10 @@
  * so all of that lies on flat ground. The heights are kept in one grid for the whole map.
  */
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
+import type { Hill } from "./onplan";
 import { edgeOf, type Plan, type Warp } from "./plan";
 import { numberOf, type Settings } from "./settings";
 import type { Terrain } from "./types";
-
-/** The hills of one island, on the map before it is bent. */
-export interface Hill {
-  level: string;
-  x: number;
-  y: number;
-  /** How far they reach along the coast and inland, and how high the top is. */
-  along: number;
-  deep: number;
-  high: number;
-  /** The direction from the centre of the island. */
-  angle: number;
-  /** The highest spot on the finished map, filled in with the grid. */
-  peak: [x: number, y: number, high: number];
-}
 
 /** Per level: how far the hills reach, as a part of the island, and how high they are. */
 const LEVELS: Record<string, { along: number; deep: number; high: number }> = {

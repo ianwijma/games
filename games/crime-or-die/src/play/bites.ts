@@ -7,7 +7,7 @@ import type { Box } from "../drive/car";
 import { DESIGNS } from "../map/designs";
 import type { House } from "../map/finder";
 import type { City } from "../map/types";
-import type { Rect } from "../shops/layout";
+import type { Rect } from "../shops/spots";
 
 /** Metres of one bite along the front, and into the building. */
 const [WIDE, DEEP] = [3.8, 4.2];

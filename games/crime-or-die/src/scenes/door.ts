@@ -53,6 +53,7 @@ import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
+import { Climbing } from "../play/world/climbing";
 import { Aims } from "../room/aims";
 import { LiveCity, Visitor, weatherIn } from "../room/city";
 import { type Action as Asks, game } from "../room/game";
@@ -64,8 +65,10 @@ import { Carts } from "../shops/carts";
 import { across, BAYS, BOARD } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
-import { onMapOf, type Unit } from "../shops/units";
-import { type Depot, warehousesOf } from "../shops/warehouse";
+import type { Depot } from "../shops/roomparts";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
+import { warehousesOf } from "../shops/warehouse";
 import type { Weather } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
@@ -136,7 +139,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
   /** `LiveCity`. */
   host: {},
   /** `World`: a player on their own page. */
-  player: {},
+  player: {
+    ...{ "climbs.climbing": "climbing", "climbs.above": "above", "climbs.leapt": "leapt" },
+  },
 };
 
 type Kind = abstract new (...given: never[]) => object;
@@ -165,6 +170,9 @@ const WITHOUT: Fields = [
   [Inside, "taken unit"],
   // The boxes of a ship are in `Stands.floating`.
   [Vessel, "inner walls"],
+  // Whose part it is. All parts of a player that came after the first four have a line here: without it the part itself, which was
+  // not there on the base, is left when `MOVED` has taken its state out.
+  [Climbing, "me"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.
@@ -411,7 +419,8 @@ export { freeShops, outside } from "../play/testshops";
 export { homesOf } from "../room/homes";
 export { roomOf } from "../shops/floors";
 export type { Inside } from "../shops/inside";
-export { inUnit, onMapOf, type Unit, unitsOf } from "../shops/units";
+export type { Unit } from "../shops/unit";
+export { inUnit, onMapOf, unitsOf } from "../shops/units";
 /**
  * The device of the owner loses its connection for so many seconds, as the runtime has it: nobody takes over, the city waits, and
  * nothing that somebody says gets there. Every page goes on with what it has. Then the same city goes on, and every page gets the whole
@@ -475,6 +484,9 @@ export type { Dealer, Pad } from "../play/dealers";
 export type { Wanted } from "../play/wanted";
 /** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
 export const buyersIn = (town: Town) => town.dealers;
+export { temperOf, toolOf } from "../people/temper";
+/** Whoever sits in a car that somebody hit, and what they are up to now. */
+export const driversIn = (town: Town) => town.drivers;
 export { pointAt } from "../map/along";
 export { onMap } from "../map/stations";
 export { RAIL_STRIDE, type Station } from "../map/types";

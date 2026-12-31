@@ -1,8 +1,9 @@
 /** What lies on the beaches without towels: see `beaches.ts`. Worked out per beach, from the finished map. */
 import { type Bay, duneFrom } from "./beaches";
+import type { Piece } from "./coastpiece";
 import { cos, hash, sin, TAU, unit } from "./num";
 import { holds, type Poly, polyAt } from "./poly";
-import { type Piece, pieceOf } from "./shore";
+import { pieceOf } from "./shore";
 import { type City, type Island, PATH } from "./types";
 
 /** `size`: 1 is normal. Of a plank path it is half of how long that is. */

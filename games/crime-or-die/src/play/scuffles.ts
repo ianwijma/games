@@ -6,7 +6,8 @@
 import { hash, unit } from "../map/num";
 import { numberOfArm } from "../people/arms";
 import { BRAWLS } from "../people/temper";
-import type { Inside, Person } from "../shops/inside";
+import type { Inside } from "../shops/inside";
+import type { Person } from "../shops/person";
 import { chanceOf } from "./law";
 import { shooterOf } from "./lives";
 import { Part } from "./part";

@@ -9,6 +9,13 @@ nothing else changed. They were tried in part U0; parts U7, U8 and U1 run them f
 | U8   | `past-the-barrel.mjs` | Nobody in `src/` takes things through `map/index.ts` any more                   | 431 files |
 | U1   | `out-of-town.mjs`     | What others take from `play/town.ts` goes to six small files, `JobSight` to one | 143 files |
 
+The four lanes of part U9, types to small files, use the same move and the same proof. How a plan is written is at the top of
+`shared/plan.mjs`, and what is new for them under "What part U9 added". **`shared/` has one owner while they run: lane b.** The `BASE`
+of their proof is the commit right before the run, so with the codemod and all that was made by hand in it.
+
+- **Lane b, `types-of-shops.mjs`:** the types of `shops/` go to nine new small files and two that are there, and with them the four
+  values that they need. It writes 161 files.
+
 The other scripts in this folder belong to parts that are done. Each says at its top what it did.
 
 ## The commits to take
@@ -103,12 +110,55 @@ It stops and says why before it writes anything, when
 - a file or a name in its list is gone, or only some of the names of one statement are in the list
 - a comment under `edits` is not there exactly once
 - something new holds a moved thing back: `… would need X of play/town`. Then X goes along: add it to the list
-- somebody takes all of a file that gives something away, such as `import * as town`
+- somebody takes the whole of a file that changes, in a way that no import shows: see "What part U9 added"
 - a path to something that moves is in no import: a glob with it in there, a mock whose path waits under a name, `require`, or a path
-  that is worked out. Two globs exist today, and none has to do with a move. `shared/hidden.mjs` knows them all
+  that is worked out. `shared/hidden.mjs` knows them all
 
 It does **not** see a file that is read by its place on the disk, such as `join(import.meta.dirname, "../play")`. U7 lists those when
 they name the whole path.
+
+## What part U9 added
+
+| New                                                        | What it still refuses                                                                                                                                        |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **More old files may give to one new file**                | Two things with one name, also when one of them is only imported there. Two comments for its top. What stood first in its file, below other code             |
+| **Code may go to a file that is there**, below what it has | The same. And when somebody has an `export *` of that file: a name could be there twice, and then JavaScript gives neither and says nothing                  |
+| **`exports` makes something private visible**              | It adds the word `export` and nothing else. `edits` are for comments only: when one changes code, the move and the proof both stop                           |
+| **Somebody may take the whole of a file that gives**       | To read there what moves: `town.Hero`, `door.town.Hero`, `const { carOf } = door.town`, `town["carOf"]`. For a value also `Object.values(town)` or `f(town)` |
+| **A glob may see both files that code goes between**       | Only when its options say `query: "?raw"`, so it reads their text. When it sees one of the two, it stops                                                     |
+
+- **The order of the plan is the order in the new file.** The proof is red when a line there reads something that is made below it.
+  Then put that move first.
+- **The proof looks at all of this by itself,** also at who takes a whole. It does not trust that the move stopped.
+
+**When a value moves, it also stops where nobody can say what is read.** Only when somebody takes the whole of its file, or of the one
+that it goes to:
+
+- A part with the name of what moves, of something that is `any`. The TypeScript in here has no library, so `Readonly<Door>` is `any`
+  to it, and so is `one` in `[door].map((one) => …)`.
+- A whole that comes out of something without its name: `door[key]`, `Object.values(door)`, `JSON.stringify(door)`. But `{ ...door }`
+  and `Object.keys(door)` go on: there each whole keeps its name, and the tests of the scenes do that.
+
+**And at code that takes `import.meta` along,** because that is another thing in another file. A path in
+`new URL("./…", import.meta.url)` can go to a file in the same folder.
+
+**Nobody here sees these, so `tsc` has to:**
+
+- `keyof typeof town` and `(typeof town)["carOf"]` when a value moves
+- a `let` that moved, when its old file still writes it: an import cannot be written
+
+**And nobody sees these at all:**
+
+- a whole in something that is `any`, when no name says so: `Object.keys(x)` or `x[key]` of that `x`
+- a whole that leaves an `any` under its own name, and is walked a line later. With `on` a `Readonly<Door>`: `const t = on.town` and
+  then `Object.keys(t)` or `t[key]`; `const { town: burg } = on`; `({ town }) => Object.keys(town)`; `"isBig" in on.town`
+- a door that loses its type: `(door as unknown as { … }).town.isBig(1)`, or `count(door)` with
+  `count = (x: object) => Object.values(x).map(Object.keys)`
+- a glob that reads text and uses how **many** files it found
+
+A stop at the second and third of these would fire at things that have nothing to do with it, in every run. **What guards them is
+small and by hand:** only the six wholes of `casino/` in `scenes/door.ts` are in reach. So who moves a **value** out of
+`casino/blackjack`, `board`, `claw`, `dice`, `pusher` or `slots` lists in the pull request every read of that whole through the door.
 
 ## Run ahead
 
@@ -129,6 +179,8 @@ three in any order give the same code, letter by letter, and each also runs alon
 - nothing is exported that was not before, so nothing is handed on from its old place
 - the comments above the imports, where the imports stand between the code, and the end of the file
 - a new file has the comment of the plan at its top, its imports, its code and one line break. Nothing else, so no `@ts-nocheck`
+- no file makes something and imports another thing under that name
+- nobody takes the whole of a file that changes in a way that no import shows
 
 `shared/order.mjs` takes each of the 1,009 files as the first one that loads, so every page, the host, the map maker, the command line
 and each test:
@@ -136,6 +188,7 @@ and each test:
 - **No file reads a value of a file that did not run yet.** With each first file, every read of every file is held against the order:
   some 290,000 times. What runs while a file loads is followed into each function and class that it calls or hands to a call, also in
   our own packages, and all that stands in those is counted. That is too much rather than too little.
+- **In a file that got code, no line reads something that is made below it.** Everywhere else the lines keep their order.
 - **Where that stops:** types are not asked. So what a function put into a list or a `let` is not known, nor what a package of others
   does. The top of the file says it in full.
 - **Loud files run in the same order, and all of them still do.** Loud is a style sheet, and what touches something outside while it
@@ -145,16 +198,20 @@ and each test:
 its top, also what is private, with a world in which all of `map/` was loaded.
 
 **What none of them sees:** that a file changes a thing of another file while it loads. The guard sees that: "Files changed on load"
-has to stay 0. And how fast it is.
+has to stay 0. That was tried: `next()` of a file with a counter counts, with `++n`, with `n += 1`, with `LIST.push(1)`, as a method,
+and also when nobody uses the answer. And how fast it is.
 
 ## Their tests
 
 ```sh
-node --test scripts/refactor/codemods.test.mjs       # 6 s
+node --test scripts/refactor/codemods.test.mjs           # 20 s, or 50 s on a busy machine
+DICE=42 node --test scripts/refactor/codemods.test.mjs   # other games for the last test below, and it says how many
 ```
 
 - A tiny game goes through the same move and proof. Then somebody makes a mistake in it, and the proof has to name it.
 - For the order of loading Node is the judge: it really loads 200 small games made by dice, and whatever it finds read too early, the
   proof has to name.
+- The same for the move itself: 4,500 small games and a move in each, all made by dice. Most moves are refused. Of the others Node
+  plays the game before and after, and whenever it is another game, the proof has to be red.
 
-Not in `npm run check`: the codemods run three times and then never again.
+In `npm run check` for as long as the lanes of part U9 lean on these tools. Part G3 takes it out again.

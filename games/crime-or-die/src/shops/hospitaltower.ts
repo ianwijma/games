@@ -1,9 +1,9 @@
 /**
  * The tower downtown, on the ground: the biggest hospital there is. In a narrow building columns 21 to 30 and 65 to 74 are
- * left out, with everything that is in them: see `narrow` in `civicsite.ts`. So on every floor there is a wall in columns
+ * left out, with everything that is in them: see `narrow` in `civicplan.ts`. So on every floor there is a wall in columns
  * 20, 30, 64 and 74, or the same floor on both sides. What the signs mean is in `hospitalplans.ts`.
  */
-import type { FloorPlan, Job } from "./civic";
+import type { FloorPlan, Job } from "./civicplan";
 import { inBed } from "./hospitalscenes";
 import { DAY, NIGHT, OUT } from "./stationhours";
 

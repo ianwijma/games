@@ -1,6 +1,7 @@
 /** A pin of your own on the maps (feedback 313), and where a job sends you next (feedback 320). */
 import { describe, expect, test } from "vitest";
-import { type Goal, Waypoint } from "./guide";
+import type { Goal } from "./goal";
+import { Waypoint } from "./guide";
 import { NO_SIGHT } from "./jobconsts";
 import { JobCalls, placeOf } from "./jobplace";
 import type { JobSight } from "./jobsight";

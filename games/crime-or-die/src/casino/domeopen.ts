@@ -7,13 +7,12 @@
  */
 import { chanceOn, FIELDS, gives } from "@games/tumble/sicbo";
 import type { Rng } from "../map/num";
-import { AGAIN, GO, LATE, type Stake, UNDO } from "./board";
+import { AGAIN, GO, LATE, UNDO } from "./board";
+import type { Stake } from "./boardview";
 import {
   BETS,
   CHOOSES,
   capOf,
-  type DomeBase,
-  type DomePhase,
   DomeTable,
   fieldIn,
   SHAKES,
@@ -23,8 +22,10 @@ import {
   sum,
   TAKE,
 } from "./dome";
+import type { OpenView } from "./domeopenview";
+import type { DomePhase } from "./domeview";
+import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Own } from "./table";
 
 /** So many times the biggest bet is what a chip that comes too late can bring. */
 const SLIPS = 4;
@@ -43,21 +44,6 @@ interface Bettor extends Sitter {
   last: Stake | null;
   /** They put down a chip too late. */
   late: boolean;
-}
-export interface OpenView extends DomeBase {
-  way: "open";
-  /** They can still change something. */
-  asks: boolean;
-  field: number | null;
-  /** What all of it is worth now, what of that can still come back, and what it cost them. */
-  pot: number;
-  laid: number;
-  put: number;
-  ready: boolean;
-  again: Stake | null;
-  others: { seat: number; field: number | null; pot: number; ready: boolean; gain: number }[];
-  /** Nobody looks: on this field a chip still fits, of so much at most. */
-  late?: Stake;
 }
 
 /** Whether so much money fits on this field when these dice are open: it can come, and there is enough in the safe. */

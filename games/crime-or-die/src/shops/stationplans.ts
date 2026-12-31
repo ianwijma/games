@@ -11,7 +11,7 @@
  * `z` stairs, `k` work table, `A` bed of the doctor, `r` printer, `p` plant, `N` long table, `y` kennel, `X` basket to throw
  * at, `j` bicycles, `$` safe, `R` targets, `Y` booth of the shooting range, `x` a room with machines that stays shut.
  */
-import type { CivicPlan } from "./civicsite";
+import type { CivicPlan } from "./civicplan";
 import { HEADQUARTERS } from "./stationbig";
 import { DAY, NIGHT, NOON, OUT, SHIFT } from "./stationhours";
 import { STATION } from "./stationkit";

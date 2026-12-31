@@ -1,18 +1,8 @@
 /** Two friends at one race machine, over the real messages: what each page may know, and whose money it is. */
 import { asSeen, chancesNow, everybody, TICK } from "@games/race";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import {
-  CHIP,
-  type CrooksView,
-  GO,
-  leastOf,
-  mostOn,
-  priceOf,
-  raceOf,
-  says,
-  TAKE,
-  taps,
-} from "../casino/crooks";
+import { CHIP, GO, leastOf, mostOn, priceOf, raceOf, says, TAKE, taps } from "../casino/crooks";
+import type { CrooksView } from "../casino/crooksview";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";
 import { Finder } from "../map/finder";
@@ -22,8 +12,9 @@ import type { City } from "../map/types";
 import { wayIn } from "../play/casinos";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
-import type { Stand } from "../shops/layout";
-import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { Stand } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf, unitsOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

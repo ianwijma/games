@@ -2,8 +2,9 @@
  * Who may go over a junction. Everybody asks before the stop line: cars, trams, buses and people on a
  * zebra. You get it when nobody who is on it now, or was let on it before you, is in your way.
  */
+import type { Arm, Junction } from "./lanes";
 import type { Line } from "./line";
-import { type Arm, isSmall, type Junction } from "./roads";
+import { isSmall } from "./roads";
 
 /** Anything that moves: where its middle is on its own way, and how long it is. */
 export interface Mover {

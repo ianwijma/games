@@ -2,16 +2,8 @@
 import { HIDDEN } from "@games/cards";
 import { LONGSIDE, SHORT } from "@games/cards/baccarat";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import {
-  AGAINST,
-  BANK,
-  type BaccaratView,
-  bendAt,
-  CARD,
-  LOOKED,
-  TAKE,
-  takeAt,
-} from "../casino/baccarat";
+import { AGAINST, BANK, bendAt, CARD, LOOKED, TAKE, takeAt } from "../casino/baccarat";
+import type { BaccaratView } from "../casino/baccaratview";
 import { FIELD, GO } from "../casino/board";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";
@@ -22,8 +14,9 @@ import type { City } from "../map/types";
 import { baccaratIn } from "../play/casinos";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
-import type { Stand } from "../shops/layout";
-import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { Stand } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf, unitsOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

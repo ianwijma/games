@@ -12,7 +12,7 @@ import type { Pool, Shell } from "../play/shells";
 import { fellIn } from "../play/sinking";
 import type { World } from "../play/world";
 import type { Company } from "../shops/company";
-import type { Person } from "../shops/inside";
+import type { Person } from "../shops/person";
 import type { Walker } from "../traffic/people";
 import { type Here, hearFrom, hereOf, type SkyNow } from "./around";
 import type { SoundName } from "./bank";

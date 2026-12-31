@@ -78,6 +78,10 @@ No files take **values** from each other in a circle, and the guard is red when 
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
 and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Circles of types only and tests are not counted.
 
+A type that many files need goes in a small file too, such as `play/kerb.ts`. What a page shows of a casino game is in
+`casino/<game>view.ts`, and not in the file of the game: `table.ts` needs it, and every game needs `table.ts`. Four are still
+in their game, because the scenes read them there: blackjack, claw, dice and slots.
+
 A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
 this section is only the short version.
 
@@ -130,10 +134,10 @@ suite on CI.** That goes before the line in the root file that says to run every
 | ref            | The name of one thing on every device: `c:12` is a loose car, `b:7` something in the traffic     |
 | head           | The small state that every device and the relay know: `Head` in `room/game.ts`                   |
 | body, loose    | A car in the traffic (`Body`). Hit or stolen, it becomes a real one with weight (`Loose`)        |
-| walker, person | Somebody on the street (`traffic/people.ts`), and somebody in a shop (`shops/inside.ts`)         |
+| walker, person | Somebody on the street (`traffic/people.ts`), and somebody in a shop (`shops/person.ts`)         |
 | unit           | In `shops`: one shop in a building. In the police: one patrol car with its officers              |
 | kind           | One entry of a list of data: a kind of shop, of person, of thing                                 |
-| spot           | A place, `x` and `y`. In capitals, `SPOT`: a single thing on the map, such as a crane or a bench |
+| spot           | A place, `x` and `y`. In a shop `a` and `b`. `SPOT`, in capitals: a thing on the map, as a crane |
 | stands, nearby | All that stands in the city and what of it is gone, and what stands round one player             |
 | den, chop      | A safehouse. A chop shop, that buys stolen cars                                                  |
 | heat           | How much the police want somebody: 0 is not at all, 6 is the most                                |

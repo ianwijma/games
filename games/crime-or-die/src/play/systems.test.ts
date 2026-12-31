@@ -1,8 +1,10 @@
 /**
  * The order of a step, line by line. Two lines that change places are another game, and a scene only sees that when both of them do
- * something in it. A feature that moves to `town.systems` keeps its name here, so then nothing changes in this file.
+ * something in it. A feature that moves to `town.systems` keeps its name here, so then nothing changes in this file. Where the town walks
+ * each list: `townstep.test.ts`.
  */
 import { expect, test } from "vitest";
+import { STEP } from "../drive/car";
 import {
   AFTER,
   BEFORE,
@@ -21,11 +23,15 @@ function paper() {
   const calls: string[] = [];
   const ways = new WeakMap<object, string>();
   const at = (way: string): object => {
+    const own = way.replace(/^systems\./, "");
     const one = new Proxy(() => {}, {
       get: (_, name) => at(way === "" ? String(name) : `${way}.${String(name)}`),
-      apply: () => void calls.push(way.replace(/^systems\./, "")),
+      apply(_, __, given: unknown[]) {
+        const all = given.map((v) => (v === STEP ? "STEP" : String(v))).join(", ");
+        calls.push(all === "" ? own : `${own}(${all})`);
+      },
     });
-    ways.set(one, way.replace(/^systems\./, ""));
+    ways.set(one, own);
     return one;
   };
   return { town: at("") as Town, calls, nameOf: (o: object) => ways.get(o) };
@@ -47,11 +53,11 @@ test("a step goes in the order of the game", () => {
   expect(called(BEGINS)).toEqual(["spills.begin", "ships.begin"]);
   expect(called(TICKS)).toEqual(["police.tick", "passengers.tick", "crews.tick"]);
   expect(called(BEFORE)).toEqual([
-    ...["trade", "supplies.step", "shells.step", "goesAdrift", "spills.step", "fall"],
-    ...["spread.step", "blows.step", "paysOut", "drivers.step", "casinos.step", "callers.step"],
-    ...["holdups.step", "burglaries.step", "jobs.step", "races.step"],
+    ...["trade", "supplies.step", "shells.step(true)", "goesAdrift", "spills.step", "fall"],
+    ...["spread.step(STEP)", "blows.step", "paysOut", "drivers.step(STEP)", "casinos.step"],
+    ...["callers.step", "holdups.step(STEP)", "burglaries.step(STEP)", "jobs.step", "races.step"],
   ]);
-  expect(called(AFTER)).toEqual(["ships.step", "spikes", "police.fly"]);
+  expect(called(AFTER)).toEqual(["ships.step(STEP)", "spikes", "police.fly(STEP)"]);
 });
 
 test("the police steer first and the ships last, and only out of a ship people get by themselves", () => {

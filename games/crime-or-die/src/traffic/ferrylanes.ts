@@ -7,8 +7,8 @@ import type { Point } from "../map/extras";
 import { APRON, type Landing, QUEUE } from "../map/quays";
 import { CRAFT, RAMP } from "./ferries";
 import type { Flow } from "./flow";
+import type { Lane } from "./lanes";
 import { Line, rounded } from "./line";
-import type { Lane } from "./roads";
 
 /** Which of the two lanes that they use, and how many stand before them. */
 export interface Slot {

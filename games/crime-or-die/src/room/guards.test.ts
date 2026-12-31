@@ -7,8 +7,10 @@ import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { bankOf } from "../shops/bank";
 import { levelsOf, roomOf } from "../shops/floors";
-import type { Inside, Person } from "../shops/inside";
-import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { Inside } from "../shops/inside";
+import type { Person } from "../shops/person";
+import type { Unit } from "../shops/unit";
+import { onMapOf, unitsOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 90_000 });

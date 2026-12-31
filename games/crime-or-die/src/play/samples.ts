@@ -4,9 +4,9 @@
  */
 import type { Inside } from "../shops/inside";
 import type { Goods } from "../shops/kind";
-import type { Point } from "../shops/layout";
 import { stuffKey } from "../shops/pieces";
 import { type Tasting, tastingsOf } from "../shops/samples";
+import type { Point } from "../shops/spots";
 
 /** Metres from where somebody takes one, and how far whoever hands them out can be from their place. */
 const [REACH, THERE] = [1.5, 1];

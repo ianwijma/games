@@ -23,13 +23,14 @@ import {
 } from "../play/hitlist";
 import { hasTill, isShut } from "../play/holdups";
 import { beforeDoor } from "../play/indoors";
+import type { Kerb } from "../play/kerb";
 import type { Loose } from "../play/loose";
-import type { Kerb } from "../play/nearby";
 import { Sailing } from "../play/sailing";
 import { Streets } from "../play/streets";
 import { MODELS } from "../play/wanted";
 import { sortOf } from "../shops/sorts";
-import { type Unit, unitsOf } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { unitsOf } from "../shops/units";
 import type { LiveCity, Visitor } from "./city";
 
 type Dice = () => number;

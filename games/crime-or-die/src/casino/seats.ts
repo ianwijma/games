@@ -3,7 +3,8 @@
  * `draw/gamethings.ts` draws them. Pure.
  */
 import type { ThingName } from "../shops/kind";
-import type { Placed, Room, Stand } from "../shops/layout";
+import type { Room } from "../shops/room";
+import type { Placed, Stand } from "../shops/spots";
 import type { TableView } from "./table";
 
 export type GameName = TableView["game"];

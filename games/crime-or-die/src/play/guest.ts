@@ -2,16 +2,16 @@
 import type { Box } from "../drive/car";
 import type { Friend } from "../people/health";
 import type { Company } from "../shops/company";
-import type { Foe } from "../shops/nerves";
+import type { Foe } from "../shops/person";
 import type { Walker } from "../traffic/people";
-import type { Haul } from "./burglary";
 import type { Gain } from "./combo";
+import type { Drop } from "./drop";
 import type { Law } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
+import type { Haul } from "./loot";
+import type { Muzzle } from "./muzzle";
 import type { Nearby } from "./nearby";
-import type { Muzzle } from "./shots";
-import type { Drop } from "./supplies";
 
 export interface Hero {
   x: number;

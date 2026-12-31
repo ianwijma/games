@@ -7,81 +7,15 @@ import { DESIGNS } from "../map/designs";
 import { finderOf, type House } from "../map/finder";
 import { heightAt } from "../map/terrain";
 import type { City } from "../map/types";
-import type { FloorPlan, Kit } from "./civic";
+import type { CivicSite } from "./buildingsites";
+import type { CivicPlan, Porch, Stretch, Strip } from "./civicplan";
 import { HOSPITAL_PLANS } from "./hospitalplans";
-import type { Rect } from "./layout";
-import type { Exit } from "./mall";
 import { type Fit, FREE, fitFloors, fitted, type Patch, patchesOf, type Scale } from "./plan";
 import { PRISON, PRISON_GATE } from "./prisonplans";
+import type { Exit } from "./room";
 import { around, onHouse } from "./sides";
+import type { Rect } from "./spots";
 import { STATION_PLANS } from "./stationplans";
-
-export interface CivicPlan {
-  id: string;
-  what: "police" | "hospital" | "prison";
-  /** Which building it is drawn for: see `map/designs.ts`. */
-  design: string;
-  name: string;
-  slogan: string;
-  sign: string;
-  /**
-   * How it stretches. Left out: it is drawn whole for its building, a space is outside, and every sign gets smaller or
-   * bigger by the same.
-   */
-  stretch?: Stretch;
-  /**
-   * For one that is drawn whole: which columns are left out on every floor when its building is too narrow for all of it.
-   * What is in there is gone, with who works there.
-   */
-  narrow?: readonly Strip[];
-  /**
-   * And which lines when it is not deep enough. That is not the same on every floor, but the stairs and the lift have to
-   * stay above each other.
-   */
-  shallow?: readonly (readonly Strip[])[];
-  /**
-   * Its porch, when that is not on the drawing: it is put under it then. What is left of a building that is bigger lies dark,
-   * behind it and on both sides.
-   */
-  porch?: Porch;
-  kit: Kit;
-  /**
-   * Every flight of stairs: a line of the drawing it lies on, and the floor it goes up from. `column`: where it begins, when
-   * the others on that line go somewhere else.
-   */
-  stairs: readonly { line: number; column?: number; from: number }[];
-  /** The ground floor, those above it, and then what lies below it. */
-  floors: readonly FloorPlan[];
-}
-/** The first and the last line or column of it. */
-type Strip = readonly [from: number, to: number];
-/** From the left to the right, and how deep, in shares of the building: as in `map/designs.ts`. */
-interface Porch {
-  x0: number;
-  x1: number;
-  deep: number;
-}
-interface Stretch {
-  /** The least and the most signs it can be wide and deep, without the porch. */
-  wide: readonly [number, number];
-  deep: readonly [number, number];
-  /** Only this many lines from the back may change, and the front door is in the middle of this column. */
-  behind: number;
-  middle: number;
-}
-export interface CivicSite extends Scale {
-  id: string;
-  what: CivicPlan["what"];
-  /** The left end of its front on the map. */
-  x: number;
-  y: number;
-  /** Every floor as it is in this building, with the porch under it. A space is outside. */
-  plans: readonly (readonly string[])[];
-  /** For every floor which line and column of the drawing each of those was. */
-  fits: readonly Fit[];
-  /** For every floor what lies between its walls but is outside, such as the ground beside the porch. */
-  outside: readonly (readonly Rect[])[];
-}
 
 const PLANS: readonly CivicPlan[] = [...STATION_PLANS, ...HOSPITAL_PLANS, PRISON, PRISON_GATE];
 /** That of a police station. */

@@ -2,9 +2,9 @@
  * What is no furniture in a building where people work, from above: bars, a mirror, doors that stand open with a strip in
  * the colour of who may go through, the counter with its glass, and lines on the floor.
  */
-import type { CivicParts } from "../shops/civic";
-import type { Rect } from "../shops/layout";
-import type { Unit } from "../shops/units";
+import type { CivicParts } from "../shops/roomparts";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
 import { type Colour, PATTERN } from "./solids";
 
 type Box = (r: Rect, z: [number, number], c: Colour, pattern?: number) => void;

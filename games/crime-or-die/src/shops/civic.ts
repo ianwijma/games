@@ -9,156 +9,24 @@ import type { House } from "../map/finder";
 import { hash, Rng } from "../map/num";
 import { ZONES, type ZoneName } from "../map/settings";
 import type { City } from "../map/types";
-import type { Item, Look } from "../people/folk";
 import { headingOf, nameRooms, Places, plain, thin } from "./civicplace";
+import type { FloorPlan, LaneMark, Sign, Way, Zone } from "./civicplan";
 import { civicExits, civicHouses, civicPlanOf, civicSiteOf, levelsIn } from "./civicsite";
 import { Walk } from "./civicwalk";
 import { inWall, wallsOf } from "./civicwalls";
-import { type Hours, type Pose, Round, type Stop } from "./duty";
+import { Round, type Stop } from "./duty";
+import { Grid } from "./grid";
 import { type JobName, lookFor, works } from "./jobs";
-import type { Goods, Rgb, ShopKind, ThingName } from "./kind";
+import type { Rgb, ShopKind } from "./kind";
 import { THING_SIZE } from "./kind";
-import {
-  Grid,
-  type Placed,
-  type Point,
-  type Rect,
-  type Room,
-  type Stand,
-  type Turn,
-} from "./layout";
-import { type Halls, LIFT, type Mall } from "./mall";
+import { LIFT } from "./mall";
 import { type Fit, FREE, type Patch, type Plan, patchesOf, spotOf } from "./plan";
+import type { Halls, Room } from "./room";
+import type { Care, CivicParts, Crew, Rack } from "./roomparts";
 import { HELP } from "./shift";
-import { onMapOf, type Unit } from "./units";
-
-/** A direction on a drawing. */
-export type Way = "^" | "v" | "<" | ">";
-/** A stop of a round on the drawing: line and column, which way they look, what they do and for how many seconds. */
-export type StopMark = readonly [
-  line: number,
-  column: number,
-  way: Way,
-  pose: Pose,
-  secs: number,
-  item?: Item,
-];
-export interface Job {
-  who: JobName;
-  stops: readonly StopMark[];
-  /** The hours they are there. Always, when it is left out. */
-  when?: readonly Hours[];
-  /** Seconds of a round in which every stop has its own second: see `Round`. */
-  clock?: number;
-  item?: Item;
-  pace?: number;
-  /** Where they come from when their hours begin: a spot of the drawing, too. The stairs, when it is left out. */
-  from?: "front" | readonly [line: number, column: number];
-  /** Whoever walks in on them gets a long look first, hands in the air (row 319). */
-  stares?: true;
-}
-/** What a room is for, as the colour of its floor. */
-export type Zone =
-  | ("public" | "police" | "prison" | "tiled" | "soft" | "dark" | "yard")
-  | ("ward" | "surgery" | "cold" | "warm");
-export type RoomMark = readonly [line: number, column: number, name: string, zone: Zone];
-/** A line on the floor to follow, so many metres wide, from spot to spot on the drawing. */
-export type LaneMark = readonly [
-  colour: "red" | "green" | "blue",
-  wide: number,
-  ...spots: (readonly [line: number, column: number])[],
-];
-export interface FloorPlan {
-  plan: Plan;
-  rooms: readonly RoomMark[];
-  jobs: readonly Job[];
-  lanes?: readonly LaneMark[];
-  /** Under the ground. */
-  below?: boolean;
-}
-
-/** What a sign of the drawing stands for. */
-export interface Sign {
-  thing: ThingName;
-  /** Which way its front looks. Without it, away from the wall it stands against. */
-  look?: Way;
-  /** Metres deep, when that is less than its place: then it stands at its back. */
-  slim?: number;
-  /** Every line is one of its own. */
-  flat?: boolean;
-  /** A long one is made of pieces of about so many signs. */
-  every?: number;
-  /** Looks the same from the front and the back, and its right end is always at the right of the drawing. */
-  along?: boolean;
-  /** Its back is one of its short ends: the head of a bed. */
-  ends?: boolean;
-  /** One colour out of those of the building. */
-  tone?: number;
-}
-/** Everything that belongs to one kind of building. */
-export interface Kit {
-  kind: ShopKind;
-  signs: Readonly<Record<string, Sign>>;
-  /** Signs with a yellow line on the floor before them, and those with a white one on both sides. */
-  lines?: { before?: string; beside?: string };
-  /** Where a player can lie: in a bed to wake up in, or in one to be patched up in, and the desks that send you there. */
-  beds?: { wake: string; mend: string; desks: string };
-  /** Where a sign means something a bit different, by the name of the room. */
-  inRoom: Readonly<Record<string, Readonly<Record<string, Partial<Sign>>>>>;
-  /** What you can take from the things with these signs, by the name of the room. */
-  racks: Readonly<Record<string, { signs: string; slogan: string; goods: Goods[] }>>;
-}
-
-/** Somebody who works or waits there. */
-export interface Crew {
-  who: JobName;
-  works: boolean;
-  round: Round;
-  when: readonly Hours[] | undefined;
-  /** Where they come in when their hours begin, and go to when those end. */
-  from: Point;
-  /** What they look like. Who comes and goes is somebody else every time. */
-  look: (turn: number) => Look;
-  /** The room where they stare at whoever walks in on them. */
-  stares: string | null;
-}
-/**
- * A bed for a player: where they lie, with their head that way, and every spot beside it where they can stand when they get
- * up. There is at least one.
- */
-export interface Bed extends Stand {
-  outs: readonly [Point, ...Point[]];
-  /** You wake up in it after somebody brought you in, and whether you can be patched up in it. */
-  wakes: boolean;
-  mends: boolean;
-}
-/** What a hospital has for who is hurt, and a station for who was caught: then those are the beds in its cells. */
-export interface Care {
-  beds: Bed[];
-  /** Where you can ask for a bed. */
-  desks: Rect[];
-}
-/** Something you can take from. */
-export interface Rack {
-  rect: Rect;
-  unit: Unit;
-}
-/** What is drawn in a way of its own: see `draw/civicparts.ts`. */
-export interface CivicParts {
-  bars: Rect[];
-  /** And which way the bright side looks. Behind the other one somebody watches. */
-  mirrors: (Rect & { da: number; db: number })[];
-  windows: Rect[];
-  /** `flat`: in a wall along the front. */
-  doors: (Rect & { what: "public" | "staff" | "lock"; flat: boolean })[];
-  gates: Rect[];
-  counters: Rect[];
-  /** Windows in the counter: somebody helps you there, or "Back in 5". */
-  open: Point[];
-  shut: Point[];
-  /** Lines on the floor. */
-  paint: (Rect & { colour: Rgb })[];
-}
+import type { Placed, Point, Rect, Turn } from "./spots";
+import type { Mall, Unit } from "./unit";
+import { onMapOf } from "./units";
 
 const ZONE_FLOORS: Record<Zone, { colour: Rgb; pattern: ShopKind["floor"]["pattern"] } | null> = {
   public: null,

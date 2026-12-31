@@ -6,7 +6,7 @@
 import { type Box, inBox } from "../drive/car";
 import type { Company } from "../shops/company";
 import { Inside } from "../shops/inside";
-import type { Rect } from "../shops/layout";
+import type { Rect } from "../shops/spots";
 import { boxesOf, boxOfCart } from "./boxes";
 import { Concourse } from "./concourse";
 import { APART } from "./height";

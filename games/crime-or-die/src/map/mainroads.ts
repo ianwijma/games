@@ -1,5 +1,6 @@
 /** Step 3: the highways and boulevards of one island. They cut it into a few big shapes. */
 import { clamp, cos, Rng, sin, TAU, turn } from "./num";
+import type { RoadPlan } from "./onplan";
 import { edgeOf, type Plan } from "./plan";
 import { type CutLine, cut, emptyPoly, oriented, type Poly, split } from "./poly";
 import { numberOf, type Settings } from "./settings";
@@ -21,17 +22,6 @@ interface Layer {
   outer: Ring;
   /** Sorted by angle. None: one round piece. */
   rays: Ray[];
-}
-
-/** The main roads of an island, before the map is bent. */
-export interface RoadPlan {
-  kind: string;
-  /** The shapes between the main roads. They fill the whole city, up to the coast road. */
-  shapes: Poly[];
-  /** The whole city as one shape. */
-  whole: Poly;
-  /** How far the loop round downtown lies from the centre. 0 without one. */
-  loop: number;
 }
 
 /** The five plans islands draw from. No two islands get the same one until all five are used. */

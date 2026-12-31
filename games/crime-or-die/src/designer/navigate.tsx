@@ -3,7 +3,8 @@
  * 282). The way itself is on both maps. Also what leads somebody at all, for this app and for Transit: `useGuide`.
  */
 import { useEffect, useMemo, useState } from "react";
-import { type Goal, Guide, type News, Waypoint } from "../play/guide";
+import type { Goal, News } from "../play/goal";
+import { Guide, Waypoint } from "../play/guide";
 import { farText, spotOf } from "../play/places";
 import { Transit } from "../play/transit";
 import type { World } from "../play/world";

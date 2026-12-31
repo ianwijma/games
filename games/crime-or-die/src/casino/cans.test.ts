@@ -7,14 +7,11 @@ import { Rng } from "../map/num";
 import {
   CAN,
   Cans,
-  type CansName,
-  type CansView,
   endsWith,
   fell,
   GOAL,
   goesOn,
   LADDER,
-  MACHINES,
   mostPoints,
   newRun,
   PLAY,
@@ -22,6 +19,8 @@ import {
   RECORD,
   SHELF,
 } from "./cans";
+import { type CansName, MACHINES } from "./cansmachines";
+import type { CansView } from "./cansview";
 import { prizesIn } from "./prizes";
 
 const NAMES = Object.keys(MACHINES) as CansName[];

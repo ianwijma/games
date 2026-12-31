@@ -3,10 +3,10 @@
  * sea: a narrow neck, then a wide deck with a roller coaster, a wheel, rides and arcades. Sizes come
  * from real ones: 350 to 500 m long, a neck of 13 m and a deck of 50 to 95 m wide.
  */
+import type { Piece } from "./coastpiece";
 import type { Extras, Point } from "./extras";
 import { clamp, type Rng } from "./num";
 import { holds, type Poly } from "./poly";
-import type { Piece } from "./shore";
 import type { Land, Taken } from "./taken";
 import { PATH, SPOT, type SpotName } from "./types";
 
