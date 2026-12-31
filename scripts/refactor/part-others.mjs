@@ -14,12 +14,15 @@ const KEYS =
 /** The names are in `ASKS` there. One that what moved calls itself has to be in `through`: look whether a plan has any of those. */
 const PRESSED =
   "the test of the keys puts its own in the place of what a key begins, and fails when a key goes past that";
+/** The names are in `SOLD` there: look whether a plan has any of those. */
+const SELLS =
+  "puts `fitting` or `offer` over a player, for the shop on the screen: a plan that moves one of those has it in `through`";
 /** Of `scenes/ifs.ts`. A name that is only read stops it there, and the scene plays the question before and after the move. */
 const IFS = "a scene puts something on for one question, through the line that hands it on";
 /** Who gives `when` a player with a name that moves is another line, and the tool stops at that one. */
 const WHEN = "`when` puts something on for one question, through the line that hands it on";
 
-/** For a plan of `CityView`, and with `PLAYERS` for one of `World` or `Indoors`. */
+/** For a plan of `CityView`, `Town` or `LiveCity`, and with `PLAYERS` for one of `World` or `Indoors`. */
 export const HELPERS = [
   [
     "?",
@@ -57,8 +60,13 @@ export const HELPERS = [
     "Object.assign(all, more);",
     "`says` changes what the town answers in that test, a plain record, and no player",
   ],
-  ["?", "scenes/ifs.ts", "Reflect.set(of, k, value);", IFS],
-  ["?", "scenes/ifs.ts", "Reflect.set(of, k, was);", IFS],
+  [
+    "?",
+    "scenes/ifs.ts",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: it is a line of code.
+    "if (!Reflect.set(of, k, one)) throw new Error(`Nobody can change ${k}`);",
+    IFS,
+  ],
   [
     "?",
     "scenes/ifs.ts",
@@ -84,6 +92,6 @@ export const PLAYERS = [
     "?",
     "designer/input.test.tsx",
     "shows(() => is({ ...SOLD[name], team: null, score: 40 }));",
-    "puts `fitting` or `offer` over a player, for the shop on the screen: a plan that moves one of those has it in `through`",
+    SELLS,
   ],
 ];
