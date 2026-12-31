@@ -41,16 +41,16 @@ export interface System {
  * A town makes each of them once, in this order, when all that it has itself is there. So a class gets the town and nothing else, and
  * takes only the type of `Town` from its file. State that comes here needs a line in `MOVED` of `scenes/door.ts`.
  */
-const SYSTEMS = {
+const SYSTEM_CLASSES = {
   drivers: Drivers,
 } satisfies Readonly<Record<string, new (town: Town) => System>>;
 /** Those of one town. */
 export type Systems = {
-  readonly [Name in keyof typeof SYSTEMS]: InstanceType<(typeof SYSTEMS)[Name]>;
+  readonly [Name in keyof typeof SYSTEM_CLASSES]: InstanceType<(typeof SYSTEM_CLASSES)[Name]>;
 };
 export const systemsOf = (town: Town): Systems =>
   Object.fromEntries(
-    Object.entries(SYSTEMS).map(([name, Kind]) => [name, new Kind(town)]),
+    Object.entries(SYSTEM_CLASSES).map(([name, Kind]) => [name, new Kind(town)]),
   ) as Systems;
 
 /** One line of a list: what it does in this town. A function that gets a town is one already. */
