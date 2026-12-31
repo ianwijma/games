@@ -55,7 +55,8 @@ const TONES = [
 ] as const;
 function drawn(name: ThingName, dice: number, clock: number): Told {
   const o = new Told();
-  drawThing(name, o, [...THING_SIZE[name]], dice, TONES, undefined, clock);
+  const [long, deep] = THING_SIZE[name];
+  drawThing(name, o, [long, deep], dice, TONES, undefined, clock);
   return o;
 }
 const names = Object.keys(pins) as (keyof typeof pins)[];

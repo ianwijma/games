@@ -21,11 +21,13 @@ import { Cans } from "./cans/Cans";
 import { Casino } from "./casino";
 import type { CasinoProps } from "./casinoparts";
 import { Claw } from "./claw/Claw";
+import { buttonFor } from "./controller";
 import { Crooks } from "./crooks/Crooks";
 import { Dice } from "./dice/Dice";
 import { Liar } from "./dome/Liar";
 import { Open } from "./dome/Open";
 import { Streak } from "./dome/Streak";
+import { listenPad } from "./pads";
 import { Poker } from "./poker/Poker";
 import { Pusher } from "./pusher/Pusher";
 import { Roulette } from "./roulette/Roulette";
@@ -159,13 +161,16 @@ describe("which game is in it", () => {
     const own = [...panel().children].slice(header.length, all.length - 1 - party.length);
     expect(own.flatMap((e) => linesOf(e, 1))).toEqual(alone);
   });
-  test("no two of them are the same panel, or the test above says nothing", () => {
-    const all = ALL.map(([game, house, thing]) => {
+  test("no two of them look the same in here, or the test above says nothing", () => {
+    const looks = new Map<string, unknown>();
+    for (const [game, house, thing, Panel] of ALL) {
       shows(tableOf(game, house, thing));
-      const { way = "" } = tableOf(game, house, thing) as { way?: string };
-      return `${game} ${way} ${outline(panel()).join("\n")}`;
-    });
-    expect(new Set(all).size).toBe(ALL.length);
+      const look = linesOf(panel()).join("\n");
+      // Only one that is drawn by the same panel may look like it.
+      expect(looks.get(look) ?? Panel, `${game} in a ${house}`).toBe(Panel);
+      looks.set(look, Panel);
+    }
+    expect(new Set(looks.values()).size).toBe(17);
   });
   test("until the owner's device says how it stands there is a word, and nobody has a sum", () => {
     shows(null);
@@ -214,6 +219,33 @@ describe("above and below the game", () => {
     act(() => out.click());
     expect(leave).toHaveBeenCalledTimes(1);
     shows(seatAt("bonk"), { keys: false });
+    expect(text("footer button")).toBe(" Stand up");
+  });
+  test("and on a controller it is the button for getting up, also for who has no keys", () => {
+    const buttons = Array.from({ length: 17 }, () => ({
+      pressed: false,
+      touched: false,
+      value: 0,
+    }));
+    const pad = { id: "Xbox", mapping: "standard", connected: true, axes: [0, 0, 0, 0], buttons };
+    Object.assign(navigator, { getGamepads: () => [pad] });
+    const ends = listenPad(() => false);
+    try {
+      shows(null, { keys: false });
+      expect(text("footer button")).toBe(" Stand up");
+      buttons[10] = { pressed: true, touched: true, value: 1 };
+      const now = frames;
+      frames = [];
+      act(() => {
+        for (const call of now) call?.(0);
+      });
+      const key = panel().querySelector("footer button kbd") as HTMLElement;
+      expect(key.dataset.pad).toBe(buttonFor("leave"));
+      expect(buttonFor("leave")).not.toBe(buttonFor("use"));
+    } finally {
+      act(ends);
+      Reflect.deleteProperty(navigator, "getGamepads");
+    }
     expect(text("footer button")).toBe(" Stand up");
   });
   test("the sound is ready as soon as they sit down, and once is enough", () => {
@@ -273,6 +305,37 @@ describe("how much of the picture it covers", () => {
       [0.7, 0],
       [0, 0.5],
     ]);
+  });
+  test("when it or the screen gets another size it says so again, until they stand up", () => {
+    /** Who looks at what now, and what it does when that gets another size. */
+    const looks = new Map<object, { at: Element[]; tells: () => void }>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(tells: () => void) {
+          looks.set(this, { at: [], tells });
+        }
+        observe(el: Element) {
+          looks.get(this)?.at.push(el);
+        }
+        disconnect() {
+          looks.delete(this);
+        }
+      },
+    );
+    lies(0, 300, 400, 500);
+    shows(null);
+    const [own, ...more] = [...looks.values()];
+    expect(more).toEqual([]);
+    expect(own?.at).toEqual([panel(), place]);
+    lies(0, 600, 400, 200);
+    own?.tells();
+    expect(covers.mock.calls).toEqual([
+      [0, 0.625],
+      [0, 0.25],
+    ]);
+    act(() => root.render(null));
+    expect(looks.size).toBe(0);
   });
 });
 
