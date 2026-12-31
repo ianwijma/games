@@ -214,6 +214,26 @@ describe("with a friend", () => {
     expect(two.rivals()).toHaveLength(4);
   });
 
+  test("the boat of who asked says how many laps, and what the game sails. A medal and a best time go by their own boat", () => {
+    const { races, joins, rivals } = paperSea();
+    const [ann, bob] = [joins("ann"), joins("bob", "bobber", { x: 0, y: 5 })];
+    const boats = [ann.boat.vehicle, bob.boat.vehicle];
+    expect(boats.map(lapsFor)).toEqual([2, 1]);
+    for (const [n, who] of ["ann", "bob"].entries()) {
+      races.best.set(`${who}|splashback`, 50 + n);
+      races.best.set(`${who}|bobber`, 60 + n);
+    }
+    // Who only hears of it sees what the boat of who asked is worth.
+    races.asks(ann.guest, "race");
+    const [a, b] = boats.map((v) => timesFor(v, LAP));
+    expect(a).not.toEqual(b);
+    expect(bob.sees()).toMatchObject({ mine: false, laps: 2, medals: a, best: 51 });
+    races.asks(bob.guest, "race");
+    expect(ann.sees()).toMatchObject({ phase: "counts", laps: 2, medals: a, best: 50 });
+    expect(bob.sees()).toMatchObject({ phase: "counts", laps: 2, medals: b, best: 61 });
+    expect(rivals().map((c) => c.vehicle.name)).toEqual(Array(3).fill("splashback"));
+  });
+
   test("whoever is against the clock is alone, also with friends around", () => {
     const { races, joins } = paperSea();
     const [ann, bob] = [joins("ann"), joins("bob", "splashback", { x: 0, y: 5 })];
@@ -712,6 +732,16 @@ describe("the day ends", () => {
     run(4);
     passes(ann, 1);
     expect(ann.sees()?.next).toBe(1);
+  });
+
+  test("also the very last boat that still sails off is gone", () => {
+    const { ann, races, rivals, loose, run } = started();
+    races.asks(ann.guest, "stop");
+    for (const c of rivals().slice(1)) loose.splice(loose.indexOf(c), 1);
+    run(0.1);
+    expect(rivals()).toHaveLength(1);
+    races.stop();
+    expect(loose).toEqual([ann.boat]);
   });
 
   test("without a race there is nothing to end", () => {

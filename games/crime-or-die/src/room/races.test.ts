@@ -91,6 +91,10 @@ test("a race pays a part of the quota. For who roams free that is what a first d
   const roams = await table(2);
   const first = quotaOf(1, 2, tidyConfig({}));
   expect(roams.city().town.races.base).toBe(first);
+  // For them there is no night, so no race is ever stopped.
+  const never = vi.spyOn(roams.city().town.races, "stop");
+  await roams.t.advance(200);
+  expect(never).not.toHaveBeenCalled();
   const days = await begun(2);
   const { run } = days.head();
   if (!run) throw new Error("no days here");
@@ -105,12 +109,14 @@ test("a race pays a part of the quota. For who roams free that is what a first d
   expect(stops).toHaveBeenCalled();
 });
 
-test("the best time of everybody goes along into the next day", () => {
+test("the best time of everybody goes along into the next day, and nothing else", () => {
   const { room } = open(1);
   const { town } = room.live;
   town.races.best.set("p0|bobber", 61.5);
   room.dawn();
   expect(room.live.town).not.toBe(town);
+  // What they won and which medals were paid belongs to one day, so these are other races.
+  expect(room.live.town.races).not.toBe(town.races);
   expect([...room.live.town.races.best]).toEqual([["p0|bobber", 61.5]]);
 });
 
