@@ -11,6 +11,7 @@ import type { JobSight } from "../play/jobsight";
 import { MOST_HEAT, noLaw } from "../play/law";
 import type { RaceSight } from "../play/races";
 import { body, bytesOf, car, carLook, folkLook, near, quiet, seen, walker } from "./testnear";
+import { pose, REPORTS, rig, wheels } from "./testsays";
 import {
   type Controls,
   MOST_REPORTS,
@@ -19,16 +20,12 @@ import {
   type Near,
   type NearOil,
   type NearRaft,
-  type Pose,
   packControls,
   packNear,
   packSeats,
   parseControls,
-  type Report,
-  type Rig,
   readNear,
   readSeats,
-  type Wheels,
 } from "./wire";
 
 const holds = pinsIn(new URL("./packets.json", import.meta.url));
@@ -243,6 +240,46 @@ describe("what is close to a player", () => {
   });
 });
 
+describe("a message that is read", () => {
+  test("has nothing together with another one that somebody could write in", () => {
+    const { text } = packNear(quiet());
+    const [one, other] = [readNear(text), readNear(text)];
+    for (const name of Object.keys(one) as (keyof Near)[]) {
+      if (typeof one[name] !== "object" || one[name] === null) continue;
+      expect(one[name], name).not.toBe(other[name]);
+      expect(Object.isFrozen(one[name]), name).toBe(false);
+    }
+  });
+
+  test("knows things by any number of two bytes", () => {
+    const id = 65_535;
+    const read = readNear(
+      packNear(
+        quiet({
+          ...{ car: id, along: id, load: id, locked: id },
+          ...{ walkers: [walker(id)], bodies: [body(id)], cars: [car(id)] },
+          ...{ rafts: [raft(1, { id })], oil: [patch(1, { id })] },
+          trailers: [{ id, kind: "tank", ...near(1, 1), dir: 0 }],
+          drops: [{ id, what: "crate", ...near(1, 2), h: 0 }],
+          bags: [{ id, ...near(1, 3), much: 5, mine: false }],
+        }),
+      ).text,
+    );
+    expect(read).toMatchObject({ car: id, along: id, load: id, locked: id });
+    const all = ["walkers", "bodies", "cars", "rafts", "oil", "trailers", "drops", "bags"] as const;
+    for (const name of all) expect(read[name]?.[0]?.id, name).toBe(id);
+  });
+
+  test("measures from where the player is to the centimetre, as the page hears it", () => {
+    // Half a centimetre from what is sent. A thing seven millimetres further lies in the next step of two centimetres.
+    const x = 1234.5649;
+    const things = quiet({ x, walkers: [walker(1, { x: x + 0.007 })] });
+    const read = readNear(packNear(things).text);
+    expect(read.x).toBe(1234.56);
+    expect(read.walkers[0]?.x).toBeCloseTo(1234.58, 6);
+  });
+});
+
 describe("a message that is full", () => {
   const many = <T>(count: number, make: (id: number) => T) =>
     Array.from({ length: count }, (_, i) => make(i + 1));
@@ -269,7 +306,10 @@ describe("a message that is full", () => {
     ),
   });
 
-  /** The host writes down which looks went out by these counts: one too many, and a page waits for a car it never heard of. */
+  /**
+   * The host writes down which looks went out by these counts: one too many, and a page waits for a car it never heard of. Only the
+   * counts and the bytes that are stored for this one say up to which share of the message each list goes, such as 0.82 for the traffic.
+   */
   test("says how many of each really went along", () => {
     const { text, counts } = pinned("full", full);
     const read = readNear(text);
@@ -340,88 +380,6 @@ describe("where everybody is", () => {
 });
 
 describe("what a page says", () => {
-  const pose: Pose = {
-    ...{ x: 12.34567, y: -89.01234, h: 1.5, z: 0.25, dir: 3.33333, v: 4.4444, state: "along" },
-    ...{ shop: 4_000_000_000, burns: true, sprays: false, helmet: true, health: 77.7777 },
-    ...{ armour: 12, left: 3, arm: 5, blows: 250, sound: 15 },
-  };
-  const wheels: Wheels = {
-    ...{ ref: "c:12", x: 1.00049, y: 2, dir: 700.12345, vx: 3, vy: 4, spin: 5, h: 6, vh: 7 },
-    ...{ steer: -0.5, braking: true, burst: false, dim: true, damage: 33.3333, mends: 2 },
-    ...{ tilt: [0, 0, 0, 1], arm: 0.7, trailer: { x: 8.00001, y: 9, dir: 10 } },
-  };
-  const rig: Rig = {
-    ...{ crane: "spot:1:22", turn: 1.2345, out: 20, high: 30, x: 40, y: 50 },
-    load: { ref: "thing:7", x: 60.0004, y: 61, h: 62, dir: 63, vx: 64, vy: 65 },
-  };
-  /** One of every kind. A kind that is new has to come in here, or this does not compile. */
-  const REPORTS: Record<Report[0], Report> = {
-    in: ["in", "c:12"],
-    out: ["out", 1, 2, 3, 4, 5, 6, 7, 8, true],
-    along: ["along", "c:13"],
-    off: ["off"],
-    hit: ["hit", "b:14", 1, 2, 3, 4, 5, 6, 700.5, 7, 8, 9, 10, 11, 12],
-    ram: ["ram", "c:15", 1, 2, 3, 4],
-    pull: ["pull", "thing:16"],
-    shove: ["shove", "c:17", 1, 2],
-    batter: ["batter", "b:18", 19],
-    run: ["run", 20, 1, 2, null],
-    push: ["push", 21, 1, 2, false],
-    smash: ["smash", "thing:22", 1, 2],
-    cart: ["cart", "cart:23", 1, 2],
-    panel: ["panel", "pier:1:2:3:4", 1, 2],
-    kindle: ["kindle", 1, 2],
-    glass: ["glass", "front:0:12:3", 1, 2, 3, 4],
-    drop: ["drop"],
-    hook: ["hook", 24],
-    sell: ["sell"],
-    pay: ["pay", 25],
-    spend: ["spend", 26],
-    lose: ["lose", 27],
-    better: ["better", 6, 3],
-    garage: ["garage", 2, 5, 6],
-    bank: ["bank"],
-    bag: ["bag", 1, 2, true],
-    grab: ["grab", 28],
-    mend: ["mend", "c:29"],
-    unbox: ["unbox", "c:30"],
-    boards: ["boards", "boat:31"],
-    look: ["look", [1, 2, 3], null, [4, 5, 6]],
-    help: ["help", "bo"],
-    rob: ["rob", "bo"],
-    punch: ["punch", 32, 1, 2, 3, true],
-    dent: ["dent", "c:33", 1, 2, 3],
-    strike: ["strike", "bo", 1, 2, 3],
-    seat: ["seat", "c:34", [1, 2, 3, 4, 5, 6]],
-    launch: ["launch", 6, 1, 2, 3, 4, 5],
-    torch: ["torch", 35, 1, 2],
-    light: ["light", "tree:36"],
-    scald: ["scald", "bo", 37],
-    yield: ["yield"],
-    caught: ["caught"],
-    wanted: ["wanted", 3],
-    air: ["air", 38],
-    paint: ["paint", "c:39", [7, 8, 9]],
-    sit: ["sit", 4_000_000_001, 2, 1],
-    rise: ["rise"],
-    cough: ["cough"],
-    job: ["job", 4, true],
-    race: ["race", 3],
-    moor: ["moor", "c:40", -1, 1, 2],
-    gate: ["gate", 4_000_000_002],
-    door: ["door", 4_000_000_003, 412, true],
-    search: ["search", 4_000_000_004, 413],
-    stock: ["stock", "thing:41", "c:42"],
-    holdup: ["holdup", 4_000_000_005, -1],
-    till: ["till", 43],
-    jump: ["jump", 44],
-    bet: ["bet", 45, 46],
-    dice: ["dice", 47, [1.5, 2, 3]],
-    inside: ["inside", 4_000_000_006, 48, 1, 2, 3, true, false, "clerk"],
-    leaves: ["leaves", 4_000_000_007, 63, -5, 900_000, 2],
-    end: ["end", 15],
-    stats: ["stats"],
-  };
   const reports = Object.values(REPORTS);
 
   test("where they are and what they drive", () => {
