@@ -9,7 +9,9 @@ const { defineConfig } = await import(
   pathToFileURL(createRequire(join(game, "package.json")).resolve("vitest/config")).href
 );
 
-const { PLANT_IN, PLANT_NAMES, PLANT_ROOT } = process.env;
+const { PLANT_IN, PLANT_NAMES, PLANT_ROOT, PLANT_TOWN } = process.env;
+/** For `plant/town.mjs`: every test plays many mistakes, and says itself what it found. */
+const TOWN = { runner: join(import.meta.dirname, "plant/town-runner.mjs"), reporters: [{}] };
 
 export default defineConfig({
   root: PLANT_ROOT,
@@ -17,6 +19,7 @@ export default defineConfig({
   test: {
     fsModuleCache: false,
     isolate: false,
+    ...(PLANT_TOWN && TOWN),
     execArgv: ["--max-semi-space-size=64", "--min-semi-space-size=32"],
   },
 });

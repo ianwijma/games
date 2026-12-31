@@ -5,8 +5,9 @@
 //   node --max-semi-space-size=64 scripts/refactor/plant.mjs play/world.ts <names> [--scenes a,b] [--tests x,y] [--part 1/2] [--list]
 //
 //   <names>   The members of the class and what stands outside of it, with commas: `nitro,boosts,BOOST`.
-//   --scenes  Only scenes that begin with one of these. Otherwise all of them, and then only those that reach the line.
-//   --tests   Test files, from `games/crime-or-die`. They run only for what no scene saw.
+//   --tests   Test files, from `games/crime-or-die`. They go first, and are asked about all mistakes at once: see `plant/town.mjs`.
+//   --scenes  Only scenes that begin with one of these, for what no test saw. Otherwise all of them, and then only those that reach the
+//             line. `none`: only the tests.
 //   --most    How many scenes it tries for one mistake, those that do the most in this code first. 6 when it is not given.
 //   --part    Half of the mistakes, for two processes side by side.
 //   --list    Only says which mistakes there are.
@@ -22,6 +23,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import ts from "typescript";
+import { townSees } from "./plant/town.mjs";
 
 const GAME = join(import.meta.dirname, "../../games/crime-or-die");
 const { SyntaxKind } = ts;
@@ -253,6 +255,18 @@ async function main() {
     return;
   }
 
+  const [part, parts] = values.part.split("/").map(Number);
+  const asked = [...all.keys()].filter((k) => k % parts === part - 1);
+  // Tests first: they are asked about all mistakes at once, and the scenes one at a time.
+  const tests = values.tests?.split(",");
+  const isSeen = tests ? byTests(file, names, tests, asked, all, say) : new Set();
+  const mine = asked.filter((k) => !isSeen.has(k));
+  if (values.scenes === "none") {
+    for (const k of mine) console.log(`MISSED  ${say(k)}`);
+    console.log(`\n${isSeen.size} of ${asked.length} are seen. Missed: ${mine.length}`);
+    return;
+  }
+
   const { createServer } = await import(
     pathToFileURL(createRequire(join(GAME, "package.json")).resolve("vite")).href
   );
@@ -291,8 +305,6 @@ async function main() {
   console.log(`${all.length} mistakes. These scenes reach some of them:`);
   for (const [scene, { met }] of own) console.log(`  ${scene.name}: ${met.size}`);
 
-  const [part, parts] = values.part.split("/").map(Number);
-  const mine = [...all.keys()].filter((k) => k % parts === part - 1);
   const missed = [];
   // The scene that saw the last one goes first: it often sees the next one too.
   let order = [...own.keys()].sort((a, b) => own.get(b).met.size - own.get(a).met.size);
@@ -327,23 +339,37 @@ async function main() {
   await mustBeClean("all since the check before");
   console.log("Without a mistake every scene is still the same.");
   await server.close();
-  console.log(`No scene sees ${missed.length} of them.`);
-
-  const tests = values.tests?.split(",");
-  const isSeenBy = tests && testsWith(file, names, tests);
-  const left = missed.filter(([k, reach]) => {
+  for (const [k, reach] of missed) {
     const tried = Math.min(reach, Number(values.most));
     const how =
       reach === 0
         ? "in no scene it matters"
         : `the same in ${tried} of the ${reach} scenes where it matters`;
-    const by = isSeenBy?.(k);
-    console.log(`${by ? "a test " : "MISSED "} ${say(k)}  (${by || how})`);
-    return !by;
-  });
-  // Once more without any, or the last ones could be red because of something else.
-  isSeenBy?.(-1);
-  console.log(`\n${mine.length - left.length} of ${mine.length} are seen. Missed: ${left.length}`);
+    console.log(`MISSED  ${say(k)}  (${how})`);
+  }
+  const many = asked.length - missed.length;
+  console.log(`\n${many} of ${asked.length} are seen. Missed: ${missed.length}`);
+}
+
+/** What the tests see: all at once where that can be, and the rest in a process each. */
+function byTests(file, names, tests, asked, all, say) {
+  const { seen, alone, many } = townSees({ file, names, tests, mistakes: asked, root: GAME });
+  for (const [k, by] of seen) console.log(`a test  ${say(k)}  (${by})`);
+  const atLoad = asked.filter((k) => all[k].atLoad && !seen.has(k));
+  const rest = [...new Set([...alone, ...atLoad])];
+  console.log(`${many} tests see ${seen.size} at once. Each in a process of its own: ${rest.length}`);
+  if (rest.length > 0) {
+    const isSeenBy = testsWith(file, names, tests);
+    for (const k of rest) {
+      const by = isSeenBy(k);
+      if (!by) continue;
+      seen.set(k, by);
+      console.log(`a test  ${say(k)}  (${by})`);
+    }
+    // Once more without any, or the last ones could be red because of something else.
+    isSeenBy(-1);
+  }
+  return new Set(seen.keys());
 }
 
 /**
