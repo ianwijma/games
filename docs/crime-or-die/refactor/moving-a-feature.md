@@ -110,7 +110,7 @@ The names in the second column are those of the pilot right before its run. They
 | -------- | ------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | `rules`  | `play/races.ts`           | A class that gets the `town`, and only keeps it                                | `SYSTEM_CLASSES`, and one for each thing it does: `BEGINS`, `BEFORE`, `STEERS`, `TICKS`, `AFTER`, `DAYS`, `HEIRS` |
 | `player` | `play/world/racing.ts`    | Functions that get `me`. With a state of its own: a `Part`                     | A field or a line in `world.ts` or `indoors.ts`                                                                   |
-| `page`   | `room/mirror/races.ts`    | A class on top of the rules: what a page sends instead, and what only it knows | `PageSystems` and `PAGE_CLASSES`. A step: `FOLLOWS`                                                               |
+| `page`   | `room/mirror/races.ts`    | A class on top of the rules: what a page sends instead, and what only it knows | `PageSystems` and `PAGE_CLASSES`. What it does by itself: `FOLLOWS`, `PICTURES`, `BREAKS` and `NIGHTS`            |
 | `wire`   | `room/wire/race.ts`       | A `WirePart`: `near`, `pack`, `read`, `hear`. See "Your part of the message"   | Its own place in `LIST`, `GATHERS` and `HEARS` of `room/parts.ts`                                                 |
 | `host`   | `room/hear/race.ts`       | `{ … } satisfies Partial<Handlers>`                                            | `LIST` of `room/handlers.ts`                                                                                      |
 | `draw`   | `draw/races.ts`           | A `Drawer`                                                                     | Its own place in `draw/drawers.ts`                                                                                |
@@ -213,8 +213,10 @@ cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
 1. **Your piece in `room/mirror/` becomes the class of your page.** Its `hears` goes along as it is, `this.page` becomes `this.town`.
 2. **Its line under `Itself` in `room/part.ts` goes,** and `hear` of your part says `systems.<f>.hears(…)` where it said `chopper.hears(…)`.
 3. **Your `WirePart` goes to `wire.ts` of your folder,** with its constants, such as from how far it is told. In `room/parts.ts` only the import changes.
-4. **What `forget` and `dawn` of `Mirror` clear of your piece** they still clear by name: `this.systems.<f>.…`. What they leave alone on purpose has a test in
-   `pagepieces.test.ts`.
+4. **What a page asks of your piece by itself** stands in four lists of `room/pagesystems.ts`: `FOLLOWS` (a step), `PICTURES` (a picture), `BREAKS` (after a
+   break in the connection) and `NIGHTS` (after a night). In your lines `page.<piece>` becomes `page.systems.<f>`, and they stay where they are. Your line under
+   `Itself` goes there too. What a break leaves alone on purpose has no line, and a test: `pagebreaks.test.ts`.
+5. **Do you keep the number of a report?** `begins` and `renumber` of `Mirror` name you then, and go on doing so: `this.systems.<f>.…`. Why, stands at `renumber`.
 
 - **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
 - **Does `hear` read what another part brought?** Then it says so: `WirePart<"table", "ack">`. The compiler refuses it otherwise.
@@ -224,7 +226,8 @@ cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
 **You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
 Three parts found that only on CI.
 
-**The day.** What a town hears of the day, and what goes along into the next one, are lines in `DAYS` and `HEIRS` of `play/systems.ts`. Do not make a third way.
+**The day.** What a town hears of the day, and what goes along into the next one, are lines in `DAYS` and `HEIRS` of `play/systems.ts`. What a page throws away in the
+night is one in `NIGHTS`. Do not make another way.
 
 - **`Day` grows.** Who needs more than it has adds it to `play/theday.ts`, and to `dayOf` in `room/game.ts`: the only reason to edit that file.
 - **`HEIRS` is walked after every night,** in the same city and in another one. `isSame` says which of the two it is.
