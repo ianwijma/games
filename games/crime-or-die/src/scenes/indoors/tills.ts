@@ -137,9 +137,9 @@ export const TILLS: Scene = {
     on.wish(1, { help: true });
     on.run(1);
     on.sure(`no faster than alone: ${part()}`, Math.abs(part() - 1 / ALONE) < 0.02);
-    on.put(1, ...onMapOf(third, third.wide / 2, -4));
+    on.put(1, ...onMapOf(fourth, fourth.wide / 2, -4));
     me.inside = null;
-    on.run(0.1);
+    on.run(0.4);
     says(on, "it stops when they are gone", [me.inside === null, me.holdup === null], [true, true]);
 
     // And in the fourth they fall themselves: then nobody asks for the till any more, but it stops all the same.
