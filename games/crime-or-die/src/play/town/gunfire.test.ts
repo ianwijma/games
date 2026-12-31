@@ -11,13 +11,14 @@ import { numberOfArm } from "../../people/arms";
 import { OFFICER, shooterFor } from "../army";
 import type { Floor } from "../floor";
 import type { Hero } from "../guest";
+import type { Kerb } from "../kerb";
 import { chanceOf } from "../law";
 import type { Loose } from "../loose";
 import { PATROL } from "../patrol";
 import type { Premises } from "../premises";
 import type { Town } from "../town";
 import { SHIP } from "../vessel";
-import { ahead, box, close, HERE, NOW, start, TURNS } from "./testfoe";
+import { ahead, box, close, HERE, inOrder, NOW, start, TURNS } from "./testfoe";
 
 vi.setConfig({ testTimeout: 60_000 });
 const FROM = { ...HERE, h: 0 };
@@ -39,8 +40,14 @@ test("the dice go by how many were thrown and by the clock", () => {
   const { town } = start();
   const row = (now: number, k: number) => unit(hash(k, Math.round(now / STEP), 5, 211));
   expect([1, 2, 3].map(() => hidden(town).dice())).toEqual([0, 1, 2].map((k) => row(NOW, k)));
-  town.now = 73;
-  expect(hidden(town).dice()).toBe(row(73, 3));
+  // Rounded up as well as down: between two steps it is the closest one.
+  for (const [k, part] of [
+    [3, 0.3],
+    [4, 0.7],
+  ] as const) {
+    town.now = 73 + part * STEP;
+    expect(hidden(town).dice()).toBe(row(73 + (part > 0.5 ? STEP : 0), k));
+  }
 });
 
 test("everybody who plays sees a shot, and where it was", () => {
@@ -87,6 +94,7 @@ test("a rocket of somebody who plays, and one of the army, that everybody hears"
     [3, 4],
     [3, 4],
   ]);
+  inOrder(launch, bang);
 });
 
 // --- Somebody on the street shoots back ---
@@ -108,6 +116,7 @@ test("somebody with a gun shoots the way they look, everybody hears it, and it c
         expect(bang.mock.calls).toEqual([[HERE.x, HERE.y]]);
         const speed = close(Math.cos(way) * push, Math.sin(way) * push);
         expect(mugged.mock.calls).toEqual(hits ? [[hurts, ...speed, "street"]] : []);
+        inOrder(crack, bang, ...(hits ? [mugged] : []));
       }
     }
   }
@@ -173,6 +182,10 @@ test("it flies four metres further than they would shoot from, out of the end of
     expect(shot(8)).toBe(1);
     near.wallsAt.mockReturnValue([box(ahead(way, 5), way, 0.2, 4)]);
     expect(shot(8)).toBe(0);
+    near.wallsAt.mockReturnValue([]);
+    vi.spyOn(town.stands, "vehicleAt").mockReturnValue(car.vehicle);
+    near.kerbs.push({ what: "car", ...ahead(way, 5), dx: 1, dy: 0, h: 0 } as unknown as Kerb);
+    expect(shot(8)).toBe(0);
   }
 });
 
@@ -192,9 +205,12 @@ test("how often they hit: by how far it is, how fast you go, whether you drive, 
     const at = ahead(way, far);
     const car = sits && make("merrow", at, 1, { vx: 6, vy: -8 });
     const { guest } = player(at, { v: 3, ...(sits ? { [sits]: car } : {}) } as Partial<Hero>);
-    const chance = chanceOf(0.3 * gun.aims, far, car ? 10 : 3, car !== null, gun);
+    // As the town measures it, or it is never exactly the chance.
+    const is = Math.hypot(at.x - HERE.x, at.y - HERE.y);
+    const chance = chanceOf(0.3 * gun.aims, is, car ? 10 : 3, car !== null, gun);
     for (const [a, hits] of [
       [chance - 1e-6, true],
+      [chance, false],
       [chance + 1e-6, false],
     ] as const) {
       crack.mockClear();
@@ -374,6 +390,7 @@ test("through the window only from close by, in a car that hardly moves, and nev
     for (const [door, v, hits] of [
       [5.95, 1.95, true],
       [6.05, 1.95, false],
+      [5.95, 2, false],
       [5.95, 2.05, false],
       [6.05, 2.05, false],
     ] as const) {

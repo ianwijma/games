@@ -14,8 +14,8 @@ import type { Walker } from "../../traffic/people";
 import type { Guest, Hero } from "../guest";
 import type { Kerb, Wall } from "../kerb";
 import type { Loose } from "../loose";
-import { sameStreet } from "../teststreet";
 import { PLAIN, testSpot } from "../testspot";
+import { sameStreet } from "../teststreet";
 
 const city = makeCity({ ...defaults(), ...PLAIN });
 export const HERE = testSpot(city);
@@ -26,6 +26,12 @@ const RED: Rgb = [200, 60, 50];
 const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
 
 export const close = (...all: number[]) => all.map((n) => expect.closeTo(n, 6));
+/** The first call of each of these came after that of the one before it. */
+export function inOrder(...spies: { mock: { invocationCallOrder: number[] } }[]) {
+  const order = spies.map(({ mock }) => mock.invocationCallOrder[0] ?? Number.NaN);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(order).not.toContain(Number.NaN);
+}
 /** So many metres that way from the spot, and so many to the right of that line. */
 export const ahead = (way: number, far: number, side = 0) => ({
   x: HERE.x + Math.cos(way) * far - Math.sin(way) * side,

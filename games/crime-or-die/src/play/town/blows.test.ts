@@ -11,7 +11,7 @@ import { detour } from "../detour";
 import type { Kerb } from "../kerb";
 import type { Loose } from "../loose";
 import { boxOfKerb, pushOut } from "../nearby";
-import { ahead, box, close, HERE, NOW, start, TURNS } from "./testfoe";
+import { ahead, box, close, HERE, inOrder, NOW, start, TURNS } from "./testfoe";
 
 vi.setConfig({ testTimeout: 60_000 });
 const DOWN: State[] = ["fly", "lie"];
@@ -32,9 +32,8 @@ test("somebody who is hit flies off, bleeds, and it pays: with who it was when t
     expect(crime.mock.calls).toEqual([[me, "blow", HERE.x, HERE.y, w]]);
     const pays = { what: "person", much: 25, ...(hurt ? { who: "walker" } : {}) };
     expect(harms.mock.calls).toEqual([[me, pays, HERE.x, HERE.y]]);
-    // What the police make of it comes first: what it pays goes by how much they want you.
-    const [first = 0] = crime.mock.invocationCallOrder;
-    expect(first).toBeLessThan(harms.mock.invocationCallOrder[0] ?? 0);
+    // What the police make of it comes before what it pays, because that goes by how much they want you.
+    inOrder(splash, crime, harms);
   }
 });
 
@@ -124,6 +123,7 @@ test("a blow they can take: a step back, a bit of blood, the police hear of it, 
   const at = close(HERE.x + 0.6 * 0.18, HERE.y - 0.8 * 0.18);
   expect(nick.mock.calls).toEqual([[...at, 6, -8, 2]]);
   expect(crime.mock.calls).toEqual([[me, "blow", ...at, w]]);
+  inOrder(stagger, nick, crime);
   expect(fell).not.toHaveBeenCalled();
   // Without any speed there is no way it came from.
   town.punch(w, 1, 0, 0, me, true);
@@ -345,6 +345,7 @@ test("only cars at their own height, and not further than 24 metres along the ma
     const car = make("merrow", ahead(way, 8), way + 1.1);
     for (const [h, counts] of [
       [5.95, true],
+      [6, false],
       [6.05, false],
       [6.2, false],
       [4.05, true],
@@ -462,6 +463,7 @@ test("out of a loose car only at their own height, and nobody moves who is after
   const car = make("merrow", ahead(0.6, 0.3), 0.6);
   for (const [h, moves] of [
     [5.95, true],
+    [6, false],
     [6.05, false],
     [6.2, false],
     [4.05, true],
@@ -497,4 +499,20 @@ test("a parked car is looked at when its middle is within nine metres along the 
       expect(w.x !== HERE.x).toBe(moves);
     }
   }
+});
+
+test("exactly 24 metres is too far to walk round, and exactly nine is close enough to be pushed out", () => {
+  const { town, flow, near, person, player, make } = start();
+  // Whole numbers, or it is never exactly that.
+  const at = { x: 1000, y: 1000 };
+  const w = person("walker", 0, { ...at, foe: player(at).guest });
+  const car = make("merrow", { x: 1024, y: 1000 });
+  expect(town.wayRound(w, { x: 1045, y: 1000 }, near as never)).toBeNull();
+  car.x = 1023.9;
+  expect(town.wayRound(w, { x: 1045, y: 1000 }, near as never)).not.toBeNull();
+  const long = { ...vehicleOf("merrow"), long: 30 } as Vehicle;
+  vi.spyOn(town.stands, "vehicleAt").mockReturnValue(long);
+  near.kerbs.push(parkedCar({ x: 1009, y: 1000 }, 0));
+  flow.people.keepOut?.(w);
+  expect([w.x, w.y]).not.toEqual([1000, 1000]);
 });
