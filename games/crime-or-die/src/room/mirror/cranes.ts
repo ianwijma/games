@@ -4,7 +4,7 @@
  */
 import type { Loose } from "../../play/loose";
 import type { World } from "../../play/world";
-import { Track, mix, mixTurn, type Sample } from "../tempo";
+import { mix, mixTurn, type Sample, Track } from "../tempo";
 import type { Near, NearCrane, Rig } from "../wire";
 import { Piece } from "./piece";
 
