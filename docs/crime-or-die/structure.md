@@ -80,7 +80,7 @@ them side by side.
 | Family                      | Today                                                                                            | Later                                                         |
 | --------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
 | Casino games                | Named by hand in many files                                                                      | Its own folder, and one line in three lists                   |
-| Kinds of shop               | Most in one file, `shops/kinds.ts`                                                               | A file per group, and one list in today's order               |
+| Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts`           | The same                                                      |
 | Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                                       | One file and one line                                         |
 | Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                          | One file and one line                                         |
 | Actions and places          | `play/actions.ts`, `play/places.ts`                                                              | One ordered list of each                                      |
