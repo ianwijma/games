@@ -4,6 +4,10 @@
  * `hear.json`, so whoever moves or changes one of them sees here what is another one now.
  *
  * The town itself does nothing here: it only writes down what it was asked. What it does then is in the tests of the town.
+ *
+ * **It goes through the table, so it does not change when a handler moves to a feature.** For that these have to stay: `hear` and `take` on
+ * `LiveCity`; `denOf`, `dressed`, `bought`, `tellers`, `wishes`, `deals` and `robbed` there too; and a handler that calls `town.x()` on the
+ * town itself, and not on what is behind it.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
@@ -12,6 +16,7 @@ import { asSent, pinsIn } from "../map/testpins";
 import { numberOfArm } from "../people/arms";
 import { TANK } from "../play/army";
 import { tillOf } from "../play/holdups";
+import { endOf } from "../play/lives";
 import type { Loose } from "../play/loose";
 import { SHIP } from "../play/vessel";
 import type { Body } from "../traffic/flow";
@@ -110,7 +115,7 @@ function known(both: Both): Record<string, unknown> {
       wild,
       idle,
       damage,
-      trailer: trailer?.kind,
+      trailer: trailer && [trailer.kind, trailer.dir],
       by: by(c.by),
     };
     for (const [k, value] of Object.entries(own)) out[`c:${c.id}.${k}`] = value;
@@ -122,7 +127,10 @@ function known(both: Both): Record<string, unknown> {
   return { ...out, bought, tellers, wishes, deals, robbed };
 }
 
-/** What comes of a report, line by line: what was asked, what was sent to the pages, and what is another thing now. */
+/**
+ * What comes of a report, line by line: what was asked, what was sent to the pages, and what is another thing now. All in the order in which
+ * it happened: what was changed before the town was asked something stands above that, and what was changed after it below.
+ */
 const comesOf = (report: Report, when?: When, cuffs = false) => comesOfAll([report], when, cuffs);
 /** The same for some of them, one after the other. */
 function comesOfAll(reports: readonly Report[], when?: When, cuffs = false): string[] {
@@ -132,6 +140,22 @@ function comesOfAll(reports: readonly Report[], when?: When, cuffs = false): str
   when?.(both, says);
   ann.law.cuffs = cuffs;
   const lines: string[] = [];
+  const holding = () => asSent(known(both)) as Record<string, unknown>;
+  let last = holding();
+  /** Writes down what is another thing than the last time. */
+  const changes = () => {
+    const now = holding();
+    for (const key of new Set([...Object.keys(last), ...Object.keys(now)])) {
+      const [a, b] = [last[key], now[key]].map((v) => JSON.stringify(short(v)));
+      if (a !== b) lines.push(`${key}: ${a} -> ${b}`);
+    }
+    last = now;
+  };
+  /** The same for something that happens now, below what was changed before it. */
+  const happens = (line: string) => {
+    changes();
+    lines.push(line);
+  };
   const text = (v: unknown): string => {
     if (typeof v === "function") return "=>";
     const name = named(both, v);
@@ -141,43 +165,40 @@ function comesOfAll(reports: readonly Report[], when?: When, cuffs = false): str
     const on = whose(both) as Record<string, (...given: unknown[]) => unknown>;
     for (const name of names.split(" ")) {
       vi.spyOn(on, name).mockImplementation((...given) => {
-        lines.push(`${name}(${given.map(text).join(", ")})`);
+        happens(`${name}(${given.map(text).join(", ")})`);
         // Where the cars were at that moment, and a crash leaves neither where it was.
         if (name === "meet") {
           for (const c of given.slice(0, 2) as Loose[]) {
             lines.push(`  ${text(c)} at ${JSON.stringify(moving(c))}`);
             Object.assign(c, { x: 1, y: 2, dir: 3, vx: 4, vy: 5, spin: 6, damage: 99 });
           }
+          // That was the town, and not the report.
+          last = holding();
         }
         return says[name] ?? null;
       });
     }
   }
   vi.mocked(town.stands.unitOf).mockImplementation((shop, x, y) => {
-    lines.push(`unitOf(${shop === SHOP ? "SHOP" : shop}, ${x}, ${y})`);
+    happens(`unitOf(${shop === SHOP ? "SHOP" : shop}, ${x}, ${y})`);
     return (says.unitOf ?? null) as never;
   });
   vi.mocked(town.stands.unitsNear).mockImplementation((x, y, far) => {
-    lines.push(`unitsNear(${x}, ${y}, ${far})`);
+    happens(`unitsNear(${x}, ${y}, ${far})`);
     return (says.unitOf ? [says.unitOf] : []) as never;
   });
   vi.spyOn(town.events, "push").mockImplementation((...all) => {
-    for (const e of all) lines.push(`tells ${JSON.stringify(short(asSent(e)))}`);
+    for (const e of all) happens(`tells ${JSON.stringify(short(asSent(e)))}`);
     return 0;
   });
   live.dressed ??= (id, looks) => {
-    lines.push(`dressed(${id}, ${JSON.stringify(looks)})`);
+    happens(`dressed(${id}, ${JSON.stringify(looks)})`);
   };
 
-  const before = asSent(known(both)) as Record<string, unknown>;
   // Only what the check of the wire lets through.
   const read = must(parseControls(asSent({ ...NEUTRAL, r: reports }))).r;
   for (const one of read) inner(live).hear(ann, one);
-  const now = asSent(known(both)) as Record<string, unknown>;
-  for (const key of new Set([...Object.keys(before), ...Object.keys(now)])) {
-    const [a, b] = [before[key], now[key]].map((v) => JSON.stringify(short(v)));
-    if (a !== b) lines.push(`${key}: ${a} -> ${b}`);
-  }
+  changes();
   return lines;
 }
 
@@ -688,6 +709,12 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "too far for their fists": [["scald", "bo", 12], all(unarmed, bo(10))],
     themselves: [["scald", "ann", 12]],
     "nobody there": [["scald", "eve", 12]],
+    "they stand in a shop": [
+      ["scald", "bo", 12],
+      (o) => {
+        Object.assign(must(o.bo.pose), { shop: SHOP });
+      },
+    ],
   },
   launch: {
     "a rocket": [launch(ROCKET, 1, 9)],
@@ -695,6 +722,7 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "from as far as an arm": [launch(ROCKET, 7.9, 9)],
     "from further away": [launch(ROCKET, 8.1, 9)],
     "one that they do not have": [launch(ROCKET, 1, 9), unarmed],
+    "one that nobody knows": [launch(99, 1, 9)],
     "without rockets left": [
       launch(ROCKET, 1, 9),
       ({ ann }) => {
@@ -749,6 +777,13 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
       },
     ],
     "too far away": [["kindle", 3010, 2000], all(armed("flamer"), unarmed)],
+    "that far, with something that reaches further": [
+      ["kindle", 3010, 2000],
+      all(armed("flamer"), unarmed, ({ ann }) => {
+        const flamer = numberOfArm("flamer");
+        ann.gear = ann.gear.map((many, n) => (n === flamer ? 9 : many));
+      }),
+    ],
   },
   // --- Money, and what they have ---
   pay: { "what they have": [["pay", 12]], "more than that": [["pay", 1000]] },
@@ -762,6 +797,7 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "too far from the bank": [["bank"], all(homeless, inShop, place(60.1))],
     "in another place": [["bank"], all(homeless, inShop, place(1, "hospital"))],
     "on the street before it": [["bank"], all(homeless, place(1))],
+    "somebody else was at a teller already": [["bank"], ({ live }) => live.tellers.push("bo")],
   },
   bag: {
     "right beside them": [["bag", 3001, 2002, false]],
@@ -841,7 +877,11 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
       },
     ],
   },
-  wanted: { "in a station": [["wanted", 4], inShop], "on the street": [["wanted", 4]] },
+  wanted: {
+    "in a station": [["wanted", 4], inShop],
+    "as much as there is": [["wanted", 6], inShop],
+    "on the street": [["wanted", 4]],
+  },
   caught: { "in a station": [["caught"], inShop], "on the street": [["caught"]] },
   // --- In a casino ---
   sit: {
@@ -864,7 +904,16 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
   dice: { "a throw": [["dice", 3, [1.5, 2.5, 7]]] },
   cough: { "from behind the dealer": [["cough"]] },
   // --- Their life ---
-  end: { "in the water": [["end", 15], lived], "nobody knows how": [["end", 0], lived] },
+  end: {
+    "in the water": [["end", 15], lived],
+    "nobody knows how": [["end", 0], lived],
+    "not their first one": [
+      ["end", 15],
+      ({ ann }) => {
+        ann.stats = endOf({ ...ann.stats, now: { ...ann.stats.now, damage: 7 } }, "fall");
+      },
+    ],
+  },
   stats: { "all their lives": [["stats"], lived] },
   look: {
     "other clothes": [["look", [1, 2, 3], null, [7, 8, 9]]],
@@ -880,6 +929,14 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "who stands": [["help", "bo"], upright],
     "just close enough": [["help", "bo"], bo(3.59)],
     "too far away": [["help", "bo"], bo(3.61)],
+    "too far away the other way": [["help", "bo"], bo(0, -3.61)],
+    // The town does not ask that. No page offers it: `patient` of a player only takes who is in the same place.
+    "in another place": [
+      ["help", "bo"],
+      (o) => {
+        Object.assign(must(o.bo.pose), { shop: SHOP });
+      },
+    ],
     themselves: [
       ["help", "ann"],
       (o) => {
@@ -910,6 +967,8 @@ describe("what the town does with a report", () => {
     );
     expect(other.map(([kind]) => kind).sort()).toEqual(["along", "in", "off", "yield"]);
     expect(comesOf(["in", "c:1"], undefined, true)).toEqual([]);
+    // Nor does one that is parked come loose for them.
+    expect(comesOf(["in", "thing:28"], kerb(BOAT), true)).toEqual([]);
     expect(comesOf(["along", "c:2"], undefined, true)).toEqual([]);
     expect(comesOf(["off"], rides(2), true)).toEqual([]);
     expect(comesOf(["yield"], undefined, true)).toEqual(["ann.givesIn: false -> true"]);
@@ -938,21 +997,27 @@ describe("every report of one message", () => {
     ann.hero.h = h;
     const seen: unknown[] = [];
     vi.spyOn(town, "cough").mockImplementation(() => {
-      seen.push([town.by, town.where, town.depth]);
+      seen.push(["cough", town.by, town.where, town.depth]);
     });
-    inner(live).take(ann, { ...NEUTRAL, n: 1, r: [["cough"], ["cough"]] });
+    vi.spyOn(town.casinos, "stand").mockImplementation(() => {
+      seen.push(["rise", town.by, town.where, town.depth]);
+    });
+    inner(live).take(ann, { ...NEUTRAL, n: 1, r: [["cough"], ["rise"]] });
     return { seen, live, town, ann };
   };
 
   test("the town knows whose it is and where they are, and nobody's any more after it", () => {
     const { seen, town } = saidIn(SHOP, 3);
     expect(seen).toEqual([
-      ["ann", SHOP, 0],
-      ["ann", SHOP, 0],
+      ["cough", "ann", SHOP, 0],
+      ["rise", "ann", SHOP, 0],
     ]);
     expect([town.by, town.where, town.depth]).toEqual([null, 0, 0]);
     // Under the ground it counts how deep they are.
-    expect(saidIn(1, -6).seen[0]).toEqual(["ann", 1, -6]);
+    expect(saidIn(1, -6).seen).toEqual([
+      ["cough", "ann", 1, -6],
+      ["rise", "ann", 1, -6],
+    ]);
   });
 
   test("the second one is judged with what the first one changed", () => {
@@ -1040,7 +1105,9 @@ describe("every report of one message", () => {
   test("each is heard once, however often it comes", () => {
     const { seen, live, ann } = saidIn(0);
     expect([seen.length, ann.done]).toEqual([2, 2]);
-    inner(live).take(ann, { ...NEUTRAL, n: 2, r: [["cough"], ["cough"]] });
-    expect([seen.length, ann.done]).toEqual([3, 3]);
+    // Number 2 comes once more, and number 3 is new.
+    inner(live).take(ann, { ...NEUTRAL, n: 2, r: [["rise"], ["cough"]] });
+    const heard = seen.map((one) => (one as unknown[])[0]);
+    expect([heard, ann.done]).toEqual([["cough", "rise", "cough"], 3]);
   });
 });

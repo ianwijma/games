@@ -16,7 +16,8 @@ import type { Loose } from "../play/loose";
 import { Body, type Service } from "../traffic/flow";
 import { Walker } from "../traffic/people";
 import { Planks } from "../traffic/planks";
-import { LiveCity, TICK } from "./city";
+import { LiveCity } from "./city";
+import { TICK } from "./clock";
 import { game, type Head } from "./game";
 import { bytesOf, folkLook } from "./testnear";
 import {
@@ -196,7 +197,7 @@ describe("the same snapshot twice", () => {
     const boat = stands(room, "splashback", 15);
     const looks = () => withLooks(hears().cars);
     expect([looks(), looks(), looks(), looks()]).toEqual([[1], [1], [1], []]);
-    // It has something else behind it, or it was tied up: see `changed` in `city.ts`.
+    // It has something else behind it, or it was tied up: see `changed` in `opentown.ts`.
     live.town.moors(must(live.guests.get("ann")), boat, null);
     expect(looks()).toEqual([]);
     live.step([]);
