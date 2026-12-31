@@ -926,6 +926,7 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "just close enough": [["help", "bo"], bo(3.59)],
     "too far away": [["help", "bo"], bo(3.61)],
     "too far away the other way": [["help", "bo"], bo(0, -3.61)],
+    // The town does not ask that. No page offers it: `patient` of a player only takes who is in the same place.
     "in another place": [
       ["help", "bo"],
       (o) => {
