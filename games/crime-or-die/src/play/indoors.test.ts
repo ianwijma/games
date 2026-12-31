@@ -539,7 +539,8 @@ describe("beds", () => {
       me.friends = [];
       me.vitals.health = 20;
       expect(me.buy(0), `bed ${k + 1}`).toBe(true);
-      expect(me.inBed?.bed).toBe(bed);
+      // Equal and not the same: the room can be worked out again in between.
+      expect(me.inBed?.bed).toEqual(bed);
       me.getOutOfBed();
       // With a friend in it the next closest.
       goes(floor, bed);
