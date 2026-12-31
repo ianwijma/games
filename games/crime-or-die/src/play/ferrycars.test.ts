@@ -166,8 +166,11 @@ describe("cars that take the ferry", () => {
     for (const car of people.keys()) expect(town.passengers.has(car)).toBe(true);
     // Whoever is off because somebody hit them does not go with the ferry any more: see `drivers.ts`.
     const drives = vi.spyOn(town.drivers, "has").mockReturnValue(true);
-    for (const car of people.keys()) expect(town.passengers.has(car)).toBe(false);
-    drives.mockRestore();
+    try {
+      for (const car of people.keys()) expect(town.passengers.has(car)).toBe(false);
+    } finally {
+      drives.mockRestore();
+    }
     expect(world.use()).toBe(true);
     run(0.2);
     const { car } = hero;

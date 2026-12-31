@@ -15,8 +15,8 @@ import { PLAIN, testSpot } from "./testspot";
 
 const city = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
-/** The same word twice in a row is one: there is more than one car. */
 const said: string[] = [];
+/** The same word twice in a row is one: there is more than one car. */
 const says = (word: string) => {
   if (said.at(-1) !== word) said.push(word);
 };
@@ -40,8 +40,9 @@ function start() {
   town.uncouple(lorry);
   const [trailer] = town.trailers;
   if (!trailer) throw new Error("No trailer");
+  // These say it every time: a list that is walked twice is another game.
   for (const [name, list] of Object.entries({ BEGINS, TICKS, BEFORE, AFTER })) {
-    marks(list, () => says(name));
+    marks(list, () => void said.push(name));
   }
   for (const [name, list] of Object.entries({ STEERS, STAYS })) {
     marks(list, () => ({ has: () => says(name) }));
