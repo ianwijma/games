@@ -51,19 +51,20 @@ features/races/
 
 A feature adds one line to each list it needs, and changes nothing else outside of its folder.
 
-| List              | What is in it                                                                  | Made in |
-| ----------------- | ------------------------------------------------------------------------------ | ------- |
-| `play/systems.ts` | The order of a step, who steers, and `SYSTEM_CLASSES`: those of `town.systems` | Stage 3 |
-| `room/parts.ts`   | What each feature writes to the network and reads from it                      | Stage 3 |
-| `draw/drawers.ts` | What is drawn, in today's order                                                | Stage 3 |
-| The HUD list      | The parts of the screen while you play. Its file has no name yet               | Stage 3 |
-| The sound list    | What makes a sound. Its file has no name yet                                   | Stage 3 |
+| List                  | What is in it                                                                  | Made in |
+| --------------------- | ------------------------------------------------------------------------------ | ------- |
+| `play/systems.ts`     | The order of a step, who steers, and `SYSTEM_CLASSES`: those of `town.systems` | Stage 3 |
+| `room/pagesystems.ts` | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing     | Stage 3 |
+| `room/parts.ts`       | What each feature writes to the network and reads from it                      | Stage 3 |
+| `draw/drawers.ts`     | What is drawn, in today's order                                                | Stage 3 |
+| The HUD list          | The parts of the screen while you play. Its file has no name yet               | Stage 3 |
+| The sound list        | What makes a sound. Its file has no name yet                                   | Stage 3 |
 
 - They are **written by hand, in the order of today**. The order is part of how the game works.
 - Nothing adds itself when its file loads.
 - A list that travels as a number only grows at the end.
-- They begin empty. Until a feature has moved, it goes the old way. Only `play/systems.ts` begins full: the order of a step counts, so
-  every feature has its line there already, and changes that one when it moves.
+- They begin empty. Until a feature has moved, it goes the old way. Only `play/systems.ts` and `room/pagesystems.ts` begin full: the order
+  of a step counts, so every feature has its line there already, and changes that one when it moves.
 
 ## Families: many things of one kind
 

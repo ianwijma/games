@@ -6,8 +6,14 @@
  * page. What a page does in a step stands in `FOLLOWS`.
  *
  * **What somebody does goes up as a report, instead of being done.** For a rule in a system the page has a class of its own, that extends
- * the one with the rule: it replaces a method, and sends. So it does not matter who calls it, or by which way. What a page knows of it, and
- * the town does not, is a field of that class. A rule that is still a method of `Town` is replaced in `Mirror`.
+ * the one with the rule: it replaces a method, and sends. What a page knows of it, and the town does not, is a field of that class. A rule
+ * that is still a method of `Town` is replaced in `Mirror`.
+ *
+ * **Whoever moves such a method out of `Mirror` looks at two things:**
+ *
+ * - **Who calls it from inside the system.** `this.launch()` went past the one in `Mirror`, and meets the one in the class of the page. Then
+ *   a page sends where it did not, or twice. A test names such calls. Give what others call a name of its own.
+ * - **What came first.** Some send before they do it here, some after, and some only when it worked. That stays as it is for each of them.
  *
  * The class of a page takes only types from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file: see `part.ts`.
  */
@@ -23,22 +29,24 @@ export interface PageSystem extends System {
 }
 
 /**
+ * Those of one page: `page.systems.drivers`. Here stand only the ones with a class of their own on a page, such as
+ * `readonly races: RacesOnPage`. Written out, because the compiler cannot work it out from the list below: those classes know their page, and
+ * a page knows these.
+ */
+export interface PageSystems extends Systems {}
+/**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
- * extends it. Which of its methods a page replaces is in `pagesystems.test.ts`: whoever adds a method has to think about a page there.
+ * extends it. Without a line nothing compiles. Which of its methods a page replaces is in `pagesystems.test.ts`: whoever adds a method has
+ * to think about a page there.
  *
  * As with the town, one of these only keeps its page when it is made. `Mirror` itself has none of its own fields yet at that moment.
  */
-export const PAGE_CLASSES = {
+export const PAGE_CLASSES: {
+  readonly [Name in keyof PageSystems]: new (
+    page: PageHost,
+  ) => PageSystems[Name] & PageSystem;
+} = {
   drivers: Drivers,
-} satisfies {
-  // What it is made with is checked below. In here `PageHost` would go round in a circle: that knows these systems.
-  readonly [Name in keyof Systems]: new (
-    page: never,
-  ) => Systems[Name] & PageSystem;
-};
-/** Those of one page: `page.systems.drivers`. */
-export type PageSystems = {
-  readonly [Name in keyof typeof PAGE_CLASSES]: InstanceType<(typeof PAGE_CLASSES)[Name]>;
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

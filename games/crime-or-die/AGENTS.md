@@ -160,7 +160,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   `Rng` in `map/num.ts`.
 - **`map/` has its own sine.** `Math.sin` and friends differ per browser, so a test forbids them there. Use `map/num.ts`.
 - **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
-  report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do.
+  report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
+  `town.systems` a page can have a class of its own that does the same, and it has a step of its own: `room/pagesystems.ts`.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so
