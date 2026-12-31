@@ -1,5 +1,9 @@
 /** The police helicopter, when it is close enough to see or hear. */
-import type { Near, NearReader, NearWriter, Packs } from "./near";
+import type { Tells } from "../part";
+import type { Near, NearReader, NearWriter } from "./near";
+
+/** Metres outside of somebody's picture from where they hear it: you hear it before you see it. */
+const HEARD = 110;
 
 function packAir(w: NearWriter, near: Pick<Near, "air">) {
   const { air } = near;
@@ -26,4 +30,11 @@ function readAir(r: NearReader, near: Pick<Near, "air">) {
     near.air = { x: ax, y: ay, lx, ly, h, dir, whole, ...does, gun, gx, gy };
   }
 }
-export const AIR: Packs<"air"> = { pack: packAir, read: readAir };
+export const AIR: Tells<"air"> = {
+  near({ town }, _v, near, around) {
+    const { flying } = town;
+    near.air = flying && around.inside(flying, HEARD) ? flying : null;
+  },
+  pack: packAir,
+  read: readAir,
+};

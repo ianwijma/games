@@ -1,15 +1,63 @@
-/** What the compiler says about the list of the message. That its bytes are the same, and in the same order: `packets.test.ts`. */
+/**
+ * The lists of the message: what the compiler says about them, and their orders with the names written out. That the bytes are the same,
+ * and in the same order: `packets.test.ts`. What the owner's device tells of each: `gathers.test.ts`.
+ */
 import { expect, test } from "vitest";
 import type { WirePart } from "./part";
-import type { LeftOut } from "./parts";
+import { GATHERING, PARTS, type Wrong } from "./parts";
+import { openSea } from "./testsea";
 import type { Near } from "./wire";
 import type { Packs } from "./wire/near";
 
 test("a list of the message does not compile when something that a page has to know is in no part of it", () => {
   type Others = Packs<Exclude<keyof Near, "race">>;
   // @ts-expect-error: the race is missing. When this line is an error, nobody hears any more what they forgot.
-  const forgot: Record<LeftOut<readonly [Others]>, never> = {};
-  const packed: Record<LeftOut<readonly [Others, Packs<"race">]>, never> = {};
-  const moved: Record<LeftOut<readonly [WirePart<"race">, Others]>, never> = {};
+  const forgot: Record<Wrong<readonly [Others]>, never> = {};
+  const packed: Record<Wrong<readonly [Others, Packs<"race">]>, never> = {};
+  const moved: Record<Wrong<readonly [WirePart<"race">, Others]>, never> = {};
   expect([forgot, packed, moved]).toEqual([{}, {}, {}]);
+});
+
+test("and not when it is in two of them", () => {
+  type All = Packs<keyof Near>;
+  // @ts-expect-error: the race is there twice.
+  const twice: Record<Wrong<readonly [All, WirePart<"race">]>, never> = {};
+  // @ts-expect-error: and here with one in between.
+  const apart: Record<
+    Wrong<readonly [Packs<"race">, Packs<Exclude<keyof Near, "race">>, Packs<"race">]>,
+    never
+  > = {};
+  const once: Record<Wrong<readonly [All]>, never> = {};
+  expect([twice, apart, once]).toEqual([{}, {}, {}]);
+});
+
+/** The names that each part of a list fills in, on the owner's device. */
+function namesIn(list: typeof GATHERING): string[] {
+  const { live, ann } = openSea();
+  const around = {
+    ...{ x: 0, y: 0, inside: () => false, closest: () => [], looks: () => false },
+  } as never;
+  return list.map((part) => {
+    const near = {} as Near;
+    part.near(live, ann, near, around);
+    return Object.keys(near).join(" ");
+  });
+}
+const PLAYER = "ack money health armour helped asks gear ups car along load x y";
+
+test("the order of the bytes", () => {
+  expect(namesIn(PARTS)).toEqual([
+    ...[PLAYER, "law jails", "table", "job", "race", "locked", "barred", "watched", "rafts oil"],
+    ...["cars", "trailers", "fires", "jets", "cranes", "missing", "drops", "pools", "hoses"],
+    ...["strips", "closed", "bags", "air", "bodies", "walkers"],
+  ]);
+});
+
+test("the order in which the owner's device looks round a player", () => {
+  expect(namesIn(GATHERING)).toEqual([
+    // The traffic and the people get their numbers here, in this order.
+    ...["bodies", "walkers", "cars", "rafts oil", "fires", "pools", PLAYER, "law jails"],
+    ...["trailers", "jets", "cranes", "missing", "drops", "hoses", "strips", "closed", "bags"],
+    ...["air", "table", "watched", "barred", "job", "locked", "race"],
+  ]);
 });

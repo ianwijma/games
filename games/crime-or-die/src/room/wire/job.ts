@@ -1,6 +1,7 @@
 /** The job that a player is in, and the car that is locked because of it. */
 import type { JobSight } from "../../play/jobsight";
-import type { Near, NearReader, NearWriter, Packs } from "./near";
+import type { Tells } from "../part";
+import type { Near, NearReader, NearWriter } from "./near";
 
 /** Half a decimetre is close enough for what goes as text. */
 const short = (_: string, v: unknown) => (typeof v === "number" ? Math.round(v * 20) / 20 : v);
@@ -17,5 +18,17 @@ function readJob(r: NearReader, near: Pick<Near, "job">) {
 function readLocked(r: NearReader, near: Pick<Near, "locked">) {
   near.locked = r.u16();
 }
-export const JOB: Packs<"job"> = { pack: packJob, read: readJob };
-export const LOCKED: Packs<"locked"> = { pack: packLocked, read: readLocked };
+export const JOB: Tells<"job"> = {
+  near({ town }, v, near) {
+    near.job = town.jobOf(v);
+  },
+  pack: packJob,
+  read: readJob,
+};
+export const LOCKED: Tells<"locked"> = {
+  near({ town }, _v, near) {
+    near.locked = town.jobs.locked;
+  },
+  pack: packLocked,
+  read: readLocked,
+};
