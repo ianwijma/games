@@ -3,14 +3,14 @@ import type { Rgb } from "../../drive/vehicles";
 import { cureOf, mealOf } from "../../people/health";
 import type { Find } from "../../shops/finds";
 import type { Effect } from "../../shops/kind";
-import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../../shops/wear";
+import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../../shops/wear";
 import { isTooMuch, oneMore } from "../drink";
 import { dealsAt } from "../garage";
+import type { Indoors } from "../indoors";
 import type { Loose } from "../loose";
+import { Part } from "../part";
 import { isWeapon } from "../supplies";
 import { isShared } from "../upgrades";
-import { Part } from "../part";
-import type { Indoors } from "../indoors";
 
 /** Seconds a coffee works. */
 const AWAKE = 60;
@@ -24,7 +24,7 @@ export class Buying extends Part<Indoors> {
   /** The same for who shows it. Null: nothing, or they walked away from that till. */
   get fitting(): Fitting | null {
     const { picks } = this;
-const { style } = this.me;
+    const { style } = this.me;
     if (!picks) return null;
     const g = this.me.offer()?.goods[picks.index];
     const worn = g ? wornAs(g.does) : null;
@@ -38,7 +38,7 @@ const { style } = this.me;
   /** They take it in this colour, by its place in `SHADES`. */
   wears(shade: number): boolean {
     const { picks } = this;
-const { fitting } = this.me;
+    const { fitting } = this.me;
     if (!picks || !fitting || !SHADES[shade] || shade === fitting.now) return false;
     return this.me.buy(picks.index, shade);
   }
@@ -87,7 +87,8 @@ const { fitting } = this.me;
       return true;
     }
     // What costs nothing was not for sale: they take it out of a rack.
-    if (inside?.rackAt(inside.toRoom(this.me.hero.x, this.me.hero.y))) this.me.offends(inside, null);
+    if (inside?.rackAt(inside.toRoom(this.me.hero.x, this.me.hero.y)))
+      this.me.offends(inside, null);
     if (this.me.team !== null) this.me.town.spends(wanted.price);
     else {
       this.me.score -= wanted.price;
