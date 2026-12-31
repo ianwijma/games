@@ -183,11 +183,13 @@ export const PLANS = {
       ...["closestShop", "shopDoor", "visit", "cartSpot", "visitCart"],
     ],
     stays: {
-      ...{ banks: "", hospitals: "", stations: "", prisons: "", malls: "", dens: "" },
+      // `towers`: only `play/hotels.test.ts` asks for it, through a cast.
+      ...{ banks: "", hospitals: "", stations: "", prisons: "", towers: "", malls: "", dens: "" },
       ...{ warehouses: "", hotels: "", send: "", mallDoor: "", visitMall: "", open: "" },
       ...{ explore: "", shopDoor: "", visit: "", cartSpot: "", visitCart: "" },
     },
-    through: ["send"],
+    // `stations`: a test of the police puts another one in its place.
+    through: ["send", "stations"],
     head: "  // --- To try things: straight to a door. See `indoors/buildings.ts` ---",
   },
   home: {
