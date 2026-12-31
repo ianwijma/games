@@ -105,6 +105,36 @@ test("a race pays a part of the quota. For who roams free that is what a first d
   expect(stops).toHaveBeenCalled();
 });
 
+test("the town hears of the day right before its step. So what was won in the last one of a day still counts", async () => {
+  const days = await begun(1);
+  const { run } = days.head();
+  if (!run) throw new Error("no days here");
+  const live = days.city();
+  const { town } = live;
+  /** Every word once for as long as it is the same: a tick has more than one step. */
+  const said: string[] = [];
+  const says = (word: string) => {
+    if (said.at(-1) !== word) said.push(word);
+  };
+  vi.spyOn(town.races, "stop").mockImplementation(() => says("no race"));
+  const step = town.step.bind(town);
+  vi.spyOn(town, "step").mockImplementation(() => {
+    says(`a step by ${run.phase} for ${town.races.base}`);
+    step();
+  });
+  run.quota = 8000;
+  await days.t.advance(200);
+  // The quota is brought in, and then the clock of the day runs out by itself.
+  [run.banked, run.until] = [run.quota, live.time + 0.3];
+  await days.t.advance(600);
+  expect(run.phase).toBe("night");
+  expect(said.slice(0, 5)).toEqual([
+    "a step by day for 8000",
+    ...["no race", "a step by night for 8000"],
+    ...["no race", "a step by night for 8000"],
+  ]);
+});
+
 test("the best time of everybody goes along into the next day", () => {
   const { room } = open(1);
   const { town } = room.live;
