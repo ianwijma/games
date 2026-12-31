@@ -35,13 +35,23 @@ const start = (more: object = {}) => {
   const { me } = own;
   const travels = {
     ...{ now: { kind: "station" }, hit: null, high: null, level: null, hall: null, onRails: false },
-    ...{ step: vi.fn((..._: unknown[]) => true), nudge: vi.fn(), hallsNear: vi.fn(() => [] as unknown[]) },
+    ...{
+      step: vi.fn((..._: unknown[]) => true),
+      nudge: vi.fn(),
+      hallsNear: vi.fn(() => [] as unknown[]),
+    },
     ...{ blocks: () => false, enter: () => false, ...more },
   };
   Object.assign(me, { travels, time: 77 });
   const fling = vi.spyOn(me, "fling").mockImplementation(nothing);
   const move = (wish: Partial<Wish> = {}) => me.move({ ...HANDS, ...wish });
-  return { ...own, me, travels: travels as typeof travels & Omit<Travels, keyof typeof travels>, fling, move };
+  return {
+    ...own,
+    me,
+    travels: travels as typeof travels & Omit<Travels, keyof typeof travels>,
+    fling,
+    move,
+  };
 };
 
 describe("walking in a station", () => {
@@ -379,7 +389,10 @@ describe("what the signs say", () => {
 
   test("the ferry goes first, by the clock of the timetable, and then the stop where they stand", () => {
     const { hero, board, says } = signs();
-    expect(says()).toMatchObject({ name: "Here", list: [{ towards: "Other", in: 77, after: 500 }] });
+    expect(says()).toMatchObject({
+      name: "Here",
+      list: [{ towards: "Other", in: 77, after: 500 }],
+    });
     expect(board).not.toHaveBeenCalled();
     expect(says(false)?.name).toBe("Stop");
     expect(board.mock.calls).toEqual([[hero, 77]]);
@@ -423,7 +436,12 @@ describe("what the signs say", () => {
   test("where the ferries leave, and to which island", () => {
     const { me, flow } = signs();
     const [line] = ferries().lines;
-    const far = { ends: [{ island: 1, x: 5, y: 6 }, { island: 7, x: 7, y: 8 }] };
+    const far = {
+      ends: [
+        { island: 1, x: 5, y: 6 },
+        { island: 7, x: 7, y: 8 },
+      ],
+    };
     const islands = [{ name: "Main" }, { name: "Other" }];
     const so = { ferries: { lines: [line, far] }, city: { islands } };
     expect(when(flow, so, () => me.landings)).toEqual([

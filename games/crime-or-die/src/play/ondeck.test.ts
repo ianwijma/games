@@ -359,7 +359,8 @@ describe("off a low deck", () => {
 
   test("not on something so narrow that they fall off it again", () => {
     const edge = HALF + 0.02;
-    const strip = (wide: number) => (_: number, b: number) => b > edge + 1.25 && b < edge + 1.25 + wide;
+    const strip = (wide: number) => (_: number, b: number) =>
+      b > edge + 1.25 && b < edge + 1.25 + wide;
     expect(stands(2, 3.5, strip(0.3)).off()).toEqual(is(2, edge + 0.8, false));
     expect(stands(2, 3.5, strip(0.45)).off()).toEqual(is(2, edge + 1.3, true));
   });
@@ -479,7 +480,10 @@ describe("from boat to boat", () => {
     const corner = (box: { long: number; wide: number }, k: number, deep: number) => {
       const reach = boat.wide / 2 + LEAPS;
       const [cx, cy] = it.toMap(k * boat.long, deep);
-      const [ox, oy] = lies(0, 0, DIR + Math.PI / 4).toMap(box.long / 2 + reach, box.wide / 2 + reach);
+      const [ox, oy] = lies(0, 0, DIR + Math.PI / 4).toMap(
+        box.long / 2 + reach,
+        box.wide / 2 + reach,
+      );
       return { x: cx + ox, y: cy + oy, dir: DIR + Math.PI / 4 };
     };
     const other = town.free(vehicleOf("bobber"), [9, 9, 9], 0.4, HERE.x, HERE.y, 0);
@@ -552,7 +556,9 @@ describe("from boat to boat", () => {
     const held = vi.spyOn(town, "isHeld").mockImplementation((c) => c === other);
     expect(next()).toBeNull();
     held.mockRestore();
-    const driven = vi.spyOn(town, "driverOf").mockImplementation((c) => (c === other ? {} : null) as never);
+    const driven = vi
+      .spyOn(town, "driverOf")
+      .mockImplementation((c) => (c === other ? {} : null) as never);
     expect(next()).toBeNull();
     driven.mockRestore();
     const crewed = vi.spyOn(town, "crewed").mockImplementation((c) => c === other);
