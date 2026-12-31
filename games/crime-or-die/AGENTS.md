@@ -1,4 +1,4 @@
-# Working in Crime or Die
+# Working in Crime or Die (a proof)
 
 Read this before you change or move code here. The rules of the whole repo are in [the root file](../../AGENTS.md).
 What the game is, with a page for every part: [docs/crime-or-die](../../docs/crime-or-die/README.md). How the network
