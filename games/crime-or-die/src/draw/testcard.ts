@@ -157,8 +157,30 @@ export class Card {
   canvas = { width: 0, height: 0 };
   asked = "";
 
-  private readonly programs: Program[] = [];
+  private programs: Program[] = [];
   private readonly buffers = new Set<Buffer>();
+  /** All that was made on it and is still there, and what is from before the card was lost. */
+  private readonly things = new Set<object>();
+  private readonly gone = new WeakSet<object>();
+
+  /**
+   * The browser takes the memory of the card back, and gives an empty one. The game still holds everything that it made, and the card
+   * knows nothing of it any more. A real one draws nothing with that and does not complain. This one stops the test.
+   */
+  lose() {
+    for (const one of this.things) this.gone.add(one);
+    for (const all of [this.things, this.buffers, this.units]) all.clear();
+    this.programs = [];
+    [this.program, this.array, this.buffer] = [null, null, null];
+  }
+  private makes<T extends object>(one: T): T {
+    this.things.add(one);
+    return one;
+  }
+  private there<T extends object | null>(one: T): T {
+    if (one && this.gone.has(one)) throw new Error("The game uses what was lost with the card");
+    return one;
+  }
 
   /**
    * Begins a new picture, on a card that something else used in between. So whatever a picture does not say itself, but has from the
@@ -320,7 +342,7 @@ export class Card {
           ...{ has: new Map(), reads: [], told: new Map() },
         };
         card.programs.push(p);
-        return p;
+        return card.makes(p);
       },
       attachShader: (p: Program, s: Shader) => p.shaders.push(s),
       linkProgram(p: Program) {
@@ -348,7 +370,7 @@ export class Card {
         return program.has.has(plain(name)) ? { program, name } : null;
       },
       useProgram(p: Program) {
-        card.program = p;
+        card.program = card.there(p);
       },
       uniform1i: uniform("1i"),
       uniform1f: uniform("1f"),
@@ -356,13 +378,13 @@ export class Card {
       uniform3f: uniform("3f"),
       uniform4f: uniform("4f"),
 
-      createTexture: (): Texture => ({ holds: "empty", read: { ...READ } }),
+      createTexture: (): Texture => card.makes({ holds: "empty", read: { ...READ } }),
       activeTexture(unit: string) {
         card.unit = Number(unit.slice(7));
       },
       bindTexture(kind: string, t: Texture | null) {
         only(kind, "TEXTURE_2D");
-        card.units.set(card.unit, t);
+        card.units.set(card.unit, card.there(t));
       },
       texParameteri(kind: string, what: string, how: string) {
         only(kind, "TEXTURE_2D");
@@ -393,15 +415,16 @@ export class Card {
         t.holds = `${format} ${wide} x ${high} ${codeOf(more.at(-1) as Uint8Array)}`;
       },
 
-      createBuffer: (): Buffer => ({ bytes: 0, data: null, old: false }),
+      createBuffer: (): Buffer => card.makes({ bytes: 0, data: null, old: false }),
       deleteBuffer(b: Buffer) {
         // Whatever still draws from it draws too much.
         b.bytes = -1;
         card.buffers.delete(b);
+        card.things.delete(b);
       },
       bindBuffer(kind: string, b: Buffer) {
         only(kind, "ARRAY_BUFFER");
-        card.buffer = b;
+        card.buffer = card.there(b);
       },
       bufferData(kind: string, data: ArrayBuffer | ArrayBufferView, usage: string) {
         only(kind, "ARRAY_BUFFER");
@@ -416,10 +439,13 @@ export class Card {
         buffer.old = false;
         card.buffers.add(buffer);
       },
-      createVertexArray: (): Fields => new Map(),
-      deleteVertexArray: (a: Fields) => a.clear(),
+      createVertexArray: (): Fields => card.makes(new Map()),
+      deleteVertexArray(a: Fields) {
+        a.clear();
+        card.things.delete(a);
+      },
       bindVertexArray(a: Fields | null) {
-        card.array = a;
+        card.array = card.there(a);
       },
       enableVertexAttribArray(place: number) {
         fieldIn(card.array, place).on = true;
