@@ -90,6 +90,7 @@ slots.
 ## A feature folder
 
 A feature is one folder, `features/<feature>/`, and one line in each list it needs. `features/races/` is the first one, and the example.
+How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor/moving-a-feature.md).
 **The first word of the name of a file is its layer,** and it only has the files it needs.
 
 | File                 | What is in it                                              | Values from               | Its line goes in                           |
@@ -120,7 +121,8 @@ A feature is one folder, `features/<feature>/`, and one line in each list it nee
   to be in a list. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
   It does not see a `rules.ts` or a `player.ts` without a line, nor a list that takes something else of a file, such as a size. A line that
   a list imports and does not use is red in the lint: those lists are in `biome.json`.
-- Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. **Its scene stays in `scenes/`.**
+- Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. A test may also have a name of its own, when it is about more
+  than one layer: `sailing.test.ts`. A helper of the tests begins with `test`: `testrace.ts`. **Its scene stays in `scenes/`.**
 - From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which
   lists have one is under `contracts` in `structure.json`.
 - `hud.css` is loaded by `hud.tsx` alone, and gets its line under `sheets`.

@@ -1,4 +1,7 @@
-/** A boat race on the water: the ring and the line where it begins, the way round the next buoy, and an arrow to it. */
+/**
+ * What both maps point out of a boat race: the buoys, the next one, who they race against, and where one begins. How it looks on the
+ * water is in `features/races/draw.ts`.
+ */
 import type { World } from "../play/world";
 import type { Mark } from "./minimap";
 import { FOE, LIGHT, NEXT } from "./racecolours";
