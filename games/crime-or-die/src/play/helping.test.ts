@@ -34,6 +34,8 @@ describe("a friend who cannot get up alone", () => {
       return me.patient()?.id ?? null;
     };
     expect(finds()).toBeNull();
+    // On a roof, so it is about how much higher the one is than the other.
+    me.hero.h = 5;
     expect(finds(lies("bo"))).toBe("bo");
     expect(finds(lies("bo", BESIDE - 0.02))).toBe("bo");
     expect(finds(lies("bo", BESIDE + 0.02))).toBeNull();
@@ -71,7 +73,7 @@ describe("a friend who cannot get up alone", () => {
 
   test("gets up after a few seconds, while they kneel there", () => {
     const { me, hero, lies, helps, run } = start();
-    me.friends = [lies("bo", 0.8, { y: hero.y + 0.6 })];
+    me.friends = [lies("bo", 0.4, { y: hero.y + 0.3 })];
     const wish = { help: true, push: 1, toward: Math.PI };
     const { x, y } = hero;
     hero.v = 3;
