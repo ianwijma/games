@@ -243,6 +243,46 @@ describe("what is close to a player", () => {
   });
 });
 
+describe("a message that is read", () => {
+  test("has nothing together with another one that somebody could write in", () => {
+    const { text } = packNear(quiet());
+    const [one, other] = [readNear(text), readNear(text)];
+    for (const name of Object.keys(one) as (keyof Near)[]) {
+      if (typeof one[name] !== "object" || one[name] === null) continue;
+      expect(one[name], name).not.toBe(other[name]);
+      expect(Object.isFrozen(one[name]), name).toBe(false);
+    }
+  });
+
+  test("knows things by any number of two bytes", () => {
+    const id = 65_535;
+    const read = readNear(
+      packNear(
+        quiet({
+          ...{ car: id, along: id, load: id, locked: id },
+          ...{ walkers: [walker(id)], bodies: [body(id)], cars: [car(id)] },
+          ...{ rafts: [raft(1, { id })], oil: [patch(1, { id })] },
+          trailers: [{ id, kind: "tank", ...near(1, 1), dir: 0 }],
+          drops: [{ id, what: "crate", ...near(1, 2), h: 0 }],
+          bags: [{ id, ...near(1, 3), much: 5, mine: false }],
+        }),
+      ).text,
+    );
+    expect(read).toMatchObject({ car: id, along: id, load: id, locked: id });
+    const all = ["walkers", "bodies", "cars", "rafts", "oil", "trailers", "drops", "bags"] as const;
+    for (const name of all) expect(read[name]?.[0]?.id, name).toBe(id);
+  });
+
+  test("measures from where the player is to the centimetre, as the page hears it", () => {
+    // Half a centimetre from what is sent. A thing seven millimetres further lies in the next step of two centimetres.
+    const x = 1234.5649;
+    const things = quiet({ x, walkers: [walker(1, { x: x + 0.007 })] });
+    const read = readNear(packNear(things).text);
+    expect(read.x).toBe(1234.56);
+    expect(read.walkers[0]?.x).toBeCloseTo(1234.58, 6);
+  });
+});
+
 describe("a message that is full", () => {
   const many = <T>(count: number, make: (id: number) => T) =>
     Array.from({ length: count }, (_, i) => make(i + 1));
@@ -269,7 +309,10 @@ describe("a message that is full", () => {
     ),
   });
 
-  /** The host writes down which looks went out by these counts: one too many, and a page waits for a car it never heard of. */
+  /**
+   * The host writes down which looks went out by these counts: one too many, and a page waits for a car it never heard of. Only the
+   * counts and the bytes that are stored for this one say up to which share of the message each list goes, such as 0.82 for the traffic.
+   */
   test("says how many of each really went along", () => {
     const { text, counts } = pinned("full", full);
     const read = readNear(text);
