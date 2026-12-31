@@ -871,8 +871,6 @@ export class NearWriter extends Writer {
   x = 0;
   y = 0;
   readonly packed: Packed = { text: "", cars: 0, bodies: 0, walkers: 0, rafts: 0, oil: 0 };
-  /** The pieces that are still in this file, for the list in `parts.ts`. */
-  readonly today = PACKS;
   constructor(readonly most: number) {
     super();
   }
@@ -1208,9 +1206,12 @@ const PACKS = {
   ...{ hoses: packHoses, strips: packStrips, closed: packClosed, bags: packBags, air: packAir },
   ...{ bodies: packBodies, walkers: packWalkers },
 };
+export type Pieces = typeof PACKS;
+/** All of them in the order of the list. Once, because everybody gets 15 messages a second. */
+const PACKING = PARTS.map((part) => ("today" in part ? PACKS[part.today] : part.pack.bind(part)));
 export function packNear(near: Near, most = NEAR_MOST): Packed {
   const w = new NearWriter(most);
-  for (const part of PARTS) part.pack(w, near);
+  for (const pack of PACKING) pack(w, near);
   w.packed.text = w.text();
   return w.packed;
 }
@@ -1278,7 +1279,6 @@ export class NearReader extends Reader {
   /** Where this player is. Everything close to them is measured from here. */
   x = 0;
   y = 0;
-  readonly today = READS;
   spot(): [number, number] {
     return [this.x + this.i16() / UNIT, this.y + this.i16() / UNIT];
   }
@@ -1513,16 +1513,24 @@ const READS = {
   ...{ cranes: readCranes, missing: readMissing, drops: readDrops, pools: readPools },
   ...{ hoses: readHoses, strips: readStrips, closed: readClosed, bags: readBags, air: readAir },
   ...{ bodies: readBodies, walkers: readWalkers },
-} satisfies {
-  [P in keyof typeof PACKS]: (r: NearReader, near: Parameters<(typeof PACKS)[P]>[1]) => void;
-};
+} satisfies { [P in keyof Pieces]: (r: NearReader, near: Parameters<Pieces[P]>[1]) => void };
+const READING = PARTS.map((part) => ("today" in part ? READS[part.today] : part.read.bind(part)));
 /** Throws when the message is cut off. */
 export function readNear(text: string): Near {
   const r = new NearReader(text);
-  const near = {} as Near;
-  for (const part of PARTS) part.read(r, near);
+  const near = { ...UNREAD };
+  for (const read of READING) read(r, near);
   return near;
 }
+/** Every name of a message, so none is made while it is read: that is what takes time. */
+const UNREAD: Near = {
+  ...{ ack: 0, money: 0, health: 0, armour: 0, helped: 0, asks: false, gear: [] },
+  ...{ ups: unpackOwn(0), car: 0, along: 0, load: 0, x: 0, y: 0, law: noLaw(), jails: 0 },
+  ...{ table: null, job: null, race: null, locked: 0, barred: [], watched: null },
+  ...{ rafts: null, oil: [], cars: [], trailers: [], fires: [], jets: [], cranes: [] },
+  ...{ missing: [], drops: [], pools: [], hoses: [], strips: [], closed: [], bags: [] },
+  ...{ air: null, bodies: [], walkers: [] },
+};
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;
 

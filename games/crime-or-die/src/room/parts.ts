@@ -13,18 +13,14 @@
  */
 import type { Visitor } from "./city";
 import type { Host, Packs, WirePart } from "./part";
-import type { Near, NearWriter } from "./wire";
+import type { Near, Pieces } from "./wire";
 
-type Pieces = NearWriter["today"];
-/** A stretch that `wire.ts` still packs. It comes along with the writer and the reader: taken from that file it would be a circle. */
-function today<P extends keyof Pieces>(
-  piece: P,
-): Packs<keyof Parameters<Pieces[P]>[1] & keyof Near> {
-  return {
-    pack: (w, near) => w.today[piece](w, near as Near),
-    read: (r, near) => r.today[piece](r, near as Near),
-  };
+/** A stretch that `wire.ts` still packs and reads, by its name there. Taken from that file itself it would be a circle. */
+interface Today<P extends keyof Pieces = keyof Pieces> {
+  readonly today: P;
 }
+const today = <P extends keyof Pieces>(piece: P): Today<P> => ({ today: piece });
+export type Part = Packs | Today;
 
 const LIST = [
   today("player"),
@@ -51,21 +47,27 @@ const LIST = [
   today("air"),
   today("bodies"),
   today("walkers"),
-] as const satisfies readonly Packs[];
+] as const satisfies readonly Part[];
 
-type NamesOf<Part> = Part extends Packs<infer K> ? K : never;
+/** What a part is about, by its names in `Near`. */
+type NamesOf<P> =
+  P extends Today<infer Piece>
+    ? keyof Parameters<Pieces[Piece]>[1]
+    : P extends Packs<infer K>
+      ? K
+      : never;
 /** What of a message is in no part of such a list. */
-export type LeftOut<List extends readonly Packs[]> = Exclude<keyof Near, NamesOf<List[number]>>;
+export type LeftOut<List extends readonly Part[]> = Exclude<keyof Near, NamesOf<List[number]>>;
 /** The compiler says here what somebody took out of the list and did not put back: a name that is missing in `{}`. */
-const whole = <List extends readonly Packs[]>(
+const whole = <List extends readonly Part[]>(
   list: List,
   _leftOut: Record<LeftOut<List>, never>,
-): readonly Packs[] => list;
+): readonly Part[] => list;
 export const PARTS = whole(LIST, {});
 
 /** Those that do all of it themselves. */
 export const FEATURES = PARTS.filter((part): part is WirePart => "near" in part);
-type Told<Part> = Part extends WirePart<infer K> ? K : never;
+type Told<P> = P extends WirePart<infer K> ? K : never;
 /** What `near` in `city.ts` still says by name: everything, but for what the features in the list fill in. */
 export type ByName = Omit<Near, Told<(typeof LIST)[number]>>;
 
