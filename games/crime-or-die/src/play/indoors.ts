@@ -8,60 +8,37 @@ import type { TableView } from "../casino/table";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
-import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import { cureOf, type Friend, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "../people/health";
-import { type Cart, cartSize } from "../shops/carts";
+import type { Gear } from "../people/arms";
+import { Health, cureOf, mealOf, type Friend } from "../people/health";
+import type { Cart } from "../shops/carts";
 import type { Company } from "../shops/company";
-import { bayAt, inBay, UPGRADES_TILL } from "../shops/den";
+import { inBay } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
-import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
 import type { Lift } from "../shops/room";
 import type { Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
 import type { Buyer } from "../shops/uses";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
+import { dealsAt, leftBehind, type LeftCar } from "./garage";
 import type { Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
-import { isShut } from "./holdups";
-import {
-  banks,
-  cartSpot,
-  dens,
-  explore,
-  hospitals,
-  hotels,
-  mallDoor,
-  malls,
-  open,
-  prisons,
-  send,
-  shopDoor,
-  stations,
-  towers,
-  visit,
-  visitCart,
-  visitMall,
-  warehouses,
-} from "./indoors/buildings";
+import { banks, cartSpot, dens, explore, hospitals, hotels, mallDoor, malls, open, prisons, send, shopDoor, stations, towers, visit, visitCart, visitMall, warehouses } from "./indoors/buildings";
 import { Care } from "./indoors/care";
-import { type Before, doorTo } from "./indoors/doors";
+import { doorTo, type Before } from "./indoors/doors";
 import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { canRead, comeHome, goesInto, offers, reads, talks, waitsAtGo } from "./indoors/home";
 import { Lifts } from "./indoors/lifts";
 import { Playing } from "./indoors/playing";
-import { hotelKey, Rooms } from "./indoors/rooms";
+import { Rooms } from "./indoors/rooms";
 import { deposit, teller } from "./indoors/tellers";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
@@ -71,13 +48,13 @@ import type { Loose } from "./loose";
 import type { Haul } from "./loot";
 import type { Muzzle } from "./muzzle";
 import type { Nearby } from "./nearby";
-import { Samples } from "./samples";
 import type { Whereabouts } from "./signpost";
 import { isWeapon } from "./supplies";
 import type { Town } from "./town";
 import type { Travels } from "./travel";
-import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
+import { holdsOf, isShared, noOwn, type OwnSteps } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { Selling } from "./indoors/selling";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -85,12 +62,6 @@ const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
 const POCKET = 250;
 /** Seconds a coffee works. */
 const AWAKE = 60;
-/** Seconds that a button waits when something else is for sale on it all of a sudden. */
-const REACH = 1;
-const LATER = { soon: true } as const;
-/** How close to a stall in a station, in metres. */
-const AT_STALL = 1.8;
-const PATCHED: Goods = { name: "Patched up", price: PATCH_PRICE, does: "patch" };
 /** What a gun shop sells that also lies on the street. */
 type Arms = Extract<Effect, Find>;
 const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(does);
@@ -345,144 +316,25 @@ export abstract class Indoors {
       hidden: Boolean(this.travels?.now),
     };
   }
-  /** What the shop or cart is called where they are. */
+  /** What they can buy where they are. */
+  readonly sells = new Selling(this);
+
+  // --- What is for sale: see `indoors/selling.ts` ---
+
   place(): { name: string; slogan: string } | null {
-    const { inside, hero } = this;
-    const { rented } = this.rooms;
-    if (inside) {
-      const { title, key, mall } = inside.shopAt(inside.toRoom(hero.x, hero.y));
-      if (!mall?.hotel || !rented || rented.house !== hotelKey(key)) return title;
-      const floor = rented.floor === mall.level ? "this floor" : `floor ${rented.floor + 1}`;
-      return { name: title.name, slogan: `Your room is ${rented.number}, on ${floor}` };
-    }
-    return this.vendor();
+    return this.sells.place();
   }
-
-  /** Who sells something out here: at a food cart, or in a stall of a station. */
-  private vendor(): Stall | null {
-    const { hero, travels } = this;
-    const { now } = travels ?? {};
-    if (now?.kind !== "station") return this.cart()?.vendor ?? null;
-    if (hero.down > 0 || this.inside) return null;
-    const near = now.walk.things(hero.x, hero.y, now.at.z, AT_STALL);
-    const kiosk = near.find((t) => t.kind === "kiosk");
-    return kiosk
-      ? stallAt(kiosk.station, kiosk, inStation(kiosk.station, hero.x, hero.y)[0])
-      : null;
-  }
-  /** The food cart they stand at. */
   cart(): Cart | null {
-    const { hero } = this;
-    if (carOf(hero) || hero.down > 0 || hero.swims) return null;
-    if (this.inside || this.travels?.now) return null;
-    for (const c of this.near.carts) {
-      const [long, wide] = cartSize(c.vendor);
-      const [ex, ey] = [hero.x - c.x, hero.y - c.y];
-      const a = Math.abs(ex * c.dx + ey * c.dy) - long / 2;
-      const b = Math.abs(ey * c.dx - ex * c.dy) - wide / 2;
-      if (Math.max(a, b) < 1.5) return c;
-    }
-    return null;
+    return this.sells.cart();
   }
-
-  /** The car they drove last, as long as it is still there. */
-  private get theirs(): Loose | null {
-    return this.last && this.town.loose.includes(this.last) ? this.last : null;
-  }
-  /** What a till knows about them, to say what something does for them (feedback 214). */
   get buyer(): Buyer {
-    const { vitals, town, style } = this;
-    const { health, armour } = vitals;
-    const car = this.theirs?.vehicle.label ?? null;
-    return { health, armour, gear: this.gear, carry: town.carry, car, shoes: style.shoes > 1 };
+    return this.sells.buyer;
   }
-  /** The free bites they had. */
-  private readonly samples = new Samples();
+  offer(): { shop: string; slogan: string; goods: readonly Goods[] } | null {
+    return this.sells.offer();
+  }
   /** Every weapon they have, with its bullets. */
   abstract readonly gear: Gear;
-  /** What they can buy from here. */
-  offer(): { shop: string; slogan: string; goods: readonly Goods[] } | null {
-    const { inside, hero } = this;
-    const vendor = this.vendor();
-    if (vendor) {
-      return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods.map(withUse) };
-    }
-    if (this.hoist || this.inBed || this.seat || hero.down > 0) return null;
-    if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
-      return { shop: "Lift", slogan: "Where to?", goods: this.lifts.floorsHere() };
-    }
-    if (inside && this.care.canBePatched(inside)) {
-      const { name } = inside.unit.title;
-      return { shop: name, slogan: `Lie still for ${PATCH_TIME} seconds`, goods: [PATCHED] };
-    }
-    const at = inside?.toRoom(hero.x, hero.y);
-    const { stands, now } = this.town;
-    const bite = inside && at && this.samples.offer(inside, at, stands.taken, now);
-    if (bite) return { shop: "Free samples", slogan: "One each, please", goods: [bite] };
-    const shop = at && (inside?.tillAt(at) ?? inside?.rackAt(at));
-    const bay = this.bay();
-    if (!shop && bay >= 0 && this.town.garage) {
-      const { places, day } = this.town.garage;
-      const all = goodsAt(places, bay, day);
-      const back = `back ${bay}`;
-      if (!all.some((g) => g.gives)) this.offered.delete(back);
-      const goods = all.map((g) => {
-        const { steps: step, gives } = g;
-        // Nobody gives something back with the second of two taps that bought it.
-        const soon = gives
-          ? this.isNew({ id: back, step: gives }, this.town.now)
-          : step !== undefined && this.isNew({ id: `${g.name} ${bay}`, step });
-        return { ...g, ...(soon && LATER) };
-      });
-      return { shop: "Garage", slogan: `Place ${bay + 1} of ${places.length}`, goods };
-    }
-    if (!shop) return null;
-    if (inside && isShut(this.town.stands.taken, inside.unit, shop)) return null;
-    const { title, kind } = shop;
-    if (kind.id === UPGRADES_TILL) {
-      const goods = upgradesFor(this.ups, this.town.shared).map((g) => {
-        return { ...g, ...(g.up && this.isNew(g.up) && LATER) };
-      });
-      return { shop: title.name, slogan: title.slogan, goods };
-    }
-    const goods = kind.goods.map((odd) => {
-      const g = withUse(odd);
-      const own = this.forThem(g);
-      // What costs nothing never does: whoever has the gun takes what goes in it.
-      return g.price === 0 && !own.theirs ? { ...own, price: 0 } : own;
-    });
-    return { shop: title.name, slogan: title.slogan, goods };
-  }
-  /** Who has a weapon already gets what goes in it instead, or nothing. */
-  private forThem(g: Goods): Goods {
-    if (!isWeapon(g.does) || !this.has(g.does)) return g;
-    const { again } = armOf(numberOfArm(g.does)).gun ?? {};
-    return again ? { ...again, does: g.does } : { ...g, theirs: true };
-  }
-
-  /** The step of every upgrade as they saw it for sale last, and since when that is. */
-  private readonly offered = new Map<string, { step: number; at: number }>();
-  /**
-   * Another step of it is for sale since a moment ago, because a friend bought the one before. Whoever reached for that one
-   * did not ask for the next, that costs a lot more.
-   */
-  private isNew(
-    { id, step }: { id: string; step: number },
-    first = Number.NEGATIVE_INFINITY,
-  ): boolean {
-    const { now } = this.town;
-    const old = this.offered.get(id);
-    // The first time they see it nothing changed.
-    const at = !old ? first : old.step === step ? old.at : now;
-    this.offered.set(id, { step, at });
-    return now - at < REACH;
-  }
-  /** The place in the garage of a safehouse that they stand at, or -1. */
-  private bay(): number {
-    const { inside, hero } = this;
-    if (!inside?.unit.mall?.den) return -1;
-    return bayAt(inside.unit, inside.toRoom(hero.x, hero.y));
-  }
   /** The cars of the team that stand somewhere in the city. */
   get ownCars(): LeftCar[] {
     return leftBehind(this.town.garage?.places ?? []);
@@ -565,21 +417,21 @@ export abstract class Indoors {
     if (wanted.up && this.town.betters(wanted.up.id, wanted.up.step)) return true;
     if (wanted.does === "garage" || wanted.steps !== undefined) {
       const { places = [], day = false } = this.town.garage ?? {};
-      const deal = dealsAt(places, this.bay(), day)[index];
-      if (deal) this.town.deals(this.bay(), deal);
+      const deal = dealsAt(places, this.sells.bay(), day)[index];
+      if (deal) this.town.deals(this.sells.bay(), deal);
       return deal !== undefined;
     }
     if (wanted.does === "room" && !this.rooms.rent()) return false;
     if (wanted.does === "patch" && !(this.inside && this.care.lieDown(this.inside, true)))
       return false;
     // Nor for a car that is not there.
-    const car = this.theirs;
+    const car = this.sells.theirs;
     if ((wanted.does === "paint" || wanted.does === "plates") && !car) return false;
     // Nobody pays for bullets they cannot carry.
     if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
     const { inside } = this;
     const at = inside?.toRoom(this.hero.x, this.hero.y);
-    if (inside && at && this.samples.takes(inside, at, this.town.stands.taken, this.town.now)) {
+    if (inside && at && this.sells.samples.takes(inside, at, this.town.stands.taken, this.town.now)) {
       this.vitals.heal(mealOf(0));
       return true;
     }
