@@ -169,6 +169,9 @@ and your old file out of `typeCircles`. Then the formatter, a commit of its own.
 - **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.
 - **From inside:** when the rules call their own method that a page replaces, the page sends where it did not. A test names those calls.
 - **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.
+- **`scenes.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=5000`
+  and a limit of 8 GB.
+- **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
 - **Do not repair what you see.** An old bug is an issue on GitHub.
 
 ## Three that are not like the races
