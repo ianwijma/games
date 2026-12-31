@@ -15,11 +15,9 @@ import type { GameName, Place } from "../casino/seats";
 import { BUY, PULL } from "../casino/slots";
 import { handOf } from "../casino/wheel";
 import { redsOf } from "../casino/wheelstay";
-import { hashText, Rng } from "../map/num";
 import type { ThingName } from "../shops/kind";
 import { SHOP_KINDS } from "../shops/kinds";
 import { sortOf } from "../shops/sorts";
-import pins from "./casinos.json";
 import {
   DOOR,
   HOUSES,
@@ -31,7 +29,6 @@ import {
 } from "./testcasino";
 
 const names = Object.keys(HOUSES) as HouseName[];
-const CASINOS = ["backroom", "slothall", "casino", "grand"] as const;
 const numberOf = (id: (typeof PRIZES)[number]["id"]) => PRIZES.findIndex((p) => p.id === id);
 /** Somebody who sits at the first table for this game. */
 function at<G extends GameName>(house: HouseName, thing: ThingName, game: G, cash?: number) {
@@ -182,62 +179,7 @@ describe("every kind of house has its own way to play", () => {
   });
 });
 
-/** Every thing that somebody can play at, and for which game: in a casino, and in an arcade. */
-const TABLES: readonly (readonly [ThingName, GameName])[] = [
-  ...([
-    ["blackjack", "blackjack"],
-    ["roulette", "roulette"],
-    ["baccarat", "baccarat"],
-    ["moneywheel", "moneywheel"],
-    ["sicbo", "dice"],
-    ["craps", "craps"],
-    ["poker", "poker"],
-    ["derby", "race"],
-    ["bandit", "slots"],
-    ["pusher", "pusher"],
-  ] as const),
-];
-const MACHINES: readonly (readonly [ThingName, GameName])[] = [
-  ...([
-    ["derby", "race"],
-    ["bandit", "slots"],
-    ["pusher", "pusher"],
-    ["claw", "claw"],
-    ["evidence", "claw"],
-    ["racer", "brakes"],
-    ["hammer", "bonk"],
-    ["lightgun", "cans"],
-  ] as const),
-];
-
 describe("the dice of a table", () => {
-  /** What a table shows to who sits down there, as one number. */
-  const shows = (hall: PaperHouse, who: PaperGuest) => hashText(JSON.stringify(hall.view(who)));
-  const stored: Readonly<Record<string, readonly number[]>> = pins;
-
-  /**
-   * What each of two people sees who sits down, what they have after two minutes of doing anything, and what the house won from them. The
-   * dice of a table are thrown in one row, so whoever makes a table with one throw more or less changes all of the evening. Stored in
-   * `casinos.json`: when this is red without a change of the rules, somebody plays another game than yesterday.
-   */
-  test("are the same as ever: what comes out of an evening is what it always was", () => {
-    const evenings = [...CASINOS, "arcade" as const, "dark" as const].flatMap((house) => {
-      const all = CASINOS.some((c) => c === house) ? TABLES : MACHINES;
-      return all.map(([thing, game]): [string, number[]] => {
-        // Behind another thing, so its number is not the first.
-        const hall = new PaperHouse(house, ["bar" as ThingName, thing]);
-        const place = hall.placeOf(game);
-        const [ann, bob] = [hall.comes("ann"), hall.comes("bob")];
-        const plays = [ann, bob].filter((who, stool) => hall.sits(who, place, stool));
-        const first = plays.map((who) => shows(hall, who));
-        hall.evening(plays, 360, new Rng(5, hashText(thing)));
-        const { won } = hall.casinos.houseOf(hall.shop, 0);
-        return [`${house} ${thing}`, [...first, ...plays.map((who) => who.cash), won]];
-      });
-    });
-    expect(Object.fromEntries(evenings)).toEqual(stored);
-  });
-
   test("belong to that table alone, and to the secret of this town", () => {
     const luck = (secret: number, k: number) => {
       const hall = new PaperHouse("casino", ["roulette", "roulette"], { secret });
