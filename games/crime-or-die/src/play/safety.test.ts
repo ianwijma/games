@@ -9,9 +9,9 @@ import type { City } from "../map/types";
 import { FULL } from "../people/health";
 import { Flow } from "../traffic/flow";
 import { actionsOf, wanted } from "./actions";
+import type { Loose } from "./loose";
 import { HELMET } from "./safety";
 import { PLAIN, testSpot } from "./testspot";
-import type { Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });

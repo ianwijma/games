@@ -11,7 +11,7 @@ import { CRAFT, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { onLanding } from "../traffic/ferrylanes";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import type { Loose } from "./town";
+import type { Loose } from "./loose";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });

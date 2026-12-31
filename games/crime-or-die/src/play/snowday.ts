@@ -13,11 +13,14 @@ import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { beforeGate, type Depot, warehousesOf } from "../shops/warehouse";
 import { between, Cargo, type Haul, Hold, isFree, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
+import type { Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
+import type { Jobs, Running } from "./jobs";
+import type { Does, JobSight, JobStep } from "./jobsight";
+import type { Loose } from "./loose";
 import { Rivals } from "./rivals";
 import { beforeDealer, beforeShop, crosses, leastOf, parks, parksNear } from "./stage";
-import type { Guest, Loose, Town } from "./town";
+import type { Town } from "./town";
 
 /** Metres to the hall from the crew at least, and how many of the closest ones it can be. */
 const [FAR_HALL, CHOICE] = [280, 5] as const;

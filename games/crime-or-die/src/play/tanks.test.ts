@@ -11,11 +11,11 @@ import { actionsOf } from "./actions";
 import { CARRIER, SQUAD, STANDS_OFF, TANK, TANKS, trains } from "./army";
 import { badgeOf, dealsAt, noGarage, STOCK } from "./garage";
 import { ARMY } from "./law";
+import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import { ownOf } from "./testsquad";
-import type { Loose } from "./town";
 import { HOLDS } from "./turret";
 
 vi.setConfig({ testTimeout: 90_000 });

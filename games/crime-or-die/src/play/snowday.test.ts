@@ -11,9 +11,9 @@ import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import type { JobSight } from "./jobs";
+import type { JobSight } from "./jobsight";
+import type { Loose } from "./loose";
 import { testSpot } from "./testspot";
-import type { Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

@@ -3,10 +3,10 @@
  * oil on the sea with the fire on that, and its containers that float. What happens is up to `play/spills.ts`.
  */
 import type { Rgb } from "../drive/vehicles";
+import type { Loose } from "../play/loose";
 import { flameOf, type Patch, reachOf } from "../play/oil";
 import { BREAKS, FIRES, FLOATS, halfDown, timeOf } from "../play/shipwreck";
 import type { Spills } from "../play/spills";
-import type { Loose } from "../play/town";
 import { HOUSE, leftOf, SHIP, stacksOf } from "../play/vessel";
 import { type Flare, puff } from "./blast";
 import { smokeGoes } from "./breeze";

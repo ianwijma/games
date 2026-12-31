@@ -9,9 +9,10 @@
 import { inBox, STEP, speedOf } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { type Company, isHall } from "../shops/company";
+import { carOf, type Guest } from "./guest";
 import { BOX, CAR, Doll, FLINCHES, MOST_BOXES, PART, PARTS, RISE, WALL } from "./ragdoll";
 import { solidsNear, solidsOf } from "./solid";
-import { carOf, type Guest, type Town } from "./town";
+import type { Town } from "./town";
 import type { Rider } from "./vessel";
 
 /** What threw them. It says where the push lands: a car takes the legs away, a fist the head. */

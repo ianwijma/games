@@ -30,7 +30,8 @@ import { ALLEY_FOLK, CREW, FOLK, type Head, type Item, type Kind, YARD_FOLK } fr
 import { LOOT } from "../play/burglary";
 import { DEALS, PLACES, STOCK } from "../play/garage";
 import { KINDS as HITS, type Hit, saysOf, TEXTS } from "../play/hitlist";
-import { DOES, JOB_IDS } from "../play/jobs";
+import { JOB_IDS } from "../play/jobs";
+import { DOES } from "../play/jobsight";
 import { ENDS } from "../play/lives";
 import { RACE_ASKS } from "../play/races";
 import { OUTSIDE } from "../play/shells";

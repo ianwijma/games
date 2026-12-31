@@ -74,8 +74,9 @@ A folder imports from the rows above it, never from a row below.
 One import goes the wrong way today: `designer/worker.ts` takes `keepCity` from `room/levels.ts`. Part Q6 ends it. Do not add to
 it, and do not copy it.
 
-There is a circle too: files that take **values** from each other, inside one folder. It has 31 files in `play`, round
-`town.ts`. Circles of types only and tests are not counted. Stage 2 is about that one. Add no new ones.
+No files take **values** from each other in a circle, and the guard is red when some do. Then move what both need to a small file
+of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
+and `boxes.ts`. Circles of types only and tests are not counted.
 
 A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
 this section is only the short version.

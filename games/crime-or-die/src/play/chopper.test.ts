@@ -6,9 +6,9 @@ import type { City } from "../map/types";
 import { ARMS, numberOfArm } from "../people/arms";
 import { type Flying, HIGH, LIGHT } from "./chopper";
 import { AIR, ALL_OUT, ARMOUR, FORCES, LASTS, MOST_HEAT, PAYS, WAR, WORSE } from "./law";
+import type { Loose } from "./loose";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
-import type { Loose } from "./town";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });

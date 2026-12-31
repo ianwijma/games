@@ -28,7 +28,7 @@ import type {
 } from "../map/types";
 import type { Bite } from "../play/bites";
 import { garageOnRight } from "../play/chops";
-import { carOf } from "../play/town";
+import { carOf } from "../play/guest";
 import { type Wish, World } from "../play/world";
 import { asksSide } from "../shops/den";
 import { roomOf } from "../shops/floors";

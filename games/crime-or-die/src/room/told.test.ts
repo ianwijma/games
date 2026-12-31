@@ -12,7 +12,7 @@ import { defaults } from "../map/settings";
 import { asSent, inLines, pinsIn } from "../map/testpins";
 import type { City } from "../map/types";
 import { FOLK, type Kind } from "../people/folk";
-import type { Loose } from "../play/town";
+import type { Loose } from "../play/loose";
 import { Body, type Service } from "../traffic/flow";
 import { Walker } from "../traffic/people";
 import { Planks } from "../traffic/planks";

@@ -5,8 +5,8 @@
  * is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
  */
 import type { Flying } from "./chopper";
+import { carOf, type Guest } from "./guest";
 import type { Police } from "./police";
-import { carOf, type Guest } from "./town";
 
 /** Seconds that the spot is only red, that a burst lasts, and from there to the next time. */
 export const [AIMS, BURST, RESTS] = [0.9, 1.6, 3.4] as const;

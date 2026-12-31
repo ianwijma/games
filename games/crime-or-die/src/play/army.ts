@@ -6,7 +6,7 @@
 import { turnTo } from "../drive/car";
 import type { ArmId } from "../people/arms";
 import { GUN } from "../shops/lawconsts";
-import type { Loose } from "./town";
+import type { Loose } from "./loose";
 
 /** How somebody of the police, the FBI or the army shoots. Metres and seconds as in `GUN`. */
 export interface Shooter {

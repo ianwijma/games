@@ -11,11 +11,13 @@ import type { City } from "../map/types";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { AFLOAT } from "./afloat";
+import { SWIMS } from "./effects";
+import { carOf } from "./guest";
+import type { Loose } from "./loose";
 import { mateOf, matesOn } from "./riders";
 import { outOf, windowOf } from "./shots";
 import { goesDown } from "./sinking";
 import { testSpot } from "./testspot";
-import { carOf, type Loose, SWIMS } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

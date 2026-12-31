@@ -7,9 +7,11 @@ import { armOf, type Gun } from "../people/arms";
 import type { Walker } from "../traffic/people";
 import { isSoldier } from "./army";
 import { BROAD } from "./chopper";
+import type { Guest } from "./guest";
+import type { Loose } from "./loose";
 import type { Nearby } from "./nearby";
 import { type Muzzle, roundAhead, trace } from "./shots";
-import type { Guest, Loose, Town } from "./town";
+import type { Town } from "./town";
 
 /** Metres per second. */
 export const SPEED: Record<Shell["what"], number> = {
@@ -91,7 +93,7 @@ export const POOL_HURTS = 14;
 /** Seconds between two times that it does something, and what it does to a car, a second. */
 const [EVERY, CAR] = [0.1, 26];
 const MOST_POOLS = 24;
-/** What a rocket does: see `Bang` in `town.ts`. It pays nothing itself, only for what explodes after it. */
+/** What a rocket does: see `Bang` in `bang.ts`. It pays nothing itself, only for what explodes after it. */
 export const ROCKET = { wrecks: 5.5, pushes: 10.5, spreads: false, pays: 0 };
 /** The same for a grenade: smaller, or nobody would ever buy the rocket. */
 const GRENADE = { wrecks: 3.4, pushes: 7.5, spreads: false, pays: 0 };
@@ -108,7 +110,7 @@ const TEDDY = { wrecks: 6.5, pushes: 12, spreads: false, pays: 0 };
 const BANGS: Record<Exclude<Shell["what"], "molotov">, typeof ROCKET & { pierces?: number }> = {
   ...{ rocket: ROCKET, grenade: GRENADE, bomb: BOMB, party: PARTY, shell: SHELL, teddy: TEDDY },
 };
-/** How far those reach between the walls of a shop. All the others: see `BOOM` in `town.ts`. */
+/** How far those reach between the walls of a shop. All the others: see `BOOM` in `bang.ts`. */
 const INSIDE: Partial<Record<Shell["what"], number>> = { party: PARTY.pushes, teddy: 9 };
 /** Metres round the spot where it comes down: the fire of a bottle, or what the bang wrecks. */
 export const wideOf = (what: Gun["shot"]): number =>

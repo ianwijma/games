@@ -13,9 +13,12 @@ import { along, noHands, steer, type Way } from "./chase";
 import { MAT, type Pad } from "./dealers";
 import { takenBy } from "./drivers";
 import { type Guard, goHome, guardAt } from "./guards";
+import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
-import { carOf, type Guest, type Loose, type Town } from "./town";
+import type { Jobs, Running } from "./jobs";
+import type { Does, JobSight, JobStep } from "./jobsight";
+import type { Loose } from "./loose";
+import type { Town } from "./town";
 
 /** Metres per second it drives, and when somebody shot at it or drove into it. */
 const [SLOW, SCARED] = [8.3, 14] as const;

@@ -24,9 +24,10 @@ import { type Gateway, gatewayOf, placeOf, SLOTS, type Slot } from "../traffic/f
 import type { Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { LANES } from "./decks";
+import type { Loose } from "./loose";
 import { ridersOf } from "./riders";
 import { isSinking } from "./sinking";
-import type { Loose, Town } from "./town";
+import type { Town } from "./town";
 
 /** Metres from somebody who plays to a landing and to a ship, where these cars are there. And where a ship is empty again. */
 const [LANDS, SAILS, GONE] = [190, 280, 340] as const;

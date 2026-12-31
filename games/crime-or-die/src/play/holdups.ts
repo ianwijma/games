@@ -8,8 +8,9 @@ import { ZONES, type ZoneName } from "../map/settings";
 import type { City } from "../map/types";
 import type { Room } from "../shops/layout";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Guest } from "./guest";
 import { isWeapon } from "./supplies";
-import type { Guest, Town } from "./town";
+import type { Town } from "./town";
 
 /** Seconds until a till is empty: alone, and with a friend in the shop. */
 export const [ALONE, HELPED] = [8, 4.5];
