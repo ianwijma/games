@@ -2,7 +2,7 @@
  * What somebody feels in their hands (row 79): a phone that shakes, or a controller. Like the sound it only looks at what
  * happens, and no rule knows of it. An iPhone has no such thing for a web page.
  */
-import { armOf } from "../play/arms";
+import { armOf } from "../people/arms";
 import type { Noise } from "../play/mess";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";

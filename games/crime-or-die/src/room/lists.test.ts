@@ -25,7 +25,8 @@ import { COLOURS } from "../casino/wheelcolours";
 import { FLEET, type Rgb, TRAILERS, type TrailerName } from "../drive/vehicles";
 import { hashText } from "../map/index";
 import { inLines, pinsIn } from "../map/testpins";
-import { ARMS } from "../play/arms";
+import { ARMS } from "../people/arms";
+import { ALLEY_FOLK, CREW, FOLK, type Head, type Item, type Kind, YARD_FOLK } from "../people/folk";
 import { LOOT } from "../play/burglary";
 import { DEALS, PLACES, STOCK } from "../play/garage";
 import { KINDS as HITS, type Hit, saysOf, TEXTS } from "../play/hitlist";
@@ -40,15 +41,6 @@ import { FINDS } from "../shops/finds";
 import { SHOP_KINDS } from "../shops/kinds";
 import { OWN } from "../shops/upids";
 import { STATIONS } from "../sound/songs";
-import {
-  ALLEY_FOLK,
-  CREW,
-  FOLK,
-  type Head,
-  type Item,
-  type Kind,
-  YARD_FOLK,
-} from "../traffic/folk";
 import { body, car, carLook, folkLook, near, numbersIn, quiet, seen, walker } from "./testnear";
 import {
   type FolkState,

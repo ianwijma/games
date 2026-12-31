@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
-import { FULL } from "../play/health";
+import { FOLK, type Kind, lookOf } from "../people/folk";
+import { FULL } from "../people/health";
 import { freeShops, outside } from "../play/testshops";
 import { testSpot } from "../play/testspot";
 import { bangOf } from "../play/town";
@@ -11,7 +12,6 @@ import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { piecesOf } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 import type { TownEvent } from "./wire";

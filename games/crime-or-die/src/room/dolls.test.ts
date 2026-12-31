@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { FOLK, type Kind, lookOf } from "../people/folk";
 import { MOST_AWAKE } from "../play/dolls";
 import type { Mess } from "../play/mess";
 import { testSpot } from "../play/testspot";
-import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 

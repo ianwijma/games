@@ -295,8 +295,8 @@ export interface Fixture {
 }
 
 /**
- * `snack` and `cure`: better health, see `play/health.ts`. `vest`: armour. `room`: the key of a hotel room.
- * `floor`: the lift goes there. `bullets` and every weapon by its name: see `play/arms.ts`.
+ * `snack` and `cure`: better health, see `people/health.ts`. `vest`: armour. `room`: the key of a hotel room.
+ * `floor`: the lift goes there. `bullets` and every weapon by its name: see `people/arms.ts`.
  */
 export type Effect =
   | "snack"

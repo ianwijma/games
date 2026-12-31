@@ -4,12 +4,12 @@
  */
 import { describe, expect, test } from "vitest";
 import { asSent, inLines, pinsIn } from "../map/testpins";
+import { CREW, FOLK, type Kind } from "../people/folk";
 import type { Flying } from "../play/chopper";
 import { NO_SIGHT } from "../play/jobconsts";
 import type { JobSight } from "../play/jobs";
 import { MOST_HEAT, noLaw } from "../play/law";
 import type { RaceSight } from "../play/races";
-import { CREW, FOLK, type Kind } from "../traffic/folk";
 import { body, bytesOf, car, carLook, folkLook, near, quiet, seen, walker } from "./testnear";
 import {
   type Controls,

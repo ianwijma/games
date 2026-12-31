@@ -3,9 +3,9 @@
  * in the wall (feedback 284, 285, 344 and 345). One half of it is in `shots.ts` each time: on the street, and in a shop. No
  * screen.
  */
+import type { Friend } from "../people/health";
 import type { Inside } from "../shops/inside";
 import type { Unit } from "../shops/units";
-import type { Friend } from "./health";
 import type { Stands } from "./nearby";
 import { atFront, entryOf, exitOf, type Muzzle, type Stop, trace, traceInside } from "./shots";
 import type { Loose } from "./town";

@@ -1,7 +1,7 @@
 /** Between the street and the shops in a room (feedback 342): who walks in, who runs out, and who calls the police. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type City, defaults, Finder, makeCity } from "../map/index";
-import { ARMS, NONE, numberOfArm } from "../play/arms";
+import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { freeShops, outside } from "../play/testshops";
 import { PLAIN } from "../play/testspot";
 import { roomOf } from "../shops/floors";

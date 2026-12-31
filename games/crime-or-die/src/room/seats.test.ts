@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, NONE, numberOfArm } from "../play/arms";
+import { ARMS, NONE, numberOfArm } from "../people/arms";
+import { FOLK, type Kind, lookOf } from "../people/folk";
 import { lineThrough, seatHit, seatOf } from "../play/seats";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/town";
-import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

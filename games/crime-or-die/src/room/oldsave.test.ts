@@ -8,7 +8,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { packLevel } from "../level/index";
 import { type City, defaults } from "../map/index";
-import { CARRIES } from "../play/arms";
+import { CARRIES } from "../people/arms";
 import { badgeOf, STANDS } from "../play/garage";
 import { aimOf, KINDS } from "../play/hitlist";
 import { STRENGTHS } from "../play/law";

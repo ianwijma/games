@@ -5,7 +5,7 @@
  * `civicsite.ts`. No screen.
  */
 import { type City, diceOf, type House, hash, Rng, ZONES, type ZoneName } from "../map/index";
-import type { Item, Look } from "../traffic/folk";
+import type { Item, Look } from "../people/folk";
 import { headingOf, nameRooms, Places, plain, thin } from "./civicplace";
 import { civicExits, civicHouses, civicPlanOf, civicSiteOf, levelsIn } from "./civicsite";
 import { Walk } from "./civicwalk";

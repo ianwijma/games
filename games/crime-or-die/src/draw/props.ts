@@ -20,7 +20,7 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
-import { kindFor, type Look, lookOf } from "../traffic/folk";
+import { kindFor, type Look, lookOf } from "../people/folk";
 import { figure } from "./folk";
 import {
   BEACON,

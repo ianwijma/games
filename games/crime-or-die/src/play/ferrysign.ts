@@ -3,8 +3,9 @@
  * board. You get on by walking or driving up its ramp, so there is nothing to press. No screen.
  */
 import { APRON } from "../map/quays";
+import type { Departure } from "../traffic/departures";
 import { type Ferries, type FerryLine, LIVERY, type Sailing } from "../traffic/ferries";
-import type { Board, Departure } from "./travel";
+import type { Board } from "./travel";
 
 /** Metres from the front of a landing where its sign says something: on the concrete, and on the way to it. */
 const [WIDE, DEEP] = [36, APRON + 45] as const;

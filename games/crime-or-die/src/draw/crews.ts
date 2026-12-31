@@ -2,8 +2,8 @@
 import type { Float } from "../drive/boat";
 import { deckOf, seatOf } from "../drive/boatseats";
 import type { Vehicle } from "../drive/vehicles";
+import type { Look } from "../people/folk";
 import { mateOf, skipper } from "../play/riders";
-import type { Look } from "../traffic/folk";
 import { drawPerson } from "./folk";
 import type { Solids } from "./solids";
 import { seatOn } from "./water";
