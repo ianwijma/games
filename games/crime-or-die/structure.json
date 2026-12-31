@@ -168,9 +168,16 @@
       "hud": {
         "values": "designer",
         "types": "room",
-        "own": ["types", "rules", "draw", "sound"],
+        "own": ["types", "rules", "draw", "sound", "icons"],
         "endings": ["tsx", "ts", "css"],
         "taken": true
+      },
+      "app": {
+        "values": "designer",
+        "types": "room",
+        "own": ["types", "rules", "draw", "sound", "icons"],
+        "endings": ["tsx", "ts", "css"],
+        "whole": true
       },
       "icons": {
         "values": null,
@@ -195,15 +202,20 @@
       "room/tells.ts": ["round", "page"],
       "room/happenings.ts": ["page"],
       "room/lines.ts": ["hud"],
+      "room/boardparts.ts": ["hud"],
       "draw/drawers.ts": ["draw"],
       "draw/mapmarks.ts": ["marks"],
       "sound/parts.ts": ["sound"],
       "designer/hudparts.ts": ["hud"],
+      "designer/ownapps.tsx": ["app"],
+      "room/apps.tsx": ["app"],
       "scenes/door.ts": "*"
     }
   },
   "contracts": {
     "designer/part.ts": ["designer/hudparts.ts"],
+    "designer/apppart.ts": ["designer/ownapps.tsx", "room/apps.tsx"],
+    "room/apppart.ts": ["room/apps.tsx"],
     "play/actionpart.ts": ["play/actions.ts"],
     "play/part.ts": [],
     "play/placepart.ts": ["play/places.ts"],
@@ -214,6 +226,7 @@
     "room/act.ts": ["room/acts.ts"],
     "room/happening.ts": ["room/happenings.ts"],
     "room/linepart.ts": ["room/lines.ts"],
+    "room/boardpart.ts": ["room/boardparts.ts"],
     "sound/part.ts": ["sound/parts.ts"],
     "draw/part.ts": ["draw/drawers.ts"],
     "draw/markpart.ts": ["draw/mapmarks.ts"]

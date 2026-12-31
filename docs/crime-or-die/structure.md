@@ -48,6 +48,7 @@ features/races/
   sound.ts     what you hear of it
   hud.tsx      its part of the screen
   hud.css
+  app.tsx      its app on the phone, with app.css when it needs one
 ```
 
 - The name of the file says the layer. A feature only has the files it needs. A second file of a layer is `rules-ring.ts`.
@@ -62,23 +63,26 @@ features/races/
 A feature adds one line to each list it needs, and changes nothing else outside of its folder. What a line may do, and what it
 costs, is in the comment at the top of the file with the types.
 
-| List                   | What is in it                                                                                   | Its types                                  | Now       |
-| ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ | --------- |
-| `play/systems.ts`      | The order of a step, who steers, a new day (`DAYS`, `HEIRS`), and the classes of `town.systems` | The same file                              | Full      |
-| `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing                      | The same file. A class: `room/pagetown.ts` | Full      |
-| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes            | `room/part.ts`                             | Full      |
-| `room/handlers.ts`     | What the owner's device does with a report, by its name                                         | `room/handler.ts`                          | Full      |
-| `room/roundparts.ts`   | What features keep in the head and the save of a round, and who does what first in a tick of it | `room/roundpart.ts`                        | Full      |
-| `room/tells.ts`        | What a town hears of the head besides those: the rules of the world                             | The same file                              | Full      |
-| `room/acts.ts`         | What somebody can ask of a round, by its name                                                   | `room/act.ts`                              | Full      |
-| `room/happenings.ts`   | What a page does with an event, by its name                                                     | `room/happening.ts`                        | Full      |
-| `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on                         | `sound/part.ts`                            | Full      |
-| `draw/drawers.ts`      | What is drawn, in today's order                                                                 | `draw/part.ts`                             | Full      |
-| `designer/hudparts.ts` | The parts of the screen while you play                                                          | `designer/part.ts`                         | Full      |
-| `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together                        | `room/linepart.ts`                         | The races |
-| `play/actions.ts`      | What somebody can do where they are: the buttons, the action wheel and their keys               | `play/actionpart.ts`                       | Full      |
-| `play/places.ts`       | Every kind of place on the phone: its group, where it is, and how a cheat gets there            | `play/placepart.ts`                        | Full      |
-| `draw/mapmarks.ts`     | What the small and the big map point out: one entry for both, and an order for each             | `draw/markpart.ts`                         | Full      |
+| List                   | What is in it                                                                                   | Its types                                  | Now  |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ | ---- |
+| `play/systems.ts`      | The order of a step, who steers, a new day (`DAYS`, `HEIRS`), and the classes of `town.systems` | The same file                              | Full |
+| `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing                      | The same file. A class: `room/pagetown.ts` | Full |
+| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes            | `room/part.ts`                             | Full |
+| `room/handlers.ts`     | What the owner's device does with a report, by its name                                         | `room/handler.ts`                          | Full |
+| `room/roundparts.ts`   | What features keep in the head and the save of a round, and who does what first in a tick of it | `room/roundpart.ts`                        | Full |
+| `room/tells.ts`        | What a town hears of the head besides those: the rules of the world                             | The same file                              | Full |
+| `room/acts.ts`         | What somebody can ask of a round, by its name                                                   | `room/act.ts`                              | Full |
+| `room/happenings.ts`   | What a page does with an event, by its name                                                     | `room/happening.ts`                        | Full |
+| `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on                         | `sound/part.ts`                            | Full |
+| `draw/drawers.ts`      | What is drawn, in today's order                                                                 | `draw/part.ts`                             | Full |
+| `designer/hudparts.ts` | The parts of the screen while you play                                                          | `designer/part.ts`                         | Full |
+| `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together                        | `room/linepart.ts`                         | Full |
+| `room/boardparts.ts`   | All else on the screen of a room: beside the game, news, and what lies over it                  | `room/boardpart.ts`                        | Full |
+| `play/actions.ts`      | What somebody can do where they are: the buttons, the action wheel and their keys               | `play/actionpart.ts`                       | Full |
+| `play/places.ts`       | Every kind of place on the phone: its group, where it is, and how a cheat gets there            | `play/placepart.ts`                        | Full |
+| `draw/mapmarks.ts`     | What the small and the big map point out: one entry for both, and an order for each             | `draw/markpart.ts`                         | Full |
+| `designer/ownapps.tsx` | The apps on every phone, and the cheats of a test version                                       | `designer/apppart.ts`                      | Full |
+| `room/apps.tsx`        | The apps that need a room                                                                       | `designer/apppart.ts`, `room/apppart.ts`   | Full |
 
 The pictures of those actions are a list as well, `designer/wheelsigns.tsx`: each by the name that its line gives it.
 
@@ -112,7 +116,7 @@ them side by side.
 | Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                             | One file and one line                                         |
 | Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                | One file and one line                                         |
 | Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                       | The same                                                      |
-| Phone apps                  | `room/apps.tsx`, `designer/ownapps.tsx`                                                | One file and one line                                         |
+| Phone apps                  | One file and one line, in `room/apps.tsx` or `designer/ownapps.tsx`                    | The same                                                      |
 | Map marks                   | One entry for both maps, and an ordered list for each: `draw/mapmarks.ts`              | The same                                                      |
 | Weapons                     | `people/arms.ts` and the files that name one                                           | One definition that rules, shops, drawing, sound and HUD read |
 | Vehicles                    | One entry, and a drawing by the same name                                              | The same. New ones behind the last group of `FLEET`           |
