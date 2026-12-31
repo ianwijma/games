@@ -4,46 +4,26 @@
  */
 import type { Watched } from "../casino/eyes";
 import { levelAt } from "../casino/house";
-import { besideStool, type Place, placesOf } from "../casino/seats";
+import { besideStool, placesOf, type Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import {
-  cureOf,
-  type Friend,
-  FULL,
-  Health,
-  mealOf,
-  PATCH_PRICE,
-  PATCH_TIME,
-} from "../people/health";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { FULL, Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
 import { banksOf } from "../shops/bank";
-import { type Cart, cartSize } from "../shops/carts";
+import { cartSize, type Cart } from "../shops/carts";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicplan";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  denDoor,
-  densOf,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  isAtPig,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, arrivesAt, bayAt, denDoor, densOf, inBay, isAtBoard, isAtControl, isAtGo, isAtPig } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
-import { lootKey } from "../shops/hotel";
-import { Inside, type Opened } from "../shops/inside";
+import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { doorOf } from "../shops/layout";
 import { LIFT } from "../shops/mall";
 import { withUse } from "../shops/odds";
@@ -58,12 +38,11 @@ import { onMapOf, unitsOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
-import { AT_LOCK, AT_ROOM, lootText, PICKS, SEARCHES, searchSpot } from "./burglary";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { TALKS, type Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
@@ -83,11 +62,10 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { Rooms, hotelKey } from "./indoors/rooms";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
-/** Seconds against a locked door before it gives way. */
-const KICK = 0.8;
 /** What you have in your pocket when you begin. */
 const POCKET = 250;
 /** Seconds a coffee works. */
@@ -110,8 +88,6 @@ const [STOOL, NOBODY] = [1.25, 3];
 /** Metres per second with which somebody is thrown out of a casino, and for how many seconds they are told why. */
 const [FLUNG, TOLD_WHY] = [7.5, 6];
 const PATCHED: Goods = { name: "Patched up", price: PATCH_PRICE, does: "patch" };
-/** The building of a floor, without the number of the floor. */
-const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
 /** What a gun shop sells that also lies on the street. */
 type Arms = Extract<Effect, Find>;
 const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(does);
@@ -192,6 +168,8 @@ export abstract class Indoors {
   last: Loose | null = null;
   /** The shop that is open to the street here, and what they notice of the street in every shop close by. */
   readonly holes = new Holes(this);
+  /** The rooms of a hotel that are open for them, and the one they break into. */
+  readonly rooms = new Rooms(this);
 
   constructor(readonly town: Town) {
     this.near = town.stands.watch();
@@ -225,7 +203,7 @@ export abstract class Indoors {
   furnish(unit: Unit): Inside {
     const { stands } = this.town;
     const inside = new Inside(unit, stands.roomIn(unit).room, stands.taken);
-    for (const [key, how] of this.keys) {
+    for (const [key, how] of this.rooms.keys) {
       const [floor, number] = key.split("#");
       if (floor === unit.key) inside.opened.set(Number(number), how);
     }
@@ -275,98 +253,40 @@ export abstract class Indoors {
     return cracks(this, x, y, reach, vx, vy);
   }
 
-  // --- Hotels ---
+  // --- Hotels: see `indoors/rooms.ts` ---
 
-  /** Rooms they rented or broke into: the floor and the number, for as long as they play. */
-  readonly keys = new Map<string, Opened>();
-  /** The room they rented last. */
-  rented: { house: string; floor: number; number: number } | null = null;
-  /** How long they have been pushing against a locked door. */
-  kick = 0;
-
-  /** A free room of the hotel they stand in, on any floor. */
-  rent(): boolean {
-    const { mall, key } = this.inside?.unit ?? {};
-    if (!mall?.hotel || !key) return false;
-    const floors = levelsOf(mall);
-    const rooms = floors.flatMap((u, floor) =>
-      (roomOf(u).halls?.locks ?? [])
-        .filter((l) => !l.open && !this.keys.has(`${u.key}#${l.number}`))
-        .map((l) => ({ floor, number: l.number, key: u.key })),
-    );
-    const roll = Math.sin(this.town.now * 37.1) * 0.5 + 0.5;
-    const one = rooms[Math.floor(roll * rooms.length * 0.999)];
-    if (!one) return false;
-    this.unlock(one.key, one.number, "key");
-    this.rented = { house: hotelKey(key), floor: one.floor, number: one.number };
-    return true;
+  get keys(): Rooms["keys"] {
+    return this.rooms.keys;
   }
-  private unlock(floor: string, number: number, how: Opened) {
-    this.keys.set(`${floor}#${number}`, how);
-    this.shops.get(floor)?.opened.set(number, how);
+  get kick(): number {
+    return this.rooms.kick;
   }
-  /** Whoever keeps walking against a locked door kicks it in. */
+  set kick(kick: number) {
+    this.rooms.kick = kick;
+  }
   force(shop: Inside, da: number, db: number) {
-    const { hero } = this;
-    const lock = shop.lockAt(shop.toRoom(hero.x, hero.y), da, db);
-    this.kick = lock ? this.kick + STEP : 0;
-    if (!lock || this.kick < KICK) return;
-    this.kick = 0;
-    this.opensDoor(shop, lock, "kicked");
-    this.shake = Math.max(this.shake, 0.35);
+    return this.rooms.force(shop, da, db);
   }
-  /** Without a key. In a room the owner's device tells the others, and whoever sits at the desk. */
-  protected opensDoor(shop: Inside, { number }: Lock, how: "picked" | "kicked") {
-    this.unlock(shop.unit.key, number, how);
-    this.town.opensRoom(this.self, shop.unit, number, how === "kicked");
+  get breaking(): Rooms["breaking"] {
+    return this.rooms.breaking;
   }
-
-  // --- Breaking into a room of a hotel: see `burglary.ts` ---
-
-  /** What they do there now, for as long as they hold the button, and which part of it is done. */
-  breaking: (Break & { part: number }) | null = null;
-  /** The locked door they stand before, or the room they are in that nobody went through yet. */
+  set breaking(breaking: Rooms["breaking"]) {
+    this.rooms.breaking = breaking;
+  }
   breakHere(): Break | null {
-    const { hero, inside, town } = this;
-    if (!inside?.unit.mall?.hotel || hero.down > 0 || hero.z > 0) return null;
-    if (this.seat || this.inBed || this.hoist || this.lifting) return null;
-    const p = inside.toRoom(hero.x, hero.y);
-    for (const lock of inside.room.halls?.locks ?? []) {
-      const open = inside.isOpen(lock);
-      const at = open ? searchSpot(lock) : lock.before;
-      if (Math.hypot(p.a - at.a, p.b - at.b) > (open ? AT_ROOM : AT_LOCK)) continue;
-      if (!open) return { shop: inside, lock, what: "lock" };
-      // What they paid for is their own.
-      if (inside.opened.get(lock.number) === "key") return null;
-      const empty = town.stands.taken.has(lootKey(inside.unit, lock.number));
-      return empty ? null : { shop: inside, lock, what: "room" };
-    }
-    return null;
+    return this.rooms.breakHere();
   }
-  /** For as long as they hold the button. Whoever lets go begins again. */
-  protected breaks(holds: boolean): boolean {
-    const here = holds ? this.breakHere() : null;
-    const { breaking, hero } = this;
-    if (!here) {
-      this.breaking = null;
-      return false;
-    }
-    const { shop, lock, what } = here;
-    const same = breaking?.lock === lock && breaking.what === what;
-    const part = (same ? breaking.part : 0) + STEP / (what === "lock" ? PICKS : SEARCHES);
-    this.breaking = { ...here, part };
-    hero.v = 0;
-    if (what === "lock") [hero.dx, hero.dy] = shop.wayOnMap(lock.before.da, lock.before.db);
-    if (part < 1) return true;
-    this.breaking = null;
-    if (what === "lock") this.opensDoor(shop, lock, "picked");
-    else this.town.searchesRoom(this.self, shop.unit, lock.number);
-    return true;
+  breaks(holds: boolean): boolean {
+    return this.rooms.breaks(holds);
   }
-  /** What they found last, in words, and how often that was: for who shows it. */
-  haul: { text: string; times: number } | null = null;
-  hauled({ what, much, heard }: Haul) {
-    this.haul = { text: lootText(what, much, heard), times: (this.haul?.times ?? 0) + 1 };
+  get haul(): Rooms["haul"] {
+    return this.rooms.haul;
+  }
+  set haul(haul: Rooms["haul"]) {
+    this.rooms.haul = haul;
+  }
+  hauled(haul: Haul) {
+    return this.rooms.hauled(haul);
   }
 
   /** In the lift: to which floor, and how long the ride takes already. */
@@ -471,7 +391,8 @@ export abstract class Indoors {
   }
   /** What the shop or cart is called where they are. */
   place(): { name: string; slogan: string } | null {
-    const { inside, hero, rented } = this;
+    const { inside, hero } = this;
+const { rented } = this.rooms;
     if (inside) {
       const { title, key, mall } = inside.shopAt(inside.toRoom(hero.x, hero.y));
       if (!mall?.hotel || !rented || rented.house !== hotelKey(key)) return title;
@@ -692,7 +613,7 @@ export abstract class Indoors {
       if (deal) this.town.deals(this.bay(), deal);
       return deal !== undefined;
     }
-    if (wanted.does === "room" && !this.rent()) return false;
+    if (wanted.does === "room" && !this.rooms.rent()) return false;
     if (wanted.does === "patch" && !(this.inside && this.lieDown(this.inside, true))) return false;
     // Nor for a car that is not there.
     const car = this.theirs;
