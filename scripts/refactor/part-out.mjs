@@ -13,6 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 const ROOT = join(import.meta.dirname, "../..");
@@ -188,7 +189,7 @@ function handsOn(member, type, { field }) {
 }
 
 /** Both files after the move. */
-function moved(text, plan) {
+export function moved(text, plan) {
   const { names, field, part, outside, stays } = plan;
   const tree = treeOf(text);
   const own = classIn(tree, plan.of);
@@ -328,7 +329,7 @@ function wordsOf(node, homes) {
 }
 const withoutHiding = (row) => row.replace(/(^|\*\/ )(?:private|protected) /, "$1");
 
-function verify(was, left, out, plan) {
+export function verify(was, left, out, plan) {
   const [before, after, part] = [was, left, out].map(treeOf);
   const [old, rest, own] = [
     classIn(before, plan.of),
@@ -409,21 +410,22 @@ function verify(was, left, out, plan) {
 
 // --- By hand ---
 
-const [name, flag, ref] = process.argv.slice(2);
-const plan = PLANS[name] ?? fail(`Which one? There is: ${Object.keys(PLANS).join(", ")}`);
-const at = (file) => join(ROOT, SRC, file);
-const read = (file) => readFileSync(at(file), "utf8");
-if (flag === "--verify") {
-  const show = ["show", `${ref ?? fail("Of which commit?")}:${SRC}/${plan.from}`];
-  const was = execFileSync("git", show, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
-  console.log(verify(was, read(plan.from), read(plan.to), plan));
-} else {
+function main([name, flag, ref]) {
+  const plan = PLANS[name] ?? fail(`Which one? There is: ${Object.keys(PLANS).join(", ")}`);
+  const at = (file) => join(ROOT, SRC, file);
+  const read = (file) => readFileSync(at(file), "utf8");
+  if (flag === "--verify") {
+    const show = ["show", `${ref ?? fail("Of which commit?")}:${SRC}/${plan.from}`];
+    const was = execFileSync("git", show, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
+    console.log(verify(was, read(plan.from), read(plan.to), plan));
+    return;
+  }
   if (existsSync(at(plan.to))) fail(`${plan.to} is there already`);
   const { left, out } = moved(read(plan.from), plan);
   mkdirSync(dirname(at(plan.to)), { recursive: true });
   writeFileSync(at(plan.from), left);
   writeFileSync(at(plan.to), out);
-  console.log(
-    `${plan.names.length} members to ${plan.to}. Now the formatter on both, and then --verify.`,
-  );
+  const { names, to } = plan;
+  console.log(`${names.length} members to ${to}. Now the formatter on both, and then --verify.`);
 }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main(process.argv.slice(2));
