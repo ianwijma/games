@@ -612,6 +612,21 @@ function placeOf({ names, at }) {
   const place = names.indexOf(at);
   return place < 0 ? fail(`${at} does not move, so nothing can stand in its place`) : place;
 }
+/**
+ * What stays of the section whose heading makes room for that of the plan: it stands below the new one then. Whoever moves it puts a
+ * heading above that by hand, in a commit of its own.
+ */
+export function leftBelow(text, { of, names, at = names[0] }) {
+  const { members } = classIn(treeOf(text), of);
+  const from = members.findIndex((m) => nameOf(m) === at);
+  const head = headsOf(members[from]).at(-1);
+  if (!head) return undefined;
+  const next = members.findIndex((m, k) => k > from && headsOf(m).length > 0);
+  const own = members.slice(from, next < 0 ? undefined : next).map(nameOf);
+  const stays = [...new Set(own)].filter((name) => !names.includes(name));
+  if (stays.length === 0) return undefined;
+  return `Of "${head}" this stays, and stands below the new heading: ${stays.join(", ")}`;
+}
 /** Both files after the move. */
 export function moved(text, plan) {
   const { names, field, part, outside, stays, through = [], heads = [] } = plan;
@@ -1574,12 +1589,14 @@ function main([name, flag, ref, ...more]) {
   }
   if (existsSync(at(plan.to))) fail(`${plan.to} is there already`);
   const { left, out } = moved(read(plan.from), plan);
+  const below = leftBelow(read(plan.from), plan);
   for (const line of looks()) console.log(line);
   types({ [plan.from]: left, [plan.to]: out });
   mkdirSync(dirname(at(plan.to)), { recursive: true });
   writeFileSync(at(plan.from), left);
   writeFileSync(at(plan.to), out);
   const { names, to } = plan;
+  if (below) console.log(below);
   console.log(`${names.length} members to ${to}. Now the formatter on both, and then --verify.`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main(process.argv.slice(2));

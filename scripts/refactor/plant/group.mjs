@@ -67,9 +67,9 @@ export function starts(command, args, { cwd, env, isStuck }) {
       ends();
       fails(error);
     });
-    ran.on("close", (status) => {
+    ran.on("close", (status, signal) => {
       ends();
-      done({ status, wasStuck, said: said.slice(-3000) });
+      done({ status: status ?? signal, wasStuck, said: said.slice(-3000) });
     });
   });
 }

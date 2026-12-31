@@ -19,4 +19,7 @@ export class Sticks {
   static waits(n: number): number {
     return n + 1;
   }
+  static asks(who: { score: number }): number {
+    return who.score + 1;
+  }
 }

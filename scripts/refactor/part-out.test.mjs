@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 import {
+  leftBelow,
   missedBy,
   moved,
   mustHaveTypes,
@@ -231,9 +232,21 @@ describe("a section goes out as a part", () => {
     assert.doesNotMatch(left + out, /--- Jumping ---/);
     assert.match(verify(was, left, out, by), /^The same/);
     assert.throws(() => moved(was, { ...plan, at: "walk" }), /walk does not move/);
+    // Nor may the plan ask for the head that makes room: it does not go along.
+    assert.throws(() => moved(was, { ...by, heads: ["Jumping"] }), /has this above it: Jumping/);
     // The field may not take a head with it that nobody named.
     const headed = was.replace(field, `  // --- How high ---\n\n${field}`);
     assert.throws(() => moved(headed, by), /high is the first of a section of its own/);
+  });
+  test("it says what stays below a heading that is not its own any more", () => {
+    assert.equal(leftBelow(WAS, plan), undefined, "the whole section goes");
+    assert.equal(leftBelow(WAS, { ...plan, at: "canJump" }), undefined, "nothing stands above it");
+    const names = ["high", "canJump"];
+    assert.equal(
+      leftBelow(WAS, { ...plan, names }),
+      'Of "Jumping" this stays, and stands below the new heading: jump, land',
+    );
+    assert.match(leftBelow(WAS, { ...plan, names: ["high", "walk"], at: "walk" }), /: tells$/);
   });
   test("what it uses of what stays becomes visible, and nothing else", () => {
     const was = WAS.replace("  tells(who", "  private tells(who").replace(

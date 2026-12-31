@@ -85,7 +85,10 @@ And for `plant.mjs`:
 - **Tests first: `--scenes none --tests <files>`,** paths from `games/crime-or-die`: `src/play/safety.test.ts`. All mistakes are in one
   copy, and Vitest starts three times. First each test says which of them make a difference in it. Then it plays once for each of those.
   Last, each that was red plays once more, right after a turn without one, and only what is red again counts. Take the tests that check
-  these lines: a long one that only passes by costs much and sees nothing. It says how often they play before it begins.
+  these lines: a long one that only passes by costs much and sees nothing. It says before it begins how often they play, and about how
+  long that takes.
+- **To know what matters it works out the other answer too,** and that can ask something of a getter. A test that counts such questions is
+  red then. So it plays once more without that, and has a turn for all that it comes by. It says which tests those are.
 - **What it says:** `a test` is a mistake that a test sees, with which one, and `seen` one that a scene sees. `MISSED` is one that nobody
   sees, and behind it stands why. `in no test it matters`: no test comes there, or not where it says something else. `the same in 3 of the
   tests, where it does matter`: they come there, and do not look at what comes of it.
@@ -97,7 +100,8 @@ And for `plant.mjs`:
   the town would do. `play/bag.test.ts` and `play/digger.test.ts` of #409 are like that.
 - **It checks itself.** Each test is green and each scene the same without a mistake first, last and after every 40. What a mistake leaves
   behind, what is red only once, or what breaks the process is asked again in a process of its own. What does not end, or breaks that
-  one too, is seen, and says so. After each of those the tests have to be green again without a mistake.
+  one too, is seen, and says so. After each of those the tests have to be green again without a mistake. When they are not, it says
+  `IT STOPPED`: all that it asked alone counts as missed, the scenes still play, and it ends with 1.
 - **`--more edge,default,rounds,dropped,swapped`:** other kinds of mistakes, that part N1 found of use. They are off, because of many of
   them nobody can see: two lines that have nothing to do with each other may stand the other way round.
 - **What it does not plant:** the head of a loop, a condition with `await` in it, and two lines in another order when one of them makes
