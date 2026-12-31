@@ -4,10 +4,10 @@
  * and looks whether a score can be true. Pure.
  */
 import type { Rng } from "../map/num";
-import type { Own } from "./gameview";
+import type { Game, Paid } from "./game";
+import type { Own, View } from "./gameview";
 import { type BagName, drawPrize } from "./prizes";
 import type { ScoreView } from "./scoreview";
-import type { Game, Paid, TableView } from "./table";
 
 /**
  * What they ask for: to begin, and that it is over. Before that come their points, two digits at a time, from `DIGITS` on. They do
@@ -48,7 +48,7 @@ export interface Rules {
   prize?: { goal: number; bag: BagName };
 }
 
-export abstract class ScoreGame implements Game {
+export abstract class ScoreGame implements Game<View & ScoreView> {
   private best: number;
   private beaten = false;
   private readonly seats = new Map<number, Seat>();
@@ -61,7 +61,7 @@ export abstract class ScoreGame implements Game {
     const [least, more] = rules.record;
     this.best = Math.round((least + rng.next() * more) / 10) * 10;
   }
-  abstract view(seat: number): Own<TableView>;
+  abstract view(seat: number): Own<View & ScoreView>;
 
   private at(seat: number): Seat {
     const old = this.seats.get(seat);

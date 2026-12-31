@@ -2,7 +2,11 @@
 import type { Mouth, Strip } from "../../play/blocks";
 import { type Law, noLaw } from "../../play/law";
 import { KNOWN } from "../../shops/lawconsts";
-import type { Near, NearReader, NearWriter, Packs } from "./near";
+import type { Tells } from "../part";
+import type { Near, NearReader, NearWriter } from "./near";
+
+/** How many rows of spikes somebody hears of. */
+const MOST_STRIPS = 12;
 
 function packLaw(w: NearWriter, near: Pick<Near, "law" | "jails">) {
   const { heat, seen, circle, grip, caller, known, cuffs } = near.law;
@@ -76,6 +80,26 @@ function readClosed(r: NearReader, near: Pick<Near, "closed">) {
   });
 }
 /** With how often they were brought to a station: that stands between its bytes. */
-export const LAW: Packs<"law" | "jails"> = { pack: packLaw, read: readLaw };
-export const STRIPS: Packs<"strips"> = { pack: packStrips, read: readStrips };
-export const CLOSED: Packs<"closed"> = { pack: packClosed, read: readClosed };
+export const LAW: Tells<"law" | "jails"> = {
+  near(_host, v, near) {
+    near.law = v.law;
+    near.jails = v.jails;
+  },
+  pack: packLaw,
+  read: readLaw,
+};
+export const STRIPS: Tells<"strips"> = {
+  near({ town }, _v, near, around) {
+    // Far enough for the minimap.
+    near.strips = around.closest(town.strips, 80, MOST_STRIPS);
+  },
+  pack: packStrips,
+  read: readStrips,
+};
+export const CLOSED: Tells<"closed"> = {
+  near({ town }, _v, near) {
+    near.closed = town.closed;
+  },
+  pack: packClosed,
+  read: readClosed,
+};

@@ -10,9 +10,10 @@
 import type { Rng } from "../map/num";
 import { FIELD } from "./board";
 import type { DomeBase, DomePhase } from "./domeview";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid, TableView } from "./table";
+import type { DomeTableView } from "./table";
 
 export type DomeWay = "liar" | "streak" | "open";
 
@@ -59,7 +60,7 @@ export interface Sitter {
 export const sitter = (): Sitter => ({ ready: false, paid: 0, won: 0, bet: 0, gain: 0 });
 export const sum = (all: readonly number[]): number => all.reduce((a, b) => a + b, 0);
 
-export abstract class DomeTable<P extends Sitter = Sitter> implements Game {
+export abstract class DomeTable<P extends Sitter = Sitter> implements Game<DomeTableView> {
   protected readonly players = new Map<number, P>();
   protected abstract phase: DomePhase;
   protected turn = 0;
@@ -107,7 +108,7 @@ export abstract class DomeTable<P extends Sitter = Sitter> implements Game {
   /** What of their money is on the table now, and what they did not lose yet when they walk away. */
   protected abstract holdsOf(p: P, seat: number): number;
   protected abstract gone(seat: number, p: P): void;
-  abstract view(seat: number): Own<TableView>;
+  abstract view(seat: number): Own<DomeTableView>;
 
   // --- Luck ---
 

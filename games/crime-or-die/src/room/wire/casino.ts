@@ -1,7 +1,8 @@
 /** What somebody in a casino sees: their table, who watches them, and the doors that stay closed to them. */
 import type { Watched } from "../../casino/eyes";
 import type { TableView } from "../../casino/table";
-import type { Near, NearReader, NearWriter, Packs } from "./near";
+import type { Tells } from "../part";
+import type { Near, NearReader, NearWriter } from "./near";
 
 function packTable(w: NearWriter, near: Pick<Near, "table">) {
   // Every game has another shape, and only who plays has one: so as text.
@@ -34,6 +35,24 @@ function readWatched(r: NearReader, near: Pick<Near, "watched">) {
     near.watched = { ...what, card: card === 0 ? null : card - 2 };
   }
 }
-export const TABLE: Packs<"table"> = { pack: packTable, read: readTable };
-export const BARRED: Packs<"barred"> = { pack: packBarred, read: readBarred };
-export const WATCHED: Packs<"watched"> = { pack: packWatched, read: readWatched };
+export const TABLE: Tells<"table"> = {
+  near({ town }, v, near) {
+    near.table = town.casinos.view(v);
+  },
+  pack: packTable,
+  read: readTable,
+};
+export const BARRED: Tells<"barred"> = {
+  near({ town }, v, near) {
+    near.barred = town.barred(v);
+  },
+  pack: packBarred,
+  read: readBarred,
+};
+export const WATCHED: Tells<"watched"> = {
+  near({ town }, v, near) {
+    near.watched = town.watched(v);
+  },
+  pack: packWatched,
+  read: readWatched,
+};

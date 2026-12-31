@@ -1,5 +1,6 @@
 /** The cranes that somebody works by hand. */
-import type { Near, NearCrane, NearReader, NearWriter, Packs } from "./near";
+import type { Tells } from "../part";
+import type { Near, NearCrane, NearReader, NearWriter } from "./near";
 
 function packCranes(w: NearWriter, near: Pick<Near, "cranes">) {
   w.list(near.cranes, w.most * 0.6, (c) => {
@@ -20,4 +21,15 @@ function readCranes(r: NearReader, near: Pick<Near, "cranes">) {
     return { key, mine: (bits & 128) > 0, turn: turn_, out, high };
   });
 }
-export const CRANES: Packs<"cranes"> = { pack: packCranes, read: readCranes };
+export const CRANES: Tells<"cranes"> = {
+  near({ guests }, v, near, around) {
+    near.cranes = [...guests.values()].flatMap(({ rig }): NearCrane[] => {
+      // Its arm can reach onto the screen from outside.
+      if (!rig?.crane || !around.inside(rig, 60)) return [];
+      const { crane: key, turn, out, high } = rig;
+      return [{ key, mine: rig === v.rig, turn, out, high }];
+    });
+  },
+  pack: packCranes,
+  read: readCranes,
+};
