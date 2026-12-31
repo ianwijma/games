@@ -221,7 +221,7 @@ export const PLANS = {
       ...["place", "vendor", "cart", "theirs", "buyer", "samples", "offer", "forThem"],
       ...["offered", "isNew", "bay"],
     ],
-    outside: ["REACH", "LATER", "PATCHED", "AT_STALL"],
+    outside: ["REACH", "LATER", "AT_STALL", "PATCHED"],
     stays: { place: "", cart: "", buyer: "", offer: "" },
     through: ["place", "offer"],
     others: [
