@@ -152,6 +152,7 @@
     "room/pagetown.ts": ["room/pagesystems.ts"],
     "room/part.ts": ["room/parts.ts"],
     "room/handler.ts": ["room/handlers.ts"],
+    "room/linepart.ts": ["room/lines.ts"],
     "sound/part.ts": ["sound/parts.ts"]
   },
   "pure": ["map", "drive", "sky", "level", "score", "people", "shops", "traffic", "casino", "play"],
