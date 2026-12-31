@@ -46,10 +46,7 @@
     "just before they look at the road again: nothing",
     "they look at the road: aim=null, exact=false, far=Infinity"
   ],
-  "a mouse in a tank": [
-    "it moves: aim=0, exact=true, far=21.25",
-    "and moves: aim=-2.49, far=20.5"
-  ],
+  "a mouse in a tank": ["it moves: aim=0, exact=true, far=21.25", "and moves: aim=-2.49, far=20.5"],
   "the wheel of a mouse": [
     "one notch: zoom 1.174, not for the browser",
     "back: zoom 0.938, not for the browser",
@@ -470,14 +467,8 @@
     "a number, still down: goes on",
     "a number on the right: swap 9, not for the browser"
   ],
-  "a key that helps": [
-    "down: not for the browser, help=true",
-    "up: help=false"
-  ],
-  "a key that works at a door": [
-    "down: not for the browser, help=true",
-    "up: help=false"
-  ],
+  "a key that helps": ["down: not for the browser, help=true", "up: help=false"],
+  "a key that works at a door": ["down: not for the browser, help=true", "up: help=false"],
   "a key does the first thing that works": [
     "KeyX: giveUp, not for the browser",
     "KeyQ: takeWheel, not for the browser",

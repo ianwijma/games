@@ -290,32 +290,42 @@ function steers(what: SteersWith, how: How) {
 const PAD = ".cod-play-pad";
 
 describe("fingers and a mouse on the map", () => {
-  story("one finger", () => {}, {}, () => {
-    step("a finger comes down", () => finger(PAD, "pointerdown", 100, 200));
-    step("it trembles", () => finger(PAD, "pointermove", 105, 200));
-    step("it goes to the right", () => finger(PAD, "pointermove", 140, 200));
-    step("and all the way down", () => finger(PAD, "pointermove", 100, 330));
-    step("a second one, much later", () => {
-      wait(400);
-      finger(PAD, "pointerdown", 400, 200, 2);
-    });
-    step("the second one moves", () => finger(PAD, "pointermove", 440, 200, 2));
-    step("the second one goes", () => finger(PAD, "pointerup", 440, 200, 2));
-    step("the first one goes", () => finger(PAD, "pointerup", 100, 330));
-    step("a finger again", () => finger(PAD, "pointerdown", 300, 100));
-    step("up", () => finger(PAD, "pointermove", 300, 60));
-    step("the browser takes it away", () => finger(PAD, "pointercancel", 300, 60));
-  });
-  story("two fingers that zoom", () => {}, { fingers: true }, () => {
-    step("two come down together", () => {
-      finger(PAD, "pointerdown", 100, 200);
-      finger(PAD, "pointerdown", 200, 200, 2);
-    });
-    step("they go apart", () => finger(PAD, "pointermove", 300, 200, 2));
-    step("and closer", () => finger(PAD, "pointermove", 150, 200, 2));
-    step("one goes", () => finger(PAD, "pointerup", 150, 200, 2));
-    step("the other moves", () => finger(PAD, "pointermove", 160, 200));
-  });
+  story(
+    "one finger",
+    () => {},
+    {},
+    () => {
+      step("a finger comes down", () => finger(PAD, "pointerdown", 100, 200));
+      step("it trembles", () => finger(PAD, "pointermove", 105, 200));
+      step("it goes to the right", () => finger(PAD, "pointermove", 140, 200));
+      step("and all the way down", () => finger(PAD, "pointermove", 100, 330));
+      step("a second one, much later", () => {
+        wait(400);
+        finger(PAD, "pointerdown", 400, 200, 2);
+      });
+      step("the second one moves", () => finger(PAD, "pointermove", 440, 200, 2));
+      step("the second one goes", () => finger(PAD, "pointerup", 440, 200, 2));
+      step("the first one goes", () => finger(PAD, "pointerup", 100, 330));
+      step("a finger again", () => finger(PAD, "pointerdown", 300, 100));
+      step("up", () => finger(PAD, "pointermove", 300, 60));
+      step("the browser takes it away", () => finger(PAD, "pointercancel", 300, 60));
+    },
+  );
+  story(
+    "two fingers that zoom",
+    () => {},
+    { fingers: true },
+    () => {
+      step("two come down together", () => {
+        finger(PAD, "pointerdown", 100, 200);
+        finger(PAD, "pointerdown", 200, 200, 2);
+      });
+      step("they go apart", () => finger(PAD, "pointermove", 300, 200, 2));
+      step("and closer", () => finger(PAD, "pointermove", 150, 200, 2));
+      step("one goes", () => finger(PAD, "pointerup", 150, 200, 2));
+      step("the other moves", () => finger(PAD, "pointermove", 160, 200));
+    },
+  );
   const drives = () => {
     me.hero.car = car("merrow");
   };
@@ -336,14 +346,19 @@ describe("fingers and a mouse on the map", () => {
     }
   });
 
-  story("a mouse on foot", () => {}, { fingers: true }, () => {
-    step("it moves", () => mouse("pointermove", 500, 200));
-    step("its button goes down", () => mouse("pointerdown", 500, 200));
-    step("and stays down", () => mouse("pointermove", 200, 300));
-    step("its button goes up", () => mouse("pointerup", 200, 300));
-    step("another button", () => mouse("pointerdown", 200, 300, 2));
-    step("a finger instead", () => finger(PAD, "pointerdown", 100, 200));
-  });
+  story(
+    "a mouse on foot",
+    () => {},
+    { fingers: true },
+    () => {
+      step("it moves", () => mouse("pointermove", 500, 200));
+      step("its button goes down", () => mouse("pointerdown", 500, 200));
+      step("and stays down", () => mouse("pointermove", 200, 300));
+      step("its button goes up", () => mouse("pointerup", 200, 300));
+      step("another button", () => mouse("pointerdown", 200, 300, 2));
+      step("a finger instead", () => finger(PAD, "pointerdown", 100, 200));
+    },
+  );
   story("a mouse at the wheel", drives, {}, () => {
     step("it moves", () => mouse("pointermove", 500, 200));
     step("its button goes down", () => mouse("pointerdown", 500, 200));
@@ -390,7 +405,9 @@ describe("fingers and a mouse on the map", () => {
       step(where, () => send(the(where), new Event("touchstart", BOTH)));
     for (const where of [PAD, ".cod-play-hit", ".cod-play-act", ".cod-play-held"]) touch(where);
     for (const where of [".cod-clock", ".cod-play-board", ".cod-cash"]) touch(where);
-    step("one that nobody can stop", () => send(the(PAD), new Event("touchstart", { bubbles: true })));
+    step("one that nobody can stop", () =>
+      send(the(PAD), new Event("touchstart", { bubbles: true })),
+    );
     step("the phone comes out", () => click(the(".cod-clock")));
     for (const where of [".cod-phone", ".cod-phone-x"]) touch(where);
   });
@@ -449,7 +466,11 @@ describe("the buttons", () => {
       () =>
         is({
           score: 5000,
-          offer: () => ({ shop: PLACE.name, slogan: "", goods: shopKind("guns").goods.slice(0, 3) }),
+          offer: () => ({
+            shop: PLACE.name,
+            slogan: "",
+            goods: shopKind("guns").goods.slice(0, 3),
+          }),
         }),
     ],
     "which colour": [
@@ -480,7 +501,13 @@ describe("the buttons", () => {
         const el = buttons()[n];
         if (!el) throw new Error(`${name}: button ${n} is gone`);
         const own = nameOf(el);
-        const at = { pointerId: 1, pointerType: "touch", isPrimary: true, clientX: 90, clientY: 90 };
+        const at = {
+          pointerId: 1,
+          pointerType: "touch",
+          isPrimary: true,
+          clientX: 90,
+          clientY: 90,
+        };
         const press = (type: Pointer) => send(el, new PointerEvent(type, { ...BOTH, ...at }));
         step(`${own}, down`, () => press("pointerdown"));
         step(`${own}, up`, () => press("pointerup"));
@@ -494,11 +521,7 @@ describe("the buttons", () => {
 
   /** All that counts for as long as it is held, with what takes it away. */
   const HELD: Record<string, readonly [where: string, state: () => void, also: Also]> = {
-    "the horn": [
-      ".cod-play-held",
-      () => sitsIn(car("merrow")),
-      { fingers: true },
-    ],
+    "the horn": [".cod-play-held", () => sitsIn(car("merrow")), { fingers: true }],
     "something special": [".cod-play-held", () => is({ special: () => "Water" }), {}],
     "the handbrake": [
       ".cod-play-main:not(.cod-play-hit)",
@@ -537,43 +560,58 @@ describe("the buttons", () => {
       step("a moment later", () => wait(BEAT));
     });
   }
-  story("held: what a car could do", () => is({ special: () => "Water" }), {}, () => {
-    step("down", () => finger(".cod-play-held", "pointerdown", 500, 300));
-    step("it can no longer", () => is({ special: () => null }));
-    step("a moment later", () => wait(BEAT));
-    step("the next one can", () => is({ special: () => "Lift" }));
-    step("a moment later", () => wait(BEAT));
-  });
-  story("held: a stick when they fall over", () => {}, { fingers: true }, () => {
-    step("a finger comes down", () => finger(PAD, "pointerdown", 100, 200));
-    step("it walks", () => finger(PAD, "pointermove", 160, 200));
-    step("they fall over", () => vitals({ condition: "down", left: 9, health: 0 }));
-    step("they are up again", () => vitals({ condition: "up", health: 50 }));
-  });
+  story(
+    "held: what a car could do",
+    () => is({ special: () => "Water" }),
+    {},
+    () => {
+      step("down", () => finger(".cod-play-held", "pointerdown", 500, 300));
+      step("it can no longer", () => is({ special: () => null }));
+      step("a moment later", () => wait(BEAT));
+      step("the next one can", () => is({ special: () => "Lift" }));
+      step("a moment later", () => wait(BEAT));
+    },
+  );
+  story(
+    "held: a stick when they fall over",
+    () => {},
+    { fingers: true },
+    () => {
+      step("a finger comes down", () => finger(PAD, "pointerdown", 100, 200));
+      step("it walks", () => finger(PAD, "pointermove", 160, 200));
+      step("they fall over", () => vitals({ condition: "down", left: 9, health: 0 }));
+      step("they are up again", () => vitals({ condition: "up", health: 50 }));
+    },
+  );
 });
 
 describe("the keys, one after another", () => {
-  story("keys that are held", () => {}, {}, () => {
-    step("up", () => key("keydown", "KeyW"));
-    step("and to the right", () => key("keydown", "KeyD"));
-    step("up again", () => key("keyup", "KeyW"));
-    step("another window", () => window.dispatchEvent(new Event("blur")));
-    step("run", () => key("keydown", "ShiftLeft"));
-    step("the map comes out", () => key("keydown", "KeyM"));
-    step("a key for the game", () => key("keydown", "KeyW"));
-    step("the map goes away", () => key("keydown", "KeyM"));
-    step("for the browser", () => key("keydown", "KeyW", { ctrlKey: true }));
-    step("and with Alt", () => key("keydown", "KeyW", { altKey: true }));
-    step("use", () => key("keydown", "KeyE"));
-    step("use, still down", () => key("keydown", "KeyE", { repeat: true }));
-    step("closer", () => key("keydown", "Equal"));
-    step("closer, still down", () => key("keydown", "Equal", { repeat: true }));
-    step("a plus on another keyboard", () => key("keydown", "KeyÜ", { key: "+" }));
-    step("a minus on another keyboard", () => key("keydown", "KeyÜ", { key: "-" }));
-    step("a number", () => key("keydown", "Digit3"));
-    step("a number, still down", () => key("keydown", "Digit3", { repeat: true }));
-    step("a number on the right", () => key("keydown", "Numpad0"));
-  });
+  story(
+    "keys that are held",
+    () => {},
+    {},
+    () => {
+      step("up", () => key("keydown", "KeyW"));
+      step("and to the right", () => key("keydown", "KeyD"));
+      step("up again", () => key("keyup", "KeyW"));
+      step("another window", () => window.dispatchEvent(new Event("blur")));
+      step("run", () => key("keydown", "ShiftLeft"));
+      step("the map comes out", () => key("keydown", "KeyM"));
+      step("a key for the game", () => key("keydown", "KeyW"));
+      step("the map goes away", () => key("keydown", "KeyM"));
+      step("for the browser", () => key("keydown", "KeyW", { ctrlKey: true }));
+      step("and with Alt", () => key("keydown", "KeyW", { altKey: true }));
+      step("use", () => key("keydown", "KeyE"));
+      step("use, still down", () => key("keydown", "KeyE", { repeat: true }));
+      step("closer", () => key("keydown", "Equal"));
+      step("closer, still down", () => key("keydown", "Equal", { repeat: true }));
+      step("a plus on another keyboard", () => key("keydown", "KeyÜ", { key: "+" }));
+      step("a minus on another keyboard", () => key("keydown", "KeyÜ", { key: "-" }));
+      step("a number", () => key("keydown", "Digit3"));
+      step("a number, still down", () => key("keydown", "Digit3", { repeat: true }));
+      step("a number on the right", () => key("keydown", "Numpad0"));
+    },
+  );
   const beside = () =>
     is({ patient: () => ({ name: "Ann" }), tending: { id: "p1", t: 1 }, aids: 4 });
   story("a key that helps", beside, {}, () => {
@@ -586,13 +624,23 @@ describe("the keys, one after another", () => {
     step("up", () => key("keyup", "KeyE"));
   });
   const CAN = "giveUp takeWheel deposit".split(" ");
-  story("a key does the first thing that works", () => {}, { yes: CAN }, () => {
-    for (const code of ["KeyX", "KeyQ", "KeyR", "KeyG"]) step(code, () => key("keydown", code));
-  });
+  story(
+    "a key does the first thing that works",
+    () => {},
+    { yes: CAN },
+    () => {
+      for (const code of ["KeyX", "KeyQ", "KeyR", "KeyG"]) step(code, () => key("keydown", code));
+    },
+  );
   const LATER = "discharge drop enters putDown".split(" ");
-  story("or the second", () => {}, { yes: LATER }, () => {
-    for (const code of ["KeyX", "KeyQ", "KeyR", "KeyG"]) step(code, () => key("keydown", code));
-  });
+  story(
+    "or the second",
+    () => {},
+    { yes: LATER },
+    () => {
+      for (const code of ["KeyX", "KeyQ", "KeyR", "KeyG"]) step(code, () => key("keydown", code));
+    },
+  );
   const armed = () => {
     me.fight.wear(ARMS.map(() => 9));
     me.fight.armed = numberOfArm("rifle");
@@ -764,125 +812,142 @@ describe("what comes and goes", () => {
     }
   };
   const flies = (more: object | null) => studio.pretend(me.town, "flying", more as never);
-  story("news of the police", () => law({ heat: 2, seen: true }), {}, () => {
-    const then = (what: string, does: () => void, seconds = 5) => {
-      lines.push(what);
-      act(does);
-      reads(seconds);
-    };
-    then("flat tyres", () => sitsIn(car("merrow", { flat: true })));
-    then("another car with flat tyres", () => sitsIn(car("merrow", { flat: true })));
-    then("a bridge", () => me.town.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 }));
-    then("another bridge while nobody is after them", () => {
-      law({ heat: 0 });
-      me.town.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 });
-    });
-    then("heat 5", () => law({ heat: ALL_OUT, seen: true }));
-    then("the helicopter comes", () => flies({ sees: false, army: false }), 1);
-    then("it sees them", () => flies({ sees: true, army: false }));
-    then("it loses them", () => flies({ sees: false, army: false }), 1);
-    then("it sees them again", () => flies({ sees: true, army: false }), 1);
-    then("it goes", () => flies(null), 1);
-    then("heat 6", () => law({ heat: ARMY, seen: true }));
-    then("one of the army sees them", () => flies({ sees: true, army: true }));
-    then("two things at once: the last one counts", () => {
-      flies(null);
-      law({ heat: 2, seen: true });
-    });
-    then("they lost them", () => law({ heat: 0 }));
-    then("heat again, and caught", () => law({ heat: 2, seen: true }), 1);
-    then("in handcuffs", () => law({ heat: 2, cuffs: true }), 1);
-    then("and free", () => law({ heat: 0 }), 1);
-  });
-  story("who holds on to them, and who calls", () => law({ heat: 2, seen: true, grip: 0.5 }), {}, () => {
-    const then = (what: string, does: () => void) => {
-      lines.push(what);
-      act(does);
-      reads(0.2);
-    };
-    then("on foot", () => {});
-    then("in a car", () => sitsIn(car("merrow")));
-    then("in a boat", () => sitsIn(car("bobber", { h: -1.1 })));
-    then("in the water", () => Object.assign(me.hero, { car: null, swims: true }));
-    then("in a station", () => {
-      law({ heat: 2, seen: true });
-      Object.assign(me.hero, { swims: false });
-      is({ grab: 0.4 });
-    });
-    then("somebody far away calls", () => {
-      is({ grab: 0 });
-      law({ caller: { x: me.hero.x + 500, y: me.hero.y - 100, left: 3 } });
-    });
-    then("guards", () => {
-      law({});
-      is({ security: { news: { what: "after", at: me.now } } });
-    });
-    then("nobody", () => is({ security: { news: { what: "after", at: me.now - 5 } } }));
-  });
+  story(
+    "news of the police",
+    () => law({ heat: 2, seen: true }),
+    {},
+    () => {
+      const then = (what: string, does: () => void, seconds = 5) => {
+        lines.push(what);
+        act(does);
+        reads(seconds);
+      };
+      then("flat tyres", () => sitsIn(car("merrow", { flat: true })));
+      then("another car with flat tyres", () => sitsIn(car("merrow", { flat: true })));
+      then("a bridge", () => me.town.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 }));
+      then("another bridge while nobody is after them", () => {
+        law({ heat: 0 });
+        me.town.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 });
+      });
+      then("heat 5", () => law({ heat: ALL_OUT, seen: true }));
+      then("the helicopter comes", () => flies({ sees: false, army: false }), 1);
+      then("it sees them", () => flies({ sees: true, army: false }));
+      then("it loses them", () => flies({ sees: false, army: false }), 1);
+      then("it sees them again", () => flies({ sees: true, army: false }), 1);
+      then("it goes", () => flies(null), 1);
+      then("heat 6", () => law({ heat: ARMY, seen: true }));
+      then("one of the army sees them", () => flies({ sees: true, army: true }));
+      then("two things at once: the last one counts", () => {
+        flies(null);
+        law({ heat: 2, seen: true });
+      });
+      then("they lost them", () => law({ heat: 0 }));
+      then("heat again, and caught", () => law({ heat: 2, seen: true }), 1);
+      then("in handcuffs", () => law({ heat: 2, cuffs: true }), 1);
+      then("and free", () => law({ heat: 0 }), 1);
+    },
+  );
+  story(
+    "who holds on to them, and who calls",
+    () => law({ heat: 2, seen: true, grip: 0.5 }),
+    {},
+    () => {
+      const then = (what: string, does: () => void) => {
+        lines.push(what);
+        act(does);
+        reads(0.2);
+      };
+      then("on foot", () => {});
+      then("in a car", () => sitsIn(car("merrow")));
+      then("in a boat", () => sitsIn(car("bobber", { h: -1.1 })));
+      then("in the water", () => Object.assign(me.hero, { car: null, swims: true }));
+      then("in a station", () => {
+        law({ heat: 2, seen: true });
+        Object.assign(me.hero, { swims: false });
+        is({ grab: 0.4 });
+      });
+      then("somebody far away calls", () => {
+        is({ grab: 0 });
+        law({ caller: { x: me.hero.x + 500, y: me.hero.y - 100, left: 3 } });
+      });
+      then("guards", () => {
+        law({});
+        is({ security: { news: { what: "after", at: me.now } } });
+      });
+      then("nobody", () => is({ security: { news: { what: "after", at: me.now - 5 } } }));
+    },
+  );
 
   /** Of what is on the screen, all that was not there a step before. Of something new only its top. */
-  story("what is a new element", () => {}, { fingers: true }, () => {
-    const known = new WeakSet<Element>();
-    const fresh = (): string[] => {
-      const all = [...place.querySelectorAll("*")].filter((el) => !known.has(el));
-      const tops = all.filter((el) => !el.parentElement || known.has(el.parentElement));
-      for (const el of all) known.add(el);
-      const nameOf = (el: Element) => [el.tagName.toLowerCase(), ...el.classList].join(".");
-      return tops.map(nameOf);
-    };
-    known.add(place);
-    fresh();
-    const then = (what: string, does: () => void) => {
-      act(does);
-      beat();
-      lines.push(`${what}: ${fresh().join(", ") || "nothing"}`);
-    };
-    const comes = (name: string) =>
-      is({ whereabouts: () => ({ shop: { ...PLACE, name, sort: "Burgers" }, area: null }) });
-    const wins = (times: number) => is({ combo: { times, part: 0.5 } });
-    const finds = (times: number) => is({ found: { what: "cash", times } });
-    const hauls = (times: number) => is({ haul: { text: "A watch", times } });
-    then("nothing happens", () => {});
-    then("a shop", () => comes("One"));
-    then("the same shop", () => comes("One"));
-    then("another shop", () => comes("Two"));
-    then("something found", () => finds(1));
-    then("the same thing again", () => finds(2));
-    then("a room of a hotel", () => hauls(1));
-    then("the next room", () => hauls(2));
-    then("a combo", () => wins(2));
-    then("it goes on", () => is({ combo: { times: 2, part: 0.2 } }));
-    then("a longer one", () => wins(3));
-    then("an empty gun", () => {
-      me.fight.wear(ARMS.map(() => 0));
-      Object.assign(me.fight, { armed: numberOfArm("rifle"), clicks: 1 });
-    });
-    then("it clicks again", () => Object.assign(me.fight, { clicks: 2 }));
-    then("the phone comes out", () => click(the(".cod-clock")));
-    then("another shop meanwhile", () => comes("Three"));
-    then("the phone goes away", () => click(the(".cod-phone-away")));
-    then("they get in", () => sitsIn(car("merrow")));
-    then("beside a friend", () =>
-      is({ patient: () => ({ name: "Ann" }), tending: { id: "p1", t: 1 }, aids: 4 }),
-    );
-    then("the friend is up", () => is({ patient: () => null, tending: null }));
-    then("the car sinks", () => is({ sinking: { left: 0.4, under: false } }));
-    then("they get out", () => {
-      me.hero.car = null;
-      is({ sinking: null });
-    });
-    then("a fence", () => is({ canClimb: () => true }));
-    then("no fence", () => is({ canClimb: () => false }));
-    then("with keys", () => key("keydown", "KeyW"));
-    then("the weapons open", () => key("keydown", "KeyQ"));
-    then("another shop while they are open", () => comes("Four"));
-    lines.push(`they are still open: ${look().weapons}`);
-    then("a finger instead", () => finger(PAD, "pointerdown"));
-    then("a guard stares", () => is({ watched: { nerves: 2, blind: false, card: 1, told: false } }));
-    then("they are thrown out", () => is({ watched: null, evicted: true }));
-    then("down", () => vitals({ condition: "down", left: 9, health: 0 }));
-    then("up", () => vitals({ condition: "up", health: 50 }));
-  });
+  story(
+    "what is a new element",
+    () => {},
+    { fingers: true },
+    () => {
+      const known = new WeakSet<Element>();
+      const fresh = (): string[] => {
+        const all = [...place.querySelectorAll("*")].filter((el) => !known.has(el));
+        const tops = all.filter((el) => !el.parentElement || known.has(el.parentElement));
+        for (const el of all) known.add(el);
+        const nameOf = (el: Element) => [el.tagName.toLowerCase(), ...el.classList].join(".");
+        return tops.map(nameOf);
+      };
+      known.add(place);
+      fresh();
+      const then = (what: string, does: () => void) => {
+        act(does);
+        beat();
+        lines.push(`${what}: ${fresh().join(", ") || "nothing"}`);
+      };
+      const comes = (name: string) =>
+        is({ whereabouts: () => ({ shop: { ...PLACE, name, sort: "Burgers" }, area: null }) });
+      const wins = (times: number) => is({ combo: { times, part: 0.5 } });
+      const finds = (times: number) => is({ found: { what: "cash", times } });
+      const hauls = (times: number) => is({ haul: { text: "A watch", times } });
+      then("nothing happens", () => {});
+      then("a shop", () => comes("One"));
+      then("the same shop", () => comes("One"));
+      then("another shop", () => comes("Two"));
+      then("something found", () => finds(1));
+      then("the same thing again", () => finds(2));
+      then("a room of a hotel", () => hauls(1));
+      then("the next room", () => hauls(2));
+      then("a combo", () => wins(2));
+      then("it goes on", () => is({ combo: { times: 2, part: 0.2 } }));
+      then("a longer one", () => wins(3));
+      then("an empty gun", () => {
+        me.fight.wear(ARMS.map(() => 0));
+        Object.assign(me.fight, { armed: numberOfArm("rifle"), clicks: 1 });
+      });
+      then("it clicks again", () => Object.assign(me.fight, { clicks: 2 }));
+      then("the phone comes out", () => click(the(".cod-clock")));
+      then("another shop meanwhile", () => comes("Three"));
+      then("the phone goes away", () => click(the(".cod-phone-away")));
+      then("they get in", () => sitsIn(car("merrow")));
+      then("beside a friend", () =>
+        is({ patient: () => ({ name: "Ann" }), tending: { id: "p1", t: 1 }, aids: 4 }),
+      );
+      then("the friend is up", () => is({ patient: () => null, tending: null }));
+      then("the car sinks", () => is({ sinking: { left: 0.4, under: false } }));
+      then("they get out", () => {
+        me.hero.car = null;
+        is({ sinking: null });
+      });
+      then("a fence", () => is({ canClimb: () => true }));
+      then("no fence", () => is({ canClimb: () => false }));
+      then("with keys", () => key("keydown", "KeyW"));
+      then("the weapons open", () => key("keydown", "KeyQ"));
+      then("another shop while they are open", () => comes("Four"));
+      lines.push(`they are still open: ${look().weapons}`);
+      then("a finger instead", () => finger(PAD, "pointerdown"));
+      then("a guard stares", () =>
+        is({ watched: { nerves: 2, blind: false, card: 1, told: false } }),
+      );
+      then("they are thrown out", () => is({ watched: null, evicted: true }));
+      then("down", () => vitals({ condition: "down", left: 9, health: 0 }));
+      then("up", () => vitals({ condition: "up", health: 50 }));
+    },
+  );
 });
 
 describe("the phone", () => {
@@ -896,54 +961,64 @@ describe("the phone", () => {
       </>
     ),
   };
-  story("what its apps do", () => {}, {}, () => {
-    props = { ...props, apps: [own] };
-    step("the apps of the room come in", draw);
-    const opens = (name: string) =>
-      step(name, () => {
-        if (!find(".cod-phone")) click(the(".cod-clock"));
-      });
-    const taps = (what: string, where: string) => step(what, () => click(the(where)));
-    const app = (n: number) => `.cod-apps li:nth-child(${n}) button`;
-    opens("out it comes");
-    taps("the second app", app(2));
-    taps("pick a spot", ".cod-pick-spot");
-    taps("away", ".cod-phone-x");
-    opens("out it comes");
-    taps("the third app", app(3));
-    taps("pick a spot", ".cod-pick-spot");
-    taps("back", ".cod-phone-bar button");
-    taps("the radio", app(4));
-    taps("the second station", ".cod-stations label:nth-child(3) input");
-    step("a moment later", () => wait(BEAT));
-    taps("back", ".cod-phone-bar button");
-    taps("one of the room", app(5));
-    taps("it opens another one", "#opens");
-    taps("back", ".cod-phone-bar button");
-    taps("one of the room", app(5));
-    taps("it leads them somewhere", "#leads");
-    step("a moment later", () => wait(BEAT));
-    lines.push(`they go to: ${find(".cod-going small")?.textContent}`);
-    taps("what leads them", ".cod-going");
-    taps("away", ".cod-phone-away");
-    taps("the small map", ".cod-minimap");
-    taps("away", ".cod-phone-away");
-    step("the next station", () => key("keydown", "KeyC"));
-    step("a moment later", () => wait(BEAT));
-    taps("the button of the radio", ".cod-radio");
-    step("a moment later", () => wait(BEAT));
-  });
-  story("what it sounds like when somebody writes", () => {}, {}, () => {
-    const says = (news: number) => () => {
-      props = { ...props, apps: [{ ...own, news }] };
-      draw();
-    };
-    step("nothing new", says(0));
-    step("two new ones", says(2));
-    step("the same", says(2));
-    step("one was read", says(1));
-    step("and one more", says(2));
-  });
+  story(
+    "what its apps do",
+    () => {},
+    {},
+    () => {
+      props = { ...props, apps: [own] };
+      step("the apps of the room come in", draw);
+      const opens = (name: string) =>
+        step(name, () => {
+          if (!find(".cod-phone")) click(the(".cod-clock"));
+        });
+      const taps = (what: string, where: string) => step(what, () => click(the(where)));
+      const app = (n: number) => `.cod-apps li:nth-child(${n}) button`;
+      opens("out it comes");
+      taps("the second app", app(2));
+      taps("pick a spot", ".cod-pick-spot");
+      taps("away", ".cod-phone-x");
+      opens("out it comes");
+      taps("the third app", app(3));
+      taps("pick a spot", ".cod-pick-spot");
+      taps("back", ".cod-phone-bar button");
+      taps("the radio", app(4));
+      taps("the second station", ".cod-stations label:nth-child(3) input");
+      step("a moment later", () => wait(BEAT));
+      taps("back", ".cod-phone-bar button");
+      taps("one of the room", app(5));
+      taps("it opens another one", "#opens");
+      taps("back", ".cod-phone-bar button");
+      taps("one of the room", app(5));
+      taps("it leads them somewhere", "#leads");
+      step("a moment later", () => wait(BEAT));
+      lines.push(`they go to: ${find(".cod-going small")?.textContent}`);
+      taps("what leads them", ".cod-going");
+      taps("away", ".cod-phone-away");
+      taps("the small map", ".cod-minimap");
+      taps("away", ".cod-phone-away");
+      step("the next station", () => key("keydown", "KeyC"));
+      step("a moment later", () => wait(BEAT));
+      taps("the button of the radio", ".cod-radio");
+      step("a moment later", () => wait(BEAT));
+    },
+  );
+  story(
+    "what it sounds like when somebody writes",
+    () => {},
+    {},
+    () => {
+      const says = (news: number) => () => {
+        props = { ...props, apps: [{ ...own, news }] };
+        draw();
+      };
+      step("nothing new", says(0));
+      step("two new ones", says(2));
+      step("the same", says(2));
+      step("one was read", says(1));
+      step("and one more", says(2));
+    },
+  );
 });
 
 describe("how it begins and ends", () => {
@@ -959,7 +1034,8 @@ describe("how it begins and ends", () => {
           call: unknown,
           how: unknown,
         ) => {
-          const first = how === true || (how as { capture?: boolean } | undefined)?.capture === true;
+          const first =
+            how === true || (how as { capture?: boolean } | undefined)?.capture === true;
           const where = on === window ? "window" : "document";
           heard.push(`${does.slice(0, -13)} ${where} ${type}${first ? ", before all others" : ""}`);
           real(type, call, how);
@@ -1001,11 +1077,16 @@ describe("how it begins and ends", () => {
     gone();
     expect(studio.view.play).toBeNull();
   });
-  story("back to the map", () => {}, { alone: true }, () => {
-    step("Escape", () => key("keydown", "Escape"));
-    step("the phone comes out", () => click(the(".cod-clock")));
-    step("its last app", () => click(the(".cod-apps li:last-child button")));
-  });
+  story(
+    "back to the map",
+    () => {},
+    { alone: true },
+    () => {
+      step("Escape", () => key("keydown", "Escape"));
+      step("the phone comes out", () => click(the(".cod-clock")));
+      step("its last app", () => click(the(".cod-apps li:last-child button")));
+    },
+  );
   test("whoever leaves with a key down does not walk on", () => {
     shows(() => {});
     act(() => {
