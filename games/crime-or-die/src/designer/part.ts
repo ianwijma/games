@@ -9,7 +9,7 @@ import type { Seen } from "./seen";
 export interface HudNow {
   /** What the screen saw when it looked last. */
   seen: Seen;
-  /** Whoever plays, to do something with. What it says comes from `seen`. */
+  /** Whoever plays: to do something with, and for what only one feature knows, in `world.town.systems`. What more parts share is in `seen`. */
   world: World;
   view: CityView;
   /** They play with their fingers. Otherwise a button says which key does the same. */
