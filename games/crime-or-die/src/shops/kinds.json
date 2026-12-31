@@ -509,34 +509,34 @@
     "resisting 26 2e166c6c8a9d"
   ],
   "the first city": [
-    "island 0: 3013 shops 2e4062fbca40",
-    "island 1: 2565 shops 95301ba941e6",
-    "island 2: 1500 shops aeab16eb35cf",
-    "island 3: 38 shops e4a24a9a5650",
-    "island 4: 8 shops 9661eaed7c4a",
-    "island 5: 1 shops f299d247ea3c",
-    "island 6: 18 shops df69fc8b7c1d",
-    "island 7: 0 shops e3b0c44298fc"
+    "island 0: 3013 shops ffb61237ccf3, in malls 520 shops 9ef631631288",
+    "island 1: 2565 shops 2ffd87b3d6af, in malls 245 shops fad834153889",
+    "island 2: 1500 shops c2631ab6a817, in malls 207 shops 7df09b177b1f",
+    "island 3: 38 shops 1df8415b0935, in malls 58 shops 68728a75098f",
+    "island 4: 8 shops 541fe3da4ea0, in malls 21 shops cf4db6b43a86",
+    "island 5: 1 shops 4b82c169ad9f, in malls 0 shops e3b0c44298fc",
+    "island 6: 18 shops 3c2f0656560a, in malls 0 shops e3b0c44298fc",
+    "island 7: 0 shops e3b0c44298fc, in malls 0 shops e3b0c44298fc"
   ],
   "two islands": [
-    "island 0: 3583 shops 051369fcbfac",
-    "island 1: 1367 shops 201058e1ce4d",
-    "island 2: 41 shops deee88980627",
-    "island 3: 0 shops e3b0c44298fc",
-    "island 4: 2 shops 75a6851d8bef",
-    "island 5: 27 shops ee93fc8dced7",
-    "island 6: 0 shops e3b0c44298fc"
+    "island 0: 3583 shops b8272b22345a, in malls 539 shops 7441273b4ea5",
+    "island 1: 1367 shops 8e8cb2efcecc, in malls 128 shops 1fcb1fa4929e",
+    "island 2: 41 shops 7a9c2043953d, in malls 0 shops e3b0c44298fc",
+    "island 3: 0 shops e3b0c44298fc, in malls 0 shops e3b0c44298fc",
+    "island 4: 2 shops 587cc87a4302, in malls 0 shops e3b0c44298fc",
+    "island 5: 27 shops 335cb8281a0c, in malls 0 shops e3b0c44298fc",
+    "island 6: 0 shops e3b0c44298fc, in malls 0 shops e3b0c44298fc"
   ],
   "five islands": [
-    "island 0: 3686 shops 570168a7cc1f",
-    "island 1: 1967 shops 2a9e944a0e91",
-    "island 2: 1510 shops 42758a26dfdb",
-    "island 3: 1330 shops 5f517e1f0c35",
-    "island 4: 2046 shops 6bda1edd430f",
-    "island 5: 18 shops 60572ca94c60",
-    "island 6: 0 shops e3b0c44298fc",
-    "island 7: 1 shops bf20a29b0c96",
-    "island 8: 24 shops ad24df7e8276",
-    "island 9: 0 shops e3b0c44298fc"
+    "island 0: 3686 shops 5ede93325de3, in malls 377 shops c1db9dd37148",
+    "island 1: 1967 shops a386042321d7, in malls 219 shops c5167c2ac155",
+    "island 2: 1510 shops 4f777d569183, in malls 271 shops 8ccc1914917c",
+    "island 3: 1330 shops 7ec7d8b09522, in malls 199 shops 914b2eaf21be",
+    "island 4: 2046 shops 6dda93776bf3, in malls 166 shops d8dde4904c3c",
+    "island 5: 18 shops 58bf5678cb73, in malls 69 shops 0349b8c77055",
+    "island 6: 0 shops e3b0c44298fc, in malls 0 shops e3b0c44298fc",
+    "island 7: 1 shops 4e9cf780d3c5, in malls 0 shops e3b0c44298fc",
+    "island 8: 24 shops c6b119d7ffe9, in malls 0 shops e3b0c44298fc",
+    "island 9: 0 shops e3b0c44298fc, in malls 0 shops e3b0c44298fc"
   ]
 }

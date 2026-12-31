@@ -4,8 +4,15 @@
  */
 import { expect, test } from "vitest";
 import { pinsIn } from "../map/testpins";
+import { BANK_SIGNS } from "../shops/bank";
+import { DEN_SIGNS } from "../shops/den";
+import { HOSPITAL_PLANS } from "../shops/hospitalplans";
+import { HOTEL_SIGNS } from "../shops/hotel";
 import { SHOP_KINDS } from "../shops/kinds";
 import { ownSign } from "../shops/names";
+import { PRISON } from "../shops/prisonplans";
+import { STATION_PLANS } from "../shops/stationplans";
+import { WAREHOUSE_SIGNS } from "../shops/warehouse";
 import { Packer } from "./gl";
 import { putSign, WORDS } from "./signs";
 
@@ -20,9 +27,14 @@ function placeOf(word: string): number[] | null {
   return [...new Float32Array(out.done().slice().buffer, 8 * 4, 4)].map((part) => part * 512);
 }
 
-test("every sign of a shop has its own place on the sheet, and the words after them too", () => {
-  const signs = SHOP_KINDS.flatMap((k) => [k.sign, ...(k.family?.owners ?? []).map(ownSign)]);
-  const places = [...new Set([...signs, ...WORDS])].map((word) => [word, placeOf(word)] as const);
+const ICONS = [":star", ":glass", ":note", ":arrow"];
+
+test("every sign has its own place on the sheet: of shops, of other doors, the words and the icons", () => {
+  const shops = SHOP_KINDS.flatMap((k) => [k.sign, ...(k.family?.owners ?? []).map(ownSign)]);
+  const civic = [...STATION_PLANS, ...HOSPITAL_PLANS, PRISON].map((p) => p.sign);
+  const doors = [...HOTEL_SIGNS, ...BANK_SIGNS, ...civic, ...WAREHOUSE_SIGNS, ...DEN_SIGNS];
+  const all = new Set([...shops, ...doors, ...WORDS, ...ICONS]);
+  const places = [...all].map((word) => [word, placeOf(word)] as const);
   expect(places.filter(([, place]) => !place)).toEqual([]);
   expect(new Set(places.map(([, place]) => `${place}`)).size).toBe(places.length);
   holds(
