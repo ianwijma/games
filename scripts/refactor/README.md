@@ -136,7 +136,7 @@ that it goes to:
   and `Object.keys(door)` go on: there each whole keeps its name, and the tests of the scenes do that.
 
 **And at code that takes `import.meta` along,** because that is another thing in another file. A path in
-`new URL("…", import.meta.url)` can go to a file in the same folder.
+`new URL("./…", import.meta.url)` can go to a file in the same folder.
 
 **Nobody here sees these, so `tsc` has to:**
 
@@ -146,7 +146,15 @@ that it goes to:
 **And nobody sees these at all:**
 
 - a whole in something that is `any`, when no name says so: `Object.keys(x)` or `x[key]` of that `x`
+- a whole that leaves an `any` under its own name, and is walked a line later. With `on` a `Readonly<Door>`: `const t = on.town` and
+  then `Object.keys(t)` or `t[key]`; `const { town: burg } = on`; `({ town }) => Object.keys(town)`; `"isBig" in on.town`
+- a door that loses its type: `(door as unknown as { … }).town.isBig(1)`, or `count(door)` with
+  `count = (x: object) => Object.values(x).map(Object.keys)`
 - a glob that reads text and uses how **many** files it found
+
+A stop at the second and third of these would fire at things that have nothing to do with it, in every run. **What guards them is
+small and by hand:** only the six wholes of `casino/` in `scenes/door.ts` are in reach. So who moves a **value** out of
+`casino/blackjack`, `board`, `claw`, `dice`, `pusher` or `slots` lists in the pull request every read of that whole through the door.
 
 ## Run ahead
 
@@ -192,7 +200,7 @@ and also when nobody uses the answer. And how fast it is.
 ## Their tests
 
 ```sh
-node --test scripts/refactor/codemods.test.mjs           # 20 s
+node --test scripts/refactor/codemods.test.mjs           # 20 s, or 50 s on a busy machine
 DICE=42 node --test scripts/refactor/codemods.test.mjs   # other games for the last test below, and it says how many
 ```
 

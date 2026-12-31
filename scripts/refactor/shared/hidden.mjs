@@ -133,14 +133,16 @@ export function hiddenIn(code, file, plan) {
   };
   visit(source);
 
-  // `import.meta` is about the file it stands in. A path in `new URL("…", import.meta.url)` is written new, or looked at above.
+  // `import.meta` is about the file it stands in. A path in `new URL("./…", import.meta.url)` is written new, or looked at above.
+  // Without `./` or `../` nothing here knows it for a path.
   const meta = (node) => {
     if (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
       const call = node.parent.parent;
       const isPath =
         ts.isNewExpression(call) &&
         takesPath(call) === "new URL" &&
-        ts.isStringLiteralLike(call.arguments[0]);
+        ts.isStringLiteralLike(call.arguments[0]) &&
+        /^\.\.?\//.test(call.arguments[0].text);
       if (!isPath) say(call, "takes import.meta along to another file");
     }
     ts.forEachChild(node, meta);

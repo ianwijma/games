@@ -662,6 +662,10 @@ export class Tour {
       "export const HERE = import.meta.url;",
       'export const HERE = import.meta.glob("./levels/*.json");',
       "export const HERE = import.meta.env.DEV;",
+      // A path without `./`, the file itself, and a place in it.
+      'export const HERE = new URL("pins.json", import.meta.url);',
+      'export const HERE = new URL("", import.meta.url);',
+      'export const HERE = new URL("#top", import.meta.url);',
     ]) {
       const why = /src\/map\/here takes import\.meta along to another file/;
       const files = start(code);
