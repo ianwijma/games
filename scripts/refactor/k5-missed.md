@@ -19,8 +19,35 @@ node ../../scripts/refactor/plant.mjs room/mirror.ts "$NAMES" --these 5,22 --tes
 
 - **Already seen by `room/pagestep.test.ts` (pull request 363):** 161, 378, 381, 412, 470, 473.
 - **Nobody can see them, the code does the same:** 392, 418, 422, 467.
-- **Not done yet:** the other 167 against the tests. `room/reports.test.ts` and `room/pagesays.test.ts` surely see many of those that drop a
-  report, so "no scene" is not yet "nobody".
+- **The other 167 were tried against `room/reports.test.ts`, `room/pagesays.test.ts` and `room/pagestep.test.ts`** on 31 December. Those see
+  20: 50,70,116,146,148,151,153,156,177,178,179,183,257,263,326,343,358,367,440,463. Nearly all of them drop a report.
+- **So 147 are seen by none of the 45 scenes of that commit and none of those three files.** The other tests of `room/` were not asked: all of
+  them take over a quarter of an hour for one mistake. And there are 54 scenes now, which were not asked either.
+- **Two of the 147 drop a report:** 264 (`offField`) and 280 (`outOfYard`), both `pull`.
+
+| Method | Of the 147 | Their numbers |
+| --- | --- | --- |
+| `hasSeat` | 12 | 96,98,99,102,103,104,107,108,109,110,111,112 |
+| `punch` | 10 | 286,287,288,289,292,295,296,298,300,301 |
+| `meet` | 8 | 196,204,225,232,233,243,250,253 |
+| `holdsOthers` | 7 | 121,122,123,124,125,126,127 |
+| `knockDown` | 7 | 152,154,155,157,158,159,160 |
+| `board` | 5 | 14,20,22,29,32 |
+| `brawl` | 5 | 38,39,40,41,42 |
+| `hasPassenger` | 5 | 90,91,92,93,94 |
+| `loadsUp` | 5 | 180,181,182,184,185 |
+| `cough` | 4 | 53,54,55,56 |
+| `reels` | 4 | 315,316,317,318 |
+| `shove` | 4 | 357,359,360,361 |
+| `uncouple` | 4 | 446,447,452,453 |
+| `grab` | 3 | 85,86,87 |
+| `isHeld` | 3 | 130,132,133 |
+| `kindles` | 3 | 147,149,150 |
+| `offField` | 3 | 264,265,266 |
+| `outOfYard` | 3 | 280,281,282 |
+| `torch` | 3 | 435,436,437 |
+| 2 each | 18 | `asksRace` 1,2; `batter` 5,7; `leaves` 166,167; `rideAlong` 327,330; `sell` 345,348; `sitDown` 362,364; `splinter` 370,372; `tellsWhere` 431,432; `unloads` 454,457 |
+| 1 each | 31 | `bets` 9; `boards` 36; `cameFrom` 48; `comesOff` 51; `crewed` 62; `dent` 66; `driverOf` 74; `earn` 78; `flying` 80; `forces` 81; `hasSiren` 114; `hitAir` 120; `hosesFor` 129; `jobDoes` 138; `jumped` 143; `letOut` 170; `letsTillGo` 172; `light` 176; `lose` 187; `mend` 256; `outOfTraffic` 275; `pay` 284; `raceOf` 309; `remove` 321; `respray` 325; `runDown` 336; `shootsInto` 350; `spends` 368; `standUp` 376; `trample` 439; `unboxes` 441 |
 
 ## Swaps, doubles, late answers, and the rule of the town on a page
 
