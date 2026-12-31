@@ -9,49 +9,30 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import type { Gear } from "../people/arms";
-import { cureOf, type Friend, Health, mealOf } from "../people/health";
+import { Health, type Friend } from "../people/health";
 import type { Cart } from "../shops/carts";
 import type { Company } from "../shops/company";
 import { inBay } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { Inside } from "../shops/inside";
-import type { Effect, Goods } from "../shops/kind";
+import type { Goods } from "../shops/kind";
 import type { Foe } from "../shops/person";
 import type { Lift } from "../shops/room";
 import type { Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
 import type { Buyer } from "../shops/uses";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
+import type { Fitting } from "../shops/wear";
 import type { Concourse } from "./concourse";
-import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, type LeftCar, leftBehind } from "./garage";
+import { feels } from "./drink";
+import { leftBehind, type LeftCar } from "./garage";
 import type { Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
-import {
-  banks,
-  cartSpot,
-  dens,
-  explore,
-  hospitals,
-  hotels,
-  mallDoor,
-  malls,
-  open,
-  prisons,
-  send,
-  shopDoor,
-  stations,
-  towers,
-  visit,
-  visitCart,
-  visitMall,
-  warehouses,
-} from "./indoors/buildings";
+import { banks, cartSpot, dens, explore, hospitals, hotels, mallDoor, malls, open, prisons, send, shopDoor, stations, towers, visit, visitCart, visitMall, warehouses } from "./indoors/buildings";
 import { Care } from "./indoors/care";
-import { type Before, doorTo } from "./indoors/doors";
+import { doorTo, type Before } from "./indoors/doors";
 import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { canRead, comeHome, goesInto, offers, reads, talks, waitsAtGo } from "./indoors/home";
@@ -69,21 +50,16 @@ import type { Haul } from "./loot";
 import type { Muzzle } from "./muzzle";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
-import { isWeapon } from "./supplies";
 import type { Town } from "./town";
 import type { Travels } from "./travel";
-import { holdsOf, isShared, noOwn, type OwnSteps } from "./upgrades";
+import { holdsOf, noOwn, type OwnSteps } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { Buying } from "./indoors/buying";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
 /** What you have in your pocket when you begin. */
 const POCKET = 250;
-/** Seconds a coffee works. */
-const AWAKE = 60;
-/** What a gun shop sells that also lies on the street. */
-type Arms = Extract<Effect, Find>;
-const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(does);
 
 /**
  * Why somebody gets nothing here: they cheated in there, it is night and they are in a safehouse, or this shop was held up
@@ -337,6 +313,8 @@ export abstract class Indoors {
   }
   /** What they can buy where they are. */
   readonly sells = new Selling(this);
+  /** What they pick the colour of, and what they buy. */
+  readonly buys = new Buying(this);
 
   // --- What is for sale: see `indoors/selling.ts` ---
 
@@ -393,112 +371,20 @@ export abstract class Indoors {
   get funds(): number {
     return this.team ?? this.score;
   }
-  /** What they pick the colour of: its place in the list of this till, and its name (feedback 270). */
-  private picks: { index: number; name: string } | null = null;
-  /** The same for who shows it. Null: nothing, or they walked away from that till. */
-  get fitting(): Fitting | null {
-    const { picks, style } = this;
-    if (!picks) return null;
-    const g = this.offer()?.goods[picks.index];
-    const worn = g ? wornAs(g.does) : null;
-    if (!g || !worn || g.name !== picks.name) {
-      this.picks = null;
-      return null;
-    }
-    const own = (worn === "top" ? this.colour : null) ?? OWN[worn];
-    return { name: g.name, price: g.price, worn, now: shadeOf(style[worn]), own };
-  }
-  /** They take it in this colour, by its place in `SHADES`. */
-  wears(shade: number): boolean {
-    const { picks, fitting } = this;
-    if (!picks || !fitting || !SHADES[shade] || shade === fitting.now) return false;
-    return this.buy(picks.index, shade);
-  }
-  /** They do not want it after all. */
-  putsBack() {
-    this.picks = null;
-  }
 
-  /** Buys number so much of the shop they are in. False when they cannot pay for it. `shade`: in which colour they want it. */
-  buy(index: number, shade?: number): boolean {
-    const wanted = this.offer()?.goods[index];
-    if (!wanted || wanted.theirs || wanted.price > this.funds) return false;
-    const worn = wornAs(wanted.does);
-    // First they pick a colour, and only then they pay.
-    this.picks = worn && shade === undefined ? { index, name: wanted.name } : null;
-    if (this.picks) return true;
-    if (wanted.does === "floor") {
-      this.lifts.goTo(wanted.name);
-      return true;
-    }
-    if (wanted.soon) return false;
-    // In a room the owner's device has the last word about these, and until it said so nothing changes here.
-    if (wanted.up && this.town.betters(wanted.up.id, wanted.up.step)) return true;
-    if (wanted.does === "garage" || wanted.steps !== undefined) {
-      const { places = [], day = false } = this.town.garage ?? {};
-      const deal = dealsAt(places, this.sells.bay(), day)[index];
-      if (deal) this.town.deals(this.sells.bay(), deal);
-      return deal !== undefined;
-    }
-    if (wanted.does === "room" && !this.rooms.rent()) return false;
-    if (wanted.does === "patch" && !(this.inside && this.care.lieDown(this.inside, true)))
-      return false;
-    // Nor for a car that is not there.
-    const car = this.sells.theirs;
-    if ((wanted.does === "paint" || wanted.does === "plates") && !car) return false;
-    // Nobody pays for bullets they cannot carry.
-    if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
-    const { inside } = this;
-    const at = inside?.toRoom(this.hero.x, this.hero.y);
-    if (
-      inside &&
-      at &&
-      this.sells.samples.takes(inside, at, this.town.stands.taken, this.town.now)
-    ) {
-      this.vitals.heal(mealOf(0));
-      return true;
-    }
-    // What costs nothing was not for sale: they take it out of a rack.
-    if (inside?.rackAt(inside.toRoom(this.hero.x, this.hero.y))) this.offends(inside, null);
-    if (this.team !== null) this.town.spends(wanted.price);
-    else {
-      this.score -= wanted.price;
-      this.town.pay(wanted.price);
-    }
-    const { style, hero } = this;
-    const { now } = this.town;
-    // Other hair every time: the dice are the clock.
-    const roll = (k: number) =>
-      Math.floor((Math.sin(now * 91.7 + k * 12.9) * 0.5 + 0.5) * 215) + 30;
-    if (worn) style[worn] = SHADES[shade ?? 0]?.rgb ?? null;
-    else if (wanted.does === "hair") style.hair = [roll(4), roll(5), roll(6)];
-    else if (wanted.does === "shoes") style.shoes = 1.12;
-    else if (wanted.does === "coffee") style.awake = now + AWAKE;
-    else if (wanted.does === "booze") {
-      this.vitals.heal(mealOf(wanted.price));
-      if (isTooMuch(style.sober, now)) this.topples();
-      style.sober = oneMore(style.sober, now);
-    } else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
-    else if (wanted.does === "paint" && car) this.town.respray(car, this.newPaint(car));
-    // The same colour as it had: only the police do not know it any more.
-    else if (wanted.does === "plates" && car) this.town.respray(car, [...car.colour]);
-    else if (wanted.does === "snack") this.vitals.heal(mealOf(wanted.price));
-    else if (wanted.does === "cure") this.vitals.heal(cureOf(wanted.price));
-    else if (wanted.does === "vest") this.vitals.protect();
-    else if (wanted.up && !isShared(wanted.up.id)) {
-      this.ups = { ...this.ups, [wanted.up.id]: wanted.up.step };
-    }
-    if (worn || wanted.does === "hair") this.town.dress(style.top, style.hair, style.legs);
-    if (wanted.does === "bag") this.bag.push(wanted.name);
-    this.town.flash("money", hero.x, hero.y);
-    return true;
+  // --- Buying: see `indoors/buying.ts` ---
+
+  get fitting(): Fitting | null {
+    return this.buys.fitting;
   }
-  /** Another colour than it has: one that such a car is sold in, when there is more than one. */
-  private newPaint({ vehicle, colour }: Loose): Rgb {
-    const others = vehicle.colours.map(([c]) => c).filter((c) => c.join() !== colour.join());
-    const roll = Math.sin(this.town.now * 53.3) * 0.5 + 0.5;
-    const other = others[Math.floor(roll * others.length * 0.999)];
-    return other ? [...other] : [120, 60 + roll * 120, 200];
+  wears(shade: number): boolean {
+    return this.buys.wears(shade);
+  }
+  putsBack() {
+    return this.buys.putsBack();
+  }
+  buy(index: number, shade?: number): boolean {
+    return this.buys.buy(index, shade);
   }
 
   // --- Banks ---
