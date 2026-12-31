@@ -12,9 +12,10 @@
 // do, and for all others `wire.ts` gets one `export { … } from` for each new file, by name.
 //
 // The proof, `compare`:
-//   1. No file changed but `wire.ts`, the new files and those under `direct`.
+//   1. No file changed but `wire.ts`, the new files and those under `direct`. Not what is no code either, such as a list that a test
+//      stored: `strays` asks git for that.
 //   2. The lines that hand on are exactly those that the plan makes: all that moved and was exported, each name once, a type as a
-//      type, no other name, and never `export *`.
+//      type, no other name, and never `export *`. Their text is what the program writes, so there is no comment at them.
 //   3. Without those lines, and with everybody else as the shared move writes them, it is a move by the shared proof (`proof.mjs`):
 //      every statement word for word, and every name in it means the same thing.
 //   4. What TypeScript says that `wire.ts` exports: the same names, each made where the plan says, and as a value or a type as before.
@@ -23,15 +24,26 @@
 //      new circle of values. What does something outside while it loads still does that in the same order: see `loudParts`.
 //
 // Its test is in `npm run check` for as long as the cuts of the network lean on it: part G3 takes it out again.
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { copyOf, fail, filesNow, filesOf, isOurs, write } from "./shared/files.mjs";
+import {
+  bare,
+  copyOf,
+  fail,
+  filesNow,
+  filesOf,
+  GAME,
+  isOurs,
+  ROOT,
+  write,
+} from "./shared/files.mjs";
 import { byName, move } from "./shared/move.mjs";
-import { compareOrder, loadingOf, orderFrom } from "./shared/order.mjs";
+import { atLoad, compareOrder, loadingOf, orderFrom } from "./shared/order.mjs";
 import { isExported, planOf } from "./shared/plan.mjs";
 import { compareCode } from "./shared/proof.mjs";
-import { codeOf, isTypeOnly, isWay, namesOf, specifierOf, targetIn } from "./shared/tree.mjs";
+import { codeOf, isTypeOnly, isWay, namesOf, specifierOf } from "./shared/tree.mjs";
 
 const WIRE = "src/room/wire";
 const WIDTH = 100;
@@ -278,11 +290,36 @@ export function atLoadIn(files, plan) {
     .filter((name) => names.has(name));
 }
 
+/** The files that a step may write, by their names without an ending. */
+const touchedBy = ({ plan, direct }) => new Set([WIRE, ...goalsOf(plan), ...direct]);
+
+/** Of these paths in the repository those that the step has nothing to do with. */
+export function strays(paths, step) {
+  const own = touchedBy(step);
+  return paths.filter((at) => !own.has(bare(path.posix.relative(GAME, at))));
+}
+/** What git says that changed in the game and the packages, code or not. Without a second commit also what git does not know yet. */
+function pathsChanged(ref, other) {
+  const git = (...what) =>
+    execFileSync("git", what, { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
+  const places = ["--", `${GAME}/src`, `${GAME}/cli`, "packages"];
+  const known = git(
+    "diff",
+    "--name-only",
+    "--no-renames",
+    ref,
+    ...(other ? [other] : []),
+    ...places,
+  );
+  return other ? known : [...known, ...git("ls-files", "-o", "--exclude-standard", ...places)];
+}
+
 /** Everything that is not as the step says, and how many statements were compared. */
-export function compare(before, now, { plan, direct }) {
+export function compare(before, now, step) {
+  const { plan } = step;
   const wrong = [];
   const [goals, wire] = [goalsOf(plan), now.get(WIRE)];
-  const touched = new Set([WIRE, ...goals, ...direct]);
+  const touched = touchedBy(step);
   for (const name of new Set([...before.keys(), ...now.keys()])) {
     if (!touched.has(name) && before.get(name)?.text !== now.get(name)?.text)
       wrong.push(`${name}: is another text, and this step does not touch it`);
@@ -293,7 +330,8 @@ export function compare(before, now, { plan, direct }) {
   // The lines that hand on.
   const old = new Set(waysOut(before.get(WIRE)).map(({ says }) => says));
   const fresh = waysOut(wire).filter(({ says }) => !old.has(says));
-  const due = handsOn(before, plan).map(({ to, names }) => {
+  const lines = handsOn(before, plan);
+  const due = lines.map(({ to, names }) => {
     const each = names.map(({ name, type }) => `${type ? "type " : ""}${name}`).sort();
     return `${each.join(", ")} from ${specifierOf(WIRE, to)}`;
   });
@@ -306,6 +344,10 @@ export function compare(before, now, { plan, direct }) {
   let { text } = wire;
   for (const { node } of fresh.toReversed())
     text = text.slice(0, node.getFullStart()) + text.slice(node.end);
+  // What went out with them has to come back when they are written again. Empty lines are not compared.
+  const dense = (one) => one.replace(/\n+/g, "\n");
+  if (dense(withLines(text, lines)) !== dense(wire.text))
+    wrong.push(`${WIRE}: the lines that hand on are not as the program writes them`);
   const alone = copyOf(move(before, plan).files);
   for (const name of touched) alone.set(name, now.get(name));
   alone.set(WIRE, { ...wire, text });
@@ -323,20 +365,35 @@ export function compare(before, now, { plan, direct }) {
   return { wrong, count, names: is.size, lines: fresh.length };
 }
 
+/** The same files, in which no class of these extends another one. */
+function withoutParents(files, names) {
+  const out = copyOf(files);
+  for (const name of names) {
+    const known = files.get(name);
+    const clauses = treeOf(known)
+      .statements.filter(ts.isClassDeclaration)
+      .flatMap(({ heritageClauses }) => heritageClauses ?? []);
+    let { text } = known;
+    for (const one of clauses.toReversed()) text = text.slice(0, one.pos) + text.slice(one.end);
+    out.set(name, { ...known, text });
+  }
+  return out;
+}
+
 /**
- * What made `wire.ts` loud can go to a part with its code. For `order.mjs` that is another file in another place, so it is looked at
- * here. A part may only be loud for what `wire.ts` was loud for, and between the two no other loud file may run, whichever file is
- * first. Gives those parts, and what is wrong.
+ * For `order.mjs` a file is loud when a class in it extends one whose methods do something outside, such as `btoa`, though no method runs
+ * while it loads. Such a class can go from `wire.ts` to a part, and then that is another file in another place. **Only that is looked at
+ * here:** a part that is quiet when its classes extend nothing. All else that is loud stays loud, so a call that runs while a file loads
+ * keeps its place among the others. The part may be loud for nothing that `wire.ts` was not loud for, and between the two no other loud
+ * file may run, whichever file is first. Gives those parts, and what is wrong.
  */
-function loudParts(was, is, plan) {
+function loudParts(was, is, now, plan) {
   const own = was.loud.get(WIRE) ?? [];
-  const parts = new Set(
-    goalsOf(plan).filter(
-      (to) => is.loud.has(to) && is.loud.get(to).every((why) => own.includes(why)),
-    ),
-  );
+  const some = goalsOf(plan).filter((to) => is.loud.get(to)?.every((why) => own.includes(why)));
   const wrong = [];
-  if (parts.size === 0) return { parts, wrong };
+  if (some.length === 0) return { parts: new Set(), wrong };
+  const alone = atLoad(codeOf(withoutParents(now, some)));
+  const parts = new Set(some.filter((to) => alone.get(to).loud.length === 0));
   const isLoud = (file) => file.endsWith(".css") || (is.loud.has(file) && !parts.has(file));
   for (const first of was.loads.keys()) {
     if (!isOurs(first)) continue;
@@ -360,7 +417,7 @@ function loudParts(was, is, plan) {
 /** The order in which files run, of both sides. */
 export function compareLoading(before, now, { plan }) {
   const [a, b] = [loadingOf(before), loadingOf(now, true)];
-  const { parts, wrong } = loudParts(a, b, plan);
+  const { parts, wrong } = loudParts(a, b, now, plan);
   // `wire.ts` stays loud in the old side, so its own place among the loud files is still compared.
   const loud = new Map([...b.loud].filter(([file]) => !parts.has(file)));
   const order = compareOrder(a, { ...b, loud }, plan);
@@ -379,6 +436,8 @@ function main([name, how, ref, other]) {
     const before = filesOf(ref ?? fail("Of which commit?"));
     const now = other ? filesOf(other) : filesNow();
     const { wrong, count, names, lines } = compare(before, now, step);
+    for (const at of strays(pathsChanged(ref, other), step))
+      wrong.push(`${at}: changed, and this step does not touch it`);
     const order = wrong.length > 0 ? { wrong } : compareLoading(before, now, step);
     if (order.wrong.length > 0) {
       console.error(
