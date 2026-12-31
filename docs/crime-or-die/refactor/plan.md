@@ -383,6 +383,22 @@ Done when: a PR that touches one folder is shown to run its tests and those that
 - Every feature has a scene. The lock runs on every PR. CI is measured.
 - From here code may move.
 - To judge here, what the lock is known not to see. No scene has a garage on the right (part U6). No scene makes a city through the seed of a Random world; a test pins those seeds (part U5). The drawing half of trains and trams is seen by one test and by the pictures only (part U4). The long evening never reaches days with a quota, nights, the safehouse, the garage, tellers, a job that ends or pays, a race that finishes, a lost connection or a guest who reloads (part L4); the short scenes cover part of that. For each: a scene, a test, or a written "not guarded" in the part that will move it.
+- Judged on 2026-12-31, on 37 short scenes and 9 long ones. The lock is complete for moves of imports and of whole files (the three codemods of stage 2), which the proof of part U0 and the types guard as well. It is not complete for the code below: the part that moves or cuts it first adds a scene or a test, in a PR of its own before the move.
+
+  | Not seen by any scene                              | A test sees it                            | Who adds a scene first            |
+  | -------------------------------------------------- | ----------------------------------------- | --------------------------------- |
+  | A day that ends without the quota: the round stops | `room/run.test.ts`, `room/quota.test.ts`  | the part that cuts the day's end  |
+  | A respray in the garage                            | none found                                | the part that moves the garage    |
+  | A road race that finishes (a boat race does)       | none found                                | the part that moves races         |
+  | A guest who loses the connection and comes back    | `room/along.test.ts`, for the driver only | K2, before the network cuts       |
+  | The host leaves and another takes over             | none found in the game                    | K2, before the network cuts       |
+  | A guest who reloads the page in a round            | none: only the owner's reload             | K2, before the network cuts       |
+  | A garage on the right-hand side                    | `play/den.test.ts`, `draw/den.test.ts`    | K1 and K3 keep the call (part U6) |
+  | A Random world: the city from `seedOf`             | `room/workday.test.ts`, the seeds pinned  | nobody, the pin is enough         |
+  | Trains and trams drawn                             | one test in `room/room.test.ts`           | the part that cuts their drawing  |
+  | The police search a car                            | none found                                | F4 or X13, as their briefs say    |
+  | A phone app opened                                 | `play/afloat.test.ts`, one app            | the part that moves the phone     |
+  | Rain and fog (snow has a scene)                    | none found                                | K3, with the weather helpers      |
 
 Owns: Nothing.
 
