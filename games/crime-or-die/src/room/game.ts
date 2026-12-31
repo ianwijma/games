@@ -3,30 +3,13 @@
  * worker (`city.ts`); every player moves their own character. See docs/crime-or-die/into-the-game.md.
  */
 import { createRandom, GameError, type SaveContext } from "@games/game";
-import {
-  defineRealtimeGame,
-  type RealtimeContext,
-  type TickInput,
-  type WorldSave,
-} from "@games/realtime";
-import { type Rgb, vehicleOf } from "../drive/vehicles";
+import { defineRealtimeGame, type TickInput, type WorldSave } from "@games/realtime";
 import { drivable } from "../map/farislands";
 import { makeCity } from "../map/generate";
 import { fromQuery, renewed, toQuery } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES, LATE } from "../people/arms";
-import {
-  costOf,
-  dealt,
-  evening,
-  left,
-  lost,
-  morning,
-  noGarage,
-  readGarage,
-  STOCK,
-} from "../play/garage";
 import { isDone, lookAt, readHits } from "../play/hitlist";
 import { ASKED, JOB_IDS, type JobId, NO_JOBS } from "../play/jobs";
 import { STRENGTHS } from "../play/law";
@@ -42,6 +25,16 @@ import type { Action, Gone, Head } from "./head";
 import { homesOf, todayOf } from "./homes";
 import { Leavers } from "./leavers";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
+import type { Tick } from "./roundpart";
+import {
+  dayBreaks,
+  duskFalls,
+  hearsPart,
+  newParts,
+  partsStep,
+  readParts,
+  travelled,
+} from "./roundparts";
 import * as days from "./run";
 import { paint, readWorld, type SavedWorld, type Took } from "./saved";
 import { Standers } from "./standers";
@@ -102,7 +95,7 @@ function readHead(raw: unknown): Head {
   const broke = isBag(went) && went.phase === "on" ? went.id : null;
   const is = (id: JobId) => Array.isArray(were) && were.includes(id) && id !== broke;
   const jobs = { ...NO_JOBS, done: JOB_IDS.filter(is) };
-  const cars = { garage: readGarage(raw.garage), wanted: readWanted(raw.wanted) };
+  const cars = { ...readParts(raw), wanted: readWanted(raw.wanted) };
   // Older saves have no lists, and then everybody gets one.
   const lists = Object.entries(isBag(raw.hits) ? raw.hits : {});
   const hits = Object.fromEntries(lists.map(([id, l]) => [text(id, 80), readHits(l)]));
@@ -184,7 +177,6 @@ export interface Scratch {
   standers: Standers;
 }
 
-type Tick = RealtimeContext<TownEvent, LiveCity>;
 /** Tells everybody what went since the last time, however it went. */
 function tells(scratch: Scratch, { world: { log }, emit }: Tick) {
   const { told } = scratch;
@@ -223,37 +215,6 @@ function travel(head: Head, scratch: Scratch, ctx: Tick) {
   head.dice = dice;
   if (head.run) head.run.place = 0;
   here(head, ctx);
-}
-/** The cars of the team: who does something with one, which ones are wrecks now, and where they were left. */
-function garage(head: Head, ctx: Tick) {
-  const { world: city, random } = ctx;
-  const day = !head.run || head.run.phase === "day";
-  const before = head.garage;
-  for (const { by, place, deal } of city.deals.splice(0)) {
-    const who = city.guests.get(by);
-    const { colours } = vehicleOf(STOCK[deal.stock]?.name ?? "");
-    const [colour] = colours[random.int(colours.length)] ?? [[200, 200, 200] as Rgb];
-    const next = dealt(head.garage, place, deal, day, colour);
-    const price = costOf(head.garage, place, deal);
-    if (!who || !next || !days.pays(head.run, who, price)) continue;
-    const [old, own] = [head.garage[place], next[place]];
-    head.garage = next;
-    // A part for one that is out already gets built in where it is.
-    if (own?.stands === "out" && old?.stands !== "out") city.sendsOut(place, own, by);
-    if (price !== 0 && head.run) ctx.emit({ k: "run", run: head.run });
-  }
-  for (const [place, own] of head.garage.entries()) {
-    if (own?.stands !== "out") continue;
-    const car = city.ownCar(place);
-    if (!car || car.damage >= 100) head.garage = lost(head.garage, place);
-    // Everybody finds it back on the map, once it stands still somewhere else.
-    else if (!city.town.driverOf(car) && Math.hypot(car.vx, car.vy) < 0.5) {
-      const [x, y] = own.at ?? [Number.NaN, Number.NaN];
-      const same = Math.hypot(car.x - x, car.y - y) < 4;
-      if (!same) head.garage = left(head.garage, place, car.x, car.y);
-    }
-  }
-  if (head.garage !== before) ctx.emit({ k: "garage", garage: head.garage });
 }
 /** Seconds until who roams free gets a new list, after they sold everything on the last one. */
 const NEW_LIST = 60;
@@ -411,16 +372,11 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     city.dawn();
     scratch.told = 0;
     here(head, ctx);
-    head.garage = morning(head.garage);
-    for (const [place, own] of head.garage.entries()) {
-      if (own?.stands === "out") city.sendsOut(place, own);
-    }
-    ctx.emit({ k: "garage", garage: head.garage });
+    dayBreaks(head, ctx);
   }
   if (run.phase === "night" && phase === "day") {
     city.rests();
-    head.garage = evening(head.garage);
-    ctx.emit({ k: "garage", garage: head.garage });
+    duskFalls(head, ctx);
   }
   if (run.phase === "day" && (phase !== "day" || waited)) {
     // It is morning now, however late it was. Only the clock goes ahead. As long as nobody goes out it stays that early, and it is
@@ -506,7 +462,7 @@ export const game = defineRealtimeGame<
       sky: null,
       run: quota ? days.newRun({ difficulty, growth, minutes }, start, players.length) : null,
       jobs: NO_JOBS,
-      garage: noGarage(),
+      ...newParts(),
       wanted: NOTHING_WANTED,
       hits: {},
       players: {},
@@ -583,7 +539,7 @@ export const game = defineRealtimeGame<
     tells(scratch, ctx);
     for (const e of city.town.events.splice(0)) ctx.emit(e);
     turn(head, scratch, inputs, ctx);
-    garage(head, ctx);
+    partsStep(head, ctx);
     hunts(head, scratch, ctx);
     errands(head, ctx);
     works(head, ctx);
@@ -664,12 +620,12 @@ export const game = defineRealtimeGame<
   // For everybody only where the players are. What is round each of them goes with `near`.
   snapshot: (_head, scratch) => ({ p: scratch.seats }),
   applyEvent(head, e) {
+    if (hearsPart(head, e)) return;
     if (e.k === "city") {
       const { map, code, start, since, home, dice } = e;
       Object.assign(head, { map, code, start, since, home, dice });
     } else if (e.k === "run") head.run = e.run;
     else if (e.k === "jobs") head.jobs = e.jobs;
-    else if (e.k === "garage") head.garage = e.garage;
     else if (e.k === "wanted") head.wanted = e.wanted;
     else if (e.k === "hits") head.hits[e.id] = e.list;
     else if (e.k === "rules") Object.assign(head, { friendly: e.friendly, wait: e.wait });
@@ -795,8 +751,7 @@ export const game = defineRealtimeGame<
         head.dice = { ...dice, nr: dice.nr + 1 };
         const settings = { ...renewed(fromQuery(head.map)), seed: seedOf(head.dice) };
         Object.assign(head, { map: toQuery(settings, { changedOnly: true }), code: "" });
-        // Their own cars come along in the garage. From there they can go out.
-        const own = { garage: evening(head.garage), wanted: NOTHING_WANTED, hits: {} };
+        const own = { ...travelled(head), wanted: NOTHING_WANTED, hits: {} };
         Object.assign(head, { start: current.start, later: 0, sky: null, ...own });
       }
       const next: Loaded = { head, world: world.world, again, moved };
