@@ -21,7 +21,10 @@ const SINCE = "2026-12-30T19:18:46Z";
 const GAME = fileURLToPath(new URL("../games/crime-or-die/", import.meta.url));
 const WORKFLOW = new URL("../.github/workflows/crime-or-die.yml", import.meta.url);
 
-/** Seconds per file from the log of a job, or null when it has none. `Clock` in vitest.config.ts prints them. */
+/**
+ * Seconds per file from the log of a job, or null when it has none. `Clock` in vitest.config.ts prints them. A pull request that
+ * ran only some of the tests has another line there, so it never counts: with all its machines green it is still not a whole run.
+ */
 export function timesIn(log) {
   const found = log.match(/Seconds per file: (\{.*\})/);
   return found && JSON.parse(found[1]);
@@ -45,7 +48,7 @@ export function listOf(logs, names) {
 }
 
 /** `split.ts` of the game. By way of TypeScript, because the Node of Ubuntu does not read that by itself. */
-async function loadSplit() {
+export async function loadSplit() {
   const { default: ts } = await import("typescript");
   const compilerOptions = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext };
   const source = readFileSync(`${GAME}cli/split.ts`, "utf8");
@@ -121,7 +124,9 @@ async function main(asked) {
     const some = await Promise.all(ids.slice(i, i + RUNS).map(machinesOf));
     for (const [k, machines] of some.entries()) {
       if (!machines.length && asked.length)
-        throw new Error(`Run ${ids[i + k]} is not complete, or has no seconds per file in its log`);
+        throw new Error(
+          `Run ${ids[i + k]} is not complete, ran only some of the tests, or has no seconds per file in its log`,
+        );
       if (!machines.length || (!asked.length && runs === RUNS)) continue;
       runs++;
       logs.push(...machines.map((m) => m.times));
