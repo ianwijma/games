@@ -305,12 +305,16 @@ export function compareCode(before, after, plan) {
 /** Files that still name something that moved, such as `play/arms.ts` in a comment or a document: a list to go through by hand. */
 export function mentionsOf(texts, plan) {
   const found = [];
-  for (const [from, to] of plan.files) {
-    const old = `${from.replace(/^src\//, "")}.ts`;
+  const short = (name) => name.replace(/^src\//, "");
+  const all = [
+    ...[...plan.files].map(([from, to]) => [`${short(from)}.ts`, `${short(to)}.ts`]),
+    ...[...plan.beside].map(([from, to]) => [short(from), short(to)]),
+  ];
+  for (const [old, now] of all) {
     for (const { file, text } of texts) {
       text.split("\n").forEach((line, i) => {
-        if (new RegExp(`(?<![\\w/])${old.replace(".", "\\.")}`).test(line))
-          found.push({ file, line: i + 1, old, now: `${to.replace(/^src\//, "")}.ts` });
+        if (new RegExp(`(?<![\\w/])${old.replaceAll(".", "\\.")}`).test(line))
+          found.push({ file, line: i + 1, old, now });
       });
     }
   }
