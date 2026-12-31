@@ -3,11 +3,13 @@
  * What is rare pays more, by exactly as much as it is rare: so the house keeps nothing. Pure.
  */
 import type { Rng } from "../map/num";
-import { AGAIN, GO, LATE, type Stake, UNDO } from "./board";
+import { AGAIN, GO, LATE, UNDO } from "./board";
+import type { Stake } from "./boardview";
 import { fieldIn, type Sitter, sitter } from "./dome";
+import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Own } from "./table";
-import { BETS, WEDGES, type WheelBase, WheelTable } from "./wheel";
+import { BETS, WEDGES, WheelTable } from "./wheel";
+import type { ColoursView } from "./wheelcoloursview";
 
 /** What is on the wheel: on how many wedges, and how many times your money that is. Together always 24 of 24. */
 export const COLOURS = [
@@ -51,15 +53,6 @@ interface Bettor extends Sitter {
   last: Stake[];
   /** They put down a chip too late in this round. */
   late: boolean;
-}
-export interface ColoursView extends WheelBase {
-  way: "colours";
-  mine: Stake[];
-  others: { seat: number; bets: Stake[]; ready: boolean; gain: number }[];
-  /** What came before, the newest first. */
-  before: number[];
-  /** Nobody looks: on this colour a chip still fits, of so much at most. */
-  late?: Stake;
 }
 
 export class FiveColours extends WheelTable<Bettor> {

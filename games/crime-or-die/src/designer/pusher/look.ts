@@ -2,7 +2,8 @@
 import type { Facts, FlatLook, Look, Paint, Sign } from "@games/chip-pusher";
 import { RANKS, rankOf, suitOf } from "../../casino/cards";
 import type { PrizeId } from "../../casino/prizes";
-import { LIT, type Machine, VALUES } from "../../casino/pusher";
+import { LIT, VALUES } from "../../casino/pusher";
+import type { Machine } from "../../casino/pusherview";
 import { BOXES, whatOf, windowsOf } from "./push";
 import { outline, sky, street } from "./street";
 

@@ -5,42 +5,12 @@
 import { AIR_PLANS, type AirPlan, type AirPlanName, type Spot } from "./airplans";
 import { bendy, type Point, polyOf } from "./extras";
 import { atan2, clamp, cos, type Rng, sin, TAU, turn } from "./num";
+import type { Site } from "./onplan";
 import { edgeOf, type Plan, radiusAt, type Warp } from "./plan";
 import { type CutLine, centroid, cut, holds, type Poly, split } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import type { Taken } from "./taken";
 import { ROAD, SHORE } from "./types";
-
-/**
- * An airport on the map. `u` runs along the coast, `v` inland from the coast road. The map is not
- * bent here, only moved, or the runways would not be straight.
- */
-export interface Site {
-  plan: AirPlan;
-  /** How much longer than drawn the plan is, and 1 or -1 when it is the other way round. */
-  stretch: number;
-  mirror: number;
-  /** The x of the plan that lies at u = 0, and the v of its y = 0. */
-  middle: number;
-  front: number;
-  /** How many metres further out a runway in the sea lies than drawn. */
-  out: number;
-  /** The spot with u = 0 and v = 0, before and after the map is bent. */
-  x: number;
-  y: number;
-  wx: number;
-  wy: number;
-  /** The direction of u. The direction of v is a quarter turn further. */
-  ux: number;
-  uy: number;
-  /** Half the length along the coast. */
-  half: number;
-  /** How far inland it goes, and how far out to sea. */
-  deep: number;
-  low: number;
-  /** The edge on the land side in u and v, from low u to high u. Both ends run on out to sea. */
-  edge: Point[];
-}
 
 /** From a spot on the plan to u and v. `by`: how a part that moves as one piece moves. */
 export function onSite(s: Site, [x, y]: Spot, by?: number): Point {

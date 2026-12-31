@@ -2,7 +2,8 @@
  * The other sides of a building. On a corner the shops go on round it, and a wall along an alley now and
  * then has a back door. They get what the shops at the front leave free.
  */
-import { DESIGNS, type Part } from "../map/designs";
+import type { Part } from "../map/designparts";
+import { DESIGNS } from "../map/designs";
 import { type Finder, finderOf, type House } from "../map/finder";
 import { holds, type Poly, polyAt } from "../map/poly";
 import { BUILDING, BUILDING_STRIDE, type City, PATH } from "../map/types";

@@ -14,14 +14,8 @@ import {
   type Spot,
   suitOf,
 } from "@games/cards/baccarat";
-import {
-  AGAINST,
-  BANK,
-  type BaccaratView,
-  type Bet,
-  type Dealt,
-  type Side,
-} from "../../casino/baccarat";
+import { AGAINST, BANK } from "../../casino/baccarat";
+import type { BaccaratView, Bet, Dealt, Side } from "../../casino/baccaratview";
 
 /** Half of what the camera has to see to the sides, and from where to where. */
 export const SIGHT = { x: 20.7, back: -11, front: 13.2 } as const;

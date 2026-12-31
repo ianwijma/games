@@ -3,7 +3,7 @@
  * over, and an old green one with a purple light where they throw bananas. So you see at once which one it is.
  */
 import type { RaceLook } from "@games/race";
-import type { Way } from "../../casino/crooks";
+import type { Way } from "../../casino/crooksview";
 import { BRASS, DARK, WOOD } from "../cardlook";
 
 /** How big a pixel is with the usual graphics, in those of the page. The toys are small, so it is less than at a card table. */

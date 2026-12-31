@@ -6,13 +6,13 @@
 import { isAirport } from "./airport";
 import { along, pointAt } from "./along";
 import { atan2, clamp, cos, TAU } from "./num";
+import type { Route } from "./onplan";
 import { edgeOf, type Plan, radiusAt, type Warp } from "./plan";
 import {
   cost,
   draw,
   finish,
   type Line,
-  type Route,
   routesFor,
   STEP,
   samplesOf,

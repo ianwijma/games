@@ -9,12 +9,12 @@
  */
 import type { Rng } from "../map/num";
 import { FIELD } from "./board";
+import type { DomeBase, DomePhase } from "./domeview";
+import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Game, Own, Paid, TableView, View } from "./table";
+import type { Game, Paid, TableView } from "./table";
 
 export type DomeWay = "liar" | "streak" | "open";
-/** See `DomeView` in `@games/tumble/dome`: the picture asks the same. */
-export type DomePhase = "shake" | "bet" | "look" | "judge" | "guess" | "open" | "told";
 
 /**
  * What somebody can ask for besides chips (`board.ts`). Take their money, shake all three, shake but leave the one that lies outside,
@@ -48,42 +48,6 @@ const PAYS_MOST = 10;
 export const capOf = ({ most, chips }: Pick<House, "most" | "chips">): number =>
   // The smallest chip fits everywhere, also on the total that comes once in 216 times.
   Math.max(most * PAYS_MOST, (chips[0] ?? 1) * 216);
-
-/** What a page hears of any table with a dome. */
-export interface DomeBase extends View {
-  game: "dice";
-  phase: DomePhase;
-  /** Who has the dome, or -1: the table opens it itself. */
-  turn: number;
-  /** `liar`: who has to believe it. */
-  judge: number | null;
-  /** How many shakes there were. */
-  n: number;
-  /** What came to light under the dome, and how many come with the next lift. */
-  opened: number[];
-  opens: number;
-  /** `liar`: what lies outside, for all to see. And whether it stayed there. */
-  out: number | null;
-  stays: boolean;
-  /** `liar`: all three, for who looked. */
-  mine: number[] | null;
-  /** What comes to light now, for who has hold of the dome. */
-  next: number[] | null;
-  seat: number;
-  /** Seconds left, and how many there were. Null: nobody is in a hurry. */
-  left: number | null;
-  of: number;
-  chips: readonly number[];
-  /** The most that somebody can put in, and the most that it can bring. */
-  most: number;
-  cap: number;
-  /** How often they got money here, the last time how much, and what they had put in for it. 0 as soon as they bet again. */
-  round: number;
-  won: number;
-  bet: number;
-  /** How much richer or poorer the last one made them. */
-  gain: number;
-}
 /** What the table knows of somebody, whatever they play. */
 export interface Sitter {
   ready: boolean;

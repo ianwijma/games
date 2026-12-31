@@ -10,15 +10,8 @@ import {
   type May,
   worth,
 } from "@games/cards/baccarat";
-import {
-  AGAINST,
-  BANK,
-  type BaccaratView,
-  chancesAt,
-  type Dealt,
-  type Side,
-  type Won,
-} from "../../casino/baccarat";
+import { AGAINST, BANK, chancesAt } from "../../casino/baccarat";
+import type { BaccaratView, Dealt, Side, Won } from "../../casino/baccaratview";
 import { dollars } from "../casinoparts";
 import { NAMES } from "./look";
 

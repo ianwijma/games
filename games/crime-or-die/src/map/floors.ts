@@ -6,6 +6,7 @@
  * A floor is a number: 0 is the street, higher is above it. -1 are the halls of the metro, and below
  * that comes one floor per line, however many there are.
  */
+import { LINE_FLOORS } from "./linefloors";
 import type { Settings } from "./settings";
 import type { Transit, TransitLine } from "./types";
 
@@ -29,9 +30,6 @@ const HALLS: Floor = { value: "halls", floor: 1, name: "Halls" };
 const STREET: Floor = { value: "street", floor: 0, name: "Street" };
 const METRO: Floor = { value: "metro", floor: -1, name: "Metro halls" };
 const NAMED = [ROOFS, TRAINS, HALLS, STREET, METRO];
-
-/** The values of the floors of the metro lines: "metro-1" is the first one below the halls. */
-export const LINE_FLOORS = "metro-[1-9][0-9]{0,2}";
 const linkFor = (floor: number): string => `metro-${-1 - floor}`;
 
 /** The floor you look at. */
