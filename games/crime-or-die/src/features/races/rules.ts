@@ -1,7 +1,7 @@
 /**
  * Boat races (row 471): against boats of the game, against friends in the room, and against the clock. They begin in the ring on
  * the water at the race harbour. Only the town on the owner's device runs one; every page gets what it has to show: `RaceSight`.
- * Where the lap runs: see `course.ts`. No screen.
+ * Where the lap runs: see `rules-course.ts`. No screen.
  */
 import { HANDS_OFF, inBox, STEP, type Steering, speedOf, turnTo } from "../../drive/car";
 import { colourOf, DRIVES, type Vehicle } from "../../drive/vehicles";

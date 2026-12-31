@@ -1,6 +1,6 @@
 /**
  * Every rule of a boat race, right at its edge, on a sea of paper: see `testrace.ts`. How it is to sail one in a real city is in
- * `races.test.ts`. `racephases.json` has how the boats of the game sail: when that is another game, a line in there is another one.
+ * `sailing.test.ts`. `rules.json` has how the boats of the game sail: when that is another game, a line in there is another one.
  */
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../../drive/car";

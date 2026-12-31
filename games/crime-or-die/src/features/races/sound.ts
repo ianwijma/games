@@ -1,6 +1,6 @@
 /**
- * What you hear of a boat race. Its line on the screen says when, ten times a second. So it has no line in `parts.ts`: what is in there is
- * asked in every picture, and then the countdown would be heard at another moment than it is seen.
+ * What you hear of a boat race. Its line on the screen says when, ten times a second. So it has no line in `sound/parts.ts`: what is in
+ * there is asked in every picture, and then the countdown would be heard at another moment than it is seen.
  */
 import { mixer } from "../../sound/mixer";
 

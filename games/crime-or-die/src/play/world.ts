@@ -916,7 +916,7 @@ export class World extends Indoors implements Guest {
   get job(): JobSight | null {
     return this.town.jobOf(this);
   }
-  // --- A boat race: see `world/racing.ts` ---
+  // --- A boat race: see `features/races/player.ts` ---
 
   get race(): RaceSight | null {
     return this.town.raceOf(this);

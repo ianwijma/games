@@ -568,7 +568,7 @@ export class Town {
     this.jobs.does(by, what, on);
   }
 
-  // --- A boat race: see `races.ts` ---
+  // --- A boat race: see `features/races/` ---
 
   /** What somebody sees of the one they are in, or that a friend asks them for. */
   raceOf(by: Guest): RaceSight | null {
