@@ -339,7 +339,10 @@ describe("a blast in the building", () => {
     hero.h = 0;
     me.quake(HERE.x, HERE.y, 6);
     expect(brawl.mock.calls.map(([, n]) => n)).toEqual([0, 1, 3]);
-    expect(brawl.mock.calls[0]?.[3]).toMatchObject({ vx: expect.closeTo(0), vy: expect.closeTo(0) });
+    expect(brawl.mock.calls[0]?.[3]).toMatchObject({
+      vx: expect.closeTo(0),
+      vy: expect.closeTo(0),
+    });
     // They are up there themselves.
     hero.h = 2 * APART;
     brawl.mockClear();
@@ -362,7 +365,11 @@ describe("a fire on the floor of the shop", () => {
   const start = (people: object[], fires: object[]) => {
     const own = street();
     const { me, hero, town } = own;
-    const place = placeOf({ people, covers: () => true, heightOf: ({ up = 0 }: { up?: number }) => up });
+    const place = placeOf({
+      people,
+      covers: () => true,
+      heightOf: ({ up = 0 }: { up?: number }) => up,
+    });
     const company = vi.spyOn(me, "company", "get").mockReturnValue(place as never);
     const mine = { x: HERE.x, y: HERE.y, h: 0, wide: 2, shop: 9, by: me, left: 5 };
     vi.spyOn(town, "flames", "get").mockReturnValue(fires.map((f) => ({ ...mine, ...f })) as never);
@@ -382,13 +389,25 @@ describe("a fire on the floor of the shop", () => {
   };
 
   test("burns whoever stands in it, and they get away from it", () => {
-    const people = [at(1.95), at(2.05), at(1, { down: 0.1 }), at(1, { up: 0.9 }), at(1, { up: 1.1 })];
-    const { me, place, brawl, together, burns } = start([...people, at(1, { up: -1.1 }), at(0)], [{}]);
+    const people = [
+      at(1.95),
+      at(2.05),
+      at(1, { down: 0.1 }),
+      at(1, { up: 0.9 }),
+      at(1, { up: 1.1 }),
+    ];
+    const { me, place, brawl, together, burns } = start(
+      [...people, at(1, { up: -1.1 }), at(0)],
+      [{}],
+    );
     expect(burns()).toEqual([0, 3, 6]);
     const blow = { ...flies(3), hurts: true, burns: true };
     expect(brawl.mock.calls[0]).toEqual([place, 0, 100, blow, me]);
     // Who stands right in the middle does not fly anywhere.
-    expect(brawl.mock.calls[2]?.[3]).toMatchObject({ vx: expect.closeTo(0), vy: expect.closeTo(0) });
+    expect(brawl.mock.calls[2]?.[3]).toMatchObject({
+      vx: expect.closeTo(0),
+      vy: expect.closeTo(0),
+    });
     expect(place.panic.mock.calls).toEqual([[{ a: 0, b: 0 }, "fire"]]);
     expect(together).toHaveBeenLastCalledWith(9, me.shop, HERE.x, HERE.y);
   });

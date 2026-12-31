@@ -168,7 +168,14 @@ describe("in the air", () => {
     const { me, hero, flow, move } = start();
     const fly = vi.fn((..._: unknown[]) => 0.5 as number | null);
     const travels = {
-      ...{ now: { kind: "station" }, fly, high: () => 1.5, hallsNear: none, level: null, hall: null },
+      ...{
+        now: { kind: "station" },
+        fly,
+        high: () => 1.5,
+        hallsNear: none,
+        level: null,
+        hall: null,
+      },
       onRails: false,
     };
     Object.assign(me, { travels });
@@ -338,11 +345,18 @@ describe("over the ground", () => {
   test("they slow down, leave a trail, and only then get up", () => {
     const { hero, smear, aches } = slides(3, 4);
     const next = 5 - 7 * STEP;
-    expect(hero).toMatchObject({ vx: near((3 * next) / 5), vy: near((4 * next) / 5), v: 0, down: 1 });
+    expect(hero).toMatchObject({
+      vx: near((3 * next) / 5),
+      vy: near((4 * next) / 5),
+      v: 0,
+      down: 1,
+    });
     expect(smear.mock.calls).toEqual([[hero.x, hero.y, hero.vx, hero.vy]]);
     expect(aches).not.toHaveBeenCalled();
     // Their ragdoll leaves a trail by itself, and slowly there is none.
-    expect(slides(3, 4, ({ doll }) => doll.mockReturnValue({} as never)).smear).not.toHaveBeenCalled();
+    expect(
+      slides(3, 4, ({ doll }) => doll.mockReturnValue({} as never)).smear,
+    ).not.toHaveBeenCalled();
     const [quick, slow] = [2.05, 1.95].map((v) => slides(v + 7 * STEP, 0).smear.mock.calls.length);
     expect([quick, slow]).toEqual([1, 0]);
     const last = slides(0, 6.9 * STEP);
@@ -502,7 +516,9 @@ describe("what they bounce off", () => {
     expect(meets(CLASH + 0.1).down.mock.lastCall?.[3]).toBe(false);
     expect(meets(50).me.shake).toBe(0.6);
     // Slowly they roll past everybody, and high in the air over them.
-    expect([meets(2.95).down.mock.calls.length, meets(3.05).down.mock.calls.length]).toEqual([0, 1]);
+    expect([meets(2.95).down.mock.calls.length, meets(3.05).down.mock.calls.length]).toEqual([
+      0, 1,
+    ]);
     const high = (h: number, z: number) => (own: { hero: Own["hero"]; flat: Own["flat"] }) => {
       own.flat.z = h;
       Object.assign(own.hero, { h, z });
