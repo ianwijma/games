@@ -39,6 +39,10 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
   why nobody can see it.
 - **A plan for each section:** those of `World` in `part-plans-world.mjs`, those of `Indoors` in `part-plans-indoors.mjs`. Functions
   can come out of any class: part S3 has those of `CityView` in `draw/view.ts` in `part-plans-view.mjs`.
+- **The town, for parts H1 to H8:** `section({ … })` in `part-plans-town.mjs` makes a plan of the names that move. They become functions
+  that get the `town`, each name keeps its line in the class, and what moved goes on calling `town.crush()`. So a guest's page, that
+  replaces a hundred of those, never runs a rule of the host. State stays a field of `Town`. Only what nobody outside of its section
+  calls is `hidden`, and has no line.
 - **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
   then. `through` in the plan keeps such a name on the player. **The move and the proof stop** when somebody in the game, its tests or
   `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it
