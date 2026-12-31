@@ -48,15 +48,6 @@ node --max-semi-space-size=64 scripts/refactor/same-marks.mjs --base <the base> 
 - **In `draw/mapmarks.ts` only the import changes.** Its lines in `SMALL` and `BIG` stay where they are.
 - It does not compare how often a map asks for something within one picture, only what.
 
-## Cut something in the drawing
-
-**`card-tape.mjs` of parts S3 and S5 stays until S7 is done.** It plays every call to the graphics card on both sides, some 2.3 million, and
-names the first moment that is not the same. It takes five minutes and up to 8 GB.
-
-```sh
-node scripts/refactor/card-tape.mjs --base <the base>
-```
-
 ## Move an app or a part of the screen of a room to the folder of its feature
 
 **`same-screens.mjs` of part F6 stays until all features have moved too.** Every player of a scene has the whole `Board` on a page without a
@@ -393,6 +384,19 @@ its top, also what is private, with a world in which all of `map/` was loaded.
 **What none of them sees:** that a file changes a thing of another file while it loads. The guard sees that: "Files changed on load"
 has to stay 0. That was tried: `next()` of a file with a counter counts, with `++n`, with `n += 1`, with `LIST.push(1)`, as a method,
 and also when nobody uses the answer. And how fast it is.
+
+## How fast it is
+
+There is no script for this here: what has to be timed is another thing each time. But measure it like this, or you see what is not there.
+
+- **Each version in a process of its own, and in turns:** old, new, new, old, and so on, six times. Of every moment the quickest play counts.
+- **Never two versions in one process.** There the second one was up to 17% quicker, also when both were the same code. In part N4 that
+  looked like a page that got 17% slower. It was 1 to 4%.
+- **Put the old version in twice.** What those two differ is the noise, and nothing smaller than that is a result. It was 4.5% on a busy
+  machine.
+- **Time only what changed.** Make what goes in once, such as 1,200 messages, and give all versions the same.
+- **Take the work out,** to see what the new shape itself costs: an empty message showed that walking along 28 parts takes 0.14 µs.
+- **Compare what comes out,** or a version that does less looks quick.
 
 ## Their tests
 

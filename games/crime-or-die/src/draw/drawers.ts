@@ -2,13 +2,18 @@
  * What is drawn while somebody plays, one drawer for each thing. **Written by hand, in the order in which it is drawn:** where two
  * things are just as high, you see the first one. Nothing adds itself when its file loads.
  *
- * `play.ts` walks this list twice: `street` in `drawPlay`, and `below` in `drawBelow`. One list is enough for both: in the metro
- * things are drawn in the same order as on the street, only fewer of them.
+ * `play.ts` walks this list in three ways: `street` in `drawPlay`, `below` in `drawBelow`, and `peek` in `drawPeek`. One list is enough
+ * for all: in the metro things are drawn in the same order as on the street, only fewer of them.
  *
- * **The order is only about what you see on top.** No drawer here needs what one before it did: each puts back what it switches on in a
- * layer, and what it remembers is its own. Keep it like that. When one does need another, say so at both.
+ * - **First what belongs to the place:** the rooms of a shop and what is broken in a front, the water with its oil, and a pier. All else
+ *   lies, stands and drives on that. The rooms are the very first, because they say how high the floor is: whoever comes after them in a
+ *   shop stands on it.
+ * - **The other players are the last.** What hangs over them, such as a cross or an arrow, comes after everybody's cars and fire.
  *
- * Who adds a drawer puts something of it in the world `everything` of `testworlds.ts`, and in `metro` when it has a `below`.
+ * **But for that floor the order is only about what you see on top.** No other drawer needs what one before it did: each puts back what
+ * it switches on in a layer, and what it remembers is its own. Keep it like that. When one does need another, say so at both.
+ *
+ * Who adds a drawer puts something of it in the world `everything` or `quay` of `testworlds.ts`, and in `metro` when it has a `below`.
  * `frames.test.ts` is red without it, because then nobody would see that it changes places. What a drawer is and gets: `part.ts`.
  */
 import { RACES } from "../features/races/draw";
@@ -17,16 +22,30 @@ import { drawJets, drawTreeFires } from "./brigade";
 import { drawHoses } from "./burning";
 import { drawDealers } from "./dealers";
 import { drawEffects } from "./effects";
+import { drawBites, drawFronts } from "./fronts";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
+import { drawKept, drawRooms, drawWayOut } from "./indoors";
 import { drawGivers, drawHits, drawJob, drawTill, drawWanted } from "./jobs";
 import { drawChopper, drawLasers, drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
 import { drawOthers } from "./others";
-import type { Drawer, Drawing } from "./part";
+import type { Drawer, Drawing, Street } from "./part";
+import { drawRafts, drawStumps, holesIn } from "./piers";
+import { drawOil, drawOilFire } from "./spill";
 import { drawWaterDoors } from "./waterdoor";
 
+const oil = ({ life, world, view, clock }: Street) => {
+  const { spills } = world.town;
+  drawOil(life, spills, view);
+  drawOilFire(life, spills, view, clock);
+};
+const stumps = ({ life, world, view, clock }: Street) => {
+  const { ground, rafts } = world.town;
+  const { torn } = ground;
+  if (torn) drawStumps(life, torn, holesIn(torn, view), clock, rafts.floated);
+};
 const mess = ({ life, world, clock }: Drawing) =>
   drawMess(life, world.flow, world.mess, clock, world.hero.h);
 const effects = ({ life, world }: Drawing) => drawEffects(life, world);
@@ -34,55 +53,71 @@ const finds = ({ life, world, clock }: Drawing) => drawFinds(life, world.flow, w
 const pools = ({ life, world, clock }: Drawing) => drawPools(life, world.flow, world, clock);
 const shells = ({ life, world, clock }: Drawing) => drawShells(life, world.flow, world, clock);
 const shots = ({ life, world }: Drawing) => drawShots(life, world.flow, world);
+const others = ({ life, world, others: all, clock }: Drawing) =>
+  drawOthers(life, all, world, clock);
 /** What lies and flies in a station is only drawn for who is in one: in a train there is none around them. */
 const inHall = (draw: (at: Drawing) => void) => (at: Drawing) => {
   if (at.world.hall) draw(at);
 };
 
-export const DRAWERS: readonly Drawer[] = [
-  { street: mess, below: mess },
-  { street: ({ life, world, clock }) => drawDealers(life, world, clock) },
-  { street: ({ life, world, clock }) => drawWaterDoors(life, world, clock) },
-  { street: ({ life, world, clock }) => drawJob(life, world, clock) },
-  { street: ({ life, world, clock }) => drawGivers(life, world, clock) },
-  { street: ({ life, world, clock }) => drawWanted(life, world, clock) },
-  { street: ({ life, world, clock }) => drawHits(life, world, clock) },
-  RACES,
-  { street: ({ life, world, others, clock }) => drawLoose(life, others, world, clock) },
-  { street: ({ life, world, clock }) => drawTreeFires(life, world, clock) },
-  { street: ({ life, world, clock }) => drawJets(life, world, clock) },
-  { street: ({ life, world, clock }) => drawTrailers(life, world, clock) },
-  { street: effects, below: effects },
-  {
+/** The names are only for the test that has this order written out. */
+export const NAMED = {
+  rooms: { street: drawRooms, peek: drawRooms },
+  kept: { street: drawKept },
+  wayOut: { street: drawWayOut },
+  fronts: { street: drawFronts },
+  bites: { street: drawBites },
+  spray: {
+    street: ({ life, world, camera, passed, spray }) => {
+      if (passed > 0) spray.draw(life.solids, world.town, camera, passed);
+    },
+  },
+  oil: { street: oil },
+  stumps: { street: stumps },
+  rafts: { street: ({ life, world, view }) => drawRafts(life, world.town.rafts, view) },
+  mess: { street: mess, below: mess },
+  dealers: { street: ({ life, world, clock }) => drawDealers(life, world, clock) },
+  waterDoors: { street: ({ life, world, clock }) => drawWaterDoors(life, world, clock) },
+  job: { street: ({ life, world, clock }) => drawJob(life, world, clock) },
+  givers: { street: ({ life, world, clock }) => drawGivers(life, world, clock) },
+  wanted: { street: ({ life, world, clock }) => drawWanted(life, world, clock) },
+  hits: { street: ({ life, world, clock }) => drawHits(life, world, clock) },
+  races: RACES,
+  loose: { street: ({ life, world, others, clock }) => drawLoose(life, others, world, clock) },
+  treeFires: { street: ({ life, world, clock }) => drawTreeFires(life, world, clock) },
+  jets: { street: ({ life, world, clock }) => drawJets(life, world, clock) },
+  trailers: { street: ({ life, world, clock }) => drawTrailers(life, world, clock) },
+  effects: { street: effects, below: effects },
+  halls: {
     street: ({ life, world, clock }) => drawHighHalls(life, world, clock),
     below: ({ life, world, clock }) => drawDeepHalls(life, world, clock),
   },
-  { below: ({ life, world, clock }) => drawRaiders(life, world, clock) },
-  { street: finds, below: inHall(finds) },
-  { street: pools, below: inHall(pools) },
-  {
+  raiders: { below: ({ life, world, clock }) => drawRaiders(life, world, clock) },
+  finds: { street: finds, below: inHall(finds) },
+  pools: { street: pools, below: inHall(pools) },
+  hoses: {
     street: ({ life, world, clock }) =>
       drawHoses(life, world.flow, world.town.hosesFor(world), clock),
   },
-  { street: ({ life, world, clock }) => drawTill(life, world, clock) },
-  {
+  till: { street: ({ life, world, clock }) => drawTill(life, world, clock) },
+  strips: {
     street: ({ life, world, clock }) => {
       for (const o of world.town.strips) drawStrip(life, o, clock);
     },
   },
-  { street: ({ life, world, clock }) => drawLasers(life, world, clock) },
-  {
+  lasers: { street: ({ life, world, clock }) => drawLasers(life, world, clock) },
+  chopper: {
     street: ({ life, world, clock }) => {
       if (world.town.flying && !world.away) drawChopper(life, world.town.flying, clock);
     },
   },
-  { street: shells, below: inHall(shells) },
-  { street: shots, below: inHall(shots) },
-  {
+  shells: { street: shells, below: inHall(shells) },
+  shots: { street: shots, below: inHall(shots) },
+  me: {
     street: ({ life, world, others, clock }) => drawMe(life, others, world, clock),
     below: ({ life, world, clock }) => drawMyself(life, world, clock),
   },
-  // On the street they are the last as well, but there `enliven.ts` calls `drawOthers` itself, right after `drawPlay`. Who gives this
-  // one a `street` takes that line out in the same change, or they are drawn twice.
-  { below: ({ life, world, others, clock }) => drawOthers(life, others, world, clock) },
-];
+  others: { street: others, below: others },
+} satisfies Record<string, Drawer>;
+
+export const DRAWERS: readonly Drawer[] = Object.values(NAMED);

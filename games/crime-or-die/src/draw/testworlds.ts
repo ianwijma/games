@@ -897,6 +897,31 @@ function poles(s: Studio, city: City): Picture {
   return s.shoot();
 }
 
+/**
+ * At a broken pier, with all that is drawn before the first thing of `everything`, for its order: a shop that is open to the street, a hole
+ * in a house, drops round a boat that came down, oil that burns, posts in the water and a piece of the pier that floats away. Blood is the
+ * first of the others. These are 400 boxes, so it is one of `testmoments.ts`: there a picture is a short number.
+ */
+export function quay(s: Studio): Picture {
+  pier(s);
+  const { known: me } = s;
+  const { hero, town, flow } = me;
+  const { x, y } = hero;
+  const { stands } = town;
+  const unit = me.open.find((u) => !u.mall);
+  if (!unit) throw new Error("no shop");
+  const broken = stands.roomIn(unit).pieces.filter((p) => p.outer);
+  s.pretend(stands, "openNear", () => [{ unit: { ...unit, x: x - 4, y: y - 5 }, broken }]);
+  const room = { dir: 0.3, long: 3, wide: 4, high: 3, walls: 3, through: true };
+  s.pretend(stands, "bitesNear", () => [{ ...room, key: "here:1", x: x + 4, y: y - 5 }]);
+  town.mess.splash(x + 2, y + 1, 3, 0);
+  const boat = parking({ me, hero, town, flow }, { x, y })("bobber", 4, 4, 0, { h: -1.1, vx: 5 });
+  s.run(0.05);
+  if (!boat.float) throw new Error("the boat does not float");
+  Object.assign(boat.float, { hits: boat.float.hits + 1, hard: 4 });
+  return s.shoot(8);
+}
+
 /** The whole map, from so high that all of it is on the screen. */
 function map(s: Studio): Picture {
   s.over(0, 0, 1);

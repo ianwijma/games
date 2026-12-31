@@ -2,14 +2,13 @@
 import { isBox } from "@games/tumble/craps";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { FIELD, GO } from "../casino/board";
-import { type DiceTableView, TAKE } from "../casino/dice";
+import { type DiceTableView, diceIn, TAKE } from "../casino/dice";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";
 import { Finder } from "../map/finder";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import { diceIn } from "../play/casinos";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Stand } from "../shops/spots";

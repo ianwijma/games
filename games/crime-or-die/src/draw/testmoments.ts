@@ -6,6 +6,7 @@
  * They all play in one small city with hills. `explores` goes once before all of them, and `forgets` of `Studio` before each. Then a moment
  * is the same alone, again, and after any other one.
  */
+import { STEP } from "../drive/car";
 import { giveHeft } from "../drive/heft";
 import type { Settings } from "../map/settings";
 import { type City, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/types";
@@ -15,12 +16,13 @@ import { planOf } from "../play/stationplan";
 import { testSpot } from "../play/testspot";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
+import { CRAFT } from "../traffic/ferries";
 import { animalsAt } from "../traffic/herds";
 import { planesAt } from "../traffic/planes";
 import { detailOf } from "./detail";
 import type { Other } from "./other";
 import type { Picture, Studio } from "./testview";
-import { friend, opens, parking, type Stage, shows } from "./testworlds";
+import { friend, opens, parking, quay, type Stage, shows } from "./testworlds";
 
 type Spot = { x: number; y: number };
 /** Nothing that drives or walks by itself. */
@@ -402,8 +404,8 @@ function wetRoof(s: Studio): Picture {
   if (s.view.indoors.parking?.floor !== g.floors) throw new Error("not on the roof");
   return together([first, one, s.shoot(3)]);
 }
-/** Before a house with a hole in it, where all houses are half as high again. */
-function tall(s: Studio, city: City): Picture {
+/** Puts them before a house with a hole in it, where all houses are half as high again. */
+function bitten(s: Studio, city: City) {
   const { x, y } = testSpot(city);
   const { hero, town, flow } = s.play(x, y, { ...QUIET, "building-height": 150 });
   const { stands } = town;
@@ -419,7 +421,51 @@ function tall(s: Studio, city: City): Picture {
   }
   s.run(0.1);
   if (s.view.live.bites.length === 0) throw new Error("no hole");
+}
+function tall(s: Studio, city: City): Picture {
+  bitten(s, city);
   return s.shoot(0);
+}
+/**
+ * They stop playing before that house, and its hole stays: also when the streets live, but not when somebody looks into a shop from the
+ * list of buildings. It should not stay, but it does, and a move may not change that.
+ */
+function healed(s: Studio, city: City): Picture {
+  bitten(s, city);
+  const unit = s.known.open.find((u) => !u.mall);
+  if (!unit) throw new Error("no shop");
+  const { view } = s;
+  view.stopPlay();
+  const quiet = s.shoot(0);
+  view.look = { ...view.look, "show-cars": true };
+  const lives = s.shoot(0);
+  view.peek(unit);
+  s.run(0.3);
+  return together([quiet, lives, s.shoot(0)]);
+}
+/**
+ * On the deck of a ferry that sails, a bit after the last step of the game. The ferry is drawn where it was at that step, because there it
+ * carried them along: at the moment of the picture it is a few centimetres further.
+ */
+function sails(s: Studio): Picture {
+  const { flow } = s.known;
+  s.over(0, 0, 60);
+  const ferry = flow.ferries.all(s.now).find((o) => o.at === null && Math.abs(o.v) > 3);
+  if (!ferry) throw new Error("no ferry sails");
+  const { hero } = s.play(ferry.x, ferry.y, QUIET);
+  const at = () => flow.ferries.at(ferry.n, s.now);
+  // Its deck is only there after the first step.
+  s.run(0.05);
+  Object.assign(hero, { x: at().x, y: at().y, h: CRAFT.deck, z: 0, swims: false });
+  s.run(0.3);
+  // As on a screen that does not draw as often as the game steps.
+  s.now += STEP * 0.6;
+  s.view.draw(s.now * 1000);
+  const { x, y } = at();
+  if (hero.swims || Math.hypot(hero.x - x, hero.y - y) > 1) {
+    throw new Error("the ferry left without them");
+  }
+  return s.shoot(12);
 }
 /** On a phone that is held upright and gets as little as it can. */
 function phone(s: Studio, city: City): Picture {
@@ -550,5 +596,5 @@ export const MOMENTS = {
     dryDen,
     wetRoof,
   },
-  ...{ tall, phone, begins, leftBehind, stops, stairs },
+  ...{ tall, phone, begins, leftBehind, stops, stairs, healed, sails, quay },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;

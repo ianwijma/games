@@ -49,7 +49,7 @@ export const tiles = (colour: Rgb) => ({ floor: { colour, pattern: "tiles" as co
 export const check = (colour: Rgb) => ({ floor: { colour, pattern: "check" as const } });
 export const planks = (colour: Rgb) => ({ floor: { colour, pattern: "planks" as const } });
 
-/** A place where you sit down. `fancy` sets how far apart the tables stand. */
+/** A place where you sit down. One made from the diner is wider than the others. */
 export const eat = (
   like: "noodles" | "brunch" | "diner" | "bar",
   id: string,

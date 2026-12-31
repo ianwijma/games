@@ -9,8 +9,8 @@ export class HelicopterOnPage extends Piece {
   air: Flying | null = null;
   private told: Flying | null = null;
   /** The news about it. */
-  hovers(near: Near) {
-    this.told = near.air;
+  hears(air: Near["air"]) {
+    this.told = air;
   }
   flies(passed: number) {
     const { told } = this;

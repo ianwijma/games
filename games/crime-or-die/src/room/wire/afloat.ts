@@ -2,7 +2,7 @@
 import type { Raft } from "../../play/rafts";
 import type { Around } from "../around";
 import type { Reader, Writer } from "../bytes";
-import type { Host, Tells } from "../part";
+import type { Host, WirePart } from "../part";
 import type { Visitor } from "../visitor";
 import type { Near, NearOil, NearRaft, NearReader, NearWriter } from "./near";
 
@@ -126,11 +126,15 @@ function oilFor({ town }: Host, around: Around): NearOil[] {
   }
   return oil;
 }
-export const AFLOAT: Tells<"rafts" | "oil"> = {
+export const AFLOAT: WirePart<"rafts" | "oil"> = {
   near(host, v, near, around) {
     near.rafts = raftsFor(host, v, around);
     near.oil = oilFor(host, around);
   },
   pack: packAfloat,
   read: readAfloat,
+  hear({ jetties, oils }, { rafts, oil }) {
+    jetties.hears(rafts);
+    oils.hears(oil);
+  },
 };

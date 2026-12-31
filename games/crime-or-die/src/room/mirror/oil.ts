@@ -12,7 +12,7 @@ export class OilOnPage extends Piece {
   /** When this page heard of each patch of oil last. */
   private readonly oiled = new WeakMap<Patch, number>();
   /** Oil on the sea. It gets wider and burns on here by itself, but the owner's device says where it lies and what burns. */
-  slicks(news: readonly NearOil[]) {
+  hears(news: readonly NearOil[]) {
     const { oil } = this.page.spills;
     for (const { id, ...own } of news) {
       const old = oil.all.find((p) => p.id === id);

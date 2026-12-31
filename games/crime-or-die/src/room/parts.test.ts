@@ -4,7 +4,7 @@
  */
 import { expect, test } from "vitest";
 import type { WirePart } from "./part";
-import { GATHERING, PARTS, type Wrong } from "./parts";
+import { GATHERING, HEARING, PARTS, type Wrong } from "./parts";
 import { openSea } from "./testsea";
 import type { Near } from "./wire";
 import type { Packs } from "./wire/near";
@@ -60,4 +60,22 @@ test("the order in which the owner's device looks round a player", () => {
     ...["trailers", "jets", "cranes", "missing", "drops", "hoses", "strips", "closed", "bags"],
     ...["air", "table", "watched", "barred", "job", "locked", "race"],
   ]);
+});
+
+test("the order in which a page takes it in, with its own steps in between", () => {
+  const names = new Map(namesIn(PARTS).map((name, k) => [PARTS[k] as object, name]));
+  // What is not a part is about the page itself. What each of those does: `pagehears.test.ts`.
+  expect(HEARING.map((part) => names.get(part) ?? "- itself")).toEqual([
+    ...["- itself", "law jails", "- itself", "strips", "closed", "air", PLAYER, "table", "watched"],
+    ...["barred", "job", "locked", "missing", "jets", "hoses", "bodies", "walkers", "- itself"],
+    ...["rafts oil", "cars", "cranes", "trailers", "fires", "drops", "bags", "pools"],
+    ...["- itself", "race"],
+  ]);
+});
+
+test("a part that reads what another one brought has to say so in its type", () => {
+  const said: WirePart<"table", "ack">["hear"] = (_page, { table, ack }) => [table, ack];
+  // @ts-expect-error: this one does not say it. When this line is an error, all features can lean on each other unseen.
+  const unsaid: WirePart<"table">["hear"] = (_page, { table, ack }) => [table, ack];
+  expect([said, unsaid]).toHaveLength(2);
 });

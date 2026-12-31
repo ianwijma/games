@@ -22,7 +22,8 @@ import { besideHome } from "./city";
 import { hourAt, TICK } from "./clock";
 import type { Gone, Head } from "./head";
 import { homesOf } from "./homes";
-import { Mirror, MirrorFlow } from "./mirror";
+import { Mirror } from "./mirror";
+import { MirrorFlow } from "./mirror/flow";
 import { tellsPage } from "./tells";
 import { mix, mixTurn, type Sample, Tempo, Track } from "./tempo";
 import {
