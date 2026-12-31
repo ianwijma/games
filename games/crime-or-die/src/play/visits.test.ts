@@ -328,17 +328,21 @@ describe("container ships", () => {
     expect(isUp()).toBe(false);
   });
   test("from the one to the other: the first does not take them along any more", () => {
-    const { me, hero, run, comes, isUp, other } = goes();
-    comes();
+    const { me, hero, town, run, comes, isUp, other } = goes();
+    const first = comes();
     run(0.5);
     expect(isUp()).toBe(true);
-    const { x, y } = other;
-    comes(0, SHIP.name, other);
-    me.friends = [{ ...friend("al", x, SHIP.deck), y }];
-    expect(me.visitShip("fal")).toBe(true);
+    const second = comes(0, SHIP.name, other);
+    // It sails away while they leave it.
+    first.vx = 30;
+    run(STEP);
+    expect(me.visitShip(`c${second.id}`)).toBe(true);
+    first.vx = 30;
     run(STEP);
     expect(isUp()).toBe(true);
-    expect(Math.hypot(hero.x - x, hero.y - y)).toBeLessThan(SHIP.long);
+    const vessel = town.ships.all.find((v) => v.car === second);
+    const [lx = 0, ly = 0] = vessel?.toMap(LADDER.a, SHIP.wide / 2 - 1.6) ?? [];
+    expect(Math.hypot(hero.x - lx, hero.y - ly)).toBeLessThan(0.05);
   });
   test("not when it takes too long", () => {
     const early = goes();
@@ -360,9 +364,12 @@ describe("container ships", () => {
     expect(far.isUp()).toBe(false);
     own = start();
     const small = goes();
-    small.comes(0, "dead-weight");
-    small.run(STEP * 2);
-    expect(small.isUp()).toBe(false);
+    // Somebody can stand on this one too, and it is no container ship.
+    const yacht = small.comes(0, "dead-weight");
+    const decks = vi.spyOn(small.town.ships, "all", "get");
+    small.run(0.3);
+    expect(decks.mock.results.some(({ value }) => value[0]?.car === yacht)).toBe(true);
+    expect(small.hero.h).toBeLessThan(1);
     // Right when it comes, and before that.
     own = start();
     const busy = goes();
