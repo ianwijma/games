@@ -4,10 +4,13 @@
 // A tiny game goes through the same move and the same proof as the real one. Then somebody makes a mistake in the result, and
 // the proof has to name it.
 import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 import ts from "typescript";
-import { copyOf, filesFrom } from "./shared/files.mjs";
+import { besideStops, copyOf, filesFrom, moveBeside } from "./shared/files.mjs";
 import { move } from "./shared/move.mjs";
 import { compareOrder, loadingOf } from "./shared/order.mjs";
 import { planOf } from "./shared/plan.mjs";
@@ -310,6 +313,91 @@ import type { Sight } from "./types";`,
     const seesCode = copyOf(before);
     seesCode.set("src/room/list.test", { file: "src/room/list.test.ts", text: code });
     assert.throws(() => move(seesCode, plan), /has a glob with src\/\S+\/r\w+ in it/);
+  });
+
+  test("the pins of a test and a style sheet go along, and all that name them follow", () => {
+    const more = {
+      "src/room/race.tsx": 'import "./race.css";\n\nexport const line = "race";\n',
+      "src/room/race.test.ts":
+        'import { line } from "./race";\n\nconst PINS = new URL("./race.json", import.meta.url);\nexport const all = [PINS, line];\n',
+      // Somebody else who loads that sheet, and stays where they are.
+      "src/room/other.ts": 'import "./race.css";\n\nexport const other = 1;\n',
+    };
+    const plan = planOf({
+      name: "race",
+      files: [
+        ["src/room/race", "src/features/race/hud"],
+        ["src/room/race.test", "src/features/race/hud.test"],
+      ],
+      beside: [
+        ["src/room/race.css", "src/features/race/hud.css"],
+        ["src/room/race.json", "src/features/race/hud.json"],
+      ],
+    });
+    const { files } = move(game(more), plan);
+    assert.deepEqual(wrongs(game(more), files, plan), []);
+    assert.match(textOf(files, "src/features/race/hud"), /^import "\.\/hud\.css";/);
+    assert.match(textOf(files, "src/features/race/hud.test"), /new URL\("\.\/hud\.json", import/);
+    assert.match(textOf(files, "src/room/other"), /^import "\.\.\/features\/race\/hud\.css";/);
+    // Somebody forgets one of them.
+    const name = "src/features/race/hud";
+    has(
+      planted(plan, name, "./hud.css", "../../room/race.css", game(more)),
+      /hud: should load import src\/features\/race\/hud\.css but loads import src\/room\/race\.css/,
+    );
+    has(
+      planted(plan, `${name}.test`, "./hud.json", "../../room/race.json", game(more)),
+      /hud\.test, statement 1, should be:/,
+    );
+    // A path that is no import, and a glob that would find it at one of the two places.
+    const seen = (code) => () => move(game({ ...more, "src/draw/a.test.ts": `${code}\n` }), plan);
+    assert.throws(
+      seen('const all = ["../room/race.json"];\nexport { all };'),
+      /has a path to src\/room\/race\.json that is no import/,
+    );
+    assert.throws(
+      seen('import.meta.glob("../room/*.json");'),
+      /has a glob with src\/room\/race\.json/,
+    );
+    const texts = [{ file: "structure.json", text: '"room/race.css",\n"room/race.tsx"' }];
+    assert.deepEqual(
+      mentionsOf(texts, plan).map(({ line, now }) => [line, now]),
+      [
+        [2, "features/race/hud.ts"],
+        [1, "features/race/hud.css"],
+      ],
+    );
+  });
+
+  test("they go along byte for byte, once, and not over something that is there", () => {
+    const folder = mkdtempSync(join(tmpdir(), "beside-"));
+    const at = (name) => join(folder, name);
+    const beside = [["src/room/race.css", "src/features/race/hud.css"]];
+    const [[from, to]] = beside;
+    try {
+      assert.deepEqual(besideStops(beside, at), [`Too old: ${from} is gone`]);
+      mkdirSync(at("src/room"), { recursive: true });
+      const sheet = '.a {\r\n  background: url("data:,x") }';
+      writeFileSync(at(from), sheet);
+      assert.deepEqual(besideStops(beside, at), []);
+      moveBeside(beside, at);
+      assert.equal(existsSync(at(from)), false);
+      assert.equal(readFileSync(at(to), "utf8"), sheet);
+      // A second run changes nothing.
+      assert.deepEqual(besideStops(beside, at), []);
+      moveBeside(beside, at);
+      assert.equal(readFileSync(at(to), "utf8"), sheet);
+      writeFileSync(at(from), ".b {}");
+      assert.deepEqual(besideStops(beside, at), [`Both ${from} and ${to} are there`]);
+      // A path in a sheet begins at the sheet.
+      rmSync(at(to));
+      for (const text of ['@import "./b.css";', "a { src: url(../b.woff2) }"]) {
+        writeFileSync(at(from), text);
+        assert.deepEqual(besideStops(beside, at), [`${from} has a path in it`]);
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   test("declarations move with their comment, and take the imports they need along", () => {

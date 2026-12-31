@@ -76,9 +76,15 @@ function isKnown(node, checker) {
 export function hiddenIn(code, file, plan) {
   const { files, sources, checker } = code;
   const created = new Set([...plan.files.values(), ...plan.moves.map(({ to }) => to)]);
+  /** Pins and style sheets, at both places. They have their ending in their name. */
+  const beside = new Set([...plan.beside].flat());
   const isTouched = (name) =>
     name !== undefined &&
-    (plan.files.has(name) || created.has(name) || plan.gave(name) || plan.skips(file, name));
+    (plan.isMoved(name) ||
+      created.has(name) ||
+      beside.has(name) ||
+      plan.gave(name) ||
+      plan.skips(file, name));
   const found = [];
   const say = (node, why) =>
     found.push(`${file} ${why}: ${node.getText().split("\n")[0].slice(0, 90)}`);
@@ -98,6 +104,7 @@ export function hiddenIn(code, file, plan) {
     // Also the files that this run makes: a glob would get one more.
     const all = new Map([
       ...[...created].map((name) => [name, `${name}.ts`]),
+      ...[...beside].map((name) => [name, name]),
       ...[...files].map(([name, one]) => [name, one.file]),
     ]);
     const isIn = (name) =>

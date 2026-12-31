@@ -267,9 +267,7 @@ export function move(files, plan) {
           // `import * as x`, `export *`, `import x`, `import "./x.css"`: only the way can change. `whole.mjs` says when not.
           if (plan.skips(file, via)) fail(`${file} takes the whole of ${via}`);
           const way =
-            home === file && !plan.files.has(via)
-              ? from
-              : specifierOf(home, plan.placeOf(via, "*"));
+            home === file && !plan.isMoved(via) ? from : specifierOf(home, plan.placeOf(via, "*"));
           const text = node.getText().replace(node.moduleSpecifier.getText(), () => `"${way}"`);
           lines.push({ from: way, text });
           continue;
@@ -345,7 +343,7 @@ export function move(files, plan) {
       const whole = to ?? wayTo(files, file, literal.text);
       if (to && (plan.skips(file, to) || plan.gave(to)))
         fail(`${file} takes ${to} in ${literal.parent.getText()}`);
-      if (home === file && !plan.files.has(whole)) return [];
+      if (home === file && !plan.isMoved(whole)) return [];
       return [[literal, specifierOf(home, plan.placeOf(whole, "*")) + (to ? ending : "")]];
     });
   }
