@@ -57,14 +57,7 @@ import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
 import { StreetOnPage } from "./mirror/street";
 import { TrafficOnPage } from "./mirror/traffic";
-import {
-  BREAKS,
-  FOLLOWS,
-  NIGHTS,
-  type PageSystems,
-  PICTURES,
-  pageSystemsOf,
-} from "./pagesystems";
+import { BREAKS, FOLLOWS, NIGHTS, type PageSystems, PICTURES, pageSystemsOf } from "./pagesystems";
 import { hears } from "./parts";
 import type { Took } from "./saved";
 import {

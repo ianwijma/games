@@ -76,7 +76,9 @@ test("the step of a page goes in the order of the game", () => {
 /** What each does, and that the order is right with everything there: `pagebreaks.test.ts`. */
 test("a picture, a break and a night of a page go in the order of the game", () => {
   const moment = ["now", "passed", "known"] as unknown as [number, number, number];
-  expect(called(PICTURES.map((go) => (page: Parameters<typeof go>[0]) => go(page, ...moment)))).toEqual([
+  expect(
+    called(PICTURES.map((go) => (page: Parameters<typeof go>[0]) => go(page, ...moment))),
+  ).toEqual([
     ...["traffic.goes(now, known)", "street.goes(now, known, passed)", "slides(now, known)"],
     ...["chopper.flies(passed)", "hooks.swings(now)"],
   ]);
