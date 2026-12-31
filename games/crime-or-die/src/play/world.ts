@@ -906,7 +906,7 @@ export class World extends Indoors implements Guest {
   handles(): boolean {
     return this.chores.handles();
   }
-  // --- A boat race: see `world/racing.ts` ---
+  // --- A boat race: see `features/races/player.ts` ---
 
   /** What they see of the one they are in, or that a friend asks them for. */
   get race(): RaceSight | null {

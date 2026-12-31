@@ -1,6 +1,6 @@
 /**
  * A boat race on the screen: who is in, three, two, one, and one line with their place, their lap and the time. At the end what
- * it paid. The rules are in `play/races.ts`.
+ * it paid. The rules are in `rules.ts`.
  */
 import { useEffect, useRef } from "react";
 import { useBeat } from "../../designer/beat";

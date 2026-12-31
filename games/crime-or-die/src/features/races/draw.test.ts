@@ -1,6 +1,6 @@
 /**
  * What is drawn of a boat race, box by box, and what both maps point out of it. On a sea of paper: nothing is drawn, it only says what
- * would be. `races.json` has every box, by the centimetre.
+ * would be. `draw.json` has every box, by the centimetre.
  */
 import { describe, expect, test } from "vitest";
 import type { Life } from "../../draw/life";
