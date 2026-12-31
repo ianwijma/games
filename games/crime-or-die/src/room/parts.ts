@@ -14,7 +14,10 @@
 import type { Visitor } from "./city";
 import type { Host, WirePart } from "./part";
 import type { Pieces } from "./wire";
+import { AIR } from "./wire/air";
 import { CARS, TRAILERS } from "./wire/cars";
+import { FIRES, HOSES, JETS, POOLS } from "./wire/fire";
+import { CLOSED, LAW, STRIPS } from "./wire/law";
 import type { Near, Packs } from "./wire/near";
 import { WALKERS } from "./wire/people";
 import { PLAYER } from "./wire/player";
@@ -29,7 +32,7 @@ export type Part = Packs | Today;
 
 const LIST = [
   PLAYER,
-  today("law"),
+  LAW,
   today("table"),
   today("job"),
   today("race"),
@@ -39,17 +42,17 @@ const LIST = [
   today("afloat"),
   CARS,
   TRAILERS,
-  today("fires"),
-  today("jets"),
+  FIRES,
+  JETS,
   today("cranes"),
   MISSING,
   today("drops"),
-  today("pools"),
-  today("hoses"),
-  today("strips"),
-  today("closed"),
+  POOLS,
+  HOSES,
+  STRIPS,
+  CLOSED,
   today("bags"),
-  today("air"),
+  AIR,
   BODIES,
   WALKERS,
 ] as const satisfies readonly Part[];

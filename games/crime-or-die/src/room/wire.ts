@@ -19,18 +19,6 @@ import { unpackOwn } from "../play/upgrades";
 import { FINDS } from "../shops/finds";
 import type { Reader, Writer } from "./bytes";
 import { PARTS } from "./parts";
-import { packAir, readAir } from "./wire/air";
-import {
-  packFires,
-  packHoses,
-  packJets,
-  packPools,
-  readFires,
-  readHoses,
-  readJets,
-  readPools,
-} from "./wire/fire";
-import { packClosed, packLaw, packStrips, readClosed, readLaw, readStrips } from "./wire/law";
 import {
   type Near,
   type NearCrane,
@@ -214,11 +202,9 @@ function packBags(w: NearWriter, near: Pick<Near, "bags">) {
 }
 /** The pieces that are still in here, by name. In which order they go: `parts.ts`. */
 const PACKS = {
-  ...{ law: packLaw, table: packTable, job: packJob, race: packRace },
+  ...{ table: packTable, job: packJob, race: packRace },
   ...{ locked: packLocked, barred: packBarred, watched: packWatched, afloat: packAfloat },
-  ...{ fires: packFires, jets: packJets },
-  ...{ cranes: packCranes, drops: packDrops, pools: packPools },
-  ...{ hoses: packHoses, strips: packStrips, closed: packClosed, bags: packBags, air: packAir },
+  ...{ cranes: packCranes, drops: packDrops, bags: packBags },
 };
 export type Pieces = typeof PACKS;
 /** All of them in the order of the list. Once, because everybody gets 15 messages a second. */
@@ -304,11 +290,9 @@ function readBags(r: NearReader, near: Pick<Near, "bags">) {
   });
 }
 const READS = {
-  ...{ law: readLaw, table: readTable, job: readJob, race: readRace },
+  ...{ table: readTable, job: readJob, race: readRace },
   ...{ locked: readLocked, barred: readBarred, watched: readWatched, afloat: readAfloat },
-  ...{ fires: readFires, jets: readJets },
-  ...{ cranes: readCranes, drops: readDrops, pools: readPools },
-  ...{ hoses: readHoses, strips: readStrips, closed: readClosed, bags: readBags, air: readAir },
+  ...{ cranes: readCranes, drops: readDrops, bags: readBags },
 } satisfies { [P in keyof Pieces]: (r: NearReader, near: Parameters<Pieces[P]>[1]) => void };
 const READING = PARTS.map((part) => ("today" in part ? READS[part.today] : part.read.bind(part)));
 /** Throws when the message is cut off. */
