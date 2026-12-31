@@ -443,6 +443,34 @@ describe("what comes of a report", () => {
     expect([hook.own(4).trailer?.kind, hook.town.trailers]).toEqual(["box", []]);
   });
 
+  test("what a hook takes comes loose for everybody: a parked car, and the top of a pile", () => {
+    const parked = thing("thing:27", { what: "car" });
+    const pile = thing("thing:29", { box: 2 });
+    for (const [what, h, all] of [
+      [parked, 1, ["thing:27"]],
+      [pile, 5, ["thing:29:rest", "thing:29"]],
+    ] as const) {
+      const lift = goes(
+        (m, { me }) => {
+          me.near.kerbs.push(what);
+          expect(m.liftable(what.x, what.y, h)?.from).toBe(what.key);
+        },
+        ({ ann }) => ann.near.kerbs.push(what),
+      );
+      expect(lift.r).toEqual([["pull", what.key]]);
+      expect(lift.town.loose.slice(4).map((c) => c.from)).toEqual(all);
+    }
+  });
+
+  test("who jumps off a boat is gone from its deck on every page", () => {
+    const { town, own } = open();
+    const boat = own(3);
+    boat.mates = 2;
+    town.changed.length = 0;
+    town.allJump(boat);
+    expect([boat.mates, town.changed]).toEqual([0, [3]]);
+  });
+
   test("out of a car, and out of the seat beside the driver", () => {
     const state = { x: 3011, y: 2012, dir: 0.5, vx: 3, vy: 4, spin: 0.25, h: 1.5 };
     const out = goes(
