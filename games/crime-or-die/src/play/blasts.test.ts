@@ -109,9 +109,8 @@ describe("fire that spreads", () => {
     const cars = [-15, -10, 10, 15].map((d) => make("merrow", HERE.x + d, HERE.y));
     // Another player pushed these a while ago. They stand where the first does.
     const { x, y } = world.hero;
-    const other = new World(flow, x, y, parkedIn);
+    const other = new World(flow, x, y, parkedIn, undefined, undefined, world.town);
     Object.assign(other.hero, { x, y });
-    world.town.guests.push(other);
     const theirs = other.score;
     for (const c of cars) c.by = other;
     bus.by = world;

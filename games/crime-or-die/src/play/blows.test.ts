@@ -162,11 +162,10 @@ describe("an explosion in a small shop", () => {
     expect(floored()).toBeGreaterThan(0);
     const { a, b } = inUnit(next, x, y);
     const [hx, hy] = onMapOf(next, Math.max(1, Math.min(next.wide - 1, a)), Math.max(1, b));
-    const other = new World(me.flow, hx, hy, parkedIn);
+    const other = new World(me.flow, hx, hy, parkedIn, undefined, undefined, town);
     Object.assign(other.hero, { x: hx, y: hy });
     other.inside = new Inside(next, stands.roomIn(next).room, stands.taken);
     expect(other.shop).toBe(idOf(next));
-    town.guests.push(other);
     bangs(u, 32);
     town.guests.pop();
     expect(other.vitals.health).toBeLessThan(80);
