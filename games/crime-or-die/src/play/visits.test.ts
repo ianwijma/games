@@ -88,6 +88,9 @@ describe("the airport", () => {
     expect(to).toMatchObject({ x: 500 - 0.6 * 4 - 0.8 * 9, y: 600 - 0.8 * 4 + 0.6 * 9 });
     expect(me.visitAirport()).toBe(true);
     expect(hero).toMatchObject({ ...to, h: 0 });
+    Object.assign(hero, { x: 100, y: 200 });
+    airports(field(100, { ay: 190, small: true }), field(100, { ay: 20 }));
+    expect(me.airportSpot()).toEqual(to);
   });
   test("not when there is none, or no stand", () => {
     const { me, at } = own;
@@ -104,7 +107,7 @@ test("a highway: in a car at the foot of the closest way up", () => {
   const car = { driven: true } as Loose;
   const free = vi.spyOn(town, "free").mockReturnValue(car);
   /** Six points along the deck, with how high they are. */
-  const path = (x: number) => [0, 1, 2, 3, 4, 5].flatMap((k) => [x + k * 3, 210 + k * 4, k]);
+  const path = (x: number, y = 210) => [0, 1, 2, 3, 4, 5].flatMap((k) => [x + k * 3, y + k * 4, k]);
   const ramps = (...all: object[]) => {
     Object.assign(flow, { city: { islands: [{ viaducts: all.map((r) => ({ ramps: [r] })) }] } });
   };
@@ -121,6 +124,16 @@ test("a highway: in a car at the foot of the closest way up", () => {
   expect(car.driven).toBe(false);
   expect(hero).toMatchObject({ x: 130, y: 210, h: 0, z: 0, car });
   expect([hero.dx, hero.dy]).toEqual([expect.closeTo(0.6, 9), expect.closeTo(0.8, 9)]);
+  // The closest, whichever way that is.
+  for (const [near, far] of [
+    [path(130), path(30)],
+    [path(100), path(100, 40)],
+  ]) {
+    Object.assign(hero, { x: 100, y: 200, car: null });
+    ramps({ way: 1, path: far }, { way: 1, path: near });
+    me.visitHighway();
+    expect([hero.x, hero.y]).toEqual(near?.slice(0, 2));
+  }
   // Who drives the other way begins at its end.
   Object.assign(hero, { x: 100, y: 200, car: null });
   ramps({ way: -1, path: path(130) });
@@ -187,12 +200,14 @@ describe("boats", () => {
       marina("far", 180, "a", "b"),
       marina("empty", 101, "c"),
       marina("near", 60, "d", "e", "f"),
+      marina("one boat", 500, "g"),
     ];
     vi.spyOn(town, "marinas", "get").mockReturnValue(all);
     for (const key of ["c", "e"]) town.stands.take(key, 0, 0);
     expect(me.marinas).toEqual([
       { n: 2, name: "near", x: 60, y: 200, left: 2, far: 40 },
       { n: 0, name: "far", x: 180, y: 200, left: 2, far: 80 },
+      { n: 3, name: "one boat", x: 500, y: 200, left: 1, far: 400 },
     ]);
     const berth = vi.spyOn(town, "berthAt").mockReturnValue({ x: 5, y: 6 } as never);
     expect(me.marinaAt(2)).toEqual({ x: 5, y: 6 });
@@ -273,8 +288,8 @@ describe("container ships", () => {
   const goes = () => {
     const { me, hero, town, flow, run } = own;
     vi.spyOn(town.crews, "tick").mockImplementation(() => {});
-    const [round] = flow.rounds.ships(flow.time);
-    if (!round) throw new Error("No ship in this city");
+    const [round, other] = flow.rounds.ships(flow.time);
+    if (!round || !other) throw new Error("No two ships in this city");
     const { x, y } = round;
     vi.spyOn(flow.rounds, "ships").mockReturnValue([]);
     me.friends = [{ ...friend("bo", x, SHIP.deck), y }];
@@ -284,13 +299,13 @@ describe("container ships", () => {
     expect([hero.x, hero.y, hero.h, hero.z]).toEqual([x, y, 0, 0]);
     me.friends = [];
     /** The town makes a real one of it, so many metres off. */
-    const comes = (off = 0) => {
-      const car = town.free(vehicleOf(SHIP.name), [9, 9, 9], 0.4, x + off, y, 0);
+    const comes = (off = 0, name: string = SHIP.name, at = { x, y }) => {
+      const car = town.free(vehicleOf(name), [9, 9, 9], 0.4, at.x + off, at.y, 0);
       car.driven = false;
       return car;
     };
     const isUp = () => hero.h > SHIP.deck - 0.5;
-    return { me, hero, town, run, comes, isUp };
+    return { me, hero, town, run, comes, isUp, other };
   };
 
   test("they swim there until it is, and then they stand at the top of its ladder", () => {
@@ -312,6 +327,19 @@ describe("container ships", () => {
     run(0.2);
     expect(isUp()).toBe(false);
   });
+  test("from the one to the other: the first does not take them along any more", () => {
+    const { me, hero, run, comes, isUp, other } = goes();
+    comes();
+    run(0.5);
+    expect(isUp()).toBe(true);
+    const { x, y } = other;
+    comes(0, SHIP.name, other);
+    me.friends = [{ ...friend("al", x, SHIP.deck), y }];
+    expect(me.visitShip("fal")).toBe(true);
+    run(STEP);
+    expect(isUp()).toBe(true);
+    expect(Math.hypot(hero.x - x, hero.y - y)).toBeLessThan(SHIP.long);
+  });
   test("not when it takes too long", () => {
     const early = goes();
     early.run(5.8);
@@ -330,6 +358,18 @@ describe("container ships", () => {
     far.comes(SHIP.long + 3);
     far.run(STEP * 2);
     expect(far.isUp()).toBe(false);
+    own = start();
+    const small = goes();
+    small.comes(0, "dead-weight");
+    small.run(STEP * 2);
+    expect(small.isUp()).toBe(false);
+    // Right when it comes, and before that.
+    own = start();
+    const busy = goes();
+    busy.hero.car = busy.comes(40, "bobber");
+    busy.comes();
+    busy.run(STEP);
+    expect(busy.hero.h).toBeLessThan(1);
     own = start();
     const { hero, town, run, comes } = goes();
     const boat = town.free(vehicleOf("bobber"), [9, 9, 9], 0.4, hero.x + 40, hero.y, 0);

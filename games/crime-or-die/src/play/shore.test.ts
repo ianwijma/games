@@ -171,9 +171,13 @@ describe("a car that goes down with them in it", () => {
   test("they drown in it, but nobody stays on a bike", () => {
     const { me, hero, run, seat } = own;
     const car = seat();
-    Object.assign(car, { sunk: DEEP + 0.1, h: -3 });
     me.vitals.health = 50;
     me.vitals.armour = 40;
+    // There is air in it for as long as it floats.
+    Object.assign(car, { sunk: DEEP / 2, h: -1 });
+    run(STEP / 2);
+    expect(me.vitals.health).toBe(50);
+    Object.assign(car, { sunk: DEEP + 0.1, h: -3 });
     run(STEP / 2);
     expect(me.vitals.health).toBeCloseTo(50 - DROWNS * STEP, 6);
     expect([me.vitals.armour, me.vitals.condition]).toEqual([40, "up"]);
@@ -184,13 +188,15 @@ describe("a car that goes down with them in it", () => {
 
     own = start();
     const bike = own.seat("gravelgrin");
+    // On the street they stay on it.
+    own.run(STEP / 2);
+    expect(own.hero).toMatchObject({ car: bike, swims: false });
     Object.assign(bike, { sunk: 0.1, h: -1 });
     Object.assign(own.hero, { h: 1 });
     own.run(STEP / 2);
-    expect(own.hero).toMatchObject({ car: null, rides: null, swims: true, h: 0 });
+    expect(own.hero).toMatchObject({ car: null, rides: null, swims: true, h: 0, v: 1 });
     expect(Math.hypot(own.hero.x - bike.x, own.hero.y - bike.y)).toBeLessThan(0.2);
     expect(own.me.vitals.health).toBe(100);
-    expect(hero.car === null || hero.car === car).toBe(true);
   });
 });
 
