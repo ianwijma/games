@@ -8,6 +8,7 @@ same fingerprints.
 | ---------------------------------- | --------------------------------------------------------------------- |
 | `door.ts`                          | The only file that imports the game                                   |
 | `kit.ts`                           | `Scene`, `Stage` (what a scene can do), `play`, `twice`               |
+| `ifs.ts`                           | What the game would answer if something were so too, one at a time    |
 | `round.ts`                         | `Round`: the whole game round the room of a scene, with its days      |
 | `print.ts`, `snap.ts`              | What is in a fingerprint, and the walk through all that is alive      |
 | `compare.ts`                       | The first moment and the first field that differ. Runs in plain Node. |
@@ -48,6 +49,8 @@ What makes a good one:
 - **Say what has to happen,** with `on.sure`, `on.until` and `on.does`. A scene in which nothing happens is always the same.
 - **Reach what it is about.** A rule that the scene does not use can change, and nobody sees it: driving straight on says
   nothing about steering. Change a number of that rule for a moment, and look whether the fingerprint changes.
+- **A rule with many conditions** can be asked without playing each of them: `ifs` and `when` in `ifs.ts` say what the game answers if
+  something were so too, and put it back. No time passes. Only for what the game answers, and never in the place of doing it once.
 - **Use a map that is there.** Making one takes about two seconds. Worlds that only differ in traffic, people, the hour or the
   weather have the same one. `{ ...PLAIN, ...EMPTY }` is the quickest to play, and its films are the smallest.
 - **A scene begins cold, as a session does.** The game works out many things only where somebody comes, and keeps them for the

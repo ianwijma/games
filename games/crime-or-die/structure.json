@@ -193,6 +193,16 @@
     },
     "room/wire.ts": {
       "drive/vehicles.ts": ["FLEET"],
+      "room/wire/checks.ts": ["isGear"],
+      "room/wire/controls.ts": [
+        "Controls",
+        "MOST_REPORTS",
+        "NEUTRAL",
+        "packControls",
+        "parseControls",
+        "Rig",
+        "Wheels"
+      ],
       "room/wire/events.ts": ["Dressed", "Mood", "PlayerLook", "TownEvent", "Whereabouts"],
       "room/wire/near.ts": [
         "CarLook",
@@ -208,6 +218,17 @@
         "NearWalker",
         "NearWriter",
         "Packed"
+      ],
+      "room/wire/pose.ts": [
+        "POSES",
+        "Pose",
+        "PoseState",
+        "packSeats",
+        "readSeats",
+        "Seen",
+        "Snapshot",
+        "soundOfCar",
+        "soundsOf"
       ],
       "room/wire/report.ts": ["MOST_LINES", "Report"]
     },

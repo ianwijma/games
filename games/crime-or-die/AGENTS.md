@@ -43,7 +43,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
 | Something a player does | A part: `play/part.ts` says how. Its button in `play/actions.ts`                          |
-| A report, for the host  | `Report` in `room/wire/report.ts`, and a check in `SHAPES`. Then `hear` in `room/city.ts` |
+| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Then `hear` in `room/city.ts` |
 | Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
 | Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
