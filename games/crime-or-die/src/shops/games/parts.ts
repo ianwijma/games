@@ -48,7 +48,10 @@ export const LOUD: Rgb[] = [
   [30, 130, 110],
 ];
 
-export type Style = Omit<Variant, "id" | "name" | "slogan" | "sign" | "colours" | "things" | "like"> & {
+export type Style = Omit<
+  Variant,
+  "id" | "name" | "slogan" | "sign" | "colours" | "things" | "like"
+> & {
   list: readonly Short[];
   zones: Zones;
 };
