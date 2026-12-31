@@ -15,7 +15,6 @@ import {
   speedOf,
   turnTo,
 } from "../drive/car";
-import { ROPE } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
@@ -77,7 +76,7 @@ import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
-import { HELMET, type Safety, safetyOf } from "./safety";
+import { HELMET, type Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
@@ -90,7 +89,7 @@ import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
-import { BOOST, gripOf, Tank, WILD } from "./tuning";
+import { gripOf } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
 import {
   type Floating,
@@ -105,6 +104,9 @@ import {
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { Climbing, LEAP } from "./world/climbing";
+import { Mooring } from "./world/mooring";
+import { Nitro } from "./world/nitro";
+import { Wearing } from "./world/wearing";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -146,10 +148,6 @@ const SLOW = 5;
 const SIDE = 1.3;
 /** Metres per second between two boats, and nobody jumps from the one to the other. */
 const HOPS = 5;
-/** Metres per second from which on nobody ties a boat up or drops its anchor. */
-const MOORS = 2.5;
-/** What a car loses every second of what the nitro gave it, once that is gone. */
-const FADES = 5;
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
 const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
@@ -209,6 +207,12 @@ export class World extends Indoors implements Guest {
   readonly hideout = new Hideout(this);
   /** The fence they are on, or the edge they jumped off. */
   readonly climbs = new Climbing(this);
+  /** The nitro of what they drive. */
+  readonly bottles = new Nitro(this);
+  /** Their seatbelt and their helmet. */
+  readonly belts = new Wearing(this);
+  /** The boat that they tied up, or left at its anchor. */
+  readonly mooring = new Mooring(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -1297,7 +1301,7 @@ export class World extends Indoors implements Guest {
     if (!car) return null;
     const { name } = car.vehicle;
     // With the cheat everything has it. What the machine itself does still happens too.
-    if (this.wild) return "Nitro";
+    if (this.bottles.wild) return "Nitro";
     if (name === "fire-engine") return "Water";
     const { nitro } = this;
     if (nitro) return nitro.burns || nitro.wait === 0 ? "Nitro" : `Nitro in ${nitro.wait}`;
@@ -1319,7 +1323,7 @@ export class World extends Indoors implements Guest {
       machines.letGo();
       return;
     }
-    if (pushed) this.boosts();
+    if (pushed) this.bottles.boosts();
     if (pushed && machines.liftOf(hero.car)) machines.lift(hero.car);
     machines.follow(hero.car);
     if (hero.car.vehicle.name === "moleclaw") this.swing(hero.car, pushed);
@@ -1717,10 +1721,10 @@ export class World extends Indoors implements Guest {
     this.foot = hero.car ? Math.max(wish.gas, wish.push, wish.brake * 0.35) : 0;
     this.horn = wish.horn === true && hero.car !== null && hero.car.damage < 100;
     this.shake *= Math.exp(-STEP * 12);
-    for (const tank of this.tanks.values()) tank.step(STEP);
+    for (const tank of this.bottles.tanks.values()) tank.step(STEP);
     // Whoever drives it on says so again in this step.
-    if (this.lit) this.lit.burst = false;
-    this.lit = null;
+    if (this.bottles.lit) this.bottles.lit.burst = false;
+    this.bottles.lit = null;
     this.carried();
     const spot = this.focus();
     this.near.look(spot.x, spot.y);
@@ -2351,12 +2355,12 @@ export class World extends Indoors implements Guest {
     }
     if (much <= 0) return;
     this.shake = Math.max(this.shake, Math.min(0.7, 0.15 + much / 70));
-    this.aches(much);
+    this.belts.aches(much);
     // It did what it is for, and now and then it is gone after that.
     const dice = unit(hash(Math.round(this.town.now * 10), Math.round(hero.x * 10), 3, 61));
     if (!this.helmet || dice >= HELMET.lost) return;
     this.helmet = false;
-    this.helmetsLost++;
+    this.belts.helmetsLost++;
     const fly = { x: hero.x, y: hero.y, h: hero.h, vx: hero.vx, vy: hero.vy };
     this.town.show({ kind: "shatter", ...fly, made: "metal" });
   }
@@ -2396,7 +2400,7 @@ export class World extends Indoors implements Guest {
           if (!this.travels?.now) this.town.splash(px, py, hero.vx, hero.vy, hero.h);
           this.shake = Math.min(0.8, this.shake + 0.1 - into * 0.025);
           this.town.flash("shout", px, py);
-          this.aches(painOf("wall", -into));
+          this.belts.aches(painOf("wall", -into));
         }
       }
     }
@@ -2409,7 +2413,7 @@ export class World extends Indoors implements Guest {
       if (this.mess.burns(hero)) this.mess.ignite(w, 3);
       [hero.vx, hero.vy] = [hero.vx * KEEPS, hero.vy * KEEPS];
       this.shake = Math.min(0.6, this.shake + v * 0.02);
-      this.aches(painOf("body", v));
+      this.belts.aches(painOf("body", v));
     }
   }
 
@@ -2457,7 +2461,7 @@ export class World extends Indoors implements Guest {
       // As long as they do nothing it lies there. As soon as they want to sail, it comes loose by itself.
       if (wish.push > 0.25 || wish.gas > 0.1 || wish.brake > 0.1) {
         town.moors(this, car, null);
-        this.berth = null;
+        this.mooring.berth = null;
       } else {
         town.drifts(car);
         car.idle = 0;
@@ -2466,7 +2470,7 @@ export class World extends Indoors implements Guest {
         return;
       }
     }
-    const boost = waits ? null : this.burns(car, wish);
+    const boost = waits ? null : this.bottles.burns(car, wish);
     town.sails(car, car.damage >= 100 ? HANDS_OFF : goes, boost);
     car.idle = 0;
     [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
@@ -2505,10 +2509,10 @@ export class World extends Indoors implements Guest {
     const grip = under.grip * town.grip * gripOf(tune);
     const drag = under.drag * (rough ? 0.4 : 1);
     const from = { x: car.x, y: car.y };
-    const boost = this.burns(car, wish);
+    const boost = this.bottles.burns(car, wish);
     const drives = () => {
       drive(car, wreck ? HANDS_OFF : wish, grip, drag, this.help, boost);
-      if (!boost && (this.wild || tune.nitro > 0)) this.fades(car);
+      if (!boost && (this.bottles.wild || tune.nitro > 0)) this.bottles.fades(car);
     };
     this.hardest = 0;
     if (hasHeft(car)) {
@@ -2563,59 +2567,16 @@ export class World extends Indoors implements Guest {
     return { under, left: under ? vitals.health / FULL : 1 - (car.sunk ?? 0) / DEEP };
   }
 
-  // --- Tied up, and at anchor (row 479) ---
+  // --- Tied up, and at anchor: see `world/mooring.ts` ---
 
-  /** Where they left their boat, for the maps: until they sail it again, or it turns out to be gone. */
-  berth: { x: number; y: number; name: string } | null = null;
   get ownBoat(): { x: number; y: number; name: string } | null {
-    const { berth, hero } = this;
-    if (!berth || Math.hypot(hero.x - berth.x, hero.y - berth.y) > 60) return berth;
-    // This close they would see it.
-    const there = this.loose.some(
-      (c) => c.moor && c.damage < 100 && Math.hypot(c.x - berth.x, c.y - berth.y) < ROPE + 8,
-    );
-    if (!there) this.berth = null;
-    return this.berth;
+    return this.mooring.ownBoat;
   }
-  /** The boat they can tie up or let go: the one they steer, or one beside them that nobody does. */
-  private moorable(): Loose | null {
-    const { hero, town } = this;
-    const { car } = hero;
-    if (car) return isBoat(car) && !isShip(car) && car.damage < 100 ? car : null;
-    if (carOf(hero) || hero.down > 0 || hero.z > 0 || this.away || this.held) return null;
-    let [best, least] = [null as Loose | null, 2.2 + LEAPS];
-    for (const c of this.loose) {
-      if (!isBoat(c) || isShip(c) || c.damage >= 100 || town.driverOf(c) || c.driven) continue;
-      const [dx, dy, k, s] = [hero.x - c.x, hero.y - c.y, Math.cos(c.dir), Math.sin(c.dir)];
-      const far = Math.hypot(
-        Math.max(0, Math.abs(dx * k + dy * s) - c.long / 2),
-        Math.max(0, Math.abs(dy * k - dx * s) - c.wide / 2),
-      );
-      if (far < least) [best, least] = [c, far];
-    }
-    return best;
-  }
-  /** What they can do with it now. Null: there is no boat, or it goes too fast. */
   canMoor(): { does: "tie" | "anchor" | "free"; car: Loose } | null {
-    const car = this.moorable();
-    if (!car || this.race?.mine) return null;
-    if (car.moor) return { does: "free", car };
-    if (speedOf(car) > MOORS) return null;
-    // A pier or a shore within reach, and otherwise there is the anchor. What floats itself holds nothing.
-    const { rafts } = this.town;
-    const { dry } = ashore(car, this.town.ground, (x, y) => rafts.under(x, y) === null);
-    return { does: dry ? "tie" : "anchor", car };
+    return this.mooring.canMoor();
   }
   moors(): boolean {
-    const can = this.canMoor();
-    if (!can) return false;
-    const { does, car } = can;
-    const { x, y } = car;
-    const moor = does === "free" ? null : { x, y, rope: does === "tie" ? 0 : ROPE };
-    this.town.moors(this, car, moor);
-    this.berth = moor && { x, y, name: car.vehicle.label };
-    if (moor) [car.vx, car.vy, car.spin] = [0, 0, 0];
-    return true;
+    return this.mooring.moors();
   }
 
   /** Turns the lamps of what they drive off, or on again (feedback 311). In the dark the police see it less far then. */
@@ -2626,59 +2587,19 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- Nitro: see `tuning.ts` ---
+  // --- Nitro: see `world/nitro.ts` ---
 
-  /** The tanks of the cars of the team, as this page knows them: whoever sits at the wheel lets go. */
-  private readonly tanks = new Map<string, Tank>();
-  /** The car whose nitro burns because of them. */
-  private lit: Loose | null = null;
-  private tankOf({ from }: Loose): Tank {
-    const own = this.tanks.get(from) ?? new Tank();
-    this.tanks.set(from, own);
-    return own;
+  get wild(): boolean {
+    return this.bottles.wild;
   }
-  /** Everything they drive or sail has nitro that never runs out, for as long as they hold the button (feedback 315). A cheat. */
-  wild = false;
-  /** How full that of the car they drive is, from 0 to 1, whether it burns, and seconds to wait. Null: it has none. */
+  set wild(wild: boolean) {
+    this.bottles.wild = wild;
+  }
   get nitro(): { full: number; burns: boolean; wait: number } | null {
-    const { car } = this.hero;
-    if (this.wild && car) return { full: 1, burns: this.lit === car, wait: 0 };
-    const tune = car && this.town.tuneOf(car);
-    if (!car || !tune || tune.nitro === 0) return null;
-    const tank = this.tankOf(car);
-    return { full: tank.full(tune), burns: tank.left > 0, wait: Math.ceil(tank.wait) };
+    return this.bottles.nitro;
   }
-  /** Lets go of it. False: they drive nothing that has any, or it is not full yet. */
   boosts(): boolean {
-    const { car } = this.hero;
-    if (!car || car.damage >= 100 || car.flat) return false;
-    if (this.wild) return true;
-    return this.tankOf(car).burst(this.town.tuneOf(car));
-  }
-  /** What it does in this step. Null: it does not burn. Whoever brakes stops it. */
-  burns(car: Loose, wish: Wish): typeof BOOST | typeof WILD | null {
-    const stops = wish.brake > 0 || wish.hand || car.damage >= 100 || car.back;
-    if (this.wild) {
-      if (stops || wish.special !== true) return null;
-    } else {
-      const tank = this.tanks.get(car.from);
-      if (!tank || tank.left <= 0) return null;
-      if (stops) {
-        tank.stop();
-        return null;
-      }
-    }
-    this.shake = Math.max(this.shake, 0.05);
-    this.lit = car;
-    car.burst = true;
-    return this.wild ? WILD : BOOST;
-  }
-  /** What it gave them wears off again, down to what the car can do by itself. */
-  fades(car: Loose) {
-    const [fast, { top }] = [speedOf(car), driveOf(car)];
-    if (fast <= top) return;
-    const k = Math.max(top, fast - FADES * STEP) / fast;
-    [car.vx, car.vy] = [car.vx * k, car.vy * k];
+    return this.bottles.boosts();
   }
 
   /** Whoever stands in the way of their car in a shop they drove into. */
@@ -2697,39 +2618,28 @@ export class World extends Indoors implements Guest {
     });
   }
 
-  // --- A seatbelt and a helmet: see `safety.ts` ---
+  // --- A seatbelt and a helmet: see `world/wearing.ts` ---
 
-  /** The car they have their seatbelt on in. As soon as they get out it is off. */
-  private belt: Loose | null = null;
   get belted(): boolean {
-    return this.belt !== null && this.belt === this.hero.car;
+    return this.belts.belted;
   }
-  /** They wear a helmet, also when they walk on with it. */
-  helmet = false;
-  /** How often one flew off, for who says so. */
-  helmetsLost = 0;
-  /** What they can put on now, or take off again. A helmet they can take off anywhere. Null: neither. */
+  get helmet(): boolean {
+    return this.belts.helmet;
+  }
+  set helmet(helmet: boolean) {
+    this.belts.helmet = helmet;
+  }
+  get helmetsLost(): number {
+    return this.belts.helmetsLost;
+  }
   canWear(): { what: Safety; on: boolean } | null {
-    const { hero, helmet, belted, vitals } = this;
-    if (vitals.condition !== "up" || hero.down > 0 || hero.z > 0) return null;
-    const car = carOf(hero);
-    const what = car && safetyOf(car.vehicle);
-    // Who rides along in a car never flies out of it.
-    if (what === "belt" && hero.car && !fellIn(hero.car)) return { what, on: belted };
-    return what === "helmet" || (helmet && !car) ? { what: "helmet", on: helmet } : null;
+    return this.belts.canWear();
   }
   wear(): boolean {
-    const can = this.canWear();
-    if (!can) return false;
-    if (can.what === "belt") this.belt = can.on ? null : this.hero.car;
-    else this.helmet = !can.on;
-    return true;
+    return this.belts.wear();
   }
-  /** What a fall costs them. */
   aches(much: number) {
-    const { thrown } = this;
-    const how = thrown && this.town.now < thrown.until ? thrown.how : "fall";
-    this.hurt(much * (this.helmet ? HELMET.hurts : 1), how);
+    return this.belts.aches(much);
   }
 
   /** The hardest blow to the own car in this step, in metres per second. */
