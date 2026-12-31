@@ -4,45 +4,26 @@
  */
 import type { Watched } from "../casino/eyes";
 import { levelAt } from "../casino/house";
-import { besideStool, type Place, placesOf } from "../casino/seats";
+import { besideStool, placesOf, type Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import {
-  cureOf,
-  type Friend,
-  FULL,
-  Health,
-  mealOf,
-  PATCH_PRICE,
-  PATCH_TIME,
-} from "../people/health";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { FULL, Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
 import { banksOf } from "../shops/bank";
-import { type Cart, cartSize } from "../shops/carts";
+import { cartSize, type Cart } from "../shops/carts";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicplan";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  denDoor,
-  densOf,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  isAtPig,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, arrivesAt, bayAt, denDoor, densOf, inBay, isAtBoard, isAtControl, isAtGo, isAtPig } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { doorOf } from "../shops/layout";
 import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
@@ -56,18 +37,18 @@ import { onMapOf, unitsOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { TALKS, type Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
 import { HEARD, Holes } from "./indoors/holes";
 import { Lifts } from "./indoors/lifts";
-import { hotelKey, Rooms } from "./indoors/rooms";
+import { Rooms, hotelKey } from "./indoors/rooms";
 import { cracks } from "./indoors/windows";
 import type { JobId } from "./jobs";
 import { noLaw } from "./law";
@@ -82,6 +63,7 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { Welcome } from "./indoors/welcome";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -92,8 +74,6 @@ const AWAKE = 60;
 /** Seconds that a button waits when something else is for sale on it all of a sudden. */
 const REACH = 1;
 const LATER = { soon: true } as const;
-/** Seconds they are told that a door stays shut for them. */
-const REFUSED = 2.5;
 /** Seconds after which somebody who woke up can get out of bed, so a thumb that is still down does not do that. */
 const DROWSY = 0.8;
 /** How close to a bed or a desk of a hospital they have to be, in metres. */
@@ -191,6 +171,8 @@ export abstract class Indoors {
   readonly rooms = new Rooms(this);
   /** The lift or the escalator they are on. */
   readonly lifts = new Lifts(this);
+  /** Why a door or a till is not for them now. */
+  readonly welcome = new Welcome(this);
 
   constructor(readonly town: Town) {
     this.near = town.stands.watch();
@@ -643,43 +625,20 @@ export abstract class Indoors {
   get heat(): number {
     return this.law.heat;
   }
-  /** When a door refused them last. */
-  private refused = Number.NEGATIVE_INFINITY;
-  /** This door stays shut for them. Whoever is in there already can always get out. */
+
+  // --- Doors that stay shut for them: see `indoors/welcome.ts` ---
+
   refuses(shop: Inside): boolean {
-    if (shop === this.inside) return false;
-    // Nobody minds the police any more: with heat every door is open (feedback 347).
-    const minds = this.town.barred(this.self).includes(shop.id);
-    if (minds) this.turnsAway("cheat");
-    return minds;
+    return this.welcome.refuses(shop);
   }
-  private because: Because = "night";
-  /** They do not get through here now. */
   turnsAway(why: Because) {
-    [this.refused, this.because] = [this.town.now, why];
+    return this.welcome.turnsAway(why);
   }
-  /** They were just told that this door stays shut, or they stand at a till that somebody emptied. */
   get unwanted(): Because | null {
-    if (this.town.now - this.refused < REFUSED) return this.because;
-    if (this.atShutTill()) return "shut";
-    return this.atWaryTeller() ? "wary" : null;
-  }
-  /** At a teller of a bank with cash on them, while the police want them. */
-  private atWaryTeller(): boolean {
-    const { inside, hero } = this;
-    if (!this.town.tellers || !inside?.unit.mall?.bank || this.heat === 0) return false;
-    if (hero.down > 0 || this.busyAtTill || Math.floor(this.score) === 0) return false;
-    return inside.tillAt(inside.toRoom(hero.x, hero.y)) !== null;
+    return this.welcome.unwanted;
   }
   /** They are the one who empties it. */
   abstract readonly busyAtTill: boolean;
-  /** Nobody sells anything at this till any more today: see `holdups.ts`. */
-  private atShutTill(): boolean {
-    const { inside, hero } = this;
-    if (!inside || hero.down > 0 || this.busyAtTill) return false;
-    const till = inside.tillAt(inside.toRoom(hero.x, hero.y));
-    return till !== null && isShut(this.town.stands.taken, inside.unit, till);
-  }
 
   /** What they can hand to the teller they stand at, or feed to the pig of a safehouse. Null: there is none here, or not now. */
   teller(): number | null {
