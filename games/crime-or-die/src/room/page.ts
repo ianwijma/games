@@ -14,7 +14,6 @@ import { defaults, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
 import type { City, Step } from "../map/types";
 import { armOf, isThrown } from "../people/arms";
-import { goalOf, type Hit, type What } from "../play/hitlist";
 import type { Stats } from "../play/lives";
 import { World } from "../play/world";
 import { densOf } from "../shops/den";
@@ -85,14 +84,8 @@ export class RoomPage {
   private past: Gone["list"] | null = null;
   /** Which player this is. */
   me: string | null = null;
-  /** Hears who brought how much to the bank. */
-  onBanked: ((by: string, much: number) => void) | null = null;
-  /** Somebody sold a car that was wanted today. */
-  onWish: ((by: string, name: string, much: number) => void) | null = null;
-  /** Somebody emptied the till of a shop. */
-  onTill: ((by: string, name: string, much: number) => void) | null = null;
-  /** Something changed about a job on their own list. */
-  onHit: ((hit: Hit, what: What) => void) | null = null;
+  /** Hears everything that happens, for whoever it is, right before the town on this page does. For what the screen says about it. */
+  onNews: ((news: TownEvent) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.view = new CityView(canvas);
@@ -164,12 +157,8 @@ export class RoomPage {
     this.wakes(head, f.game?.seats ?? []);
     for (const { event, tick } of f.events) {
       if (old(tick)) continue;
-      if (event.k === "banked") this.onBanked?.(event.by, event.much);
-      else if (event.k === "wish") this.onWish?.(event.by, event.name, event.much);
-      else if (event.k === "till") this.onTill?.(event.by, event.name, event.much);
-      else if (event.k === "hit") {
-        if (event.to === this.me) this.hits(event.hit, event.what);
-      } else mirror.happened(event, this.me);
+      this.onNews?.(event);
+      mirror.happened(event, this.me);
     }
     for (const n of f.near) {
       if (typeof n.d !== "string" || old(n.tick)) continue;
@@ -184,12 +173,6 @@ export class RoomPage {
       }
     }
     this.sleeps(head, f.game?.seats ?? []);
-  }
-  /** What became of one of their own jobs. Whoever just picked something up sees at once where it has to go. */
-  private hits(hit: Hit, what: What) {
-    this.onHit?.(hit, what);
-    const goal = goalOf({ ...hit, state: "on" });
-    if (what === "on" && hit.to && goal) this.world?.lead?.(goal);
   }
   /** Whether they are in a safehouse for the night. Null: this city has none, or they are not in it yet. */
   get home(): boolean | null {

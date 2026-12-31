@@ -10,7 +10,8 @@ import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";
 import { AROUND } from "../play/wanted";
 import { seedOf } from "./cities";
 import { tidyConfig } from "./config";
-import { game, type Head, lobbyOf } from "./game";
+import { game, lobbyOf } from "./game";
+import type { Head } from "./head";
 import type { Took } from "./saved";
 import {
   begun,

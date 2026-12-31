@@ -3,7 +3,7 @@
  * recorder. The phone has the same ones in its cheat app. Only in a test build.
  */
 import { definePageTools } from "@games/react";
-import type { Head } from "../room/game";
+import type { Head } from "../room/head";
 import { CARS, HOURS, LEFTS, MOST_CASH, SKIES } from "./lists";
 
 export const pageTools = definePageTools<Head>({
