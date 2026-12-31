@@ -4,22 +4,11 @@
  * the two. See docs/crime-or-die/research/45.
  */
 import { clamp, cos, Rng, sin, TAU } from "./num";
+import type { Town } from "./onplan";
 import { edgeOf, type Plan } from "./plan";
 import { type CutLine, split } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { ROAD } from "./types";
-
-export interface Town {
-  name: string;
-  /** A city has a small downtown, a rich and a poor side and works of its own. A town has an old core. */
-  city: boolean;
-  /** Its middle on the map before it is bent, and how far its houses reach. */
-  x: number;
-  y: number;
-  r: number;
-  /** Where its rich side lies. The poor side is across. */
-  rich: number;
-}
 
 const FIRST =
   "Ash Bell Cold Dun Elder Fern Grey Hollow Iron Lark Moss North Oak Pell Red Salt Thorn".split(

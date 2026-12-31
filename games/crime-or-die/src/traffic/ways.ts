@@ -3,8 +3,8 @@
  * own in `flow.ts`. What comes out is one line to follow. No screen and no dice of its own.
  */
 import type { Flow } from "./flow";
+import type { Lane, Turn } from "./lanes";
 import { Line } from "./line";
-import type { Lane, Turn } from "./roads";
 
 interface Spot {
   x: number;

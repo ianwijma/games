@@ -34,10 +34,11 @@ import { BESIDE, FULL } from "../people/health";
 import { AFLOAT } from "../play/afloat";
 import { isTank } from "../play/army";
 import { BOOM } from "../play/bang";
-import type { Haul } from "../play/burglary";
 import type { Sits } from "../play/casinos";
 import type { Gain } from "../play/combo";
+import type { Drop } from "../play/drop";
 import type { Sight } from "../play/effects";
+import { feels } from "../play/feels";
 import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
@@ -48,16 +49,17 @@ import { DOES } from "../play/jobsight";
 import { type Law, noLaw, type Strength } from "../play/law";
 import { ENDS, type End, endOf, kills, noStats, type Stats } from "../play/lives";
 import type { Loose } from "../play/loose";
+import type { Haul } from "../play/loot";
+import type { Muzzle } from "../play/muzzle";
 import type { Nearby } from "../play/nearby";
 import { RACE_ASKS } from "../play/races";
 import type { Raft } from "../play/rafts";
 import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
-import type { Muzzle } from "../play/shots";
 import type { Shove } from "../play/shove";
 import { fellIn } from "../play/sinking";
 import { isParked } from "../play/stage";
-import { type Drop, isWeapon } from "../play/supplies";
+import { isWeapon } from "../play/supplies";
 import { Town } from "../play/town";
 import { noOwn, type OwnSteps, showsFrom, UPS } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
@@ -69,7 +71,7 @@ import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import type { Unit } from "../shops/unit";
 import { inUnit } from "../shops/units";
 import type { UpId } from "../shops/upids";
-import { gripOf, weatherAt } from "../sky/weather";
+import { weatherAt } from "../sky/weather";
 import { withWind } from "../sky/wind";
 import { CRAFT } from "../traffic/ferries";
 import { type Body, Flow } from "../traffic/flow";
@@ -77,6 +79,7 @@ import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
 import { Aims } from "./aims";
 import { homesOf, middleOf, type Spot } from "./homes";
+import { withFeatures } from "./parts";
 import { noTally, type Tally } from "./run";
 import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
 import {
@@ -494,7 +497,7 @@ export class LiveCity {
   mood: Mood = { later: 0, sky: null };
   private readonly handles = new WeakMap<object, number>();
   private last = 0;
-  private ticks = 0;
+  ticks = 0;
   private jets: Near["jets"] = [];
 
   constructor(
@@ -646,7 +649,7 @@ export class LiveCity {
     this.town.stands.leave(v.near);
   }
   /** The safehouse they are in. */
-  private denOf({ shop }: Visitor): Unit | null {
+  denOf({ shop }: Visitor): Unit | null {
     if (shop === 0) return null;
     return densOf(this.city).find((u) => shopId(hashText(u.key)) === shop) ?? null;
   }
@@ -865,8 +868,7 @@ export class LiveCity {
     flow.hour = hour;
     flow.people.wet = weather.rain;
     town.police.strength = this.police;
-    town.grip = gripOf(weather);
-    town.sea.blows(weather);
+    feels(town, weather);
     const all = [...this.guests.values()];
     flow.advance(
       this.time,
@@ -1019,11 +1021,11 @@ export class LiveCity {
     Object.assign(v.load, { x, y, h, dir, vx, vy, vh: 0, spin: 0, idle: 0, trailer: null, by: v });
   }
   /** One in the traffic, by the number that pages know it by. */
-  private body(name: string): Body | undefined {
+  body(name: string): Body | undefined {
     return this.flow.bodies.find((o) => this.handleOf(o) === Number(name));
   }
   /** The loose car with this name. What is still parked or in the traffic comes loose. */
-  private find(v: Visitor, ref: string): Loose | null {
+  find(v: Visitor, ref: string): Loose | null {
     const { town, flow } = this;
     const close = (o: { x: number; y: number }) =>
       Math.hypot(o.x - v.hero.x, o.y - v.hero.y) < REACH;
@@ -1054,13 +1056,13 @@ export class LiveCity {
     if (!k || !close(k)) return null;
     return k.box ? town.unstack(k) : town.unpark(k);
   }
-  private walker(v: Visitor, id: number): Walker | null {
+  walker(v: Visitor, id: number): Walker | null {
     const w = this.flow.people.walkers.find((o) => this.handleOf(o) === id);
     return w && Math.hypot(w.x - v.hero.x, w.y - v.hero.y) < REACH ? w : null;
   }
 
   /** The shop with this number, when it has a door on the street and is close enough to look into. */
-  private shopBy({ x, y }: { x: number; y: number }, shop: number): Unit | null {
+  shopBy({ x, y }: { x: number; y: number }, shop: number): Unit | null {
     const near = this.town.stands.unitsNear(x, y, PANES);
     return near.find((u) => !u.mall?.den && shopId(hashText(u.key)) === shop) ?? null;
   }
@@ -1073,7 +1075,7 @@ export class LiveCity {
     return far === null ? null : further(from, far + 0.5);
   }
   /** Whether a spot lies outside of the shop they are in. */
-  private isOut({ shop, hero }: Visitor, x: number, y: number): boolean {
+  isOut({ shop, hero }: Visitor, x: number, y: number): boolean {
     if (shop === 0 || isHall(shop)) return false;
     const unit = this.town.stands.unitOf(shop, hero.x, hero.y);
     if (!unit || !isAtStreet(unit)) return false;
@@ -1081,7 +1083,7 @@ export class LiveCity {
     return a < 0 || a > unit.wide || b < 0 || b > unit.deep;
   }
   /** Whether what one of them shoots can get to the other: in the same place, or through a window between that and the street. */
-  private isInReach(v: Visitor, o: Visitor): boolean {
+  isInReach(v: Visitor, o: Visitor): boolean {
     const far = Math.hypot(o.hero.x - v.hero.x, o.hero.y - v.hero.y);
     if (far > this.reachOf(v)) return false;
     if (v.shop === o.shop) return true;
@@ -1546,18 +1548,18 @@ export class LiveCity {
     }
   }
   /** All they have on them lies there now, in a bag. */
-  private empty(v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {
+  empty(v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {
     this.town.leaveBag(v, v.money, x, y);
     if (lost) v.tally.lost += Math.round(v.money);
     v.money = 0;
   }
   /** Metres from where somebody is here to where they were when they hit. In a fast car that is a lot more. */
-  private armOf({ hero }: Visitor): number {
+  armOf({ hero }: Visitor): number {
     const car = carOf(hero);
     return LUNGE + (car ? car.long / 2 + speedOf(car) * LATE : 0);
   }
   /** Metres from somebody to what they can hit. They can have changed hands since, so the furthest counts. */
-  private reachOf(v: Visitor): number {
+  reachOf(v: Visitor): number {
     const own = ARMS.filter((_, n) => (v.gear[n] ?? NONE) >= 0);
     return this.armOf(v) + Math.max(0, ...own.map((a) => a.reach));
   }
@@ -1707,7 +1709,7 @@ export class LiveCity {
       .slice(0, MOST_SMOKE)
       .map(({ x, y, h }) => ({ x, y, h, behind: "smoke" as const }));
     const walls = v.shop === 0 ? closest(town.spread.walls, 9, MOST_WALLS) : [];
-    return {
+    return withFeatures(this, v, {
       ack: v.done,
       money: v.money,
       health: v.health,
@@ -1758,7 +1760,7 @@ export class LiveCity {
       job: town.jobOf(v),
       race: town.raceOf(v),
       locked: town.jobs.locked,
-    };
+    });
   }
 
   /** The parts of piers that float round a spot, the closest first. Null: they do not have to hear of those now. */

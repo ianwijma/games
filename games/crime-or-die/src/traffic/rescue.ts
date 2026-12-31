@@ -7,8 +7,8 @@
 import { hash } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import type { Body, Flow } from "./flow";
+import type { Lane, Turn } from "./lanes";
 import type { Walker } from "./people";
-import type { Lane, Turn } from "./roads";
 
 const TICK = 0.1;
 /** Seconds somebody lies there before a call is made: at least, and how many more at most (feedback 222). */

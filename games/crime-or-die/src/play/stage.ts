@@ -8,8 +8,8 @@ import type { Rect } from "../shops/spots";
 import { onMapOf, unitsOf } from "../shops/units";
 import { between, type Spot } from "./cargo";
 import type { Jobs } from "./jobs";
+import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
-import type { Kerb } from "./nearby";
 import type { Town } from "./town";
 
 /** Metres from somebody in the crew that such a car waits, at least and at most. */

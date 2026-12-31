@@ -11,7 +11,8 @@ import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import { Floor, type Spot } from "./floor";
+import { Floor } from "./floor";
+import type { Spot } from "./premises";
 import { Town } from "./town";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

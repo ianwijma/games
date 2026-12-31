@@ -3,10 +3,11 @@
  * hangars, and the road with its car parks. Everything is placed in `u` and `v`: see `Site`.
  */
 import type { Box, Parts, Spot } from "./airplans";
-import { onMap, onSite, type Raise, type Site } from "./airport";
+import { onMap, onSite, type Raise } from "./airport";
 import { type Stand, type Track, waysOf } from "./airroutes";
 import { bendy, circle, type Extras, type Point, rounded } from "./extras";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
+import type { Site } from "./onplan";
 import { holds, inset, type Poly } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { type Gate, PARKING, PATH, SPORT, SPOT, type SpotName } from "./types";

@@ -16,9 +16,12 @@ import {
   TAKE,
   timed,
 } from "../../casino/dome";
-import { Liar, type LiarView, sayOf } from "../../casino/domeliar";
-import { OpenUp, type OpenView } from "../../casino/domeopen";
-import { Streak, type StreakView } from "../../casino/domestreak";
+import { Liar, sayOf } from "../../casino/domeliar";
+import type { LiarView } from "../../casino/domeliarview";
+import { OpenUp } from "../../casino/domeopen";
+import type { OpenView } from "../../casino/domeopenview";
+import { Streak } from "../../casino/domestreak";
+import type { StreakView } from "../../casino/domestreakview";
 import { FREE, House } from "../../casino/house";
 import type { DomeTableView } from "../../casino/table";
 import { Rng } from "../../map/num";

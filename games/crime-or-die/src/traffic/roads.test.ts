@@ -4,8 +4,9 @@ import { holds, type Poly, polyAt } from "../map/poly";
 import { PRESETS } from "../map/presets";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
+import type { Lane, Turn } from "./lanes";
 import type { Dot, Line } from "./line";
-import { type Lane, Roads, type Turn } from "./roads";
+import { Roads } from "./roads";
 
 vi.setConfig({ testTimeout: 60_000 });
 

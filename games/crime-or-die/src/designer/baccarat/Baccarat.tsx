@@ -27,20 +27,19 @@ import {
 import {
   AGAINST,
   BANK,
-  type BaccaratView,
   bendAt,
   CARD,
   choiceFor,
   LOOKED,
   moreAt,
   ON,
-  type Side,
   STAY,
   TAKE,
   takeAt,
 } from "../../casino/baccarat";
+import type { BaccaratView, Side } from "../../casino/baccaratview";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "../../casino/board";
-import type { View } from "../../casino/table";
+import type { View } from "../../casino/gameview";
 import { detailOf } from "../../draw/detail";
 import { casinoLook, chipText, clayOf, valuesOf } from "../cardlook";
 import { type CasinoProps, Clock, dollars } from "../casinoparts";
