@@ -236,6 +236,39 @@ export const PLANS = {
       ],
     ],
   },
+  selling: {
+    ...WORLD,
+    to: "play/world/selling.ts",
+    as: "functions",
+    about: `/**
+ * Who buys the car or the boat that they sit in, and what is on it. And supplies out of a yard, onto a truck that stands close by. What
+ * they pay: \`dealers.ts\`. No screen.
+ */`,
+    names: ["sale", "sell", "stockHere", "loadsUp"],
+    outside: [],
+    stays: { sale: "", sell: "", stockHere: "", loadsUp: "" },
+    // In `sell` a constant is called `sale` too.
+    named: { sale: "saleHere" },
+    through: ["sale", "stockHere"],
+    heads: ["Supplies out of a yard: see `stock.ts`"],
+    head: "  // --- Who buys what they stole, and supplies out of a yard: see `world/selling.ts` ---",
+    others: USUAL,
+  },
+  bag: {
+    ...WORLD,
+    to: "play/world/bag.ts",
+    as: "functions",
+    about: `/**
+ * The bag with cash: picking one up, putting down all they have on them, and taking what a friend who is down has. Where bags lie:
+ * \`supplies.ts\`. No screen.
+ */`,
+    names: ["bagHere", "pickUp", "canPutDown", "putDown", "bagSpot", "purse", "rob"],
+    outside: [],
+    stays: { bagHere: "", pickUp: "", canPutDown: "", putDown: "", purse: "", rob: "" },
+    through: ["bagHere", "canPutDown", "purse"],
+    head: "  // --- The bag with cash: see `world/bag.ts` ---",
+    others: USUAL,
+  },
   climbing: {
     from: "play/world.ts",
     of: "World",
