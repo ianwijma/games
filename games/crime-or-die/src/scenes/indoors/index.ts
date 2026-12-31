@@ -10,10 +10,12 @@ import { HOLDUP } from "./holdup";
 import { HOSPITAL } from "./hospital";
 import { CASHVAN, JOBS } from "./jobs";
 import { SHOPPING } from "./shopping";
+import { TILLS } from "./tills";
 import { WARD } from "./ward";
 import { WAREHOUSE } from "./warehouse";
 
 export const INDOORS: readonly Scene[] = [
   ...[HOLDUP, BURGLARY, WAREHOUSE, JOBS, CASHVAN],
-  ...[HOSPITAL, CASINO, ARCADE, DAY, NIGHT, FLOORS, DOORS, SHOPPING, WARD],
+  ...[HOSPITAL, CASINO, ARCADE, DAY, NIGHT],
+  ...[TILLS, FLOORS, DOORS, SHOPPING, WARD],
 ];

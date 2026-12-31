@@ -1,5 +1,11 @@
 /** What a player did to the town, as their own device says it. */
 import type { Rgb } from "../../drive/vehicles";
+import { DEALS, PLACES, STOCK } from "../../play/garage";
+import { MOST_HEAT } from "../../play/law";
+import { ENDS } from "../../play/lives";
+import { STEPS, UPS } from "../../play/upgrades";
+import { HASTES } from "../../shops/comings";
+import { byte, FAR, FAST, flag, isRgb, num, part, word } from "./checks";
 
 /** A car at the moment it hits something. */
 type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: number];
@@ -116,3 +122,111 @@ export type Report =
   | ["stats"];
 /** The most bullets of one shot that can go through the same car. */
 export const MOST_LINES = 12;
+
+const at = (v: unknown) => num(v, FAR);
+const speed = (v: unknown) => num(v, FAST);
+const turn = (v: unknown) => num(v, 10_000);
+const MOVING = [at, at, turn, speed, speed, (v: unknown) => num(v, 60)];
+const handle = (v: unknown) => num(v, 65535) && Number.isInteger(v) && v >= 0;
+const money = (v: unknown) => num(v, 1e7) && Number.isInteger(v) && v >= 0;
+const paint = (v: unknown) => v === null || isRgb(v);
+const text = (v: unknown) => word(v);
+/** What every kind of report looks like after its name. */
+const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
+  in: [text],
+  out: [...MOVING, (v) => num(v, 200), (v) => num(v, 100) && v >= 0, flag],
+  along: [text],
+  off: [],
+  hit: [text, ...MOVING, (v) => num(v, 1e9), ...MOVING],
+  ram: [text, speed, speed, (v) => num(v, 40), speed],
+  pull: [text],
+  shove: [text, speed, speed],
+  batter: [text, (v) => num(v, 100) && v >= 0],
+  run: [handle, speed, speed, (v) => v === null || flag(v)],
+  push: [handle, speed, speed, flag],
+  smash: [text, speed, speed],
+  cart: [text, speed, speed],
+  panel: [text, speed, speed],
+  drop: [],
+  hook: [handle],
+  sell: [],
+  pay: [money],
+  spend: [money],
+  better: [
+    (v) => handle(v) && UPS[v as number] !== undefined,
+    (v) => handle(v) && Number(v) <= STEPS,
+  ],
+  garage: [
+    (v) => handle(v) && Number(v) < PLACES,
+    (v) => handle(v) && DEALS[v as number] !== undefined,
+    (v) => handle(v) && STOCK[v as number] !== undefined,
+  ],
+  lose: [money],
+  bank: [],
+  bag: [at, at, flag],
+  grab: [handle],
+  rob: [(v) => word(v, 80)],
+  glass: [
+    (v) => word(v) && /^(?:glass|front|wall|stuff|bite):[\w:-]+$/.test(v),
+    ...[at, at, speed, speed],
+  ],
+  mend: [text],
+  unbox: [text],
+  boards: [text],
+  look: [paint, paint, paint],
+  help: [(v) => word(v, 80)],
+  punch: [handle, part, speed, speed, flag],
+  dent: [text, part, speed, speed],
+  seat: [
+    text,
+    (v) =>
+      Array.isArray(v) &&
+      v.length % 3 === 0 &&
+      v.length <= MOST_LINES * 3 &&
+      v.every((n) => num(n, 200)),
+  ],
+  strike: [(v) => word(v, 80), part, speed, speed],
+  launch: [byte, at, at, (v) => num(v, 200), turn, part],
+  torch: [handle, speed, speed],
+  light: [text],
+  kindle: [at, at],
+  scald: [(v) => word(v, 80), part],
+  yield: [],
+  caught: [],
+  wanted: [(v) => num(v, MOST_HEAT) && Number.isInteger(v) && v >= 1],
+  air: [part],
+  paint: [text, isRgb],
+  sit: [(v) => num(v, 0xffffffff), handle, byte],
+  rise: [],
+  cough: [],
+  job: [byte, flag],
+  race: [byte],
+  moor: [word, (v) => num(v, 100), (v) => num(v, FAR), (v) => num(v, FAR)],
+  gate: [(v) => num(v, 0xffffffff)],
+  door: [(v) => num(v, 0xffffffff), handle, flag],
+  search: [(v) => num(v, 0xffffffff), handle],
+  stock: [text, text],
+  holdup: [(v) => num(v, 0xffffffff), (v) => num(v, 500) && Number.isInteger(v) && Number(v) >= -1],
+  till: [part],
+  jump: [part],
+  bet: [byte, money],
+  // Whether anybody can throw like that is for the table to say.
+  dice: [
+    (v) => num(v, 1e9) && Number.isInteger(v) && v >= 1,
+    (v) => Array.isArray(v) && v.length <= 7 && v.every((n) => num(n, 2 ** 31)),
+  ],
+  inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag, text],
+  leaves: [
+    ...[(v: unknown) => num(v, 0xffffffff), (v: unknown) => handle(v) && Number(v) < 64],
+    ...[(v: unknown) => num(v, 500) && Number.isInteger(v)],
+    ...[(v: unknown) => num(v, 1e7) && Number.isInteger(v)],
+    (v) => handle(v) && HASTES[v as number] !== undefined,
+  ],
+  end: [(v) => handle(v) && ENDS[v as number] !== undefined],
+  stats: [],
+};
+export function isReport(v: unknown): v is Report {
+  if (!Array.isArray(v) || !word(v[0]) || !Object.hasOwn(SHAPES, v[0])) return false;
+  const shape = SHAPES[v[0] as Report[0]];
+  return v.length === shape.length + 1 && shape.every((fits, i) => fits(v[i + 1]));
+}

@@ -42,7 +42,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
 | Something a player does | `play/actions.ts` for the button. Add a report only when the host needs to know           |
-| A report                | `Report` in `room/wire/report.ts`, and a check in `SHAPES`. Then `hear` in `room/city.ts` |
+| A report                | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Then `hear` in `room/city.ts` |
 | Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                       |
 | A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`  |
@@ -167,3 +167,5 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   on purpose, `GENERATOR_VERSION` in `map/link.ts` goes up, and old links and saves know it.
 - **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
   in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do.
+- **The order of your imports is the order of the style sheets.** It is pinned under `sheets` in `structure.json`, and the guard
+  is red when a sheet moves. A new sheet gets its line there.
