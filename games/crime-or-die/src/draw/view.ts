@@ -98,9 +98,10 @@ import {
   type PatchIndex,
   wholeBoxShape,
 } from "./meshes";
+import type { Other } from "./other";
 import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
-import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
+import { drawBelow, drawOthers, drawPlay, reachOf } from "./play";
 import { railwaySolids } from "./railway";
 import { DrawnRides } from "./rides";
 import { drawHoles, drawInside, restSolids, roomSolids } from "./room";
