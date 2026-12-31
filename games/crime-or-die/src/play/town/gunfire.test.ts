@@ -223,6 +223,20 @@ test("how often they hit: by how far it is, how fast you go, whether you drive, 
   }
 });
 
+test("every shot throws two dice, hit or miss, or the row of all that come after it is another one", () => {
+  const { town, flow, fighter, player } = start();
+  const { guest } = player(ahead(0.6, 5));
+  const w = fighter("pistol", 0.6);
+  const dice = vi.spyOn(hidden(town), "dice");
+  for (const a of [SURE, NEVER]) {
+    dice.mockClear().mockReturnValue(a);
+    town.shootsAt(FROM, guest, 1, "police");
+    expect(dice).toHaveBeenCalledTimes(2);
+    flow.people.onBlow?.(w, guest);
+    expect(dice).toHaveBeenCalledTimes(4);
+  }
+});
+
 test("a miss goes past you, and further past a car", () => {
   for (const way of TURNS) {
     for (const [b, side] of [
