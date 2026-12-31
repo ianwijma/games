@@ -2,9 +2,9 @@
 import type { Mouth, Strip } from "../../play/blocks";
 import { type Law, noLaw } from "../../play/law";
 import { KNOWN } from "../../shops/lawconsts";
-import type { Near, NearReader, NearWriter } from "./near";
+import type { Near, NearReader, NearWriter, Packs } from "./near";
 
-export function packLaw(w: NearWriter, near: Pick<Near, "law" | "jails">) {
+function packLaw(w: NearWriter, near: Pick<Near, "law" | "jails">) {
   const { heat, seen, circle, grip, caller, known, cuffs } = near.law;
   w.u8(
     (heat & 7) |
@@ -30,7 +30,7 @@ export function packLaw(w: NearWriter, near: Pick<Near, "law" | "jails">) {
   }
   if (known > 0) w.u8(Math.min(KNOWN, Math.ceil(known)));
 }
-export function packStrips(w: NearWriter, near: Pick<Near, "strips">) {
+function packStrips(w: NearWriter, near: Pick<Near, "strips">) {
   w.list(near.strips, w.most * 0.7, (o) => {
     w.u8(o.id & 255);
     w.spot(o.x, o.y);
@@ -38,7 +38,7 @@ export function packStrips(w: NearWriter, near: Pick<Near, "strips">) {
     w.u8((Math.min(127, Math.round(o.long * 4)) & 127) | (o.out ? 128 : 0));
   });
 }
-export function packClosed(w: NearWriter, near: Pick<Near, "closed">) {
+function packClosed(w: NearWriter, near: Pick<Near, "closed">) {
   w.list(near.closed, w.most * 0.72, (m) => {
     // To the metre: it can be a kilometre away, and it is for the map.
     w.i16(m.x - w.x);
@@ -47,7 +47,7 @@ export function packClosed(w: NearWriter, near: Pick<Near, "closed">) {
     w.u8(m.half * 10);
   });
 }
-export function readLaw(r: NearReader, near: Pick<Near, "law" | "jails">) {
+function readLaw(r: NearReader, near: Pick<Near, "law" | "jails">) {
   const bits = r.u8();
   near.jails = r.u8();
   const law: Law = { ...noLaw(), heat: bits & 7, seen: (bits & 8) > 0, cuffs: (bits & 64) > 0 };
@@ -61,7 +61,7 @@ export function readLaw(r: NearReader, near: Pick<Near, "law" | "jails">) {
   if (bits & 128) law.known = r.u8();
   near.law = law;
 }
-export function readStrips(r: NearReader, near: Pick<Near, "strips">) {
+function readStrips(r: NearReader, near: Pick<Near, "strips">) {
   near.strips = r.list((): Strip => {
     const id = r.u8();
     const [sx, sy] = r.spot();
@@ -69,9 +69,13 @@ export function readStrips(r: NearReader, near: Pick<Near, "strips">) {
     return { id, x: sx, y: sy, dir, long: (bits & 127) / 4, out: bits > 127 };
   });
 }
-export function readClosed(r: NearReader, near: Pick<Near, "closed">) {
+function readClosed(r: NearReader, near: Pick<Near, "closed">) {
   near.closed = r.list((): Mouth => {
     const [mx, my, dir] = [r.x + r.i16(), r.y + r.i16(), r.turn16()];
     return { x: mx, y: my, dx: Math.cos(dir), dy: Math.sin(dir), half: r.u8() / 10 };
   });
 }
+/** With how often they were brought to a station: that stands between its bytes. */
+export const LAW: Packs<"law" | "jails"> = { pack: packLaw, read: readLaw };
+export const STRIPS: Packs<"strips"> = { pack: packStrips, read: readStrips };
+export const CLOSED: Packs<"closed"> = { pack: packClosed, read: readClosed };

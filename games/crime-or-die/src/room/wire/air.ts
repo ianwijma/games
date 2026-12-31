@@ -1,7 +1,7 @@
 /** The police helicopter, when it is close enough to see or hear. */
-import type { Near, NearReader, NearWriter } from "./near";
+import type { Near, NearReader, NearWriter, Packs } from "./near";
 
-export function packAir(w: NearWriter, near: Pick<Near, "air">) {
+function packAir(w: NearWriter, near: Pick<Near, "air">) {
   const { air } = near;
   const gun = { off: 0, aims: 16, fires: 32 }[air?.gun ?? "off"];
   w.u8(air ? 1 | (air.sees ? 2 : 0) | (air.falls ? 4 : 0) | (air.army ? 8 : 0) | gun : 0);
@@ -14,7 +14,7 @@ export function packAir(w: NearWriter, near: Pick<Near, "air">) {
     if (gun > 0) w.spot(air.gx, air.gy);
   }
 }
-export function readAir(r: NearReader, near: Pick<Near, "air">) {
+function readAir(r: NearReader, near: Pick<Near, "air">) {
   const up = r.u8();
   near.air = null;
   if (up > 0) {
@@ -26,3 +26,4 @@ export function readAir(r: NearReader, near: Pick<Near, "air">) {
     near.air = { x: ax, y: ay, lx, ly, h, dir, whole, ...does, gun, gx, gy };
   }
 }
+export const AIR: Packs<"air"> = { pack: packAir, read: readAir };

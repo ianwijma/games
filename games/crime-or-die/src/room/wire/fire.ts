@@ -1,11 +1,11 @@
 /** Fire, and the water on its way to it. */
 import type { HoseLine } from "../../play/hoses";
 import { OUTSIDE } from "../../play/shells";
-import type { Near, NearReader, NearWriter } from "./near";
+import type { Near, NearReader, NearWriter, Packs } from "./near";
 
 /** A hose with more bends than this is only drawn from there on. */
 const MOST_BENDS = 24;
-export function packFires(w: NearWriter, near: Pick<Near, "fires">) {
+function packFires(w: NearWriter, near: Pick<Near, "fires">) {
   w.list(near.fires, w.most * 0.54, (f) => {
     w.spot(f.x, f.y);
     w.i8(f.h * 10);
@@ -13,13 +13,13 @@ export function packFires(w: NearWriter, near: Pick<Near, "fires">) {
     w.u8(f.water * 20);
   });
 }
-export function packJets(w: NearWriter, near: Pick<Near, "jets">) {
+function packJets(w: NearWriter, near: Pick<Near, "jets">) {
   w.list(near.jets, w.most * 0.57, (j) => {
     w.spot(j.x, j.y);
     w.spot(j.tx, j.ty);
   });
 }
-export function packPools(w: NearWriter, near: Pick<Near, "pools">) {
+function packPools(w: NearWriter, near: Pick<Near, "pools">) {
   w.list(near.pools, w.most * 0.69, (p) => {
     w.spot(p.x, p.y);
     w.i16(p.h * 100);
@@ -33,7 +33,7 @@ export function packPools(w: NearWriter, near: Pick<Near, "pools">) {
     w.u8(Math.min(127, Math.round(p.wide * 20)));
   });
 }
-export function packHoses(w: NearWriter, near: Pick<Near, "hoses">) {
+function packHoses(w: NearWriter, near: Pick<Near, "hoses">) {
   w.list(near.hoses, w.most * 0.7, ({ line, spray }) => {
     // The end in their hands is the one that matters.
     const shown = line.slice(-MOST_BENDS);
@@ -42,19 +42,19 @@ export function packHoses(w: NearWriter, near: Pick<Near, "hoses">) {
     if (spray) w.spot(spray.x, spray.y);
   });
 }
-export function readFires(r: NearReader, near: Pick<Near, "fires">) {
+function readFires(r: NearReader, near: Pick<Near, "fires">) {
   near.fires = r.list(() => {
     const [fx, fy] = r.spot();
     return { x: fx, y: fy, h: r.i8() / 10, left: r.u8(), water: r.u8() / 20 };
   });
 }
-export function readJets(r: NearReader, near: Pick<Near, "jets">) {
+function readJets(r: NearReader, near: Pick<Near, "jets">) {
   near.jets = r.list(() => {
     const [[ax, ay], [tx, ty]] = [r.spot(), r.spot()];
     return { x: ax, y: ay, tx, ty };
   });
 }
-export function readPools(r: NearReader, near: Pick<Near, "pools">) {
+function readPools(r: NearReader, near: Pick<Near, "pools">) {
   near.pools = r.list(() => {
     const [px, py] = r.spot();
     const [h, bits, more] = [r.i16() / 100, r.u8(), r.u8()];
@@ -65,7 +65,7 @@ export function readPools(r: NearReader, near: Pick<Near, "pools">) {
     return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127, wide: more / 20 };
   });
 }
-export function readHoses(r: NearReader, near: Pick<Near, "hoses">) {
+function readHoses(r: NearReader, near: Pick<Near, "hoses">) {
   near.hoses = r.list((): HoseLine => {
     const bits = r.u8();
     const at = () => {
@@ -76,3 +76,7 @@ export function readHoses(r: NearReader, near: Pick<Near, "hoses">) {
     return { line, spray: bits > 127 ? at() : null };
   });
 }
+export const FIRES: Packs<"fires"> = { pack: packFires, read: readFires };
+export const JETS: Packs<"jets"> = { pack: packJets, read: readJets };
+export const POOLS: Packs<"pools"> = { pack: packPools, read: readPools };
+export const HOSES: Packs<"hoses"> = { pack: packHoses, read: readHoses };
