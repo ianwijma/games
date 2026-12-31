@@ -21,9 +21,11 @@ import {
 } from "@games/race";
 import type { Rng } from "../map/num";
 import type { CrooksView, Ticket, Way } from "./crooksview";
+import { isDark } from "./dark";
 import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
-import type { House } from "./house";
+import { type House, levelOf } from "./house";
+import type { Maker, Shop } from "./maker";
 
 /** How long a race is. On the site it can be chosen; here the day goes on. */
 const LONG: keyof typeof LENGTHS = "short";
@@ -406,3 +408,11 @@ export class Crooks implements Game<CrooksView> {
     };
   }
 }
+/** Every kind of house has its own way to race. In a real casino you jump over, and where nobody asks you throw bananas. */
+export function wayIn(shop: Shop): Way {
+  const level = levelOf(shop);
+  if (level === null) return isDark(shop) ? "tricks" : "jump";
+  return level >= 2 ? "jump" : "tricks";
+}
+export const makesRace: Maker<CrooksView> = ({ house, rng, shop }) =>
+  new Crooks(wayIn(shop), house, rng);

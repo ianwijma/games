@@ -77,28 +77,78 @@ export interface Host {
 }
 
 /** The page of a player, as a feature sees it: the town that this page shows, and the line to the owner's device. `Mirror` is one. */
-export type PageHost = PageTown & {
-  /** Those of the town, but as a page has them: with what it sends instead of doing, and what it knows. See `pagesystems.ts`. */
-  readonly systems: PageSystems;
-};
+export type PageHost = PageTown &
+  Itself & {
+    /** Those of the town, but as a page has them: with what it sends instead of doing, and what it knows. See `pagesystems.ts`. */
+    readonly systems: PageSystems;
+  };
+/**
+ * What takes the news in on a page and is no system yet. **A feature that moves takes its own line out of here:** from then on its part says
+ * `page.systems.races.hears(near.race)`.
+ */
+interface Itself {
+  // The pieces in `mirror/`. Each gets its own news, and nothing else of the message.
+  readonly chopper: { hears(air: Near["air"]): void };
+  readonly gambling: {
+    hears(table: Near["table"], ack: number): void;
+    eyes: Near["watched"];
+    shutFor: Near["barred"];
+  };
+  readonly work: { hears(job: Near["job"]): void; locked: number };
+  readonly hooks: { hears(cranes: Near["cranes"], load: number, t: number): void };
+  readonly jetties: { hears(rafts: Near["rafts"]): void };
+  readonly oils: { hears(oil: Near["oil"]): void };
+  readonly finds: {
+    hears(drops: Near["drops"], ack: number, hearing: Hearing): void;
+    sacks: Near["bags"];
+  };
+  /** The hoses of the fire brigade, on the floor this player looks at. */
+  lines: Near["hoses"];
+  /** Buses somebody drove off with. */
+  readonly flow: { absent: Near["missing"] };
 
-/** A part of the message with what the owner's device fills in for it. The page takes some of these in by name: see `hear` in `mirror.ts`. */
-export interface Tells<K extends keyof Near = never> extends Packs<K> {
+  // The page itself: what moves on it, its reports, and who sits where. These stay. The first three are steps of its own: see `HEARS`.
+  begins(near: Near): void;
+  getsNumber(near: Near): void;
+  sits(near: Near): void;
+  hearsPlayer(near: Pick<Near, "ack" | "money" | "helped" | "jails" | "car" | "along">): void;
+  hearsTraffic(bodies: Near["bodies"], t: number): void;
+  hearsPeople(walkers: Near["walkers"], t: number): void;
+  hearsCars(cars: Near["cars"], t: number): void;
+}
+
+/** One message on a page, for as long as it is taken in: see `mirror/hearing.ts`. */
+export interface Hearing {
+  /** Seconds on the clock of the city when it left. */
+  readonly t: number;
   /**
-   * On the owner's device: fills in what this player has to know now, all of its names. It only looks. `around` says what is close to
-   * them, and whether the looks of something come along: see `around.ts`.
-   *
-   * With `host.handleOf` something gets its number at the first mention, and then the place in the order of `GATHERS` counts.
+   * Where something is here that the message saw on the deck of a ship. How the ships lie is worked out once, at the first question, by the
+   * numbers of the cars. So only a part behind `CARS` in the order of `HEARS` may ask.
    */
-  near(host: Host, v: Visitor, near: Pick<Near, K>, around: Around): void;
+  onDeck<T extends { x: number; y: number; h?: number }>(o: T): T;
 }
 
 /**
- * All that one feature adds to the message. What `near` fills in travels through `pack` and `read`, and comes out at `hear`.
+ * All that one feature adds to the message. What `near` fills in travels through `pack` and `read`, and comes out at `hear`. Where it stands
+ * in each of the three orders: `parts.ts`.
+ *
+ * `K`: what it is about, by its names in `Near`. `Also`: what it reads on the page that another part brought. Say it as seldom as you can:
+ * those two features hang together from then on.
  *
  * Whoever needs more than these arguments adds one at the end. That changes no part that is there.
  */
-export interface WirePart<K extends keyof Near = never> extends Tells<K> {
-  /** On the page: what it does with that. */
-  hear(page: PageHost, near: Pick<Near, K>): void;
+export interface WirePart<K extends keyof Near = never, Also extends keyof Near = never>
+  extends Packs<K> {
+  /**
+   * On the owner's device: fills in what this player has to know now, all of its names. `around` says what is close to them, and whether the
+   * looks of something come along: see `around.ts`.
+   *
+   * It changes nothing in the town, but it is called once for each message and no more, because three things do count on:
+   * - `host.handleOf` gives something its number at the first mention. Then the place in the order of `GATHERS` counts.
+   * - `around.looks` takes one of the few places there are for looks.
+   * - What a part keeps with the player for the next message, such as the turns of the rafts in `v.adrift`. That is of this player alone.
+   */
+  near(host: Host, v: Visitor, near: Pick<Near, K>, around: Around): void;
+  /** On the page: what it does with that. Its place in the order of `HEARS` counts as soon as it looks at anything else of the page. */
+  hear(page: PageHost, near: Readonly<Pick<Near, K | Also>>, hearing: Hearing): void;
 }

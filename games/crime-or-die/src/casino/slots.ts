@@ -27,7 +27,8 @@ import {
 import type { Rng } from "../map/num";
 import type { Game, Paid } from "./game";
 import type { Own, View } from "./gameview";
-import type { House, Level } from "./house";
+import { type House, type Level, levelAt } from "./house";
+import type { Maker } from "./maker";
 
 /** Everything is counted in parts of what a card costs: so many of them. All prices are a whole number of dollars for each. */
 export const PARTS = 50;
@@ -262,6 +263,10 @@ export class Slots implements Game<SlotsView> {
     return { game: "slots", level, prices: house.cards, pots, round, paid, won, bought, at };
   }
 }
+
+/** In an arcade it is the machine of a back room. */
+export const makesSlots: Maker<SlotsView> = ({ house, rng, shop }) =>
+  new Slots(house, rng, levelAt(shop) ?? 0);
 
 /** Before the first pull of a turn. */
 export const isFresh = ({ card }: Bought) => card.pulls === PULLS;

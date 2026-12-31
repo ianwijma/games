@@ -5,8 +5,10 @@
  * says that fell, as far as that can be true. What is gone is gone until the next morning. Pure.
  */
 import type { Rng } from "../map/num";
+import { bagOf } from "./dark";
 import type { Game, Paid } from "./game";
 import type { Own, View } from "./gameview";
+import type { Here, Maker } from "./maker";
 import { type BagName, BIG_BEAR, drawPrize, prizeOf } from "./prizes";
 
 /** What a page asks for: the claw goes down, and the thing with this number fell in the hole. */
@@ -151,3 +153,9 @@ export class Claw implements Game<ClawView> {
     };
   }
 }
+/** What is in a claw machine: that depends on the machine, and on the arcade. */
+function clawIn({ shop, thing }: Pick<Here, "shop" | "thing">): ClawName {
+  if (thing === "giantclaw") return "giant";
+  return thing === "evidence" ? "evidence" : bagOf(shop);
+}
+export const makesClaw: Maker<ClawView> = (here) => new Claw(clawIn(here), here.rng);

@@ -8,10 +8,10 @@ import { describe, expect, test } from "vitest";
 import { type HouseName, PaperHouse } from "../play/testcasino";
 import type { ThingName } from "../shops/kind";
 import { BET, DEAL, SEEN, STAND } from "./blackjack";
+import type { GameName } from "./games";
 import { takingsOf } from "./moments";
 import { entryOf, IN, STAY } from "./poker";
 import { PRIZES } from "./prizes";
-import type { GameName } from "./seats";
 import { BUY, PULL, SPINS, TICK } from "./slots";
 import type { TableView } from "./table";
 
@@ -123,6 +123,19 @@ describe("tables", () => {
       const is = shown(house, thing, game);
       expect(is({ round: 4, won: 75, bet: 25 })).toEqual({ round: 4, won: 75, bet: 25 });
     }
+  });
+  test("what still grows under a dome or on the wheel is not theirs yet, so it is no win", () => {
+    const grows = { pot: 40, laid: 10, put: 25, gain: 15 };
+    const [nothing, some] = [
+      { round: 4, won: 0, bet: 0 },
+      { round: 4, won: 75, bet: 25 },
+    ];
+    for (const house of ["backroom", "slothall", "casino"] as const) {
+      const is = shown(house, "sicbo", "dice");
+      for (const own of [nothing, some]) expect(is({ ...grows, ...own }), house).toEqual(own);
+    }
+    const is = shown("casino", "moneywheel", "moneywheel");
+    for (const own of [nothing, some]) expect(is({ ...grows, ...own })).toEqual(own);
   });
   test("two dice with a number: every throw that decides something, and never less than nothing", () => {
     const is = shown("casino", "craps", "craps");

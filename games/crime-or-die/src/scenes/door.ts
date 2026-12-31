@@ -169,6 +169,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
+    ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
   },
   /** `Visitor`: a player as the host knows them. */
   guest: {},
@@ -867,11 +868,12 @@ export * as claw from "../casino/claw";
 export * as crooks from "../casino/crooks";
 export * as dice from "../casino/dice";
 export * as dome from "../casino/dome";
+export type { GameName } from "../casino/games";
 export { levelOf } from "../casino/house";
 export * as poker from "../casino/poker";
 export * as pusher from "../casino/pusher";
 export * as score from "../casino/score";
-export { dealersOf, type GameName, placesOf } from "../casino/seats";
+export { dealersOf, placesOf } from "../casino/seats";
 export * as slots from "../casino/slots";
 export type { TableView } from "../casino/table";
 export * as wheel from "../casino/wheel";

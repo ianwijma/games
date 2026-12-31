@@ -34,6 +34,7 @@ import type { Rng } from "../map/num";
 import type { Game, Paid } from "./game";
 import type { Own, View } from "./gameview";
 import type { House } from "./house";
+import type { Maker } from "./maker";
 
 /**
  * What somebody can ask for. With `BET` come more chips, and with `DOUBLE` and `SPLIT` as much as that costs. `SEEN`: on their
@@ -248,3 +249,4 @@ export class Blackjack implements Game<BlackjackView> {
     return secretOf(this.table, TABLE);
   }
 }
+export const makesBlackjack: Maker<BlackjackView> = ({ house, rng }) => new Blackjack(house, rng);

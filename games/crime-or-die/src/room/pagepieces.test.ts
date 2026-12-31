@@ -899,6 +899,16 @@ describe("after a break in the connection", () => {
     own.hears(100.3, { ack: 0, drops: [bag] });
     expect(lies(own)).toEqual([5]);
   });
+  test("a bag that they took a moment before a short break stays away until the town knows", () => {
+    const own = open();
+    own.hears(100.1, { drops: [bag] });
+    own.mirror.grab(own.me, must(own.mirror.supplies.all[0]));
+    own.mirror.forget();
+    own.hears(100.2, { drops: [bag] });
+    expect(lies(own)).toEqual([]);
+    own.hears(100.3, { ack: 1, drops: [bag] });
+    expect(lies(own)).toEqual([5]);
+  });
   test("a bag that they took stays away until the town knows, also when that counted further", () => {
     const own = open();
     own.hears(100.1, { drops: [bag] });
