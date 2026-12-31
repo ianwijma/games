@@ -6,6 +6,15 @@ and that folder say something different, the folder is right.
 Read first: [AGENTS.md](../../../games/crime-or-die/AGENTS.md) of the game, above all "A feature folder", "The guard" and "Traps". What a list wants is
 in the comment at its top.
 
+| Word        | What it means here                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| hub         | A file that nearly every change meets, such as `town.ts`: see "The hub files" in `AGENTS.md`                                                            |
+| the guard   | `scripts/check-structure.mjs`: who may import what                                                                                                      |
+| the lock    | The job `the same as its base`: every scene, played on your pull request and on its base. [Its rules](../../../games/crime-or-die/src/scenes/README.md) |
+| the door    | `scenes/door.ts`: the only file through which a scene reaches the game                                                                                  |
+| pins        | What came out of a test on the day somebody stored it, in a `.json` beside it                                                                           |
+| the planter | `scripts/refactor/plant.mjs`: makes small mistakes in the code, in memory, and says which ones no test sees                                             |
+
 ## Three pull requests, in this order
 
 |                          | What                                                            | What a reviewer does |
@@ -19,7 +28,10 @@ does. And a diff in which files move and code changes cannot be read.
 
 ## Before you begin: ask the guard what is in your way
 
-Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names every place that step 2 is about.
+Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names everybody who takes a value from you.
+
+**The guard only sees imports.** So look for these yourself, by the names of your feature: methods of `Town` and `World` that are about it, what
+`Mirror` replaces of those, its drawer inside a file of others (`drawTill` in `draw/jobs.ts`), and its words on a screen of others.
 
 ```sh
 node scripts/refactor/feature-<f>.mjs && node scripts/check-structure.mjs   # copy feature-races.mjs for it
@@ -28,12 +40,13 @@ git restore . && git clean -fd games                                       # onl
 
 Who takes a **value** from you is one of these. A type is never a problem: it goes to `types.ts`.
 
-| Who takes it                                                                             | What you do                                                                    |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer             | Step 2: it goes through a list                                                 |
-| Another feature, or a hub that only asks a small question (`placeOf`, `isShut`, `BROAD`) | It stays in `play/`, in a small file of its own. Move it there in step 2       |
-| `play/actions.ts`, places, apps, marks on the maps, weapons, vehicles                    | Parts F5, F6 and F7 have a list for it                                         |
-| `room/game.ts`, for something in the save of a round                                     | **Stop and ask the lead.** There is no list for that yet: see the garage below |
+| Who takes it                                                                        | What you do                                                                    |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                                 |
+| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                              |
+| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Move it there in step 2       |
+| `play/actions.ts`, places, apps, marks on the maps, weapons, vehicles               | Parts F5, F6 and F7 have a list for it                                         |
+| `room/game.ts`, for something in the save of a round                                | **Stop and ask the lead.** There is no list for that yet: see the garage below |
 
 ## Step 1: tests
 
@@ -54,8 +67,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 
 ## Step 2: through the lists
 
-**Each layer becomes a file of its own, where it stands now.** Only what you need. What it exports is called as the feature, in capitals, in every
-layer: `RACES`. The class of the rules is `Races`, and that of a page `RacesOnPage`.
+**Each layer becomes a file of its own, where it stands now.** Only what you need. What a list takes is called as the feature, in capitals, in every
+layer: `RACES`. The class of the rules is `Races`, and that of a page `RacesOnPage`. A `Part` of a player that is there already keeps its name.
 
 | Layer    | Until step 3 it stands in | What it is                                                                     | Its line                                                                                                          |
 | -------- | ------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
@@ -70,15 +83,21 @@ layer: `RACES`. The class of the rules is `Races`, and that of a page `RacesOnPa
 
 **A line takes the place that its code has today.** Another place is another game, another message or another picture.
 
+- **`types`** has no file until step 3: the program takes them out of the rules then. When nobody else knows a type of yours, there is none.
+- **What stays where it is:** the shape of a report (`Report`, `SHAPES`), a `TownEvent` and who reads it. Those are no part of a feature.
+- **What is one answer on a screen that many share** stays too, such as holding the big button, or a notice at the top. No list takes that yet. Its
+  value goes to a small file, and you name it in your report.
+
 What goes with it, and which test tells you:
 
-| You move                                          | You also change                                                                                              |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| State, to `town.systems.<f>`                      | A line in `MOVED` of `scenes/door.ts`. One inside another is fine: `"systems.races.race": "race"`            |
-| A public method of the rules                      | A word in `ON_A_PAGE` of `pagesystems.test.ts`: `page` when a page replaces it, else `same`                  |
-| A method that a report calls                      | In `hear.test.ts` it keeps the name of the pins: `asks=asksRace`. **No pin changes**                         |
-| Something that a scene pretends, as `town.raceOf` | First a function in the door, in a pull request before this one. Then the scene uses it, then the code moves |
-| A thin method on `Town` or `World`                | It goes when nobody calls it. The compiler finds who still does                                              |
+| You move                                          | You also change                                                                                                                                                                                                              |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| State, to `town.systems.<f>`                      | A line in `MOVED` of `scenes/door.ts`. One inside another is fine: `"systems.races.race": "race"`                                                                                                                            |
+| A public method of the rules                      | A word in `ON_A_PAGE` of `pagesystems.test.ts`: `page` when a page replaces it, else `same`                                                                                                                                  |
+| A method that a report calls                      | In `hear.test.ts` it keeps the name of the pins: `asks=asksRace`. **No pin changes**                                                                                                                                         |
+| Something that a scene pretends, as `town.raceOf` | First a function in the door, in a pull request before this one. Then the scene uses it, then the code moves                                                                                                                 |
+| A method of `Town` that `Mirror` replaces         | It becomes a method of the system, the class of the page replaces it there, and who called it calls the system. When the host uses the rule behind it, those are two methods: `holdsUp` for who plays, `begins` for the host |
+| A thin method on `Town` or `World`                | It goes when nobody calls it. The compiler finds who still does                                                                                                                                                              |
 
 **The page of a player:**
 
