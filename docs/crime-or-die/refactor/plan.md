@@ -615,6 +615,9 @@ Done when: Every scene is the same on all three pages.
 - A feature never imports another feature.
 - Inside a folder the file name says the layer: rules, wire, host, page, draw, sound, hud.
 - The page for agents describes the folder, before the first one exists.
+- Two nets of the proof of part U0 stay as permanent checks, since the proof itself compares two commits and is not run for ever (from the report of part U1). One: no new `export … from` outside a list of those that exist today, so that nobody takes a name through a re-export of its old home; count them with the tree, not by text. Two: `import type` that became a value import while it is only used as a type is an error in lint (`useImportType` in `biome.json`, a warning today; one place to fix first, `play/army.test.ts:13`). That file is for all games: the lead asks the owner first.
+- The guard prints "(allowed for now)" behind a count, also behind a 0. It shows that only when the count is above 0.
+- `scripts/refactor/shared/` stays until the last cut: every later move can use it as its own `--verify`.
 
 Owns: `scripts/check-structure.mjs`, `games/crime-or-die/AGENTS.md`
 
