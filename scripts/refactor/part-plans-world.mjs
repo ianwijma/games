@@ -419,6 +419,29 @@ export const PLANS = {
     head: "  // --- On a deck, or on a part of a pier that floats: see `world/ondeck.ts` ---",
     others: USUAL,
   },
+  // Before `transit`: both that and walking go as fast as this says.
+  pace: {
+    ...WORLD,
+    to: "play/world/pace.ts",
+    as: "functions",
+    about: `/**
+ * Which way somebody on foot wants to go, and how fast: by a thumb or by the keys, on the street, in a station and on an escalator. What a
+ * drink does to that: \`drink.ts\`. No screen.
+ */`,
+    names: ["towards", "along"],
+    outside: ["WALK", "runs"],
+    stays: { towards: "" },
+    head: "  // --- Which way they want to go, and how fast: see `world/pace.ts` ---",
+    others: [
+      ...USUAL,
+      [
+        "along",
+        "room/wire/player.ts",
+        "[near.car, near.along, near.load] = [r.u16(), r.u16(), r.u16()];",
+        "in a message the number of the car in which they sit beside somebody, and no player",
+      ],
+    ],
+  },
   transit: {
     ...WORLD,
     to: "play/world/transit.ts",
