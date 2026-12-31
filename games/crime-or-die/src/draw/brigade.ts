@@ -6,7 +6,7 @@ import type { Life } from "./life";
 import type { Colour } from "./solids";
 
 /** A tree on fire: flames all over its crown, black smoke, and light on the street around it. */
-export function burningTree(life: Life, f: World["fires"][number], clock: number) {
+function burningTree(life: Life, f: World["fires"][number], clock: number) {
   const s = life.solids;
   const less = Math.min(1, f.water / 3, f.left / 4);
   for (let k = 0; k < 7; k++) {
@@ -24,7 +24,7 @@ export function burningTree(life: Life, f: World["fires"][number], clock: number
 }
 
 /** Water in an arc: many drops, close behind each other, and a splash where it lands. */
-export function water(life: Life, j: Jet, clock: number) {
+function water(life: Life, j: Jet, clock: number) {
   const [ex, ey] = [j.tx - j.x, j.ty - j.y];
   const far = Math.hypot(ex, ey) || 1;
   const [dx, dy] = [ex / far, ey / far];
@@ -45,4 +45,14 @@ export function water(life: Life, j: Jet, clock: number) {
     const [a, b] = [far + Math.cos(k * 2.4) * t * 1.7, Math.sin(k * 2.4) * t * 1.7];
     o.box([a - 0.12, a + 0.12], [b - 0.12, b + 0.12], [0.1 + t * 0.9, 0.3 + t * 0.9], pale);
   }
+}
+
+/** Of all fires only those of a tree: a car on fire is drawn with the car. */
+export function drawTreeFires(life: Life, world: World, clock: number) {
+  for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
+}
+/** The water of the fire brigade, and that of whoever plays, out of the cannon of their own car. */
+export function drawJets(life: Life, world: World, clock: number) {
+  const { flow } = world;
+  for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);
 }
