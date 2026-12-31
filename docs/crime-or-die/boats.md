@@ -262,8 +262,9 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
   owner's device (`LiveCity`) and every page (`draw/view.ts`) both do that. `Built.later` says where the new part begins, and
   `isBuiltOver` which things of the old shore are gone. The plans to scale are in
   [research 54](research/54-harbours-with-many-boats.md), the pictures in `draw/props-quays.ts`.
-- `play/course.ts` is the lap: its marks, and when somebody is past one. `play/races.ts` runs a race, only on the owner's device, and
-  steers the boats of the game. Every page gets a `RaceSight` of its own. `draw/races.ts` and `room/race.tsx` show it.
+- The races are a feature with a folder of its own, `features/races/`. There `rules-course.ts` is the lap: its marks, and when somebody is
+  past one. `rules.ts` runs a race, only on the owner's device, and steers the boats of the game. Every page gets a `RaceSight` of its own,
+  and `draw.ts` and `hud.tsx` show it. What both maps point out is in `marks.ts`.
 - `play/docks.ts` finds the piers where somebody buys boats, from the map alone. What they pay is in `play/dealers.ts`.
 - `draw/boats.ts` draws them, `draw/racers.ts` those that race and `draw/yachts.ts` the two yachts. Boats at the piers are drawn the same
   way, so nothing changes when somebody takes one. Their dice are steps of one byte for that, as on the wire: see `berthDice`.

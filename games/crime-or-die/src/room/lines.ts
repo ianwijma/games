@@ -7,7 +7,7 @@
  *
  * These are no parts of `designer/hudparts.ts`: they stand beside `.cod-play` and not in it, and the page of the map maker has none.
  */
+import { RACES } from "../features/races/hud";
 import type { LinePart } from "./linepart";
-import { RACES } from "./race";
 
 export const LINES: readonly LinePart[] = [RACES];

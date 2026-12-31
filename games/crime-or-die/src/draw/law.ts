@@ -1,15 +1,14 @@
 /**
  * What the police bring into the picture: their lights on the street, a phone over the head of who calls them, spikes on the
- * road, and what those do to a car.
+ * road, and what those do to a car. What the maps show of them is in `mapmarks/police.ts`.
  */
-import { isSoldier, ofArmy, shooterFor } from "../play/army";
+import { shooterFor } from "../play/army";
 import type { Strip } from "../play/blocks";
 import { type Flying, LIGHT } from "../play/chopper";
 import type { Loose } from "../play/loose";
 import { outOf, trace } from "../play/shots";
 import type { World } from "../play/world";
 import type { Layers } from "./layers";
-import type { Mark } from "./minimap";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const [RED, BLUE]: [Colour, Colour] = [

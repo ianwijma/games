@@ -3,13 +3,13 @@
  * it has, so these bytes may only change on purpose. Every message here is made by hand, in `testnear.ts` and below.
  */
 import { describe, expect, test } from "vitest";
+import type { RaceSight } from "../features/races/types";
 import { asSent, inLines, pinsIn } from "../map/testpins";
 import { CREW, FOLK, type Kind } from "../people/folk";
 import type { Flying } from "../play/chopper";
 import { NO_SIGHT } from "../play/jobconsts";
 import type { JobSight } from "../play/jobsight";
 import { MOST_HEAT, noLaw } from "../play/law";
-import type { RaceSight } from "../play/races";
 import { body, bytesOf, car, carLook, folkLook, near, quiet, seen, walker } from "./testnear";
 import { pose, REPORTS, rig, wheels } from "./testsays";
 import {
