@@ -61,7 +61,7 @@ describe("who can begin one", () => {
     const boat = vehicleOf("splashback");
     expect(mayRace({ ...boat, long: 17 })).toBe(true);
     expect(mayRace({ ...boat, long: 17.01 })).toBe(false);
-    expect(mayRace({ ...boat, family: "sedan" })).toBe(false);
+    expect(mayRace(vehicleOf("merrow"))).toBe(false);
     const all = FLEET.filter(mayRace).map((v) => `${v.name} ${lapsFor(v)}`);
     pinned("who may race, and how many laps", all);
   });
@@ -115,11 +115,31 @@ describe("alone", () => {
     expect(races.wishOf(two)).toEqual(HANDS_OFF);
     expect(races.holds(guest)).toBe(true);
     run(2.4);
-    expect(sees()?.phase).toBe("counts");
+    expect(sees()).toMatchObject({ phase: "counts", time: 0.1 });
     run(0.2);
     expect(sees()?.phase).toBe("on");
     expect(sees()?.time).toBeLessThan(0.11);
     expect(races.holds(guest)).toBe(false);
+    // Also while they race nobody can begin another one, not even in the ring.
+    for (const what of ["race", "clock", "go"] as const)
+      expect(races.asks(guest, what)).toBe(false);
+    expect(sees()?.of).toBe(5);
+  });
+
+  test("whoever burns or sails past the first buoy before the start gets nothing for it", () => {
+    const { races, joins, run } = paperSea();
+    const { guest, boat, lies, sees } = joins("ann");
+    races.asks(guest, "race");
+    lies(past(0, 1));
+    run(3.8);
+    expect(sees()).toMatchObject({ phase: "on", next: 0 });
+    races.asks(guest, "stop");
+    lies(LAP.start);
+    races.asks(guest, "race");
+    run(1);
+    boat.damage = 100;
+    run(0.1);
+    expect(sees()).toBeNull();
   });
 
   test("against the clock no boat of the game comes along, and it is one lap", () => {
@@ -194,7 +214,7 @@ describe("with a friend", () => {
     expect(races.asks(bob.guest, "race")).toBe(false);
   });
 
-  test("there are always five boats, and at least two of the game", () => {
+  test("five boats start together, and at least two of them are of the game", () => {
     for (const [friends, theirs] of [
       [0, 4],
       [1, 3],
@@ -245,10 +265,18 @@ describe("where the boats of the game line up", () => {
     const dry = paperSea();
     dry.land.push({ x: first[0], y: first[1] + long / 2 + 1, r: 0.1 });
     expect(at(dry)).not.toContainEqual(first);
-    // A bit further it is not in their way any more. They look in eight ways, and one of those is straight ahead.
+    // A bit further it is not in their way any more.
     const wet = paperSea();
     wet.land.push({ x: first[0], y: first[1] + long / 2 + 1.2, r: 0.1 });
     expect(at(wet)).toEqual(usual);
+    // They look in eight ways.
+    for (let k = 0; k < 8; k++) {
+      const [c, s] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
+      const sea = paperSea();
+      const r = long / 2 + 1;
+      sea.land.push({ x: first[0] + c * r, y: first[1] + s * r, r: 0.1 });
+      expect(at(sea), `way ${k}`).not.toContainEqual(first);
+    }
 
     const near = (off: number) => {
       const sea = paperSea();
@@ -269,6 +297,24 @@ describe("where the boats of the game line up", () => {
     const sails = paperSea();
     sails.rounds.push({ boat: "speedboat", x: first[0], y: first[1], dx: 1, dy: 0, v: 5 });
     expect(at(sails)).not.toContainEqual(first);
+  });
+
+  test("is behind the line, whichever way that looks", () => {
+    const sea = paperSea();
+    sea.lap.now = { ...LAP, start: { x: 7, y: -3 }, dx: 0.6, dy: 0.8 };
+    const { guest } = sea.joins("ann", "splashback", { x: 7, y: -3 });
+    expect(sea.races.asks(guest, "race")).toBe(true);
+    // Two beside each other, 18 metres back, and the second row is a boat further. In the middle there is no room.
+    const at = (back: number, side: number) => [
+      round(7 - 0.6 * back - 0.8 * side),
+      round(-3 - 0.8 * back + 0.6 * side),
+      round(Math.atan2(0.8, 0.6)),
+    ];
+    const [row, beside] = [vehicleOf("splashback").long + 5, vehicleOf("splashback").wide + 2.6];
+    expect(sea.rivals().map((c) => [round(c.x), round(c.y), round(c.dir)])).toEqual([
+      ...[at(RING + 3, -beside), at(RING + 3, beside)],
+      ...[at(RING + 3 + row, -beside), at(RING + 3 + row, beside)],
+    ]);
   });
 
   test("where there is none at all they stay away", () => {
@@ -434,9 +480,9 @@ describe("somebody is not in it any more", () => {
       const all = started();
       const [rival] = all.rivals();
       happens(all);
-      all.run(0.4);
+      all.run(0.45);
       expect(all.rivals()).toContain(rival);
-      all.run(0.4);
+      all.run(0.17);
       // It is a boat as any other from now on: nobody takes it away.
       expect(all.rivals()).toHaveLength(3);
       expect(all.rivals()).not.toContain(rival);
@@ -450,6 +496,8 @@ describe("the end", () => {
   test("pays by place, a part of what the day asks for, and less after every time that it paid", () => {
     const sea = started("race", "bobber", 3);
     const { races, earned, passes, run } = sea;
+    // As much as a first day alone asks for, until the game says what it is.
+    expect(races.base).toBe(5000);
     races.base = 7510;
     const all = [sea.ann, ...sea.others];
     for (const one of all) passes(one, 4);
@@ -473,7 +521,7 @@ describe("the end", () => {
     for (const one of all) one.lies({ x: 0, y: 3 * all.indexOf(one) });
     for (const one of all) expect(races.asks(one.guest, "race")).toBe(true);
     while (sea.ann.sees()?.phase === "counts") sea.step();
-    for (const one of all.toReversed()) passes(one, 4);
+    for (const one of [...all].reverse()) passes(one, 4);
     expect(earned.map((e) => [e.who, e.pay])).toEqual([
       ["friend2", 680],
       ["friend1", 230],
@@ -514,6 +562,19 @@ describe("the end", () => {
     expect(town.loose).toContain(ann.boat);
     ann.lies(LAP.start);
     expect(races.asks(ann.guest, "race")).toBe(true);
+  });
+
+  test("waits from the first one who is there, and not from the second", () => {
+    const { ann, others, passes, run } = started("race", "bobber", 2);
+    const [bob] = others as [(typeof others)[0]];
+    passes(bob, 4);
+    run(20);
+    passes(ann, 4);
+    run(18.5);
+    expect(ann.sees()?.phase).toBe("on");
+    run(2);
+    expect(ann.sees()?.phase).toBe("over");
+    expect([bob.sees()?.place, ann.sees()?.place]).toEqual([1, 2]);
   });
 
   test("comes after 420 seconds, also when nobody is there", () => {
@@ -696,6 +757,12 @@ describe("the boats of the game", () => {
   test("sail on round the lap when they are there, half as fast, and then until the end is gone", () => {
     const sea = started("race", "bobber");
     const rows = story(sea, 100);
+    // The time of who is there stays what it was, also when they come by again.
+    const { racers } = sea.races as unknown as { racers: { done: number | null }[] };
+    const times = racers.map((r) => r.done);
+    expect(times.filter((t) => t !== null)).toHaveLength(4);
+    sea.run(60, true);
+    expect(racers.map((r) => r.done)).toEqual(times);
     sea.passes(sea.ann, 4);
     expect(sea.ann.sees()?.end?.place).toBe(5);
     pinned("are there first", [...rows.slice(-5), ...story(sea, 10)]);
@@ -727,6 +794,11 @@ describe("the boats of the game", () => {
     Object.assign(one, { x: -50, y: 1, vx: 0 });
     sea.run(0.1);
     expect(races.wishOf(one)).toMatchObject({ turn: 1 });
+    // With its bow right away from them it goes straight on.
+    ann.lies({ x: 20, y: 10 });
+    Object.assign(one, { x: 50, y: 50, dir: Math.atan2(40, 30) });
+    sea.run(0.1);
+    expect(races.wishOf(one).turn).toBeCloseTo(0, 9);
     expect(rivals()).toEqual([one]);
     // Somebody takes it: then it stays.
     ann.hero.car = one;
