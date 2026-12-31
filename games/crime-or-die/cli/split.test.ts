@@ -17,7 +17,8 @@ const workflow = readFileSync(
 );
 const machines = machinesIn(workflow);
 
-const files = import.meta.glob(["../src/**/*.{test,spec}.*", "../cli/**/*.{test,spec}.*"], {});
+// In every folder of the game, as Vitest looks for them. Vite leaves `node_modules` out by itself.
+const files = import.meta.glob("../**/*.{test,spec}.*", {});
 const all = Object.keys(files)
   .filter((f) => TEST_FILE.test(f))
   .map((f) => (f.startsWith("./") ? `cli/${f.slice(2)}` : f.slice(3)));
