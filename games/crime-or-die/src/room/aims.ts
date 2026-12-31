@@ -31,7 +31,8 @@ import { MODELS } from "../play/wanted";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
 import { unitsOf } from "../shops/units";
-import type { LiveCity, Visitor } from "./city";
+import type { LiveCity } from "./city";
+import type { Visitor } from "./visitor";
 
 type Dice = () => number;
 /** All boats at a pier, and the water between them. There is another town after every night. */
