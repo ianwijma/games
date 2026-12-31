@@ -354,10 +354,7 @@ describe("what is said of one in the traffic", () => {
     const lorry = is();
     // Half a lorry behind the very front of it.
     const front = bend(10 + 8.25 - goliard.long / 2);
-    expect([lorry.x, lorry.y]).toEqual([
-      expect.closeTo(front.x, 1),
-      expect.closeTo(front.y, 1),
-    ]);
+    expect([lorry.x, lorry.y]).toEqual([expect.closeTo(front.x, 1), expect.closeTo(front.y, 1)]);
     expect(lorry.dir).toBeCloseTo(Math.PI / 2, 3);
     // From 1.5 to 9 metres before the end of the trailer.
     const [back, further] = [bend(3.25), bend(10.75)];
@@ -774,7 +771,8 @@ describe("what floats", () => {
   test("oil: only what they did not hear of yet, up to twelve patches", () => {
     const room = openSea();
     const { oil } = room.live.town.spills;
-    for (let k = 0; k < 14; k++) oil.spill(SEA.x + k, SEA.y + 4, 5, { lit: k - 1, burns: 40, old: 2 });
+    for (let k = 0; k < 14; k++)
+      oil.spill(SEA.x + k, SEA.y + 4, 5, { lit: k - 1, burns: 40, old: 2 });
     const ids = () => idsOf(room.hears().oil);
     const [first, last] = [Array.from({ length: 12 }, (_, k) => k + 1), [13, 14]];
     expect([ids(), ids(), ids(), ids()]).toEqual([first, first, first, last]);
