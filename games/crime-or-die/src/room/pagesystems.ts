@@ -12,10 +12,17 @@
  * **Whoever moves such a method out of `Mirror` looks at two things:**
  *
  * - **Who calls it from inside the system.** `this.launch()` went past the one in `Mirror`, and meets the one in the class of the page. Then
- *   a page sends where it did not, or twice. A test names such calls. Give what others call a name of its own.
+ *   a page sends where it did not, or twice. A test names such calls, and who reads a getter like that. It does not see who calls it from
+ *   another system, or in a function beside the class. Give what others call a name of its own.
  * - **What came first.** Some send before they do it here, some after, and some only when it worked. That stays as it is for each of them.
+ *   No test sees this in general: write one for yours, as `pagestep.test.ts` does for `launch`.
  *
- * The class of a page takes only types from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file: see `part.ts`.
+ * **The class of a page:**
+ *
+ * - It stands in `room/mirror/<name>.ts`, and in the `page.ts` of its feature as soon as that has a folder.
+ * - `private town` of the class with the rule becomes `protected`, and here it is `declare protected readonly town: PageHost`.
+ * - What only a page has, such as `hears` for the news, gets the word `page` in `pagesystems.test.ts`.
+ * - It takes only types from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file: see `part.ts`.
  */
 import { STEP } from "../drive/car";
 import { Drivers } from "../play/drivers";

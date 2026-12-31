@@ -17,6 +17,10 @@ import { packNear } from "./wire";
 type Does<S> = {
   [Name in keyof S]: S[Name] extends (...given: never[]) => unknown ? Name : never;
 }[Exclude<keyof S, "step" | "tick" | "follows">];
+/** One word for each of these, and for whatever else needs one. */
+type Words<Names extends PropertyKey> = Readonly<
+  Record<Names, "page" | "same"> & Record<string, "page" | "same">
+>;
 /**
  * What happens when somebody on a page calls one of these:
  *
@@ -24,14 +28,21 @@ type Does<S> = {
  * - same: it runs there as in the town. Right for what only looks, for what is to be seen at once, and for what nobody calls there.
  *
  * **Whoever adds a method to a system says it here.** One that is missing does not compile. When a rule runs on a page by mistake nobody
- * sees an error: it only happens there, and is gone with the next news.
+ * sees an error: it only happens there, and is gone with the next news. A getter, or something protected, has to be here once a page
+ * replaces it: a test asks for that. What only a page has is `page` too.
  */
 const ON_A_PAGE: {
-  readonly [Name in keyof Systems]: Readonly<Record<Does<PageSystems[Name]>, "page" | "same">>;
+  readonly [Name in keyof Systems]: Words<Does<PageSystems[Name]>>;
 } = {
   drivers: { has: "same", wishOf: "same", moodOf: "same", upset: "same" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
+/** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
+const replacedIn = (name: keyof Systems): string[] => {
+  const [own, town] = [PAGE_CLASSES[name].prototype, SYSTEM_CLASSES[name].prototype];
+  if (own === town) return [];
+  return Object.getOwnPropertyNames(own).filter((one) => one !== "constructor" && one in town);
+};
 
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
@@ -69,30 +80,34 @@ test("the class of a page replaces what is said here, and nothing else", () => {
     const [own, town] = [PAGE_CLASSES[name].prototype, SYSTEM_CLASSES[name].prototype];
     // One of its own, or the one of the town itself.
     expect(own === town || Object.getPrototypeOf(own) === town, name).toBe(true);
-    const isReplaced = (method: string) => own !== town && Object.hasOwn(own, method);
-    for (const [method, how] of Object.entries(ON_A_PAGE[name])) {
-      expect(isReplaced(method), `${name}.${method} is "${how}"`).toBe(how === "page");
+    const made = new PAGE_CLASSES[name](paper<PageHost>().town);
+    for (const [one, how] of Object.entries(ON_A_PAGE[name])) {
+      expect(one in made, `there is a ${name}.${one}`).toBe(true);
+      const isOwn = own !== town && Object.hasOwn(own, one);
+      expect(isOwn, `${name}.${one} is "${how}"`).toBe(how === "page");
     }
+    const silent = replacedIn(name).filter((one) => ON_A_PAGE[name][one] === undefined);
+    expect(silent, `what a page replaces of ${name}, without a word`).toEqual([]);
     // The rules never run on a page, so there is nothing to replace.
-    for (const rule of ["step", "tick"]) expect(isReplaced(rule), `${name}.${rule}`).toBe(false);
+    for (const rule of ["step", "tick"]) expect(replacedIn(name)).not.toContain(rule);
   }
 });
 
 /**
- * A method that a page replaces, and that its own system calls too. Before it moved such a call went past `Mirror`. In the class of the
- * page it sends, or it sends twice.
+ * Something that a page replaces, and that its own system uses too. Before it moved such a call went past `Mirror`. In the class of the page
+ * it sends, or it sends twice, and a getter gives what the page knows.
+ *
+ * It reads the code of the class: `this.x`, and `const { x } = this`. Not who uses it from another system, or in a function beside the
+ * class.
  */
-test("no system calls a method of its own that a page replaces", () => {
+test("no system uses something of its own that a page replaces", () => {
   for (const name of NAMES) {
-    const town = SYSTEM_CLASSES[name].prototype;
-    const code = Object.entries(Object.getOwnPropertyDescriptors(town)).flatMap(([by, d]) =>
-      [d.value, d.get, d.set].filter((f) => typeof f === "function").map((f) => [by, String(f)]),
-    );
-    for (const [method, how] of Object.entries(ON_A_PAGE[name])) {
-      if (how !== "page") continue;
-      const asks = new RegExp(`\\bthis\\.${method}\\b`);
-      const calls = code.filter(([, text]) => asks.test(text ?? ""));
-      expect(calls.map(([by]) => `${name}.${by} calls ${method}`)).toEqual([]);
+    for (const one of replacedIn(name)) {
+      const taken = `\\{[^{}]*\\b${one}\\b[^{}]*\\}\\s*=\\s*this\\b(?!\\s*[.?[])`;
+      const uses = String(SYSTEM_CLASSES[name]).match(
+        new RegExp(`\\bthis\\??\\.${one}\\b|${taken}`, "g"),
+      );
+      expect(uses ?? [], `where ${name} uses its own ${one}`).toEqual([]);
     }
   }
 });
