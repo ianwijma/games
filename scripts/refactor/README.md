@@ -18,6 +18,25 @@ of their proof is the commit right before the run, so with the codemod and all t
 
 The other scripts in this folder belong to parts that are done. Each says at its top what it did.
 
+## Cut a section out of the player
+
+For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`part-out.mjs` and `plant.mjs` have one owner: part H9.**
+How they work is at the top of each.
+
+```sh
+node --max-semi-space-size=64 scripts/refactor/plant.mjs play/world.ts <names> --tests <files>   # what does nobody guard yet?
+node scripts/refactor/part-out.mjs <plan> --writes       # who writes these names from outside, or replaces them?
+node scripts/refactor/part-out.mjs <plan>                # the move. A commit of its own
+npm run format                                           # a commit of its own
+node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
+```
+
+- **First plant, then move.** What `plant.mjs` lists as missed gets a scene or a test first, in a pull request of its own, or a reason
+  why nobody can see it.
+- **A plan for each section:** those of `World` in `part-plans-world.mjs`, those of `Indoors` in `part-plans-indoors.mjs`.
+- **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
+  then. `through` in the plan keeps such a name on the player. The proof does not see the difference, so `--writes` comes first.
+
 ## The commits to take
 
 They are on `t3/crime-or-die-refactor-u0-three-codemods`, the branch of draft #303. **That branch stays until U1 is merged.**
