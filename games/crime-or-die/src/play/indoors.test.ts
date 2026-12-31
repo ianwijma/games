@@ -11,7 +11,8 @@ import { FLEET } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import type { Friend } from "../people/health";
+import { ARMS } from "../people/arms";
+import { type Friend, mealOf } from "../people/health";
 import { cartSize } from "../shops/carts";
 import { across, BAYS, BOARD, CONTROL, GO } from "../shops/den";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
@@ -26,7 +27,9 @@ import { OWN } from "../shops/wear";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { searchSpot } from "./burglary";
+import { LASTS, MOST } from "./drink";
 import { noGarage, PLACES } from "./garage";
+import { isWeapon } from "./supplies";
 import { PLAIN, testSpot } from "./testspot";
 import { noOwn, noShared } from "./upgrades";
 import { World } from "./world";
@@ -472,6 +475,14 @@ describe("beds", () => {
       expect(me.inBed).toBeNull();
       expect(me.gown).toBe(takes ? "suit" : null);
       expect(me.inside).toBe(takes ? inside : null);
+      if (takes) {
+        // Beside the bed of somebody else.
+        const other = must(
+          "bed",
+          inside.room.halls?.care?.beds.find((b) => b.wakes),
+        );
+        expect([me.hero.x, me.hero.y]).toEqual(inside.toMap(other.outs[0].a, other.outs[0].b));
+      }
       me.friends = [];
       expect(me.wakeIn(house)).toBe(true);
       expect(me.inBed).not.toBeNull();
@@ -568,6 +579,103 @@ describe("beds", () => {
       expect(me.inside, how).toBeNull();
       expect(Math.hypot(hero.x - HERE.x, hero.y - HERE.y), how).toBeLessThan(20);
     }
+  });
+
+  test("which one they wake up in is up to the clock, and each can come out", () => {
+    const { me, town } = start();
+    const house = must("hospital", me.hospitals[0]);
+    expect(me.wakeIn(house)).toBe(true);
+    const { shop } = must("bed", me.inBed);
+    shop.people.length = 0;
+    const free = (shop.room.halls?.care?.beds ?? []).filter((b) => b.wakes);
+    const came = new Set<number>();
+    for (let k = 0; k < 40; k++) {
+      town.now = k * 1.3;
+      const roll = Math.sin(town.now * 37.1) * 0.5 + 0.5;
+      const n = Math.floor(roll * free.length * 0.999);
+      expect(me.wakeIn(house)).toBe(true);
+      expect(me.inBed?.bed, `at ${town.now}`).toBe(free[n]);
+      came.add(n);
+    }
+    expect(came.size).toBe(free.length);
+  });
+
+  test("they lie still at first, and then get up on the side they walk to", () => {
+    const { me, hero } = start();
+    const house = must("hospital", me.hospitals[0]);
+    const wakes = () => {
+      hero.v = 3;
+      expect(me.wakeIn(house)).toBe(true);
+      return must("bed", me.inBed);
+    };
+    const { shop, bed } = wakes();
+    expect([hero.x, hero.y]).toEqual(shop.toMap(bed.a, bed.b));
+    expect([hero.dx, hero.dy]).toEqual(shop.wayOnMap(bed.da, bed.db));
+    expect(hero.v).toBe(0);
+    // A thumb that is still down does nothing for 0.8 seconds.
+    for (let t = 2 * STEP; t < 0.79; t += STEP) me.rest([1, 0, 1]);
+    expect(me.inBed).not.toBeNull();
+    for (let k = 0; k < 30; k++) me.rest([1, 0, 0.29]);
+    expect(me.inBed, "they hardly push").not.toBeNull();
+    me.rest([1, 0, 0.35]);
+    expect(me.inBed).toBeNull();
+    expect(me.getOutOfBed(), "they are out already").toBe(false);
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const on = wakes();
+      const [x, y] = [hero.x, hero.y];
+      const sides = on.bed.outs.map(({ a, b }) => on.shop.toMap(a, b));
+      const over = ([px, py]: readonly [number, number]) => (px - x) * dx + (py - y) * dy;
+      expect(me.getOutOfBed(dx, dy)).toBe(true);
+      expect(sides).toContainEqual([hero.x, hero.y]);
+      expect(over([hero.x, hero.y])).toBe(Math.max(...sides.map(over)));
+    }
+  });
+
+  test("whoever was brought in leaves by the front door, and a visitor does not", () => {
+    const { me, hero, goes } = start();
+    const { floor } = ward(me);
+    goes(floor, { a: 1, b: 1 });
+    expect(me.discharge()).toBe(false);
+    expect(me.inside).not.toBeNull();
+    const house = must("hospital", me.hospitals[0]);
+    expect(me.wakeIn(house)).toBe(true);
+    expect(me.discharge()).toBe(true);
+    expect([me.inside, me.inBed, me.gown]).toEqual([null, null, null]);
+    expect([hero.dx, hero.dy]).toEqual([house.uy, -house.ux]);
+    expect(inUnit(house, hero.x, hero.y).b).toBeCloseTo(-1.5);
+  });
+
+  test("nobody is patched up in a cell, nor for a scratch, and somebody asleep in there is no friend", () => {
+    const { me, goes } = start();
+    const cells = levelsOf(must("floors", must("station", me.stations[0]).mall));
+    const cell = must(
+      "floor with cells",
+      cells.find((u) => roomOf(u).halls?.care?.beds.some((b) => b.wakes)),
+    );
+    const patches = () => me.offer()?.goods.some((g) => g.does === "patch") === true;
+    me.vitals.health = 20;
+    goes(cell, must("bed", roomOf(cell).halls?.care?.beds.find((b) => b.wakes)));
+    expect(patches()).toBe(false);
+    const { floor, beds } = ward(me);
+    const at = must(
+      "bed",
+      beds.find((b) => b.mends),
+    );
+    const inside = goes(floor, at);
+    expect(patches()).toBe(true);
+    me.vitals.health = 99.1;
+    expect(patches()).toBe(false);
+    me.vitals.health = 98.9;
+    expect(patches()).toBe(true);
+    inside.people.push(...beds.map(({ a, b }) => ({ a, b }) as never));
+    me.score = 1000;
+    expect(me.buy(0)).toBe(true);
+    expect(me.inBed?.bed).toEqual(at);
   });
 
   test("whoever is patched up lies down in the closest one that is free", () => {
@@ -958,6 +1066,27 @@ describe("a till that changes", () => {
     expect(pays.mock.calls.every(([much]) => much === 0)).toBe(true);
   });
 
+  test("a gun that takes any bullets is theirs, and they never pay for it again", () => {
+    const { me, goes } = start();
+    const isPlain = (does: Effect) =>
+      isWeapon(does) && !ARMS.find((a) => a.id === does)?.gun?.again;
+    const shop = must(
+      "shop with guns",
+      SHOPS.find((u) => u.kind.goods.some((g) => isPlain(g.does)) && roomOf(u).tills.length > 0),
+    );
+    goes(shop, payAt(shop));
+    const n = must("offer", me.offer()).goods.findIndex((g) => isPlain(g.does));
+    const good = () => must("weapon", me.offer()?.goods[n]);
+    const { price } = good();
+    expect(good().theirs).toBeUndefined();
+    me.score = 5000;
+    expect(me.buy(n)).toBe(true);
+    expect(me.score).toBe(5000 - price);
+    expect(good()).toMatchObject({ price, theirs: true });
+    expect(me.buy(n)).toBe(false);
+    expect(me.score).toBe(5000 - price);
+  });
+
   test("the next step for a car waits too, when a friend just bought the one before", () => {
     const { me, town, goes } = start();
     const deals = vi.spyOn(town, "deals").mockImplementation(() => {});
@@ -1283,6 +1412,135 @@ describe("who pays, and how much", () => {
     me.last = car;
     expect(me.buy(indexOf(t, "repair"))).toBe(true);
     expect(mends.mock.calls).toEqual([[car]]);
+  });
+});
+
+describe("what they bought", () => {
+  /** Somebody who buys that at the first till that has it, and what the town hears of it. */
+  function buyer() {
+    const t = start();
+    const { me, town, goes } = t;
+    const dress = vi.spyOn(town, "dress").mockImplementation(() => {});
+    const respray = vi.spyOn(town, "respray").mockImplementation(() => {});
+    const flash = vi.spyOn(town, "flash").mockImplementation(() => {});
+    const topples = vi.spyOn(me, "topples").mockImplementation(() => {});
+    const buys = (does: Effect, shade?: number) => {
+      const shop = sells(does);
+      goes(shop, payAt(shop));
+      const { goods } = must("offer", me.offer());
+      const n = goods.findIndex((g) => g.does === does);
+      const { name, price } = must(does, goods[n]);
+      expect(price, name).toBeGreaterThan(0);
+      me.score = 5000;
+      for (const spy of [dress, respray, flash, topples]) spy.mockClear();
+      const isTheirs = me.buy(n, shade);
+      return { isTheirs, name, price, paid: 5000 - me.score };
+    };
+    return { ...t, buys, dress, respray, flash, topples };
+  }
+
+  test("other hair, by the clock, and everybody sees it", () => {
+    const { me, town, hero, buys, dress, flash } = buyer();
+    town.now = 7;
+    const { isTheirs, paid, price } = buys("hair");
+    expect([isTheirs, paid]).toEqual([true, price]);
+    const roll = (k: number) => Math.floor((Math.sin(7 * 91.7 + k * 12.9) * 0.5 + 0.5) * 215) + 30;
+    const hair = [roll(4), roll(5), roll(6)];
+    expect(me.style.hair).toEqual(hair);
+    expect(dress.mock.calls).toEqual([[me.style.top, hair, me.style.legs]]);
+    expect(flash.mock.calls).toEqual([["money", hero.x, hero.y]]);
+    expect(me.bag).toEqual([]);
+  });
+
+  test("shoes, a coffee of a minute, a vest and something for in their bag", () => {
+    const { me, town, buys, dress } = buyer();
+    town.now = 20;
+    expect(buys("shoes").isTheirs).toBe(true);
+    expect(me.style.shoes).toBe(1.12);
+    expect(buys("coffee").isTheirs).toBe(true);
+    expect(me.style.awake).toBe(80);
+    expect(me.vitals.armour).toBe(0);
+    expect(buys("vest").isTheirs).toBe(true);
+    expect(me.vitals.armour).toBe(100);
+    expect(me.bag).toEqual([]);
+    const { name, paid, price } = buys("bag");
+    expect(me.bag).toEqual([name]);
+    expect(paid).toBe(price);
+    expect(dress, "they look the same").not.toHaveBeenCalled();
+  });
+
+  test("a drink helps a bit, and with one too many they fall over", () => {
+    const { me, town, buys, topples } = buyer();
+    town.now = 20;
+    me.vitals.health = 10;
+    const { price } = buys("booze");
+    expect(me.vitals.health).toBe(10 + mealOf(price));
+    expect(me.style.sober).toBe(20 + LASTS);
+    const fell = [topples.mock.calls.length];
+    for (let k = 0; k < 3; k++) {
+      buys("booze");
+      fell.push(topples.mock.calls.length);
+    }
+    expect(fell).toEqual([0, 0, 0, 1]);
+    expect(me.style.sober).toBe(20 + MOST * LASTS);
+  });
+
+  test("clothes in the colour they pick, and another colour after that", () => {
+    const { me, goes, buys, dress } = buyer();
+    const grey = [142, 142, 154];
+    expect(buys("clothes", 2)).toMatchObject({ isTheirs: true });
+    expect(me.style.top).toEqual(grey);
+    expect(dress.mock.calls).toEqual([[grey, me.style.hair, me.style.legs]]);
+    // First they pick, and that costs nothing yet.
+    expect(buys("clothes")).toMatchObject({ isTheirs: true, paid: 0 });
+    expect(dress).not.toHaveBeenCalled();
+    expect(me.fitting?.now).toBe(2);
+    expect(me.wears(2), "they have that on").toBe(false);
+    expect(me.wears(3)).toBe(true);
+    expect(me.style.top).toEqual([44, 40, 46]);
+    expect(me.score).toBeLessThan(5000);
+    expect(me.fitting, "they are done").toBeNull();
+    // Their own again.
+    buys("clothes");
+    expect(me.wears(0)).toBe(true);
+    expect(me.style.top).toBeNull();
+    // Whoever walks away from the till takes nothing.
+    buys("clothes");
+    goes(sells("clothes"), { a: 1, b: 1 });
+    expect(me.wears(3)).toBe(false);
+    expect(me.fitting).toBeNull();
+    expect(me.score).toBe(5000);
+  });
+
+  test("nothing, and they keep their money, without a car to paint or a gun for the bullets", () => {
+    const { buys, respray } = buyer();
+    for (const does of ["paint", "plates", "bullets"] as const) {
+      expect(buys(does), does).toMatchObject({ isTheirs: false, paid: 0 });
+    }
+    expect(respray).not.toHaveBeenCalled();
+  });
+
+  test("other plates for their car, that keeps its colour, and only for that", () => {
+    const { me, town, buys, respray } = buyer();
+    const car = town.free(must("car", FLEET[0]), [1, 2, 3], 0.4, HERE.x + 5, HERE.y, 0);
+    me.last = car;
+    const { isTheirs, paid, price } = buys("plates");
+    expect([isTheirs, paid]).toEqual([true, price]);
+    expect(respray.mock.calls).toEqual([[car, [1, 2, 3]]]);
+    buys("snack");
+    expect(respray).not.toHaveBeenCalled();
+  });
+
+  test("a car for the garage, that the town pays for", () => {
+    const { me, town, goes } = buyer();
+    const deals = vi.spyOn(town, "deals").mockImplementation(() => {});
+    town.garage = { places: noGarage(), day: false };
+    const den = must("safehouse", me.dens[0]);
+    goes(den, { a: across(den, 10), b: mid(must("place", BAYS[2])).b });
+    me.score = 1_000_000;
+    expect(me.buy(1)).toBe(true);
+    expect(deals.mock.calls).toEqual([[2, { what: "buy", stock: 1 }]]);
+    expect(me.score).toBe(1_000_000);
   });
 });
 
