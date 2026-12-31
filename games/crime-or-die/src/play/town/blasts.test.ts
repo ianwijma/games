@@ -309,6 +309,11 @@ test("only who did it gets the blame for all of it, and when nobody did, nobody 
         ...{ tram: by, ship: by, oil: by, police: by, person: by, glass: by, walls: by },
         ...{ fire: by, crime: by, money: by, next: by ?? OTHER, chains: by ? [by] : [] },
       });
+      // One bang is told once, however many cars there are. Only the police get angry for each of theirs.
+      for (const spy of [derail, holed, oil, fells, shatters, wrecks, lights, crime, harms]) {
+        expect(spy).toHaveBeenCalledTimes(1);
+      }
+      expect(provoked).toHaveBeenCalledTimes(what === car ? 1 : 2);
       // What is gone itself still is of whoever had it.
       expect([car.by, ship.by]).toEqual([what === car || by === null ? OTHER : by, OTHER]);
       Object.assign(car, { by: OTHER });

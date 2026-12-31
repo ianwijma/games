@@ -413,6 +413,28 @@ describe("what comes of a report", () => {
     expect(tears.mock.calls).toEqual([[3, 4, 0, SHOP, 5, ann]]);
   });
 
+  test("whoever a guest sets on fire falls on the owner's device, because of that guest, and not on their page", () => {
+    const onPage = vi.fn();
+    const { town, ann, walker, r } = goes(
+      (m, o) => {
+        vi.spyOn(m, "runDown").mockImplementation(onPage);
+        m.torch(somebody(o), 3, 4, o.me);
+        m.now += 3;
+        m.fall();
+      },
+      // There is no pavement here to run along.
+      (o) => vi.spyOn(o.town.flow.people, "panic").mockImplementation(() => {}),
+    );
+    expect([r, onPage.mock.calls]).toEqual([[["torch", 2, 3, 4]], []]);
+    const falls = vi.spyOn(town, "runDown").mockReturnValue(true);
+    town.fall();
+    expect(falls).not.toHaveBeenCalled();
+    town.now += 3;
+    town.fall();
+    const way = expect.any(Number);
+    expect(falls.mock.calls).toEqual([[walker, way, way, ann, true]]);
+  });
+
   test("who is run down, pushed over or shoved aside shows that on the page at once", () => {
     const shown = (does: Row["does"]) => {
       const both = open();

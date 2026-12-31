@@ -121,6 +121,15 @@ test("who burns already is not set on fire again, and who flies or lies there ne
   expect(ignite).toHaveBeenCalledTimes(2);
 });
 
+test("each of them falls because of who set them on fire, also in the same step, and because of nobody when nobody did", () => {
+  const { town, walks, runDown } = start();
+  const all = [ME, null, OTHER, ME].map((by) => ({ w: walks(), by }));
+  for (const { w, by } of all) town.torch(w, 1, 0, by);
+  town.now = 52;
+  town.fall();
+  expect(runDown.mock.calls.map(([w, , , by]) => ({ w, by }))).toEqual(all);
+});
+
 test("they fall the way they ran, and when they stood still the way they looked", () => {
   const { town, walks, runDown } = start();
   const falls = (more: object) => {
