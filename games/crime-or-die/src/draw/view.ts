@@ -121,6 +121,20 @@ import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { viaductSolids } from "./viaducts";
 import {
+  BOX_FIELDS,
+  BUILDING_FIELDS,
+  GLOW_BYTES,
+  GLOW_FIELDS,
+  GROUND_FIELDS,
+  ROAD_FIELDS,
+  SIGN_FIELDS,
+  SOLID_FIELDS,
+  SPORT_FIELDS,
+  SPRITE_FIELDS,
+  SQUARE_FIELDS,
+  TILTED_FIELDS,
+} from "./viewfields";
+import {
   Drawn,
   Indoors,
   Kit,
@@ -156,73 +170,15 @@ export interface Stats {
   living: number;
 }
 const NO_STATS: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0, alive: 0, living: 0 };
-
-const GROUND_FIELDS: Field[] = [
-  { place: 0, size: 2 },
-  { place: 1, size: 4, bytes: true },
-];
-const ROAD_FIELDS: Field[] = [
-  { place: 0, size: 2 },
-  { place: 1, size: 4 },
-  { place: 2, size: 1 },
-  { place: 3, size: 4, bytes: true },
-];
-const BOX_FIELDS: Field[] = [
-  { place: 0, size: 3 },
-  { place: 1, size: 3 },
-];
-const BUILDING_FIELDS: Field[] = [
-  { place: 2, size: 4 },
-  { place: 3, size: 4 },
-  { place: 4, size: 4 },
-];
-const SQUARE_FIELDS: Field[] = [{ place: 0, size: 2 }];
-const SPRITE_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 4 },
-  { place: 3, size: 4, bytes: true },
-];
-const SOLID_FIELDS: Field[] = [
-  { place: 2, size: 4 },
-  { place: 3, size: 4 },
-  { place: 4, size: 1 },
-  { place: 6, size: 1 },
-  { place: 5, size: 4, bytes: true },
-];
-/** The same for what is turned in space: also its side and its top. */
-const TILTED_FIELDS: Field[] = [
-  ...SOLID_FIELDS.slice(0, 4),
-  { place: 7, size: 3 },
-  { place: 8, size: 3 },
-  { place: 5, size: 4, bytes: true },
-];
-const SPORT_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 3 },
-];
-const GLOW_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 3 },
-  { place: 3, size: 4, bytes: true },
-];
-
-const SIGN_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 4 },
-  { place: 3, size: 4 },
-  { place: 4, size: 4, bytes: true },
-];
 /** For what moves: it was picked for this screen already. */
 const EVERYWHERE: Bounds = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
-
-/** Bytes of one pool of light: see `GLOW_FIELDS`. */
-const GLOW_BYTES = 32;
 /** Milliseconds a new building takes to rise. */
 const RISE = 900;
 /** From higher than this, in metres of map on the screen, cranes and ships are left out. */
 const BIG_THINGS = 9000;
-/** The same for tram stops, poles and stairs, and for trams and buses. */
+/** The same for tram stops, poles and stairs. */
 const STOPS = 2600;
+/** From higher than this, in metres of map on the screen, trams, buses and all that lives in the streets are left out. */
 const RIDES = 1600;
 /** The same for animals. */
 const HERDS = 700;
@@ -237,9 +193,11 @@ const WAKES = { near: 4.5, waits: 1, lasts: 3.4 } as const;
 const STAYS = 2;
 /**
  * Seconds between two times that a shop is drawn anew because something broke, and at least so many times what the last time
- * took: a whole mall that burns is a lot of work for a phone. And metres from which its holes are seen.
+ * took: a whole mall that burns is a lot of work for a phone.
  */
-const [AGAIN, SPARES, FAR_HOLES] = [0.12, 25, 70];
+const [AGAIN, SPARES] = [0.12, 25];
+/** Metres from which the holes of a shop are seen. */
+const FAR_HOLES = 70;
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
@@ -273,15 +231,16 @@ export class CityView {
   bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
 
   private readonly gl: WebGL2RenderingContext;
-  // What it knows, by what it is for: see `viewstate.ts`.
-  private readonly kit = new Kit();
-  private readonly known = new Known();
-  private readonly laid = new Laid();
-  private readonly patches = new Patches();
-  private readonly indoors = new Indoors();
-  private readonly lens = new Lens();
-  private readonly live = new Live();
-  private readonly drawn = new Drawn();
+  // What it knows, by what it is for: see `viewstate.ts`. Not private, because the pieces of the view in files of their own work on
+  // it. Nobody else does.
+  readonly kit = new Kit();
+  readonly known = new Known();
+  readonly laid = new Laid();
+  readonly patches = new Patches();
+  readonly indoors = new Indoors();
+  readonly lens = new Lens();
+  readonly live = new Live();
+  readonly drawn = new Drawn();
   /** The clock, the light and the weather. */
   readonly sky = new Sky();
   private readonly rides = new DrawnRides();
