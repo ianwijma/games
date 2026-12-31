@@ -124,6 +124,27 @@ describe("the wire goes out in parts", () => {
     assert.deepEqual(compareLoading(after, twice, next).wrong, []);
     assert.equal(cut(twice, next), twice);
   });
+  test("a part can get something of another file, and nobody hands that on", () => {
+    const own = "export interface Stretch {\n  pack(w: NearWriter): void;\n}\n";
+    const user = `import type { Stretch } from "./parts";\n\nexport const NONE: Stretch[] = [];\n`;
+    const files = copyOf(after)
+      .set("src/room/parts", {
+        file: "src/room/parts.ts",
+        text: `${textOf(after, "parts")}${own}`,
+      })
+      .set("src/room/none", { file: "src/room/none.ts", text: user });
+    const moves = [{ from: "src/room/parts", to: "src/room/wire/near", names: ["Stretch"] }];
+    const plan = planOf({ name: "stretch", moves });
+    const moved = cut(files, { direct: ["src/room/parts", "src/room/none"], plan });
+    assert.match(textOf(moved, "wire/near"), /export interface Stretch/);
+    assert.match(textOf(moved, "none"), /from "\.\/wire\/near";/);
+    assert.equal(textOf(moved, "wire"), textOf(files, "wire"));
+    const whole = { direct: ["src/room/parts", "src/room/none"], plan };
+    assert.deepEqual(compare(files, moved, whole).wrong, []);
+    // Somebody who still takes it from its old place has to be named by the step.
+    const less = { direct: ["src/room/parts"], plan };
+    assert.match(compare(files, moved, less).wrong.join("\n"), /none: is another text/);
+  });
 });
 
 describe("the proof names", () => {

@@ -250,3 +250,13 @@ export class NearReader extends Reader {
     return Array.from({ length: this.u16() }, read);
   }
 }
+
+/**
+ * One stretch of the message: its bytes, and the same ones back. `K`: what it is about, by its names in `Near`. A page that somebody
+ * still has open reads those bytes too, so they never change.
+ */
+export interface Packs<K extends keyof Near = never> {
+  pack(w: NearWriter, near: Pick<Near, K>): void;
+  /** Fills in all of its names. */
+  read(r: NearReader, near: Pick<Near, K>): void;
+}
