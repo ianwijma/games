@@ -2,11 +2,13 @@
 /**
  * The screen of a room: the city from edge to edge, the controls of the map page over it, the names of the
  * others, and a small menu. The city itself is made here from the same settings as on the owner's device.
+ *
+ * What else is on it, such as the report of a day, is a list: `boardparts.ts`. This file knows what lies over the game now, and with that
+ * whether the game itself is on the screen.
  */
 import "../designer/designer.css";
 import "./room.css";
 import { GameOver, useFeedback, useFeedbackSource, useHideChat } from "@games/react";
-import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useComfort } from "../designer/comfort";
 import { PadMenus } from "../designer/padmenus";
@@ -18,26 +20,27 @@ import type { Other } from "../draw/other";
 import { rowOf, sees } from "../draw/others";
 import { fromQuery } from "../map/link";
 import { heightAt } from "../map/terrain";
-import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
+import type { JobId } from "../play/jobs";
 import { mixer } from "../sound/mixer";
+import type { Props } from "./apppart";
 import { quitOf, ROOM_APPS } from "./apps";
-import { BuzzCard, useBuzz } from "./buzz";
-import type { Config } from "./config";
+import type { BoardNow } from "./boardpart";
+import { useBuzz } from "./buzz";
 import { floats, Gains } from "./gains";
-import { type Action, type Gone, type Head, tomorrow } from "./game";
-import { JobCallCard, useJobCall } from "./jobcall";
+import { type Action, tomorrow } from "./game";
+import { useJobCall } from "./jobcall";
 import { isOld, keepLevel, keptLevel } from "./levels";
-import { Morning } from "./morning";
 import { useUnread } from "./news";
-import { KeepsDay, Night, NightLine } from "./night";
-import { JobTalk, toDo, type Wants } from "./oddjobs";
+import type { Wants } from "./oddjobs";
 import { COLOURS, RoomPage } from "./page";
-import { RoomLines } from "./roomlines";
-import { quotaOf } from "./run";
-import { dayNow, useNotices } from "./today";
-import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
+import { dayNow } from "./today";
+import { NEUTRAL } from "./wire";
 
-type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
+// It loads sheets that come behind those of the others, so it stands below them. The guard has their order under `sheets` in
+// `structure.json`.
+
+import { BESIDE, NEWS, OVER } from "./boardparts";
+
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
 
@@ -63,19 +66,6 @@ const keptFlashes = (): boolean | null => {
     return null;
   }
 };
-
-/** What they see where a job begins. At night that is about tomorrow, once it is known in which city they wake up. */
-function talkOf(at: JobId | "board", head: Head) {
-  const { run, jobs, code, police } = head;
-  const cards = (day: number | null) => cardsOf(code, day, police !== "off");
-  if (run?.phase !== "night") {
-    const all = at === "board" ? cards(run?.day ?? null) : [at];
-    return { at, run, jobs, cards: all, tomorrow: null };
-  }
-  const day = run.day + 1;
-  const next = { ...run, day, quota: quotaOf(day, run.crew, run.rules) };
-  return { at, run: next, jobs: NO_JOBS, cards: cards(day), tomorrow: tomorrow(head) === null };
-}
 
 export function Board(props: Props) {
   const { handle, view: round, me, players, isOwner, phase, areaCache, areaVersion } = props;
@@ -273,18 +263,6 @@ export function Board(props: Props) {
     };
   }, [page, busy, handle]);
 
-  // Friendly fire goes on or off while they play: everybody has to know at once.
-  const friendly = head?.friendly ?? true;
-  const [rule, setRule] = useState<{ friendly: boolean; times: number } | null>(null);
-  const before = useRef<boolean | null>(null);
-  useEffect(() => {
-    if (!inside) return;
-    if (before.current !== null && before.current !== friendly) {
-      setRule((old) => ({ friendly, times: (old?.times ?? 0) + 1 }));
-    }
-    before.current = friendly;
-  }, [inside, friendly]);
-
   const begin = useCallback(() => page?.world ?? null, [page]);
   const [flashes, setFlashes] = useState<boolean | null>(null);
   const news = useUnread(props.chat, me, props.serverNow);
@@ -300,7 +278,8 @@ export function Board(props: Props) {
     setReading(false);
     setAsking(null);
   }, [today]);
-  const leaveTalk = useCallback(() => setAsking(null), []);
+  const stopsAsking = useCallback(() => setAsking(null), []);
+  const stopsReading = () => setReading(false);
   // The chat is an app on the phone, and the phone says when there is news. So no button of its own, except as long
   // as the city is not there yet. At the end of a day it lies open beside the report.
   useHideChat((inside && !busy) || asleep);
@@ -329,14 +308,13 @@ export function Board(props: Props) {
     ...{ backToLobby: props.backToLobby, wants, call, buzz, chat: props.chat, unread: news },
     ...{ feedback: useFeedback(), ...own },
   });
-  const next = head && toDo(head.jobs, page?.world?.job ?? null, me, name);
   useFeedbackSource({
     picture: () => page?.picture() ?? null,
     state: () => ({
       mode: run ? "quota" : "free roam",
       ...(run && { day: run.day, phase: run.phase }),
       // The same settings make the same city.
-      ...{ map, friendly, police: head?.police ?? null, ...page?.about() },
+      ...{ map, friendly: head?.friendly ?? true, police: head?.police ?? null, ...page?.about() },
     }),
   });
   const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
@@ -347,7 +325,6 @@ export function Board(props: Props) {
     () => (page && late.current ? dayNow(late.current, page.now) : null),
     [page],
   );
-  const notice = useNotices(inside && !busy ? page : null, run, nameOf);
   const colourOf = (id: string) => {
     const i = seats.indexOf(id);
     return i < 0 ? "#c4b8d4" : `rgb(${COLOURS[i % COLOURS.length]?.join(" ")})`;
@@ -357,6 +334,17 @@ export function Board(props: Props) {
   const world = page && inside && !busy ? page.world : null;
   // The city of tomorrow, while it is made here or still has to come from the owner's device.
   const making = head && tomorrow(head) ? 0 : (busy?.part ?? null);
+  const now: BoardNow = {
+    ...{ page, world, inside, head, run, me, isOwner, here, nameOf, name, colour: colourOf },
+    ...{ chat: props.chat, act, wants, buzz, call, making },
+    again: () => void props.backToLobby().catch(() => {}),
+    over: { asleep, reading, picks, asking },
+    ...{ stopsReading, stopsAsking },
+    begins: (place) => {
+      page?.begin(place, seats.indexOf(me ?? ""));
+      setChoosing(false);
+    },
+  };
 
   return (
     <div
@@ -380,88 +368,18 @@ export function Board(props: Props) {
         {page && inside && !busy && !asleep && !picks && !reading && !asking && (
           <>
             <Play view={page.view} apps={apps} quit={quitOf(props)} begin={begin} day={day} />
-            {head && !night && (
-              <RoomLines
-                {...{ jobs: head.jobs, page, me, wants }}
-                here={here.length}
-                name={nameOf}
-              />
-            )}
-            <BuzzCard buzz={buzz} say={(on) => act({ type: "ready", on })} />
-            {!buzz.card && call.rings && page.world && next && (
-              <JobCallCard world={page.world} read={call.read} {...next} />
-            )}
-            {night && (
-              <NightLine
-                {...{ run, page, me, here, making, isOwner }}
-                go={() => act({ type: "go" })}
-              />
-            )}
+            {BESIDE.map(({ id, Show }) => (
+              <Show key={id} {...now} />
+            ))}
           </>
         )}
-        {notice && inside && (
-          <p className="cod-room-rule" key={notice.key} role="status">
-            <strong>{notice.title}</strong>
-            <span>{notice.about}</span>
-          </p>
-        )}
-        {rule && (
-          // Another time is another label, so it comes up again.
-          <p className="cod-room-rule" key={rule.times} role="status">
-            <strong>Friendly fire is {rule.friendly ? "on" : "off"}</strong>
-            <span>{rule.friendly ? "You can hurt each other" : "You cannot hurt each other"}</span>
-          </p>
-        )}
+        {NEWS.map(({ id, Show }) => (
+          <Show key={id} {...now} />
+        ))}
       </div>
-      {run && (night || run.phase === "over") && (
-        <KeepsDay day={run.day} over={run.phase === "over"} />
-      )}
-      {page && (asleep || reading) && run && (
-        <Night
-          run={run}
-          close={asleep ? null : () => setReading(false)}
-          random={head?.dice != null}
-          making={making}
-          page={page}
-          me={me}
-          here={here}
-          isOwner={isOwner}
-          colour={colourOf}
-          chat={asleep ? props.chat?.inline() : null}
-          say={(on) => act({ type: "ready", on })}
-          go={() => act({ type: "go" })}
-          again={() => void props.backToLobby().catch(() => {})}
-        />
-      )}
-      {asking && head && world && !picks && !asleep && (
-        <JobTalk
-          {...talkOf(asking, head)}
-          me={me}
-          here={here.map((p) => p.id)}
-          name={(id) => (id === me ? "You" : nameOf(id))}
-          wants={(id, what) => {
-            wants(id, what);
-            // From here on it says at the top of the screen how it stands.
-            if (what !== "leave") setAsking(null);
-          }}
-          close={leaveTalk}
-        />
-      )}
-      {page && world && picks && (
-        <Morning
-          page={page}
-          world={world}
-          run={run}
-          me={me}
-          here={here.map((p) => ({ ...p, there: p.id === me || page.mate(p.id) !== null }))}
-          colour={colourOf}
-          pick={(place) => act({ type: "pick", place })}
-          begin={(place) => {
-            page.begin(place, seats.indexOf(me ?? ""));
-            setChoosing(false);
-          }}
-        />
-      )}
+      {OVER.map(({ id, Show }) => (
+        <Show key={id} {...now} />
+      ))}
       {(busy || !inside) && !problem && !asleep && (
         <div className="cod-room-wait" role="status">
           <strong>{busy?.text || "Going into the city"}</strong>

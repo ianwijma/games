@@ -43,7 +43,8 @@ beforeEach(() => {
   place = document.createElement("div");
   document.body.append(place);
   root = createRoot(place);
-  (LINES as LinePart[]).push(STAND_IN);
+  // Behind the boat race, and before their own list.
+  (LINES as LinePart[]).splice(-1, 0, STAND_IN);
 });
 afterEach(() => {
   act(() => root.unmount());
