@@ -50,7 +50,7 @@ Water, hooks, lifts and car parks work as before.
 | `drive/heft.ts`         | All of the physics. Knows nothing of the game or the screen                     |
 | `play/town.ts`          | Loose cars, damage, blasts and crashes. `Loose.heft` is null for a flat car     |
 | `play/world.ts`         | The car you drive: rolling back, and the fire after 6 seconds                   |
-| `room/wire.ts`          | How a car is turned, for the other pages                                        |
+| `room/wire/cars.ts`     | How a car is turned, for the other pages                                        |
 | `draw/solids.ts` and up | Boxes that are turned in space, with a light side, a dark side and a dark belly |
 
 1. **Springs.** Four wheels, each with a spring and a damper. They push the body up and down and lean it.

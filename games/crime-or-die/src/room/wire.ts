@@ -10,17 +10,7 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
-import { FLEET, TRAILERS, type TrailerName } from "../drive/vehicles";
-import {
-  ALLEY_FOLK,
-  CREW,
-  FOLK,
-  type Head,
-  type Item,
-  type Kind,
-  type Look,
-  YARD_FOLK,
-} from "../people/folk";
+import { FLEET } from "../drive/vehicles";
 import type { Mouth, Strip } from "../play/blocks";
 import type { BagMark } from "../play/drop";
 import type { HoseLine } from "../play/hoses";
@@ -28,25 +18,17 @@ import type { JobSight } from "../play/jobsight";
 import { type Law, noLaw } from "../play/law";
 import type { RaceSight } from "../play/races";
 import { OUTSIDE } from "../play/shells";
-import { packOwn, unpackOwn } from "../play/upgrades";
+import { unpackOwn } from "../play/upgrades";
 import { FINDS } from "../shops/finds";
 import { KNOWN } from "../shops/lawconsts";
 import type { Reader, Writer } from "./bytes";
 import { PARTS } from "./parts";
-import { readTilt } from "./wire/checks";
-import type { Dressed } from "./wire/events";
 import {
-  type CarLook,
-  HELD,
   type Near,
-  type NearBody,
-  type NearCar,
   type NearCrane,
   type NearOil,
   type NearRaft,
   NearReader,
-  type NearTrailer,
-  type NearWalker,
   NearWriter,
   type Packed,
 } from "./wire/near";
@@ -62,6 +44,7 @@ export {
   type Wheels,
 } from "./wire/controls";
 export type { Dressed, Mood, PlayerLook, TownEvent, Whereabouts } from "./wire/events";
+export { dressedAs, fleetAt, lookFrom } from "./wire/looks";
 export {
   type CarLook,
   type FolkState,
@@ -90,32 +73,10 @@ export {
 } from "./wire/pose";
 export { MOST_LINES, type Report } from "./wire/report";
 
-/** From one byte back to a part of one. */
-const ofOne = (v: number) => v / 127;
-
 // --- Down: what is close to one player ---
 
 /** Everything that drives, by number. */
 export { FLEET };
-
-const FLEET_AT = new Map(FLEET.map((v, i) => [v.name, i]));
-const TRAILER_NAMES = Object.keys(TRAILERS) as TrailerName[];
-const KINDS: Kind[] = [
-  ...FOLK,
-  ...Object.values(ALLEY_FOLK),
-  ...Object.values(YARD_FOLK),
-  ...Object.values(CREW),
-];
-const HEADS: Head[] = [
-  ...(["hair", "long", "bun", "bald", "cap", "sunhat", "hardhat", "beanie"] as const),
-  ...(["chef", "helmet", "party", "band", "hood", "drivercap"] as const),
-  ...(["firehelmet", "patrolcap", "fbicap", "armyhelmet", "medichelmet", "ghillie"] as const),
-];
-/** A medic who kneels is one that works, but looks different. */
-const STATES = [
-  ...(["walk", "stand", "wait", "cross", "dodge", "flee", "fly", "lie", "back", "work"] as const),
-  ...(["kneel", "fight", "call"] as const),
-] as const;
 
 /** Half a decimetre is close enough for what goes as text. */
 const short = (_: string, v: unknown) => (typeof v === "number" ? Math.round(v * 20) / 20 : v);
@@ -163,27 +124,6 @@ function readPlanks(r: Reader): string[] {
     }
   }
   return out;
-}
-/** How they are and where, by what the town knows. It comes first: all the rest is measured from there. */
-type Player =
-  | ("ack" | "money" | "health" | "armour" | "helped" | "asks" | "gear" | "ups")
-  | ("car" | "along" | "load" | "x" | "y");
-function packPlayer(w: NearWriter, near: Pick<Near, Player>) {
-  w.u32(near.ack);
-  w.i32(near.money);
-  w.u8(Math.ceil(near.health));
-  w.u8(Math.ceil(near.armour));
-  w.u8(near.helped);
-  w.u8(near.asks ? 1 : 0);
-  w.u8(near.gear.length);
-  for (const n of near.gear) w.i16(n);
-  w.u8(packOwn(near.ups));
-  w.u16(near.car);
-  w.u16(near.along);
-  w.u16(near.load);
-  w.i32(near.x * 100);
-  w.i32(near.y * 100);
-  [w.x, w.y] = [Math.round(near.x * 100) / 100, Math.round(near.y * 100) / 100];
 }
 function packLaw(w: NearWriter, near: Pick<Near, "law" | "jails">) {
   const { heat, seen, circle, grip, caller, known, cuffs } = near.law;
@@ -263,59 +203,6 @@ function packAfloat(w: NearWriter, near: Pick<Near, "rafts" | "oil">) {
           w.u16(Math.round(o.burns * 10));
         });
 }
-function packCars(w: NearWriter, near: Pick<Near, "cars">) {
-  w.packed.cars = w.list(near.cars, w.most * 0.45, (c) => {
-    const still = c.vx === 0 && c.vy === 0 && c.spin === 0;
-    w.u16(c.id);
-    w.u8(
-      (c.look ? 1 : 0) |
-        (c.trailer ? 2 : 0) |
-        (c.fuse ? 4 : 0) |
-        (c.doused ? 8 : 0) |
-        (c.held ? 16 : 0) |
-        (c.driver !== null ? 32 : 0) |
-        (c.braking ? 64 : 0) |
-        (still ? 128 : 0),
-    );
-    w.spot(c.x, c.y);
-    w.i16(c.h * 100);
-    w.turn16(c.dir);
-    w.u8(c.damage * 2.55);
-    w.u8(c.mends & 255);
-    const law = (c.police ? 2 : 0) | (c.police === "on" ? 4 : 0);
-    const turret = (c.arm !== null ? 32 : 0) | (c.locks ? 64 : 0);
-    const load = c.load > 0 ? 128 : 0;
-    w.u8((c.tilt ? 1 : 0) | law | (c.flat ? 8 : 0) | (c.burst ? 16 : 0) | turret | load);
-    for (const part of c.tilt ?? []) w.i8(Math.round(part * 127));
-    if (c.arm !== null) w.turn16(c.arm);
-    if (load) w.u8(c.load);
-    if (!still) {
-      w.i16(c.vx * 100);
-      w.i16(c.vy * 100);
-      w.i8(c.spin * 12);
-    }
-    // At most eight play, so there is a bit left beside the number of whoever drives it.
-    if (c.driver !== null) w.u8(c.driver | (c.dim ? 8 : 0) | (c.along << 4));
-    if (c.trailer) {
-      w.spot(c.trailer.x, c.trailer.y);
-      w.turn16(c.trailer.dir);
-    }
-    if (!c.look) return;
-    carLook(w, c.look);
-    w.u32(c.look.was);
-    w.u8(c.look.aboard);
-    w.u8(c.look.mates);
-    w.u8(HELD.indexOf(c.look.moor));
-  });
-}
-function packTrailers(w: NearWriter, near: Pick<Near, "trailers">) {
-  w.list(near.trailers, w.most * 0.5, (t) => {
-    w.u16(t.id);
-    w.u8(TRAILER_NAMES.indexOf(t.kind));
-    w.spot(t.x, t.y);
-    w.turn16(t.dir);
-  });
-}
 function packFires(w: NearWriter, near: Pick<Near, "fires">) {
   w.list(near.fires, w.most * 0.54, (f) => {
     w.spot(f.x, f.y);
@@ -339,12 +226,6 @@ function packCranes(w: NearWriter, near: Pick<Near, "cranes">) {
     w.turn16(c.turn);
     w.i16(c.out * 100);
     w.i16(c.high * 100);
-  });
-}
-function packMissing(w: NearWriter, near: Pick<Near, "missing">) {
-  w.list(near.missing, w.most * 0.61, (m) => {
-    w.u8(m.service);
-    w.u8(m.number);
   });
 }
 function packDrops(w: NearWriter, near: Pick<Near, "drops">) {
@@ -418,61 +299,13 @@ function packAir(w: NearWriter, near: Pick<Near, "air">) {
     if (gun > 0) w.spot(air.gx, air.gy);
   }
 }
-function packBodies(w: NearWriter, near: Pick<Near, "bodies">) {
-  w.packed.bodies = w.list(near.bodies, w.most * 0.82, (b) => {
-    w.u16(b.id);
-    const high = Math.abs(b.h) > 0.04;
-    w.u8(
-      (b.look ? 1 : 0) |
-        (b.line ? 2 : 0) |
-        (b.braking ? 4 : 0) |
-        (b.siren ? 8 : 0) |
-        (high ? 16 : 0) |
-        (b.tail !== b.dir ? 32 : 0),
-    );
-    w.u8(b.v * 5);
-    if (b.line) {
-      w.u8(b.line.service);
-      w.u8(b.line.number);
-      w.u8(b.line.leg);
-      w.i32(b.line.at * 100);
-    }
-    w.spot(b.x, b.y);
-    w.turn16(b.dir);
-    if (high) w.i16(b.h * 100);
-    if (b.tail !== b.dir) w.turn16(b.tail);
-    if (b.look) carLook(w, b.look);
-  });
-}
-function packWalkers(w: NearWriter, near: Pick<Near, "walkers">) {
-  w.packed.walkers = w.list(near.walkers, w.most, (p) => {
-    w.u16(p.id);
-    const high = p.z > 0.02 || Math.abs(p.low) > 0.05;
-    w.u8(
-      STATES.indexOf(p.state) |
-        (p.look ? 16 : 0) |
-        (p.hurt ? 32 : 0) |
-        (p.burns ? 64 : 0) |
-        (high ? 128 : 0),
-    );
-    w.spot(p.x, p.y);
-    w.turn8(p.dir);
-    w.u8(p.v * 10);
-    if (high) {
-      w.u8(p.z * 20);
-      w.i8(p.low * 10);
-    }
-    if (p.look) folkLook(w, p.look.look, p.look.hangs);
-  });
-}
-/** The pieces, by name. In which order they go: `parts.ts`. */
+/** The pieces that are still in here, by name. In which order they go: `parts.ts`. */
 const PACKS = {
-  ...{ player: packPlayer, law: packLaw, table: packTable, job: packJob, race: packRace },
+  ...{ law: packLaw, table: packTable, job: packJob, race: packRace },
   ...{ locked: packLocked, barred: packBarred, watched: packWatched, afloat: packAfloat },
-  ...{ cars: packCars, trailers: packTrailers, fires: packFires, jets: packJets },
-  ...{ cranes: packCranes, missing: packMissing, drops: packDrops, pools: packPools },
+  ...{ fires: packFires, jets: packJets },
+  ...{ cranes: packCranes, drops: packDrops, pools: packPools },
   ...{ hoses: packHoses, strips: packStrips, closed: packClosed, bags: packBags, air: packAir },
-  ...{ bodies: packBodies, walkers: packWalkers },
 };
 export type Pieces = typeof PACKS;
 /** All of them in the order of the list. Once, because everybody gets 15 messages a second. */
@@ -488,69 +321,6 @@ export const isNewer = (a: number, b: number): boolean => {
   const more = (a - b) & 255;
   return more > 0 && more < 128;
 };
-
-function carLook(w: Writer, l: CarLook) {
-  w.u8(l.vehicle);
-  w.colour(l.colour);
-  w.u8(l.dice * 255);
-  w.u8(l.trailer ? TRAILER_NAMES.indexOf(l.trailer) + 1 : 0);
-}
-function readCarLook(r: Reader): CarLook {
-  const [vehicle, colour, dice, t] = [r.u8(), r.colour(), r.u8() / 255, r.u8()];
-  return {
-    vehicle: FLEET[vehicle] ? vehicle : 0,
-    colour,
-    dice,
-    trailer: TRAILER_NAMES[t - 1] ?? null,
-  };
-}
-const kindAt = new Map(KINDS.map((k, i) => [k, i]));
-function folkLook(w: Writer, l: Look, hangs: boolean) {
-  w.u8(kindAt.get(l.kind) ?? 0);
-  for (const c of [l.skin, l.hair, l.top, l.legs, l.thing]) w.colour(c);
-  w.u8(HEADS.indexOf(l.head) | (hangs ? 128 : 0) | (l.item !== l.kind.item ? 64 : 0));
-  w.u8(l.size * 200);
-  w.u8(l.dice * 255);
-  if (l.item !== l.kind.item) w.u8(ITEMS.indexOf(l.item));
-}
-/** Everything somebody can carry, as the kinds of people have it. */
-const ITEMS: Item[] = [...new Set<Item>(["none", "camera", ...KINDS.map((k) => k.item)])];
-function readFolkLook(r: Reader): { look: Look; hangs: boolean } {
-  const kind = KINDS[r.u8()] ?? (KINDS[0] as Kind);
-  const [skin, hair, top, legs, thing] = [
-    r.colour(),
-    r.colour(),
-    r.colour(),
-    r.colour(),
-    r.colour(),
-  ];
-  const bits = r.u8();
-  const [size, dice] = [r.u8() / 200, r.u8() / 255];
-  const item = (bits & 64) > 0 ? (ITEMS[r.u8()] ?? "none") : kind.item;
-  const look = {
-    kind,
-    skin,
-    hair,
-    top,
-    legs,
-    thing,
-    size,
-    dice,
-    item,
-    head: HEADS[bits & 31] ?? "hair",
-  };
-  return { look, hangs: (bits & 128) > 0 };
-}
-function readPlayer(r: NearReader, near: Pick<Near, Player>) {
-  [near.ack, near.money] = [r.u32(), r.i32()];
-  [near.health, near.armour, near.helped] = [r.u8(), r.u8(), r.u8()];
-  near.asks = r.u8() === 1;
-  near.gear = Array.from({ length: r.u8() }, () => r.i16());
-  near.ups = unpackOwn(r.u8());
-  [near.car, near.along, near.load] = [r.u16(), r.u16(), r.u16()];
-  near.x = r.x = r.i32() / 100;
-  near.y = r.y = r.i32() / 100;
-}
 function readLaw(r: NearReader, near: Pick<Near, "law" | "jails">) {
   const bits = r.u8();
   near.jails = r.u8();
@@ -613,44 +383,6 @@ function readAfloat(r: NearReader, near: Pick<Near, "rafts" | "oil">) {
         return { id, x: ox, y: oy, wide, old, lit: lit === 0 ? -1 : (lit - 1) / 10, burns };
       });
 }
-function readCars(r: NearReader, near: Pick<Near, "cars">) {
-  near.cars = r.list((): NearCar => {
-    const [id, bits] = [r.u16(), r.u8()];
-    const has = (bit: number) => (bits & bit) > 0;
-    const [cx, cy] = r.spot();
-    const [h, dir, damage, mends] = [r.i16() / 100, r.turn16(), r.u8() / 2.55, r.u8()];
-    const more = r.u8();
-    const tilt =
-      (more & 1) > 0 ? (readTilt([r.i8(), r.i8(), r.i8(), r.i8()].map(ofOne)) ?? null) : null;
-    const turret = { arm: (more & 32) > 0 ? r.turn16() : null, locks: (more & 64) > 0 };
-    const load = (more & 128) > 0 ? r.u8() : 0;
-    const police = (more & 4) > 0 ? "on" : (more & 2) > 0 ? "off" : null;
-    const still = has(128);
-    const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
-    const spin = still ? 0 : r.i8() / 12;
-    const who = has(32) ? r.u8() : null;
-    const dim = ((who ?? 0) & 8) > 0;
-    const seats = { driver: who === null ? null : who & 7, dim, along: (who ?? 0) >> 4 };
-    let trailer: NearCar["trailer"] = null;
-    if (has(2)) {
-      const [tx, ty] = r.spot();
-      trailer = { x: tx, y: ty, dir: r.turn16() };
-    }
-    const crew = () => ({ was: r.u32(), aboard: r.u8(), mates: r.u8() });
-    const look = has(1) ? { ...readCarLook(r), ...crew(), moor: HELD[r.u8()] ?? null } : null;
-    const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
-    const now = { h, dir, damage, vx, vy, spin, tilt, police, load } as const;
-    const wheels = { flat: (more & 8) > 0, burst: (more & 16) > 0 };
-    return { id, x: cx, y: cy, ...now, ...wheels, ...turret, ...seats, trailer, look, ...own };
-  });
-}
-function readTrailers(r: NearReader, near: Pick<Near, "trailers">) {
-  near.trailers = r.list((): NearTrailer => {
-    const [id, kind] = [r.u16(), TRAILER_NAMES[r.u8()] ?? "box"];
-    const [tx, ty] = r.spot();
-    return { id, kind: kind as TrailerName, x: tx, y: ty, dir: r.turn16() };
-  });
-}
 function readFires(r: NearReader, near: Pick<Near, "fires">) {
   near.fires = r.list(() => {
     const [fx, fy] = r.spot();
@@ -670,9 +402,6 @@ function readCranes(r: NearReader, near: Pick<Near, "cranes">) {
     const key = `spot:${bits & 127}:${number}`;
     return { key, mine: (bits & 128) > 0, turn: turn_, out, high };
   });
-}
-function readMissing(r: NearReader, near: Pick<Near, "missing">) {
-  near.missing = r.list(() => ({ service: r.u8(), number: r.u8() }));
 }
 function readDrops(r: NearReader, near: Pick<Near, "drops">) {
   near.drops = r.list(() => {
@@ -735,40 +464,12 @@ function readAir(r: NearReader, near: Pick<Near, "air">) {
     near.air = { x: ax, y: ay, lx, ly, h, dir, whole, ...does, gun, gx, gy };
   }
 }
-function readBodies(r: NearReader, near: Pick<Near, "bodies">) {
-  near.bodies = r.list((): NearBody => {
-    const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
-    const has = (bit: number) => (bits & bit) > 0;
-    const line = has(2)
-      ? { service: r.u8(), number: r.u8(), leg: r.u8(), at: r.i32() / 100 }
-      : null;
-    const [bx, by] = r.spot();
-    const dir = r.turn16();
-    const h = has(16) ? r.i16() / 100 : 0;
-    const tail = has(32) ? r.turn16() : dir;
-    const look = has(1) ? readCarLook(r) : null;
-    return { id, x: bx, y: by, h, dir, tail, v, line, look, braking: has(4), siren: has(8) };
-  });
-}
-function readWalkers(r: NearReader, near: Pick<Near, "walkers">) {
-  near.walkers = r.list((): NearWalker => {
-    const [id, bits] = [r.u16(), r.u8()];
-    const has = (bit: number) => (bits & bit) > 0;
-    const [wx, wy] = r.spot();
-    const [dir, v] = [r.turn8(), r.u8() / 10];
-    const [z, low] = has(128) ? [r.u8() / 20, r.i8() / 10] : [0, 0];
-    const look = has(16) ? readFolkLook(r) : null;
-    const state = STATES[bits & 15] ?? "walk";
-    return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
-  });
-}
 const READS = {
-  ...{ player: readPlayer, law: readLaw, table: readTable, job: readJob, race: readRace },
+  ...{ law: readLaw, table: readTable, job: readJob, race: readRace },
   ...{ locked: readLocked, barred: readBarred, watched: readWatched, afloat: readAfloat },
-  ...{ cars: readCars, trailers: readTrailers, fires: readFires, jets: readJets },
-  ...{ cranes: readCranes, missing: readMissing, drops: readDrops, pools: readPools },
+  ...{ fires: readFires, jets: readJets },
+  ...{ cranes: readCranes, drops: readDrops, pools: readPools },
   ...{ hoses: readHoses, strips: readStrips, closed: readClosed, bags: readBags, air: readAir },
-  ...{ bodies: readBodies, walkers: readWalkers },
 } satisfies { [P in keyof Pieces]: (r: NearReader, near: Parameters<Pieces[P]>[1]) => void };
 const READING = PARTS.map((part) => ("today" in part ? READS[part.today] : part.read.bind(part)));
 /** Throws when the message is cut off. */
@@ -789,11 +490,3 @@ const UNREAD: Near = {
 };
 // A piece that forgets one of its names leaves it like this. All messages have these together, so nobody may write in them.
 for (const one of Object.values(UNREAD)) Object.freeze(one);
-
-export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;
-export const dressedAs = ({ kind, ...look }: Look): Dressed => ({ kind: kind.name, look });
-/** And back again. Null: this page knows nobody like that. */
-export function lookFrom({ kind, look }: Dressed): Look | null {
-  const own = KINDS.find((k) => k.name === kind);
-  return own ? { ...look, kind: own } : null;
-}

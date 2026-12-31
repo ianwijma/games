@@ -5,16 +5,20 @@
  * player is, and all others measure from there. Each may fill the message up to its own share, so what matters most comes early.
  *
  * **A feature that moves takes the place of its own line,** whatever the others did already: `today("race")` becomes `RACES`, a
- * `WirePart`. Until then the code is still in `wire.ts`, and `near` in `city.ts` and `hear` in `mirror.ts` do the rest by name.
+ * `WirePart`. Until then its bytes are in `wire/` or still in `wire.ts`, and `near` in `city.ts` and `hear` in `mirror.ts` do the rest by name.
  *
  * Those two walk the features in here as well, at their end. That is right for what a player only sees. It is not for what moves: cars,
  * people, the traffic, rafts, oil, and what lies on a deck. Numbers are given out in the order of `near`, and a page takes the traffic in
  * before the cars that came out of it. Neither is the order of the bytes, so those stay named calls until they get an order of their own.
  */
 import type { Visitor } from "./city";
-import type { Host, Packs, WirePart } from "./part";
+import type { Host, WirePart } from "./part";
 import type { Pieces } from "./wire";
-import type { Near } from "./wire/near";
+import { CARS, TRAILERS } from "./wire/cars";
+import type { Near, Packs } from "./wire/near";
+import { WALKERS } from "./wire/people";
+import { PLAYER } from "./wire/player";
+import { BODIES, MISSING } from "./wire/traffic";
 
 /** A stretch that `wire.ts` still packs and reads, by its name there. Taken from that file itself it would be a circle. */
 interface Today<P extends keyof Pieces = keyof Pieces> {
@@ -24,7 +28,7 @@ const today = <P extends keyof Pieces>(piece: P): Today<P> => ({ today: piece })
 export type Part = Packs | Today;
 
 const LIST = [
-  today("player"),
+  PLAYER,
   today("law"),
   today("table"),
   today("job"),
@@ -33,12 +37,12 @@ const LIST = [
   today("barred"),
   today("watched"),
   today("afloat"),
-  today("cars"),
-  today("trailers"),
+  CARS,
+  TRAILERS,
   today("fires"),
   today("jets"),
   today("cranes"),
-  today("missing"),
+  MISSING,
   today("drops"),
   today("pools"),
   today("hoses"),
@@ -46,8 +50,8 @@ const LIST = [
   today("closed"),
   today("bags"),
   today("air"),
-  today("bodies"),
-  today("walkers"),
+  BODIES,
+  WALKERS,
 ] as const satisfies readonly Part[];
 
 /** What a part is about, by its names in `Near`. */
