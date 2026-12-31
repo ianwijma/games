@@ -146,10 +146,7 @@ export class Patches {
 /** The shop or the car park somebody is in. */
 export class Indoors {
   /** The shops close to who plays. */
-  readonly rooms = new Map<
-    string,
-    { mesh: Mesh; broken: number; since: number; waits: number }
-  >();
+  readonly rooms = new Map<string, { mesh: Mesh; broken: number; since: number; waits: number }>();
   /** The rest of the building round it, and for which shops. */
   rest: { of: string; mesh: Mesh } | null = null;
   /** The shop they are in or just left, and how far its building is gone, from 0 to 1. */
