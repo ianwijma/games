@@ -35,13 +35,13 @@ import { drawBars } from "./guardpost";
 import { Life as LifeSolids } from "./life";
 import { indexPatches } from "./meshes";
 import type { Other } from "./other";
-import { holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
 import { drawBelow } from "./play";
 import { DrawnRides } from "./rides";
 import { SOLID_BYTES, Solids, TILTED_BYTES } from "./solids";
 import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
 import { changeFloor, eyeOf, resize, runPlay } from "./viewcamera";
+import { GROUND } from "./viewground";
 import { dropThings, visibleThings } from "./viewpatches";
 import { enter, leaveShop, park } from "./viewrooms";
 import {
@@ -58,7 +58,6 @@ import {
   type Stats,
   type Viewed,
 } from "./viewstate";
-import { wakesOf } from "./water";
 import { Sky } from "./weather";
 import { drawWorks } from "./works";
 
@@ -348,23 +347,8 @@ export class CityView implements Viewed {
     this.patches.frame++;
     this.stats = { ...NO_STATS };
     const f = frameOf(this, now, fading);
-    const {
-      view,
-      mpp,
-      own,
-      from,
-      part,
-      floor,
-      seen,
-      faint,
-      above,
-      eyes,
-      dim,
-      seer,
-      water,
-      riding,
-    } = f;
-    const { play, sky } = this;
+    const { view, mpp, own, from, part, floor, seen, faint, above, eyes, dim, seer, riding } = f;
+    const { sky } = this;
 
     gl.viewport(0, 0, this.lens.width, this.lens.height);
     gl.depthMask(true);
@@ -377,89 +361,7 @@ export class CityView implements Viewed {
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    this.drawn.waves.tell(f.begin(this.kit.programs.ground), water, view, camera.height);
-    this.fillSea(view);
-    f.triangles(this.drawn.sea);
-    // What a bridge has in the water lies under the land, so it never comes over a street.
-    if (this.laid.bridges && faint > 0) f.layer([this.laid.bridges.banks]);
-    f.layer(this.laid.coasts);
-    f.layer(this.laid.bays);
-    // What is below the deck of a pier: under everything that lies higher, or you see one pier through another one.
-    f.layer(this.laid.piers);
-    f.layer(this.laid.hills);
-    f.layer(this.laid.blocks);
-    f.layer(this.laid.lots);
-    f.layer(this.laid.paths);
-    // Too far away for small things: fences, and the containers in the harbour, are painted on the ground.
-    const far = !f.on("show-things") || camera.height > numberOf(look, "detail-distance");
-    // A fence is 0.3 m wide: with fewer than one pixel per two metres it only costs time.
-    if (mpp < 2) {
-      f.layer(this.laid.marks);
-      if (far) f.layer(this.laid.fences);
-    }
-    const lines = f.begin(this.kit.programs.field);
-    gl.uniform1f(lines.at("uFar"), far && f.on("show-things") ? 1 : 0);
-    for (const l of this.laid.fields)
-      if (f.visible(l.bounds)) f.copies(l.mesh, this.kit.square.count);
-    if (f.on("show-markings")) {
-      f.begin(this.kit.programs.road);
-      if (this.laid.bridges) f.layer([this.laid.bridges.coastRoads]);
-      f.layer(this.laid.roads);
-      f.layer(this.laid.tracks);
-    }
-    if (this.laid.trails.length > 0) {
-      f.begin(this.kit.programs.ground);
-      f.layer(this.laid.trails);
-    }
-    const planks = play && floor >= 0 && camera.height < RIDES ? play.town.ground.torn : null;
-    const holes = planks ? holesIn(planks, view) : [];
-    if (play && planks && holes.length > 0) {
-      const { ground: under } = play.town;
-      const { data, water: open } = holeMesh(this.drawn.wakePack, holes, planks, (x, y) =>
-        under.isRiver(x, y),
-      );
-      this.refill(this.drawn.torn, data, 12);
-      f.begin(this.kit.programs.ground);
-      f.triangles(this.drawn.torn, 0, open);
-      // On top of that the shallow water along the coast, only where the holes are: their depth says where that is.
-      gl.enable(gl.DEPTH_TEST);
-      gl.clearDepth(0);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(0, 64);
-      gl.depthFunc(gl.ALWAYS);
-      gl.colorMask(false, false, false, false);
-      f.triangles(this.drawn.torn, 0, open);
-      gl.colorMask(true, true, true, true);
-      gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.depthMask(false);
-      gl.depthFunc(gl.LESS);
-      f.layer(this.laid.coasts);
-      gl.depthMask(true);
-      gl.clearDepth(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.DEPTH_TEST);
-      f.triangles(this.drawn.torn, open, this.drawn.torn.count - open);
-    }
-    if (water && water.crests.length > 1 && camera.height < RIDES && play) {
-      // A bridge hides what goes on below it, and a wake that runs up a beach is gone.
-      const { ground: under } = play.town;
-      const decks = this.flow?.decks;
-      const bridged = (decks?.near(camera.x, camera.y, camera.height * 1.2).length ?? 0) > 0;
-      const wet = (x: number, y: number) =>
-        under.wet(x, y) && !(bridged && decks?.over(x, y) !== null);
-      this.refill(this.drawn.washes, wakesOf(this.drawn.wakePack, water, view, wet), 12);
-      f.begin(this.kit.programs.ground);
-      f.triangles(this.drawn.washes);
-    }
-    if (this.laid.bridges && faint > 0) {
-      f.begin(this.kit.programs.ground);
-      f.layer([this.laid.bridges.decks]);
-      if (f.on("show-markings")) {
-        f.begin(this.kit.programs.road);
-        f.layer([this.laid.bridges.lines]);
-      }
-    }
+    for (const paint of GROUND) paint(this, f);
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
@@ -961,27 +863,6 @@ export class CityView implements Viewed {
     }
     const inside = new Inside(unit, roomOf(unit));
     this.indoors.peeked = { inside, hole: null, shops: new Map([[unit.key, inside]]) };
-  }
-
-  private fillSea(view: Bounds) {
-    const data = new ArrayBuffer(6 * 12);
-    const f = new Float32Array(data);
-    const b = new Uint8Array(data);
-    const points = [
-      [view.x0, view.y0],
-      [view.x1, view.y0],
-      [view.x1, view.y1],
-      [view.x0, view.y0],
-      [view.x1, view.y1],
-      [view.x0, view.y1],
-    ];
-    points.forEach(([x, y], i) => {
-      f[i * 3] = x as number;
-      f[i * 3 + 1] = y as number;
-      b.set([0, 255, 255, 0], i * 12 + 8);
-    });
-    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.drawn.sea.buffer);
-    this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, data);
   }
 
   /** Everything that is still rising stands at once. */
