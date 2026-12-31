@@ -2,7 +2,7 @@
  * What somebody hears who never saw a race machine: a few words with an arrow, in their first race of each kind. This browser keeps
  * which kinds they know, for all casinos together. Pure, but for that.
  */
-import type { Way } from "../../casino/crooks";
+import type { Way } from "../../casino/crooksview";
 
 const KEPT = "crime-or-die:crooks";
 const WAYS: readonly Way[] = ["jump", "tricks"];

@@ -6,8 +6,9 @@ import { chanceOn, eyesOn, SAME, SMALL, totalField, totalOn } from "@games/tumbl
 import { type CSSProperties, useEffect, useImperativeHandle, useState } from "react";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "../../casino/board";
 import { sum, TAKE, timed } from "../../casino/dome";
-import { fitsOn, type OpenView } from "../../casino/domeopen";
-import type { View } from "../../casino/table";
+import { fitsOn } from "../../casino/domeopen";
+import type { OpenView } from "../../casino/domeopenview";
+import type { View } from "../../casino/gameview";
 import { chipText } from "../cardlook";
 import { type CasinoProps, dollars } from "../casinoparts";
 import { useKnows } from "../dice/Hint";

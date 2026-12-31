@@ -5,26 +5,16 @@
 import { mostPoints } from "@games/road";
 import type { Rng } from "../map/num";
 import type { ThingName } from "../shops/kind";
-import { ScoreGame, type ScoreView } from "./score";
-import type { Own, View } from "./table";
+import type { BrakesView, Machine } from "./brakesview";
+import type { Own } from "./gameview";
+import { ScoreGame } from "./score";
 
 export { DONE, endsWith, PLAY, PRICE, RECORD } from "./score";
 
 /** The record that stands there in the morning, and how much more it can be. A beginner drives about 1,200 points, a good one 5,000. */
 const RECORDS = [3000, 3000] as const;
-
-/** On which kind of machine it is. */
-export type Machine = "cabinet" | "seat" | "seats" | "bike";
 export const machineOf = (thing: ThingName): Machine =>
   thing === "racers" ? "seats" : thing === "racer" ? "seat" : thing === "moto" ? "bike" : "cabinet";
-
-export interface BrakesView extends View, ScoreView {
-  game: "brakes";
-  machine: Machine;
-  /** Every machine has a street and a car of its own: a number from 0 to 999, see `designer/brakes/look.ts`. And which seat this is. */
-  look: number;
-  seat: number;
-}
 
 export class Brakes extends ScoreGame {
   private readonly look: number;

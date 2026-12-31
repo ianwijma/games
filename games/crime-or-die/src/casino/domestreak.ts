@@ -11,8 +11,6 @@ import {
   BETS,
   CHOOSES,
   capOf,
-  type DomeBase,
-  type DomePhase,
   DomeTable,
   HIGHER,
   LOWER,
@@ -24,15 +22,10 @@ import {
   TAKE,
   WAIT,
 } from "./dome";
-import type { Own } from "./table";
+import type { Guess, StreakView } from "./domestreakview";
+import type { DomePhase } from "./domeview";
+import type { Own } from "./gameview";
 
-interface Guess {
-  up: boolean;
-  /** How many dice were open. */
-  at: number;
-  /** What they have when it is right. */
-  to: number;
-}
 interface Runner extends Sitter {
   /** What they put down for a new run, chip by chip. */
   laid: number[];
@@ -45,30 +38,6 @@ interface Runner extends Sitter {
   /** So many right ones after each other. */
   run: number;
   last: number;
-}
-export interface StreakView extends DomeBase {
-  way: "streak";
-  /** They can still change something. */
-  asks: boolean;
-  /** It has to be higher or lower than this. */
-  than: number;
-  pot: number;
-  laid: number;
-  put: number;
-  guess: Guess | null;
-  waits: boolean;
-  run: number;
-  ready: boolean;
-  again: number;
-  others: {
-    seat: number;
-    pot: number;
-    /** What they say, once everybody has said it. */
-    up: boolean | null;
-    ready: boolean;
-    run: number;
-    gain: number;
-  }[];
 }
 
 /** What this is after a guess that is right. Null: it cannot be, or there is not so much in the safe. */

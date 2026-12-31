@@ -3,7 +3,7 @@
  * the boats themselves, so it is right for every city. No screen.
  */
 import type { QuayKind } from "../map/quays";
-import type { Kerb } from "./nearby";
+import type { Kerb } from "./kerb";
 
 export interface Marina {
   /** What it says on the maps: those of `map/quays.ts` are not all the same. */

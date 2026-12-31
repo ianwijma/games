@@ -2,7 +2,7 @@
 import { chipsFor } from "@games/cards";
 import { FIELDS, signOf, worth } from "@games/wheels";
 import type { Pile } from "@games/wheels/table";
-import type { Stake } from "../../casino/board";
+import type { Stake } from "../../casino/boardview";
 import { valuesOf } from "../cardlook";
 import { dollars, sumText } from "../casinoparts";
 
