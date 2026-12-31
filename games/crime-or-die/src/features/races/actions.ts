@@ -1,5 +1,5 @@
 /** What somebody can do with a boat race: begin or join one, not wait for the rest, and give up. */
-import type { ActionPart } from "../actionpart";
+import type { ActionPart } from "../../play/actionpart";
 
 export const races: ActionPart<"race"> = (me) => {
   const { race } = me;

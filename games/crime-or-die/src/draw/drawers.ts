@@ -11,6 +11,7 @@
  * Who adds a drawer puts something of it in the world `everything` of `testworlds.ts`, and in `metro` when it has a `below`.
  * `frames.test.ts` is red without it, because then nobody would see that it changes places. What a drawer is and gets: `part.ts`.
  */
+import { RACES } from "../features/races/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
 import { drawJets, drawTreeFires } from "./brigade";
 import { drawHoses } from "./burning";
@@ -24,7 +25,6 @@ import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
 import { drawOthers } from "./others";
 import type { Drawer, Drawing } from "./part";
-import { RACES } from "./races";
 import { drawWaterDoors } from "./waterdoor";
 
 const mess = ({ life, world, clock }: Drawing) =>

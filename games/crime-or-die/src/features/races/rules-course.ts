@@ -2,35 +2,9 @@
  * The lap in front of the race harbour (row 471): where it begins, the buoys in their order, and when somebody is past one. Found
  * from the map alone, so every device knows the same one. No screen.
  */
-import { quaysOf } from "../map/quays";
-import type { City } from "../map/types";
-
-export interface Spot {
-  x: number;
-  y: number;
-}
-/** Something to pass: a buoy, or the line where it begins and ends. `ux` and `uy`: away from the middle of the lap. */
-export interface Mark extends Spot {
-  ux: number;
-  uy: number;
-  /** Metres that count on the inside of it, and on the outside. */
-  inside: number;
-  outside: number;
-  /** Metres to it from the one before. */
-  long: number;
-}
-export interface Course {
-  /** The middle of the ring on the water where they wait, and which way they go from there. */
-  start: Spot;
-  dx: number;
-  dy: number;
-  /** In the order they pass them. The last one is the line. */
-  marks: readonly Mark[];
-  /** Metres of a lap, from mark to mark. */
-  long: number;
-  /** 1 or -1: which way round it goes. */
-  turn: number;
-}
+import { quaysOf } from "../../map/quays";
+import type { City } from "../../map/types";
+import type { Course, Mark, Spot } from "./types";
 
 /** Metres from the middle of the race harbour to the line, straight out to sea. See `raceCorner` in `map/quays.ts`. */
 const OUT = 50;

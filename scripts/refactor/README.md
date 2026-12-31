@@ -272,12 +272,14 @@ small and by hand:** only the six wholes of `casino/` in `scenes/door.ts` are in
 
 ## What part X0 added
 
-For a feature that goes into its folder with all of its layers and tests in one run:
+For a feature that goes into its folder with all of its layers and tests in one run. **`feature-races.mjs` is the example to copy,** so that one stays
+until the last feature has moved:
 
 | New                                                          | What it still refuses                                                                                    |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | **A file may move and give some of its code to another one** | Nothing new. Its types go to `types.ts`, and the rest of it to `rules.ts`                                |
 | **A whole test may go to another folder**                    | When a glob finds it at one of the two places only: then somebody has one test more or less              |
+| **A file with a line in a list may too**, such as an action  | The same, and only when the glob stands in a test and asks for what the file gives, not for its text     |
 | **`beside`: pins and style sheets go along**                 | A style sheet with a path in it, a glob that finds one, and when the old and the new file are both there |
 
 **Only the code and what is under `beside` is compared,** with every byte of the commit before the run. For the rest:
@@ -289,6 +291,8 @@ For a feature that goes into its folder with all of its layers and tests in one 
   out of that sheet first, in a pull request of its own.
 - **The run lists what still names an old path,** also in `test-times.json`, `vitest.config.ts` and `scripts/tests-to-run.mjs`. Change those
   by hand. A test under `ALONE` in `vitest.config.ts` that is not found there stays green, without a process of its own.
+- **Run `npm run check` before you open the pull request.** The guard has a test that takes files of the real game as its example. It was red when
+  one of those moved, and no test of the game says so.
 - **Not seen:** a file that is read by its place on the disk, and a name in such a list that is put together out of parts.
 
 ## Run ahead

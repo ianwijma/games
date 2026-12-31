@@ -1,14 +1,14 @@
 /**
  * A boat race on the screen: who is in, three, two, one, and one line with their place, their lap and the time. At the end what
- * it paid. The rules are in `play/races.ts`.
+ * it paid. The rules are in `rules.ts`.
  */
 import { useEffect, useRef } from "react";
-import { useBeat } from "../designer/beat";
-import { moneyText } from "../designer/moneytext";
-import type { Medal, RaceSight } from "../play/races";
-import { hearCount, hearEnd } from "../sound/races";
-import type { LineNow, LinePart } from "./linepart";
-import "./race.css";
+import { useBeat } from "../../designer/beat";
+import { moneyText } from "../../designer/moneytext";
+import type { LineNow, LinePart } from "../../room/linepart";
+import { hearCount, hearEnd } from "./sound";
+import type { Medal, RaceSight } from "./types";
+import "./hud.css";
 
 /** 1 minute and 4.2 seconds is "1:04.2". */
 export function timeText(seconds: number): string {

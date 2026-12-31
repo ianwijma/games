@@ -217,9 +217,9 @@ test("half a second in the air is a jump, but not for a wreck or a boat", () => 
     run(STEP / 2);
     return jumped.mock.calls.length;
   };
-  const enough = Math.ceil(0.5 / STEP) + 1;
-  // Two short ones are not a long one.
-  expect([enough, enough - 3, enough - 3].map((steps) => jumps(steps))).toEqual([1, 0, 0]);
+  // 30 steps are a hair less than half a second. And two short ones are not a long one.
+  const enough = 31;
+  expect([enough, enough - 1, enough - 1].map((steps) => jumps(steps))).toEqual([1, 0, 0]);
   expect([jumps(enough, 99), jumps(enough, 100)]).toEqual([1, 0]);
   // It never comes to that question: see `helm`.
   expect(jumps(enough, 0, "bobber")).toBe(0);
