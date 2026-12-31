@@ -54,6 +54,9 @@ import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
 import { Climbing } from "../play/world/climbing";
+import { Mooring } from "../play/world/mooring";
+import { Nitro } from "../play/world/nitro";
+import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
 import { LiveCity, Visitor, weatherIn } from "../room/city";
 import { type Action as Asks, game } from "../room/game";
@@ -141,6 +144,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
   /** `World`: a player on their own page. */
   player: {
     ...{ "climbs.climbing": "climbing", "climbs.above": "above", "climbs.leapt": "leapt" },
+    ...{ "bottles.tanks": "tanks", "bottles.lit": "lit", "bottles.wild": "wild" },
+    ...{ "belts.belt": "belt", "belts.helmet": "helmet", "belts.helmetsLost": "helmetsLost" },
+    ...{ "mooring.berth": "berth" },
   },
 };
 
@@ -173,6 +179,9 @@ const WITHOUT: Fields = [
   // Whose part it is. All parts of a player that came after the first four have a line here: without it the part itself, which was
   // not there on the base, is left when `MOVED` has taken its state out.
   [Climbing, "me"],
+  [Nitro, "me"],
+  [Wearing, "me"],
+  [Mooring, "me"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.

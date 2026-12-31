@@ -161,6 +161,17 @@ export class Studio {
   }
 }
 
+/** One number for what is in a list for the card. */
+export function codeOf(data: ArrayBufferView): number {
+  const { buffer, byteOffset, byteLength } = data;
+  // Most of them do not begin where a whole number can.
+  const own = byteOffset % 4 === 0 ? buffer : buffer.slice(byteOffset, byteOffset + byteLength);
+  const words = new Uint32Array(own, own === buffer ? byteOffset : 0, byteLength >> 2);
+  let code = 0x811c9dc5;
+  for (const word of words) code = Math.imul(code ^ word, 0x01000193);
+  return code;
+}
+
 /** In centimetres, so the last bit of a sine never matters. And never `-0`. */
 const cm = (v: number): number => Math.round(v * 100) / 100 + 0;
 const hex = (...rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
