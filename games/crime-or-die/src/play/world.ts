@@ -3,18 +3,7 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  HANDS_OFF,
-  STEP,
-  drive,
-  driveOf,
-  inBox,
-  speedOf,
-  turnTo,
-  type Box,
-  type Help,
-  type Steering,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
 import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
@@ -95,6 +84,7 @@ import { Waking } from "./world/waking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
 import { OnDeck } from "./world/ondeck";
+import { CRAWL, RUN, SWIM, WALK, along, runs, towards } from "./world/pace";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -124,10 +114,6 @@ export interface Wish extends Steering {
   /** They changed their mind, and do not throw what they hold back. */
   off?: boolean;
 }
-
-const [WALK, RUN, SWIM, CRAWL] = [4, 7, 1.7, 3.2];
-/** A thumb stick pushed all the way runs. A key is always all the way, so there it takes Shift. */
-const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 /** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
 export const JUMP = 4;
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
@@ -1251,7 +1237,7 @@ export class World extends Indoors implements Guest {
       const [ax, ay, push] = this.towards(wish);
       this.machines.step(ax, ay, push, lowers(wish));
     } else if (this.hoist) this.hoisted();
-    else if (this.lifting) this.carry(this.along(wish));
+    else if (this.lifting) this.carry(along(this, wish));
     else if (this.inBed) this.rest(this.towards(wish));
     else if (this.seat) this.playing();
     else if (this.hideout.step()) hero.v = 0;
@@ -1333,23 +1319,10 @@ export class World extends Indoors implements Guest {
     }
   }
 
-  /** Where somebody on foot wants to go, and how eagerly from 0 to 1. */
+  // --- Which way they want to go, and how fast: see `world/pace.ts` ---
+
   towards(wish: Wish): [ax: number, ay: number, push: number] {
-    // On foot the keys go up, down, left and right on the screen.
-    const [ax, ay] =
-      wish.push > 0
-        ? [Math.cos(wish.toward) * wish.push, Math.sin(wish.toward) * wish.push]
-        : [wish.turn, wish.brake - wish.gas];
-    const len = Math.hypot(ax, ay);
-    if (len === 0) return [0, 0, 0];
-    const [c, s] = [Math.cos(this.sway), Math.sin(this.sway)];
-    return [(ax * c - ay * s) / len, (ax * s + ay * c) / len, Math.min(1, len)];
-  }
-  /** How fast they walk along an escalator that goes that way. */
-  private along(wish: Wish) {
-    const [ax, ay, push] = this.towards(wish);
-    return (dx: number, dy: number, stairs: boolean) =>
-      push * (runs(wish) ? RUN : WALK) * (ax * dx + ay * dy) * (stairs ? 0.75 : 0.6);
+    return towards(this, wish);
   }
 
   // --- Public transport ---
