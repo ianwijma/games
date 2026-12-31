@@ -607,8 +607,8 @@ export const game = defineRealtimeGame<
     jobs.day = head.run?.day ?? null;
     jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
     const asks = jobs.quota ?? jobs.firstDay(Math.max(1, city.guests.size));
-    const isOn = !head.run || head.run.phase === "day";
-    for (const tell of DAYS) tell(city.town, { asks, isOn });
+    const day = { asks, isOn: !head.run || head.run.phase === "day" };
+    for (const tell of DAYS) tell(city.town, day);
     city.town.today = todayOf(city.city, head);
     city.town.dealers.wanted = head.wanted;
     city.town.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
