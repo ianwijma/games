@@ -583,7 +583,9 @@ export const PLANS = {
       ...{ crane: "", within: "", getIn: "", workCrane: "", drives: "", canTakeWheel: "" },
       ...{ takeWheel: "", getOut: "", beside: "", drop: "" },
     },
-    through: ["within", "drives", "getOut", "beside"],
+    // In `workCrane` a constant is called `crane` too.
+    named: { crane: "craneHere" },
+    through: ["within", "getIn", "workCrane", "drives", "getOut", "beside"],
     head: "  // --- Getting in and out: see `world/boarding.ts` ---",
     others: USUAL,
   },
