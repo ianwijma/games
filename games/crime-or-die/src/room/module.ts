@@ -3,15 +3,8 @@ import { GENERATOR_VERSION } from "../map/link";
 import { Board } from "./Board";
 import type { LiveCity } from "./city";
 import type { Config } from "./config";
-import {
-  type Action,
-  type Gone,
-  game,
-  type Head,
-  lobbyOf,
-  MOST_PLAYERS,
-  type Scratch,
-} from "./game";
+import { game, lobbyOf, MOST_PLAYERS, type Scratch } from "./game";
+import type { Action, Gone, Head } from "./head";
 import { COLOURS } from "./page";
 import { RoomSettings, Settings } from "./Settings";
 import type { Controls, Snapshot, TownEvent } from "./wire";

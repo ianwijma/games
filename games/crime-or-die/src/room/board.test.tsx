@@ -25,8 +25,9 @@ import { raised } from "../play/upgrades";
 import { NOTHING_WANTED } from "../play/wanted";
 import type { World } from "../play/world";
 import { mixer } from "../sound/mixer";
+import { WAITS } from "./acts/rules";
 import { Board } from "./Board";
-import { type Head, WAITS } from "./game";
+import type { Head } from "./head";
 import { isOld } from "./levels";
 import { COLOURS, RoomPage } from "./page";
 import { newRun, noTally, type Run } from "./run";
@@ -759,9 +760,9 @@ describe("what each part of the screen is handed, and what it says back", () => 
   test("what happens in the city is said by name, and it stays while something lies over the game", async () => {
     await shows(headOf({ run: runOf({ report: REPORT as never }) }));
     const news = () => box.querySelector(".cod-room-rule")?.textContent;
-    act(() => page.onBanked?.("bo", 700));
+    act(() => page.onNews?.({ k: "banked", by: "bo", much: 700 }));
     expect(news()).toBe("Bo brought $700 to the bank$5,000 to go");
-    act(() => page.onBanked?.("ann", 50));
+    act(() => page.onNews?.({ k: "banked", by: "ann", much: 50 }));
     expect(news()).toBe("You brought $50 to the bank$5,000 to go");
     act(() => page.world?.report?.());
     expect(parts().map).toEqual(["p.cod-room-rule “You brought $50 to the bank”"]);
