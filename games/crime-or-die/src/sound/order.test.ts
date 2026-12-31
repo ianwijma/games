@@ -91,7 +91,8 @@ class Clerk implements Speaker {
     this.kept = new Map(
       [...all].map(([id, { name, ...how }]) => [id, `${name} ${said(how)}`.trimEnd()]),
     );
-    for (const [id, now] of this.kept) if (before.get(id) !== now) this.lines.push(`  ${id}: ${now}`);
+    for (const [id, now] of this.kept)
+      if (before.get(id) !== now) this.lines.push(`  ${id}: ${now}`);
   }
   private kept = new Map<string, string>();
   private write(what: string, how: Hear = {}) {
@@ -159,7 +160,16 @@ function stage({ x, y }: { x: number; y: number }) {
   };
   const flies = (what: Shell["what"], dx: number, more: Partial<Shell> = {}) => {
     const own = { h: 0, dir: 0, lies: 0, by: null, far: 20, gone: 0, near: me.near };
-    town.shells.all.push({ ...at(dx, 3), ...own, what, rests: 0, shop: 0, out: null, rush: 0, ...more });
+    town.shells.all.push({
+      ...at(dx, 3),
+      ...own,
+      what,
+      rests: 0,
+      shop: 0,
+      out: null,
+      rush: 0,
+      ...more,
+    });
   };
   const burns = (dx: number, wide: number, shop = 0) =>
     town.shells.pools.push({ ...at(dx), h: 0, left: 5, by: null, shop, wide });
@@ -171,7 +181,11 @@ function stage({ x, y }: { x: number; y: number }) {
   return { me, town, hero, flow, lines, look, at, car, drives, walker, shot, flies, burns, noise };
 }
 
-const mateAt = (id: string, { x, y }: { x: number; y: number }, more: Partial<Mate> = {}): Mate => ({
+const mateAt = (
+  id: string,
+  { x, y }: { x: number; y: number },
+  more: Partial<Mate> = {},
+): Mate => ({
   ...{ id, x, y, shop: 0, arm: 0, blow: null, car: 0 },
   ...more,
 });
@@ -250,11 +264,16 @@ test("everything that happens once, in one picture", () => {
   ]) {
     noise("money", far, much);
   }
-  for (const what of ["shout", "party", "plunge", "nick", "dogs", "scrape", "punch"]) noise(what, 7);
+  for (const what of ["shout", "party", "plunge", "nick", "dogs", "scrape", "punch"])
+    noise(what, 7);
   for (const what of ["glass", "wood", "leaves", "wall", "pole", "bin"]) noise(what, -8);
   for (const hard of [2, 6]) noise("hit", 5, hard);
-  me.mess.noises.push({ ...{ what: "glass", ...on.at(2), h: 0, place: 9, hard: 1, since: me.now } });
-  me.mess.noises.push({ ...{ what: "glass", ...on.at(2), h: 0, place: 0, hard: 1, since: me.now - 1 } });
+  me.mess.noises.push({
+    ...{ what: "glass", ...on.at(2), h: 0, place: 9, hard: 1, since: me.now },
+  });
+  me.mess.noises.push({
+    ...{ what: "glass", ...on.at(2), h: 0, place: 0, hard: 1, since: me.now - 1 },
+  });
   for (const [k, damage] of [8, 20, 50].entries()) (others[k] as Loose).damage = damage;
   Object.assign(wet, { damage: 30, sunk: 0.1 });
   own.damage = 30;
@@ -290,7 +309,12 @@ test("everything that happens once, in one picture", () => {
   me.inside = shop;
   for (const [k, p] of shop.people.entries()) p.rush = k < 2 ? 3 : 0;
   const line = city.islands[0]?.transit.lines[0] as TransitLine;
-  const ride = { id: { line: 0, service: 0, number: 0 }, title: "T1", system: "tram" as const, line };
+  const ride = {
+    id: { line: 0, service: 0, number: 0 },
+    title: "T1",
+    system: "tram" as const,
+    line,
+  };
   if (me.travels) me.travels.now = { kind: "ride", ...ride } as never;
   fix(me, "climbPart", 0.5);
   Object.assign(hero, { swims: true, down: 1, v: 0 });
@@ -331,7 +355,11 @@ test("a street with traffic and police", () => {
   me.foot = 0.8;
   me.horn = true;
   // More engines than anybody hears at once, and one without.
-  const [skids] = [car("merrow", 14, 3, 12, 0.7), car("army-tank", 40, 6, 6), car("ambulance", 30, 3, 9)];
+  const [skids] = [
+    car("merrow", 14, 3, 12, 0.7),
+    car("army-tank", 40, 6, 6),
+    car("ambulance", 30, 3, 9),
+  ];
   Object.assign(skids, { marks: true, slide: 0.8 });
   const wreck = car("merrow", 11, -4);
   Object.assign(wreck, { damage: 90, fuse: 3 });
@@ -349,7 +377,11 @@ test("a street with traffic and police", () => {
   const flying = { ...over, falls: false, army: false, gun: "off" as const, gx: 0, gy: 0 };
   town.police.chopper.flying = flying;
   const friend = mateAt("b", on.at(9, 2), { horn: true, car: skids.id });
-  const mates = [friend, mateAt("c", on.at(-30), { horn: true }), mateAt("d", on.at(300), { horn: true })];
+  const mates = [
+    friend,
+    mateAt("c", on.at(-30), { horn: true }),
+    mateAt("d", on.at(300), { horn: true }),
+  ];
   look(0.05, { mates });
   me.foot = 0.2;
   Object.assign(own, { vx: 24, burst: false });
@@ -374,10 +406,15 @@ test("a street with traffic and police", () => {
   town.police.chopper.flying = null;
   on.burns(5, 3);
   town.fires.length = 0;
-  fix(town, "hosesFor", () => [
-    { line: [on.at(20), on.at(12)], spray: on.at(10) },
-    { line: [on.at(20), on.at(15)], spray: null },
-  ] as never);
+  fix(
+    town,
+    "hosesFor",
+    () =>
+      [
+        { line: [on.at(20), on.at(12)], spray: on.at(10) },
+        { line: [on.at(20), on.at(15)], spray: null },
+      ] as never,
+  );
   me.fight.armed = numberOfArm("flamer");
   me.fight.blow = { t: 0, dir: 0, side: 1, landed: false };
   look(0.1, { mates: [mateAt("b", on.at(6), { arm: numberOfArm("flamer"), blow: {} })] });
@@ -445,7 +482,15 @@ test("at the sea: boats, a ship that burns, and gulls", () => {
   const ship = out("debtor", 70);
   Object.assign(ship, { damage: 60, fuse: 20 });
   town.spills.begin();
-  const oil = { id: 1, stamp: 0, ...on.at(dx * 20, dy * 20), wide: 9, old: 60, burns: 60, by: null };
+  const oil = {
+    id: 1,
+    stamp: 0,
+    ...on.at(dx * 20, dy * 20),
+    wide: 9,
+    old: 60,
+    burns: 60,
+    by: null,
+  };
   town.spills.oil.all.push({ ...oil, lit: 5 });
   look(0.1);
   // Between two blasts of its horn.
