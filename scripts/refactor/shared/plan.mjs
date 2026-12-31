@@ -2,7 +2,7 @@
 //
 //   files   whole files that move, `[from, to]`
 //   beside  files that are no code and go along with it, `[from, to]` with their endings: the pins of a test, a style sheet
-//   moves  declarations that go to a new file, `{ from, to, about, names }`. More of them may have the same `to`: then the code
+//   moves   declarations that go to a new file, `{ from, to, about, names }`. More of them may have the same `to`: then the code
 //           of the first comes first, and the `about` is on one of them, or the same on more. When none has an `about`, `to` is
 //           a file that is there already, and the code comes below what it has
 //   barrel  `{ file, keeps }`: nobody takes things through this file any more, but for the files whose name begins with `keeps`
