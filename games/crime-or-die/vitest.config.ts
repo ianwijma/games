@@ -69,6 +69,10 @@ export default defineConfig({
     reporters: onCI ? [...configDefaults.reporters, new Clock()] : configDefaults.reporters,
     // Every town makes a lot that is thrown away at once. With more room for that, Node cleans up less often.
     execArgv: ["--max-semi-space-size=64", "--min-semi-space-size=32"],
+    // A test that is the first to make a street takes 3 to 5 seconds, and on a busy machine over 10. The 5 seconds of Vitest itself made
+    // such a test red without a mistake. A file that needs more says so itself, with `vi.setConfig`.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     projects: [
       {
         extends: true,
