@@ -5,6 +5,7 @@ const WORLD = { from: "play/world.ts", of: "World" };
 const USUAL = [...HELPERS, ...PLAYERS];
 /** What a blow is like, that a player gives somebody: `{ vx, vy, hurts, burns }`. */
 const BLOW = "whether whoever is hit burns, and no name of a player";
+const HELICOPTER = "the helicopter of the police in a message, and no player";
 const CHEAT = "a scene writes it, and the line that hands it on gives it to the part";
 
 export const PLANS = {
@@ -125,6 +126,51 @@ export const PLANS = {
     through: ["canMoor"],
     head: "  // --- Tied up, and at anchor: see `world/mooring.ts` ---",
     others: USUAL,
+  },
+  robbing: {
+    ...WORLD,
+    to: "play/world/robbing.ts",
+    part: "Robbing",
+    about: `/**
+ * A hold-up, as whoever does it sees it: which till they could empty, how far they are, and what ends it. What is in a till and which shop
+ * is closed after it: \`holdups.ts\`. No screen.
+ */`,
+    field: "robbery",
+    after: "mooring",
+    says: "/** The till that they empty now. */",
+    names: ["holdup", "letGo", "busyAtTill", "tillHere", "robs", "seesHoldup", "letsTillGo"],
+    outside: ["KNOWS"],
+    stays: { holdup: 'Robbing["holdup"]', busyAtTill: "", tillHere: "", seesHoldup: "" },
+    through: ["holdup", "tillHere"],
+    head: "  // --- A hold-up: see `world/robbing.ts` ---",
+    others: USUAL,
+  },
+  payouts: {
+    ...WORLD,
+    to: "play/world/payouts.ts",
+    part: "Payouts",
+    about: `/**
+ * What paid lately and where, for who shows it: with the combo that it is a part of, and a jump with a car. What a combo is: \`combo.ts\`.
+ * No screen.
+ */`,
+    field: "payouts",
+    after: "robbery",
+    says: "/** What damage and jumps brought them. */",
+    names: ["gained", "chain", "gains", "combo", "air", "leaps"],
+    outside: ["MOST_GAINS"],
+    stays: { gained: { reads: 'Payouts["gained"]' }, gains: "", combo: "" },
+    through: ["combo"],
+    head: "  // --- What paid: see `world/payouts.ts` ---",
+    others: [
+      ...USUAL,
+      ["air", "room/wire/air.ts", "near.air = null;", HELICOPTER],
+      [
+        "air",
+        "room/wire/air.ts",
+        "near.air = { x: ax, y: ay, lx, ly, h, dir, whole, ...does, gun, gx, gy };",
+        HELICOPTER,
+      ],
+    ],
   },
   climbing: {
     from: "play/world.ts",
