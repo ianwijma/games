@@ -57,7 +57,14 @@ import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
 import { StreetOnPage } from "./mirror/street";
 import { TrafficOnPage } from "./mirror/traffic";
-import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
+import {
+  BREAKS,
+  FOLLOWS,
+  NIGHTS,
+  type PageSystems,
+  PICTURES,
+  pageSystemsOf,
+} from "./pagesystems";
 import { hears } from "./parts";
 import type { Took } from "./saved";
 import {
@@ -355,6 +362,9 @@ export class Mirror extends Town {
    * The town counted further than this page did. The page is new and goes on from the one before it, or old
    * reports reached a town that just began again. It takes what waits here for old news, so that gets the
    * numbers after those.
+   *
+   * **A feature that keeps the number of a report stands here and in `begins` by its name,** and not in a list. With one list for both,
+   * `gambling.sat` would get a new number too. It does not today, and that is a mistake (#420). Whoever repairs that can make the list.
    */
   private renumber(ack: number) {
     if (ack < this.first + this.reports.length) return;
@@ -377,17 +387,12 @@ export class Mirror extends Town {
   private arrives = true;
   /** After a reload they still sit in the car they were in, as soon as its looks are here. */
   private returns = false;
-  /** The owner's device begins again, or this page was away: what is known here does not count any more. */
+  /** The owner's device begins again, or this page was away: what is known here does not count any more. Of what: `BREAKS`. */
   forget() {
     this.fresh = true;
     this.heard.length = 0;
     this.shownAt = Number.NaN;
-    this.traffic.forgets();
-    this.street.forgets();
-    this.hooks.cranes.clear();
-    // They stay where they are until there is news of them.
-    this.jetties.floats.clear();
-    this.hooks.doubts = 0;
+    for (const go of BREAKS) go(this);
     const { car: drives, rides } = this.me?.hero ?? {};
     const own = [drives, rides, this.me?.machines.holds].filter((c) => !!c);
     for (const car of [...this.loose]) if (!own.includes(car)) this.remove(car);
@@ -406,22 +411,17 @@ export class Mirror extends Town {
   /**
    * Another day: overnight the owner's device repaired the city, and has a new town in it. Everything that was
    * loose here goes, and everything that was gone is back. Whoever plays has to be out of their car already.
+   * What else is about yesterday: `NIGHTS`.
    */
   dawn() {
-    [this.wheel, this.beside, this.hooks.had] = [null, null, null];
+    [this.wheel, this.beside] = [null, null];
     // What was not told yet is about yesterday. The numbers go on, because the owner's device goes on counting.
     this.first += this.reports.length;
     this.reports.length = 0;
     this.forget();
     for (const [name, { x, y }] of this.names) this.stands.bringBack(name, x, y);
     this.names.clear();
-    this.fires.length = 0;
-    this.effects.length = 0;
-    this.shells.all.length = 0;
-    this.shells.pools.length = 0;
-    this.mess.clean();
-    this.dealers.overnight();
-    this.callers.forgets();
+    for (const go of NIGHTS) go(this);
   }
 
   /** Whether the car they drive is theirs on the owner's device too. */
@@ -496,17 +496,17 @@ export class Mirror extends Town {
 
   // --- Where everything is, for one picture ---
 
-  /** Everything that was in the last message before this moment. The rest is gone. */
+  /** Everything that was in the last message before this moment. The rest is gone. Who, and in which order: `PICTURES`. */
   private place(now: number) {
     const passed = Number.isNaN(this.shownAt) ? 0 : Math.min(0.1, Math.max(0, now - this.shownAt));
     this.shownAt = now;
     let known = Number.NEGATIVE_INFINITY;
     for (const t of this.heard) if (t <= now) known = t;
-    this.traffic.goes(now, known);
-    this.street.goes(now, known, passed);
+    for (const go of PICTURES) go(this, now, passed, known);
+  }
+  /** The loose cars: see `mirror/cars.ts`. */
+  slides(now: number, known: number) {
     for (const [car, f] of [...this.cars]) rolls(this, car, f, now, known);
-    this.chopper.flies(passed);
-    this.hooks.swings(now);
   }
 
   // --- What the player does: here at once, and as a report to the owner's device ---

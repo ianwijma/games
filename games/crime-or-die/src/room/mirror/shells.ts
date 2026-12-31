@@ -17,4 +17,9 @@ export class ShellsOnPage extends Shells {
   follows() {
     this.moves(false);
   }
+  /** Nothing of yesterday flies or burns. The owner's device has a new town by then, and a page goes on with the same one. */
+  overnight() {
+    this.all.length = 0;
+    this.pools.length = 0;
+  }
 }

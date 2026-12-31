@@ -3,7 +3,8 @@
  * written by hand as that one: nothing adds itself when its file loads.
  *
  * **A page does not run the rules.** The owner's device does, and says what came of it. Of the lists of the town only `BEGINS` runs on a
- * page. What a page does in a step stands in `FOLLOWS`.
+ * page. What a page does itself stands in four lists of its own: `FOLLOWS` in a step, `PICTURES` in a picture, `BREAKS` after a break in
+ * the connection, and `NIGHTS` after a night. What it does with a message is in `parts.ts`.
  *
  * **What somebody does goes up as a report, instead of being done.** For a rule in a system the page has a class of its own, that extends
  * the one with the rule: it replaces a method, and sends. What a page knows of it, and the town does not, is a field of that class. A rule
@@ -67,18 +68,40 @@ export const pageSystemsOf = (page: PageHost): PageSystems =>
     Object.entries(PAGE_CLASSES).map(([name, Kind]) => [name, new Kind(page)]),
   ) as unknown as PageSystems;
 
-/** What `Mirror` still does itself in a step, because its state is there. A feature that moves takes its own one out of here. */
+/** What `Mirror` still does itself in these lists, because its state is there. A feature that moves takes its own one out of here. */
 interface Itself {
   leftWheel(): void;
   leftSeat(): void;
   rollsOn(): void;
   fades(): void;
+  slides(now: number, known: number): void;
   /** Pieces of it that are no system yet: see `mirror/piece.ts`. */
-  readonly hooks: { letsDown(): void };
-  readonly jetties: { floatOn(): void };
+  readonly hooks: {
+    letsDown(): void;
+    forgets(): void;
+    overnight(): void;
+    swings(now: number): void;
+  };
+  readonly jetties: { floatOn(): void; forgets(): void };
+  readonly chopper: { flies(passed: number): void };
+  readonly traffic: { forgets(): void; goes(now: number, known: number): void };
+  readonly street: { forgets(): void; goes(now: number, known: number, passed: number): void };
 }
-/** One line of the list: what it does on this page. */
+/**
+ * One line of a list: what it does on this page. **Whoever becomes a system changes one word in its own lines,** `page.hooks` into
+ * `page.systems.docks`, and nothing else in here.
+ */
 export type PageStep = (page: PageHost & Itself) => void;
+/**
+ * The same for a picture: the moment of it, the seconds since the last one, and the moment of the last message before it. What was not in
+ * that message is gone. Not in an object, because this runs in every picture.
+ */
+export type PictureStep = (
+  page: PageHost & Itself,
+  now: number,
+  passed: number,
+  known: number,
+) => void;
 
 /**
  * One step of a page, after its player moved. **The order is that of the game,** so a line never changes its place.
@@ -101,4 +124,45 @@ export const FOLLOWS: readonly PageStep[] = [
   (page) => page.ships.drags([], page.bags),
   (page) => page.dirty(),
   (page) => page.fades(),
+];
+
+/**
+ * Where everything is, for one picture: what a message told moves on from there. **The order is that of the game:** somebody who was hit a
+ * moment ago slides along the street by themselves, and bumps into the traffic where it is now, and into a loose car where it was in the
+ * last picture. Of the last two nobody found a reason.
+ */
+export const PICTURES: readonly PictureStep[] = [
+  (page, now, _passed, known) => page.traffic.goes(now, known),
+  (page, now, passed, known) => page.street.goes(now, known, passed),
+  (page, now, _passed, known) => page.slides(now, known),
+  (page, _now, passed) => page.chopper.flies(passed),
+  (page, now) => page.hooks.swings(now),
+];
+
+/**
+ * After a break in the connection, or when the owner's device begins again: what somebody heard, and does not count any more. `forget` of
+ * `Mirror` walks this before it lets go of the loose cars.
+ *
+ * **Not in here is what stays until there is news of it,** such as the helicopter, a job, the table where they play and what burns. Whoever
+ * has something like that adds no line. `pagebreaks.test.ts` has all of it. Nobody asks another one meanwhile, so the order does not matter.
+ */
+export const BREAKS: readonly PageStep[] = [
+  (page) => page.traffic.forgets(),
+  (page) => page.street.forgets(),
+  (page) => page.hooks.forgets(),
+  (page) => page.jetties.forgets(),
+];
+
+/**
+ * Another day: what is about yesterday, and no news says so. **A night is a break too:** `dawn` of `Mirror` walks `BREAKS` first, so here
+ * stands only what comes on top of that. Again nobody asks another one.
+ */
+export const NIGHTS: readonly PageStep[] = [
+  (page) => page.hooks.overnight(),
+  (page) => page.fires.splice(0),
+  (page) => page.effects.splice(0),
+  (page) => page.systems.shells.overnight(),
+  (page) => page.mess.clean(),
+  (page) => page.dealers.overnight(),
+  (page) => page.callers.forgets(),
 ];
