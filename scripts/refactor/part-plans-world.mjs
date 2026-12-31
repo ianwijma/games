@@ -326,6 +326,54 @@ export const PLANS = {
     head: "  // --- In a car that fell in the water: see `world/drowning.ts` ---",
     others: USUAL,
   },
+  harm: {
+    ...WORLD,
+    to: "play/world/harm.ts",
+    part: "Harm",
+    about: `/**
+ * What hurts them, and how they go down: at zero they lie there, and when nobody can come or they do not want to wait they give up. What was
+ * the last bit, and what they had on them, is remembered for the bill. How much something hurts: \`people/health.ts\`. No screen.
+ */`,
+    field: "harm",
+    after: "visits",
+    says: "/** What hurts them, and how they went down. */",
+    names: ["lost", "how", "bill", "thrown", "throws", "hurt", "collapse", "giveUp"],
+    at: "how",
+    outside: ["SENTENCED", "FLIGHT"],
+    stays: {
+      ...{ lost: "number", how: "End", bill: "Past | null", thrown: 'Harm["thrown"]' },
+      ...{ throws: "", hurt: "", collapse: "", giveUp: "" },
+    },
+    // Tests replace `hurt`, those of the screen put the other two over a player, and `giveUp` is in `ASKS`.
+    through: ["lost", "bill", "hurt", "giveUp"],
+    head: "  // --- Health: see `world/harm.ts` ---",
+    others: USUAL,
+  },
+  waking: {
+    ...WORLD,
+    to: "play/world/waking.ts",
+    part: "Waking",
+    about: `/**
+ * What time does to them, and getting up again: a friend helped them, they wake up in a hospital, a cell or the prison, or another day
+ * begins. Lying in that bed: \`indoors.ts\`. No screen.
+ */`,
+    field: "waking",
+    after: "harm",
+    says: "/** Getting better, and waking up. */",
+    names: [
+      ...["getUp", "comeBack", "recover", "sentenced", "cells", "wake", "woke", "wakeAt"],
+      ...["dawn", "arrive"],
+    ],
+    outside: [],
+    stays: {
+      ...{ getUp: "", comeBack: "", sentenced: "boolean", cells: "", woke: "number" },
+      ...{ dawn: "", arrive: "" },
+    },
+    // The tests of the screen put the first over a player, and `play/goingdown.test.ts` replaces the other.
+    through: ["woke", "arrive"],
+    head: "  // --- Getting better, and waking up: see `world/waking.ts` ---",
+    others: USUAL,
+  },
   climbing: {
     from: "play/world.ts",
     of: "World",
