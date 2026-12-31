@@ -5,10 +5,8 @@ import type { Inside } from "../../shops/inside";
 import type { Goods } from "../../shops/kind";
 import { LIFT } from "../../shops/mall";
 import type { Lift } from "../../shops/room";
-import { Part } from "../part";
 import type { Indoors } from "../indoors";
-
-
+import { Part } from "../part";
 
 export class Lifts extends Part<Indoors> {
   /** In the lift: to which floor, and how long the ride takes already. */
