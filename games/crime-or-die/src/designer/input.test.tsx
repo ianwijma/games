@@ -341,6 +341,11 @@ describe("fingers and a mouse on the map", () => {
       step("to the left and up", () => finger(PAD, "pointermove", 270, 170));
       step("to the right and down", () => finger(PAD, "pointermove", 362, 240));
       step("it goes", () => finger(PAD, "pointerup", 362, 240));
+      step("they get out", () => {
+        me.hero.car = null;
+      });
+      step("on foot a finger comes down", () => finger(PAD, "pointerdown", 300, 200));
+      step("and still points where they walk", () => finger(PAD, "pointermove", 270, 170));
     } finally {
       steers("thumb", "points");
     }
@@ -612,6 +617,18 @@ describe("the keys, one after another", () => {
       step("a number on the right", () => key("keydown", "Numpad0"));
     },
   );
+  const drives = () => {
+    me.hero.car = car("merrow");
+    is({ nitro: { full: 0.5 } });
+  };
+  story("keys at the wheel, that turn it softly", drives, {}, () => {
+    step("to the right", () => key("keydown", "KeyD"));
+    for (const n of [2, 3]) step(`step ${n}`, () => {});
+    step("and let go", () => key("keyup", "KeyD"));
+    for (const n of [2, 3]) step(`step ${n}`, () => {});
+    step("the key to run is for the nitro", () => key("keydown", "ShiftLeft"));
+    step("and up", () => key("keyup", "ShiftLeft"));
+  });
   const beside = () =>
     is({ patient: () => ({ name: "Ann" }), tending: { id: "p1", t: 1 }, aids: 4 });
   story("a key that helps", beside, {}, () => {
@@ -753,6 +770,7 @@ describe("a controller", () => {
       step("left, half", () => sticks(0.5, 0, 0, 0));
       step("left, all the way", () => sticks(-0.6, 0.8, 0, 0));
       step("right, a hand that rests", () => sticks(0, 0, 0.3, 0));
+      step("right, a bit", () => sticks(0, 0, 0.45, 0));
       step("right", () => sticks(0, 0, 0, 1));
       step("the weapons open", () => {
         push("lb");
@@ -792,6 +810,10 @@ describe("a controller", () => {
       });
       step("a key", () => key("keydown", "KeyD"));
       step("and one more", () => key("keydown", "KeyW"));
+      step("the other way, and that is no brake", () => {
+        key("keyup", "KeyW");
+        key("keydown", "KeyS");
+      });
     } finally {
       steers("stick", "turns");
       steers("keys", "turns");
@@ -825,11 +847,20 @@ describe("what comes and goes", () => {
       then("flat tyres", () => sitsIn(car("merrow", { flat: true })));
       then("another car with flat tyres", () => sitsIn(car("merrow", { flat: true })));
       then("a bridge", () => me.town.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 }));
-      then("another bridge while nobody is after them", () => {
+      const calm = () => {
         law({ heat: 0 });
         me.town.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 });
-      });
+      };
+      then("another bridge while nobody is after them", calm, 1);
+      then("that is no news when somebody is, right after it", () => law({ heat: 2, seen: true }));
+      then("nobody again", () => law({ heat: 0 }));
       then("heat 5", () => law({ heat: ALL_OUT, seen: true }));
+      then("the light is on them, but nobody sees them", () => {
+        law({ heat: ALL_OUT, seen: false });
+        flies({ sees: true, army: false });
+      });
+      then("somebody does", () => law({ heat: ALL_OUT, seen: true }));
+      then("it goes", () => flies(null), 1);
       then("the helicopter comes", () => flies({ sees: false, army: false }), 1);
       then("it sees them", () => flies({ sees: true, army: false }));
       then("it loses them", () => flies({ sees: false, army: false }), 1);
@@ -1017,6 +1048,11 @@ describe("the phone", () => {
       step("the same", says(2));
       step("one was read", says(1));
       step("and one more", says(2));
+      step("one while the phone comes out", () => {
+        click(the(".cod-clock"));
+        props = { ...props, apps: [{ ...own, news: 3 }] };
+        root.render(<Play {...props} />);
+      });
     },
   );
 });
@@ -1043,6 +1079,13 @@ describe("how it begins and ends", () => {
         return () => spy.mockRestore();
       }),
     );
+    // On an element only that of the touches counts: React listens to everything else.
+    const { addEventListener: adds } = EventTarget.prototype;
+    const whole = function (this: HTMLElement, ...all: Parameters<typeof adds>) {
+      if (all[0] === "touchstart" && this.matches(".cod-play")) heard.push("add screen touchstart");
+      adds.apply(this, all);
+    };
+    Object.assign(HTMLElement.prototype, { addEventListener: whole });
     const [every, stop] = [globalThis.setInterval, globalThis.clearInterval];
     globalThis.setInterval = ((call: () => void, ms: number) => {
       heard.push(`every ${ms}`);
@@ -1056,6 +1099,7 @@ describe("how it begins and ends", () => {
       during();
     } finally {
       for (const b of back) b();
+      Reflect.deleteProperty(HTMLElement.prototype, "addEventListener");
       Object.assign(globalThis, { setInterval: every, clearInterval: stop });
     }
     return heard;
@@ -1087,6 +1131,20 @@ describe("how it begins and ends", () => {
       step("its last app", () => click(the(".cod-apps li:last-child button")));
     },
   );
+  test("the day is that of the newest answer, and nobody to play with is no reason to fall over", () => {
+    const DAY: DayNow = { day: 3, left: 95, banked: 1200, quota: 5000 };
+    shows(() => {}, { day: DAY });
+    expect(the(".cod-clock small").textContent).toBe("Day 3");
+    props = { ...props, day: () => ({ ...DAY, day: 4 }) };
+    draw();
+    beat();
+    expect(the(".cod-clock small").textContent).toBe("Day 4");
+    gone();
+    props = { ...props, begin: () => null };
+    mounts();
+    expect(the(".cod-play > footer").querySelectorAll("button").length).toBe(0);
+    gone();
+  });
   test("whoever leaves with a key down does not walk on", () => {
     shows(() => {});
     act(() => {

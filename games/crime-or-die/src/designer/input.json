@@ -28,7 +28,10 @@
     "a finger comes down: off=false, stick=290px 180px and 0px",
     "to the left and up: toward=-2.36, gas=0.61, turn=-0.26, stick=290px 180px and -30px -30px",
     "to the right and down: toward=0.57, gas=0, brake=0.89, turn=1, stick=290px 180px and 52.0984px 33.6119px",
-    "it goes: toward=0, brake=0, turn=0, stick=away"
+    "it goes: toward=0, brake=0, turn=0, stick=away",
+    "they get out: nothing",
+    "on foot a finger comes down: stick=290px 180px and 0px",
+    "and still points where they walk: toward=-2.36, push=0.56, stick=290px 180px and -30px -30px"
   ],
   "a mouse on foot": [
     "it moves: aim=0, exact=true, far=21.25",
@@ -564,6 +567,7 @@
     "left, half: push=0.43",
     "left, all the way: toward=2.21, push=1",
     "right, a hand that rests: toward=0, push=0",
+    "right, a bit: aim=0, out=0.36",
     "right: aim=1.57, out=1",
     "the weapons open: takeWheel, drop, aim=null, out=null, weapons=true",
     "right, for the weapons: nothing",
@@ -631,6 +635,7 @@
     "left, half: turn=0.29",
     "left, all the way: turn=-0.46",
     "right, a hand that rests: turn=0",
+    "right, a bit: aim=0, out=0.36",
     "right: aim=1.57, out=1",
     "the weapons open: takeWheel, drop, aim=null, out=null, weapons=true",
     "right, for the weapons: nothing",
@@ -645,7 +650,8 @@
     "backwards: brake=1, turn=0",
     "it is pulled out: brake=0",
     "a key: not for the browser, push=1",
-    "and one more: not for the browser, toward=-0.79"
+    "and one more: not for the browser, toward=-0.79",
+    "the other way, and that is no brake: not for the browser, toward=0.79"
   ],
   "news of the police": [
     "flat tyres",
@@ -659,10 +665,18 @@
     "  4.0: nothing",
     "another bridge while nobody is after them",
     "  0.0: You lost them",
+    "that is no news when somebody is, right after it",
+    "nobody again",
+    "  0.0: You lost them",
     "  2.7: nothing",
     "heat 5",
     "  0.0: $150 every 10 seconds",
     "  4.0: nothing",
+    "the light is on them, but nobody sees them",
+    "somebody does",
+    "  0.0: The helicopter sees you",
+    "  4.0: nothing",
+    "it goes",
     "the helicopter comes",
     "it sees them",
     "  0.0: The helicopter sees you",
@@ -771,7 +785,8 @@
     "two new ones: sound message",
     "the same: nothing",
     "one was read: nothing",
-    "and one more: sound message"
+    "and one more: sound message",
+    "one while the phone comes out: sound tap, sound open, sound message, phone=Phone"
   ],
   "who listens": [
     "it begins",
@@ -789,6 +804,7 @@
     "add window keydown, before all others",
     "add window keyup, before all others",
     "add window blur",
+    "add screen touchstart",
     "every 120",
     "it ends",
     "remove window gamepadconnected",
@@ -811,5 +827,15 @@
     "Escape: stops, not for the browser",
     "the phone comes out: sound tap, sound open, phone=Phone",
     "its last app: sound tap, stops"
+  ],
+  "keys at the wheel, that turn it softly": [
+    "to the right: not for the browser, turn=0.14",
+    "step 2: turn=0.28",
+    "step 3: turn=0.42",
+    "and let go: turn=0.21",
+    "step 2: turn=0",
+    "step 3: nothing",
+    "the key to run is for the nitro: not for the browser, run=true, special=true",
+    "and up: run=false, special=false"
   ]
 }
