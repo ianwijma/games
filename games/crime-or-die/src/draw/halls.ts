@@ -9,10 +9,10 @@ import { stateIn } from "./room";
 import type { Solids } from "./solids";
 
 /** Further away than this nobody in a station can be seen. */
-export const FAR_FOLK = 60;
+const FAR_FOLK = 60;
 
 /** Everybody who walks through a station. */
-export function drawHall(life: Life, s: Solids, hall: Concourse, world: World, clock: number) {
+function drawHall(life: Life, s: Solids, hall: Concourse, world: World, clock: number) {
   const { mess, hero } = world;
   const { dolls } = world.town;
   for (const p of hall.people) {
@@ -30,5 +30,23 @@ export function drawHall(life: Life, s: Solids, hall: Concourse, world: World, c
       drawPerson(own, p.look, { ...at, state, clock, out: p.hurt, flinch: mess.flinching(p) });
     }
     if (p.burns > 0) flames(own.at(p.a, p.b, 1, 0, h), 0.3, 0.7, clock);
+  }
+}
+
+/** Those of the elevated train can be seen from the street. The metro has a picture of its own: see `drawBelow`. */
+export function drawHighHalls(life: Life, world: World, clock: number) {
+  for (const hall of world.halls) if (!hall.deep) drawHall(life, life.solids, hall, world, clock);
+}
+/** Those of the metro, for who is down there. */
+export function drawDeepHalls(life: Life, world: World, clock: number) {
+  for (const h of world.halls) if (h.deep) drawHall(life, life.inner, h, world, clock);
+}
+/** Officers who came down after them. Those on a deeper floor are in the light of that one. */
+export function drawRaiders(life: Life, world: World, clock: number) {
+  const { flow, hall, hero } = world;
+  for (const w of hall?.deep ? world.raiders : []) {
+    const up = w.low - hero.h;
+    if (up > 2.4 || Math.hypot(w.x - hero.x, w.y - hero.y) > FAR_FOLK) continue;
+    life.walker(flow, w, clock, flow.part(clock), false, up < -2.4 ? life.low : life.inner);
   }
 }

@@ -4,7 +4,7 @@
  * - `frames.json`: what the graphics card is told. Which program, how it blends, what it does with the depth, what the shader is
  *   told, and how many points or copies of what. Whoever paints two layers of the ground the other way round is red here.
  * - `boxes.json`: every box and every pool of light near the player that is made again for each picture, in the order in which they are
- *   drawn: people, cars, fire, and all that a drawer of `play.ts` draws. Whoever swaps two drawers is red here.
+ *   drawn: people, cars, fire, and all that a drawer of `drawers.ts` draws. Whoever swaps two drawers is red here.
  *
  * Code that only moved gives the same, byte for byte. When a change is meant, store them again as `map/testpins.ts` says, and read
  * the difference: `PINS=write npx vitest run src/draw/frames.test.ts`. What is in the worlds is in `testworlds.ts`.
@@ -13,6 +13,11 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
+import type { City } from "../map/types";
+import { DRAWERS } from "./drawers";
+import { Life } from "./life";
+import type { Drawer, Drawing } from "./part";
+import { drawBelow, drawPlay } from "./play";
 import { type Picture, Studio } from "./testview";
 import { VIEWS, WORLDS } from "./testworlds";
 
@@ -24,9 +29,10 @@ const ALL = { ...VIEWS, ...WORLDS };
 /** All of them are made in the same order, in one city: making that and handing it to the card takes longer than the rest. */
 const made = new Map<string, Picture>();
 let studio: Studio | null = null;
+let city: City;
 beforeAll(() => {
   // Trams, elevated trains and metro on every island.
-  const city = makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
+  city = makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
   studio = new Studio(city);
   for (const [name, make] of Object.entries(ALL)) made.set(name, make(studio, city));
 });
@@ -52,5 +58,84 @@ describe("a picture", () => {
         name,
       ).toEqual([]);
     }
+  });
+});
+
+/** How many bytes there are in all of its layers by now. */
+const sizeOf = ({ solids, inner, low, ghost, above, glows }: Life) =>
+  [solids, inner, low, ghost, above].reduce((n, s) => n + s.out.size + s.tips.size, glows.size);
+
+describe("what a drawer leaves to others", () => {
+  /** Somebody in one of the worlds, and what is drawn of it now: on the street, or down in the metro. */
+  const someoneIn = (world: "poles" | "metro") => {
+    const s = studio as Studio;
+    WORLDS[world](s, city);
+    const me = s.known;
+    const drawn = () => {
+      const life = new Life(city.terrain);
+      (world === "metro" ? drawBelow : drawPlay)(life, [], me, s.now);
+      return life;
+    };
+    return { me, drawn };
+  };
+
+  test("a car on fire is not a tree on fire", () => {
+    const { me, drawn } = someoneIn("poles");
+    const before = sizeOf(drawn());
+    const { x, y } = me.hero;
+    const fire = { x, y, h: 0, high: 2, size: 2, since: me.now, left: 9, water: 9, car: null };
+    me.town.fires.push({ ...fire, tree: null });
+    expect(sizeOf(drawn())).toBe(before);
+    me.town.fires.push({ ...fire, tree: { x, y } as never });
+    expect(sizeOf(drawn())).toBeGreaterThan(before);
+  });
+
+  test("in the metro there is nobody of an elevated station", () => {
+    const { me, drawn } = someoneIn("metro");
+    const before = sizeOf(drawn());
+    const high = me.halls.map((hall) => Object.create(hall, { deep: { value: false } }));
+    me.halls = [...me.halls, ...high];
+    expect(sizeOf(drawn())).toBe(before);
+  });
+
+  test("an officer on a deeper floor is in the light of that floor", () => {
+    const { me, drawn } = someoneIn("metro");
+    const before = drawn();
+    const [officer] = me.raiders;
+    if (!officer) throw new Error("nobody came down");
+    officer.low = me.hero.h - 4;
+    const after = drawn();
+    expect(after.low.out.size).toBeGreaterThan(before.low.out.size);
+    expect(after.inner.out.size).toBeLessThan(before.inner.out.size);
+  });
+
+  test("in a train under the ground there is nothing that lies on the street above it", () => {
+    const { me, drawn } = someoneIn("metro");
+    Object.defineProperty(me, "hall", { get: () => null });
+    const before = sizeOf(drawn());
+    me.town.supplies.drop("cash", me.hero, { much: 50 });
+    expect(sizeOf(drawn())).toBe(before);
+  });
+});
+
+describe("every drawer has something in a picture, or nobody would see that it changes places", () => {
+  test.each([
+    ["street", "everything"],
+    ["below", "metro"],
+  ] as const)("%s: in the world %s", (way, world) => {
+    const own = DRAWERS.filter((d) => d[way]);
+    const adds = own.map(() => 0);
+    const spies = own.map((d, k) => {
+      const draw = d[way] as (at: Drawing) => void;
+      return vi.spyOn(d as Required<Drawer>, way).mockImplementation((at) => {
+        const before = sizeOf(at.life);
+        draw(at);
+        adds[k] = sizeOf(at.life) - before;
+      });
+    });
+    WORLDS[world](studio as Studio, city);
+    for (const spy of spies) spy.mockRestore();
+    // The places in the list of those that draw nothing.
+    expect(own.filter((_, k) => adds[k] === 0).map((d) => DRAWERS.indexOf(d))).toEqual([]);
   });
 });
