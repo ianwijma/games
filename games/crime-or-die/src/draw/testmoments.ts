@@ -9,6 +9,7 @@ import { giveHeft } from "../drive/heft";
 import type { Settings } from "../map/settings";
 import { type City, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/types";
 import { bitesAt } from "../play/bites";
+import { planOf } from "../play/stationplan";
 import { testSpot } from "../play/testspot";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
@@ -48,6 +49,9 @@ function goesDown({ me: { travels }, hero }: Pick<Stage, "me" | "hero">, city: C
   const { island, o } = stationOf(city, "metro");
   if (!travels) throw new Error("no trains");
   const walk = travels.walkOf(island, o.stop);
+  // Somebody was there before: the first one looks round for a few seconds until it is known where people can walk.
+  const plan = planOf(walk);
+  while (!plan.ready) plan.explore(1000);
   const floor = o.floors.findIndex((f) => f.kind === "platform");
   const { x, y, at } = walk.onPlatform(o, floor, o.x, o.y);
   Object.assign(hero, { x, y });

@@ -14,7 +14,7 @@ import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { Card, canvasOn, type Drawn, plainCanvas } from "./testcard";
 import { CityView } from "./view";
 import * as states from "./viewstate";
-import { Spray } from "./water";
+import { Spray, Waves } from "./water";
 import { Sky } from "./weather";
 
 /** What is about the moment: an empty street on a clear afternoon, where the clock stands still. */
@@ -113,7 +113,10 @@ export class Studio {
    */
   forgets() {
     this.unthrown();
-    Object.assign(this.view.live, { spray: new Spray(), sprayed: 0 });
+    const { live, drawn, gl } = this.view;
+    Object.assign(live, { spray: new Spray(), sprayed: 0 });
+    // While nobody plays there is still the sea of whoever played last in here.
+    drawn.waves = new Waves(gl);
     this.last = null;
   }
   private readonly back: { mockRestore: () => void } | null = null;
