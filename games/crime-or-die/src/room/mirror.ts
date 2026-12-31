@@ -6,8 +6,8 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
-import { hang, STEP, turnTo } from "../drive/car";
-import { type Moor, ROPE } from "../drive/drift";
+import { hang, turnTo } from "../drive/car";
+import { ROPE, type Moor } from "../drive/drift";
 import { crashTips, giveHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
@@ -19,16 +19,15 @@ import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
-import { lastsFor, SWIMS } from "../play/effects";
-import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
+import { SWIMS, lastsFor } from "../play/effects";
+import { DEALS, PLACES, badgeOf, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
-import { aimOf, MOST_AIMS } from "../play/hitlist";
+import { MOST_AIMS, aimOf } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
-import { type Loose, standing } from "../play/loose";
-import type { Raft } from "../play/rafts";
+import { standing, type Loose } from "../play/loose";
 import type { Line as ShotLine } from "../play/seats";
 import type { Shove } from "../play/shove";
 import { fellIn } from "../play/sinking";
@@ -38,7 +37,7 @@ import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { HASTES, type Leaver } from "../shops/comings";
-import { type Company, shopId } from "../shops/company";
+import { shopId, type Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
@@ -56,28 +55,12 @@ import { CranesOnPage } from "./mirror/cranes";
 import { afloat, deckOf } from "./mirror/decks";
 import { happened } from "./mirror/events";
 import { OilOnPage } from "./mirror/oil";
-import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
+import { FOLLOWS, pageSystemsOf, type PageSystems } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
-import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
-import {
-  type Controls,
-  FLEET,
-  isNewer,
-  MOST_LINES,
-  MOST_REPORTS,
-  NEUTRAL,
-  type Near,
-  type NearBody,
-  type NearCar,
-  type NearRaft,
-  type NearWalker,
-  type Pose,
-  packControls,
-  type Report,
-  soundOfCar,
-  type TownEvent,
-} from "./wire";
+import { Track, curve, mix, mixTurn, type Sample } from "./tempo";
+import { FLEET, MOST_LINES, MOST_REPORTS, NEUTRAL, isNewer, packControls, soundOfCar, type Controls, type Near, type NearBody, type NearCar, type NearWalker, type Pose, type Report, type TownEvent } from "./wire";
+import { RaftsOnPage } from "./mirror/rafts";
 
 /** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
 const [OWN, BLEND] = [0.45, 0.4];
@@ -276,6 +259,8 @@ export class Mirror extends Town {
   readonly hooks = new CranesOnPage(this);
   /** What it heard of the oil on the sea. */
   readonly oils = new OilOnPage(this);
+  /** Where the loose parts of piers are in the town. */
+  readonly jetties = new RaftsOnPage(this);
   declare readonly flow: MirrorFlow;
   declare readonly systems: PageSystems;
   /** These, and some others that are not private, are for the pieces in `mirror/`: see `ThisPage` there. */
@@ -493,7 +478,7 @@ export class Mirror extends Town {
       f.id = near.car;
       this.byId.set(near.car, own);
     }
-    this.adrift(near.rafts);
+    this.jetties.adrift(near.rafts);
     this.oils.slicks(near.oil);
     for (const c of near.cars) this.car(t, c);
     this.hooks.lifted(t, near);
@@ -556,7 +541,7 @@ export class Mirror extends Town {
     this.folk.clear();
     this.hooks.cranes.clear();
     // They stay where they are until there is news of them.
-    this.floats.clear();
+    this.jetties.floats.clear();
     this.hooks.doubts = 0;
     const { car: drives, rides } = this.me?.hero ?? {};
     const own = [drives, rides, this.me?.machines.holds].filter((c) => !!c);
@@ -1335,55 +1320,10 @@ export class Mirror extends Town {
     if (this.once(`box:${this.refTo(box)}`)) this.send(["unbox", this.refTo(box)]);
   }
 
-  /** Where the owner's device has each part of a pier that floats. */
-  private readonly floats = new Map<Raft, NearRaft>();
-  /** News about those that are close. A device that took over counts from the start again, so what was here before is made again. */
-  private adrift(all: readonly NearRaft[] | null) {
-    if (!all) return;
-    const { rafts, floats } = this;
-    for (const news of all) {
-      const { id, look, vx, vy, spin } = news;
-      let raft = rafts.all.find((r) => r.id === id);
-      if (look && (!raft || raft.stamp !== look.stamp || !floats.has(raft))) {
-        const { planks } = this.ground;
-        const part = look.keys.map((key) => planks.of(key)).filter((p) => p !== undefined);
-        if (part.length === 0) continue;
-        raft = rafts.comes(id, look.stamp, part, news);
-      }
-      if (!raft) continue;
-      Object.assign(raft, { vx, vy, spin });
-      floats.set(raft, { ...news });
-    }
-    for (const raft of floats.keys()) if (!rafts.all.includes(raft)) floats.delete(raft);
-    // Close by they hear of all of them, so one that is not in there fell apart.
-    const { x, y } = this.me?.focus() ?? { x: Infinity, y: Infinity };
-    if (all.length >= 8) return;
-    for (const raft of [...floats.keys()]) {
-      if (all.some((o) => o.id === raft.id) || Math.hypot(raft.x - x, raft.y - y) > 150) continue;
-      rafts.drop(raft);
-      floats.delete(raft);
-    }
-  }
-  /** They go on as they were told, and slowly to where they really are. */
+
+
   floatOn() {
-    for (const [raft, at] of this.floats) {
-      [at.x, at.y, at.dir] = [at.x + at.vx * STEP, at.y + at.vy * STEP, at.dir + at.spin * STEP];
-      const was = { x: raft.x, y: raft.y, dir: raft.dir };
-      const things = [...this.mess.stains, ...this.shells.pools, ...this.supplies.all];
-      const isOn = (x: number, y: number, h: number) => Math.abs(h) < 0.6 && !!raft.at(x, y);
-      const on = things.filter((o) => isOn(o.x, o.y, o.h));
-      const k = 0.06;
-      // First who lies on it, and only then it moves.
-      this.dolls.rides(isOn, (bodies) => {
-        raft.place({
-          x: raft.x + (at.x - raft.x) * k,
-          y: raft.y + (at.y - raft.y) * k,
-          dir: raft.dir + turnTo(raft.dir, at.dir) * k,
-        });
-        raft.carry(was, [...on, ...bodies]);
-        return raft.dir - was.dir;
-      });
-    }
+    return this.jetties.floatOn();
   }
   /** What is below a car that comes down from a crane, the owner's device says. */
   override crush() {}
