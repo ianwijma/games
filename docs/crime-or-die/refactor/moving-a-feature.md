@@ -92,6 +92,7 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 
 **Each layer becomes a file of its own, where it stands now.** Only what you need. What a list takes is called as the feature, in capitals, in every
 layer: `RACES`. The class of the rules is `Races`, and that of a page `RacesOnPage`. A `Part` of a player that is there already keeps its name.
+The names in the second column are those of the pilot right before its run. They are gone since, so look at them in commit `1050512e`.
 
 | Layer    | Until step 3 it stands in | What it is                                                                     | Its line                                                                                                          |
 | -------- | ------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
