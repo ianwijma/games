@@ -138,6 +138,20 @@ describe("at zero they lie down", () => {
     expect(asks(-APART)).toEqual([hero.x, hero.y, false, -APART]);
     expect(asks(-APART - 0.01)).toEqual([hero.x, hero.y, true, -APART - 0.01]);
   });
+
+  test("it is about the water where they lie, and not where their boat was", () => {
+    const { me, hero, waits, seat } = start();
+    waits();
+    seat("bobber");
+    const [x, y] = [hero.x + 7, hero.y + 8];
+    vi.spyOn(me, "getOut").mockImplementation(() => {
+      Object.assign(hero, { car: null, x, y, h: 0 });
+      return true;
+    });
+    const ground = vi.spyOn(me, "ground");
+    me.collapse();
+    expect(ground.mock.calls).toEqual([[x, y, false, 0]]);
+  });
 });
 
 describe("giving up", () => {
@@ -175,13 +189,19 @@ describe("giving up", () => {
 
   test("without cash there is no bag, and one dollar is cash", () => {
     const { me, bag } = down();
-    me.score = 0;
-    me.giveUp();
-    expect(bag).not.toHaveBeenCalled();
-    me.vitals.drop();
-    me.score = 1;
-    me.giveUp();
-    expect(bag).toHaveBeenCalledTimes(1);
+    const falls = (score: number) => {
+      bag.mockClear();
+      me.vitals.drop();
+      me.score = score;
+      me.giveUp();
+      // Only what they had on them this time, and nothing of the life before.
+      return [bag.mock.calls.length, me.lost];
+    };
+    expect([300, 0, 1].map(falls)).toEqual([
+      [1, 300],
+      [0, 0],
+      [1, 1],
+    ]);
   });
 
   test("in the back of a patrol car it goes faster, once", () => {
@@ -224,8 +244,9 @@ describe("somebody helps them up, or they come back", () => {
     const { me, hero, town } = start();
     const { fires } = me.mess;
     const lies = { down: 2, vx: 3, vy: 4 };
+    const somebody = { x: 1, y: 2 };
     Object.assign(hero, lies);
-    fires.set(hero, town.now + 100);
+    for (const who of [hero, somebody]) fires.set(who, town.now + 100);
     me.getUp();
     expect(hero).toMatchObject(lies);
     expect(fires.has(hero)).toBe(true);
@@ -233,7 +254,12 @@ describe("somebody helps them up, or they come back", () => {
     me.getUp();
     expect(me.vitals).toMatchObject({ condition: "up", health: HELPED });
     expect(hero).toMatchObject({ down: 0, vx: 0, vy: 0 });
-    expect(fires.has(hero)).toBe(false);
+    expect([hero, somebody].map((who) => fires.has(who))).toEqual([false, true]);
+    // The news can come too late: then they are on their way to the hospital.
+    me.vitals.leave();
+    hero.down = 2;
+    me.getUp();
+    expect([me.vitals.condition, hero.down]).toEqual(["gone", 2]);
   });
 
   test("they are how they were, and who was down still is", () => {
@@ -292,6 +318,17 @@ describe("in every step", () => {
     town.friendlyFire = true;
     expect(now()).toEqual(pool);
     expect(asked()?.[4]).toBeNull();
+    const shop = vi.spyOn(me, "shop", "get").mockReturnValue(5);
+    now();
+    expect(asked()?.[3]).toBe(5);
+    shop.mockRestore();
+    // Oil that burns on the same spot hurts as well.
+    const oil = vi.spyOn(town.spills, "heat").mockReturnValue(7);
+    expect(now()).toEqual([
+      [POOL_HURTS, 7],
+      [2.5, 2.5],
+    ]);
+    oil.mockReturnValue(0);
     // Not over it, not in a car, and not in a safehouse.
     const flying = (z: number) => {
       Object.assign(hero, { z, vz: 0 });
@@ -436,7 +473,10 @@ describe("they wake up", () => {
     expect(wakes(gone())).toBe("hospital 1");
   });
   test("before its door, when that one is closed", () => {
-    expect(wakes(gone(), ["hospital 1"])).toBe(40);
+    const own = gone();
+    expect(wakes(own, ["hospital 1"])).toBe(40);
+    // It counts there too.
+    expect(own.me.woke).toBe(1);
     expect(wakes(gone(), [], false)).toBe(40);
   });
   test("in a cell of the closest station, or of any other that is open", () => {
@@ -466,7 +506,8 @@ describe("they wake up", () => {
     const { me, hero, town } = start();
     const lies = { down: 2, h: 3, z: 1, vz: 2, vx: 3, vy: 4, swims: true, flails: true };
     Object.assign(hero, { ...lies, rides: {} });
-    me.mess.fires.set(hero, town.now + 100);
+    const somebody = { x: 1, y: 2 };
+    for (const who of [hero, somebody]) me.mess.fires.set(who, town.now + 100);
     const gotUp = vi.spyOn(me.mess, "gotUp");
     vi.spyOn(town.ground, "pavement").mockImplementation((x, y) => ({ x, y, dx: 0, dy: 1 }));
     me.style.sober = 50;
@@ -477,7 +518,7 @@ describe("they wake up", () => {
       ...{ x: HERE.x + 5, y: HERE.y + 6, dx: 0, dy: 1, rides: null, down: 0, h: 0, z: 0 },
       ...{ vz: 0, vx: 0, vy: 0, swims: false, flails: false },
     });
-    expect(me.mess.fires.has(hero)).toBe(false);
+    expect([hero, somebody].map((who) => me.mess.fires.has(who))).toEqual([false, true]);
     expect(gotUp.mock.calls).toEqual([[hero]]);
     // They come into the city with all they had.
     expect(me.vitals).toMatchObject({ health: FULL, armour: 35, condition: "up" });
