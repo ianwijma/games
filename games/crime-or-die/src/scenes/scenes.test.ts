@@ -287,7 +287,8 @@ describe("a fingerprint", () => {
       ["guests.p0.idle", on.guest(0)],
       ["host.ticks", live],
       ["players.p0.fight.rests", on.me(0).fight],
-      ["sees.p0.doubts", on.me(0).town],
+      // It moved to a piece of the page, and has its old name: see `MOVED` in `door.ts`.
+      ["sees.p0.doubts", on.page(0).mirror.hooks],
       ["pages.p0.played", on.page(0)],
     ];
     for (const [field, of] of hidden) {
