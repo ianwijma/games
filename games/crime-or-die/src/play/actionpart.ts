@@ -33,7 +33,10 @@ export interface ActionOf<Sign extends string> {
   act: () => void;
   /** The key that does it, for who has a keyboard: see `keys.ts`. */
   key?: "use" | "deal" | "arms" | "drop" | "rob" | "wear" | "moor";
-  /** More than one of the same, such as a train on each side of a platform. They open a wheel of their own. */
+  /**
+   * More than one of the same, such as a train on each side of a platform. They open a wheel of their own. **Only one action at a time
+   * can have this:** with two of them the wheel opens that of the first, whichever they choose.
+   */
   more?: { label: string; act: () => void }[];
   /** It is there, but not now: the label says why. */
   off?: boolean;
