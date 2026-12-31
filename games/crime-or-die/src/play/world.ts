@@ -199,6 +199,7 @@ export class World extends Indoors implements Guest {
   tending: { id: string; t: number } | null = null;
   /** What they had on them when they went to the hospital. */
   lost = 0;
+  // Their parts, in the order they are made: see `part.ts`. Which of them does something, and when, is in `move`.
   /** What is in their hands, and what they do with it. */
   readonly fight = new Fight(this);
   /** The guards of a hospital, when they make trouble in there. */
@@ -344,7 +345,7 @@ export class World extends Indoors implements Guest {
   /** Seconds that their car is in the air. */
   private air = 0;
   /** A jump counts from the moment that no wheel touches anything until it lands (row 81). */
-  private leaps(car: Loose) {
+  leaps(car: Loose) {
     if (!isBoat(car) && this.town.floors.flies(car)) {
       this.air += STEP;
       return;
@@ -542,9 +543,9 @@ export class World extends Indoors implements Guest {
   // --- Health ---
 
   /** What was the last bit for them, and the bill of the life that just ended. Null: nobody sent one. */
-  private how: End = "other";
+  how: End = "other";
   bill: Past | null = null;
-  private thrown: { how: End; until: number } | null = null;
+  thrown: { how: End; until: number } | null = null;
   /** This makes them fly: how they come down is because of that too. */
   throws(how: End) {
     this.thrown = { how, until: this.town.now + FLIGHT };
@@ -556,7 +557,7 @@ export class World extends Indoors implements Guest {
     this.collapse();
   }
   /** At zero they lie down, wherever they are. */
-  private collapse() {
+  collapse() {
     const { hero, vitals } = this;
     const car = carOf(hero);
     if (car && !this.getOut()) {
@@ -812,7 +813,7 @@ export class World extends Indoors implements Guest {
   /** They went down with so much heat that they wake up in the prison (row 541). Stays true until they do. */
   sentenced = false;
   /** The prison with its cells, when this city has one that did not burn down. */
-  private get cells(): Unit | undefined {
+  get cells(): Unit | undefined {
     return this.prisons.find(
       (u) => u.mall?.civic?.site.id === "prison" && !this.town.stands.isScorched(u.house),
     );
@@ -975,7 +976,7 @@ export class World extends Indoors implements Guest {
   holdup: { shop: Inside; till: Unit; clerk: Person; much: number; part: number } | null = null;
   /** When they let go of the last one: they just heard what they got, and that it is closed. */
   private letGo = Number.NEGATIVE_INFINITY;
-  protected override get busyAtTill(): boolean {
+  override get busyAtTill(): boolean {
     return this.holdup !== null || this.town.now - this.letGo < KNOWS;
   }
   /** The till they could have emptied here: with a gun in their hands, and with somebody behind it (row 63). */
@@ -1051,7 +1052,7 @@ export class World extends Indoors implements Guest {
   // --- Climbing ---
 
   /** Over a fence on foot: from where to where, and since how long. */
-  private climbing: {
+  climbing: {
     x: number;
     y: number;
     dx: number;
@@ -1060,7 +1061,7 @@ export class World extends Indoors implements Guest {
     t: number;
   } | null = null;
   /** Walks against a fence: it stops them. Over it they only go when they ask for it: `climbOver`. */
-  private fenced(x: number, y: number): [number, number] {
+  fenced(x: number, y: number): [number, number] {
     let [px, py] = [x, y];
     for (const p of this.panelsAt(x, y)) [px, py] = pushOut(p, px, py, BODY * 0.8);
     return [px, py];
@@ -1110,7 +1111,7 @@ export class World extends Indoors implements Guest {
     return this.ledge() !== null;
   }
   /** They jumped, so they come down better than somebody who was thrown. */
-  private leapt = false;
+  leapt = false;
   /** Off the platform or the tracks, down to the street (feedback 181). */
   private leap(): boolean {
     const edge = this.ledge();
@@ -1585,10 +1586,10 @@ export class World extends Indoors implements Guest {
     if (line !== null || this.getIn() || this.workCrane() || this.play()) return true;
     return this.hideout.climbsIn();
   }
-  protected get barrel() {
+  get barrel() {
     return this.fight.barrel;
   }
-  protected get self(): this {
+  get self(): this {
     return this;
   }
   /** Out of the car they sit in, or down from the crane. */
@@ -1615,7 +1616,7 @@ export class World extends Indoors implements Guest {
     Object.assign(this.hero, { v: 0, dx: crane.machine.dx, dy: crane.machine.dy });
     return true;
   }
-  private drives(car: Loose) {
+  drives(car: Loose) {
     this.town.board(this, car);
     Object.assign(this.hero, { car, rides: null, swims: false });
     this.last = car;
@@ -1634,7 +1635,7 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  private getOut(): boolean {
+  getOut(): boolean {
     const { hero } = this;
     const car = carOf(hero);
     if (!car) return false;
@@ -1660,7 +1661,7 @@ export class World extends Indoors implements Guest {
     return true;
   }
   /** Beside their own door, or the one on the other side when there is a wall. */
-  private beside(
+  beside(
     car: Loose,
     drove: boolean,
   ): { x: number; y: number; side: number; swims: boolean; deck?: number } | null {
@@ -1767,7 +1768,7 @@ export class World extends Indoors implements Guest {
 
   // --- Every step ---
 
-  private was = { x: 0, y: 0 };
+  was = { x: 0, y: 0 };
 
   /** One step of `STEP` seconds for them and for the town. */
   step(wish: Wish) {
@@ -1784,7 +1785,7 @@ export class World extends Indoors implements Guest {
   horn = false;
   radio = 0;
   /** How far off their way a drink takes them now, in radians. */
-  private sway = 0;
+  sway = 0;
   /** What becomes of what they want after a drink or two (L2): behind the wheel, and with a gun. On foot: see `towards`. */
   private swayed(wish: Wish): Wish {
     this.sway = swayAt(this.drinks, this.town.now);
@@ -1799,7 +1800,7 @@ export class World extends Indoors implements Guest {
     const aims = aim !== null && aim !== undefined && { aim: aim + aimsOff(sway) };
     return { ...wish, ...drives, ...aims };
   }
-  protected topples() {
+  topples() {
     const { dx, dy } = this.hero;
     this.knock(dx * 3, dy * 3);
     this.town.flash("shout", this.hero.x, this.hero.y);
@@ -1895,7 +1896,7 @@ export class World extends Indoors implements Guest {
   // --- On the deck of a ship, or on a part of a pier that floats: see `ships.ts` and `rafts.ts` ---
 
   /** What they stand on, where on it that is, and which way it was turned then. */
-  private stood: {
+  stood: {
     on: Floating;
     a: number;
     b: number;
@@ -2077,7 +2078,7 @@ export class World extends Indoors implements Guest {
   }
 
   /** Where somebody on foot wants to go, and how eagerly from 0 to 1. */
-  private towards(wish: Wish): [ax: number, ay: number, push: number] {
+  towards(wish: Wish): [ax: number, ay: number, push: number] {
     // On foot the keys go up, down, left and right on the screen.
     const [ax, ay] =
       wish.push > 0
@@ -2152,7 +2153,7 @@ export class World extends Indoors implements Guest {
     this.fling(ux, uy, v, side);
   }
   /** In a station: how high the floor under their feet lies above the street, or how deep below it. */
-  private rises() {
+  rises() {
     const high = this.inside ? null : this.travels?.high;
     if (high) this.hero.h = high(this.hero.x, this.hero.y);
   }
@@ -2212,7 +2213,7 @@ export class World extends Indoors implements Guest {
   // --- On foot ---
 
   /** Which way they walked last. */
-  private goes: readonly [number, number] = [1, 0];
+  goes: readonly [number, number] = [1, 0];
   private walk(wish: Wish) {
     const { hero, town } = this;
     const [ax, ay, push] = this.towards(wish);
@@ -2334,13 +2335,13 @@ export class World extends Indoors implements Guest {
     }
   }
 
-  private meetsCar(c: Loose) {
+  meetsCar(c: Loose) {
     const { town } = this;
     // Without friendly fire a friend still throws them over, but it costs nothing.
     this.runOver(c, c.vx, c.vy, !town.friendlyFire && town.driverOf(c) !== null);
   }
   /** Something that drives touches them. Along its side nothing happens, in front of it they fly. */
-  private runOver(b: Box, vx: number, vy: number, gently = false) {
+  runOver(b: Box, vx: number, vy: number, gently = false) {
     const { hero } = this;
     const v = Math.hypot(vx, vy);
     if (v < HIT || hero.down > 0) return;
@@ -2352,7 +2353,7 @@ export class World extends Indoors implements Guest {
   }
 
   /** Over the ground and out of the way, further when it came faster. `gently`: it does not hurt. */
-  private fling(ux: number, uy: number, v: number, side: number, gently = false) {
+  fling(ux: number, uy: number, v: number, side: number, gently = false) {
     const { hero } = this;
     const push = Math.min(22, 5 + v * 0.75);
     const off = (Math.sign(side) || 1) * push * 0.35;
@@ -2365,7 +2366,7 @@ export class World extends Indoors implements Guest {
     if (!gently) this.hurt(painOf("hit", v), "car");
   }
 
-  protected flies(vx: number, vy: number) {
+  flies(vx: number, vy: number) {
     this.knock(vx, vy);
     this.shake = Math.max(this.shake, 0.5);
     this.town.flash("shout", this.hero.x, this.hero.y);
@@ -2507,7 +2508,7 @@ export class World extends Indoors implements Guest {
   }
 
   /** Every box somebody on foot can stand against. */
-  private around(x: number, y: number): Box[] {
+  around(x: number, y: number): Box[] {
     const { h } = this.hero;
     const { town, near } = this;
     const out: Box[] = near
@@ -2659,7 +2660,7 @@ export class World extends Indoors implements Guest {
   // --- Tied up, and at anchor (row 479) ---
 
   /** Where they left their boat, for the maps: until they sail it again, or it turns out to be gone. */
-  private berth: { x: number; y: number; name: string } | null = null;
+  berth: { x: number; y: number; name: string } | null = null;
   get ownBoat(): { x: number; y: number; name: string } | null {
     const { berth, hero } = this;
     if (!berth || Math.hypot(hero.x - berth.x, hero.y - berth.y) > 60) return berth;
@@ -2749,7 +2750,7 @@ export class World extends Indoors implements Guest {
     return this.tankOf(car).burst(this.town.tuneOf(car));
   }
   /** What it does in this step. Null: it does not burn. Whoever brakes stops it. */
-  private burns(car: Loose, wish: Wish): typeof BOOST | typeof WILD | null {
+  burns(car: Loose, wish: Wish): typeof BOOST | typeof WILD | null {
     const stops = wish.brake > 0 || wish.hand || car.damage >= 100 || car.back;
     if (this.wild) {
       if (stops || wish.special !== true) return null;
@@ -2767,7 +2768,7 @@ export class World extends Indoors implements Guest {
     return this.wild ? WILD : BOOST;
   }
   /** What it gave them wears off again, down to what the car can do by itself. */
-  private fades(car: Loose) {
+  fades(car: Loose) {
     const [fast, { top }] = [speedOf(car), driveOf(car)];
     if (fast <= top) return;
     const k = Math.max(top, fast - FADES * STEP) / fast;
@@ -2819,17 +2820,17 @@ export class World extends Indoors implements Guest {
     return true;
   }
   /** What a fall costs them. */
-  private aches(much: number) {
+  aches(much: number) {
     const { thrown } = this;
     const how = thrown && this.town.now < thrown.until ? thrown.how : "fall";
     this.hurt(much * (this.helmet ? HELMET.hurts : 1), how);
   }
 
   /** The hardest blow to the own car in this step, in metres per second. */
-  private hardest = 0;
+  hardest = 0;
 
   /** Too hard a blow throws them over the bonnet. Off a bike it takes a bit less, and a wild slide does it. */
-  private holdOn(car: Loose, vx: number, vy: number) {
+  holdOn(car: Loose, vx: number, vy: number) {
     const { hero, hardest } = this;
     if (hero.car !== car || isTank(car)) return;
     const wheels = car.vehicle.family === "bike";

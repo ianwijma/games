@@ -6,7 +6,7 @@
 import { BRAWLS } from "../people/temper";
 import type { Inside } from "../shops/inside";
 import { HELP } from "../shops/shift";
-import type { World } from "./world";
+import { Part } from "./part";
 
 /** - after: they come for you. calls: they ask for more of them. police: those are on their way too. */
 export type Alarm = "after" | "calls" | "police";
@@ -26,7 +26,7 @@ const [LOOKS, RESTS] = [0.5, 0.6];
 const isGuarded = (inside: Inside): boolean => inside.unit.mall?.civic?.site.what === "hospital";
 const houseOf = ({ unit }: Inside): string => `${unit.house.island}:${unit.house.index}`;
 
-export class Security {
+export class Security extends Part {
   /** The building it is about, and the floor they are on. */
   private house: string | null = null;
   private floor: Inside | null = null;
@@ -46,8 +46,6 @@ export class Security {
   private rests = 0;
   /** What happened last, for the screen and for who listens. */
   news: { what: Alarm; at: number } | null = null;
-
-  constructor(private readonly me: World) {}
 
   private says(what: Alarm) {
     this.news = { what, at: this.me.now };
