@@ -27,6 +27,7 @@ import { Rides } from "../traffic/rides";
 import { searchSpot } from "./burglary";
 import { noGarage, PLACES } from "./garage";
 import { PLAIN, testSpot } from "./testspot";
+import { noOwn, noShared } from "./upgrades";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -653,6 +654,211 @@ describe("at home", () => {
     expect([hero.dx, hero.dy]).toEqual([-den.uy, den.ux]);
     me.step({ ...HANDS_OFF, run: false });
     expect(me.inside?.unit.key, `after ${STEP} seconds`).toBe(den.key);
+  });
+});
+
+describe("who pays, and how much", () => {
+  /** Every way that money goes: out of their own pocket, and what the town hears. */
+  function purse(t: Me) {
+    const pays = vi.spyOn(t.town, "pay");
+    const spends = vi.spyOn(t.town, "spends").mockImplementation(() => {});
+    return { pays, spends };
+  }
+  const indexOf = ({ me }: Me, does: Effect) =>
+    must("offer", me.offer()).goods.findIndex((g) => g.does === does);
+
+  test("their own pocket on the street, once and exactly the price", () => {
+    const t = start();
+    const { me, goes } = t;
+    const { pays, spends } = purse(t);
+    const shop = sells("snack");
+    goes(shop, payAt(shop));
+    const n = indexOf(t, "snack");
+    const { price } = must("goods", me.offer()?.goods[n]);
+    me.score = price;
+    expect(me.buy(99), "there is no such thing").toBe(false);
+    expect(me.score).toBe(price);
+    expect(me.buy(n)).toBe(true);
+    expect(me.score).toBe(0);
+    expect(pays.mock.calls).toEqual([[price]]);
+    expect(me.buy(n), "nothing left").toBe(false);
+    expect(me.score).toBe(0);
+    expect(spends).not.toHaveBeenCalled();
+  });
+
+  test("the wallet of the team in a safehouse, and never their own", () => {
+    const t = start();
+    const { me, town, goes } = t;
+    const { pays, spends } = purse(t);
+    const den = must("safehouse", me.dens[0]);
+    const guns = must("guns", roomOf(den).tills[1]);
+    goes(den, guns.pay);
+    town.wallet = 600;
+    me.score = 7;
+    const n = indexOf(t, "fireworks");
+    expect(me.offer()?.goods[n]?.price).toBe(600);
+    expect(me.buy(n)).toBe(true);
+    expect(spends.mock.calls).toEqual([[600]]);
+    expect(pays).not.toHaveBeenCalled();
+    expect(me.score).toBe(7);
+    // More than the team has, however much is in their own pocket.
+    me.score = 100_000;
+    expect(me.buy(indexOf(t, "minigun"))).toBe(false);
+    expect(spends).toHaveBeenCalledTimes(1);
+    expect(me.score).toBe(100_000);
+    // On the street the team pays nothing.
+    const shop = sells("snack");
+    goes(shop, payAt(shop));
+    expect(me.funds).toBe(100_000);
+    expect(me.buy(indexOf(t, "snack"))).toBe(true);
+    expect(spends).toHaveBeenCalledTimes(1);
+    expect(me.score).toBeLessThan(100_000);
+  });
+
+  test("a better vest is theirs, a better garage is of the team, and in a room the owner's device says so", () => {
+    const t = start();
+    const { me, town, goes } = t;
+    const den = must("safehouse", me.dens[0]);
+    goes(den, payAt(den));
+    town.shared = noShared();
+    const nth = (id: string) => must("offer", me.offer()).goods.findIndex((g) => g.up?.id === id);
+    me.score = 1_000_000;
+    expect(me.buy(nth("vest"))).toBe(true);
+    expect(me.ups).toEqual({ ...noOwn(), vest: 1 });
+    const { score } = me;
+    expect(score).toBeLessThan(1_000_000);
+    town.now += 10;
+    // Of the team: they pay, and what is theirs stays as it was.
+    expect(me.buy(nth("cars"))).toBe(true);
+    expect(me.score).toBeLessThan(score);
+    expect(me.ups).toEqual({ ...noOwn(), vest: 1 });
+    // The device of the owner has the last word: here nothing changes yet, and nobody pays.
+    town.now += 10;
+    const asks = vi.spyOn(town, "betters").mockReturnValue(true);
+    const before = me.score;
+    expect(me.buy(nth("body"))).toBe(true);
+    expect(asks).toHaveBeenLastCalledWith("body", 1);
+    expect(me.score).toBe(before);
+    expect(me.ups).toEqual({ ...noOwn(), vest: 1 });
+  });
+
+  test("nothing for what they take out of a rack, and the police in there see that", () => {
+    const t = start();
+    const { me, goes } = t;
+    const offends = vi.spyOn(me, "offends").mockImplementation(() => {});
+    const station = must("police station", me.stations[0]);
+    const floors = levelsOf(must("floors", station.mall));
+    const isGun = ({ goods }: Unit["kind"]) => goods.some((g) => g.does === "pistol");
+    const [floor, rack] = must(
+      "rack with guns",
+      floors
+        .flatMap((u) => (roomOf(u).halls?.racks ?? []).map((r) => [u, r] as const))
+        .find(([, r]) => isGun(r.unit.kind)),
+    );
+    const inside = goes(floor, { a: (rack.rect.a0 + rack.rect.a1) / 2, b: rack.rect.b0 - 0.5 });
+    me.score = 50;
+    const n = indexOf(t, "pistol");
+    expect(me.offer()?.goods[n]?.price).toBe(0);
+    expect(me.buy(n)).toBe(true);
+    expect(me.has("pistol")).toBe(true);
+    expect(me.score).toBe(50);
+    expect(offends.mock.calls).toEqual([[inside, null]]);
+    // At a till nobody minds.
+    const shop = sells("snack");
+    goes(shop, payAt(shop));
+    expect(me.buy(indexOf(t, "snack"))).toBe(true);
+    expect(offends).toHaveBeenCalledTimes(1);
+  });
+
+  test("nothing for a colour that is not there, and what they picked is only at that till", () => {
+    const t = start();
+    const { me, goes } = t;
+    const shop = sells("clothes");
+    goes(shop, payAt(shop));
+    const n = indexOf(t, "clothes");
+    me.score = 5000;
+    expect(me.buy(n)).toBe(true);
+    expect(me.fitting).not.toBeNull();
+    expect(me.wears(99), "no such colour").toBe(false);
+    expect(me.fitting?.name, "still picking").toBe(me.offer()?.goods[n]?.name);
+    // Another shop has something else to wear at the same place of its list.
+    const other = must(
+      "other shop with clothes",
+      SHOPS.find((u) => {
+        const g = u.kind.goods[n];
+        const isWorn = g?.does === "clothes" || g?.does === "trousers";
+        return isWorn && g.name !== shop.kind.goods[n]?.name && roomOf(u).tills.length > 0;
+      }),
+    );
+    goes(other, payAt(other));
+    expect(me.fitting).toBeNull();
+    goes(shop, payAt(shop));
+    expect(me.fitting, "and it is forgotten").toBeNull();
+    expect(me.score).toBe(5000);
+  });
+
+  test("a repair kit without a car mends nothing", () => {
+    const t = start();
+    const { me, town, goes } = t;
+    const mends = vi.spyOn(town, "mend");
+    const shop = sells("repair");
+    goes(shop, payAt(shop));
+    me.score = 1000;
+    expect(me.buy(indexOf(t, "repair"))).toBe(true);
+    expect(mends).not.toHaveBeenCalled();
+    const car = town.free(must("car", FLEET[0]), [1, 2, 3], 0.4, HERE.x + 5, HERE.y, 0);
+    me.last = car;
+    expect(me.buy(indexOf(t, "repair"))).toBe(true);
+    expect(mends.mock.calls).toEqual([[car]]);
+  });
+});
+
+describe("through the hole in a wall", () => {
+  test("they hear that everybody ran out of a shop, and see it only where they are", () => {
+    const { me, goes } = start();
+    const [here, there] = [sells("snack"), sells("clothes")];
+    goes(there, { a: 1, b: 1 });
+    const far = must("other shop", me.shops.get(there.key));
+    const near = goes(here, { a: 1, b: 1 });
+    const on = (s: Inside) => {
+      const [panics, empties] = [vi.spyOn(s, "panic"), vi.spyOn(s.comings, "empties")];
+      return () => {
+        const said = [panics.mock.calls.length, empties.mock.calls.length];
+        panics.mockClear();
+        empties.mockClear();
+        return said;
+      };
+    };
+    const [ofNear, ofFar] = [on(near), on(far)];
+    const [x, y] = near.toMap(2, 2);
+    me.hearsOf(near.id, x, y);
+    expect(ofNear(), "they see it happen").toEqual([1, 0]);
+    expect(ofFar()).toEqual([0, 0]);
+    // It goes on in there already.
+    expect(near.comings.stirred).toBeGreaterThan(0);
+    me.hearsOf(near.id, x, y);
+    expect(ofNear()).toEqual([0, 1]);
+    me.hearsOf(far.id, x, y);
+    expect(ofFar(), "it is over when they come there").toEqual([0, 1]);
+    // From the street, through the hole.
+    me.inside = null;
+    me.holes.hole = far;
+    far.comings.stirred = 0;
+    me.hearsOf(far.id, x, y);
+    expect(ofFar()).toEqual([1, 0]);
+    me.hearsOf(12345, x, y);
+    expect([...ofNear(), ...ofFar()]).toEqual([0, 0, 0, 0]);
+  });
+
+  test("they reach the chain of a big door too", () => {
+    const { me, goes } = start();
+    const hall = must("warehouse", me.warehouses[0]);
+    const chain = must("chain", roomOf(hall).halls?.depot).chain;
+    const inside = goes(hall, chain);
+    me.inside = null;
+    expect(me.gateHere(), "from the street").toBeNull();
+    me.holes.hole = inside;
+    expect(me.gateHere()).toBe(hall);
   });
 });
 
