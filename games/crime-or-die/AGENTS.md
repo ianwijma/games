@@ -52,6 +52,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
 | Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/ownapps.tsx`                    |
+| A mark on the maps      | `draw/markpart.ts` says how, and a line in `SMALL`, `BIG` or both of `draw/mapmarks.ts`   |
 | A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`  |
 
 ## Which folder may import which
@@ -109,6 +110,7 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 | `round.ts`           | What it keeps in the save of a round, and its actions      | As `room`, without screen | `room/roundparts.ts`, `room/acts.ts`       |
 | `page.ts`            | What a page sends instead of doing it, and its events      | As `play`                 | `room/pagesystems.ts` `room/happenings.ts` |
 | `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                          |
+| `marks.ts`           | Its marks on both maps: a `MarkPart`, `draw/markpart.ts`   | As `draw`                 | `draw/mapmarks.ts`, where its order says   |
 | `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                           |
 | `hud.tsx`, `hud.css` | Its part of the screen                                     | As `designer`             | `designer/hudparts.ts`, or `room/lines.ts` |
 
@@ -119,12 +121,12 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 - **Of a round and of events the compiler names what is missing,** at the list: a field without a part, an action or an event that nobody
   takes. A rule of the world that a town has to hear, such as how strong the police are, is a function in `room/tells.ts`.
 - **Inside it only goes down:** types, rules, wire, and then host, round or page. `player`, `actions`, `places`, `draw` and `sound` use types
-  and rules, and `hud` uses `draw` and `sound` too. Nothing goes round, types counted too.
+  and rules, `marks` uses `draw` too, and `hud` uses `draw` and `sound` too. Nothing goes round, types counted too.
 - **Not in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Not in `hud.tsx`:** the wheel
   would load `hud.css` with a picture, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
-- **A file whose line somebody forgot is red,** and the guard says in which list it goes. Of `actions`, `places` and `icons` every value has
-  to be in a list. Of `wire`, `host`, `round`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
+- **A file whose line somebody forgot is red,** and the guard says in which list it goes. Of `actions`, `places`, `icons` and `marks` every
+  value has to be in a list. A mark that is on both maps has a line in both lists: `draw/mapmarks.test.ts` is red without one of them. Of `wire`, `host`, `round`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
   It does not see a `rules.ts` or a `player.ts` without a line, nor a list that takes something else of a file, such as a size. A line that
   a list imports and does not use is red in the lint: those lists are in `biome.json`.
 - Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. A test may also have a name of its own, when it is about more

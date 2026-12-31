@@ -583,6 +583,7 @@ const ofFeatures = (more) => () => {
     "features/races/page.ts":
       'import type { PageHost } from "../../room/part";\nimport { Races } from "./rules";\nexport class RacesOnPage extends Races {}',
     "features/races/draw.ts": `import type { Drawer } from "${typesOf("draw/drawers.ts")}";\nimport { solids } from "../../draw/solids";\nimport { ringOf } from "./rules-ring";\nexport const RACES = {};`,
+    "features/races/marks.ts": `import type { MarkPart } from "${typesOf("draw/mapmarks.ts")}";\nimport { solids } from "../../draw/solids";\nimport { RACES } from "./draw";\nimport { ringOf } from "./rules-ring";\nexport const start = 1;`,
     "features/races/sound.ts":
       'import type { Ear } from "../../sound/part";\nimport { mixer } from "../../sound/mixer";\nexport const RACES = {};',
     "features/races/hud.tsx": `import type { LineNow } from "${typesOf("room/lines.ts")}";\nimport { Icon } from "../../designer/icon";\nimport { mixer } from "../../sound/mixer";\nimport "./hud.css";\nexport const Line = 1;`,
@@ -614,7 +615,8 @@ const ofFeatures = (more) => () => {
     "sound/parts.ts": 'import { RACES } from "../features/races/sound";',
     "sound/mixer.ts": "",
     "designer/icon.tsx": "",
-    // These three take every value of a feature.
+    // These take every value of a feature.
+    "draw/mapmarks.ts": 'import { start } from "../features/races/marks";',
     "play/actions.ts": 'import { race } from "../features/races/actions";',
     "play/places.ts": 'import { rings } from "../features/races/places";',
     "designer/wheelsigns.tsx": 'import { race } from "../features/races/icons";',

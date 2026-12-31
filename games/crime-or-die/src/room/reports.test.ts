@@ -591,6 +591,44 @@ describe("what comes of a report", () => {
       ["glass", "bite:0:12:0:0:1", SEA.x, expect.closeTo(y, 1), 0, 20],
     ]);
   });
+
+  test("their own car drives into all that stands on the street: every piece of that is told, in that order", () => {
+    const parked = thing("thing:27", { what: "car", ...near(4, 0) });
+    const { r } = goes(
+      (m, o) => {
+        const own = o.car(1);
+        o.me.hero.car = own;
+        Object.assign(own, { ...SEA, dir: 0, vx: 20, vy: 0, spin: 0, h: 0 });
+        Object.assign(o.me.near, { carts: [CART], kerbs: [LAMP, parked] });
+        Object.assign(somebody(o), near(1, 0.5));
+        const at = near(0, 2);
+        const locate = (s: number, out: object) => Object.assign(out, { x: at.x + s, y: at.y });
+        Object.assign(must(m.flow.bodies[0]), { ...at, locate, s: 0, v: 0, h: 0 });
+        // The tram stands beside it, and it slides into that.
+        own.vy = 9;
+        m.crash(own);
+      },
+      ({ ann }) => ann.near.kerbs.push(parked),
+    );
+    expect(r.map(([what, about]) => [what, about])).toEqual([
+      ...[["cart", CART.key] as const, ["smash", LAMP.key] as const, ["pull", parked.key] as const],
+      ...[["hit", expect.any(String)] as const, ["batter", "b:1"] as const, ["run", 2] as const],
+    ]);
+  });
+
+  test("a car that comes down on somebody: that only the owner's device says", () => {
+    const { r, me, car, mirror } = goes((m, o) => {
+      const [falls, below] = [o.car(1), o.car(4)];
+      Object.assign(falls, { ...SEA, h: 0 });
+      Object.assign(below, SEA);
+      Object.assign(somebody(o), SEA);
+      vi.spyOn(m.floors, "settle").mockReturnValue(8);
+      m.land(falls, SEA.x, SEA.y);
+    });
+    expect([r, me.hero.car, car(4).damage]).toEqual([[], null, 0]);
+    expect(car(1).damage).toBeGreaterThan(0);
+    expect(must(mirror.flow.people.walkers[0]).state).not.toBe("fly");
+  });
 });
 
 describe("where somebody is and what they drive", () => {
