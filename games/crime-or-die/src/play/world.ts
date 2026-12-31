@@ -3,37 +3,15 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { ROPE } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BESIDE,
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BESIDE, BURNS, DROWNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -49,10 +27,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import { CHAINS, type Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -66,25 +44,25 @@ import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
 import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "./holdups";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
-import { HELMET, type Safety, safetyOf } from "./safety";
+import { HELMET, type Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
-import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
+import { AT_HAND, TRUCK_NEAR, bedOf, hasRoom, stockOf } from "./stock";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
@@ -92,20 +70,12 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
-import {
-  type Floating,
-  HELM,
-  helmOf,
-  isShip,
-  LADDER,
-  lookoutOf,
-  SHIP,
-  type Vessel,
-} from "./vessel";
+import { HELM, LADDER, SHIP, helmOf, isShip, lookoutOf, type Floating, type Vessel } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { Climbing, LEAP } from "./world/climbing";
 import { Nitro } from "./world/nitro";
+import { Wearing } from "./world/wearing";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -210,6 +180,8 @@ export class World extends Indoors implements Guest {
   readonly climbs = new Climbing(this);
   /** The nitro of what they drive. */
   readonly bottles = new Nitro(this);
+  /** Their seatbelt and their helmet. */
+  readonly belts = new Wearing(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -2352,12 +2324,12 @@ export class World extends Indoors implements Guest {
     }
     if (much <= 0) return;
     this.shake = Math.max(this.shake, Math.min(0.7, 0.15 + much / 70));
-    this.aches(much);
+    this.belts.aches(much);
     // It did what it is for, and now and then it is gone after that.
     const dice = unit(hash(Math.round(this.town.now * 10), Math.round(hero.x * 10), 3, 61));
     if (!this.helmet || dice >= HELMET.lost) return;
     this.helmet = false;
-    this.helmetsLost++;
+    this.belts.helmetsLost++;
     const fly = { x: hero.x, y: hero.y, h: hero.h, vx: hero.vx, vy: hero.vy };
     this.town.show({ kind: "shatter", ...fly, made: "metal" });
   }
@@ -2397,7 +2369,7 @@ export class World extends Indoors implements Guest {
           if (!this.travels?.now) this.town.splash(px, py, hero.vx, hero.vy, hero.h);
           this.shake = Math.min(0.8, this.shake + 0.1 - into * 0.025);
           this.town.flash("shout", px, py);
-          this.aches(painOf("wall", -into));
+          this.belts.aches(painOf("wall", -into));
         }
       }
     }
@@ -2410,7 +2382,7 @@ export class World extends Indoors implements Guest {
       if (this.mess.burns(hero)) this.mess.ignite(w, 3);
       [hero.vx, hero.vy] = [hero.vx * KEEPS, hero.vy * KEEPS];
       this.shake = Math.min(0.6, this.shake + v * 0.02);
-      this.aches(painOf("body", v));
+      this.belts.aches(painOf("body", v));
     }
   }
 
@@ -2658,39 +2630,28 @@ export class World extends Indoors implements Guest {
     });
   }
 
-  // --- A seatbelt and a helmet: see `safety.ts` ---
+  // --- A seatbelt and a helmet: see `world/wearing.ts` ---
 
-  /** The car they have their seatbelt on in. As soon as they get out it is off. */
-  private belt: Loose | null = null;
   get belted(): boolean {
-    return this.belt !== null && this.belt === this.hero.car;
+    return this.belts.belted;
   }
-  /** They wear a helmet, also when they walk on with it. */
-  helmet = false;
-  /** How often one flew off, for who says so. */
-  helmetsLost = 0;
-  /** What they can put on now, or take off again. A helmet they can take off anywhere. Null: neither. */
+  get helmet(): boolean {
+    return this.belts.helmet;
+  }
+  set helmet(helmet: boolean) {
+    this.belts.helmet = helmet;
+  }
+  get helmetsLost(): number {
+    return this.belts.helmetsLost;
+  }
   canWear(): { what: Safety; on: boolean } | null {
-    const { hero, helmet, belted, vitals } = this;
-    if (vitals.condition !== "up" || hero.down > 0 || hero.z > 0) return null;
-    const car = carOf(hero);
-    const what = car && safetyOf(car.vehicle);
-    // Who rides along in a car never flies out of it.
-    if (what === "belt" && hero.car && !fellIn(hero.car)) return { what, on: belted };
-    return what === "helmet" || (helmet && !car) ? { what: "helmet", on: helmet } : null;
+    return this.belts.canWear();
   }
   wear(): boolean {
-    const can = this.canWear();
-    if (!can) return false;
-    if (can.what === "belt") this.belt = can.on ? null : this.hero.car;
-    else this.helmet = !can.on;
-    return true;
+    return this.belts.wear();
   }
-  /** What a fall costs them. */
   aches(much: number) {
-    const { thrown } = this;
-    const how = thrown && this.town.now < thrown.until ? thrown.how : "fall";
-    this.hurt(much * (this.helmet ? HELMET.hurts : 1), how);
+    return this.belts.aches(much);
   }
 
   /** The hardest blow to the own car in this step, in metres per second. */
