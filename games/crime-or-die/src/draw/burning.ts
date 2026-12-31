@@ -9,7 +9,7 @@ import type { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { type Flare, puff } from "./blast";
 import { smokeGoes } from "./breeze";
-import type { Life } from "./life";
+import type { Layers } from "./layers";
 import type { Colour } from "./solids";
 
 /** Tongues of fire on one piece of wall, and metres they reach up. */
@@ -21,13 +21,13 @@ const [LIGHTS, APART] = [2, 9];
 const ownOf = ({ x, y }: { x: number; y: number }) => Math.abs(x * 0.37 + y * 0.61);
 
 /** What is seen of a fire in there, from the street. */
-export function drawOutside(life: Life, p: Pool, clock: number) {
+export function drawOutside(life: Layers, p: Pool, clock: number) {
   if (p.behind === "smoke") smoke(life, p, clock);
   else licks(life, p, clock);
 }
 
 /** A column of smoke that glows at its foot, `h` metres up when it comes out of a window or the roof. */
-function smoke(life: Life, p: Pool, clock: number) {
+function smoke(life: Layers, p: Pool, clock: number) {
   const { x, y, h } = p;
   const from = h > 1 ? h : 4;
   const [wx, wy] = smokeGoes();
@@ -40,7 +40,7 @@ function smoke(life: Life, p: Pool, clock: number) {
 }
 
 /** Flames that climb along the outside of a wall, or that come over the edge of the roof. */
-function licks(life: Life, p: Pool, clock: number) {
+function licks(life: Layers, p: Pool, clock: number) {
   const { x, y, h, out = 0, behind } = p;
   const roof = behind === "roof";
   const [c, s] = [Math.cos(out), Math.sin(out)];
@@ -74,7 +74,7 @@ const [PIECE, WAVES] = [1.1, 0.16];
 /** Metres round the end of a hose in which whoever holds it stands. */
 const HOLDS = 2.2;
 /** The hoses of the fire brigade, from the engine to whoever holds them, and the water that comes out (feedback 267). */
-export function drawHoses(life: Life, flow: Flow, hoses: readonly HoseLine[], clock: number) {
+export function drawHoses(life: Layers, flow: Flow, hoses: readonly HoseLine[], clock: number) {
   for (const { line, spray } of hoses) {
     const last = line.at(-1);
     if (!last) continue;
@@ -96,7 +96,7 @@ export function drawHoses(life: Life, flow: Flow, hoses: readonly HoseLine[], cl
   }
 }
 /** One straight part of it. It never lies quite straight. */
-function lies(life: Life, flow: Flow, from: Spot, to: Spot) {
+function lies(life: Layers, flow: Flow, from: Spot, to: Spot) {
   const far = Math.hypot(to.x - from.x, to.y - from.y);
   if (far < 0.05) return;
   const [dx, dy] = [(to.x - from.x) / far, (to.y - from.y) / far];
@@ -113,7 +113,7 @@ function lies(life: Life, flow: Flow, from: Spot, to: Spot) {
   }
 }
 /** Water out of their hands in an arc, and steam where it comes down. */
-function sprays(life: Life, flow: Flow, who: Walker, to: Spot, clock: number) {
+function sprays(life: Layers, flow: Flow, who: Walker, to: Spot, clock: number) {
   const [ex, ey] = [to.x - who.x, to.y - who.y];
   const far = Math.max(1, Math.hypot(ex, ey));
   const [dx, dy] = [ex / far, ey / far];

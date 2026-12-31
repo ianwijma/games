@@ -1,7 +1,7 @@
 /** What stands in the alleys, and what moves there: flames in a drum, steam, washing, and rats. */
 import type { AlleyItem } from "../traffic/alleys";
 import type { Packer } from "./gl";
-import type { Life } from "./life";
+import type { Layers } from "./layers";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const DARK: Colour = [48, 46, 58];
@@ -129,7 +129,7 @@ export function drawAlleyItem(s: Solids, glows: Packer, i: AlleyItem) {
 }
 
 /** What moves there. The rest stands still and is drawn once. */
-export function drawAlleyLife(life: Life, i: AlleyItem, clock: number) {
+export function drawAlleyLife(life: Layers, i: AlleyItem, clock: number) {
   const { what, x, y, dx, dy, dice } = i;
   const s = life.solids;
   if (what === "drum") {

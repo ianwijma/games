@@ -2,7 +2,7 @@
 import { FOLK, lookOf } from "../people/folk";
 import type { Cart, Food } from "../shops/carts";
 import { drawPerson } from "./folk";
-import type { Life } from "./life";
+import type { Layers } from "./layers";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const BUN: Colour = [222, 160, 88];
@@ -141,7 +141,7 @@ const FOODS: Record<Food, (o: Solids, z: number) => void> = {
 
 const PLAIN = FOLK.filter((k) => k.item === "none" && !k.runs && k.group === 1 && !k.rain);
 
-export function drawCart(life: Life, c: Cart, smashed: boolean, clock: number, people: boolean) {
+export function drawCart(life: Layers, c: Cart, smashed: boolean, clock: number, people: boolean) {
   const s = life.solids;
   const { vendor: v, x, y, dx, dy, seed } = c;
   const [body, cloth] = v.colours as unknown as [Colour, Colour];
