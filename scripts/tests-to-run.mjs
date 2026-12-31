@@ -33,12 +33,12 @@ const LOOKS = {
   // Only the file it is given. The test that gives it names it, and that is followed.
   "src/map/testpins.ts": [],
   "src/designer/hud.test.tsx": [/^src\/designer\/hud\.json$/],
-  "src/scenes/scenes.test.ts": [/^src\/scenes\//],
+  "src/scenes/scenes.test.ts": [/^src\/scenes\/.*\.tsx?$/],
   // The packages too, but a change in those runs everything.
   "src/scenes/snap.test.ts": [/^src\/.*\.tsx?$/],
   // The whole folder, so the helpers it uses there need no more than a line each. The job that takes pictures gives them the rest.
   "src/scenes/pictures/pictures.test.mjs": [
-    /^src\/scenes\/pictures\//,
+    /^src\/scenes\/pictures\/.*(?<!\.md)$/,
     /^\.\.\/\.\.\/\.github\/workflows\/crime-or-die-pictures\.yml$/,
   ],
   "src/scenes/pictures/compare.mjs": [],

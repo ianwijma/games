@@ -10,7 +10,7 @@
  *
  * Both begin empty. What is not in here yet, `ears.ts` and `hums.ts` still call by name. At the end nothing that is there today gets
  * another throw of the dice. For the same reason something from the middle does not move in alone: whoever cuts those two files turns
- * all of it into parts, in today's order.
+ * all of it into parts, in today's order. No test sees that order yet: those of today always throw the same number.
  *
  * **A boat race has nothing in here.** Its sounds come from its lines on the screen (`room/race.tsx`), which tell the mixer themselves.
  */
