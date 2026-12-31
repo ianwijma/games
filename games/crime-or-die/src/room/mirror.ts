@@ -7,7 +7,7 @@ import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
 import { hang, turnTo } from "../drive/car";
-import { type Moor, ROPE } from "../drive/drift";
+import { ROPE, type Moor } from "../drive/drift";
 import { crashTips, giveHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
@@ -19,15 +19,15 @@ import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
-import { lastsFor, SWIMS } from "../play/effects";
-import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
+import { SWIMS, lastsFor } from "../play/effects";
+import { DEALS, PLACES, badgeOf, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
-import { aimOf, MOST_AIMS } from "../play/hitlist";
+import { MOST_AIMS, aimOf } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
-import { type Loose, standing } from "../play/loose";
+import { standing, type Loose } from "../play/loose";
 import type { Line as ShotLine } from "../play/seats";
 import type { Shove } from "../play/shove";
 import { fellIn } from "../play/sinking";
@@ -37,7 +37,7 @@ import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { HASTES, type Leaver } from "../shops/comings";
-import { type Company, shopId } from "../shops/company";
+import { shopId, type Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
@@ -58,27 +58,12 @@ import { HelicopterOnPage } from "./mirror/helicopter";
 import { JobOnPage } from "./mirror/jobs";
 import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
-import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
+import { FOLLOWS, pageSystemsOf, type PageSystems } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
-import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
-import {
-  type Controls,
-  FLEET,
-  isNewer,
-  MOST_LINES,
-  MOST_REPORTS,
-  NEUTRAL,
-  type Near,
-  type NearBody,
-  type NearCar,
-  type NearWalker,
-  type Pose,
-  packControls,
-  type Report,
-  soundOfCar,
-  type TownEvent,
-} from "./wire";
+import { Track, curve, mix, mixTurn, type Sample } from "./tempo";
+import { FLEET, MOST_LINES, MOST_REPORTS, NEUTRAL, isNewer, packControls, soundOfCar, type Controls, type Near, type NearBody, type NearCar, type NearWalker, type Pose, type Report, type TownEvent } from "./wire";
+import { CasinoOnPage } from "./mirror/casino";
 
 /** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
 const [OWN, BLEND] = [0.45, 0.4];
@@ -283,6 +268,8 @@ export class Mirror extends Town {
   readonly chopper = new HelicopterOnPage(this);
   /** The job that they are in. */
   readonly work = new JobOnPage(this);
+  /** Where they play, and who watches them there. */
+  readonly gambling = new CasinoOnPage(this);
   declare readonly flow: MirrorFlow;
   declare readonly systems: PageSystems;
   /** These, and some others that are not private, are for the pieces in `mirror/`: see `ThisPage` there. */
@@ -442,7 +429,7 @@ export class Mirror extends Town {
       if (near.ack < this.first - 1) {
         this.reports.length = 0;
         [this.first, this.boarded, this.outed, this.paid] = [near.ack + 1, 0, 0, 0];
-        [this.joined, this.sat] = [0, 0];
+        [this.joined, this.gambling.sat] = [0, 0];
         this.grabbed.clear();
         // That they got into this one never arrived, and it has no number to ask for.
         const own = me?.hero.car;
@@ -476,7 +463,7 @@ export class Mirror extends Town {
       this.first++;
     }
     if (me && near.ack >= this.paid) me.score = near.money;
-    this.playing(near);
+    this.gambling.playing(near);
     this.work.hired(near);
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
@@ -1508,25 +1495,14 @@ export class Mirror extends Town {
     this.send(["search", shopId(hashText(floor.key)), number]);
   }
 
-  // --- In a casino ---
+  // --- In a casino: see `mirror/casino.ts` ---
 
-  /** How it stands where they play, and the report with which they sat down: what came before that is old. */
-  private table: TableView | null = null;
-  private sat = 0;
-  /** Who watches them there, and the shops that do not let them in any more. */
-  private eyes: Watched | null = null;
-  private shutFor: readonly number[] = [];
-  /** The news about all of that. */
-  private playing(near: Near) {
-    if (near.ack >= this.sat) this.table = this.me?.seat ? near.table : null;
-    [this.eyes, this.shutFor] = [near.watched, near.barred];
-  }
   override sitDown(_by: Guest, { place, stool }: Sits) {
-    this.table = null;
-    this.sat = this.send(["sit", this.me?.shop ?? 0, place.n, stool]);
+    this.gambling.table = null;
+    this.gambling.sat = this.send(["sit", this.me?.shop ?? 0, place.n, stool]);
   }
   override standUp() {
-    this.table = null;
+    this.gambling.table = null;
     this.paid = this.send(["rise"]);
   }
   /** The owner's device draws what comes of it. Here the money goes at once. */
@@ -1538,18 +1514,18 @@ export class Mirror extends Town {
     this.send(["dice", n, hand]);
   }
   override tableOf(): TableView | null {
-    return this.table;
+    return this.gambling.table;
   }
   override watched(): Watched | null {
-    return this.eyes;
+    return this.gambling.eyes;
   }
   override barred(): readonly number[] {
-    return this.shutFor;
+    return this.gambling.shutFor;
   }
   override cough() {
     this.send(["cough"]);
     // It takes a moment until that comes back, and nobody coughs twice.
-    if (this.eyes) this.eyes = { ...this.eyes, told: true };
+    if (this.gambling.eyes) this.gambling.eyes = { ...this.gambling.eyes, told: true };
   }
   override helpUp(friend: string) {
     this.send(["help", friend]);
