@@ -427,8 +427,8 @@ function tall(s: Studio, city: City): Picture {
   return s.shoot(0);
 }
 /**
- * They stop playing before that house: its hole stays, as long as nothing lives there. Then somebody looks into a shop from the list of
- * buildings, and no house has a hole any more.
+ * They stop playing before that house, and its hole stays: also when the streets live, but not when somebody looks into a shop from the
+ * list of buildings. It should not stay, but it does, and a move may not change that.
  */
 function healed(s: Studio, city: City): Picture {
   bitten(s, city);
@@ -436,10 +436,12 @@ function healed(s: Studio, city: City): Picture {
   if (!unit) throw new Error("no shop");
   const { view } = s;
   view.stopPlay();
-  const one = s.shoot(0);
+  const quiet = s.shoot(0);
+  view.look = { ...view.look, "show-cars": true };
+  const lives = s.shoot(0);
   view.peek(unit);
   s.run(0.3);
-  return together([one, s.shoot(0)]);
+  return together([quiet, lives, s.shoot(0)]);
 }
 /**
  * On the deck of a ferry that sails, a bit after the last step of the game. The ferry is drawn where it was at that step, because there it
