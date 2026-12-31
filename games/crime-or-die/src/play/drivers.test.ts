@@ -10,6 +10,7 @@ import { type Temper, type Tool, temperOf, toolOf } from "../people/temper";
 import type { Loose } from "./loose";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
+import type { Vessel } from "./vessel";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });
@@ -178,6 +179,20 @@ test("you can still pull somebody out who sits there stunned", () => {
   run(0.3);
   expect(mood()).toBeNull();
   expect(other.driven).toBe(false);
+});
+
+test("on a ferry there is nowhere to drive to: they get out, but not for a nudge", () => {
+  const { other, bump, me, mood, town } = start(whoIs("runs"));
+  const on = vi.spyOn(town.ships, "onFerry").mockReturnValue({} as Vessel);
+  bump(1.2);
+  expect(on).toHaveBeenCalled();
+  expect([mood(), other.scared]).toEqual([null, false]);
+  // A shot is enough, however little it does.
+  town.drivers.upset(other, me, 0, true);
+  expect([mood(), other.scared]).toEqual([null, true]);
+  other.scared = false;
+  bump(7);
+  expect([mood(), other.scared]).toEqual([null, true]);
 });
 
 test("a bus still lets everybody out, and the police are nobody's driver", () => {
