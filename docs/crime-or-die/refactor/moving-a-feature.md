@@ -336,7 +336,7 @@ call your system: `town.systems.<f>`. Never change what is in a save, nor the or
 
 ## Your drawer
 
-All that is drawn for a feature has a line in `draw/drawers.ts` already. In step 3 its function moves to `draw.ts`, and the line becomes `oil: OIL`, **at the same
+Nearly all that somebody who plays brings into the picture has a line in `draw/drawers.ts` already. In step 3 its function moves to `draw.ts`, and the line becomes `oil: OIL`, **at the same
 place.** Ask for the least you need, in `draw/part.ts`:
 
 | Your function takes | What is in it                                                                                                                                           | An example                       |
@@ -369,8 +369,10 @@ Which line is for whom:
 | `fronts`, `bites`      | X23 driving in | `drawHoles` in `room.ts`. Windows that are out are in `fronts` too: ask X20 (glass) about it |
 | `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                                          |
 | `oil`                  | X08 oil        | `oilLight` in `spill.ts`: `frame.ts` takes it                                                |
-| `stumps`               | X12 docks      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground       |
-| `rafts`                | X11 rafts      |                                                                                              |
+| `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground       |
+
+**The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
+the hook of who works one is in `me`, with whoever plays.
 
 ## What the pilot did not prove
 
