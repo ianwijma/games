@@ -1,7 +1,7 @@
 /** In a casino, on a page: the table or the machine where they play, and who watches them. */
 import type { Watched } from "../../casino/eyes";
 import type { TableView } from "../../casino/table";
-import type { Near } from "../wire";
+import type { Near } from "../wire/near";
 import { Piece } from "./piece";
 
 export class CasinoOnPage extends Piece {

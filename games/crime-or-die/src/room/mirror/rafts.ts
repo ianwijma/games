@@ -3,7 +3,7 @@
  */
 import { STEP, turnTo } from "../../drive/car";
 import type { Raft } from "../../play/rafts";
-import type { NearRaft } from "../wire";
+import type { NearRaft } from "../wire/near";
 import { Piece } from "./piece";
 
 export class RaftsOnPage extends Piece {

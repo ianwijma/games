@@ -2,7 +2,7 @@
  * Oil on the sea, on a page. It gets wider and burns on here by itself, in `spills` of the town, but where it lies and what burns comes in.
  */
 import type { Patch } from "../../play/oil";
-import type { NearOil } from "../wire";
+import type { NearOil } from "../wire/near";
 import { Piece } from "./piece";
 
 /** Seconds without a word about a patch of oil, and then it is not there any more. They hear of each every three. */

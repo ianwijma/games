@@ -53,8 +53,13 @@ const replacedIn = (name: keyof Systems): string[] => {
 
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
-    ...["trade", "leftWheel", "leftSeat", "letsDown", "rollsOn", "shells.follows", "floatOn"],
-    ...["spills.oil.step(STEP, false)", "depths.follows", "ships.drags([], bags)"],
+    ...["trade", "leftWheel", "leftSeat", "hooks.letsDown", "rollsOn", "shells.follows"],
+    ...[
+      "jetties.floatOn",
+      "spills.oil.step(STEP, false)",
+      "depths.follows",
+      "ships.drags([], bags)",
+    ],
     ...["dirty", "fades"],
   ]);
 });

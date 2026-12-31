@@ -1,7 +1,7 @@
 /** The helicopter of the police or the army, on a page. */
 import type { Flying } from "../../play/chopper";
 import { mixTurn } from "../tempo";
-import type { Near } from "../wire";
+import type { Near } from "../wire/near";
 import { Piece } from "./piece";
 
 export class HelicopterOnPage extends Piece {

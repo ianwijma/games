@@ -5,7 +5,8 @@
 import type { Loose } from "../../play/loose";
 import type { World } from "../../play/world";
 import { mix, mixTurn, type Sample, Track } from "../tempo";
-import type { Near, NearCrane, Rig } from "../wire";
+import type { Rig } from "../wire/controls";
+import type { Near, NearCrane } from "../wire/near";
 import { Piece } from "./piece";
 
 /** Seconds that what they let go of from high up falls by itself here. */

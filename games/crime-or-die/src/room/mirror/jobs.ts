@@ -1,6 +1,6 @@
 /** The job of the group, as somebody on a page sees it. */
 import type { JobSight } from "../../play/jobsight";
-import type { Near } from "../wire";
+import type { Near } from "../wire/near";
 import { Piece } from "./piece";
 
 export class JobOnPage extends Piece {

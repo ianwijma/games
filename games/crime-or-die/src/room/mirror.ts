@@ -528,10 +528,6 @@ export class Mirror extends Town {
     for (const part of FEATURES) part.hear(this, near);
   }
 
-  letsDown() {
-    return this.hooks.letsDown();
-  }
-
   /**
    * The town counted further than this page did. The page is new and goes on from the one before it, or old
    * reports reached a town that just began again. It takes what waits here for old news, so that gets the
@@ -1343,10 +1339,6 @@ export class Mirror extends Town {
   /** What is in it the owner's device says. */
   override unboxes(_by: Guest, box: Loose) {
     if (this.once(`box:${this.refTo(box)}`)) this.send(["unbox", this.refTo(box)]);
-  }
-
-  floatOn() {
-    return this.jetties.floatOn();
   }
   /** What is below a car that comes down from a crane, the owner's device says. */
   override crush() {}
