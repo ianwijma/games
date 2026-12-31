@@ -1116,6 +1116,10 @@ export function missedBy(plan, program) {
   };
 
   const why = [];
+  // Also one of a class below it: `mayMove` only sees the class itself.
+  if (plan.field && checker.getTypeAtLocation(own).getProperty(plan.field)) {
+    why.push(`${plan.of} has a ${plan.field} already`);
+  }
   const says = (name, how, fileName, line, text) => {
     const m = all.get(name);
     const isField = m && ts.isPropertyDeclaration(m);

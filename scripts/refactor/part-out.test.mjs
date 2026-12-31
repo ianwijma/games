@@ -637,6 +637,13 @@ const [me, slot] = [new World(), new Slot()];`;
     ["a function that gets both", 'fix(me, "jump", 1);', /jump needs to be in `through`/],
     ["the same with a key", "shows(me, { low: 1 });", /low needs to be in `through`/],
     ["the same for a field that stays", "shows(me, { high: 1 });", /high needs to be in `through`/],
+    [
+      "a part with the name of something below it",
+      "",
+      /World has a score already/,
+      { field: "score" },
+    ],
+    ["a part with a name of its own", "", "", { field: "jumps" }],
     ["both in one list", 'ifs([["what", me, { low: 1 }]]);', /low needs to be in `through`/],
     ["another name for it", 'fix(me, "x", 1); shows(me, { x: 1 });', ""],
     ["the same for something else", 'fix(slot, "jump", 1); shows(slot, { low: 1 });', ""],
