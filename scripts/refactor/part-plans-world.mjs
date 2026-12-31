@@ -547,7 +547,7 @@ export const PLANS = {
     names: ["foeIn", "rivalIn", "raiders", "visitors", "shares"],
     outside: [],
     stays: { foeIn: "", rivalIn: "", raiders: "", visitors: "", shares: "" },
-    through: ["foeIn", "raiders"],
+    through: ["foeIn", "rivalIn", "raiders"],
     head: "  // --- Who is who in a shop: see `world/strangers.ts` ---",
     others: USUAL,
   },
