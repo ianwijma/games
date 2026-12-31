@@ -6,8 +6,6 @@ import type { Raft } from "../../play/rafts";
 import type { NearRaft } from "../wire";
 import { Piece } from "./piece";
 
-
-
 export class RaftsOnPage extends Piece {
   /** Where the owner's device has each part of a pier that floats. */
   readonly floats = new Map<Raft, NearRaft>();
@@ -15,7 +13,7 @@ export class RaftsOnPage extends Piece {
   adrift(all: readonly NearRaft[] | null) {
     if (!all) return;
     const { rafts } = this.page;
-const { floats } = this;
+    const { floats } = this;
     for (const news of all) {
       const { id, look, vx, vy, spin } = news;
       let raft = rafts.all.find((r) => r.id === id);
@@ -44,7 +42,11 @@ const { floats } = this;
     for (const [raft, at] of this.floats) {
       [at.x, at.y, at.dir] = [at.x + at.vx * STEP, at.y + at.vy * STEP, at.dir + at.spin * STEP];
       const was = { x: raft.x, y: raft.y, dir: raft.dir };
-      const things = [...this.page.mess.stains, ...this.page.shells.pools, ...this.page.supplies.all];
+      const things = [
+        ...this.page.mess.stains,
+        ...this.page.shells.pools,
+        ...this.page.supplies.all,
+      ];
       const isOn = (x: number, y: number, h: number) => Math.abs(h) < 0.6 && !!raft.at(x, y);
       const on = things.filter((o) => isOn(o.x, o.y, o.h));
       const k = 0.06;
