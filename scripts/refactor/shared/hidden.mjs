@@ -47,6 +47,17 @@ const globsIn = (node) => {
     : undefined;
 };
 
+/** Whether the options of a glob say `query: "?raw"`. Only when that is certain, so nothing in there may be worked out. */
+function readsText(options) {
+  if (!options || !ts.isObjectLiteralExpression(options)) return false;
+  const nameOf = ({ name }) =>
+    name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : undefined;
+  const all = [...options.properties];
+  if (!all.every((one) => ts.isPropertyAssignment(one) && nameOf(one))) return false;
+  const queries = all.filter((one) => nameOf(one) === "query").map((one) => one.initializer);
+  return queries.length === 1 && ts.isStringLiteralLike(queries[0]) && queries[0].text === "?raw";
+}
+
 /** Whether a name is a constant with a text in it. Then that text is looked at where it stands. */
 function isKnown(node, checker) {
   if (ts.isStringLiteralLike(node)) return true;
@@ -81,7 +92,7 @@ export function hiddenIn(code, file, plan) {
     if (!patterns?.every(({ pattern }) => pattern))
       return say(glob, "has a glob that cannot be read");
     // Only the text of a file: then the barrel may be in it, because that stays as it is.
-    const isText = /query:\s*["']\?raw["']/.test(glob.arguments[1]?.getText() ?? "");
+    const isText = readsText(glob.arguments[1]);
     // Also the files that this run makes: a glob would get one more.
     const all = new Map([
       ...[...created].map((name) => [name, `${name}.ts`]),

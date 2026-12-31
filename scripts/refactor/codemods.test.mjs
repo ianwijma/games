@@ -164,15 +164,7 @@ const MIXED = planOf({
     { from: "src/map/code", to: "src/play/parts", names: ["codeOf"] },
     { from: "src/play/town", to: "src/play/arms", names: ["BIG", "isBig"] },
   ],
-  edits: [
-    {
-      file: "src/play/arms",
-      in: "BIG",
-      was: "const BIG",
-      is: "export const BIG",
-      why: "Others need it.",
-    },
-  ],
+  exports: [{ file: "src/play/arms", name: "BIG", why: "Others need it." }],
 });
 
 const game = (more = {}) => filesFrom({ ...GAME, ...more });
@@ -191,6 +183,18 @@ function planted(plan, name, was, is, before = game()) {
   assert.equal(file.text.split(was).length, 2, `${was} is once in\n${file.text}`);
   bad.set(name, { ...file, text: file.text.replace(was, () => is) });
   return wrongs(before, bad, plan);
+}
+/**
+ * What the proof says when somebody made the move and did not see `src/draw/a`: the move without that file, and then the file as it
+ * was. The move itself stops there.
+ */
+function provenWithout(before, plan) {
+  const name = "src/draw/a";
+  const rest = copyOf(before);
+  rest.delete(name);
+  const { files } = move(rest, plan);
+  files.set(name, before.get(name));
+  return compareCode(before, files, plan).wrong;
 }
 const has = (list, like) =>
   assert.ok(
@@ -510,23 +514,214 @@ export class Tour {
         { from: "src/play/town", to: "src/play/who", about: "Who.", names: ["Hero", "Standing"] },
       ],
     });
-    for (const code of [
-      "export const all = Object.values(town);",
-      "export const { isBig } = town;",
-      'export const a = town["isBig"];',
-      "export const all = { town };",
+    for (const [code, name] of [
+      ["export const all = Object.values(town);", "all"],
+      ["export const all = { town };", "all"],
+      ["const it = town;\nexport const a = it.Town;", "all"],
+      ["export const { Town, ...others } = town;", "all"],
+      ["export const { isBig } = town;", "isBig"],
+      ["export const { isBig: big } = town;", "isBig"],
+      ['export const a = town["isBig"];', "isBig"],
+      ["export const a = town.isBig(1);", "isBig"],
     ]) {
-      for (const way of [own, door])
-        assert.throws(() => move(uses(code, way), OUT), /a reads all there/, code);
+      for (const way of [own, door]) {
+        const why = new RegExp(`src/draw/a reads ${name} there`);
+        assert.throws(() => move(uses(code, way), OUT), why, code);
+        has(provenWithout(uses(code, way), OUT), why);
+      }
       // A type is not there when the game runs, so nobody finds one less.
       move(uses(code), types);
     }
-    assert.throws(
-      () => move(uses("export const a = town.isBig(1);"), OUT),
-      /src\/draw\/a reads isBig there/,
+    for (const code of ["town.Town", 'town["Town"]']) {
+      move(uses(`export const a = new ${code}();\nexport type All = typeof town;`), OUT);
+      move(uses(`export const a = new ${code}();`, door), OUT);
+    }
+    move(uses("export const { Town } = town;"), OUT);
+  });
+
+  test("also through the whole of a whole, and of a door that somebody gets as a parameter", () => {
+    const plan = planOf({
+      name: "deep",
+      moves: [
+        { from: "src/play/town", to: "src/play/who", about: "Who.", names: ["Hero", "Standing"] },
+        { from: "src/play/town", to: "src/play/bang", about: "Bangs.", names: ["BIG", "isBig"] },
+      ],
+    });
+    const uses = (code) =>
+      game({
+        "src/draw/door.ts": 'export * as town from "../play/town";\n',
+        "src/draw/gate.ts": 'export * as door from "./door";\n',
+        "src/draw/a.ts": `import * as door from "./door";\nimport * as gate from "./gate";\n\n${code}\n`,
+      });
+    const scene = (code) => `export const a = (on: typeof door) => {\n  ${code}\n};`;
+    for (const [code, name] of [
+      ["export type A = door.town.Hero;", "Hero"],
+      ["export const a = door.town.isBig(1);", "isBig"],
+      ["export type A = gate.door.town.Hero;", "Hero"],
+      ["export const a = gate.door.town.isBig(1);", "isBig"],
+      [scene("return on.town.isBig(1);"), "isBig"],
+      [scene("const { isBig } = on.town;\n  return isBig(1);"), "isBig"],
+      [scene("const { Town, isBig: big } = on.town;\n  return big(1) && Town;"), "isBig"],
+      [scene('return on["town"]["isBig"](1);'), "isBig"],
+      [scene("return Object.keys(on.town);"), "all"],
+      ["export const a = ({ town }: typeof door) => town;", "all"],
+    ]) {
+      const why = new RegExp(`src/play/town, and src/draw/a reads ${name} there`);
+      assert.throws(() => move(uses(code), plan), why, code);
+      has(provenWithout(uses(code), plan), why);
+    }
+    for (const code of [
+      "export type A = door.town.Town;\nexport const a = gate.door.town.Town;",
+      scene("const { Town } = on.town;\n  return [Town, on.town.carOf];"),
+      // Only called the same.
+      "export const a = (on: { isBig: boolean }) => on.isBig;",
+    ]) {
+      const fine = uses(code);
+      const { files } = move(fine, plan);
+      assert.deepEqual(compareCode(fine, files, plan).wrong, [], code);
+    }
+  });
+
+  test("a file behind an `export *` gives and gets nothing", async () => {
+    const start = game({
+      "src/map/f.ts": "export const NIL = 0;\nexport const BIG = 3;\n",
+      "src/map/t.ts": "export const T = 1;\n",
+      "src/map/other.ts": "export const BIG = 99;\n",
+      "src/map/both.ts": 'export * from "./t";\nexport * from "./other";\n',
+      "src/draw/a.ts":
+        'import * as all from "../map/both";\n\nif (all["BIG"] !== 99) throw new Error("lost");\n',
+    });
+    const moves = [{ from: "src/map/f", to: "src/map/t", names: ["BIG"] }];
+    const plan = planOf({ name: "star", moves });
+    const why = /src\/map\/both takes the whole of src\/map\/t$/m;
+    assert.throws(() => move(start, plan), why);
+    // By hand: it is there twice now, so nobody gets one. The proof says so too.
+    const byHand = copyOf(start);
+    byHand.set("src/map/f", { file: "src/map/f.ts", text: "export const NIL = 0;\n" });
+    byHand.set("src/map/t", {
+      file: "src/map/t.ts",
+      text: "export const T = 1;\nexport const BIG = 3;\n",
+    });
+    assert.equal(await thrownBy(start, "src/draw/a"), undefined);
+    assert.equal(await thrownBy(byHand, "src/draw/a"), "lost");
+    has(compareCode(start, byHand, plan).wrong, why);
+    // The same for a word `export`, and for what goes away.
+    const hidden = game({
+      "src/map/t.ts": "export const T = 1;\nconst BIG = 3;\nexport const U = BIG;\n",
+      "src/map/both.ts": 'export * from "./t";\n',
+    });
+    const opens = planOf({ name: "x", exports: [{ file: "src/map/t", name: "BIG" }] });
+    assert.throws(() => move(hidden, opens), why);
+    has(compareCode(hidden, hidden, opens).wrong, why);
+    const away = planOf({
+      name: "x",
+      moves: [{ from: "src/map/t", to: "src/map/u", about: "U.", names: ["T"] }],
+    });
+    assert.throws(() => move(hidden, away), why);
+    // And who walks through all of a file that gets a value would find one more.
+    const walks = game({
+      "src/map/f.ts": "export const NIL = 0;\nexport const BIG = 3;\n",
+      "src/map/t.ts": "export const T = 1;\n",
+      "src/draw/a.ts": 'import * as t from "../map/t";\n\nexport const all = Object.keys(t);\n',
+    });
+    assert.throws(() => move(walks, plan), /src\/map\/t, and src\/draw\/a reads all there/);
+  });
+
+  test("a word `export` is that word and nothing else, and an edit only changes a comment", () => {
+    const { files } = move(game(), MIXED);
+    assert.match(textOf(files, "src/play/arms"), /\/\*\* How big\. \*\/\nexport const BIG = 3;/);
+    const edit = (was, is) =>
+      planOf({
+        name: "edit",
+        edits: [{ file: "src/play/town", in: "BIG", was, is, why: "" }],
+      });
+    for (const [was, is] of [
+      ["= 3", "= 4"],
+      ["const BIG", "export const BIG"],
+      ["const BIG", "let BIG"],
+      ["/** How big. */", "/** How big. */ export"],
+      ["3;", "3; // or 4\nmore();"],
+    ]) {
+      const why = /No comment in src\/play\/town, but code/;
+      assert.throws(() => move(game(), edit(was, is)), why, is);
+      const text = GAME["src/play/town.ts"].replace(was, () => is);
+      const byHand = copyOf(game()).set("src/play/town", { file: "src/play/town.ts", text });
+      assert.throws(() => compareCode(game(), byHand, edit(was, is)), why, is);
+    }
+    const good = edit("How big", "How big it is");
+    const { files: after } = move(game(), good);
+    assert.match(textOf(after, "src/play/town"), /\/\*\* How big it is\. \*\/\nconst BIG/);
+    assert.deepEqual(wrongs(game(), after, good), []);
+    assert.deepEqual([...move(after, good).files], [...after], "a second run changes nothing");
+    // What is exported already was no secret, and what is not there cannot be.
+    const twice = planOf({ name: "x", exports: [{ file: "src/play/town", name: "carOf" }] });
+    assert.throws(() => compareCode(game(), game(), twice), /carOf .* is exported already/);
+    const none = planOf({ name: "x", exports: [{ file: "src/play/town", name: "None" }] });
+    assert.throws(() => move(game(), none), /src\/play\/town has no None/);
+  });
+
+  test("a file never makes something and imports another thing under that name", () => {
+    const line = 'import { SPEED } from "../map/journey";\n\nexport const long = SPEED;\n';
+    const made = "/** On a map. */\nexport interface Line {\n  long: number;\n}\n";
+    const stop = "export interface Stop {\n  line: Line;\n}\n";
+    const other = 'import type { Line } from "./other";\n';
+    const start = (own = other, uses = stop) =>
+      game({
+        "src/traffic/line.ts": line + made,
+        "src/traffic/other.ts": 'export const one = 1;\nexport type Line = "x";\n',
+        "src/traffic/stop.ts": `${own}\n${uses}`,
+      });
+    const goes = { from: "src/traffic/line", names: ["Line"] };
+    // What comes to a file that is there.
+    const there = planOf({ name: "there", moves: [{ ...goes, to: "src/traffic/stop" }] });
+    const two = /would have two things called Line: its own, and Line of src\/traffic\/other/;
+    assert.throws(() => move(start(), there), two);
+    const byHand = copyOf(start());
+    byHand.set("src/traffic/line", { file: "src/traffic/line.ts", text: line });
+    byHand.set("src/traffic/stop", {
+      file: "src/traffic/stop.ts",
+      text: `${other}\n${stop}${made}`,
+    });
+    has(
+      compareCode(start(), byHand, there).wrong,
+      /stop: makes Line itself, and imports one from src\/traffic\/other Line/,
     );
-    move(uses("export const a = new town.Town();\nexport type All = typeof town;"), OUT);
-    move(uses("export const a = new town.Town();", door), OUT);
+    // Two that come to a new file, in both orders.
+    const to = { to: "src/traffic/both", about: "Both." };
+    const both = [
+      { ...goes, ...to },
+      { ...to, from: "src/traffic/stop", names: ["Stop"] },
+    ];
+    for (const moves of [both, both.toReversed()]) {
+      const plan = planOf({ name: "both", moves });
+      assert.throws(() => move(start(), plan), two);
+      const text = moves.map(({ names: [one] }) => (one === "Line" ? made : stop)).join("");
+      const hand = copyOf(start());
+      hand.set("src/traffic/line", { file: "src/traffic/line.ts", text: line });
+      hand.set("src/traffic/stop", { file: "src/traffic/stop.ts", text: "" });
+      hand.set("src/traffic/both", {
+        file: "src/traffic/both.ts",
+        text: `/** Both. */\n${other}\n${text}`,
+      });
+      has(compareCode(start(), hand, plan).wrong, /both: makes Line itself, and imports one from/);
+    }
+    // It was imported under another name. Nobody gives it that name any more.
+    const called = start(
+      'import type { Line as Track } from "./line";\n',
+      stop.replace("line: Line", "line: Track"),
+    );
+    assert.throws(
+      () => move(called, there),
+      /stop would have Line itself, and its code calls that Track/,
+    );
+    // And the same one, under its own name, just comes home.
+    const same = start(
+      'import type { Line } from "./line";\nimport type { Kind } from "../map/journey";\n',
+      `${stop}export type K = Kind;\n`,
+    );
+    const { files } = move(same, there);
+    assert.deepEqual(compareCode(same, files, there).wrong, []);
+    assert.ok(!textOf(files, "src/traffic/stop").includes("./line"));
   });
 
   test("it stops at a path that it cannot write new, and so does the proof", () => {
@@ -573,6 +768,21 @@ export class Tour {
       /has a glob that cannot be read/,
     );
     stops(DOWN, 'import.meta.glob("../play/[a-c]*.ts");', /has a glob that cannot be read/);
+    // Only the property `query` says that it is text. Not a comment, and nothing that is worked out.
+    for (const options of [
+      '{ /* query: "?raw" */ eager: true }',
+      '{ query: "?raw", ...more }',
+      '{ query: "?raw", query: "" }',
+      '{ query: "?raw", [name]: "" }',
+      "{ import: 'query: \"?raw\"' }",
+      "options",
+    ])
+      stops(
+        PAST,
+        `import.meta.glob("../map/*.ts", ${options});`,
+        /has a glob with src\/map\/index/,
+      );
+    goes(PAST, `import.meta.glob("../map/*.ts", { eager: true, "query": '?raw' });`);
     // The barrel, but not when somebody only reads its text: that stays as it is.
     stops(PAST, 'import.meta.glob("../map/*.ts");', /has a glob with src\/map\/index in it/);
     stops(PAST, 'const MAP = "../map/index";\nvi.mock(MAP);', /has a path to src\/map\/index/);
@@ -803,6 +1013,55 @@ describe("the proof names a mistake", () => {
     );
   });
 
+  test("a value that a file with code of others reads above the line that makes it", async () => {
+    const early = async (texts, moves, why) => {
+      const start = game(texts);
+      const plan = planOf({ name: "ahead", moves });
+      const { files } = move(start, plan);
+      assert.equal(await thrownBy(start, "src/draw/x"), undefined);
+      const thrown = await thrownBy(files, "src/draw/x");
+      const { wrong } = compareOrder(loadingOf(start), loadingOf(files, true), plan);
+      if (why) {
+        assert.match(thrown, /Cannot access '\w+' before initialization/);
+        has(wrong, why);
+      } else assert.deepEqual([thrown, wrong], [undefined, []]);
+    };
+    const x = 'import "./t";\nimport "./f";\n\nexport const x = 1;\n';
+    // What comes to a file that is there stands below what that reads while it loads.
+    const there = [{ from: "src/draw/f", to: "src/draw/t", names: ["BIG"] }];
+    const f = "export const KEEP = 1;\nexport const BIG = 3;\n";
+    const t = 'import { BIG, KEEP } from "./f";\n\n';
+    const above = /src\/draw\/t: X reads BIG above the line that makes it/;
+    const uses = (code) => ({ "src/draw/x.ts": x, "src/draw/f.ts": f, "src/draw/t.ts": t + code });
+    await early(uses("export const X = BIG + KEEP;\n"), there, above);
+    await early(uses("const of = () => BIG;\nexport const X = of() + KEEP;\n"), there, above);
+    await early(uses("export const X = [KEEP].map((n) => n + BIG);\n"), there, above);
+    await early(uses("export const X = () => BIG + KEEP;\n"), there);
+    // Two that come to a new file: the plan says which one is first.
+    const to = { to: "src/draw/both", about: "Both." };
+    const both = (a, b) => ({
+      "src/draw/x.ts": 'import { X } from "./a";\n\nexport const x = X;\n',
+      "src/draw/a.ts": `import { Y } from "./b";\n\n${a}\nexport const a = 1;\n`,
+      "src/draw/b.ts": `/** B. */\nimport { SPEED } from "../map/journey";\n\n${b}\nexport const b = SPEED;\n`,
+    });
+    const first = { ...to, from: "src/draw/a", names: ["X"] };
+    const second = { ...to, from: "src/draw/b", names: ["Y"] };
+    const why = /src\/draw\/both: X reads Y above the line that makes it/;
+    for (const texts of [
+      both("export const X = Y + 1;", "export const Y = 1;"),
+      both("export class X extends Y {}", "export class Y {}"),
+      both("export class X {\n  static y = new Y();\n}", "export class Y {}"),
+    ]) {
+      await early(texts, [first, second], why);
+      await early(texts, [second, first]);
+    }
+    // A `function` is there before any line runs.
+    await early(both("export const X = Y();", "export function Y() {\n  return 1;\n}"), [
+      first,
+      second,
+    ]);
+  });
+
   test("a value outside of the circle, read by a function that a file of the circle calls while it loads", async () => {
     // `a` calls `f` of `b`, and `b` still waits for its imports then. `f` is there already, but what it reads is not.
     const toy = (first, second) => {
@@ -875,6 +1134,160 @@ describe("the proof names a mistake", () => {
       }
     }
     assert.ok(thrown > 50 && fine > 50, `${thrown} thrown, ${fine} fine`);
+  });
+
+  test("every move after which Node itself finds another game, the proof names", async () => {
+    // Small games made by dice, with a move made by dice. Four files take things from the ones after them, under names that exist
+    // more than once, and a last one shows all of it: by name, through a whole, a door with wholes and an `export *`.
+    let dice = Number(process.env.DICE ?? 11);
+    const roll = (n) => {
+      dice = (dice * 48271) % 2147483647;
+      return dice % n;
+    };
+    const pick = (list) => list[roll(list.length)];
+    const mixed = (list) =>
+      list
+        .map((one) => [roll(1000), one])
+        .sort((a, b) => a[0] - b[0])
+        .map(([, one]) => one);
+    const NAMES = [..."ABCDEFGHIJKLMNOPQRST"];
+    const made = () => {
+      const [texts, own] = [{}, {}];
+      for (const i of [4, 3, 2, 1]) {
+        const names = mixed(NAMES).slice(0, 3);
+        const [imports, scope, taken] = [[], [], new Set(names)];
+        for (let j = i + 1; j <= 4; j++) {
+          const open = own[j].filter((one) => one.isOpen);
+          const say = (one, as) => (one.isCalled ? `${as}()` : as);
+          if (roll(25) === 0) {
+            imports.push(`import * as w${j} from "./t${j}";`);
+            for (const one of open)
+              scope.push(say(one, pick([`w${j}.${one.name}`, `w${j}["${one.name}"]`])));
+            if (roll(4) === 0) scope.push(`Object.keys(w${j}).length`);
+            continue;
+          }
+          const list = open
+            .filter(() => roll(2))
+            .map((one) => {
+              const as = taken.has(one.name) || roll(5) === 0 ? `${one.name}${j}` : one.name;
+              taken.add(as);
+              scope.push(say(one, as));
+              return as === one.name ? as : `${one.name} as ${as}`;
+            });
+          if (list.length > 0) imports.push(`import { ${list.join(", ")} } from "./t${j}";`);
+        }
+        own[i] = names.map((name) => ({ name, isCalled: roll(3) === 0, isOpen: roll(4) > 0 }));
+        const lines = own[i].map(({ name, isCalled, isOpen }, k) => {
+          const later = own[i].slice(k + 1).filter((one) => !one.isCalled);
+          const one = () =>
+            isCalled && later.length > 0 && roll(3) === 0
+              ? pick(later).name
+              : (pick(scope) ?? '"-"');
+          const value = `["t${i}.${name}", ${one()}, ${one()}]`;
+          scope.push(isCalled ? `${name}()` : name);
+          return `${isOpen ? "export " : ""}const ${name} = ${isCalled ? "() => " : ""}${value};`;
+        });
+        texts[`src/play/t${i}.ts`] =
+          `/** File ${i}. */\n${[...imports, "", ...lines].join("\n").trim()}\n`;
+      }
+      const wholes = [1, 2, 3, 4].map((i) => `export * as w${i} from "./t${i}";\n`);
+      texts["src/play/door.ts"] = wholes.join("");
+      const [way, shows, lines] = [[], [], []];
+      for (const i of [1, 2, 3, 4]) {
+        const open = own[i].filter((one) => one.isOpen).map(({ name }) => name);
+        if (open.length === 0) continue;
+        way.push(
+          `import { ${open.map((name) => `${name} as ${name}${i}`).join(", ")} } from "./t${i}";`,
+        );
+        shows.push(...open.map((name) => `${name}${i}`));
+        if (roll(30) === 0) shows.push(`door.w${i}.${pick(open)}`);
+        if (roll(60) === 0) shows.push(`Object.keys(door.w${i}).length`);
+        if (roll(30) === 0) {
+          const name = pick(open);
+          lines.push(`const { ${name}: part${i} } = door.w${i};`);
+          shows.push(`part${i}`);
+        }
+      }
+      if (shows.some((one) => one.includes("door")) || lines.length > 0)
+        way.unshift('import * as door from "./door";');
+      if (roll(12) === 0) {
+        const [a, b] = mixed([1, 2, 3, 4]);
+        texts["src/play/star.ts"] = `export * from "./t${a}";\nexport * from "./t${b}";\n`;
+        way.push('import * as star from "./star";');
+        shows.push(...NAMES.map((name) => `star["${name}"]`));
+      }
+      const show =
+        'const show = (x: unknown): unknown => (typeof x === "function" ? show(x()) : x);';
+      texts["src/play/t0.ts"] =
+        `${way.join("\n")}\n\n${show}\n${lines.join("\n")}\nexport const out = JSON.stringify([${shows.join(", ")}].map(show));\n`;
+      return { texts, own };
+    };
+    const planned = (own) => {
+      const to = roll(2) ? "src/play/fresh" : `src/play/t${1 + roll(4)}`;
+      const moves = mixed([1, 2, 3, 4])
+        .filter((i) => to !== `src/play/t${i}`)
+        .slice(0, 1 + roll(2))
+        .map((i) => ({
+          from: `src/play/t${i}`,
+          to,
+          ...(to.endsWith("fresh") && { about: "New." }),
+          names: mixed(own[i])
+            .slice(0, 1 + roll(2))
+            .map(({ name }) => name),
+        }));
+      const exports = moves.flatMap(({ from, names }) =>
+        own[from.at(-1)]
+          .filter(({ name, isOpen }) => !isOpen && names.includes(name))
+          .map(({ name }) => ({ file: to, name })),
+      );
+      return { name: "dice", moves, exports };
+    };
+    /** What each file does when it is the first one: throws or not. And what the last one shows. */
+    const playedBy = async (files, firsts) => {
+      const thrown = [];
+      for (const first of firsts) if (await thrownBy(files, first)) thrown.push(first);
+      if (thrown.includes("src/play/t0")) return { thrown };
+      const { out } = await import(`toy://${worlds.push(files) - 1}/src/play/t0`);
+      return { thrown, out };
+    };
+    const seen = { stopped: 0, same: 0, sameButRed: 0, other: 0 };
+    for (let nr = 0; nr < 1500; nr++) {
+      const { texts, own } = made();
+      const files = filesFrom(texts);
+      let after;
+      let plan;
+      try {
+        plan = planOf(planned(own));
+        after = move(files, plan).files;
+      } catch (error) {
+        // It stops with a sentence of its own, and not because it broke.
+        assert.equal(error.constructor, Error, error.stack);
+        seen.stopped++;
+        continue;
+      }
+      const firsts = [...files.keys()];
+      const was = await playedBy(files, firsts);
+      // A game that did not run before says nothing.
+      if (was.thrown.length > 0) continue;
+      for (const [name, { file, text }] of after) {
+        const { parseDiagnostics } = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022);
+        assert.deepEqual(parseDiagnostics, [], `${name} is no code:\n${text}`);
+      }
+      const is = await playedBy(after, firsts);
+      const wrong = wrongs(files, after, plan);
+      if (is.thrown.length === 0 && was.out === is.out)
+        seen[wrong.length > 0 ? "sameButRed" : "same"]++;
+      else {
+        seen.other++;
+        const all = Object.fromEntries([...after].map(([name, { text }]) => [name, text]));
+        assert.ok(
+          wrong.length > 0,
+          JSON.stringify({ texts, plan: plan.data, all, was, is }, null, 1),
+        );
+      }
+    }
+    if (process.env.DICE) console.log(seen);
+    assert.ok(seen.same > 50 && seen.other > 2, JSON.stringify(seen));
   });
 
   test("a style sheet that comes sooner, and a file that does something and no longer loads", () => {

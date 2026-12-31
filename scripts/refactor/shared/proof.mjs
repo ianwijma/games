@@ -8,13 +8,16 @@
 //   - a file exports nothing that it did not export before: so nothing is handed on from its old place;
 //   - the comments above imports, what is below the last statement, and where the imports stand between the code are the same;
 //   - a new file has the comment of the plan at its top, its imports, its code and one line break, and nothing else;
-//   - no file hides a path to something that moved: `hidden.mjs` says how that could be.
+//   - no file makes something and imports another thing under the same name, or gets two things with one name;
+//   - no file hides a path to something that moved: `hidden.mjs` says how that could be;
+//   - nobody takes the whole of a file that changes in a way that no import shows: see `whole.mjs`;
+//   - the exports and edits of the plan, and no other: an export is only that word, and an edit only changes a comment.
 // Not compared: empty lines between imports and above the first statement below them, how imports are laid out and in which
 // order: the order of loading is in `order.mjs`.
 import ts from "typescript";
-import { isOurs } from "./files.mjs";
+import { fail, isOurs } from "./files.mjs";
 import { hiddenIn } from "./hidden.mjs";
-import { edited, splitBy } from "./plan.mjs";
+import { edited, exported, isExported, splitBy } from "./plan.mjs";
 import {
   bringsOf,
   codeOf,
@@ -26,6 +29,7 @@ import {
   pathsIn,
   wayTo,
 } from "./tree.mjs";
+import { throughWhole } from "./whole.mjs";
 
 /** The text of a statement, with every path in it as the file that it means. */
 function textOf(node, files, file, rename = (one) => one) {
@@ -94,7 +98,8 @@ function read(code, plan) {
             : what.kind === "global"
               ? `global ${what.real}`
               : "local",
-          known,
+          // `City` in `door.City` has no import of its own.
+          isBrought: known && !what.isPart,
           inType: isInType(name),
           isType: what.made?.isType ?? false,
           // How it comes in, when it does: an old import may already say that it is only a type.
@@ -114,7 +119,9 @@ function read(code, plan) {
       const rank = goes
         ? (plan.moves.indexOf(goes) + 1) * 1e6 + source.statements.indexOf(node)
         : 0;
-      (goes ? fileOf(goes.to) : own).pieces.push({ declares, names, text, rank });
+      const start = node.getStart() - node.getFullStart();
+      const piece = { declares, names, text, rank, of: file, start, isExported: isExported(node) };
+      (goes ? fileOf(goes.to) : own).pieces.push(piece);
     }
 
     for (const node of ways) {
@@ -148,11 +155,20 @@ function read(code, plan) {
   }
 
   if (plan) {
+    const pieceOf = (file, name) =>
+      out.get(file)?.pieces.find(({ declares }) => declares.includes(name)) ??
+      fail(`The plan names ${name} of ${file}, and that is not there`);
+    for (const { file, name } of plan.exports) {
+      const piece = pieceOf(file, name);
+      if (piece.isExported)
+        fail(`The plan exports ${name} of ${file}, and that is exported already`);
+      piece.text = exported(piece.text, piece.start);
+    }
     for (const edit of plan.edits) {
       const own = out.get(edit.file);
       if (edit.in === "top") own.above[0] = edited(own.above[0], edit);
       else {
-        const piece = own.pieces.find(({ declares }) => declares.includes(edit.in));
+        const piece = pieceOf(edit.file, edit.in);
         piece.text = edited(piece.text, edit);
       }
     }
@@ -171,8 +187,8 @@ function wayOf(plan, file, what) {
 function needsOf(file, pieces) {
   const brings = new Map();
   for (const { names } of pieces) {
-    for (const { known, as, way, means, inType, isType, wasType, text } of names) {
-      if (!known || means.startsWith(`${file} `)) continue;
+    for (const { isBrought, as, way, means, inType, isType, wasType, text } of names) {
+      if (!isBrought || means.startsWith(`${file} `)) continue;
       const line = brings.get(as ?? text) ?? { way, means, type: true, always: isType || wasType };
       if (!inType) line.type = false;
       brings.set(as ?? text, line);
@@ -204,6 +220,14 @@ export function compareCode(before, after, plan) {
     }
     // All that a new file has beside its code: this one comment, its imports right below it, and the end of its last line.
     const own = due.get(to);
+    const madeIn = new Map();
+    for (const { declares, of } of own.pieces) {
+      for (const one of declares) {
+        if ((madeIn.get(one) ?? of) !== of)
+          wrong.push(`${to}: gets ${one} out of ${madeIn.get(one)} and out of ${of}`);
+        madeIn.set(one, of);
+      }
+    }
     if (own.isNew !== Boolean(plan.aboutOf(to)))
       wrong.push(`${to}: the plan says it is ${own.isNew ? "there already" : "new"}`);
     if (!own.isNew) continue;
@@ -215,6 +239,7 @@ export function compareCode(before, after, plan) {
   for (const file of before.keys()) {
     if (isOurs(file)) wrong.push(...hiddenIn(codeOf(before), file, plan));
   }
+  wrong.push(...throughWhole(codeOf(before), plan));
   for (const file of new Set([...due.keys(), ...found.keys()])) {
     const [a, b] = [due.get(file), found.get(file)];
     if (!a || !b) {
@@ -232,8 +257,11 @@ export function compareCode(before, after, plan) {
       else if (say(now) !== say(line))
         wrong.push(`${file}: should take ${as} from ${say(line)} but takes ${say(now)}`);
     }
-    for (const [as, line] of b.brings)
+    for (const [as, line] of b.brings) {
       if (!a.brings.has(as)) wrong.push(`${file}: imports ${as} from ${say(line)}, and did not`);
+      if (b.pieces.some(({ declares }) => declares.includes(as)))
+        wrong.push(`${file}: makes ${as} itself, and imports one from ${say(line)}`);
+    }
     for (const one of a.exports)
       if (!b.exports.has(one)) wrong.push(`${file}: no longer exports ${one}`);
     for (const one of b.exports)

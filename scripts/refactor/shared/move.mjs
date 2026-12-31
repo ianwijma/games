@@ -6,7 +6,7 @@
 import ts from "typescript";
 import { copyOf, fail, isOurs } from "./files.mjs";
 import { hiddenIn } from "./hidden.mjs";
-import { edited, splitBy } from "./plan.mjs";
+import { edited, exported, isExported, splitBy } from "./plan.mjs";
 import {
   codeOf,
   eachName,
@@ -20,6 +20,7 @@ import {
   targetIn,
   wayTo,
 } from "./tree.mjs";
+import { throughWhole } from "./whole.mjs";
 
 const WIDTH = 100;
 
@@ -99,8 +100,6 @@ export function move(files, plan) {
   const code = codeOf(files);
   const after = copyOf(files);
   const notes = [];
-  /** See `readThrough`. */
-  let through;
 
   for (const [from, to] of plan.files) {
     if (files.has(from) && files.has(to)) fail(`Both ${from} and ${to} are there`);
@@ -124,6 +123,8 @@ export function move(files, plan) {
     if (here.length === names.length) return true;
     return fail(`Too old: ${from} has no ${names.filter((one) => !here.includes(one))}`);
   });
+  const through = throughWhole(code, plan);
+  if (through.length > 0) fail(`No import names what moves:\n  ${through.join("\n  ")}`);
 
   /** Where a name is after the run, and how it is called there. */
   const homeOf = (file, via, name, element) => {
@@ -140,7 +141,7 @@ export function move(files, plan) {
     for (const statement of statements) {
       eachName(statement, (node) => {
         const what = code.meaningOf(node);
-        if (what?.kind !== "own" && what?.kind !== "brought") return;
+        if ((what?.kind !== "own" && what?.kind !== "brought") || what.isPart) return;
         const isOwn = what.kind === "own";
         const as = isOwn ? node.text : what.as;
         if (!used.has(as)) {
@@ -166,9 +167,13 @@ export function move(files, plan) {
         .get(from)
         .statements.filter((node) => splitBy(namesOf(node), names));
       checkBetween(moved, from);
-      const needs = usedBy(moved, from).filter(({ place }) => place !== to);
+      const all = usedBy(moved, from);
+      checkNames(all, names, to);
+      const needs = all.filter(({ place }) => place !== to);
       const left = needs.filter(({ place, isOwn }) => isOwn && place === from);
       if (left.length > 0) fail(`${to} would need ${left.map(({ as }) => as)} of ${from}`);
+      const whole = needs.find(({ name }) => name === "*");
+      if (whole) fail(`${to} would need all of ${whole.place}, as ${whole.as}`);
       together(used, needs, to);
       const piece = moved.map((node) => node.getFullText()).join("");
       // What is at the very top of its file has no line break above it, and maybe the comment of the file. Only a new file can
@@ -177,7 +182,9 @@ export function move(files, plan) {
         fail(`${names[0]} is the first of ${from}: put that move first`);
       text += piece;
     }
-    return { used: [...used.values()], text };
+    const names = todo.filter((one) => one.to === to).flatMap((one) => one.names);
+    checkNames([...used.values()], names, to);
+    return { used: [...used.values()], text, names };
   };
 
   // The new files.
@@ -209,7 +216,10 @@ export function move(files, plan) {
     const comes = todo.some(({ to }) => to === file) ? comingTo(file) : undefined;
     const needs = new Map();
     if (gone.length > 0 || comes) together(needs, usedBy(stay, file), file);
-    if (comes) together(needs, comes.used, file);
+    if (comes) {
+      together(needs, comes.used, file);
+      checkNames([...needs.values()], [...stay.flatMap(namesOf), ...comes.names], file);
+    }
     const used = gone.length > 0 || comes ? [...needs.values()] : undefined;
     if (gone.length > 0) checkBetween(all, file);
 
@@ -249,9 +259,8 @@ export function move(files, plan) {
         const via = wayTo(files, file, from);
         const elements = elementsOf(node);
         if (!elements) {
-          // `import * as x`, `export *`, `import x`, `import "./x.css"`: only the way can change.
+          // `import * as x`, `export *`, `import x`, `import "./x.css"`: only the way can change. `whole.mjs` says when not.
           if (plan.skips(file, via)) fail(`${file} takes the whole of ${via}`);
-          if (plan.gave(via)) checkWhole(node, file, via);
           const way =
             home === file && !plan.files.has(via)
               ? from
@@ -323,64 +332,6 @@ export function move(files, plan) {
   applyEdits(after, plan, notes);
   return { files: after, notes };
 
-  /**
-   * Somebody takes the whole of a file that gives something away. With `* as town` that is fine as long as nobody reads what moves
-   * as `town.Hero`, also not in a third file that has `town` from this one. Any other whole hands all of it on, so there it stops.
-   */
-  function checkWhole(way, file, via) {
-    const clause = ts.isImportDeclaration(way) ? way.importClause?.namedBindings : way.exportClause;
-    const isNamed = clause && (ts.isNamespaceImport(clause) || ts.isNamespaceExport(clause));
-    if (!isNamed || way.importClause?.name) fail(`${file} takes the whole of ${via}`);
-    const read = readThrough().find((one) => one.via === via);
-    if (read) fail(`${file} takes the whole of ${via}, and ${read.file} reads ${read.name} there`);
-  }
-
-  /**
-   * Every name that moves and is read as a part of a whole file, such as `town.Hero`. And when a value moves, every use of that
-   * whole but `town.x`: who walks through all of it, or takes it apart, would find one less. Worked out once.
-   */
-  function readThrough() {
-    if (through) return through;
-    through = [];
-    const givesValue = new Set(
-      plan.moves
-        .filter(({ from, names }) =>
-          code.sources
-            .get(from)
-            ?.statements.some(
-              (node) =>
-                !ts.isInterfaceDeclaration(node) &&
-                !ts.isTypeAliasDeclaration(node) &&
-                splitBy(namesOf(node), names),
-            ),
-        )
-        .map(({ from }) => from),
-    );
-    const isDot = (up, left) =>
-      (ts.isPropertyAccessExpression(up) && up.expression === left) ||
-      (ts.isQualifiedName(up) && up.left === left);
-    for (const [file, source] of code.sources) {
-      if (!isOurs(file)) continue;
-      for (const statement of partsOf(source).code) {
-        eachName(statement, (node) => {
-          const what = code.meaningOf(node);
-          if (what?.kind !== "brought") return;
-          const up = node.parent;
-          const isPart =
-            (ts.isPropertyAccessExpression(up) && up.name === node) ||
-            (ts.isQualifiedName(up) && up.right === node);
-          if (what.real === "*") {
-            const whole = isPart ? up : node;
-            if (givesValue.has(what.file) && !isInType(node) && !isDot(whole.parent, whole))
-              through.push({ file, via: what.file, name: "all" });
-          } else if (isPart && plan.placeOf(what.via, what.name) !== what.via)
-            through.push({ file, via: what.via, name: what.name });
-        });
-      }
-    }
-    return through;
-  }
-
   /** The paths in a statement that have to change, with what they become. */
   function pathsOf(node, file, home) {
     return pathsIn(node).flatMap((literal) => {
@@ -410,6 +361,18 @@ function together(used, more, file) {
   }
 }
 
+/** Whether code that comes together in a file can go on with the names it uses. `own`: what is made there. */
+function checkNames(used, own, file) {
+  for (const { as, name, place } of used) {
+    // It would be made there and imported too.
+    if (place !== file && own.includes(as))
+      fail(`${file} would have two things called ${as}: its own, and ${name} of ${place}`);
+    // It would no longer be imported, so nobody gives it that other name.
+    if (place === file && as !== name)
+      fail(`${file} would have ${name} itself, and its code calls that ${as}`);
+  }
+}
+
 /** A comment on the line of a statement belongs to the next one for TypeScript, and would go the wrong way. */
 function checkBetween(statements, file) {
   for (const node of statements) {
@@ -429,16 +392,26 @@ function withGap(text, rows, source, stay) {
 }
 
 function applyEdits(after, plan, notes) {
-  for (const edit of plan.edits) {
-    const known = after.get(edit.file) ?? fail(`Too old: ${edit.file} is gone`);
+  /** A file as it is by now, and the statement in it that declares this name. */
+  const found = (file, name) => {
+    const known = after.get(file) ?? fail(`Too old: ${file} is gone`);
     const tree = ts.createSourceFile(known.file, known.text, ts.ScriptTarget.ES2022, true);
     const node = tree.statements.find((one) =>
-      edit.in === "top" ? isWay(one) : !isWay(one) && namesOf(one).includes(edit.in),
+      name === "top" ? isWay(one) : !isWay(one) && namesOf(one).includes(name),
     );
-    if (!node) fail(`Too old: ${edit.file} has no ${edit.in}`);
+    return { known, node: node ?? fail(`Too old: ${file} has no ${name}`) };
+  };
+  for (const { file, name } of plan.exports) {
+    const { known, node } = found(file, name);
+    if (isExported(node)) continue;
+    after.set(file, { ...known, text: exported(known.text, node.getStart()) });
+    notes.push({ file, what: `${name} is exported now` });
+  }
+  for (const edit of plan.edits) {
+    const { known, node } = found(edit.file, edit.in);
     const [from, to] = [node.getFullStart(), edit.in === "top" ? node.getStart() : node.end];
     const text = known.text.slice(from, to);
-    // Made already. The new text can have the old one in it: `export const A` has `const A`.
+    // Made already. The new text can have the old one in it.
     if (text.includes(edit.is) && !text.replaceAll(edit.is, "").includes(edit.was)) continue;
     const now = known.text.slice(0, from) + edited(text, edit) + known.text.slice(to);
     after.set(edit.file, { ...known, text: now });
