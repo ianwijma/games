@@ -219,6 +219,14 @@ describe("the most of each, and those are the closest", () => {
     expect(eastOf(room.hears().walkers)).toEqual(first(130, 0.5));
   });
 
+  test("close by is that to every side", () => {
+    const room = openSea();
+    const spots = [at(-9, 0), at(0, 5), at(3, 4.5), at(0, -7), at(2, 0), at(6, -6)];
+    const all = spots.map((spot) => Object.assign(stands(room, "pipkin", 0), spot));
+    const order = [4, 1, 2, 3, 5, 0].map((k) => must(all[k]).id);
+    expect(idsOf(room.hears().cars)).toEqual(order);
+  });
+
   test("40 cars, and besides those what is theirs or a ship", () => {
     const room = openSea();
     const { ann } = room;
