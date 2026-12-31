@@ -21,12 +21,16 @@ import type { Town } from "./town";
 
 /** A town that does nothing, and says what is called on it and where in it something is. */
 function paper() {
-  const calls: string[] = [];
+  const [calls, reads]: [string[], string[]] = [[], []];
   const ways = new WeakMap<object, string>();
   const at = (way: string): object => {
     const own = way.replace(/^systems\./, "");
     const one = new Proxy(() => {}, {
-      get: (_, name) => at(way === "" ? String(name) : `${way}.${String(name)}`),
+      get(_, name) {
+        if (way !== "") return at(`${way}.${String(name)}`);
+        reads.push(String(name));
+        return at(String(name));
+      },
       apply(_, __, given: unknown[]) {
         const all = given.map((v) => (v === STEP ? "STEP" : String(v))).join(", ");
         calls.push(all === "" ? own : `${own}(${all})`);
@@ -35,7 +39,7 @@ function paper() {
     ways.set(one, own);
     return one;
   };
-  return { town: at("") as Town, calls, nameOf: (o: object) => ways.get(o) };
+  return { town: at("") as Town, calls, reads, nameOf: (o: object) => ways.get(o) };
 }
 /** What each line calls. One that forgets the `()` calls nothing. */
 function called(list: readonly Step[]): string[] {
@@ -82,6 +86,18 @@ test("every system has one line for each thing that it does", () => {
   }
   // `STAYS` follows from who steers. This one is written by hand, and says something about them too.
   expect(steers).toEqual(expect.arrayContaining(names(SAILORS)));
+});
+
+/**
+ * A field of `Town` is made at its own place between the others, and a system after all of them. Nobody can see that, and not which of two
+ * systems is first either, as long as each of them only keeps the town.
+ */
+test("a system reads nothing of the town when it is made", () => {
+  for (const [name, Kind] of Object.entries(SYSTEM_CLASSES)) {
+    const { town, reads } = paper();
+    expect(new Kind(town)).toBeInstanceOf(Kind);
+    expect(reads, `what ${name} reads of the town`).toEqual([]);
+  }
 });
 
 test("the police steer first and the ships last, and only out of a ship people get by themselves", () => {

@@ -38,8 +38,9 @@ export interface System {
 /**
  * The systems of a town by their name, each with its class: `town.systems.drivers`. What is not in here yet is still a field of `Town`.
  *
- * A town makes each of them once, in this order, when all that it has itself is there. So a class gets the town and nothing else, and
- * takes only the type of `Town` from its file. State that comes here needs a line in `MOVED` of `scenes/door.ts`.
+ * A town makes each of them once, after everything that it has itself. Then a class only keeps the town, and reads nothing of it yet: so
+ * nobody can see in which order they are made. It takes only the type of `Town` from its file. State that comes here needs a line in
+ * `MOVED` of `scenes/door.ts`.
  *
  * To stand here does nothing by itself: what it does needs its line in a list below. A test is red when one is missing.
  */

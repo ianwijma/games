@@ -355,7 +355,10 @@ export class Town {
     };
     flow.brigade.hosing = this.hoses;
   }
-  /** Whoever drives a car that was hit, and does not get out at once. A name that is left behind for who still asks here. */
+  /**
+   * Whoever drives a car that was hit, and does not get out at once. A name that is left behind for who still asks here. When nobody does
+   * any more it goes, and the compiler finds who was forgotten: no test can tell the two names apart, because they give the same.
+   */
   get drivers(): Systems["drivers"] {
     return this.systems.drivers;
   }
