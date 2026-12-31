@@ -19,12 +19,9 @@ of their proof is the commit right before the run, so with the codemod and all t
 Part N1 has a program of its own, **`wire-parts.mjs`**. It cuts `room/wire.ts` in parts with the same move and proof, but `wire.ts` hands
 every part on, so whoever takes something from there does not change. Its top says how to run a step and what it proves.
 
-Part N2 cuts `room/city.ts`. **`city-leaves.mjs`** takes out what others need of it, with the shared move, and the save goes with
-`part-out.mjs city-save`. **`hear-table.mjs`** takes the switch in `hear` apart: one method for each kind of report, in `room/hear/`. It
-has a move and a proof of its own, because a clause of a switch is no statement of a file.
-
 The other scripts in this folder belong to parts that are done. Each says at its top what it did. **A program for one single move goes
-away when the move is in,** with its test: git keeps it. The first was `shop-kinds.mjs` of part F2, in `a0e3a38a` (#355).
+away when the move is in,** with its test: git keeps it. The first was `shop-kinds.mjs` of part F2, in `a0e3a38a` (#355). Who has to take a
+`switch` apart finds an example in `hear-table.mjs` of part N2, in `677a6e90` (#411).
 
 ## Cut a section out of the player
 
