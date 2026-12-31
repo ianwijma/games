@@ -272,4 +272,29 @@ export const PLANS = {
     outside: [],
     head: "  // --- Shots at who plays: see `town/gunfire.ts` ---",
   }),
+  "town-fire": section({
+    to: "play/town/fire.ts",
+    about: `/**
+ * Fire and water: who runs around on fire until they fall, trees and wrecks that burn until somebody comes or nobody does, and the cannon of
+ * a fire engine. How fire goes through a building is in \`play/spread.ts\`, and the fire brigade in \`traffic/brigade.ts\`. No screen.
+ */`,
+    names: [
+      ...["torch", "fall", "light", "scald", "hosesFor", "flames", "kindles", "unboxes"],
+      ...["kindle", "blaze", "jetOf", "spray"],
+    ],
+    outside: ["CANNON"],
+    head: "  // --- Fire and water: see `town/fire.ts` ---",
+  }),
+  "town-blasts": section({
+    to: "play/town/blasts.ts",
+    about: `/**
+ * Shots and explosions: who hears one, what a rocket does in a shop, and what a bang on the street does to all that stands, drives and walks
+ * there, one car after the other. Also a car that burns until it goes. How far each reaches is in \`play/bang.ts\`. No screen.
+ */`,
+    names: ["bang", "boom", "tears", "burn", "explode", "burst"],
+    hidden: ["explode"],
+    outside: [],
+    heads: ["Fire and water"],
+    head: "  // --- Shots and explosions: see `town/blasts.ts` ---",
+  }),
 };
