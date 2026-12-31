@@ -1293,11 +1293,12 @@ function readPlayer(r: NearReader, near: Pick<Near, Player>) {
   near.gear = Array.from({ length: r.u8() }, () => r.i16());
   near.ups = unpackOwn(r.u8());
   [near.car, near.along, near.load] = [r.u16(), r.u16(), r.u16()];
-  [r.x, r.y] = [r.i32() / 100, r.i32() / 100];
-  [near.x, near.y] = [r.x, r.y];
+  near.x = r.x = r.i32() / 100;
+  near.y = r.y = r.i32() / 100;
 }
 function readLaw(r: NearReader, near: Pick<Near, "law" | "jails">) {
-  const [bits, jails] = [r.u8(), r.u8()];
+  const bits = r.u8();
+  near.jails = r.u8();
   const law: Law = { ...noLaw(), heat: bits & 7, seen: (bits & 8) > 0, cuffs: (bits & 64) > 0 };
   law.looks = r.u8();
   if (law.heat > 0) law[law.seen ? "grip" : "hides"] = r.u8() / 255;
@@ -1307,7 +1308,7 @@ function readLaw(r: NearReader, near: Pick<Near, "law" | "jails">) {
     law.caller = { x: cx, y: cy, left: r.u8() / 50 };
   }
   if (bits & 128) law.known = r.u8();
-  [near.law, near.jails] = [law, jails];
+  near.law = law;
 }
 function readTable(r: NearReader, near: Pick<Near, "table">) {
   const played = r.string();
@@ -1525,12 +1526,14 @@ export function readNear(text: string): Near {
 /** Every name of a message, so none is made while it is read: that is what takes time. */
 const UNREAD: Near = {
   ...{ ack: 0, money: 0, health: 0, armour: 0, helped: 0, asks: false, gear: [] },
-  ...{ ups: unpackOwn(0), car: 0, along: 0, load: 0, x: 0, y: 0, law: noLaw(), jails: 0 },
-  ...{ table: null, job: null, race: null, locked: 0, barred: [], watched: null },
-  ...{ rafts: null, oil: [], cars: [], trailers: [], fires: [], jets: [], cranes: [] },
-  ...{ missing: [], drops: [], pools: [], hoses: [], strips: [], closed: [], bags: [] },
-  ...{ air: null, bodies: [], walkers: [] },
+  ...{ ups: unpackOwn(0), law: noLaw(), jails: 0, table: null, watched: null, barred: [] },
+  ...{ job: null, race: null, locked: 0, car: 0, along: 0, load: 0, x: 0, y: 0 },
+  ...{ bodies: [], walkers: [], cars: [], trailers: [], rafts: null, oil: [] },
+  ...{ fires: [], jets: [], pools: [], hoses: [], cranes: [], missing: [], drops: [] },
+  ...{ strips: [], closed: [], bags: [], air: null },
 };
+// A piece that forgets one of its names leaves it like this. All messages have these together, so nobody may write in them.
+for (const one of Object.values(UNREAD)) Object.freeze(one);
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;
 
