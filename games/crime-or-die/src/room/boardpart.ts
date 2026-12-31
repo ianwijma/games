@@ -54,7 +54,7 @@ export interface BoardNow {
   buzz: Buzz;
   call: JobCall;
 
-  /** What lies over the game now. With one of these the game itself is not on the screen. */
+  /** What the room itself knows of what lies over the game now. A new part says so with `covers`, and needs nothing here. */
   over: {
     /** It is night in a city without a safehouse, or it is over: everybody looks at the report. */
     asleep: boolean;
@@ -106,6 +106,11 @@ export type Says = {
 export interface BoardPart {
   /** Its name in the list, for React. */
   id: string;
+  /**
+   * Only in `OVER`: it lies over the game now, so the game itself is not on the screen. It only looks, and is asked when the board is
+   * drawn. What only the page of a player knows has to be in `BoardNow` for it.
+   */
+  covers?: (now: BoardNow) => boolean;
   /** What it shows. A part that only says something has none. */
   Show?: ComponentType<BoardNow>;
   says?: Says;

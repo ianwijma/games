@@ -325,8 +325,16 @@ async function plays(root) {
   await playsAll({
     ...{ load, names, every: EVERY, show: values.show },
     sees({ id, world }, room) {
-      if (!screens.has(world)) screens.set(world, screenOf(world, id));
-      return screens.get(world).look(room);
+      // The board listens to these two, and so do some scenes. Each has its own for as long as it is its turn.
+      const ears = () => ({ talk: world.talk, report: world.report });
+      const theirs = ears();
+      if (!screens.has(world)) screens.set(world, { ...screenOf(world, id), ears: null });
+      const own = screens.get(world);
+      Object.assign(world, own.ears);
+      const picture = own.look(room);
+      own.ears = ears();
+      Object.assign(world, theirs);
+      return picture;
     },
     counts: ({ apps, more }) => ({
       ...{ looks: 1, apps: Object.keys(apps).length, more: Object.keys(more).length },

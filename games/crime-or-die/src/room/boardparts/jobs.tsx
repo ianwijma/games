@@ -33,6 +33,7 @@ export const call: BoardPart = {
 
 export const talk: BoardPart = {
   id: "job talk",
+  covers: ({ over }) => over.asking !== null,
   Show: ({ head, world, me, here, name, wants, over, stopsAsking }) => {
     if (!over.asking || !head || !world || over.picks || over.asleep) return null;
     return (

@@ -57,6 +57,7 @@ export const saves: BoardPart = {
 /** How the day went. */
 export const report: BoardPart = {
   id: "report",
+  covers: ({ over }) => over.asleep || over.reading,
   Show: ({ over, stopsReading, chat, again, act, ...now }) => {
     const { page, run, head, making, me, here, isOwner, colour } = now;
     if (!page || !run || !(over.asleep || over.reading)) return null;
@@ -75,6 +76,7 @@ export const report: BoardPart = {
 /** Where the day begins, and where somebody who roams free comes in. */
 export const morning: BoardPart = {
   id: "morning",
+  covers: ({ over }) => over.picks,
   Show: ({ page, world, run, me, here, colour, over, act, begins }) => {
     if (!page || !world || !over.picks) return null;
     return (

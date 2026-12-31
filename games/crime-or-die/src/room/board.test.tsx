@@ -10,6 +10,7 @@ import * as shell from "@games/react";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { CHEAT_APPS } from "../designer/ownapps";
 import { Card, canvasOn, plainCanvas } from "../draw/testcard";
 import { makeCity } from "../map/generate";
 import { GENERATOR_VERSION, toQuery } from "../map/link";
@@ -500,6 +501,74 @@ describe("before a day, and at night", () => {
   });
 });
 
+describe("when they come in late, and when two things want the screen at once", () => {
+  const night = { phase: "night", report: REPORT as never } as const;
+  const keeper = () => {
+    const saveDayEnd = vi.fn(async (_?: { ended?: boolean }) => {});
+    keeps = { saveDayEnd };
+    return saveDayEnd;
+  };
+  const talks = () => {
+    Object.assign(page.world as World, { offers: () => "board" });
+    act(() => page.world?.talk?.("board"));
+  };
+  test("after a reload at night the game is kept once, also in a city without a safehouse", async () => {
+    const saves = keeper();
+    await shows(headOf({ run: runOf(night) }));
+    picture();
+    wait(1000);
+    expect(parts().over[0]).toMatch(/cod-night/);
+    expect(saves.mock.calls).toEqual([[{ ended: false }]]);
+  });
+  test("and that does not wait for the city", async () => {
+    const saves = keeper();
+    makes = "nothing";
+    await shows(headOf({ run: runOf(night) }));
+    expect(saves).toHaveBeenCalledTimes(1);
+  });
+  test("what they were told goes away while the next city is made", async () => {
+    home = true;
+    await shows(headOf({ run: runOf(night) }));
+    expect(parts().map).toContain("p.cod-room-rule “Day 2 done”");
+    makes = "nothing";
+    const map = `${toQuery({ ...defaults(), ...PLAIN })}&n=1`;
+    draws({ ...now.head, map } as Head, now.also);
+    expect(parts()).toEqual({ map: [], over: ["div.cod-room-wait “Building the city”"] });
+  });
+  test("when it is over they see the last report, also before the city is there", async () => {
+    makes = "nothing";
+    await shows(headOf({ run: runOf({ phase: "over", report: REPORT as never }) }));
+    expect(parts().over.some((name) => name.includes("cod-night"))).toBe(true);
+  });
+  test("friendly fire that changed before they came in is no news", async () => {
+    enters = false;
+    await shows(headOf());
+    draws({ ...now.head, friendly: false } as Head, now.also);
+    enters = true;
+    picture();
+    picture();
+    expect(parts().map).toEqual([PLAY]);
+  });
+  test("what somebody says about a job lies on top of the report", async () => {
+    await shows(headOf({ run: runOf({ report: REPORT as never }) }));
+    talks();
+    act(() => page.world?.report?.());
+    expect(parts().over.map((name) => /cod-(\w+)/.exec(name)?.[1])).toEqual(["night", "talk"]);
+  });
+  test("nobody talks about a job over the report at night, or while they pick where to begin", async () => {
+    await shows(headOf({ run: runOf(night) }));
+    talks();
+    expect(parts().over).toHaveLength(1);
+    expect(parts().over[0]).toMatch(/cod-night/);
+    draws({ ...now.head, run: null } as Head, now.also);
+    Object.assign(page as unknown as object, { asks: true });
+    picture();
+    act(() => page.world?.talk?.("board"));
+    expect(parts().over).toHaveLength(1);
+    expect(parts().over[0]).toMatch(/cod-morning/);
+  });
+});
+
 describe("what each part of the screen is handed, and what it says back", () => {
   const button = (text: string, where = "") =>
     [...box.querySelectorAll<HTMLButtonElement>(`${where} button`)].find((b) =>
@@ -937,7 +1006,7 @@ describe("the apps on the phone", () => {
       ["Feedback", "rgb(255, 157, 122)", "M1.500 4.500h21v2."],
     ]);
   });
-  test("feedback has the form, and the phone goes away when that is done", async () => {
+  test("feedback has the form, that keeps what they write, and the phone goes away when that is done", async () => {
     // The check that they are no robot is there at once, and the server gives the report a number.
     const turnstile = {
       render(_: HTMLElement, own: { callback(token: string): void }) {
@@ -964,6 +1033,11 @@ describe("the apps on the phone", () => {
       set?.call(text, "It is fun");
       text.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    // A day begins while they write: it is still the same field, with the same words in it.
+    draws({ ...now.head, run: runOf() } as Head, now.also);
+    wait(400);
+    expect(box.querySelector(".cod-app textarea")).toBe(text);
+    expect(text.value).toBe("It is fun");
     act(() => form.requestSubmit());
     await settles();
     expect(box.querySelector(".cod-app")?.textContent).toContain("It is number 7");
@@ -1058,5 +1132,49 @@ describe("the apps on the phone", () => {
     const head = headOf({ run: runOf({ banked: 6000, yes: ["cy"] }) });
     await shows(head, { seats, players } as unknown as Also);
     expect(goes("Today").textContent).toContain("0 of 2 want to end the day");
+  });
+  test("in a test version the cheats come last, and both lists behind them lead back there", async () => {
+    // It is decided when that file loads, so here it loads once more, as in a test version.
+    vi.stubEnv("NEXT_PUBLIC_TEST_TOOLS", "1");
+    const files: Record<string, () => Promise<object>> = import.meta.glob(
+      ["../designer/apps/cheats.tsx"],
+      { query: "tools" },
+    ) as never;
+    const tools = (await Object.values(files)[0]?.()) as Record<
+      string,
+      (typeof CHEAT_APPS)[number]
+    >;
+    vi.unstubAllEnvs();
+    const before = CHEAT_APPS.map((app) => ({ ...app }));
+    for (const app of CHEAT_APPS) {
+      const own = Object.values(tools).find((one) => one.id === app.id);
+      Object.assign(app, { there: own?.there, Screen: own?.Screen });
+    }
+    try {
+      await shows(headOf(), { feedback: true });
+      expect(apps().all).toEqual([...OWN, ...ROOM, "Settings", "Feedback", "Cheats"]);
+      /** The code of each screen only loads when it opens. */
+      const loads = () => act(async () => void (await vi.dynamicImportSettled()));
+      goes("Cheats");
+      await loads();
+      const title = () => box.querySelector(".cod-phone")?.getAttribute("aria-label");
+      const behind = (name: string) => {
+        const all = [...box.querySelectorAll<HTMLElement>(".cod-app-main")];
+        act(() => all.find((b) => b.textContent === name)?.click());
+      };
+      const what = { Teleport: "input", "Every sound": ".cod-sounds" };
+      for (const [name, has] of Object.entries(what)) {
+        behind(name);
+        await loads();
+        expect(title()).toBe(name);
+        expect(box.querySelector(`.cod-app ${has}`), name).not.toBeNull();
+        click(".cod-phone-bar button");
+        expect(title()).toBe("Cheats");
+      }
+      click(".cod-phone-bar button");
+      expect(title()).toBe("Phone");
+    } finally {
+      for (const [k, app] of CHEAT_APPS.entries()) Object.assign(app, before[k]);
+    }
   });
 });
