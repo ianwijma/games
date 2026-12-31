@@ -7,7 +7,17 @@
 import { describe, expect, test } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { hashText } from "../map/num";
-import { type Action, actionsOf, ENDS, HOLDS, keysOf, OFFERS, onlyOf, wanted } from "./actions";
+import {
+  type Action,
+  actionsOf,
+  ENDS,
+  HOLDS,
+  keysOf,
+  OFFERS,
+  onlyOf,
+  type Sign,
+  wanted,
+} from "./actions";
 import type { Does } from "./keys";
 import { type Answer, Asked } from "./testasked";
 
@@ -594,6 +604,13 @@ test("every line that somebody wrote stands in one of the lists, once", () => {
     expect(lists.filter((one) => one === line).length, `${name}, in the lists`).toBe(1);
   }
   expect(lines).toHaveLength(lists.length);
+});
+
+test("a picture has one of the names in the list, and not just any", () => {
+  // With one line that is an `ActionPart<string>` every text would do, and then nobody misses a picture any more.
+  // @ts-expect-error: no line has this one.
+  const wide: Sign = "no picture";
+  expect(wide).toBe("no picture");
 });
 
 describe("which of them a button or a key takes", () => {

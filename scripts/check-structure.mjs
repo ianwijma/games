@@ -307,6 +307,9 @@ function impureIn(source, checker) {
 //   own      which other layers of its own folder it may use. Its own layer always, but never in a circle
 //   pure     no chance, no clock, no timers and no screen
 //   endings  when a file of it may end in something else than `.ts`
+//   taken    a list has to take something of its main file, or somebody forgot its line. "folder": or another main file of its own folder
+//            does, as a sound that only its own screen makes. What the list takes is not looked at: with `SIZE` alone it is green too
+//   whole    a list has to take every value that its main file exports, because nobody else uses those
 //
 // Under "lists" is who takes something from a feature: which file, and from which layer. "*" is from all. Everybody else only gets
 // types, from `types.ts`.
@@ -351,6 +354,52 @@ function nameProblems(names, rules) {
     problems.push(`${file} has no place in the feature ${feature}.\n    ${why}`);
   }
   return problems;
+}
+
+/** The names of all values that a file exports. A type is none. */
+function valuesOf(source, checker) {
+  const file = checker.getSymbolAtLocation(source);
+  const isValue = (one) => {
+    const own = one.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(one) : one;
+    return (own.flags & ts.SymbolFlags.Value) !== 0;
+  };
+  if (!file) return [];
+  const all = checker.getExportsOfModule(file).filter(isValue);
+  return all.map((one) => one.name).sort();
+}
+
+/**
+ * What stands in a feature and in no list, as `{ file, names, lists, inFolder }`: somebody forgot its line, and then it does nothing at
+ * all. `names` is empty when it is about the whole file, and `lists` says where the line goes. `inFolder`: its own folder may use it
+ * instead. `values`: all imports that are more than a type.
+ */
+function forgottenIn({ sources, checker }, values, rules) {
+  const { layers, lists } = featuresOf(rules);
+  const files = new Set(sources.map(fileOf));
+  // One that is gone is red for that already. And who takes all, with "*", is the list of no layer.
+  const there = Object.keys(lists).filter((list) => files.has(list));
+  return sources.flatMap((source) => {
+    const file = fileOf(source);
+    const { feature, layer, isMain } = placeOf(file, { layers }) ?? {};
+    const { taken, whole } = layers[layer] ?? {};
+    const mine = there.filter((list) => lists[list].includes(layer));
+    if (!isMain || (!taken && !whole) || mine.length === 0) return [];
+    const inFolder = taken === "folder";
+    const isOwn = (from) => {
+      const other = placeOf(from, { layers });
+      return other?.feature === feature && other.isMain;
+    };
+    // Who only loads it, or takes nothing but a type from it, gives it no line.
+    const by = new Set(
+      values
+        .filter(({ from, to }) => to === file && (mine.includes(from) || (inFolder && isOwn(from))))
+        .flatMap((e) => e.names.map(({ name }) => name))
+        .filter((name) => name !== "(loads it)"),
+    );
+    if (!whole) return by.size > 0 ? [] : [{ file, names: [], lists: mine, inFolder }];
+    const names = by.has("*") ? [] : valuesOf(source, checker).filter((name) => !by.has(name));
+    return names.length > 0 ? [{ file, names, lists: mine, inFolder }] : [];
+  });
 }
 
 /** Why this import may not be there, or undefined. Only for what goes into a feature or comes out of one. */
@@ -932,6 +981,7 @@ export function look(files, rules, manifest = "{}", tests = new Map(), names = [
     names: nameProblems(names, rules),
     features: new Set(names.map((name) => placeIn(name)?.feature)).size,
     ofFeatures,
+    forgotten: forgottenIn(program, values, rules),
     circlesInFeatures: withEdges(edges.filter(isWithin)),
     fromContracts,
     reexports,
@@ -1149,6 +1199,13 @@ function featureProblems(seen, rules) {
   for (const e of seen.ofFeatures) {
     const what = e.names.length > 0 ? `${e.names.map(({ name }) => name).join(", ")} from ` : "";
     problems.push(`${at(e)} takes ${what}${e.to}.\n    ${e.why}`);
+  }
+  for (const { file, names, lists: where, inFolder } of seen.forgotten) {
+    const what = names.length > 0 ? `${names.map((n) => `\`${n}\``).join(", ")} of ${file}` : file;
+    const own = inFolder ? " Or its own `hud.tsx` calls it, and then it needs none." : "";
+    problems.push(
+      `${what} is in no list, so it does nothing.\n    Its line goes in ${where.join(" or ")}. The top of that file says where it stands.${own}`,
+    );
   }
   for (const { inside } of seen.circlesInFeatures) {
     const way = shortest(inside, inside);

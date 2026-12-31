@@ -98,8 +98,8 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 | `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                       |
 | `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`   |
 | `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
-| `actions.ts`         | Its buttons: an `ActionPart` each, `play/actionpart.ts`    | As `play`                 | `play/actions.ts`, where its order says    |
-| `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Nowhere                   | `designer/wheelsigns.tsx`                  |
+| `actions.ts`         | Its buttons: `ActionPart`, and `HoldPart` for a held key   | As `play`                 | `play/actions.ts`, where its order says    |
+| `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Only packages, as `react` | `designer/wheelsigns.tsx`                  |
 | `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says     |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
 | `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                         |
@@ -117,6 +117,10 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 - **Not in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Not in `hud.tsx`:** the wheel
   would load `hud.css` with a picture, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
+- **A file whose line somebody forgot is red,** and the guard says in which list it goes. Of `actions`, `places` and `icons` every value has
+  to be in a list. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
+  It does not see a `rules.ts` or a `player.ts` without a line, nor a list that takes something else of a file, such as a size. A line that
+  a list imports and does not use is red in the lint: those lists are in `biome.json`.
 - Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. A test may also have a name of its own, when it is about more
   than one layer: `sailing.test.ts`. A helper of the tests begins with `test`: `testrace.ts`. **Its scene stays in `scenes/`.**
 - From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which

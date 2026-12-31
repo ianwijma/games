@@ -7,6 +7,9 @@ import { HITCH, type Rgb, TRAILERS } from "../drive/vehicles";
 import type { Look } from "../people/folk";
 import type { Guest } from "./guest";
 
+/** Faster than this nobody gets into a car, in the traffic or beside a friend. */
+export const SLOW = 5;
+
 export interface Loose extends Car {
   /** Its own number, for who hears about it from somewhere else. */
   id: number;
