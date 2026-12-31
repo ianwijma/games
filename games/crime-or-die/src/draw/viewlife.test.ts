@@ -25,22 +25,11 @@ import { pinsIn } from "../map/testpins";
 import type { City } from "../map/types";
 import { PLAIN, testSpot } from "../play/testspot";
 import { World } from "../play/world";
-import { Studio } from "./testview";
+import { codeOf, Studio } from "./testview";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
 const holds = pinsIn(new URL("./viewlife.json", import.meta.url));
 const short = (code: number) => (code >>> 0).toString(36);
-
-/** One number for what is in a list for the card. */
-function codeOf(data: ArrayBufferView): number {
-  const { buffer, byteOffset, byteLength } = data;
-  // Most of them do not begin where a whole number can.
-  const own = byteOffset % 4 === 0 ? buffer : buffer.slice(byteOffset, byteOffset + byteLength);
-  const words = new Uint32Array(own, own === buffer ? byteOffset : 0, byteLength >> 2);
-  let code = 0x811c9dc5;
-  for (const word of words) code = Math.imul(code ^ word, 0x01000193);
-  return code;
-}
 
 type Makes = "createBuffer" | "createVertexArray" | "createTexture" | "createProgram";
 /** What the card has, and how that came: `+` made, `-` thrown away. */
