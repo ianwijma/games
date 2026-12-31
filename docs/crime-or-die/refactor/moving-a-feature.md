@@ -136,7 +136,8 @@ What goes with it, and which test tells you:
 | `PageHost`, `room/part.ts`     | `hear` of your `WirePart`. It hands the news on: `systems.races.hears(near.race)`            |
 | `ThisPage`, `room/mirror/`     | Only the pieces there. What you need of it goes to `PageTown`                                |
 
-`PageTown` is enough for oil, rafts, the helicopter, the jobs and the casino: part N3 looked. Cranes and the decks of ships want `cars` of the page too.
+`PageTown` is enough for oil, rafts, the helicopter, the jobs and the casino: part N3 looked. The decks of ships want `cars` of the page too, and
+cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
 
 **The day.** What `tick` in `room/game.ts` and `renew` in `room/city.ts` do by name for one feature gets a line in `DAYS` or `HEIRS`. Do not make a third way:
 
