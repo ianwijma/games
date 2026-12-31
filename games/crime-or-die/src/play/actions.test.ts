@@ -68,7 +68,10 @@ const rides = (own: object): Answer => ["hero", { car: null, rides: own }];
 const job = (can: string, into: string | null = null): Answer => ["job", { can, into }];
 const race = (mine: boolean, phase: string): Answer => ["race", { mine, phase }];
 const wears = (what: string, on: boolean): Answer => ["canWear()", { what, on }];
-const door = (more: object = {}): Answer => ["within()", { label: "merrow", along: false, ...more }];
+const door = (more: object = {}): Answer => [
+  "within()",
+  { label: "merrow", along: false, ...more },
+];
 const cellar: Answer = ["waterDoor()", { unit: { title: { name: "The Cellar" } } }];
 const boards: Answer = ["boards()", {}];
 const ring: Answer = ["canRace", true];
@@ -157,11 +160,7 @@ const MOMENTS: readonly Moment[] = [
   ],
   ["in a tram", [lines(OFF)], [`${OFF} / Get off | transit, out | use | takes ${OFF}`]],
   ["a stop with nothing there", [boards], []],
-  [
-    "a teller",
-    [["teller()", 1234]],
-    ["Bank $1,234 / Bank $1,234 | deal, bank | deal | deposit()"],
-  ],
+  ["a teller", [["teller()", 1234]], ["Bank $1,234 / Bank $1,234 | deal, bank | deal | deposit()"]],
   [
     "a teller, without cash",
     [["teller()", 0]],
@@ -487,10 +486,18 @@ describe("what somebody can do", () => {
   test("a lot at once, on foot, with a tram that they want most", () => {
     const { all, asked } = look(
       ...["a bag", "a van to put it in", "the ladder of a ship"].flatMap(answersOf),
-      ...["a container that floats", "a boat beside theirs", "a door at the water"].flatMap(answersOf),
-      ...["a warehouse", "a tram they want most", "a teller", "how the day went"].flatMap(answersOf),
-      ...["somebody with a job", "in the ring", "a buyer", "a wheel that is free"].flatMap(answersOf),
-      ...["a helmet", "a car", "the side of a boat", "a crane", "behind a dealer"].flatMap(answersOf),
+      ...["a container that floats", "a boat beside theirs", "a door at the water"].flatMap(
+        answersOf,
+      ),
+      ...["a warehouse", "a tram they want most", "a teller", "how the day went"].flatMap(
+        answersOf,
+      ),
+      ...["somebody with a job", "in the ring", "a buyer", "a wheel that is free"].flatMap(
+        answersOf,
+      ),
+      ...["a helmet", "a car", "the side of a boat", "a crane", "behind a dealer"].flatMap(
+        answersOf,
+      ),
       ...["a slot machine", "a bin", "in a crane", "a boat to tie up"].flatMap(answersOf),
       ...["a friend with cash", "cash of their own"].flatMap(answersOf),
     );
@@ -507,7 +514,9 @@ describe("what somebody can do", () => {
   test("a lot at once, on foot, with another tram and a low deck", () => {
     const { all, asked } = look(
       ...["a low deck", "a boat beside theirs", "a door to the water", "a tram"].flatMap(answersOf),
-      ...["a teller, without cash", "a board with jobs", "their race that waits"].flatMap(answersOf),
+      ...["a teller, without cash", "a board with jobs", "their race that waits"].flatMap(
+        answersOf,
+      ),
       ...["a buyer who does not want it", "a seatbelt", "their own car"].flatMap(answersOf),
       ...["the side of a boat, at a pier", "a crane", "a boat at its anchor"].flatMap(answersOf),
       ...["behind a dealer, and the table knows", "a friend who is down"].flatMap(answersOf),
@@ -523,7 +532,9 @@ describe("what somebody can do", () => {
 
   test("a lot at once, at the wheel", () => {
     const { all } = look(
-      ...["a low deck", "their race that goes on", "a buyer", "a wheel that is free"].flatMap(answersOf),
+      ...["a low deck", "their race that goes on", "a buyer", "a wheel that is free"].flatMap(
+        answersOf,
+      ),
       ...["with a trailer", "a seatbelt that is on", "the side of a boat"].flatMap(answersOf),
       ...["a boat that is tied up", "cash of their own"].flatMap(answersOf),
     );

@@ -72,10 +72,7 @@ const EVERYTHING: readonly Answer[] = [
   ["wanted", [{ name: "bobber", area: "Docks", x: 0, y: 140 }]],
   ["dens", [unit("den", 0, 150)]],
   ["banks", [1, 2, 3, 4, 5].map((n) => unit(`bank ${n}`, 0, n * 100))],
-  [
-    "marinas",
-    [1, 2, 3, 4].map((n) => ({ n, name: `Marina ${n}`, left: n + 5, far: n * 10 })),
-  ],
+  ["marinas", [1, 2, 3, 4].map((n) => ({ n, name: `Marina ${n}`, left: n + 5, far: n * 10 }))],
   ["boats()", [{ key: "c:12", label: "Dinghy", x: 160, y: 0 }]],
   ["hospitals", [unit("hospital", 0, 170, civic("hospital"))]],
   ["stations", [unit("station", 0, 180, civic("police"))]],
@@ -180,9 +177,11 @@ describe("the list", () => {
     const shops = GROUPS.flatMap(([name]) => all[name] ?? []);
     expect(shops).toHaveLength(new Set(shops).size);
     const ids = shops.map((line) => line.split(" | ")[0]);
-    expect(SHOP_KINDS.filter(({ id }) => ids.includes(id)).map(({ id }) => id).sort()).toEqual(
-      [...ids].sort(),
-    );
+    expect(
+      SHOP_KINDS.filter(({ id }) => ids.includes(id))
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([...ids].sort());
     // Those of one sort stay together, in the order of the words of that group.
     const sorts = (all[GUNS as string] ?? []).map((line) => line.split(" | ")[2]);
     expect([...new Set(sorts)]).toEqual(["Gun shop", "Army surplus"]);
@@ -262,7 +261,11 @@ const EACH: readonly (readonly [id: string, spot: object, does: string])[] = [
   ["bag-9", { x: 0, y: 0, by: "shopDoor bag-9" }, "visit(bag-9)"],
   ["own-1", { x: 0, y: 0, by: "shopDoor own-1" }, "visit(own-1)"],
   ["hit-1", { x: 0, y: 0, by: "shopDoor hit-1" }, "visit(hit-1)"],
-  ["giver-reality-check", { x: 0, y: 0, by: "shopDoor giver-reality-check" }, "visit(giver-reality-check)"],
+  [
+    "giver-reality-check",
+    { x: 0, y: 0, by: "shopDoor giver-reality-check" },
+    "visit(giver-reality-check)",
+  ],
   ["wanted-merrow", { x: 0, y: 0, by: "shopDoor wanted-merrow" }, "visit(wanted-merrow)"],
   ["ferry-7", { x: 0, y: 0, by: "shopDoor ferry-7" }, "visit(ferry-7)"],
 ];
@@ -286,7 +289,10 @@ describe("one place of it", () => {
       const { by } = spotOf(world, id) as { by?: string };
       if (!by?.startsWith("shopDoor") || id.startsWith("ship-")) continue;
       // A kind of shop or a building: its name begins like none of the others.
-      expect(known.filter((begin) => id.startsWith(`${begin}-`)), id).toEqual([]);
+      expect(
+        known.filter((begin) => id.startsWith(`${begin}-`)),
+        id,
+      ).toEqual([]);
     }
   });
 
