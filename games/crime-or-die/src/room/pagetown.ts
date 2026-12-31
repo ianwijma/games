@@ -5,6 +5,7 @@
  * It is apart because those classes are in the list of `pagesystems.ts`, and `part.ts` knows that list. With `PageHost` in its place every
  * feature would be in one circle of types with the whole network.
  */
+import type { Strength } from "../play/law";
 import type { Loose } from "../play/loose";
 import type { Town } from "../play/town";
 import type { World } from "../play/world";
@@ -19,4 +20,6 @@ export type PageTown = Town & {
   refTo(car: Loose): string;
   /** The number of the last report about money. News from before the town had that one is old. */
   paid: number;
+  /** How strong the police are in this world: there are none on a page that could say so. */
+  strength: Strength;
 };

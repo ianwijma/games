@@ -214,7 +214,7 @@ for the same car on another day: the cheap ones gain the most.
 - **At least one on every island,** as long as the list is long enough (row 143). Expensive ones stand where the money lives.
 - **Burned out or sunk before anybody sold it?** Then another one is hidden somewhere else (row 135).
 - **Everybody hears of it** when somebody sells one.
-- **How it works:** the rules are in `play/wanted.ts`. The owner's device makes the list (`hunts` in `room/game.ts`) and hides the
+- **How it works:** the rules are in `play/wanted.ts`. The owner's device makes the list (`room/round/wanted.ts`) and hides the
   cars (`hides` in `room/city.ts`). The pages only know the circles. The saved game keeps the list.
 
 ### Store hold-ups
@@ -271,7 +271,7 @@ Three jobs a day, only for you (rows 50, 62, 110, 126, 129, 133, 135 and 143). T
 - **The app "Hit List"** has the three cards. As long as you are in the middle of one, a line at the top says what to do and how long
   you still have. The report of the day knows who ran the most errands.
 - **How it works:** the rules are in `play/hitlist.ts`, without the city. The owner's device finds the places (`room/aims.ts`) and looks
-  ten times a second how it stands (`errands` in `room/game.ts`). For a boat it looks for a way over the water first
+  ten times a second how it stands (`room/round/hits.ts`). For a boat it looks for a way over the water first
   (`play/sailing.ts`): not every lake leads to the sea. The saved game keeps the lists, but not what you had with you.
 
 ### What damage pays
