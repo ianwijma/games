@@ -62,7 +62,8 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { type Before, Indoors } from "./indoors";
+import { Indoors } from "./indoors";
+import type { Before } from "./indoors/doors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
@@ -908,8 +909,9 @@ export class World extends Indoors implements Guest {
   }
   // --- A boat race: see `world/racing.ts` ---
 
+  /** What they see of the one they are in, or that a friend asks them for. */
   get race(): RaceSight | null {
-    return this.town.raceOf(this);
+    return this.town.systems.races.sight(this);
   }
   get canRace(): boolean {
     return canRace(this);

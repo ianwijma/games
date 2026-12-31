@@ -203,7 +203,8 @@ describe("in and round a shop", () => {
     };
     const [inside, past, hole, hall] = [5, 6, 7, 8].map(place) as [Inside, Inside, Inside, Inside];
     for (const s of [inside, past, hole]) me.shops.set(String(s.id), s);
-    Object.assign(me, { inside, hole, halls: [hall] });
+    Object.assign(me, { inside, halls: [hall] });
+    me.holes.hole = hole;
     const [mine, theirs] = [{ mine: true } as Foe, { mine: false } as Foe];
     const foe = vi.spyOn(me, "foeIn").mockReturnValue(mine);
     const rival = vi.spyOn(me, "rivalIn").mockReturnValue(theirs);

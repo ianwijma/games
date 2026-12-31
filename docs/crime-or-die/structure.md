@@ -37,6 +37,7 @@ features/races/
   player.ts    what one player does
   actions.ts   the buttons for that, and their keys
   icons.tsx    the pictures of those buttons
+  places.ts    its places in the lists of the phone
   wire.ts      its bytes on the network
   host.ts      what the host does with a report, and what it tells a page
   page.ts      what a page does with that, and what it sends instead of doing
@@ -69,6 +70,7 @@ costs, is in the comment at the top of the file with the types.
 | `designer/hudparts.ts` | The parts of the screen while you play                                               | `designer/part.ts`          | Full           |
 | `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together             | `room/linepart.ts`, from X0 | Empty until X0 |
 | `play/actions.ts`      | What somebody can do where they are: the buttons, the action wheel and their keys    | `play/actionpart.ts`        | Full           |
+| `play/places.ts`       | Every kind of place on the phone: its group, where it is, and how a cheat gets there | `play/placepart.ts`         | Full           |
 
 The pictures of those actions are a list as well, `designer/wheelsigns.tsx`: each by the name that its line gives it.
 
@@ -100,7 +102,7 @@ them side by side.
 | Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts`           | The same                                                      |
 | Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                                       | One file and one line                                         |
 | Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                          | One file and one line                                         |
-| Actions and places          | One ordered list of actions: `play/actions.ts`. Places three times in `play/places.ts`           | One ordered list of each                                      |
+| Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                                 | The same                                                      |
 | Phone apps                  | `room/apps.tsx`, `designer/ownapps.tsx`                                                          | One file and one line                                         |
 | Map marks                   | Put together twice: `designer/minimap.tsx` for the small map, `designer/citymap.tsx` for the big | One list that both maps read                                  |
 | Weapons                     | `people/arms.ts` and the files that name one                                                     | One definition that rules, shops, drawing, sound and HUD read |

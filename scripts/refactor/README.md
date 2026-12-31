@@ -23,6 +23,19 @@ The other scripts in this folder belong to parts that are done. Each says at its
 away when the move is in,** with its test: git keeps it. The first was `shop-kinds.mjs` of part F2, in `a0e3a38a` (#355). Who has to take a
 `switch` apart finds an example in `hear-table.mjs` of part N2, in `677a6e90` (#411).
 
+## Move an action to the folder of its feature
+
+**`same-actions.mjs` of part F5 stays until all features have moved.** It plays the scenes on both sides, and compares after every step what
+each player can do, and every question that the list asks for that: in its order, and as often as it is asked.
+
+```sh
+NODE_OPTIONS=--max-old-space-size=5000 node --max-semi-space-size=64 scripts/refactor/same-actions.mjs --base <the base> water/race road/bags
+```
+
+- `<the base>` is another checkout with its own install. Name the scenes that are about the feature: five of them take two to three
+  minutes, for both sides together. `--long` takes the bots and the evening.
+- It begins with "The same:", or it prints the first look that is not, on both sides.
+
 ## Cut a section out of the player
 
 For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`part-out.mjs` and `plant.mjs` have one owner: part H9.**
@@ -256,6 +269,27 @@ that it goes to:
 A stop at the second and third of these would fire at things that have nothing to do with it, in every run. **What guards them is
 small and by hand:** only the six wholes of `casino/` in `scenes/door.ts` are in reach. So who moves a **value** out of
 `casino/blackjack`, `board`, `claw`, `dice`, `pusher` or `slots` lists in the pull request every read of that whole through the door.
+
+## What part X0 added
+
+For a feature that goes into its folder with all of its layers and tests in one run:
+
+| New                                                          | What it still refuses                                                                                    |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **A file may move and give some of its code to another one** | Nothing new. Its types go to `types.ts`, and the rest of it to `rules.ts`                                |
+| **A whole test may go to another folder**                    | When a glob finds it at one of the two places only: then somebody has one test more or less              |
+| **`beside`: pins and style sheets go along**                 | A style sheet with a path in it, a glob that finds one, and when the old and the new file are both there |
+
+**Only the code and what is under `beside` is compared,** with every byte of the commit before the run. For the rest:
+
+- **`--verify` stops when anything else in the repository changed,** and says what: a pin that is not in the plan, `vitest.config.ts`, a
+  document. Read that by hand, and name each with `--also <file>`. Then the proof says `NOT LOOKED AT` about it. Right after a run, in a
+  commit with nothing else, there is none.
+- **A style sheet that another one imports stays where it is.** Nobody writes an `@import` new, so the move stops, and the proof too. Take it
+  out of that sheet first, in a pull request of its own.
+- **The run lists what still names an old path,** also in `test-times.json`, `vitest.config.ts` and `scripts/tests-to-run.mjs`. Change those
+  by hand. A test under `ALONE` in `vitest.config.ts` that is not found there stays green, without a process of its own.
+- **Not seen:** a file that is read by its place on the disk, and a name in such a list that is put together out of parts.
 
 ## Run ahead
 
