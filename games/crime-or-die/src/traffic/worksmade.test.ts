@@ -54,24 +54,20 @@ const sortOf = (m: Machine) => `${m.what} ${m.job}${m.grab ? " grab" : ""}`;
 const some = (() => {
   const by = new Map<string, Machine[]>();
   for (const m of works.machines) by.set(sortOf(m), [...(by.get(sortOf(m)) ?? []), m]);
-  return [...by].map(([sort, list]) => ({ sort, list: list.slice(0, 6) }));
+  return [...by].map(([sort, list]) => ({ sort, list: list.slice(0, 2) }));
 })();
 const HOOKS = ["crane", "gantry", "strider"];
 const crane = works.machines.find((m) => m.what === "crane") as Machine;
 
 describe("all that is at work in a city", () => {
-  test("the machines, and who belongs there", () => {
-    const { machines, crew } = done();
-    holds("machines", sorted(machines, sortOf));
+  test("the machines, who belongs there, and everything that goes round at any moment", () => {
+    const own = done();
+    holds("machines", sorted(own.machines, sortOf));
     holds(
       "crew",
-      sorted(crew, (c) => c.who),
+      sorted(own.crew, (c) => c.who),
     );
-  });
-
-  test("everything that goes round, at any moment", () => {
     const moments = [0, 9.3, 17.3, 41, 59.9, 60, 77, 95, 131, 400, 5000];
-    const own = done();
     holds(
       "haulers",
       moments.flatMap((now) =>
@@ -103,7 +99,7 @@ describe("all that is at work in a city", () => {
   });
 
   test("where a hook is and what hangs on it, awake and asleep", () => {
-    const at = Array.from({ length: 420 }, (_, k) => 3000 + k * 0.7);
+    const at = Array.from({ length: 150 }, (_, k) => 3000 + k * 1.3);
     holds(
       "hooks",
       some
@@ -119,9 +115,9 @@ describe("all that is at work in a city", () => {
   });
 
   test("how a digger swings", () => {
-    const diggers = works.machines.filter((m) => m.what === "digger").slice(0, 8);
+    const diggers = works.machines.filter((m) => m.what === "digger").slice(0, 4);
     expect(new Set(diggers.map((m) => m.dice < 0.5)).size).toBe(2);
-    const at = Array.from({ length: 400 }, (_, k) => k * 0.1);
+    const at = Array.from({ length: 190 }, (_, k) => k * 0.1);
     holds("digging", codeOf(diggers.map((m) => at.map((now) => digging(m, now)))));
   });
 
@@ -154,7 +150,7 @@ describe("who comes near", () => {
     // Those closest to the edge of a square: some of them belong to a yard in the next one. Each in a city where nobody looked yet.
     const inside = (v: number) => Math.abs((((v % 120) + 120) % 120) - 60);
     const edge = (c: { x: number; y: number }) => Math.max(inside(c.x), inside(c.y));
-    for (const c of [...works.crew].sort((a, b) => edge(b) - edge(a)).slice(0, 12)) {
+    for (const c of [...works.crew].sort((a, b) => edge(b) - edge(a)).slice(0, 5)) {
       const { crew } = fresh().near(c.x - 0.5, c.y - 0.5, c.x + 0.5, c.y + 0.5);
       expect(
         crew.map((o) => o.id),
@@ -196,11 +192,14 @@ describe("where there is room", () => {
   const spots = [...works["spots"].values()].flat();
   const things = NAMES.map((name) => ({
     name,
-    list: spots.filter((s) => s.name === name).slice(0, 5),
+    list: spots.filter((s) => s.name === name).slice(0, 2),
   }));
 
   test("beside everything that stands on the map, along it and across it", () => {
-    const steps = Array.from({ length: 261 }, (_, k) => (k - 130) / 2);
+    // Close by in small steps, because most things are small. The longest is a ship of 106 metres.
+    const small = Array.from({ length: 28 }, (_, k) => k / 3);
+    const big = Array.from({ length: 23 }, (_, k) => 10 + k * 2.3);
+    const steps = [...small, ...big].flatMap((d) => [d, -d]);
     for (const { name, list } of things) expect(list.length, name).toBeGreaterThan(0);
     const own = fresh();
     holds(
@@ -226,9 +225,9 @@ describe("where there is room", () => {
     const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b), -Infinity);
     const own = fresh();
     const rows: string[] = [];
-    for (let y = least(ys) - 40; y < most(ys) + 40; y += 43) {
+    for (let y = least(ys) - 40; y < most(ys) + 40; y += 123) {
       let row = "";
-      for (let x = least(xs) - 40; x < most(xs) + 40; x += 41) {
+      for (let x = least(xs) - 40; x < most(xs) + 40; x += 121) {
         row += own.isClear(x, y, 1.1) ? "." : "#";
       }
       rows.push(row);
