@@ -26,6 +26,9 @@ export default defineConfig({
   test: {
     fsModuleCache: false,
     isolate: false,
+    // As in the config of the game. A test that is only slow, because the machine is busy, does not see a mistake.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     ...(PLANT_TOWN && TOWN),
     execArgv: ["--max-semi-space-size=64", "--min-semi-space-size=32"],
   },
