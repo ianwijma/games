@@ -49,7 +49,7 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
   "town-boats": section({
     ...{ to: "play/town/boats.ts", about: "/** … */", head: "  // --- Boats: see `town/boats.ts` ---" },
     names: ["berth", "docks", "berthAt", "drifts", "sails"], // In the order of the class.
-    outside: ["TOWERS", "SOFT", "OVER"], // The constants that go along, in the order of the file.
+    outside: ["TOWERS", "SOFT", "OVER", "Spot"], // The constants and types that go along, in the order of the file.
     named: { drifts: "driftsOff" }, // `town.ts` imports a `drifts` already. The new name has to be free too: `docksOf` is not.
     takes: { berthAt: ["marina", "x", "y"] }, // It takes its first one apart, so the line in the class gets a name for it.
   }),
