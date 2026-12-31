@@ -146,6 +146,7 @@ describe("at the wheel of a boat", () => {
     const of = vi.spyOn(town.ships, "of").mockReturnValue({ toMap } as never);
     move();
     expect(hero).toMatchObject({ x: HERE.x + 5, y: HERE.y - 6, h: SHIP.deck });
+    expect([hero.dx, hero.dy]).toEqual([expect.closeTo(NOSE.dx, 9), expect.closeTo(NOSE.dy, 9)]);
     expect(toMap).toHaveBeenLastCalledWith(HELM.a, HELM.b);
     expect([holdOn.mock.calls.length, hurt.mock.calls.length]).toEqual([0, 0]);
     // One that breaks carries nobody any more.
@@ -430,10 +431,25 @@ describe("driving through a shop", () => {
     const blow = { ...shove, hurts: true, burns: false };
     expect(brawl.mock.calls).toEqual([[hole, 1, 100, blow, me]]);
     expect(because.mock.calls).toEqual([[at, "car"]]);
+    // Why they fall is known before they do.
+    const [why, falls] = [because, brawl].map((spy) => spy.mock.invocationCallOrder[0] ?? 0);
+    expect(why).toBeLessThan(falls as number);
     expect(me.shake).toBe(0.25);
     me.shake = 9;
     move();
     expect(me.shake).toBeGreaterThan(1);
+  });
+
+  test("everybody who stands there, and each of them by themselves", () => {
+    const { me, move, hole, at, brawl, because } = mows(20);
+    const next = { ...at };
+    hole.people.push(next);
+    move();
+    const [first, second] = brawl.mock.calls;
+    expect(brawl.mock.calls.map(([, n]) => n)).toEqual([1, 2]);
+    expect(second).toEqual([hole, 2, 100, first?.[3], me]);
+    expect(because.mock.calls.map(([p]) => p === at)).toEqual([true, false]);
+    expect(because.mock.calls[1]?.[0] === (next as never)).toBe(true);
   });
 
   test("slowly it only shoves them, and slower than that it does nothing", () => {
@@ -526,6 +542,7 @@ describe("holding on to what they drive", () => {
     // Not when nothing would have thrown them out.
     me.shake = 0;
     flew(1);
+    flew(99, 2.9);
     expect(me.shake).toBe(0);
   });
 
