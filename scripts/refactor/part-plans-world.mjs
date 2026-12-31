@@ -620,6 +620,8 @@ export const PLANS = {
       ...["topples", "bleed", "meetsCar", "runOver", "fling", "flies", "knock", "tumble", "lands"],
       "bounce",
     ],
+    // Not where `topples` stands, right above `move`.
+    at: "runOver",
     outside: ["THROWN_OUT"],
     stays: { topples: "", runOver: "", fling: "", flies: "", knock: "" },
     through: ["topples", "runOver", "fling", "flies", "knock"],

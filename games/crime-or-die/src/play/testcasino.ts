@@ -4,7 +4,8 @@
  */
 import { bendAt } from "../casino/baccarat";
 import { timed } from "../casino/dome";
-import { dealersOf, type GameName, type Place, placesOf } from "../casino/seats";
+import type { GameName } from "../casino/games";
+import { dealersOf, type Place, placesOf } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { handOf } from "../casino/wheel";
 import { STEP } from "../drive/car";

@@ -111,7 +111,7 @@ them side by side.
 
 | Family                      | Today                                                                                  | Later                                                         |
 | --------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Casino games                | Named by hand in many files                                                            | Its own folder, and one line in three lists                   |
+| Casino games                | Rules: one definition, a line in `casino/games.ts` and `makers.ts`. The rest: by name  | The same for the screen, the sound and the furniture          |
 | Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts` | The same                                                      |
 | Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                             | One file and one line                                         |
 | Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                | One file and one line                                         |

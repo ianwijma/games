@@ -10,6 +10,7 @@ import type { BoardPhase, BoardView, Stake } from "./boardview";
 import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
 import type { House } from "./house";
+import type { Maker } from "./maker";
 
 /**
  * What somebody can ask for. `LATE`: a chip on what came out already, while nobody looks. From `FIELD` on it is a chip on a
@@ -115,6 +116,9 @@ export class BoardGame implements Game<BoardView> {
     return much;
   }
 
+  cheats(what: number): boolean {
+    return what === LATE;
+  }
   ask(seat: number, what: number, much: number, cash: number): number {
     const b = this.at(seat);
     if (what === LATE) return this.late(seat, b, much, cash);
@@ -276,3 +280,4 @@ export class BoardGame implements Game<BoardView> {
     };
   }
 }
+export const makesRoulette: Maker<BoardView> = ({ house, rng }) => new BoardGame(house, rng);

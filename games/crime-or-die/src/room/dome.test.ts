@@ -5,6 +5,7 @@ import { DOUBT, HIGHER, HOLD, IN, LIFT, LOWER, SHAKE, sum, TAKE, timed } from ".
 import { sayOf } from "../casino/domeliar";
 import type { LiarView } from "../casino/domeliarview";
 import type { OpenView } from "../casino/domeopenview";
+import { domeIn } from "../casino/domes";
 import type { StreakView } from "../casino/domestreakview";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";
@@ -13,7 +14,6 @@ import { Finder } from "../map/finder";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import { domeIn } from "../play/casinos";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Stand } from "../shops/spots";

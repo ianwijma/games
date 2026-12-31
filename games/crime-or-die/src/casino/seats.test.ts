@@ -11,8 +11,9 @@ import type { Room } from "../shops/room";
 import type { Point } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { unitsOf } from "../shops/units";
+import type { GameName } from "./games";
 import { levelOf } from "./house";
-import { besideStool, dealersOf, type GameName, placesOf } from "./seats";
+import { besideStool, dealersOf, placesOf } from "./seats";
 
 vi.setConfig({ testTimeout: 60_000 });
 const CASINO: readonly GameName[] = [

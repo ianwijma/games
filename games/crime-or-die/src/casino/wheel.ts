@@ -19,6 +19,7 @@ import {
   seekSwing,
 } from "@games/wheels/upright";
 import type { Rng } from "../map/num";
+import { LATE } from "./board";
 import type { Sitter } from "./dome";
 import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
@@ -160,6 +161,10 @@ export abstract class WheelTable<P extends Sitter = Sitter> implements Game<Whee
     this.lands(roll.drawn.wedge);
   }
 
+  /** A chip on the colour that came, or their own bet off a wheel that stands on red. */
+  cheats(what: number): boolean {
+    return what === LATE;
+  }
   ask(seat: number, what: number, much: number, cash: number): number {
     const p = this.players.get(seat);
     return p ? this.does(seat, p, what, much, cash) : 0;

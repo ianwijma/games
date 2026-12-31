@@ -1,6 +1,6 @@
 /**
  * Arcades, casinos and clubs, from a black room with six cabinets to a hall with a hundred slots. Every arcade has at
- * least one machine of each game, and more of what it is known for. Which of them you can play: see `casino/seats.ts`. The
+ * least one machine of each game, and more of what it is known for. Which of them you can play: see `casino/games.ts`. The
  * `Goods` of an arcade are drinks and coins. Sizes, levels and names come from research 39, where every name was looked up.
  * Everybody in a club is an adult and wears clothes.
  *
