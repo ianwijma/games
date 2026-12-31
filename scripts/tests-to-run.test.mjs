@@ -320,6 +320,7 @@ describe("the real game", async () => {
     for (const [file, own] of [
       ["src/scenes/pictures/notes.md.mjs", "src/scenes/pictures/pictures.test.mjs"],
       ["src/scenes/road/nobody.ts", "src/scenes/scenes.test.ts"],
+      ["src/scenes/road/nobody.tsx", "src/scenes/scenes.test.ts"],
     ]) {
       assert.ok(!files.has(at(file)), `${file} is there now: take another name here`);
       const chosen = await change(`/${at(file)}`);
