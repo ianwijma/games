@@ -3,10 +3,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { RaceSight } from "../play/races";
-import type { World } from "../play/world";
-import { mixer } from "../sound/mixer";
-import { placeText, RACES, timeText } from "./race";
+import type { World } from "../../play/world";
+import { mixer } from "../../sound/mixer";
+import { placeText, RACES, timeText } from "./hud";
+import type { RaceSight } from "./types";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;

@@ -3,15 +3,16 @@
  * would be. `races.json` has every box, by the centimetre.
  */
 import { describe, expect, test } from "vitest";
-import { pinsIn } from "../map/testpins";
-import { RING } from "../play/course";
-import type { RaceSight } from "../play/races";
-import { LAP } from "../play/testrace";
-import type { World } from "../play/world";
-import type { Life } from "./life";
-import { RACES, raceMarks, startMark } from "./races";
+import type { Life } from "../../draw/life";
+import { raceMarks, startMark } from "../../draw/races";
+import { pinsIn } from "../../map/testpins";
+import type { World } from "../../play/world";
+import { RACES } from "./draw";
+import { RING } from "./rules-course";
+import { LAP } from "./testrace";
+import type { RaceSight } from "./types";
 
-const pinned = pinsIn(new URL("./races.json", import.meta.url));
+const pinned = pinsIn(new URL("./draw.json", import.meta.url));
 
 const SIGHT: RaceSight = {
   ...{ phase: "on", kind: "race", mine: true, by: "ann", time: 12, lap: 1, laps: 2, next: 0 },
