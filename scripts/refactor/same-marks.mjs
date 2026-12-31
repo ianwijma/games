@@ -74,7 +74,7 @@ async function plays(root) {
   };
   const squares = { paint: () => false };
   /** Both maps of one player, for as long as the scene plays. */
-  function mapsOf(world) {
+  function mapsOf(world, banks) {
     const log = new Set();
     const [me, paper] = [asked(world, log), new Paper()];
     prototype.getContext = () => paper.pen;
@@ -96,7 +96,7 @@ async function plays(root) {
     const guide = { goal: null, way: [] };
     const leads = { waypoint, guide, transit: { goal: null, at: 0, journey: null }, going: null };
     const tree = createRoot(window.document.body.appendChild(document.createElement("div")));
-    const small = createElement(Minimap, { world: me, squares, guide, waypoint, banks: true });
+    const small = createElement(Minimap, { world: me, squares, guide, waypoint, banks });
     const big = createElement(CityMap, { world: me, squares, leads });
     act(() => tree.render(createElement("div", null, small, big)));
     Object.assign(globalThis, { setInterval: every, clearInterval: stops });
@@ -136,7 +136,8 @@ async function plays(root) {
   await playsAll({
     ...{ load, names, every: EVERY, show: values.show },
     sees({ world }) {
-      if (!maps.has(world)) maps.set(world, mapsOf(world));
+      // Every second player has no banks on the small map.
+      if (!maps.has(world)) maps.set(world, mapsOf(world, maps.size % 2 === 0));
       return maps.get(world).look();
     },
     counts: ({ big: [, says] }) => ({ pictures: 1, marks: says.pins.length }),

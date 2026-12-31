@@ -97,8 +97,8 @@ At a till, a counter or a stall every button says three things: what it is, what
 - **News** (row 287): the clock shakes and shows a red number, and so does the app that has it. An app says so with
   `news` in its entry. Now that is only the chat, for messages of others. Whoever wants less movement gets no shaking.
 - **The city goes on** while you look at it. You stand still, and a car rolls out.
-- **A new app** is one entry in a list: an id, a name, a colour, a picture and a screen. For a room that is
-  `roomApps` in `room/apps.tsx`. The tiles make room by themselves.
+- **A new app** is one file and one line in a list: an id, a name, a colour, a picture and a screen. For a room that is
+  `ROOM_APPS` in `room/apps.tsx`, and for every phone `OWN_APPS` in `designer/ownapps.tsx`. The tiles make room by themselves.
 - **Flashes** is for this device, and it stays. Who told their device that they want less movement has it off.
 
 ## Hints

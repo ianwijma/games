@@ -54,14 +54,15 @@ git restore . && git clean -fd games                                       # onl
 
 Who takes a **value** from you is one of these. A type is never a problem: it goes to `types.ts`.
 
-| Who takes it                                                                        | What you do                                                                    |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                                 |
-| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                              |
-| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Move it there in step 2       |
-| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                 |
-| Apps, marks on the maps, weapons, vehicles                                          | Parts F6 and F7 make a list for it. Not there yet? Then it stays where it is   |
-| `room/game.ts`, for something in the save of a round                                | **Stop and ask the lead.** There is no list for that yet: see the garage below |
+| Who takes it                                                                        | What you do                                                                |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                             |
+| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                          |
+| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Move it there in step 2   |
+| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                             |
+| `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                             |
+| Weapons, vehicles                                                                   | Part F7 makes a list for it. Not there yet? Then it stays where it is      |
+| `room/roundparts.ts`, for something in the save of a round                          | That is your own part of it, and it moves along: see "The save of a round" |
 
 ## Step 1: tests
 
@@ -129,6 +130,31 @@ Three more layers come from part F5: what somebody can do on the action wheel, a
 - Two buttons that want the same answer ask it with `look.once(question)`.
 - **The keys "use" and "deal" have an order of their own,** in `World.use()` and in `designer/press.ts`. That does not follow the list, and stays there.
 
+And four from part F6: the marks on the maps, an app on the phone, a piece of the board, and a line at the top of it. **They stand in a file of their own already, so
+there is nothing to do for them in this step.** In step 3 that file moves, and in the list only its import changes. The line stays where it is.
+
+| What                 | Until step 3 it stands in                        | In your folder | What it is                                     | Its line                                            |
+| -------------------- | ------------------------------------------------ | -------------- | ---------------------------------------------- | --------------------------------------------------- |
+| A mark               | `draw/mapmarks/<f>.ts`                           | `marks.ts`     | A `MarkPart` for both maps, `draw/markpart.ts` | `SMALL`, `BIG` or both, in `draw/mapmarks.ts`       |
+| An app               | `room/apps/<f>.tsx`, or `designer/apps/<f>.tsx`  | `app.tsx`      | An `AppPart`, `designer/apppart.ts`            | `room/apps.tsx`, or without a room `ownapps.tsx`    |
+| A piece of the board | `room/boardparts/<f>.tsx`                        | `hud.tsx`      | A `BoardPart`, `room/boardpart.ts`             | `BESIDE`, `NEWS` or `OVER`, in `room/boardparts.ts` |
+| A line at the top    | `room/lines.ts` itself: the job and the hit list | `hud.tsx`      | A `LinePart` as `RACES`, `room/linepart.ts`    | `LINES`, in `room/lines.ts`                         |
+
+- **A mark:** `spots` says where, once for both maps. `small` and `big` say what each map does with it. With both it needs a line in both lists. What the
+  police, the army and the helicopter share, `draw/lawmark.ts`, stays there.
+- **An app:** the screen that it shows moves along. Its picture goes from `APP_ICONS` into `app.tsx`, or into `icons-app.tsx` when `hud.tsx` shows it too: that is so for
+  the day and the jobs. Its style sheet is `app.css`, with a line under `sheets` in `structure.json` where the old one stood. `app.tsx` takes nothing from `hud.tsx`.
+- **Its `id` is also the name of its key** in `play/keys.ts`. Another one, and the key opens nothing.
+- **A piece of the board** says itself when it is there: else it gives null. `nameOf` is everybody's own name, and `name` says "You". A line gets the first one, as `name`.
+- **Does it cover the game itself,** as the report at night? Then it is in `OVER` and says so with `covers`. `Board.tsx` needs nothing for it.
+- **Of `hud.tsx` the guard asks one line.** Do you have more pieces, as the day and the jobs? `room/boardparts.test.ts` is red for each that you forget. It also has
+  the order of all lists by name: a move changes nothing there, and a new piece is a word more.
+- **A forgotten app,** one that is in two lists, or one that goes back to an app that is not there: `room/apps.test.ts` is red. A forgotten mark: `draw/mapmarks.test.ts`.
+- **`Screen` of an app is made once,** never inside a function. Another one at every picture loses what somebody typed.
+- **You need more than such an entry gets?** Add it to its contract, and to the one place that hands it over: `Board.tsx`, `play.tsx` for an app
+  without a room, and `room/boardparts/lines.tsx` for a line.
+- **To see that nothing changed:** `scripts/refactor/same-marks.mjs` for both maps, and `same-screens.mjs` for the phone and the board, with the names of your scenes.
+
 **A line takes the place that its code has today.** Another place is another game, another message or another picture.
 
 **You forgot a line?** From step 3 on the guard is red, and says in which list it goes. A sound that only your own `hud.tsx` calls needs none. The guard does
@@ -173,20 +199,25 @@ cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
 **You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
 Three parts found that only on CI.
 
-**The day.** What `tick` in `room/game.ts` and `renew` in `room/city.ts` do by name for one feature gets a line in `DAYS` or `HEIRS`. Do not make a third way.
-Both only promise what the races need:
+**The day.** What a town hears of the day, and what goes along into the next one, are lines in `DAYS` and `HEIRS` of `play/systems.ts`. Do not make a third way.
 
-- **`Day` grows.** It has `asks` and `isOn`. Who needs more adds it to `play/theday.ts`.
-- **`HEIRS` is walked after every night,** in the same city and in another one. What may only stay in the same city needs one more argument at the end.
+- **`Day` grows.** Who needs more than it has adds it to `play/theday.ts`, and to `dayOf` in `room/game.ts`: that is the one thing there.
+- **`HEIRS` is walked after every night,** in the same city and in another one. `isSame` says which of the two it is.
 - **`LineNow` grows too,** the same way: see `room/linepart.ts`.
+- **What a town has to know of the round itself** is `tells` of the part, for the owner's device and every page at once. Only for a page: `shows`.
+- Still by name: `supplies.home` of snow and cash bags (X33), in `renew` and `begins` of `room/city.ts`.
 
-| Feature                  | Still by name                                                         |
-| ------------------------ | --------------------------------------------------------------------- |
-| Jobs (X03)               | `quota`, `day`, `firstDay`, `done`, and `today` of the town           |
-| Casino (X05)             | `secret` and `stakes`                                                 |
-| Garages (X30)            | `garage` of the town                                                  |
-| Buyers (X31)             | `wanted`. And in `dawn`, which is not `renew`: `sold` and `overnight` |
-| Snow and cash bags (X33) | `supplies.home`, in `renew` and `begins`                              |
+**The save of a round.** What a feature keeps in there is a `RoundPart`, such as `room/round/garage.ts`: a line in `HeadParts` of `room/head.ts`, and its
+name in the two lists of `room/roundparts.ts`. What each method is for: `room/roundpart.ts`. In a folder it is `round.ts`, and **the guard does not know that
+layer yet:** it comes with the last pull request of part N6.
+
+- **Two orders.** `KEEPS` is that of the fields in every save, `DOES` that of who throws the dice and pays first. Leave your lines where they are.
+- **`{ … } satisfies RoundPart<"farm">`,** and no type before the `=`. The compiler says what you forgot: a field without a part, a part with `steps` that is not in `DOES`.
+- **It does not say that you forgot the news.** A part that changes its field and emits nothing is green, and then only the owner sees it. A test asks for that event.
+- **`reads` forgives exactly what it forgives today.** The jobs take anything, the garage refuses what has the wrong shape. People have saves of both.
+- **What a part remembers keeps the name it has in the scratch today,** such as `empty`. It is in the fingerprint of every scene with a round under that name, and
+  `MOVED` cannot put something back into `round.scratch`: then the scene stops.
+- **Tests:** `room/testday.ts` ticks the real game over a small city in a millisecond. `garageround.test.ts` is an example, and goes along to your folder.
 
 ## Step 3: into the folder
 
@@ -261,7 +292,7 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 | ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                               |
 | **Helicopter** (X14)         | State that only a page has, and no town of its own | `Chopper` gets the police and stands in them. First it gets the town. Its tick is inside `Police`: that stays a named call, or the order changes. `flying` is a field that `Mirror` replaces with a getter: see Traps. `BROAD` and `LIGHT` go to a small file |
-| **Garage** (X30)             | It is in the save of the round                     | **Stuck.** `room/game.ts` takes nine values from it: to read it, to begin and end a day, to trade. No list takes those. The same for jobs, hits and wanted cars. Part N6 has to make that list first                                                          |
+| **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers     |
 
 **Something in the save of the city** (`room/saved.ts` and `saving.ts`) is no list either: cars, bags, found things and rafts, by name. Leave those lines there. They
 call your system: `town.systems.<f>`. Never change what is in a save: `oldsave.test.ts` holds it.

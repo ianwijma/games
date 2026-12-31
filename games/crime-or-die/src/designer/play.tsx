@@ -20,7 +20,7 @@ import { MapPad, useOwnTouches } from "./mappad";
 import { useGuide } from "./navigate";
 import { usePad } from "./ownkeys";
 import type { HudNow } from "./part";
-import { APP_ICONS, type App, Phone, type Quit } from "./phone";
+import { APP_ICONS, type App, appsOf, Phone, type Quit } from "./phone";
 import { usePhoneSounds } from "./phonesounds";
 import { controllerOf, keyboardOf, pressesOf, zoomsOf } from "./press";
 import type { Seen } from "./seen";
@@ -31,7 +31,7 @@ import { wishOf } from "./wish";
 // guard has it under `sheets` in `structure.json`.
 
 import { HudTop } from "./hudtop";
-import { cheatApps, ownApps } from "./ownapps";
+import { CHEAT_APPS, OWN_APPS } from "./ownapps";
 
 /** No apps of its own. One list, or the phone would be drawn again every time. */
 const NONE: readonly App[] = [];
@@ -121,12 +121,14 @@ export function Play({
   const city = world?.flow.city;
   const squares = useMemo(() => (city ? new Squares(city) : null), [city]);
   const leads = useGuide(world);
+  // The order of the whole phone: what is on every phone, what the room has, the cheats, and the way back to the map.
   const all: App[] = [];
-  if (world && squares && leads) all.push(...ownApps(world, squares, leads, seen, input));
+  if (world && squares && leads)
+    all.push(...appsOf(OWN_APPS, { world, squares, leads, seen, input }));
   all.push(...apps);
   const news = all.reduce((sum, a) => sum + (a.news ?? 0), 0);
   usePhoneSounds(phone, news);
-  if (world) all.push(...cheatApps(world, seen));
+  if (world) all.push(...appsOf(CHEAT_APPS, { world, seen }));
   if (onStop) {
     const icon = APP_ICONS.leave;
     all.push({ id: "stop", name: "To the map", colour: "#ff8a6a", icon, act: onStop });
