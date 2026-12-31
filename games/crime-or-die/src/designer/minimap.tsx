@@ -1,4 +1,7 @@
-/** The small map at the top of the screen: streets, water, friends and the way to go. */
+/**
+ * The small map at the top of the screen: streets, water, friends and the way to go. What else it points out is a list: `SMALL` in
+ * `draw/mapmarks.ts`.
+ */
 import { memo, useEffect, useRef } from "react";
 import { SMALL } from "../draw/mapmarks";
 import { drawMinimap, type Mark, WAY, windOn } from "../draw/minimap";

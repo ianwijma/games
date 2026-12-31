@@ -79,7 +79,7 @@
       "room/gains.css",
       "room/morning.css",
       "room/night.css",
-      "room/race.css",
+      "features/races/hud.css",
       "room/lobby.css"
     ],
     "designer/Designer.tsx": [
@@ -350,7 +350,6 @@
       "play/part.ts",
       "play/patrol.ts",
       "play/police.ts",
-      "play/races.ts",
       "play/rivals.ts",
       "play/scuffles.ts",
       "play/security.ts",

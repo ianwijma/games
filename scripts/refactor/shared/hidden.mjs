@@ -49,16 +49,25 @@ const globsIn = (node) => {
     : undefined;
 };
 
-/** Whether the options of a glob say `query: "?raw"`. Only when that is certain, so nothing in there may be worked out. */
-function readsText(options) {
-  if (!options || !ts.isObjectLiteralExpression(options)) return false;
+/** The options of a glob as `[name, value]`. Undefined when something in there is worked out. */
+function optionsIn(options) {
+  if (!options) return [];
+  if (!ts.isObjectLiteralExpression(options)) return undefined;
   const nameOf = ({ name }) =>
     name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : undefined;
   const all = [...options.properties];
-  if (!all.every((one) => ts.isPropertyAssignment(one) && nameOf(one))) return false;
-  const queries = all.filter((one) => nameOf(one) === "query").map((one) => one.initializer);
-  return queries.length === 1 && ts.isStringLiteralLike(queries[0]) && queries[0].text === "?raw";
+  if (!all.every((one) => ts.isPropertyAssignment(one) && nameOf(one))) return undefined;
+  return all.map((one) => [nameOf(one), one.initializer]);
 }
+/** Whether the options of a glob say `query: "?raw"`. Only when that is certain. */
+function readsText(options) {
+  const queries = (optionsIn(options) ?? []).filter(([name]) => name === "query");
+  const [[, value] = []] = queries;
+  return queries.length === 1 && ts.isStringLiteralLike(value) && value.text === "?raw";
+}
+/** Whether a glob gives what the files give, and not their text or an address. Only when that is certain. */
+const givesFiles = (options) =>
+  optionsIn(options)?.every(([name]) => name === "eager" || name === "import") ?? false;
 
 /** Whether a name is a constant with a text in it. Then that text is looked at where it stands. */
 function isKnown(node, checker) {
@@ -124,18 +133,20 @@ export function hiddenIn(code, file, plan) {
       const own = plan.moves.filter(({ from, to }) => from === name || to === name);
       return own.length > 0 && own.every(({ from, to }) => isIn(from) && isIn(to));
     };
-    // Nor that a whole test goes to another folder, when it finds it at both places: that is the same test under another name. But
-    // not when it also gives code away or gets some: then it is another test.
-    const isSameTest = (name) => {
+    // Nor that a whole file goes to another folder, when it finds it at both places: that is the same file under another name. But not
+    // when it also gives code away or gets some: then it is another one. Of a test it only matters that it is there. Any other file only
+    // when a test asks for what it gives: its text gets other paths, and when the name counts that test is red itself.
+    const isSameFile = (name) => {
       const own = [...plan.files].find((pair) => pair.includes(name));
       const isWhole = (one) => !plan.moves.some(({ from, to }) => from === one || to === one);
-      return own?.every((one) => isTest(one) && isWhole(one) && isIn(one)) ?? false;
+      const isAsked = isTest(file) && givesFiles(glob.arguments[1]);
+      return own?.every((one) => (isTest(one) || isAsked) && isWhole(one) && isIn(one)) ?? false;
     };
     const hit = [...all].find(
       ([name]) =>
         isTouched(name) &&
         isIn(name) &&
-        !isSameTest(name) &&
+        !isSameFile(name) &&
         !(isText && (plan.skips(file, name) || readsBoth(name))),
     );
     if (hit) say(glob, `has a glob with ${hit[0]} in it`);

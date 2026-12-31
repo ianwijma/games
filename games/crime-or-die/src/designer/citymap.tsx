@@ -1,7 +1,7 @@
 /**
  * The map on the phone (feedback 134): drag, scroll or pinch as on the page of the map maker, from the street you stand
  * in up to the whole city. It stays with you until you drag it away. Tap a spot, a friend or a hospital: that is your waypoint
- * then, on the small map too.
+ * then, on the small map too. What it points out besides friends and where they go is a list: `BIG` in `draw/mapmarks.ts`.
  */
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";

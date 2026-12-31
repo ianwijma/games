@@ -11,6 +11,7 @@
  * people, the traffic, rafts, oil, and what lies on a deck. Numbers are given out in the order of `near`, and a page takes the traffic in
  * before the cars that came out of it. Neither is the order of the bytes, so those stay named calls until they get an order of their own.
  */
+import { RACES } from "../features/races/wire";
 import type { Host, WirePart } from "./part";
 import type { Visitor } from "./visitor";
 import { AFLOAT } from "./wire/afloat";
@@ -25,7 +26,6 @@ import { CLOSED, LAW, STRIPS } from "./wire/law";
 import type { Near, Packs } from "./wire/near";
 import { WALKERS } from "./wire/people";
 import { PLAYER } from "./wire/player";
-import { RACES } from "./wire/race";
 import { BODIES, MISSING } from "./wire/traffic";
 
 const LIST = [

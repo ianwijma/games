@@ -1,17 +1,18 @@
 /** Boat races (row 471): the lap, the start, the boats of the game, the finish, and what it pays. */
 import { describe, expect, test, vi } from "vitest";
-import { STEP, speedOf } from "../drive/car";
-import { DRIVES, vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { withQuays } from "../map/quays";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { type Course, courseOf, type Mark, passes, RING } from "./course";
-import type { Loose } from "./loose";
-import { lapsFor, mayRace, type RaceSight, timesFor } from "./races";
-import { policeTown } from "./testpolice";
-import { PLAIN } from "./testspot";
-import type { Wish } from "./world";
+import { STEP, speedOf } from "../../drive/car";
+import { DRIVES, vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { withQuays } from "../../map/quays";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Loose } from "../../play/loose";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN } from "../../play/testspot";
+import type { Wish } from "../../play/world";
+import { lapsFor, mayRace, timesFor } from "./rules";
+import { courseOf, passes, RING } from "./rules-course";
+import type { Course, Mark, RaceSight } from "./types";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = withQuays(makeCity({ ...defaults(), ...PLAIN }));
