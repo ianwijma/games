@@ -76,6 +76,7 @@ import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
 import { Aims } from "./aims";
 import { homesOf, middleOf, type Spot } from "./homes";
+import { withFeatures } from "./parts";
 import { noTally, type Tally } from "./run";
 import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
 import {
@@ -1706,7 +1707,7 @@ export class LiveCity {
       .slice(0, MOST_SMOKE)
       .map(({ x, y, h }) => ({ x, y, h, behind: "smoke" as const }));
     const walls = v.shop === 0 ? closest(town.spread.walls, 9, MOST_WALLS) : [];
-    return {
+    return withFeatures(this, v, {
       ack: v.done,
       money: v.money,
       health: v.health,
@@ -1757,7 +1758,7 @@ export class LiveCity {
       job: town.jobOf(v),
       race: town.raceOf(v),
       locked: town.jobs.locked,
-    };
+    });
   }
 
   /** The parts of piers that float round a spot, the closest first. Null: they do not have to hear of those now. */

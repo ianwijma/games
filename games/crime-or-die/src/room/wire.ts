@@ -47,6 +47,7 @@ import { KNOWN } from "../shops/lawconsts";
 import type { State } from "../traffic/people";
 import { Reader, Writer } from "./bytes";
 import type { Dice } from "./cities";
+import { PARTS } from "./parts";
 import type { Run } from "./run";
 
 // --- Up: a player's own character ---
@@ -870,6 +871,8 @@ export class NearWriter extends Writer {
   x = 0;
   y = 0;
   readonly packed: Packed = { text: "", cars: 0, bodies: 0, walkers: 0, rafts: 0, oil: 0 };
+  /** The pieces that are still in this file, for the list in `parts.ts`. */
+  readonly today = PACKS;
   constructor(readonly most: number) {
     super();
   }
@@ -1196,7 +1199,7 @@ function packWalkers(w: NearWriter, near: Pick<Near, "walkers">) {
     if (p.look) folkLook(w, p.look.look, p.look.hangs);
   });
 }
-/** The pieces, by name. */
+/** The pieces, by name. In which order they go: `parts.ts`. */
 const PACKS = {
   ...{ player: packPlayer, law: packLaw, table: packTable, job: packJob, race: packRace },
   ...{ locked: packLocked, barred: packBarred, watched: packWatched, afloat: packAfloat },
@@ -1207,7 +1210,7 @@ const PACKS = {
 };
 export function packNear(near: Near, most = NEAR_MOST): Packed {
   const w = new NearWriter(most);
-  for (const pack of Object.values(PACKS)) pack(w, near);
+  for (const part of PARTS) part.pack(w, near);
   w.packed.text = w.text();
   return w.packed;
 }
@@ -1275,6 +1278,7 @@ export class NearReader extends Reader {
   /** Where this player is. Everything close to them is measured from here. */
   x = 0;
   y = 0;
+  readonly today = READS;
   spot(): [number, number] {
     return [this.x + this.i16() / UNIT, this.y + this.i16() / UNIT];
   }
@@ -1509,12 +1513,14 @@ const READS = {
   ...{ cranes: readCranes, missing: readMissing, drops: readDrops, pools: readPools },
   ...{ hoses: readHoses, strips: readStrips, closed: readClosed, bags: readBags, air: readAir },
   ...{ bodies: readBodies, walkers: readWalkers },
+} satisfies {
+  [P in keyof typeof PACKS]: (r: NearReader, near: Parameters<(typeof PACKS)[P]>[1]) => void;
 };
 /** Throws when the message is cut off. */
 export function readNear(text: string): Near {
   const r = new NearReader(text);
   const near = {} as Near;
-  for (const read of Object.values(READS)) read(r, near);
+  for (const part of PARTS) part.read(r, near);
   return near;
 }
 

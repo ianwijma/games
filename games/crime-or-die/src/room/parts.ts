@@ -1,0 +1,76 @@
+/**
+ * The message for one player, stretch by stretch. A list by hand: nothing adds itself. What can be in it: `part.ts`.
+ *
+ * **The order is the order of the bytes,** so it is a part of the wire. Nothing in here ever changes places. The first one says where the
+ * player is, and all others measure from there. Each may fill the message up to its own share, so what matters most comes early.
+ *
+ * **A feature that moves takes the place of its own line,** whatever the others did already: `today("race")` becomes `RACES`, a
+ * `WirePart`. Until then the code is still in `wire.ts`, and `near` in `city.ts` and `hear` in `mirror.ts` do the rest by name.
+ *
+ * Those two walk the features in here as well, at their end. That is right for what a player only sees. It is not for what moves: cars,
+ * people, the traffic, rafts, oil, and what lies on a deck. Numbers are given out in the order of `near`, and a page takes the traffic in
+ * before the cars that came out of it. Neither is the order of the bytes, so those stay named calls until they get an order of their own.
+ */
+import type { Visitor } from "./city";
+import type { Host, Packs, WirePart } from "./part";
+import type { Near, NearWriter } from "./wire";
+
+type Pieces = NearWriter["today"];
+/** A stretch that `wire.ts` still packs. It comes along with the writer and the reader: taken from that file it would be a circle. */
+function today<P extends keyof Pieces>(
+  piece: P,
+): Packs<keyof Parameters<Pieces[P]>[1] & keyof Near> {
+  return {
+    pack: (w, near) => w.today[piece](w, near as Near),
+    read: (r, near) => r.today[piece](r, near as Near),
+  };
+}
+
+const LIST = [
+  today("player"),
+  today("law"),
+  today("table"),
+  today("job"),
+  today("race"),
+  today("locked"),
+  today("barred"),
+  today("watched"),
+  today("afloat"),
+  today("cars"),
+  today("trailers"),
+  today("fires"),
+  today("jets"),
+  today("cranes"),
+  today("missing"),
+  today("drops"),
+  today("pools"),
+  today("hoses"),
+  today("strips"),
+  today("closed"),
+  today("bags"),
+  today("air"),
+  today("bodies"),
+  today("walkers"),
+] as const satisfies readonly Packs[];
+
+type NamesOf<Part> = Part extends Packs<infer K> ? K : never;
+/** What of a message is in no part of such a list. */
+export type LeftOut<List extends readonly Packs[]> = Exclude<keyof Near, NamesOf<List[number]>>;
+/** The compiler says here what somebody took out of the list and did not put back: a name that is missing in `{}`. */
+const whole = <List extends readonly Packs[]>(
+  list: List,
+  _leftOut: Record<LeftOut<List>, never>,
+): readonly Packs[] => list;
+export const PARTS = whole(LIST, {});
+
+/** Those that do all of it themselves. */
+export const FEATURES = PARTS.filter((part): part is WirePart => "near" in part);
+type Told<Part> = Part extends WirePart<infer K> ? K : never;
+/** What `near` in `city.ts` still says by name: everything, but for what the features in the list fill in. */
+export type ByName = Omit<Near, Told<(typeof LIST)[number]>>;
+
+/** The rest of what one player has to know. */
+export function withFeatures(host: Host, v: Visitor, near: ByName): Near {
+  for (const part of FEATURES) part.near(host, v, near as Near);
+  return near as Near;
+}

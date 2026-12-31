@@ -58,6 +58,7 @@ import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
+import { FEATURES } from "./parts";
 import type { Took } from "./saved";
 import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
 import {
@@ -538,6 +539,7 @@ export class Mirror extends Town {
     for (const p of pools) this.shells.over(p.x, p.y, 2);
     this.whose(near);
     this.seated(near);
+    for (const part of FEATURES) part.hear(this, near);
   }
 
   /**
