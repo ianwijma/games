@@ -3,37 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
-import { ROPE } from "../drive/drift";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BESIDE,
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BESIDE, BURNS, DROWNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -49,10 +26,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import { CHAINS, type Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -66,14 +43,14 @@ import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
 import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "./holdups";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
@@ -84,7 +61,7 @@ import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
-import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
+import { AT_HAND, TRUCK_NEAR, bedOf, hasRoom, stockOf } from "./stock";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
@@ -92,21 +69,13 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
-import {
-  type Floating,
-  HELM,
-  helmOf,
-  isShip,
-  LADDER,
-  lookoutOf,
-  SHIP,
-  type Vessel,
-} from "./vessel";
+import { HELM, LADDER, SHIP, helmOf, isShip, lookoutOf, type Floating, type Vessel } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { Climbing, LEAP } from "./world/climbing";
 import { Nitro } from "./world/nitro";
 import { Wearing } from "./world/wearing";
+import { Mooring } from "./world/mooring";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -148,8 +117,6 @@ const SLOW = 5;
 const SIDE = 1.3;
 /** Metres per second between two boats, and nobody jumps from the one to the other. */
 const HOPS = 5;
-/** Metres per second from which on nobody ties a boat up or drops its anchor. */
-const MOORS = 2.5;
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
 const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
@@ -213,6 +180,8 @@ export class World extends Indoors implements Guest {
   readonly bottles = new Nitro(this);
   /** Their seatbelt and their helmet. */
   readonly belts = new Wearing(this);
+  /** The boat that they tied up, or left at its anchor. */
+  readonly mooring = new Mooring(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -2461,7 +2430,7 @@ export class World extends Indoors implements Guest {
       // As long as they do nothing it lies there. As soon as they want to sail, it comes loose by itself.
       if (wish.push > 0.25 || wish.gas > 0.1 || wish.brake > 0.1) {
         town.moors(this, car, null);
-        this.berth = null;
+        this.mooring.berth = null;
       } else {
         town.drifts(car);
         car.idle = 0;
@@ -2567,59 +2536,16 @@ export class World extends Indoors implements Guest {
     return { under, left: under ? vitals.health / FULL : 1 - (car.sunk ?? 0) / DEEP };
   }
 
-  // --- Tied up, and at anchor (row 479) ---
+  // --- Tied up, and at anchor: see `world/mooring.ts` ---
 
-  /** Where they left their boat, for the maps: until they sail it again, or it turns out to be gone. */
-  berth: { x: number; y: number; name: string } | null = null;
   get ownBoat(): { x: number; y: number; name: string } | null {
-    const { berth, hero } = this;
-    if (!berth || Math.hypot(hero.x - berth.x, hero.y - berth.y) > 60) return berth;
-    // This close they would see it.
-    const there = this.loose.some(
-      (c) => c.moor && c.damage < 100 && Math.hypot(c.x - berth.x, c.y - berth.y) < ROPE + 8,
-    );
-    if (!there) this.berth = null;
-    return this.berth;
+    return this.mooring.ownBoat;
   }
-  /** The boat they can tie up or let go: the one they steer, or one beside them that nobody does. */
-  private moorable(): Loose | null {
-    const { hero, town } = this;
-    const { car } = hero;
-    if (car) return isBoat(car) && !isShip(car) && car.damage < 100 ? car : null;
-    if (carOf(hero) || hero.down > 0 || hero.z > 0 || this.away || this.held) return null;
-    let [best, least] = [null as Loose | null, 2.2 + LEAPS];
-    for (const c of this.loose) {
-      if (!isBoat(c) || isShip(c) || c.damage >= 100 || town.driverOf(c) || c.driven) continue;
-      const [dx, dy, k, s] = [hero.x - c.x, hero.y - c.y, Math.cos(c.dir), Math.sin(c.dir)];
-      const far = Math.hypot(
-        Math.max(0, Math.abs(dx * k + dy * s) - c.long / 2),
-        Math.max(0, Math.abs(dy * k - dx * s) - c.wide / 2),
-      );
-      if (far < least) [best, least] = [c, far];
-    }
-    return best;
-  }
-  /** What they can do with it now. Null: there is no boat, or it goes too fast. */
   canMoor(): { does: "tie" | "anchor" | "free"; car: Loose } | null {
-    const car = this.moorable();
-    if (!car || this.race?.mine) return null;
-    if (car.moor) return { does: "free", car };
-    if (speedOf(car) > MOORS) return null;
-    // A pier or a shore within reach, and otherwise there is the anchor. What floats itself holds nothing.
-    const { rafts } = this.town;
-    const { dry } = ashore(car, this.town.ground, (x, y) => rafts.under(x, y) === null);
-    return { does: dry ? "tie" : "anchor", car };
+    return this.mooring.canMoor();
   }
   moors(): boolean {
-    const can = this.canMoor();
-    if (!can) return false;
-    const { does, car } = can;
-    const { x, y } = car;
-    const moor = does === "free" ? null : { x, y, rope: does === "tie" ? 0 : ROPE };
-    this.town.moors(this, car, moor);
-    this.berth = moor && { x, y, name: car.vehicle.label };
-    if (moor) [car.vx, car.vy, car.spin] = [0, 0, 0];
-    return true;
+    return this.mooring.moors();
   }
 
   /** Turns the lamps of what they drive off, or on again (feedback 311). In the dark the police see it less far then. */
