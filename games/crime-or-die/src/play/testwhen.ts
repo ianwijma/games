@@ -4,8 +4,8 @@
  */
 export function when<T>(of: object, so: object, asks: () => T): T {
   const was = Object.fromEntries(Object.keys(so).map((k) => [k, Reflect.get(of, k)]));
-  Object.assign(of, so);
   try {
+    Object.assign(of, so);
     return asks();
   } finally {
     Object.assign(of, was);

@@ -46,7 +46,7 @@ export async function townSees(how) {
     if (all.length === 0) fail(`No test ran: ${said}`);
     const red = all.find((line) => line.isRed);
     if (red) fail(`The tests are red without a mistake: ${red.name}`);
-    if (status !== 0) fail(`The tests stopped: ${said}`);
+    if (status !== 0) fail(`The tests stopped with ${status}: ${said}`);
 
     const isAsked = new Set(mistakes);
     const met = new Map();
@@ -54,8 +54,18 @@ export async function townSees(how) {
     const alone = new Set(
       lines.flatMap((line) => line.outside ?? []).filter((k) => isAsked.has(k)),
     );
-    const most = mistakes.reduce((sum, k) => sum + (met.get(k) ?? 0), 0);
-    tells(`${all.length} tests, that play ${most} times at most: one for each that matters there.`);
+    const turnsIn = (line) => line.met.filter((k) => isAsked.has(k)).length;
+    const [most, long] = all.reduce(
+      ([many, ms], line) => [many + turnsIn(line), ms + turnsIn(line) * line.took],
+      [0, 0],
+    );
+    tells(
+      `${all.length} tests. One turn for each mistake that matters there: ${most} at most, and ${Math.ceil(long / 60_000)} minutes.`,
+    );
+    const counts = all.filter((line) => line.counts).map(({ name }) => name);
+    if (counts.length > 0) {
+      tells(`These count what is asked, so all that they come by has a turn: ${counts.join(", ")}`);
+    }
     const [seen, broke] = [new Map(), new Set()];
     /** Every test plays what `wants` gives for it, and after a break once more without what broke it. `sees`: gets each that is red. */
     const plays = async (wants, checks, sees) => {
