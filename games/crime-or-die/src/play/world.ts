@@ -3,14 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { type Box, type Help, inBox, STEP, type Steering, turnTo } from "../drive/car";
+import { STEP, inBox, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
-import { hash, hashText, unit } from "../map/num";
+import { hashText } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, type Gear, threatOf } from "../people/arms";
-import { type Friend, PAIN, painOf } from "../people/health";
+import { ARMS, threatOf, type Gear } from "../people/arms";
+import { painOf, type Friend } from "../people/health";
 import type { Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -21,9 +21,9 @@ import type { Unit } from "../shops/unit";
 import type { Vehicles } from "../traffic/departures";
 import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
-import { CLASH, KEEPS, type Walker } from "../traffic/people";
+import type { Walker } from "../traffic/people";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf } from "./boxes";
+import { boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
@@ -38,11 +38,11 @@ import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
-import { HELMET, type Safety } from "./safety";
+import type { Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import type { Way } from "./ships";
@@ -55,22 +55,10 @@ import { isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
 import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
-import {
-  beside,
-  canTakeWheel,
-  craneHere,
-  type Door,
-  drives,
-  drop,
-  getIn,
-  getOut,
-  takeWheel,
-  within,
-  workCrane,
-} from "./world/boarding";
+import { beside, canTakeWheel, craneHere, drives, drop, getIn, getOut, takeWheel, type Door, within, workCrane } from "./world/boarding";
 import { Caught } from "./world/caught";
 import { Chores } from "./world/chores";
-import { Climbing, LEAP } from "./world/climbing";
+import { Climbing } from "./world/climbing";
 import { drowns, sinking } from "./world/drowning";
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
@@ -78,18 +66,19 @@ import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
-import { along, CRAWL, RUN, runs, SWIM, towards, WALK } from "./world/pace";
+import { CRAWL, RUN, SWIM, WALK, along, runs, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
 import { Special } from "./world/special";
-import { FURTHEST, holdOn, steer } from "./world/steering";
+import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
 import { Transit } from "./world/transit";
 import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { bleed, flies, fling, knock, meetsCar, runOver, topples, tumble } from "./world/falling";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -119,8 +108,6 @@ export interface Wish extends Steering {
   /** They changed their mind, and do not throw what they hold back. */
   off?: boolean;
 }
-/** What it costs to be thrown out of a casino. */
-const THROWN_OUT = 8;
 
 export class World extends Indoors implements Guest {
   readonly hero: Hero;
@@ -831,11 +818,6 @@ export class World extends Indoors implements Guest {
     const aims = aim !== null && aim !== undefined && { aim: aim + aimsOff(sway) };
     return { ...wish, ...drives, ...aims };
   }
-  topples() {
-    const { dx, dy } = this.hero;
-    this.knock(dx * 3, dy * 3);
-    this.town.flash("shout", this.hero.x, this.hero.y);
-  }
 
   /** One step for them alone. */
   move(asked: Wish) {
@@ -899,7 +881,7 @@ export class World extends Indoors implements Guest {
     else if (this.hideout.step()) hero.v = 0;
     // No scene guards that this comes before the next one: what it asks here is never true at the same time as that.
     else if (this.climbs.climbing && hero.down <= 0 && hero.z <= 0) this.climbs.climb();
-    else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
+    else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) tumble(this);
     // An officer has them.
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
@@ -920,7 +902,7 @@ export class World extends Indoors implements Guest {
     if (still) Object.assign(hero, { dx, dy });
     smoulder(this);
     this.extras.act(wish);
-    this.bleed();
+    bleed(this);
     this.mess.floor = 0;
     this.deck.stands();
   }
@@ -959,20 +941,6 @@ export class World extends Indoors implements Guest {
   }
   pullsOpen(): boolean {
     return this.deck.pullsOpen();
-  }
-
-  /** A pool of blood under them when they lie there. Water puts out who burns. */
-  private bleed() {
-    const { mess, hero } = this;
-    if (hero.swims) mess.fires.delete(hero);
-    if (hero.down <= 0) mess.gotUp(hero);
-    else if (this.inside || this.aboard || hero.car) return;
-    else if (hero.z <= 0 && hero.vx === 0 && hero.vy === 0) {
-      const own = { x: hero.x, y: hero.y, size: 0.4 };
-      const { x, y, size } = this.town.dolls.pool(hero) ?? own;
-      // Who cannot get up alone bleeds on.
-      mess.rests(hero, x, y, this.vitals.condition === "up" ? size : size + 0.6);
-    }
   }
 
   // --- Which way they want to go, and how fast: see `world/pace.ts` ---
@@ -1049,7 +1017,7 @@ export class World extends Indoors implements Guest {
         // Somebody drove in here, so there are cars as on the street.
         const cars = this.loose.filter((c) => Math.abs(c.h - hero.h) < APART);
         for (const c of cars) [hero.x, hero.y] = pushOut(c, hero.x, hero.y, BODY);
-        for (const c of cars) if (inBox(c, hero.x, hero.y, 0.4)) this.meetsCar(c);
+        for (const c of cars) if (inBox(c, hero.x, hero.y, 0.4)) meetsCar(this, c);
         if (hero.z > 0) return;
       }
       const over = shop.within(p);
@@ -1122,7 +1090,7 @@ export class World extends Indoors implements Guest {
     if (travels?.enter(hero)) return;
     // Somebody drives into them.
     for (const c of this.loose) {
-      if (Math.abs(c.h - hero.h) < APART && inBox(c, x, y, 0.4)) this.meetsCar(c);
+      if (Math.abs(c.h - hero.h) < APART && inBox(c, x, y, 0.4)) meetsCar(this, c);
     }
     for (const p of town.planes(x, y)) if (inBox(p, x, y, 0.4)) this.runOver(p, p.vx, p.vy);
     for (const b of this.flow.bodies) {
@@ -1133,177 +1101,22 @@ export class World extends Indoors implements Guest {
     }
   }
 
-  meetsCar(c: Loose) {
-    const { town } = this;
-    // Without friendly fire a friend still throws them over, but it costs nothing.
-    this.runOver(c, c.vx, c.vy, !town.friendlyFire && town.driverOf(c) !== null);
+  // --- Thrown, in the air and down again: see `world/falling.ts` ---
+
+  topples() {
+    return topples(this);
   }
-  /** Something that drives touches them. Along its side nothing happens, in front of it they fly. */
   runOver(b: Box, vx: number, vy: number, gently = false) {
-    const { hero } = this;
-    const v = Math.hypot(vx, vy);
-    if (v < HIT || hero.down > 0) return;
-    const [dx, dy] = [hero.x - b.x, hero.y - b.y];
-    const [ux, uy] = [vx / v, vy / v];
-    const [ahead, side] = [dx * ux + dy * uy, dy * ux - dx * uy];
-    if (ahead < b.long / 2 - 0.6) return;
-    this.fling(ux, uy, v, side, gently);
+    return runOver(this, b, vx, vy, gently);
   }
-
-  /** Over the ground and out of the way, further when it came faster. `gently`: it does not hurt. */
   fling(ux: number, uy: number, v: number, side: number, gently = false) {
-    const { hero } = this;
-    const push = Math.min(22, 5 + v * 0.75);
-    const off = (Math.sign(side) || 1) * push * 0.35;
-    this.knock(ux * push - uy * off, uy * push + ux * off, FURTHEST);
-    this.town.splash(hero.x, hero.y, hero.vx, hero.vy, hero.h);
-    hero.vz = Math.min(6.5, 2.5 + v * 0.3);
-    this.shake = Math.max(this.shake, Math.min(1, v / 14));
-    this.town.flash("shout", hero.x, hero.y);
-    this.harm.throws("car");
-    if (!gently) this.hurt(painOf("hit", v), "car");
+    return fling(this, ux, uy, v, side, gently);
   }
-
   flies(vx: number, vy: number) {
-    this.knock(vx, vy);
-    this.shake = Math.max(this.shake, 0.5);
-    this.town.flash("shout", this.hero.x, this.hero.y);
-    this.harm.throws("casino");
-    this.hurt(THROWN_OUT, "casino");
+    return flies(this, vx, vy);
   }
   knock(vx: number, vy: number, most = 14) {
-    const v = Math.hypot(vx, vy);
-    const keep = Math.min(0.8, most / v);
-    Object.assign(this.hero, {
-      vx: vx * keep,
-      vy: vy * keep,
-      vz: Math.min(6, v * 0.3),
-      z: 0.05,
-      down: 1.4,
-      flails: false,
-    });
-  }
-
-  private tumble() {
-    const { hero, travels } = this;
-    const flew = hero.z > 0 || hero.vz > 0;
-    if (travels?.now) {
-      const up = travels.fly(hero, hero.vx * STEP, hero.vy * STEP);
-      if (up === null) [hero.vx, hero.vy] = [-hero.vx * 0.3, -hero.vy * 0.3];
-      // Over a higher floor they are that much closer to it.
-      else hero.z = Math.max(0, hero.z - up);
-      this.transit.rises();
-    } else {
-      const from = { x: hero.x, y: hero.y };
-      [hero.x, hero.y] = [hero.x + hero.vx * STEP, hero.y + hero.vy * STEP];
-      this.bounce();
-      const high = hero.h + hero.z;
-      const f = this.town.floors.at(hero.x, hero.y, high);
-      if (f) [hero.h, hero.z] = [f.z, Math.max(0, high - f.z)];
-      else {
-        // Against the side of whatever stands there.
-        Object.assign(hero, from, { vx: -hero.vx * 0.3, vy: -hero.vy * 0.3 });
-      }
-    }
-    if (hero.z > 0 || hero.vz > 0) {
-      hero.z = Math.max(0, hero.z + hero.vz * STEP);
-      hero.vz -= 9.8 * STEP;
-      if (hero.z === 0) this.lands();
-      return;
-    }
-    // The ground came up to them.
-    if (flew) this.lands();
-    hero.vz = 0;
-    const v = Math.hypot(hero.vx, hero.vy);
-    const next = Math.max(0, v - 7 * STEP);
-    if (v > 0) [hero.vx, hero.vy] = [(hero.vx * next) / v, (hero.vy * next) / v];
-    // Rolling on, they leave a trail. Their ragdoll does that by itself.
-    if (next > 2 && !this.town.dolls.of(hero)) {
-      this.mess.smear(hero.x, hero.y, hero.vx, hero.vy);
-    }
-    if (next === 0) hero.down -= STEP;
-    hero.v = 0;
-  }
-
-  /** They come down on the street. Only now it hurts, by how fast they still go. */
-  private lands() {
-    const { hero } = this;
-    const { leapt } = this.climbs;
-    this.climbs.leapt = false;
-    const deep = !this.travels?.now && hero.vz < -PAIN.fall.from;
-    // Water catches them.
-    if (!this.travels?.now && this.ground(hero.x, hero.y, hero.h < -APART, hero.h).water) return;
-    // Who comes down on their own feet does not skid.
-    const over = hero.down > 0 ? painOf("land", Math.hypot(hero.vx, hero.vy)) : 0;
-    const fell = deep ? painOf("fall", -hero.vz) : 0;
-    const much = over + fell * (leapt ? LEAP.hurts : 1);
-    if (deep) {
-      // A long way down.
-      hero.down = Math.max(hero.down, 1.2);
-      this.town.splash(hero.x, hero.y, hero.vx, hero.vy, hero.h);
-    }
-    if (much <= 0) return;
-    this.shake = Math.max(this.shake, Math.min(0.7, 0.15 + much / 70));
-    this.belts.aches(much);
-    // It did what it is for, and now and then it is gone after that.
-    const dice = unit(hash(Math.round(this.town.now * 10), Math.round(hero.x * 10), 3, 61));
-    if (!this.helmet || dice >= HELMET.lost) return;
-    this.helmet = false;
-    this.belts.helmetsLost++;
-    const fly = { x: hero.x, y: hero.y, h: hero.h, vx: hero.vx, vy: hero.vy };
-    this.town.show({ kind: "shatter", ...fly, made: "metal" });
-  }
-
-  /** Who flies does not go through things: off walls, cars, trees and poles, and over other people. */
-  private bounce() {
-    const { hero, near } = this;
-    const speed = Math.hypot(hero.vx, hero.vy);
-    if (speed < 0.5) return;
-    const { x, y } = hero;
-    let [px, py] = [x, y];
-    for (const b of this.around(px, py)) {
-      // High in the air they pass over a car, but never over a house.
-      const low = hero.z < 1.5 || near.walls.includes(b);
-      if (low) [px, py] = pushOut(b, px, py, BODY);
-    }
-    for (const p of near.panels) {
-      if (hero.h + hero.z < p.kind.high && hero.h > -1) [px, py] = pushOut(p, px, py, BODY);
-    }
-    for (const t of near.kerbs) {
-      if (!t.round || Math.abs(t.h - hero.h) > APART) continue;
-      const room = BODY + t.round;
-      const far = Math.hypot(px - t.x, py - t.y);
-      if (far >= room || far === 0) continue;
-      [px, py] = [t.x + ((px - t.x) / far) * room, t.y + ((py - t.y) / far) * room];
-    }
-    const [ex, ey] = [px - x, py - y];
-    const deep = Math.hypot(ex, ey);
-    if (deep > 1e-4) {
-      [hero.x, hero.y] = [px, py];
-      const [nx, ny] = [ex / deep, ey / deep];
-      const into = hero.vx * nx + hero.vy * ny;
-      if (into < 0) {
-        hero.vx -= 1.45 * into * nx;
-        hero.vy -= 1.45 * into * ny;
-        if (into < -PAIN.wall.from) {
-          if (!this.travels?.now) this.town.splash(px, py, hero.vx, hero.vy, hero.h);
-          this.shake = Math.min(0.8, this.shake + 0.1 - into * 0.025);
-          this.town.flash("shout", px, py);
-          this.belts.aches(painOf("wall", -into));
-        }
-      }
-    }
-    if (Math.abs(hero.h + hero.z) > 1.6 || speed < 3) return;
-    for (const w of this.flow.people.walkers) {
-      if (Math.hypot(w.x - hero.x, w.y - hero.y) > 0.9) continue;
-      // They go down too, and take some of the speed. Both feel it, and hard enough one needs an ambulance.
-      const v = Math.hypot(hero.vx, hero.vy);
-      if (!this.town.knockDown(w, hero.vx, hero.vy, v < CLASH)) continue;
-      if (this.mess.burns(hero)) this.mess.ignite(w, 3);
-      [hero.vx, hero.vy] = [hero.vx * KEEPS, hero.vy * KEEPS];
-      this.shake = Math.min(0.6, this.shake + v * 0.02);
-      this.belts.aches(painOf("body", v));
-    }
+    return knock(this, vx, vy, most);
   }
 
   /** Every box somebody on foot can stand against. */
