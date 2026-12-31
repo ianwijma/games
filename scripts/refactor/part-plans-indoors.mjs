@@ -57,7 +57,7 @@ export const PLANS = {
     stays: {
       ...{ keys: { reads: 'Rooms["keys"]' }, kick: "number", force: "" },
       ...{ breaking: 'Rooms["breaking"]', breakHere: "", breaks: "" },
-      ...{ haul: { reads: 'Rooms["haul"]' }, hauled: { takes: ["haul"] } },
+      ...{ haul: 'Rooms["haul"]', hauled: { takes: ["haul"] } },
     },
     through: ["breaking", "breakHere", "haul"],
     head: "  // --- Hotels: see `indoors/rooms.ts` ---",
@@ -131,7 +131,7 @@ export const PLANS = {
     ],
     outside: ["[STOOL, NOBODY]", "[FLUNG, TOLD_WHY]"],
     stays: {
-      ...{ seat: { reads: 'Playing["seat"]' }, gameHere: "", play: "", table: "", bet: "" },
+      ...{ seat: 'Playing["seat"]', gameHere: "", play: "", table: "", bet: "" },
       ...{ throwDice: "", getUpFromTable: "", leaveTable: "", watched: "", cough: "" },
       ...{ evicted: "", keepsOut: "", makesRoom: "", playing: "" },
     },
