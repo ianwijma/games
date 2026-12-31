@@ -1,7 +1,7 @@
 /**
  * What the pieces of a page take from it. A piece is what a page holds of one feature, between two messages of the owner's device. `Mirror`
  * calls it, and the order of all of them is in there. Once its feature has a folder it is a class there, that a page has of its system: see
- * `pagesystems.ts`. That one never takes `ThisPage`.
+ * `pagesystems.ts`. That one takes `PageTown`, and never `ThisPage`.
  *
  * **A piece never takes `Mirror`,** also not as a type: that would be a circle. It takes `ThisPage`, that says by name what it needs of it.
  * With `PageHost` alone it is as free as a feature. Whatever is added to that here still ties it to the cars or to the clock of `Mirror`.

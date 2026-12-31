@@ -302,6 +302,27 @@ describe("a fingerprint", () => {
     expect([...fieldsOf(before, look(on))]).toEqual([]);
   });
 
+  /** What they hold today has its old name there, by `MOVED`. So a piece itself only shows when somebody adds something to it. */
+  test("has whatever somebody adds to a piece of a page", () => {
+    const on = busy();
+    const { mirror } = on.page(0);
+    const isPiece = (v: unknown): v is Record<string, unknown> =>
+      typeof v === "object" && v !== null && "page" in v && v.page === mirror;
+    const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));
+    // In `room/mirror/`. One that becomes a system of the page goes out of this list.
+    expect(pieces.map(([name]) => name).sort()).toEqual([
+      ...["chopper", "gambling", "hooks", "jetties", "oils", "work"],
+    ]);
+    const before = look(on);
+    for (const [name, piece] of pieces) {
+      piece.added = 1;
+      const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
+      expect(seen, name).toEqual([expect.stringMatching(`^sees\\.p0\\.${name}\\b`)]);
+      Reflect.deleteProperty(piece, "added");
+    }
+    expect([...fieldsOf(before, look(on))]).toEqual([]);
+  });
+
   test("is also taken at the very end, when something happens after the last whole second", () => {
     const own = play({
       ...WALK,

@@ -216,7 +216,16 @@ export class Snap {
       );
     }
     const [without, unordered] = [this.shape.without(o), this.shape.unordered(o)];
-    const more = { ...this.shape.also(o), ...this.shown.get(o) };
+    const also = this.shape.also(o);
+    // Two with one name: the field would not be in there, and nobody would hear that. When it is left out by name that is meant.
+    for (const k in also) {
+      if (!Object.hasOwn(o, k) || without?.has(k) || gone?.has(k)) continue;
+      const kind = o.constructor?.name ?? "Something";
+      throw new Error(
+        `${kind} has a field ${k}, and the door works out something of that name for it. Give the field another name, or name it under WITHOUT`,
+      );
+    }
+    const more = { ...also, ...this.shown.get(o) };
     const out: Bag = {};
     // By name, so it is the same when only the order in the source changes.
     for (const k of new Set([...Object.keys(o), ...Object.keys(more)].sort())) {
