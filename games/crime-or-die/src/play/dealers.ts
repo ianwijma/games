@@ -7,7 +7,8 @@
 import { isBoat, type Vehicle } from "../drive/vehicles";
 import { holds, polyAt } from "../map/poly";
 import { type City, PATH, SPOT, SPOT_STRIDE } from "../map/types";
-import type { Machine, Works } from "../traffic/works";
+import type { Machine } from "../traffic/atwork";
+import type { Works } from "../traffic/works";
 import { chopsOf, type Front } from "./chops";
 import { type Dock, ON_WATER } from "./docks";
 import { placeOf } from "./garage";

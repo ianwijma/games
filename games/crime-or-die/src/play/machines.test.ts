@@ -4,8 +4,8 @@ import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
+import type { Machine } from "../traffic/atwork";
 import { Flow } from "../traffic/flow";
-import type { Machine } from "../traffic/works";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });

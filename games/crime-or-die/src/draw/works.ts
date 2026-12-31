@@ -4,15 +4,9 @@
  */
 import { colourOf, vehicleOf } from "../drive/vehicles";
 import { hash, unit } from "../map/num";
-import {
-  type CrewMember,
-  digging,
-  type Hauler,
-  type Hook,
-  type Machine,
-  SWEEP,
-  type Works,
-} from "../traffic/works";
+import type { Hook, Machine } from "../traffic/atwork";
+import { digging, SWEEP } from "../traffic/hooks";
+import type { CrewMember, Hauler, Works } from "../traffic/works";
 import type { Bounds } from "./gl";
 import type { Layers } from "./layers";
 import {

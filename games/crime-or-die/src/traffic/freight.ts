@@ -4,10 +4,10 @@
  * an ordinary one of the traffic, so it can be hit and stolen like the others.
  */
 import { together } from "./areas";
+import type { Machine } from "./atwork";
 import type { Body, Flow } from "./flow";
 import type { Lane } from "./lanes";
 import { type Line, rounded } from "./line";
-import type { Machine } from "./works";
 
 const TICK = 0.1;
 /** Metres from the middle of a gate to each of its two lanes. */
