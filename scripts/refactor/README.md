@@ -62,6 +62,8 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
   `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it
   cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not. Also at a record that is
   about a player, such as `is({ nitro })` in the tests of the screen: no scene can see that one.
+- **What the tool does not see yet:** who only reads a private name behind a cast, `(me as unknown as { broken: … }).broken`. Only that
+  test is red then. So run the tests that name the section, also those of `scenes/`.
 - **A reason in `others` is for one line of code:** `[name, file, the line as it stands there, why]`, with `"?"` for a line that says no
   name, and a number behind it when that line is there more than once. When the line changes or is gone, the tool stops. **Each goes in
   the text of the pull request, with its reason.** The proof prints them. Helpers of the tests that write on anything are in
