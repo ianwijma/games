@@ -107,6 +107,8 @@ export function weatherAt(name: string, seed: number, seconds: number, strength 
   } else own = WEATHERS[name as WeatherName] ?? WEATHERS.clear;
   return strength >= 1 ? own : blend(WEATHERS.clear, own, Math.max(0, strength));
 }
+/** Over every page until its first picture is made. */
+export const clearSky = (): Weather => weatherAt("clear", 0, 0);
 
 /** How much grip it leaves on the road. */
 export const gripOf = (w: Weather): number =>

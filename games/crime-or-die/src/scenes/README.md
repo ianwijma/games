@@ -201,6 +201,19 @@ it differs, but not where. The order in which the fields of a thing were written
 One thing is not as in a session: there every device has a city of its own, and in a scene the host and all pages have one
 together (`TestRoom`). So when one of them works something out, it is there for all.
 
+**A connection that breaks** is a short copy of the runtime (`ownerAway` and `guestReloads` in the door, `lose` and `reload` in
+`TestRoom`). What it leaves out:
+
+- `ownerAway` is a link that is lost: the city is held, and goes on. When the owner only looks at another tab, a session does something
+  else: no whole game again, no new epoch, and no page forgets a thing.
+- All pages get the whole game in the same step. In a session the owner has it at once and the guests one after the other, and a guest says
+  nothing until it is there.
+- The door hands the list of what is gone to the mirror itself. `area`, `areaReset` and `cache.apply` in `room/game.ts` and `missed` in
+  `room/page.ts` do not play.
+- Nor does what `room/page.ts` does with a first message: the clothes from the head, the choice of where they come in, and the others.
+- After `lose` the town still has the last controls that were on their way, for the whole break. **So use `lose` with a `Round`:** that
+  knows that whoever is away says nothing new. `guestReloads` does not need one for that.
+
 And one thing the kit adds: before every picture the live page (`draw/view.ts`) tells its player how the road holds and how high the
 waves are. A test page does not, so the kit does it (`skyOf`), in the order of the live page: a player moves in the weather of the
 picture before, and a page has another weather once it heard of that. `on.weather("snow")` changes it halfway through a scene.
