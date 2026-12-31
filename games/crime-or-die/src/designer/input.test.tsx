@@ -706,6 +706,20 @@ describe("the keys, one after another", () => {
       picksKeys(null);
     }
   });
+  const tram = () => {
+    const act = () => void asked.push("gets on line 3");
+    is({ choices: () => [{ label: "Line 3", act }], boards: () => null });
+  };
+  story("a key that only gets on, beside a tram", tram, {}, () => {
+    picksKeys({ ride: "KeyU" });
+    try {
+      step("ride", () => key("keydown", "KeyU"));
+      step("ride, still down", () => key("keydown", "KeyU", { repeat: true }));
+      step("ride, up", () => key("keyup", "KeyU"));
+    } finally {
+      picksKeys(null);
+    }
+  });
   const CAN = "giveUp takeWheel deposit".split(" ");
   story(
     "a key does the first thing that works",
@@ -1191,6 +1205,84 @@ describe("the phone", () => {
       });
     },
   );
+  test("something new is another clock, so it shakes again", () => {
+    shows(() => {});
+    const says = (news: number) => {
+      props = { ...props, apps: [{ ...own, news }] };
+      draw();
+      return the(".cod-clock");
+    };
+    const none = the(".cod-clock");
+    const one = says(1);
+    expect(one).not.toBe(none);
+    beat();
+    expect(says(1)).toBe(one);
+    expect(says(2)).not.toBe(one);
+    gone();
+  });
+  test("what leads them opens the app that does so", () => {
+    shows(() => {});
+    const app = (n: number) => `.cod-apps li:nth-child(${n}) button`;
+    for (const [n, name] of [
+      [2, "Navigate"],
+      [3, "Transit"],
+    ] as const) {
+      for (const where of [".cod-clock", app(n), ".cod-places button"])
+        act(() => click(the(where)));
+      for (let k = 0; k < 20 && !find(".cod-going"); k++) beat();
+      beat();
+      act(() => click(the(".cod-going")));
+      expect(the(".cod-phone").getAttribute("aria-label")).toBe(name);
+      act(() => click(the(".cod-phone-away")));
+    }
+    gone();
+  });
+});
+
+describe("what they can pay with, and with whom", () => {
+  const FIT = { name: "T-shirt", price: 40, worn: "top", now: 2, own: [10, 20, 30] };
+  /** Without the one that they wear, and the way back. */
+  const shades = () => [
+    ...place.querySelectorAll<HTMLButtonElement>("[data-fit] button:not([data-now])"),
+  ];
+  const mayPick = () => shades().filter((b) => !b.disabled).length > 1;
+  test("a colour is paid by the team when there is one, and otherwise by themselves", () => {
+    shows(() => is({ fitting: FIT, team: null, score: 40 }));
+    expect(mayPick()).toBe(true);
+    act(() => is({ score: 39 }));
+    beat();
+    expect(mayPick()).toBe(false);
+    act(() => is({ team: 40, score: 0 }));
+    beat();
+    expect(mayPick()).toBe(true);
+    act(() => is({ team: 39, score: 500 }));
+    beat();
+    expect(mayPick()).toBe(false);
+    gone();
+  });
+  test("a table knows the names of who else sits there", () => {
+    const table = {
+      ...{ game: "moneywheel", way: "colours", phase: "bet", turn: 0, swings: false, n: 0 },
+      ...{ hangs: { at: 0, peg: 0 }, roll: null, seat: 0, left: null, of: 20, chips: [5, 10] },
+      ...{ most: 100, ready: false, again: 0, round: 0, won: 0, bet: 0, gain: 0, sum: 0 },
+      ...{ mine: [], before: [], mates: [[1, "p2"]] },
+      others: [{ seat: 1, bets: [[0, 10]], ready: false, gain: 0 }],
+    } as unknown as TableView;
+    // There is no graphics card in here, so the wheel says that it needs a newer browser. The buttons are there.
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      shows(() => {
+        const seat = { shop: {}, place: {}, stool: 0, t: 0, idle: 0 };
+        is({ seat, place: () => PLACE, table, score: 500 });
+        const ann = { id: "p2", name: "Ann", colour: [90, 200, 120] };
+        studio.pretend(studio.view, "others", [ann] as never);
+      });
+      expect(the(".cod-bigwheel-low button").getAttribute("aria-label")).toContain("Ann has $10");
+    } finally {
+      gone();
+      error.mockRestore();
+    }
+  });
 });
 
 /** A part of the screen that writes down which input it got, and how often its effect began. */
