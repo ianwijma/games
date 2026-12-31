@@ -47,8 +47,13 @@ export const HELPERS = [
     "Object.defineProperty(o, name, {",
     "`changes` listens to a car, a rocket, a raft and oil, and to no player",
   ],
-  ["?", "scenes/ifs.ts", "Reflect.set(of, k, value);", IFS],
-  ["?", "scenes/ifs.ts", "Reflect.set(of, k, was);", IFS],
+  [
+    "?",
+    "scenes/ifs.ts",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: it is a line of code.
+    "if (!Reflect.set(of, k, one)) throw new Error(`Nobody can change ${k}`);",
+    IFS,
+  ],
   [
     "?",
     "scenes/ifs.ts",

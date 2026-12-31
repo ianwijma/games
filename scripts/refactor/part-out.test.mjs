@@ -806,6 +806,12 @@ const [me, slot] = [new World(), new Slot()];`;
       /jump needs to/,
     ],
     [
+      "the same for a function that has a type of its own",
+      "type Puts = (all: { [K in keyof World]?: unknown }) => void;\n" +
+        "declare const puts: Puts; const all = { low: 1 }; puts(all);",
+      /low needs to be in `through`/,
+    ],
+    [
       "the same for a function in a constant",
       "type Partial<T> = { [K in keyof T]?: T[K] };\n" +
         "const puts = (all: Partial<World>) => {}; const all = { low: 1 }; puts(all);",

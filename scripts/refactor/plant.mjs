@@ -10,6 +10,7 @@
 //             line. `none`: only the tests.
 //   --most    How many scenes it tries for one mistake, those that do the most in this code first. 6 when it is not given.
 //   --part    Half of the mistakes, for two processes side by side.
+//   --more    Other kinds of mistakes too: `edge,default,rounds,dropped,swapped`, see `MORE`. Of these many are there that nobody can see.
 //   --list    Only says which mistakes there are.
 //
 // No file is changed. All mistakes are in one copy of the code in memory, each behind a question that is asked when the line runs:
@@ -33,10 +34,13 @@ const CHECKS = 40;
 const fail = (why) => {
   throw new Error(why);
 };
-const nameOf = (node) =>
-  ts.isVariableStatement(node)
-    ? node.declarationList.declarations.map((d) => d.name.getText()).join(" ")
-    : node.name?.getText();
+/** What a member or a constant is called. `const [MOST, LEAST] = …` has two names. */
+const namesOf = (node) => {
+  const all = ts.isVariableStatement(node)
+    ? node.declarationList.declarations.map((d) => d.name)
+    : [node.name];
+  return all.flatMap((name) => name?.getText().match(/[\w$#]+/g) ?? []);
+};
 
 /** What somebody could have written instead of this operator. */
 const OTHER = {
@@ -90,8 +94,66 @@ function forgotten(node) {
 /** What an `if` asks gets both answers already, so the other way round says nothing new. */
 const isAsked = (node) => ts.isIfStatement(node.parent) && node.parent.expression === node;
 
-/** The code with all mistakes in it, each switched off, and the list of them. */
-export function planted(text, names) {
+// --- With `--more` ---
+
+const EDGES = { "<": "<=", ">": ">=", "<=": "<", ">=": ">" };
+const ROUNDS = {
+  ceil: "round",
+  round: "floor",
+  floor: "ceil",
+  min: "max",
+  max: "min",
+  abs: "sign",
+};
+/** What is on the left of a `=`: `[a, b] = [b, a]`. That is no list, but two places. */
+function isPlace(node) {
+  const { parent } = node;
+  if (ts.isBinaryExpression(parent)) {
+    return parent.left === node && parent.operatorToken.kind === SyntaxKind.EqualsToken;
+  }
+  const isIn = ts.isArrayLiteralExpression(parent) || ts.isPropertyAssignment(parent);
+  return (isIn || ts.isObjectLiteralExpression(parent)) && isPlace(parent);
+}
+/** Kinds that part N1 found of use. They are off, because many of them nobody can see: each needs a look by somebody. */
+export const MORE = {
+  /** `<` for `<=`: only what is exactly there sees it. */
+  edge(node) {
+    const by = ts.isBinaryExpression(node) && EDGES[node.operatorToken.getText()];
+    return by ? [`(${node.left.getText()} ${by} ${node.right.getText()})`] : [];
+  },
+  /** Nothing in the place of what is not there: `a ?? b`. */
+  default(node) {
+    const is = ts.isBinaryExpression(node);
+    const isDefault = is && node.operatorToken.kind === SyntaxKind.QuestionQuestionToken;
+    return isDefault ? [`(${node.left.getText()})`] : [];
+  },
+  rounds(node) {
+    if (!ts.isCallExpression(node) || node.arguments.length === 0) return [];
+    const by = ROUNDS[/^Math\.(\w+)$/.exec(node.expression.getText())?.[1]];
+    return by ? [`Math.${by}(${node.arguments.map((a) => a.getText()).join(", ")})`] : [];
+  },
+  /** One field less. */
+  dropped(node) {
+    if (!ts.isObjectLiteralExpression(node) || isPlace(node)) return [];
+    const all = node.properties.map((p) => p.getText());
+    return all.map((_, k) => `({ ${all.toSpliced(k, 1).join(", ")} })`);
+  },
+  /** Two of a list the other way round. And two lines: see `rowOf`. */
+  swapped(node) {
+    if (!ts.isArrayLiteralExpression(node) || isPlace(node)) return [];
+    return swaps(node.elements.map((e) => e.getText())).map((all) => `[${all.join(", ")}]`);
+  },
+};
+/** Every list with two neighbours the other way round. Two that are the same say nothing. */
+const swaps = (all) =>
+  all
+    .slice(1)
+    .flatMap((next, k) => (next === all[k] ? [] : [all.with(k, next).with(k + 1, all[k])]));
+const wants = () => (process.env.PLANT_MORE ?? "").split(",").filter(Boolean);
+
+/** The code with all mistakes in it, each switched off, and the list of them. `more`: names of `MORE`. */
+export function planted(text, names, more = wants()) {
+  for (const kind of more) if (!(kind in MORE)) fail(`There is no ${kind}`);
   const tree = ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
   const all = [];
   const lineOf = (at) => tree.getLineAndCharacterOfPosition(at).line + 1;
@@ -139,7 +201,7 @@ export function planted(text, names) {
       const asked = `plant.asks(${yes}, ${no}, () => (${written(expression)}))`;
       return `if (${asked}) { ${written(thenStatement)} }${other}`;
     }
-    let out = inside(node);
+    let out = ts.isBlock(node) && more.includes("swapped") ? rowsOf(node) : inside(node);
     // An arrow cannot wait for something in the place of the function that it is in.
     if (waits(node)) return out;
     const isSide = forgotten(node);
@@ -149,13 +211,45 @@ export function planted(text, names) {
         ? `plant.side(${k}, () => (${out}), ${by})`
         : `plant.other(${k}, () => (${out}), () => ${by}, ${!doesThings(node)})`;
     }
+    for (const by of more.flatMap((kind) => MORE[kind](node))) {
+      const k = adds(node, by);
+      // A new list is always another one, so there is no use in looking at it.
+      const isNew = ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node);
+      out = `plant.other(${k}, () => (${out}), () => ${by}, ${!isNew && !doesThings(node)})`;
+    }
     return out;
+  };
+  /** A block, where two lines beside each other that only do something can stand the other way round. */
+  const rowsOf = (block) => {
+    let [out, at] = ["", block.getStart()];
+    const isRow = (s) => ts.isExpressionStatement(s) && !waits(s);
+    for (let i = 0; i < block.statements.length; ) {
+      const from = block.statements[i];
+      out += text.slice(at, from.getStart());
+      const row = [];
+      for (; isRow(block.statements[i] ?? from) && i < block.statements.length; i++) {
+        row.push(block.statements[i]);
+      }
+      if (row.length === 0) i++;
+      let code = (row.length > 0 ? row : [from]).map(written).join("\n");
+      const lines = row.map((s) => s.getText());
+      for (const [n, next] of lines.slice(1).entries()) {
+        const k = adds(row[n], `after ${next}`);
+        const other = lines
+          .with(n, next)
+          .with(n + 1, lines[n])
+          .join("\n");
+        code = `if (plant(${k})) { ${other} } else { ${code} }`;
+      }
+      out += code;
+      at = (row.at(-1) ?? from).end;
+    }
+    return out + text.slice(at, block.end);
   };
 
   const own = tree.statements.flatMap((s) => (ts.isClassDeclaration(s) ? [...s.members] : [s]));
   const edits = names.map((name) => {
-    const node =
-      own.find((n) => nameOf(n)?.split(" ").includes(name)) ?? fail(`There is no ${name}`);
+    const node = own.find((n) => namesOf(n).includes(name)) ?? fail(`There is no ${name}`);
     return [node.getStart(), node.end, node];
   });
   let out = text;
@@ -242,9 +336,12 @@ async function main() {
       tests: { type: "string" },
       most: { type: "string", default: "6" },
       part: { type: "string", default: "1/1" },
+      more: { type: "string", default: "" },
       list: { type: "boolean", default: false },
     },
   });
+  // Every process that this one starts makes the same copy.
+  process.env.PLANT_MORE = values.more;
   const [file, list] = positionals;
   const names = (list ?? fail("Which names?")).split(",");
   const { all } = planted(readFileSync(join(GAME, "src", file), "utf8"), names);

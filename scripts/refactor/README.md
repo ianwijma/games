@@ -28,7 +28,7 @@ For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`pa
 How they work is at the top of each.
 
 ```sh
-node --max-semi-space-size=64 scripts/refactor/plant.mjs play/world.ts <names> --tests <files>   # what does nobody guard yet?
+node --max-semi-space-size=64 scripts/refactor/plant.mjs play/world.ts <names> --scenes none --tests <files>   # what does nobody guard?
 node scripts/refactor/part-out.mjs <plan> --writes       # who writes these names from outside, or replaces them?
 node scripts/refactor/part-out.mjs <plan>                # the move. A commit of its own
 npm run format                                           # a commit of its own
@@ -61,14 +61,20 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
 
 And for `plant.mjs`:
 
-- **Use `--scenes` on a machine that others use too,** with the few scenes that are about the section. One process, about 3 GB, a minute
-  before it begins. With all scenes that is 4 to 5 minutes, and everything after it takes longer.
-- **Then** 3 to 5 seconds for a mistake that a scene sees, and six scenes for one that none sees. `--part 1/2` makes it two processes and
-  twice the memory. With `--tests` Vitest runs with two workers for each mistake that is left. First and last it runs without any: red
-  there stops it, and so does a run with fewer tests than that.
-- **Every 40 mistakes, and at the end, the scenes play without one again.** When one is not the same any more, it stops.
-- **What it does not plant:** two lines in another order, the head of a loop, and a condition with `await` in it. Whoever moves those looks
-  at them by hand.
+- **Tests first: `--scenes none --tests <files>`.** All mistakes are in one copy, and Vitest starts twice: first each test says which of
+  them it meets, then it plays once for each of those. 234 mistakes took 195 seconds with 18 short tests. Take the tests that check these
+  lines: a long one that only passes by costs much and sees nothing.
+- **Then scenes, for what no test saw:** `--scenes` with the few that are about the section. One process, about 3 GB, a minute before it
+  begins, and 3 to 10 seconds for each mistake. With all scenes that is 4 to 5 minutes, and everything after it takes longer.
+- **How to get everything seen:** short tests where each thing stands exactly where it just counts and just does not, with a spy on what
+  the town would do. `play/bag.test.ts` and `play/digger.test.ts` are like that.
+- **It checks itself.** Each test is green and each scene the same without a mistake first, last and after every 40. What a mistake leaves
+  behind, or what breaks the process, is asked again in a process of its own. A turn of more than 90 seconds "does not end".
+- **`--more edge,default,rounds,dropped,swapped`:** other kinds of mistakes, that part N1 found of use. They are off, because of many of
+  them nobody can see: two lines that have nothing to do with each other may stand the other way round.
+- **What it does not plant:** the head of a loop, a condition with `await` in it, and two lines in another order when one of them makes
+  something. It stops at `test.concurrent`. A constant at the top of a file costs one run of Vitest.
+- **Give it a limit on a machine that others use too:** `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 <command>`.
 
 ## The commits to take
 

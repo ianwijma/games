@@ -171,7 +171,81 @@ describe("one line at a time", () => {
     assert.deepEqual(diagnostics, []);
   });
 });
-test("a name that is not there stops it", () => {
+describe("other kinds, only when somebody asks for them", () => {
+  const line = (body, ...more) => {
+    const text = `function run(tells: (x: unknown) => number, n: number): unknown {\n${body}\n}`;
+    const { code, all } = planted(text, ["run"], more);
+    const { outputText } = ts.transpileModule(code, {
+      compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+    });
+    /** What it gives and tells with each mistake on, by what that is called. */
+    const plays = (n = 1) => {
+      const play = (on) => {
+        globalThis.planted = { on, met: new Set() };
+        const told = [];
+        const run = new Function(`${outputText}\nreturn run;`)();
+        return JSON.stringify([run((x) => told.push(x), n) ?? null, told]);
+      };
+      return { none: play(-1), by: Object.fromEntries(all.map((m, k) => [m.what, play(k)])) };
+    };
+    return { all, plays };
+  };
+  const only = (kind, body, n) => {
+    const { none, by } = line(body, kind).plays(n);
+    const usual = new Set(line(body).all.map((m) => m.what));
+    return [none, Object.fromEntries(Object.entries(by).filter(([what]) => !usual.has(what)))];
+  };
+
+  test("the edge of a comparison", () => {
+    const [none, by] = only("edge", "return n > 1;");
+    assert.deepEqual([none, by], ["[false,[]]", { "(n >= 1)": "[true,[]]" }]);
+  });
+  test("nothing in the place of a default", () => {
+    const [none, by] = only("default", "const a: any = undefined;\nreturn a ?? 5;");
+    assert.deepEqual([none, by], ["[5,[]]", { "(a)": "[null,[]]" }]);
+  });
+  test("another way to round", () => {
+    const [none, by] = only("rounds", "return Math.floor(n + 0.5) + Math.max(n, 3);");
+    assert.deepEqual(none, "[4,[]]");
+    assert.deepEqual(by, { "Math.ceil(n + 0.5)": "[5,[]]", "Math.min(n, 3)": "[2,[]]" });
+  });
+  test("a field that is left out", () => {
+    const [none, by] = only("dropped", "return { n, b: tells(n) };");
+    assert.equal(none, '[{"n":1,"b":1},[1]]');
+    assert.deepEqual(by, { "({ b: tells(n) })": '[{"b":1},[1]]', "({ n })": '[{"n":1},[]]' });
+  });
+  test("two neighbours the other way round, in a list and in lines", () => {
+    const [none, by] = only("swapped", "return [n, 2, 2, 3];");
+    assert.equal(none, "[[1,2,2,3],[]]");
+    assert.deepEqual(by, { "[2, n, 2, 3]": "[[2,1,2,3],[]]", "[n, 2, 3, 2]": "[[1,2,3,2],[]]" });
+    const body = 'tells("a");\ntells("b");\ntells("c");\nconst d = 1;\ntells("d");\nreturn d;';
+    const [usual, lines] = only("swapped", body);
+    assert.equal(usual, '[1,["a","b","c","d"]]');
+    assert.deepEqual(lines, {
+      'after tells("b");': '[1,["b","a","c","d"]]',
+      'after tells("c");': '[1,["a","c","b","d"]]',
+    });
+  });
+  test("what stands on the left of a = is no list", () => {
+    const body = "let a: any = 1;\nlet b: any = 2;\n[a, { b }] = [b, { b: a }];\nreturn a + b;";
+    const { none, by } = line(body, "swapped", "dropped").plays();
+    assert.equal(none, "[3,[]]");
+    assert.ok(!Object.keys(by).some((what) => what.includes("[{ b }, a]") || what === "({  })"));
+  });
+  test("the lines still have the usual mistakes, and nothing else is asked for", () => {
+    const body = 'tells("a");\ntells(n + 2);\nif (n > 0) { tells(3); tells(4); }\nreturn n;';
+    const usual = line(body).all.map((m) => m.what);
+    const all = line(body, "swapped").all.map((m) => m.what);
+    assert.deepEqual(
+      all.filter((what) => !what.startsWith("after ")),
+      usual,
+    );
+    assert.throws(() => line(body, "colours"), /There is no colours/);
+  });
+});
+test("every name of a list has its own, and one that is not there stops it", () => {
+  const list = "const [A, B] = [4, 5];\nexport const all = [A, B];";
+  for (const name of ["A", "B"]) assert.equal(planted(list, [name]).all.length, 2);
   assert.throws(() => planted(WAS, ["fly"]), /There is no fly/);
 });
 test("a real run of Vitest sees the mistake that a test is about, and no other", () => {
