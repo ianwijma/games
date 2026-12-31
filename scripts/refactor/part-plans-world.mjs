@@ -394,4 +394,52 @@ export const PLANS = {
     stays: { canClimb: "", canLeap: "", climbOver: "", climbPart: "", above: "number" },
     head: "  // --- Climbing: see `world/climbing.ts` ---",
   },
+  // --- Part H10 ---
+  ondeck: {
+    ...WORLD,
+    to: "play/world/ondeck.ts",
+    part: "OnDeck",
+    about: `/**
+ * On the deck of a ship, or on a part of a pier that floats: it takes them along, how they get on it and off it again, and how they jump
+ * from boat to boat. The decks themselves: \`ships.ts\` and \`rafts.ts\`. No screen.
+ */`,
+    field: "deck",
+    after: "waking",
+    says: "/** What floats under them, and the boat that they jump to. */",
+    names: [
+      ...["stood", "stands", "carried", "ladder", "overSide", "stepsOff", "overTheSide", "alongside"],
+      ...["crossing", "jumpsOver", "crosses", "climbAboard", "floating", "pullsOpen"],
+    ],
+    outside: ["SIDE", "HOPS"],
+    stays: {
+      ...{ stood: 'OnDeck["stood"]', ladder: "", overSide: "", stepsOff: "", overTheSide: "" },
+      ...{ alongside: "", jumpsOver: "", climbAboard: "", floating: "", pullsOpen: "" },
+    },
+    through: ["overSide"],
+    head: "  // --- On a deck, or on a part of a pier that floats: see `world/ondeck.ts` ---",
+    others: USUAL,
+  },
+  transit: {
+    ...WORLD,
+    to: "play/world/transit.ts",
+    part: "Transit",
+    about: `/**
+ * Public transport, as somebody who travels has it: walking in a station, the stations close by with their people, a train on the tracks,
+ * and what the signs say. The trips themselves: \`travel.ts\`. No screen.
+ */`,
+    field: "transit",
+    after: "deck",
+    says: "/** The stations round them, and the trains that they are in the way of. */",
+    names: [
+      ...["travel", "railway", "onTracks", "rises", "halls", "turns", "crowds", "board"],
+      ...["ferryBoard", "ferry", "landings", "choices"],
+    ],
+    outside: [],
+    stays: {
+      ...{ railway: "", rises: "", halls: 'Transit["halls"]', board: "", ferry: "", landings: "" },
+      choices: "",
+    },
+    head: "  // --- Public transport: see `world/transit.ts` ---",
+    others: USUAL,
+  },
 };
