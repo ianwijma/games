@@ -1430,13 +1430,18 @@ export class Town {
 
   /** Whether one of these has this car. */
   private isOf(all: typeof STAYS, car: Loose): boolean {
-    return all.some((who) => who(this).has(car));
+    for (const who of all) if (who(this).has(car)) return true;
+    return false;
   }
   /** One step of a car that one of the systems steers: the first one in the list that has it. False: none does. */
   private steered(car: Loose): boolean {
-    const own = STEERS.find((who) => who(this).has(car))?.(this);
-    if (own) this.manned(car, own.wishOf(car));
-    return own !== undefined;
+    for (const who of STEERS) {
+      const own = who(this);
+      if (!own.has(car)) continue;
+      this.manned(car, own.wishOf(car));
+      return true;
+    }
+    return false;
   }
   /** Somebody who does not play is at the wheel: an officer, or whoever drives on. It drives as that of a player does. */
   private manned(car: Loose, wish: Steering) {
