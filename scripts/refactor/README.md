@@ -214,4 +214,4 @@ DICE=42 node --test scripts/refactor/codemods.test.mjs   # other games for the l
 - The same for the move itself: 4,500 small games and a move in each, all made by dice. Most moves are refused. Of the others Node
   plays the game before and after, and whenever it is another game, the proof has to be red.
 
-In `npm run check` for as long as the lanes of part U9 lean on these tools. Part G3 takes it out again.
+In `npm run check` until the last cut, as every move can use `shared/` for its own `--verify`. So is `part-out.test.mjs`.

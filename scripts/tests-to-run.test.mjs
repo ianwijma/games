@@ -315,6 +315,18 @@ describe("the real game", async () => {
     }
   });
 
+  test("a file that nobody imports runs the test that reads its folder", async () => {
+    // The first one only looks like text.
+    for (const [file, own] of [
+      ["src/scenes/pictures/notes.md.mjs", "src/scenes/pictures/pictures.test.mjs"],
+      ["src/scenes/road/nobody.ts", "src/scenes/scenes.test.ts"],
+    ]) {
+      assert.ok(!files.has(at(file)), `${file} is there now: take another name here`);
+      const chosen = await change(`/${at(file)}`);
+      assert.ok(!chosen.all && chosen.includes(own), `${file}: ${chosen.all ?? chosen}`);
+    }
+  });
+
   test("text runs nothing, and the lockfile everything", async () => {
     const documents = [...files.keys()].filter((file) => file.endsWith(".md"));
     assert.ok(documents.length > 0, "the game has no documents: change what is looked for here");

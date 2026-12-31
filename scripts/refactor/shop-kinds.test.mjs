@@ -1,5 +1,4 @@
-// Run with `node --test scripts/refactor/shop-kinds.test.mjs`. In `npm run check` for as long as part F2 leans on it, as
-// `part-out.test.mjs`: part G3 takes it out again.
+// Run with `node --test scripts/refactor/shop-kinds.test.mjs`. No longer in `npm run check`: its one move is done, in part F2.
 //
 // A tiny street goes through the move and the proof. Then somebody makes a mistake in the result, and the proof has to name it.
 import assert from "node:assert/strict";
