@@ -4,44 +4,26 @@
  */
 import type { Watched } from "../casino/eyes";
 import { levelAt } from "../casino/house";
-import { besideStool, type Place, placesOf } from "../casino/seats";
+import { besideStool, placesOf, type Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import {
-  cureOf,
-  type Friend,
-  FULL,
-  Health,
-  mealOf,
-  PATCH_PRICE,
-  PATCH_TIME,
-} from "../people/health";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { FULL, Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
 import { banksOf } from "../shops/bank";
-import { type Cart, cartSize } from "../shops/carts";
+import { cartSize, type Cart } from "../shops/carts";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicplan";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  denDoor,
-  densOf,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, arrivesAt, bayAt, denDoor, densOf, inBay, isAtBoard, isAtControl, isAtGo } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { doorOf } from "../shops/layout";
 import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
@@ -55,18 +37,18 @@ import { onMapOf, unitsOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { TALKS, type Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
 import { HEARD, Holes } from "./indoors/holes";
 import { Lifts } from "./indoors/lifts";
-import { hotelKey, Rooms } from "./indoors/rooms";
+import { Rooms, hotelKey } from "./indoors/rooms";
 import { deposit, teller } from "./indoors/tellers";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
@@ -83,6 +65,7 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { gateHere, openGate } from "./indoors/gates";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -99,8 +82,6 @@ const DROWSY = 0.8;
 const CARE = 1.1;
 /** How close to a stall in a station, in metres. */
 const AT_STALL = 1.8;
-/** How close to the chain of a big door. */
-const CHAIN = 1.3;
 /** How close to a stool to sit down, and seconds without any word from the machine before they get up again. */
 const [STOOL, NOBODY] = [1.25, 3];
 /** Metres per second with which somebody is thrown out of a casino, and for how many seconds they are told why. */
@@ -674,26 +655,13 @@ export abstract class Indoors {
     return [...banksOf(this.flow.city)].sort((a, b) => far(a) - far(b));
   }
 
-  // --- Warehouses ---
+  // --- Warehouses: see `indoors/gates.ts` ---
 
-  /** The big door that they could open here, by the chain that hangs beside it. */
   gateHere(): Unit | null {
-    const { hero } = this;
-    const shop = this.inside ?? this.holes.hole;
-    const depot = shop?.room.halls?.depot;
-    if (!shop || !depot || carOf(hero) || hero.down > 0) return null;
-    const p = shop.toRoom(hero.x, hero.y);
-    if (Math.hypot(p.a - depot.chain.a, p.b - depot.chain.b) > CHAIN) return null;
-    // In a job it takes longer, and more hands: see `snowday.ts`.
-    if (this.town.jobOf(this.self)?.work) return null;
-    const { taken } = this.town.stands;
-    const shut = this.town.stands.roomIn(shop.unit).pieces.some((o) => o.gate && !taken.has(o.key));
-    return shut ? shop.unit : null;
+    return gateHere(this);
   }
   openGate(): boolean {
-    const unit = this.gateHere();
-    if (unit) this.town.liftGate(this.self, unit);
-    return unit !== null;
+    return openGate(this);
   }
 
   // --- Casinos ---
