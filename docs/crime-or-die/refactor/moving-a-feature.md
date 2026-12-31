@@ -100,7 +100,7 @@ Three more layers come from part F5: what somebody can do on the action wheel, a
 | --------- | ------------------------- | ------------------------------------------------------- | ---------------------------------- |
 | `actions` | `play/actions/<f>.ts`     | An `ActionPart` for each button, `play/actionpart.ts`   | Its own place in `play/actions.ts` |
 | `icons`   | `designer/wheelsigns.tsx` | The pictures of those: `export const race = <path … />` | `race,` in that same file          |
-| `places`  | `play/places.ts`          | A `PlacePart` for each kind, `play/placepart.ts`        | Its own place in `play/places.ts`  |
+| `places`  | `play/places/<f>.ts`      | A `PlacePart` for each kind, `play/placepart.ts`        | Its own place in `play/places.ts`  |
 
 - A picture never goes into `hud.tsx`: the wheel would load the style sheet of that one, and then the sheets come in another order.
 - Two buttons that want the same answer ask it with `look.once(question)`.
