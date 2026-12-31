@@ -144,6 +144,14 @@
         "own": ["types", "rules", "wire"],
         "taken": true
       },
+      "round": {
+        "values": "room",
+        "types": "room",
+        "screen": false,
+        "own": ["types", "rules", "wire"],
+        "pure": true,
+        "taken": true
+      },
       "draw": { "values": "draw", "types": "draw", "own": ["types", "rules"], "taken": true },
       "sound": {
         "values": "sound",
@@ -176,6 +184,10 @@
       "room/pagesystems.ts": ["rules", "page"],
       "room/parts.ts": ["wire"],
       "room/handlers.ts": ["host"],
+      "room/roundparts.ts": ["round"],
+      "room/acts.ts": ["round"],
+      "room/tells.ts": ["round", "page"],
+      "room/happenings.ts": ["page"],
       "room/lines.ts": ["hud"],
       "draw/drawers.ts": ["draw"],
       "sound/parts.ts": ["sound"],
@@ -191,6 +203,9 @@
     "room/pagetown.ts": ["room/pagesystems.ts"],
     "room/part.ts": ["room/parts.ts"],
     "room/handler.ts": ["room/handlers.ts"],
+    "room/roundpart.ts": ["room/roundparts.ts"],
+    "room/act.ts": ["room/acts.ts"],
+    "room/happening.ts": ["room/happenings.ts"],
     "room/linepart.ts": ["room/lines.ts"],
     "sound/part.ts": ["sound/parts.ts"],
     "draw/part.ts": ["draw/drawers.ts"]
