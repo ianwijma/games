@@ -101,21 +101,23 @@ export class Studio {
     this.view.addCity(city);
     this.view.settle();
     this.fresh = memoryOf(this.view);
-    // Two steps: the traffic, its people, and their dice.
-    this.unthrown = countsOf(this.view.flow ?? {}, 2, new Set([city, this.view]));
   }
   /** Has the view as it was when it just got its city. */
   private readonly fresh: () => void;
-  private readonly unthrown: () => void;
+  private unthrown: (() => void) | null = null;
   /**
-   * What comes now is the same as in a new studio, whatever played here before: the traffic and the spray of the sea throw their first
-   * dice again, and nobody played yet. Without this a picture is only the same after the same ones before it.
+   * What comes now is the same as after the first time that somebody called this, whatever played in between: the traffic and the spray of
+   * the sea throw the same dice again, and nobody played yet. Without it a picture is only the same after the same ones before it.
    */
   forgets() {
-    const { flow, live, drawn, gl } = this.view;
+    const { flow, live, drawn, gl, city } = this.view;
+    if (!flow) throw new Error("There is no city to forget things of");
+    // Two steps deep: the traffic, its people, and their dice.
+    this.unthrown ??= countsOf(flow, 2, new Set([city, this.view]));
     // Its cars and people only go when it is asked for another moment, and for who looks at a street without them nobody asks.
-    flow?.restart();
-    flow?.advance(BEGINS, { x0: 0, y0: 0, x1: 0, y1: 0 });
+    Object.assign(flow, { cars: 0, walkers: 0 });
+    flow.restart();
+    flow.advance(BEGINS, { x0: 0, y0: 0, x1: 0, y1: 0 });
     this.unthrown();
     drawn.diving.count = 0;
     Object.assign(live, { spray: new Spray(), sprayed: 0 });

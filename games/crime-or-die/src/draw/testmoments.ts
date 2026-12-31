@@ -47,13 +47,20 @@ function stationOf(city: City, system: string) {
   return found;
 }
 /**
- * What a city only works out once, bit by bit: the ways of its trams and buses, and where people can walk in a station. Until then those
- * are not there. It remembers that, so without this a moment is another one the second time.
+ * What a city only works out once, when somebody comes near: the ways of its trams and buses, its lanes, and where people can walk in a
+ * station. It remembers that, and it matters who came where first: a lane gets its number then, and by those it goes at a junction. So
+ * without this a moment is another one after other ones.
  */
 export function explores(s: Studio, city: City) {
   const { travels, flow } = s.known;
   if (!travels) throw new Error("no trains");
   while (flow.ahead());
+  const { roads } = flow;
+  for (const stretch of roads.stretches) {
+    for (const way of [1, -1] as const) {
+      for (const lane of roads.lanesOf(stretch, way)) roads.turns(lane);
+    }
+  }
   for (const [island, { transit: t }] of city.islands.entries()) {
     for (const { stop, line } of t.stations) {
       if (!["metro", "express"].includes(t.lines[line]?.system ?? "")) continue;
