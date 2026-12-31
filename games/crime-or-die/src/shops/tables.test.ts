@@ -6,7 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
-import { BETS, PLAYED } from "./games";
+import { BETS, PLAYED } from "./games/played";
 import { STATION_PLANS } from "./stationplans";
 
 /** All that is in it, with its fields in their order. */

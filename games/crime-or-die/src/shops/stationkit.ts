@@ -1,5 +1,8 @@
-/** What the signs on the drawing of a police station stand for, what it looks like, and what you find in its racks. */
-import type { Kit, Sign } from "./civicplan";
+/**
+ * What the signs on the drawing of a police station stand for, what it looks like, and what you find in its racks. At the end how more
+ * people get the same work.
+ */
+import type { Job, Kit, Sign } from "./civicplan";
 import type { Goods, ShopKind } from "./kind";
 
 const KIND: ShopKind = {
@@ -159,3 +162,6 @@ export const STATION: Kit = {
     },
   },
 };
+/** The same work at several places. */
+export const each = (spots: readonly (readonly [number, number])[], job: (l: number, c: number) => Job) =>
+  spots.map(([line, column]) => job(line, column));
