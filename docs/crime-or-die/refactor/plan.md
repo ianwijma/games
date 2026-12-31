@@ -901,7 +901,8 @@ Done when: The sound tests pass unchanged.
 
 - `enliven` calls the drawing of each feature. It becomes entries in the list of drawers.
 - S3 puts `draw/enliven.ts` in the circle of types of `view.ts`. It goes out of `typeCircles` when nothing in there takes the view any more.
-- Three mistakes in `enliven` that no test sees, so look at them by hand: `park` before `flow.advance`, `alive.sails` set after `alive.fill`, and `bites` that are not emptied.
+- Three mistakes in `enliven` that no test sees, so look at them by hand: `park` before `flow.advance`, `alive.sails` set after `alive.fill`, and `bites` that are not emptied. A fourth is in `runPlay` (`draw/viewcamera.ts`): `ships.clock` set after `play.step`.
+- `drawOthers` is called in `enliven`, right after the list. When the others get an entry of their own, that line goes in the same pull request, or they are drawn twice.
 
 Owns: `draw/enliven.ts`, `draw/drawers.ts`
 
@@ -1340,7 +1341,7 @@ The part ids of each level:
 8. **An old bug stays.** It is fixed only if it blocks the work. Otherwise it becomes an issue on GitHub. Your word.
 9. **Two previews, and nothing waits for them.** A problem you find gets a follow-up PR.
 10. **Tests run on CI.** On the PC only the test files of what changed, with 2 workers, on about 4 cores.
-11. **Two machines, two halves.** `pop-os`: the rules (`play/`). `ubuntu-devbox`: the network and the screen, and the lead thread. Every part that an agent does has its own top level thread, one per agent, named `COD Refactor: <part id> <name>`. At most 4 of those run at a time on each machine; the one more of decision 37 ended with part C8. The lead keeps the page and its `status.json` up to date after every step, with the link of each thread (decision 33).
+11. **Two machines, two halves.** `pop-os`: the rules (`play/`). `ubuntu-devbox`: the network and the screen, and the lead thread. Every part that an agent does has its own top level thread, one per agent, named `COD Refactor: <part id> <name>`. At most 4 of those run at a time on `ubuntu-devbox`, and at most 2 on `pop-os`, which is unstable since 2026-12-31 (decision 40): what is made there counts only when CI or the other machine repeated it. The one more of decision 37 ended with part C8. The lead keeps the page and its `status.json` up to date after every step, with the link of each thread (decision 33).
 12. **You hear from the lead three times.** For each preview, and when it is done. And with a small question that the lead could not answer itself, when it fits.
 
 ## The checklist
