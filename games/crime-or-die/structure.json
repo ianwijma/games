@@ -145,6 +145,7 @@
     }
   },
   "contracts": {
+    "designer/part.ts": ["designer/hudparts.ts"],
     "play/part.ts": [],
     "room/part.ts": ["room/parts.ts"],
     "sound/part.ts": ["sound/parts.ts"]
@@ -341,6 +342,7 @@
     ],
     ["scenes/bots.ts", "scenes/evening.ts", "scenes/long.ts"],
     ["designer/navigate.tsx", "designer/transit.tsx"],
+    ["draw/view.ts", "draw/viewbuild.ts"],
     ["scenes/compare.ts", "scenes/kit.ts"]
   ],
   "allowed": {

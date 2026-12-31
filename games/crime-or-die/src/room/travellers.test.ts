@@ -2,7 +2,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { Life } from "../draw/life";
 import type { Other } from "../draw/other";
-import { drawBelow, drawOthers, rowOf, sees } from "../draw/play";
+import { drawOthers, rowOf, sees } from "../draw/others";
+import { drawBelow } from "../draw/play";
 import { SOLID_BYTES, type Solids } from "../draw/solids";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
