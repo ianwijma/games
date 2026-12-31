@@ -9,11 +9,25 @@ export const LONG = 60;
 
 /** How many machines CI uses. `workflow`: the text of .github/workflows/crime-or-die.yml, the only place that says it. */
 export function machinesIn(workflow: string): number {
-  const list = workflow.match(/^ +part: \[([\d, ]+)\]$/m)?.[1] ?? "";
+  const list = workflow.match(/^ +part: \$\{\{ .* \|\| '\[([\d, ]+)\]'\) \}\}$/m)?.[1] ?? "";
   const parts = list.split(",").map(Number);
   if (parts.some((part, i) => part !== i + 1))
-    throw new Error("No list `part: [1, 2, …]` in .github/workflows/crime-or-die.yml");
+    throw new Error("No list `part: … || '[1, 2, …]'` in .github/workflows/crime-or-die.yml");
   return parts.length;
+}
+
+/**
+ * Of all test files those that a pull request runs. `asked`: what scripts/tests-to-run.mjs chose, as JSON. Empty is all of them.
+ * One that is not there means that the two do not see the same files, and then nobody knows what is skipped.
+ */
+export function chosenOf(names: readonly string[], asked: string | undefined): readonly string[] {
+  if (!asked) return names;
+  const chosen: string[] = JSON.parse(asked);
+  const today = new Set(names);
+  const gone = chosen.filter((name) => !today.has(name));
+  if (!chosen.length || gone.length)
+    throw new Error(`Asked to run ${gone.join(", ") || "nothing"}, and there is no such test file`);
+  return chosen;
 }
 
 /** The test files that Vitest runs, by name. */

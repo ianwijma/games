@@ -14,7 +14,7 @@ import {
   type Works,
 } from "../traffic/works";
 import type { Bounds } from "./gl";
-import type { Life } from "./life";
+import type { Layers } from "./layers";
 import {
   BEACON,
   BLUE,
@@ -296,7 +296,7 @@ export function drawWorks(
 }
 
 /** A tractor with its trailer, or a forklift with a pallet. */
-export function drawHauler(life: Life, h: Hauler, now: number, plain: boolean) {
+export function drawHauler(life: Layers, h: Hauler, now: number, plain: boolean) {
   const vehicle = vehicleOf(h.vehicle);
   const s = life.layer(null, h.x, h.y, h.h);
   const at = (x: number, y: number, dx: number, dy: number) => s.at(x, y, dx, dy, h.h);
@@ -343,7 +343,7 @@ export function drawHauler(life: Life, h: Hauler, now: number, plain: boolean) {
 }
 
 /** The blue light of whoever welds, with sparks. */
-export function drawWelding(life: Life, c: CrewMember, now: number) {
+export function drawWelding(life: Layers, c: CrewMember, now: number) {
   const beat = Math.floor(now * 14);
   const roll = unit(hash(beat, Math.round(c.x), Math.round(c.y), 887));
   // They work a few seconds, and look at it a few.
