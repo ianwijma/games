@@ -169,7 +169,7 @@ describe("in the water", () => {
     wets(true);
     hero.h = -2;
     me.near.walls = [boxAt(HERE.x + 2.3, HERE.y) as Wall];
-    me.near.kerbs = [{ what: "tree", round: 1, x: HERE.x, y: HERE.y + 0.5, h: 0 } as Kerb];
+    me.near.kerbs = [{ what: "tree", round: 1, x: HERE.x, y: HERE.y + 0.5, h: -1.8 } as Kerb];
     walk();
     expect([hero.swims, hero.h]).toEqual([true, near(-1.8)]);
     // The side of that wall is at 0.3.
@@ -323,6 +323,7 @@ describe("what stops them", () => {
       return [(own.hero.x - HERE.x) / (2 * STEP), own.hero.h];
     };
     expect(climbs(0.17, 0.24)).toEqual([near(1), 0.1]);
+    expect(climbs(0.186, 0.248)).toEqual([near(1 / (1 + 0.31 * 0.8)), 0.1]);
     expect(climbs(0.3, 0.4)).toEqual([near(1 / 1.4), 0.1]);
     // Along a steep side it goes as slowly, to both sides of the map.
     const own = start();
@@ -433,6 +434,28 @@ describe("every box that they can stand against", () => {
     expect(me.around(truck.x + truck.long / 2 + 1, truck.y).length).toBe(1);
   });
 
+  test("on a bridge what stands up there, and nothing of below it", () => {
+    const { me, town, flow, hero, seat } = start();
+    vi.spyOn(town.stands, "vehicleAt").mockReturnValue(vehicleOf("merrow"));
+    const [x, y] = [HERE.x, HERE.y];
+    const kerb = { what: "car", x, y, dx: 1, dy: 0, h: 0 } as Kerb;
+    const hauler = { x, y, dx: 1, dy: 0, h: 0, vehicle: "boxgrabber" };
+    const b = new Body(1, "car", 4, 2, 0.5);
+    b.locate = (s, out) => Object.assign(out, { x: x + s - b.s, y });
+    Object.assign(b, { x, y, h: 0 });
+    const car = seat();
+    Object.assign(hero, { car: null, h: 5 });
+    me.near.kerbs = [kerb];
+    flow.bodies = [b];
+    vi.spyOn(town, "haulers").mockReturnValue([hauler as never]);
+    expect(me.around(x, y)).toEqual([]);
+    for (const what of [kerb, hauler, b, car]) {
+      what.h = 5;
+      expect(me.around(x, y).length).toBe(1);
+      what.h = 0;
+    }
+  });
+
   test("what only stands on the street: carts, trailers, tractors and planes", () => {
     const { me, town, hero } = start();
     const cart = { x: HERE.x, y: HERE.y, dx: 1, dy: 0, vendor: 0 };
@@ -466,9 +489,9 @@ describe("who drives into them", () => {
     const car = seat();
     hero.car = null;
     const over = vi.spyOn(me, "runOver").mockImplementation(nothing);
-    const at = (off: number, h = 0) => {
+    const at = (off: number, h = 0, own = 0) => {
       over.mockClear();
-      Object.assign(hero, { x: HERE.x, y: HERE.y, h: 0 });
+      Object.assign(hero, { x: HERE.x, y: HERE.y, h: own });
       // They are pushed out of it first, so they stand against its nose.
       Object.assign(car, { x: HERE.x + car.long / 2 + off, y: HERE.y, dir: 0, h, ...COMES });
       walk();
@@ -478,6 +501,8 @@ describe("who drives into them", () => {
     at(0.38);
     expect(over.mock.calls).toEqual([[car, -8, 0, false]]);
     expect([at(0.38, APART + 0.1), at(0.38, APART - 0.1)]).toEqual([0, 1]);
+    expect([at(0.38, 5, 5), at(0.38, 0, 5)]).toEqual([1, 0]);
+    hero.h = 0;
     const gently = (friendlyFire: boolean, driver: object | null) => {
       vi.spyOn(town, "friendlyFire", "get").mockReturnValue(friendlyFire);
       vi.spyOn(town, "driverOf").mockReturnValue(driver as never);
@@ -503,9 +528,9 @@ describe("who drives into them", () => {
     const b = new Body(1, "car", 4, 2, 0.5);
     b.locate = (s, out) => Object.assign(out, { x: b.x + s - b.s, y: b.y });
     flow.bodies = [b];
-    const hits = (off: number, so: Partial<Body> = {}) => {
+    const hits = (off: number, so: Partial<Body> = {}, h = 0) => {
       over.mockClear();
-      Object.assign(hero, { x: HERE.x, y: HERE.y, h: 0, v: 0 });
+      Object.assign(hero, { x: HERE.x, y: HERE.y, h, v: 0 });
       Object.assign(b, { x: HERE.x + 2 + off, y: HERE.y, h: 0, v: 5, dx: -0.6, dy: 0.8, ...so });
       walk();
       return over.mock.calls.length;
@@ -516,7 +541,7 @@ describe("who drives into them", () => {
     expect(over.mock.calls[0]?.[0]).toMatchObject({ x: near(HERE.x + 2.43), long: 4, wide: 2 });
     expect([hits(0.43, { v: HIT - 0.1 }), hits(0.43, { v: HIT })]).toEqual([0, 1]);
     expect([hits(0.43, { h: APART - 0.1 }), hits(0.43, { h: APART + 0.1 })]).toEqual([1, 0]);
-    expect(hits(0.43, { h: -APART - 0.1 })).toBe(0);
+    expect([hits(0.43, { h: -APART - 0.1 }), hits(0.43, { h: 5 }, 5)]).toEqual([0, 1]);
   });
 
   test("not who just walked onto the stairs of a station", () => {
@@ -605,16 +630,16 @@ describe("in a shop", () => {
 
   test("they are in it from behind its wall on, and out of it only from the pavement on", () => {
     const { me, shop, walk } = shops();
-    const after = (over: number, from: object | null) => {
+    const isIn = (over: number, from: object | null) => {
       Object.assign(me, { inside: from });
       shop.within.mockReturnValue(over);
       walk();
       return me.inside !== null;
     };
-    expect([after(WALL - 0.02, null), after(WALL + 0.02, null)]).toEqual([false, true]);
-    expect([after(-0.45, shop), after(-0.55, shop)]).toEqual([true, false]);
+    expect([isIn(WALL - 0.02, null), isIn(WALL + 0.02, null)]).toEqual([false, true]);
+    expect([isIn(-0.45, shop), isIn(-0.55, shop)]).toEqual([true, false]);
     // From one shop into the next.
-    expect(after(-0.45, { ...shop })).toBe(false);
+    expect(isIn(-0.45, { ...shop })).toBe(false);
   });
 
   test("a shop that refuses them is a house like any other", () => {
@@ -639,7 +664,7 @@ describe("in a shop", () => {
     expect(at(edge - 0.1)).toEqual([near(edge - 0.1), []]);
     me.shut = { key: "it" } as never;
     expect(at(edge - 0.1)).toEqual([near(edge), [["night"]]]);
-    expect(at(edge + 0.1)).toEqual([near(edge + 0.1), []]);
+    expect(at(edge + 0.02)).toEqual([near(edge + 0.02), []]);
     me.shut = { key: "other" } as never;
     expect(at(edge - 0.1)).toEqual([near(edge - 0.1), []]);
   });
@@ -666,6 +691,17 @@ describe("in a shop", () => {
       [near(0), 0],
     ]);
     expect(at(0.1, APART + 0.1)).toEqual([near(0), 0]);
+    // In the step that they come in they are as high as they were outside.
+    const comesIn = (h: number) => {
+      Object.assign(me, { inside: null });
+      hero.h = 5;
+      return at(0.1, h)[1];
+    };
+    expect([comesIn(5), comesIn(0)]).toEqual([1, 0]);
+    hero.h = 0;
+    shop.within.mockClear();
+    at(0.1);
+    expect(shop.within).toHaveBeenCalledTimes(1);
     // Thrown by it, they are in the air, and not on the way to anywhere.
     shop.within.mockClear();
     over.mockImplementation(() => {

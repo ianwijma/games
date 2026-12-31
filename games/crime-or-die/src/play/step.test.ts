@@ -483,6 +483,8 @@ describe("at the beginning of a step", () => {
     const other = new World(flow, HERE.x, HERE.y, parkedIn, undefined, null, town);
     town.guests.splice(town.guests.indexOf(other), 1);
     expect([other.radio, other.foot, other.horn, other.sway]).toEqual([0, 0, false, 0]);
+    // Whoever is hit before they took a step flies to the side as if they came from the west.
+    expect(other.goes).toEqual([1, 0]);
   });
 });
 
