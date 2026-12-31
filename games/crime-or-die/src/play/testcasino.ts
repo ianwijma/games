@@ -47,7 +47,13 @@ const unitOf = (key: string, id: string, more: Partial<Unit> = {}) =>
 
 /** The dollars that somebody could put down there, as far as their page says it. */
 function sumsOf(view: TableView): number[] {
-  const { chips = [], prices = [], price, first, again } = view as {
+  const {
+    chips = [],
+    prices = [],
+    price,
+    first,
+    again,
+  } = view as {
     chips?: readonly number[];
     prices?: readonly number[];
     price?: number;

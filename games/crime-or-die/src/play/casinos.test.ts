@@ -10,7 +10,7 @@ import { FREE } from "../casino/house";
 import { entryOf, IN, TWICE } from "../casino/poker";
 import { PRIZES, prizesIn } from "../casino/prizes";
 import { DROP } from "../casino/pusher";
-import { endsWith, PLAY as COIN, PRICE } from "../casino/score";
+import { PLAY as COIN, endsWith, PRICE } from "../casino/score";
 import type { GameName, Place } from "../casino/seats";
 import { BUY, PULL } from "../casino/slots";
 import { handOf } from "../casino/wheel";
@@ -130,14 +130,17 @@ describe("every kind of house has its own way to play", () => {
   });
   test("every claw machine is of the kind that stands there", () => {
     const kind = (house: HouseName, thing: ThingName) => at(house, thing, "claw").view().kind;
-    expect((["claw", "claws", "evidence", "giantclaw"] as const).map((t) => kind("dark", t))).toEqual(
-      ["shady", "shady", "evidence", "giant"],
-    );
+    expect(
+      (["claw", "claws", "evidence", "giantclaw"] as const).map((t) => kind("dark", t)),
+    ).toEqual(["shady", "shady", "evidence", "giant"]);
     expect(names.map((house) => kind(house, "claw"))).toEqual([
       ...["bright", "bright", "bright", "bright"],
       ...["bright", "shady", "bright"],
     ]);
-    expect([kind("arcade", "evidence"), kind("arcade", "giantclaw")]).toEqual(["evidence", "giant"]);
+    expect([kind("arcade", "evidence"), kind("arcade", "giantclaw")]).toEqual([
+      "evidence",
+      "giant",
+    ]);
   });
   test("the machines for points know on which thing they are", () => {
     const { view } = at("arcade", "lightgun", "cans");

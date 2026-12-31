@@ -29,7 +29,8 @@ function placeAt(thing: ThingName, turn: Turn = 0) {
 }
 const things = Object.keys(pins) as (keyof typeof pins)[];
 
-test("all of them are where they always were", () => {  expect(Object.fromEntries(things.map((thing) => [thing, placeAt(thing)]))).toEqual(pins);
+test("all of them are where they always were", () => {
+  expect(Object.fromEntries(things.map((thing) => [thing, placeAt(thing)]))).toEqual(pins);
 });
 test("nobody forgot one that a casino or an arcade always has", () => {
   const always = [...BETS, ...PLAYED].flat();
