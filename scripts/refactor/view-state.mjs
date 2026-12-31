@@ -31,17 +31,29 @@ const GROUPS = [
     fields: "programs box square drop sheet looks landSheet wholeBox signs",
   },
   {
-    ...{ at: "known", name: "Known", about: "The city, as far as it came in, and what follows from it." },
+    ...{
+      at: "known",
+      name: "Known",
+      about: "The city, as far as it came in, and what follows from it.",
+    },
     fields: "terrain spans parts steps totals index widths pavement",
   },
   {
-    ...{ at: "laid", name: "Laid", about: "All that stands and lies in this city, on the graphics card." },
+    ...{
+      at: "laid",
+      name: "Laid",
+      about: "All that stands and lies in this city, on the graphics card.",
+    },
     fields:
       "hills coasts bays blocks lots paths piers fences marks fields roads trails bridges crossings tracks viaducts stops " +
       "sunk lids stopGlows below waiting dug bigs buildings",
   },
   {
-    ...{ at: "patches", name: "Patches", about: "The small things on the street, patch by patch. Made when somebody comes near." },
+    ...{
+      at: "patches",
+      name: "Patches",
+      about: "The small things on the street, patch by patch. Made when somebody comes near.",
+    },
     fields: "things stale half examples frame",
   },
   {
@@ -49,19 +61,44 @@ const GROUPS = [
     fields: "rooms rest shop gone peeked peekedAt parking parkParts ramp beside within",
   },
   {
-    ...{ at: "lens", name: "Lens", about: "How the camera hangs over who plays, and how big the picture is." },
+    ...{
+      at: "lens",
+      name: "Lens",
+      about: "How the camera hangs over who plays, and how big the picture is.",
+    },
     fields: "width height screen pixel level storey climb zoom zoomed aimed drove woke wakes",
   },
   {
-    ...{ at: "live", name: "Live", about: "What lives on the street. Filled again for every picture." },
+    ...{
+      at: "live",
+      name: "Live",
+      about: "What lives on the street. Filled again for every picture.",
+    },
     fields: "spray sprayed alive living low ghost tipped beams inner above until ready bites",
   },
   {
-    ...{ at: "drawn", name: "Drawn", about: "The water, and what moves by itself. Filled again for every picture too." },
+    ...{
+      at: "drawn",
+      name: "Drawn",
+      about: "The water, and what moves by itself. Filled again for every picture too.",
+    },
     fields: "sea washes torn wakePack waves diving riding movers",
   },
 ].map((g) => ({ ...g, fields: g.fields.split(" ") }));
 const HOME = new Map(GROUPS.flatMap(({ at, fields }) => fields.map((f) => [f, at])));
+/** Comments that spoke of the field above or below them, which is in another object now. The proof expects exactly these. */
+const SAYS = new Map(
+  Object.entries({
+    city: "The city, once it is complete.",
+    spans: "The bridges, for what drives over the water on its line.",
+    sunk: "The railway in its cutting, and the roads over it that hide what is there.",
+    rooms: "The shops close to who plays.",
+    living: "Cars, people and traffic lights near the camera.",
+    inner: "Who and what moves in the shop, the car park or the station somebody is in.",
+    until: "The moment on which this picture has used its `spare` milliseconds.",
+    diving: "The trains in the cutting of the railway.",
+  }).map(([name, text]) => [name, `/** ${text} */`]),
+);
 
 const fail = (why) => {
   throw new Error(why);
@@ -76,7 +113,8 @@ const viewIn = (tree) =>
 const nameOf = (node) => node.name?.getText() ?? "constructor";
 const isPrivate = (m) =>
   ts.getModifiers(m)?.some(({ kind }) => kind === ts.SyntaxKind.PrivateKeyword) ?? false;
-const holds = (node, is) => is(node) || ts.forEachChild(node, (one) => holds(one, is) || undefined) === true;
+const holds = (node, is) =>
+  is(node) || ts.forEachChild(node, (one) => holds(one, is) || undefined) === true;
 /** Everything that a file takes: how it is called here, and from where. */
 function importsOf(tree) {
   const out = new Map();
@@ -157,9 +195,15 @@ function move(text) {
     if (!isPrivate(m)) fail(`${nameOf(m)} is not private`);
     if (holds(m, isThis)) fail(`${nameOf(m)} needs the view`);
     const word = ts.getModifiers(m).find(({ kind }) => kind === ts.SyntaxKind.PrivateKeyword);
-    const all = text.slice(m.getFullStart(), word.getStart()) + text.slice(word.end + 1, m.end);
+    const says = SAYS.get(nameOf(m));
+    const above = says ? `  ${says}\n  ` : text.slice(m.getFullStart(), m.getStart());
+    const all = above + text.slice(m.getStart(), word.getStart()) + text.slice(word.end + 1, m.end);
     return `\n${all.replace(/^\s*\n/, "")}`;
   };
+  for (const m of view.members) {
+    if (HOME.has(nameOf(m)) || !SAYS.has(nameOf(m))) continue;
+    edits.push([m.getFullStart(), m.getStart(), `\n  ${SAYS.get(nameOf(m))}\n  `]);
+  }
   const classes = GROUPS.map(({ name, about, fields }) => {
     const mine = own.filter((m) => fields.includes(nameOf(m))).map(textOf);
     return `/** ${about} */\nexport class ${name} {${mine.join("")}\n}`;
@@ -170,7 +214,9 @@ function move(text) {
   const say = "\n  // What it knows, by what it is for: see `viewstate.ts`.";
   edits.push([first.getFullStart(), first.getFullStart(), say + makes.join("")]);
 
-  const types = tree.statements.filter((s) => ts.isInterfaceDeclaration(s) && TYPES.includes(s.name.text));
+  const types = tree.statements.filter(
+    (s) => ts.isInterfaceDeclaration(s) && TYPES.includes(s.name.text),
+  );
   if (types.length !== TYPES.length) fail("Too old: a type is gone");
   const typeTexts = types.map((s) => {
     const above = text.slice(s.getFullStart(), s.getStart()).trim();
@@ -181,7 +227,11 @@ function move(text) {
   // Everybody who takes one of them.
   const see = (node) => {
     if (own.includes(node)) return;
-    if (ts.isPropertyAccessExpression(node) && isThis(node.expression) && HOME.has(node.name.text)) {
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      isThis(node.expression) &&
+      HOME.has(node.name.text)
+    ) {
       const at = node.name.getStart();
       edits.push([at, at, `${HOME.get(node.name.text)}.`]);
     }
@@ -192,8 +242,9 @@ function move(text) {
     const [list, statement] = [node.parent, node.parent.parent];
     const isPlain = ts.isObjectBindingPattern(node.name) && ts.isVariableStatement(statement);
     if (!isPlain || list.declarations.length > 1) fail(`Another way to take: ${node.getText()}`);
-    const by = Map.groupBy(node.name.elements, (e) =>
-      HOME.get((e.propertyName ?? e.name).getText()) ?? "",
+    const by = Map.groupBy(
+      node.name.elements,
+      (e) => HOME.get((e.propertyName ?? e.name).getText()) ?? "",
     );
     if (by.size === 1 && by.has("")) return [];
     const from = statement.getStart();
@@ -251,7 +302,7 @@ function withImports(text) {
 /**
  * Some code as the words in it, each with the comment above it. `this.laid.hills` is `this.hills` again, and what is taken from `this`
  * is one row for each name, in alphabetical order, whether that was one statement or three. So a view before and after has the same
- * words. A comma at the end of a list does not count: the formatter puts those.
+ * words. Two things of the formatter do not count: a comma at the end of a list, and brackets round all of what an arrow gives back.
  */
 function wordsOf(node, text) {
   const out = [];
@@ -276,6 +327,12 @@ function wordsOf(node, text) {
     });
   };
   const see = (one) => {
+    // It is above the first word already.
+    if (ts.isJSDoc(one)) return;
+    if (ts.isParenthesizedExpression(one) && ts.isArrowFunction(one.parent)) {
+      see(one.expression);
+      return;
+    }
     if (ts.isPropertyAccessExpression(one)) {
       const at = homeOf(one.expression);
       if (at !== null && HOME.get(one.name.text) === at) {
@@ -317,9 +374,16 @@ function wordsOf(node, text) {
 }
 /** A field as its words, without `private`. */
 const fieldWords = (m, text) =>
-  wordsOf(m, text)
+  text(m)
     .filter((w) => w !== "private")
     .join(" ");
+/** A member of the view of before, with the comment that it has to have now. */
+function expected(m, text) {
+  const all = wordsOf(m, text);
+  const says = SAYS.get(nameOf(m));
+  if (!says) return all;
+  return [`(${says})`, ...(all[0]?.startsWith("(/**") ? all.slice(1) : all)];
+}
 
 function same(what, a, b) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -342,7 +406,7 @@ function verify(was, view, state) {
   same("Which members there are", stay.map(nameOf), left.map(nameOf));
   let words = 0;
   for (const [i, m] of stay.entries()) {
-    const own = wordsOf(m, was);
+    const own = expected(m, was);
     same(`${nameOf(m)} of the view`, own, wordsOf(left[i], view));
     words += own.length;
   }
@@ -358,8 +422,8 @@ function verify(was, view, state) {
     const before = old.members.filter((m) => fields.includes(nameOf(m)));
     same(
       `What is in ${name}`,
-      before.map((m) => fieldWords(m, was)),
-      (own ?? fail(`No ${name}`)).members.map((m) => fieldWords(m, state)),
+      before.map((m) => fieldWords(m, (one) => expected(one, was))),
+      (own ?? fail(`No ${name}`)).members.map((m) => fieldWords(m, (one) => wordsOf(one, state))),
     );
   }
 
@@ -372,10 +436,20 @@ function verify(was, view, state) {
   same(
     "A type",
     typed(a).map((s) => wordsOf(s, was).join(" ")),
-    typed(c).map((s) => wordsOf(s, state).filter((w) => w !== "export").join(" ")),
+    typed(c).map((s) =>
+      wordsOf(s, state)
+        .filter((w) => w !== "export")
+        .join(" "),
+    ),
   );
   const known = [...TYPES, ...GROUPS.map(({ name }) => name)];
-  same("What the new file has", [...known].sort(), code(c).map((s) => s.name?.getText()).sort());
+  same(
+    "What the new file has",
+    [...known].sort(),
+    code(c)
+      .map((s) => s.name?.getText())
+      .sort(),
+  );
 
   // Every name still comes from the same file.
   const before = importsOf(a);
@@ -386,7 +460,8 @@ function verify(was, view, state) {
     for (const [as, { from, name }] of importsOf(tree)) {
       const isOurs = from === "./viewstate" && name === as && known.includes(name) && tree === b;
       const its = before.get(as);
-      if (!isOurs && (its?.from !== from || its.name !== name)) fail(`${file} takes ${as} of ${from}`);
+      if (!isOurs && (its?.from !== from || its.name !== name))
+        fail(`${file} takes ${as} of ${from}`);
     }
   }
   const open = (all) => all.filter((m) => !isPrivate(m)).map(nameOf);
@@ -395,6 +470,7 @@ function verify(was, view, state) {
     [
       `The same: ${stay.length} members of ${CLASS} stay, with ${words} words.`,
       `${HOME.size} fields moved to ${GROUPS.length} objects, each as it was and in its order.`,
+      `Not a move, and exactly as planned: ${SAYS.size} comments, of ${[...SAYS.keys()].join(", ")}.`,
       `Others can see the same ${open(now.members).length} members: ${open(now.members).join(", ")}.`,
     ].join("\n"),
   );
@@ -407,7 +483,11 @@ const [how, ref] = process.argv.slice(2);
 const isDone = existsSync(path.join(ROOT, STATE));
 if (how === "--verify") {
   const at = `${ref ?? fail("Which commit?")}:${VIEW}`;
-  const was = execFileSync("git", ["show", at], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 });
+  const was = execFileSync("git", ["show", at], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 1 << 26,
+  });
   verify(was, read(VIEW), read(STATE));
 } else if (how !== undefined && how !== "--dry") fail(`What is ${how}?`);
 else if (isDone) console.log("wrote 0 files: it is done already");
@@ -418,5 +498,7 @@ else {
     writeFileSync(path.join(ROOT, STATE), state);
   }
   const lines = (text) => text.split("\n").length - 1;
-  console.log(`${how ? "would write" : "wrote"} 2 files: view.ts ${lines(view)} lines, viewstate.ts ${lines(state)}`);
+  console.log(
+    `${how ? "would write" : "wrote"} 2 files: view.ts ${lines(view)} lines, viewstate.ts ${lines(state)}`,
+  );
 }
