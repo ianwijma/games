@@ -54,6 +54,17 @@ export function sameStreet(city: City, spot: { x: number; y: number } = testSpot
     return own;
   };
 }
+/**
+ * What a spy was asked, with a word in the place of something big: `asked(brawl, { me })`. A player and a town have the whole city in them.
+ * When a check with one of those is red, Vitest wants to print it, and the process has no memory left before it said what is wrong.
+ */
+export const asked = (
+  { mock }: { mock: { calls: readonly (readonly unknown[])[] } },
+  big: Readonly<Record<string, unknown>>,
+): unknown[][] => {
+  const named = (one: unknown) => Object.keys(big).find((name) => big[name] === one) ?? one;
+  return mock.calls.map((all) => all.map(named));
+};
 /** Somebody who just came into that street, and did nothing yet: for what counts from the beginning on. Gone with the next test. */
 export function newcomer({ flow, town, hero }: ReturnType<ReturnType<typeof sameStreet>>): World {
   return new World(flow, hero.x, hero.y, parkedIn, undefined, null, town);
