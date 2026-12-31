@@ -900,9 +900,9 @@ function poles(s: Studio, city: City): Picture {
 /**
  * At a broken pier, with all that is drawn before the first thing of `everything`, for its order: a shop that is open to the street, a hole
  * in a house, drops round a boat that came down, oil that burns, posts in the water and a piece of the pier that floats away. Blood is the
- * first of the others.
+ * first of the others. These are 400 boxes, so it is one of `testmoments.ts`: there a picture is a short number.
  */
-function quay(s: Studio): Picture {
+export function quay(s: Studio): Picture {
   pier(s);
   const { known: me } = s;
   const { hero, town, flow } = me;
@@ -1079,5 +1079,4 @@ export const WORLDS = {
   ...{ everything },
   // What one of them does in a rare moment.
   ...{ turret, unready, lastSeat, hook, pressed, ramps, overhead, down, poles },
-  ...{ quay },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;

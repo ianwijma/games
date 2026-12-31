@@ -22,7 +22,7 @@ import { planesAt } from "../traffic/planes";
 import { detailOf } from "./detail";
 import type { Other } from "./other";
 import type { Picture, Studio } from "./testview";
-import { friend, opens, parking, type Stage, shows } from "./testworlds";
+import { friend, opens, parking, quay, type Stage, shows } from "./testworlds";
 
 type Spot = { x: number; y: number };
 /** Nothing that drives or walks by itself. */
@@ -594,5 +594,5 @@ export const MOMENTS = {
     dryDen,
     wetRoof,
   },
-  ...{ tall, phone, begins, leftBehind, stops, stairs, healed, sails },
+  ...{ tall, phone, begins, leftBehind, stops, stairs, healed, sails, quay },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;
