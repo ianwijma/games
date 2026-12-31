@@ -16,8 +16,10 @@ import type { Town } from "./town";
 /**
  * One part of the rules with a state of its own, such as the boat races. It has only those of these that it needs.
  *
- * The device of the owner runs all of it. The page of a player has the same systems, but of these only `begin` runs there. So what
- * somebody does goes through a method of `Town`, which a page replaces by a report: call `town.crush()`, never a function behind it.
+ * The device of the owner runs all of it. The page of a player has the same systems, but of these only `begin` runs there, and it has a
+ * step of its own. What somebody does goes up as a report there, instead of being done. So a page has its own class of a system that
+ * says so, or it replaces the method of `Town`. Both are for whoever calls a method: call `town.crush()`, never a loose function behind it.
+ * The classes and the step of a page: `room/pagesystems.ts`.
  */
 export interface System {
   /** Before anybody moves, in every step: where everything is now. On every page too. */
@@ -42,7 +44,8 @@ export interface System {
  * nobody can see in which order they are made. It takes only the type of `Town` from its file. State that comes here needs a line in
  * `MOVED` of `scenes/door.ts`.
  *
- * To stand here does nothing by itself: what it does needs its line in a list below. A test is red when one is missing.
+ * To stand here does nothing by itself: what it does needs its line in a list below. A test is red when one is missing. And a page needs
+ * its line in `PAGE_CLASSES`: without that nothing compiles.
  */
 export const SYSTEM_CLASSES = {
   drivers: Drivers,
@@ -125,7 +128,3 @@ export const AFTER: readonly Step[] = [
   (town) => town.spikes(),
   (town) => town.police.fly(STEP),
 ];
-
-// A page has a step of its own, `Mirror.step`, that walks none of these. Three of its calls are no plain step, so a list for the page has
-// to spell them out: `shells.step(false)`, `spills.oil.step(STEP, false)`, and `ships.drags([], sacks)`, with something that only the
-// page has.
