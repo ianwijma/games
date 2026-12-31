@@ -7,7 +7,7 @@ import type { Town } from "../play/town";
 import type { Head } from "./head";
 import type { PageTown } from "./pagetown";
 import { KEPT, partsShow, partsTell } from "./roundparts";
-import { SHOWS, TELLS } from "./tells";
+import { SHOWS, TELLS, tellsPage } from "./tells";
 import { TestDay } from "./testday";
 
 /** What is written on a town, field by field, and nothing else happens. `dealers.wanted` is one inside of another. */
@@ -50,10 +50,8 @@ test("the town on the owner's device hears six things, and a page five more", ()
     ...["hits", "shared", "strength", "tellers", "wallet"],
   ]);
   // And nothing twice, or the last one would win.
-  const all = written((page) => {
-    tells(page);
-    shows(page);
-  });
+  const all = written((page) => tellsPage(page, head, "ann"));
+  expect(all).toEqual({ ...written(tells), ...written(shows) });
   expect(Object.keys(all)).toHaveLength(11);
   expect(all).toMatchObject({ friendlyFire: true, carry: "low", breaks: "windows", wallet: 12 });
 });
