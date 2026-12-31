@@ -96,7 +96,8 @@ export class Studio {
   over(x: number, y: number, height: number, look: Settings = {}) {
     const { view } = this;
     this.wish();
-    for (const back of this.pretended.splice(0)) back();
+    // The newest first: of what was pretended twice, only the oldest knows how it really was.
+    for (const back of this.pretended.splice(0).reverse()) back();
     view.stopPlay();
     // Always the same moment, under a new sky, and nothing of the last one still fades or zooms.
     this.now = BEGINS;
