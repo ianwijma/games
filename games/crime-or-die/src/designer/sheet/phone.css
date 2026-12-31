@@ -1,0 +1,568 @@
+/* The phone, in the middle of the screen. The city goes on behind it. */
+.cod-phone-back {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  pointer-events: auto;
+}
+.cod-designer .cod-play .cod-phone-away {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgb(10 6 18 / 0.55);
+}
+.cod-phone {
+  position: relative;
+  box-sizing: border-box;
+  width: min(340px, 100%);
+  height: min(680px, calc(100dvh - 20px));
+  padding: 26px 9px 18px;
+  border: 5px solid #0d0912;
+  border-radius: 26px;
+  outline: 0;
+  background: linear-gradient(#0d0912 0 0) 50% 9px / 44px 7px no-repeat #423e52;
+}
+/* On its side, for an app that needs the room. On a phone that is held upright it stays upright. */
+@media (orientation: landscape) {
+  .cod-phone[data-wide] {
+    width: min(960px, 100%);
+    height: min(600px, calc(100dvh - 20px));
+    padding: 9px 18px 9px 26px;
+    background: linear-gradient(#0d0912 0 0) 9px 50% / 7px 44px no-repeat #423e52;
+  }
+}
+@media (orientation: portrait) {
+  .cod-phone[data-wide] {
+    width: min(480px, 100%);
+    height: calc(100dvh - 20px);
+  }
+}
+.cod-phone-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: 6px;
+  background: #1b1524;
+}
+.cod-phone-bar {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 4px 0 14px;
+  color: #d9cfe6;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cod-designer .cod-play .cod-phone-bar button {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 48px;
+  margin-left: -10px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 700;
+}
+.cod-designer .cod-play .cod-phone-bar .cod-phone-x {
+  justify-content: center;
+  margin: 0;
+}
+.cod-phone-bar svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.cod-apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 13px 6px;
+  align-content: start;
+  margin: 0;
+  padding: 8px 10px 14px;
+  overflow-y: auto;
+  list-style: none;
+}
+.cod-designer .cod-play .cod-apps button {
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff2a8;
+  font-size: 16px;
+  font-weight: 700;
+}
+.cod-apps i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 4px solid #0b0710;
+  border-radius: 4px;
+}
+.cod-apps button:active i {
+  filter: brightness(1.25);
+}
+.cod-apps svg {
+  width: 52px;
+  height: 52px;
+  fill: #0b0710;
+}
+.cod-app {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 4px 14px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cod-app :is(h3, h4, p) {
+  margin: 0;
+  font-family: inherit;
+}
+.cod-app h3 {
+  font-size: 18px;
+}
+.cod-app h4 {
+  padding: 8px 2px 4px;
+  color: #ffd76a;
+  font-size: 14px;
+}
+.cod-app[data-app="chat"] {
+  padding: 0;
+  overflow: hidden;
+}
+.cod-app[data-app="map"] {
+  padding: 0;
+  overflow: hidden;
+}
+.cod-citymap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.cod-play .cod-citymap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0 0 6px 6px;
+  cursor: grab;
+  touch-action: none;
+}
+.cod-citymap canvas:active {
+  cursor: grabbing;
+}
+.cod-citymap-keys {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  gap: 6px;
+}
+.cod-designer .cod-play .cod-citymap-keys button {
+  min-width: 54px;
+  padding: 0 8px;
+  background: rgb(38 32 54 / 0.94);
+  font-size: 15px;
+  font-weight: 700;
+}
+.cod-designer .cod-play .cod-citymap-keys button[aria-pressed="true"] {
+  border-color: #ffd34d;
+  color: #ffd76a;
+}
+/* What they pointed at, or where they go. Beside the keys, however long the name is. */
+.cod-citymap-goal {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: calc(100% - 86px);
+  padding: 6px 6px 6px 12px;
+  border: 2px solid #5d5a78;
+  border-radius: 10px;
+  background: rgb(38 32 54 / 0.94);
+}
+.cod-citymap-goal:has(button) {
+  border-color: #ff5cc8;
+}
+.cod-citymap-goal > small {
+  padding: 2px 6px 2px 0;
+}
+.cod-citymap-goal p {
+  display: grid;
+  min-width: 0;
+}
+.cod-citymap-goal p > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cod-citymap-goal small {
+  color: #e6dcf2;
+  font-size: 13px;
+}
+.cod-designer .cod-play .cod-citymap-goal button {
+  flex: none;
+  min-width: 44px;
+  padding: 0 10px;
+}
+/* Which app leads them there, on a line of its own. */
+.cod-citymap-goal:has(div) {
+  flex-wrap: wrap;
+}
+.cod-citymap-goal:has(div) p {
+  flex: 1;
+}
+.cod-citymap-goal div {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 6px;
+}
+/* In a test version there are three of them, and on a phone the panel is only 240 pixels wide. */
+.cod-designer .cod-play .cod-citymap-goal div button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: clamp(13px, 3.7vw, 16px);
+}
+/* The parts of a trip on the phone: narrower than on the page of the map maker. */
+.cod-app .cod-legs {
+  flex: none;
+}
+.cod-designer .cod-app .cod-legs button {
+  min-height: 48px;
+  padding: 9px 4px;
+}
+.cod-app .cod-legs li + li {
+  border-top: 1px solid #3a3050;
+}
+.cod-app .cod-legs li[data-done] {
+  opacity: 0.45;
+}
+.cod-app .cod-legs li[aria-current] {
+  border-radius: 8px;
+  background: #342848;
+}
+/* Where Navigate leads them now, and how to stop it. */
+.cod-under-way {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 10px 10px 14px;
+  border: 2px solid #ff5cc8;
+  border-radius: 10px;
+  background: #2b2139;
+}
+.cod-under-way p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.cod-under-way b {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.cod-under-way small {
+  color: var(--soft);
+  font-size: 13px;
+}
+.cod-designer .cod-play .cod-pick-spot {
+  flex: none;
+}
+/* The phone says already what this is. */
+.cod-app[data-app="chat"] h2 {
+  display: none;
+}
+.cod-app .switch-track {
+  background: #5d5a78;
+}
+.cod-app .switch input:checked + .switch-track {
+  background: var(--amber);
+}
+.cod-app .switch input:focus-visible + .switch-track {
+  outline-color: #fff;
+}
+.cod-app .switch-name,
+.cod-play .cod-app strong {
+  font-size: 17px;
+}
+.cod-app .switch-text > span + span,
+.cod-app-rule span,
+.cod-play .cod-app-note {
+  flex: none;
+  color: var(--soft);
+  font-size: 14px;
+}
+.cod-app .switch {
+  flex: none;
+}
+.cod-app .cod-round-ends {
+  margin-top: auto;
+}
+.cod-app button {
+  font-size: 16px;
+}
+.cod-app .cod-app-main {
+  flex: none;
+}
+/* The form for feedback of the shell, in the clothes of the phone. */
+.cod-app .fb {
+  --fb-field: #120e1a;
+  --fb-line: #5d5a78;
+  --fb-soft: #cfc4df;
+  --fb-on: #4a3a1c;
+  --fb-mark: #ffd76a;
+  --fb-send: #f0b13c;
+  --fb-send-text: #2a1c04;
+  --fb-wrong: #ff9d8a;
+  /* As high as the screen, and longer when it has to be: then the screen scrolls. */
+  flex: 1 0 auto;
+}
+/* What says that it is sent is short, and stays together at the top. */
+.cod-app div.fb {
+  flex: none;
+}
+.cod-app .fb p {
+  display: block;
+  flex: none;
+  text-shadow: none;
+}
+/* It grows with the phone. On a small one Send still fits below it. */
+.cod-app .fb textarea {
+  min-height: 80px;
+}
+.cod-app .fb-along {
+  background: #2b2540;
+}
+/* The way to a screen below this one. */
+.cod-designer .cod-play .cod-app-next {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 10px 8px 12px;
+  text-align: left;
+  white-space: normal;
+}
+.cod-app-next > span {
+  display: grid;
+  flex: 1;
+}
+.cod-app-next span > span {
+  color: var(--soft);
+  font-size: 14px;
+}
+.cod-app-next svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+}
+/* Which key does what. Two for everything, as wide as "Right Shift" on two lines. */
+.cod-keys {
+  flex: none;
+}
+.cod-keys h3 {
+  padding: 4px 0 6px;
+  color: #ffd76a;
+  font-size: 14px;
+}
+.cod-keys ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-keys li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 52px;
+  border-top: 1px solid #3a3050;
+}
+.cod-keys li > span {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.cod-designer .cod-play .cod-key {
+  flex: none;
+  width: 60px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-width: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: normal;
+}
+/* None yet. */
+.cod-designer .cod-play .cod-key[data-none] {
+  border-style: dashed;
+  color: var(--soft);
+  background: none;
+}
+.cod-designer .cod-play .cod-key[data-waits] {
+  border-style: solid;
+  border-color: var(--amber);
+  color: #23170a;
+  background: var(--amber);
+}
+/* What it waits for and what just changed, always in sight. */
+.cod-keys-foot {
+  position: sticky;
+  bottom: -14px;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  margin: auto -14px -14px;
+  padding: 8px 14px;
+  border-top: 2px solid #3a3050;
+  background: #1b1524;
+}
+.cod-keys-foot:not(:has(button)):has(p:empty) {
+  display: none;
+}
+.cod-keys-foot p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.cod-designer .cod-play .cod-keys-foot button {
+  flex: none;
+}
+/* Always in the same spot, however many apps there are. */
+.cod-designer .cod-play .cod-quit {
+  display: flex;
+  flex: none;
+  gap: 9px;
+  justify-content: center;
+  align-items: center;
+  min-height: 50px;
+  margin: auto 14px 14px;
+  border-color: #ff8a6a;
+  color: #ffd9cc;
+  background: #3a1f24;
+  font-size: 17px;
+  font-weight: 700;
+}
+.cod-designer .cod-play .cod-quit[data-sure] {
+  color: #2a1009;
+  background: #ff8a6a;
+}
+.cod-quit svg {
+  width: 24px;
+  height: 24px;
+  fill: currentcolor;
+}
+.cod-team {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-team li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 34px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.cod-team li[data-away] {
+  opacity: 0.6;
+}
+.cod-team i {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #0b0710;
+  border-radius: 50%;
+}
+.cod-team small {
+  margin-left: 8px;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+.cod-gifts {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cod-designer .cod-play .cod-gifts :is(button, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 8px;
+  /* Below 16 pixels an iPhone zooms in on a list. */
+  font-size: 16px;
+  white-space: normal;
+}
+.cod-gifts select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cod-app input[type="search"] {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 2px solid #5d5a78;
+  border-radius: 10px;
+  background: #2b2139;
+  color: #fff;
+  /* Below 16 pixels an iPhone zooms in on it. */
+  font-size: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.cod-places,
+.cod-places section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.cod-designer .cod-play .cod-places button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 10px;
+  padding: 6px 12px;
+  text-align: left;
+}
+.cod-places small {
+  color: var(--soft);
+  font-size: 13px;
+}

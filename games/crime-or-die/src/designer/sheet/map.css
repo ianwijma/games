@@ -1,0 +1,311 @@
+.cod-board-ends {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+.cod-board-ends button {
+  flex: 1;
+}
+
+/* The information board of a stop: at the side of a big screen, over the lower half of a phone. */
+.cod-board {
+  position: absolute;
+  top: 14px;
+  bottom: 60px;
+  left: 14px;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100% - 28px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+/* Only as high as what is in it: without a trip you need the map to pick one. */
+.cod-trip {
+  bottom: auto;
+  max-height: calc(100% - 74px);
+}
+.cod-trip .cod-board-body {
+  flex: 0 1 auto;
+}
+.cod-board > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  background: #14365f;
+}
+.cod-board > header > div {
+  flex: 1;
+  min-width: 0;
+}
+.cod-board h2 {
+  margin: 0;
+  font:
+    700 19px / 1.25 system-ui,
+    sans-serif;
+}
+.cod-board header p {
+  margin: 0;
+  color: #bcd4f2;
+  font-size: 13px;
+}
+.cod-designer .cod-board header button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.12);
+}
+.cod-board-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cod-diagram {
+  display: block;
+  width: 100%;
+  max-height: 250px;
+  background: #130e1d;
+}
+.cod-exits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+.cod-exits li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cod-exits b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: #1f9d5c;
+  color: #fff;
+}
+.cod-exits small {
+  display: block;
+  color: var(--soft);
+}
+.cod-lines {
+  display: flex;
+  gap: 6px;
+  padding: 12px 16px 4px;
+  overflow-x: auto;
+}
+.cod-designer .cod-lines button {
+  flex: none;
+  min-height: 40px;
+  border-bottom: 4px solid var(--own);
+  font-weight: 700;
+}
+.cod-designer .cod-lines button[aria-selected="true"] {
+  border-color: var(--own);
+  background: var(--own);
+  color: #170f24;
+}
+.cod-strip {
+  margin: 0;
+  padding: 6px 16px 16px;
+  list-style: none;
+}
+.cod-strip li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 26px;
+}
+/* The line runs through the middle of the dots, and stops at the first and the last one. */
+.cod-strip li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 6px;
+  width: 6px;
+  background: var(--own);
+}
+.cod-strip li:first-child::before {
+  top: 50%;
+}
+.cod-strip li:last-child::before {
+  bottom: 50%;
+}
+.cod-strip li::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--panel);
+  border-radius: 50%;
+  background: #fff;
+}
+.cod-strip li[data-here]::after {
+  background: #ffd166;
+  outline: 3px solid #ffd166;
+}
+.cod-designer .cod-strip button {
+  flex: 1;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.cod-designer .cod-strip button:disabled {
+  opacity: 1;
+}
+.cod-strip small {
+  display: block;
+  color: #ffd166;
+  font-size: 12px;
+}
+.cod-strip li[data-here] button {
+  font-weight: 700;
+}
+.cod-change {
+  display: flex;
+  gap: 4px;
+}
+.cod-tag {
+  min-width: 26px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #170f24;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.cod-map {
+  grid-area: map;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.cod-map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: grab;
+}
+.cod-map canvas:active {
+  cursor: grabbing;
+}
+.cod-map canvas:focus-visible {
+  outline-offset: -2px;
+}
+.cod-names {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cod-signs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cod-signs canvas {
+  width: 100%;
+  height: 100%;
+}
+.cod-names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #ffe9b8;
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow:
+    0 0 4px #000,
+    0 1px 2px #000,
+    0 0 2px #000;
+  white-space: nowrap;
+}
+.cod-names span[data-big] {
+  color: #fff;
+  font-size: 18px;
+}
+.cod-names small {
+  display: block;
+  color: #e6dcf2;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
+}
+.cod-zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  gap: 6px;
+}
+.cod-designer .cod-zoom button {
+  min-width: 44px;
+  min-height: 44px;
+  background: rgb(29 22 41 / 0.92);
+}
+.cod-status {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgb(29 22 41 / 0.92);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-status:empty {
+  display: none;
+}
+/* The name of the level that is open, on a line of its own above the numbers. */
+.cod-status:has(p) {
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--amber);
+}
+.cod-status p {
+  margin: 0;
+  font-size: 14px;
+}
+.cod-status strong {
+  color: var(--amber);
+}
+.cod-message {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  max-width: min(460px, calc(100% - 130px));
+  padding: 10px 16px;
+  border: 1px solid var(--amber);
+  border-radius: 10px;
+  background: var(--panel);
+  translate: -50% 0;
+}
+.cod-message p {
+  margin: 0 0 10px;
+}

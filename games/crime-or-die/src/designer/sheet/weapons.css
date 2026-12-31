@@ -1,0 +1,468 @@
+.cod-designer .cod-play button {
+  min-height: 48px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.cod-designer .cod-play .cod-play-main {
+  width: 100px;
+  height: 100px;
+  /* "Handbrake" only just fits. */
+  padding: 0;
+  border-radius: 50%;
+  touch-action: none;
+}
+.cod-designer .cod-play .cod-play-main:active {
+  background: var(--amber);
+  color: #241a08;
+}
+/* The button to hit with, and a stick to aim. The ring says how far it goes. */
+.cod-designer .cod-play .cod-play-hit {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  margin: 10px;
+  border: 3px solid #17101f;
+  color: #fff;
+  font-weight: 700;
+  outline: 3px dashed rgb(240 173 74 / 0.75);
+  outline-offset: 9px;
+}
+.cod-designer .cod-play .cod-play-hit:active {
+  color: #fff;
+}
+/* For who drives: the big one is the handbrake then. */
+.cod-designer .cod-play .cod-play-hit[data-small] {
+  width: 74px;
+  height: 74px;
+  margin: 8px;
+  font-size: 14px;
+  outline-offset: 5px;
+}
+.cod-play-hit[data-small] .cod-arm {
+  width: 28px;
+  height: 28px;
+}
+/* In a shop or on a platform there is nobody to hit. */
+.cod-play-hit[data-idle] {
+  opacity: 0.45;
+}
+.cod-play .cod-play-hit i {
+  inset: 50% auto auto 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgb(255 214 150 / 0.55);
+  opacity: 0;
+  transition: none;
+}
+.cod-play .cod-play-hit:active i {
+  opacity: 1;
+}
+.cod-arm {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  fill: #f0c9a0;
+  stroke: #17101f;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.cod-play-thumb {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: end;
+}
+/* What a tap on the button of the wheel does. It lies over the city, so nothing moves when it comes or goes. */
+.cod-play .cod-tap {
+  position: absolute;
+  right: 4px;
+  bottom: calc(100% + 6px);
+  justify-items: end;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  color: #ffe08a;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: right;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 5px #000;
+}
+.cod-tap small {
+  color: #e6dff0;
+  font-size: 14px;
+}
+/* While you choose, nothing else is in the middle of the screen. */
+.cod-play:has(.cod-wheel) :is(.cod-play-enter, .cod-play-found) {
+  visibility: hidden;
+}
+/* What is in your hands, above the button for something else. */
+.cod-play-hands {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+.cod-ammo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 2px solid #5d5a78;
+  border-radius: 9px;
+  background: rgb(38 32 54 / 0.92);
+}
+.cod-ammo .cod-arm {
+  width: 28px;
+  height: 28px;
+}
+.cod-ammo b {
+  min-width: 3ch;
+  color: #fff2a8;
+  font-size: 22px;
+  line-height: 1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* The next shell of a cannon: it goes from left to right, and is yellow when they can fire. */
+.cod-ammo-loads {
+  overflow: hidden;
+  width: 64px;
+  height: 10px;
+  border-radius: 5px;
+  background: #1b1626;
+}
+.cod-ammo-loads i {
+  display: block;
+  height: 100%;
+  background: #8f8bad;
+  transform-origin: left;
+  transition: scale 0.12s linear;
+}
+.cod-ammo-loads[data-ready] i {
+  background: #ffd84a;
+}
+.cod-ammo[data-empty] {
+  border-color: #ff6a5e;
+}
+.cod-ammo[data-empty] b {
+  color: #ff8a7e;
+}
+.cod-ammo[data-empty][data-click] {
+  animation: cod-click 0.22s ease-out;
+}
+@keyframes cod-click {
+  25% {
+    translate: -5px 0;
+  }
+  75% {
+    translate: 5px 0;
+  }
+}
+.cod-designer .cod-play .cod-play-wheel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-auto-flow: column;
+  gap: 4px;
+  min-width: 60px;
+  min-height: 60px;
+  padding: 0 14px;
+  border-radius: 30px;
+  touch-action: none;
+}
+.cod-play-wheel svg {
+  width: 30px;
+  height: 30px;
+  fill: currentcolor;
+}
+/* With thumbs it does everything, so it is a bit bigger, and always as big. */
+.cod-designer .cod-play .cod-play-act {
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 3px solid #5d5a78;
+  border-radius: 50%;
+}
+/* There is something to do here, and a tap does it. The dots say that there is more. */
+.cod-designer .cod-play .cod-play-act[data-tap] {
+  border-color: #ffd34d;
+  color: #ffe08a;
+}
+/*
+ * Its wheel goes as far from the other thumb as it can on a phone that stands up: that one steers in the corner on the left,
+ * and would choose something when it comes down again.
+ */
+@media (min-height: 521px) {
+  .cod-play-act + .cod-wheel {
+    bottom: calc(214px + env(safe-area-inset-bottom));
+    left: min(calc(100% - 163px), calc(50% + 60px));
+  }
+  .cod-play-act + .cod-wheel[data-many] {
+    left: min(calc(100% - 178px), calc(50% + 60px));
+  }
+}
+.cod-play-wheel .cod-sign {
+  width: 36px;
+  height: 36px;
+}
+.cod-play-wheel i {
+  position: absolute;
+  top: -9px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #5d5a78;
+  border-radius: 50%;
+  color: #e6dff0;
+  background: #261f36;
+}
+.cod-play-wheel i svg {
+  width: 17px;
+  height: 17px;
+}
+.cod-designer .cod-play :is(.cod-play-held, .cod-wheel button) {
+  touch-action: none;
+}
+/* Anywhere beside the wheel closes it. */
+.cod-designer .cod-play .cod-wheel-away {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  border-radius: 0;
+  background: rgb(10 6 18 / 0.35);
+}
+.cod-wheel {
+  position: fixed;
+  /* The thumb comes from the button below it, straight up. */
+  bottom: calc(188px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 314px;
+  height: 314px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  /* You go on walking and driving below it, so the middle stays open. */
+  background: radial-gradient(rgb(14 9 24 / 0.3) 24%, rgb(14 9 24 / 0.74) 48%);
+  translate: -50% 0;
+}
+@media (max-height: 520px) {
+  .cod-wheel {
+    top: 50%;
+    bottom: auto;
+    translate: -50% -50%;
+  }
+}
+.cod-wheel > * {
+  grid-area: 1 / 1;
+}
+.cod-play .cod-wheel strong {
+  max-width: 132px;
+  color: #ffd76a;
+  font-size: 19px;
+  text-align: center;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 5px #000;
+}
+/* Nothing to do there now. */
+.cod-wheel-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #8d89a6;
+  opacity: 0.7;
+}
+.cod-designer .cod-play .cod-wheel .cod-wheel-close {
+  width: 52px;
+  height: 52px;
+  min-height: 0;
+  background: rgb(38 32 54 / 0.8);
+}
+.cod-wheel-close svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #e6dff0;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.cod-designer .cod-play .cod-wheel button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 3px solid #8d89a6;
+  border-radius: 50%;
+  background: #3a354c;
+}
+/* More places than the wheel was made for. See `roundOf`. */
+.cod-wheel[data-many] {
+  width: 344px;
+  height: 344px;
+}
+.cod-designer .cod-play .cod-wheel[data-many] > button:not(.cod-wheel-close) {
+  width: 50px;
+  height: 50px;
+}
+.cod-wheel[data-many] .cod-arm {
+  width: 30px;
+  height: 30px;
+}
+.cod-wheel[data-many] small {
+  font-size: 12px;
+}
+@media (max-height: 370px) {
+  .cod-wheel[data-many] {
+    scale: 0.92;
+  }
+}
+.cod-designer .cod-play .cod-wheel button[data-on] {
+  border-color: #ffd34d;
+  background: #5c4b14;
+}
+.cod-designer .cod-play .cod-wheel button:disabled {
+  border-color: #4a4660;
+  background: #1d1828;
+  opacity: 1;
+}
+.cod-wheel button:disabled .cod-arm {
+  opacity: 0.35;
+}
+.cod-wheel small {
+  position: absolute;
+  top: calc(100% + 1px);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
+}
+.cod-wheel button:disabled small {
+  color: #a7a1bb;
+}
+/*
+ * The weapons: eight slices round a middle, as big as in `gunwheel.tsx`. The edges are a picture below the buttons, and every
+ * button is as big as the wheel with only its own slice cut out of it.
+ */
+.cod-guns {
+  width: 316px;
+  height: 316px;
+  background: none;
+}
+.cod-guns > svg {
+  width: 100%;
+  height: 100%;
+  fill: rgb(43 37 64 / 0.9);
+  stroke: #8d89a6;
+  stroke-width: 1.5;
+}
+.cod-guns path[data-off] {
+  fill: rgb(29 24 40 / 0.86);
+  stroke: #4a4660;
+}
+.cod-guns path[data-on] {
+  fill: #5c4b14;
+  stroke: #ffd34d;
+  stroke-width: 3;
+}
+.cod-designer .cod-play .cod-guns button[data-group] {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.cod-guns button > span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 62px;
+}
+.cod-guns button:focus-visible > span {
+  outline: 3px solid #fff;
+  border-radius: 8px;
+}
+/* One dot for every weapon they have of it. */
+.cod-guns span > i {
+  display: flex;
+  gap: 4px;
+}
+.cod-guns i > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8d89a6;
+}
+.cod-guns i > i[data-on] {
+  background: #ffd34d;
+}
+.cod-guns button .cod-arm {
+  width: 40px;
+  height: 40px;
+}
+/* Its key, and how many bullets it has. */
+.cod-guns span > small {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+}
+.cod-play .cod-guns span kbd {
+  min-width: 17px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 15px;
+  opacity: 0.75;
+}
+.cod-guns small > b {
+  color: #ffd76a;
+  font-size: 14px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
+}
+.cod-guns-lock {
+  width: 18px;
+  height: 18px;
+  fill: #a7a1bb;
+}
+.cod-designer .cod-play .cod-guns .cod-guns-middle {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(20 14 32 / 0.82);
+}
+.cod-play .cod-guns .cod-guns-middle strong {
+  max-width: 104px;
+  font-size: 17px;
+  line-height: 1.15;
+}
+.cod-guns .cod-guns-middle small {
+  position: static;
+  color: #e6dff0;
+  font-size: 13px;
+  font-weight: 400;
+}
