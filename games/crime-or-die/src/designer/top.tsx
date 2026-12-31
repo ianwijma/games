@@ -6,7 +6,7 @@ import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "rea
 import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
 import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY, windOn } from "../draw/minimap";
-import type { Other } from "../draw/play";
+import type { Other } from "../draw/other";
 import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
