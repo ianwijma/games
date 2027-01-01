@@ -4,12 +4,16 @@
  */
 import type { Rgb, ThingName } from "../shops/kind";
 import { isFree } from "../shops/layout";
+import { ARCADE, ARCADE_STILL } from "./arcadethings";
 import { BANK } from "./bankthings";
-import { type Ask, GAMES, GAMES_STILL } from "./gamethings";
+import { CLUB, CLUB_STILL } from "./clubthings";
+import { PLAYED_AT } from "./gamethings";
+import { HALL } from "./hallthings";
 import { HOSPITAL, HOSPITAL_MOVES } from "./hospitalthings";
 import { HOTEL } from "./hotelthings";
 import { POLICE } from "./policethings";
 import { type Colour, PATTERN, type Solids } from "./solids";
+import type { Ask, Drawing } from "./thing";
 
 const WOOD: Colour = [150, 104, 68];
 const DARK: Colour = [70, 52, 46];
@@ -33,8 +37,6 @@ const by = (c: Rgb, k: number): Colour => [
   Math.min(255, c[1] * k),
   Math.min(255, c[2] * k),
 ];
-
-type Drawing = (ask: Ask) => void;
 
 /** Goods in little blocks on a board. */
 function goods(
@@ -84,13 +86,15 @@ const steam = (o: Solids, a: number, b: number, z: number, clock: number, seed: 
   }
 };
 
+/** Where people go for fun. All of it moves, but for what says that it stands still. */
+const FUN = { ...PLAYED_AT, ...ARCADE, ...HALL, ...CLUB };
 const DRAW: Record<ThingName, Drawing> = {
-  ...GAMES,
+  ...FUN,
   ...HOTEL,
   ...BANK,
   ...POLICE,
   ...HOSPITAL,
-  smallstage: GAMES.stage,
+  smallstage: CLUB.stage,
   shelf(k) {
     const { o, l, d } = k;
     o.box([-l, l], [-d, d], [0, 0.95], [150, 150, 160]);
@@ -1322,6 +1326,7 @@ export function drawThing(
   DRAW[thing]({ o, l: long / 2, d: deep / 2, dice, tone, clock });
 }
 
+const STILL: ReadonlySet<ThingName> = new Set([...ARCADE_STILL, ...CLUB_STILL]);
 /** Those that move, so their room is drawn again in every frame. */
 export const MOVES = new Set<ThingName>([
   "fryer",
@@ -1347,5 +1352,5 @@ export const MOVES = new Set<ThingName>([
   "screenwall",
   "console",
   ...HOSPITAL_MOVES,
-  ...(Object.keys(GAMES) as (keyof typeof GAMES)[]).filter((k) => !GAMES_STILL.has(k)),
+  ...(Object.keys(FUN) as (keyof typeof FUN)[]).filter((k) => !STILL.has(k)),
 ]);

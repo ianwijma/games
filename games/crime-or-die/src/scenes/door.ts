@@ -262,6 +262,9 @@ const WITHOUT: Fields = [
   [Care, "me"],
   [Selling, "me"],
   [Buying, "me"],
+  // The same for all patrol cars together: it holds nothing but the police, so nothing is hidden here. The cars themselves are in `units`.
+  // As soon as it gets state of its own this line has to go.
+  [Police, "patrols"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.

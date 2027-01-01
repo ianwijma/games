@@ -81,6 +81,9 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 - **What was missed comes at the very end.** When the time is up before that, you see nothing of it. Give it more, or do it in two halves: `--part 1/2`.
 - **Tests on paper are worth it.** `testrace.ts` is a town with only what a race asks of it. 46 tests take a second, and somebody can stand exactly where
   it just counts. They found what the scenes missed: of a sample of 32 mistakes the scenes missed 12.
+- **Write that test first, and plant against it alone.** For hiding in bins the full run took 22 seconds so, with 112 of 119 seen. Against the old test, that
+  makes a town each time, it had no end after 11 minutes: without `--fast` everything that it misses gets a process of its own. What the old one sees alone
+  nobody needs to know.
 - **Look first at what a page does by itself, and at what it answers.** A report that goes missing is seen nearly always, that hardly ever.
 - **Pins:** let the test print the values, and put them in the `.json` with `Write`. Never `PINS=write`, and never again after this step.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
@@ -373,11 +376,11 @@ diff -r <the one folder> <the other> && echo the same
 
 Checked on paper against the code of 1 January 2027. Where a reader would get stuck:
 
-| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                    |
-| ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                               |
-| **Helicopter** (X14)         | State that only a page has, and no town of its own | `Chopper` gets the police and stands in them. First it gets the town. Its tick is inside `Police`: that stays a named call, or the order changes. `flying` is a field that `Mirror` replaces with a getter: see Traps. `BROAD` and `LIGHT` go to a small file |
-| **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers     |
+| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                                                                                                    |
+| **Helicopter** (X14)         | State that only a page has, and no town of its own | `Chopper` is a line of `play/branches.ts`, and its contract is `play/branch.ts`: that line takes it from the folder. It stays a field of the police, `police.chopper`, because the scenes know its state by that name. `flying` is a field that `Mirror` replaces with a getter: see Traps. `BROAD` and `LIGHT` go to a small file |
+| **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers                                                                          |
 
 **The garage, where a reviewer got stuck** when they tried it:
 

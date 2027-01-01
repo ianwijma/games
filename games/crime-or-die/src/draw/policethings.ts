@@ -3,11 +3,10 @@
  * faces, racks with brown boxes. Sizes are in `THING_SIZE`, the ideas in research 49.
  */
 import { VEHICLES } from "../drive/vehicles";
-import type { Ask } from "./gamethings";
 import { type Colour, PATTERN, type Solids } from "./solids";
+import type { Ask, Drawing } from "./thing";
 import { drawVehicle } from "./vehicles";
 
-type Drawing = (ask: Ask) => void;
 const WOOD: Colour = [150, 104, 68];
 const OAK: Colour = [112, 74, 48];
 const DARK: Colour = [36, 38, 50];
