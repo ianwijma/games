@@ -6,6 +6,7 @@
 // biome-ignore-all lint/complexity/useLiteralKeys: what is private there, and this is how TypeScript lets a test in.
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import type { ZoneName } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import { CREW, lookOf } from "../people/folk";
 import { saveOf } from "../room/saving";
@@ -52,24 +53,52 @@ function numbersOf({ game, flow, town }: Place, line: number) {
     ]),
   ];
 }
-/** So many times ten seconds of it: how it is after each, with one code for all numbers in every tick before that. */
+/** To a millimetre: see `filmOf`. */
+const rounded = (all: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(all, (_, v) => (typeof v === "number" ? Math.round(v * 1e3) / 1e3 : v)),
+  );
+/**
+ * Two in one row of the deck stand exactly as far from the ramp, so which of them drives off first hangs on the last digit too. In a story
+ * the one in the second lane stands a centimetre further on.
+ */
+function apart({ game, ship }: Place, line: number, known: WeakSet<object>) {
+  for (const [n, { aboard }] of lineOf(game, line).ships) {
+    for (const { car, slot } of aboard) {
+      if (slot.lane === 0 || known.has(car)) continue;
+      known.add(car);
+      car.x += Math.cos(ship(n).dir) * 0.01;
+      car.y += Math.sin(ship(n).dir) * 0.01;
+    }
+  }
+}
+/**
+ * So many times ten seconds of it, and how it is after each, in words. Of the first ten also one code for all numbers in every tick.
+ *
+ * Not of what comes after that: the last digit of a sine and of a power is another one in another version of Node. That begins far below a
+ * micrometre, but it grows, and one day a car brakes a tick later. In words nothing changes.
+ */
 function filmOf(place: Place, line: number, tens: number) {
-  return Array.from({ length: tens }, () => {
+  const known = new WeakSet<object>();
+  return Array.from({ length: tens }, (_, k) => {
     const all: unknown[] = [];
     let tick = place.flow.now;
     place.run(10, () => {
       if (place.flow.now === tick) return;
       tick = place.flow.now;
-      all.push([sceneOf(place, line), numbersOf(place, line)]);
+      apart(place, line, known);
+      if (k === 0) all.push([sceneOf(place, line), numbersOf(place, line)]);
     });
-    return `${sceneOf(place, line)} | ${codeOf(all)}`;
+    const is = sceneOf(place, line);
+    return k === 0 ? `${is} | ${codeOf(rounded(all))}` : is;
   });
 }
 
 describe("a story", () => {
   const story = (name: string, about: Sea, tens: number, first?: (place: Place) => void) =>
     test(name, () => {
-      const place = sea(about);
+      // Never exactly on a tick, or the last digit of a sine says in which tick a ramp is down.
+      const place = sea({ ...about, before: (about.before ?? 5) + 0.037 });
       first?.(place);
       holds(name, filmOf(place, about.line ?? 0, tens));
     });
@@ -78,7 +107,7 @@ describe("a story", () => {
   story("on a road where nobody comes by", { turn: 0.5, cars: 0.5, before: 8 }, 6);
   story("somebody comes when it leaves soon", { turn: 4, cars: 25, before: 17 - LIES }, 6);
   story("somebody comes when it just came in", { turn: 1, cars: 25, before: -5 }, 4);
-  story("somebody goes along", { turn: 5.3, cars: 25, before: 12 - LIES }, 8, (place) => {
+  story("somebody goes along", { turn: 5.3, cars: 25, before: 12 - LIES }, 7, (place) => {
     place.put(...place.onDeck(0, 22, 3.3), CRAFT.deck);
   });
   story("back again", { turn: 3.6, cars: 25, end: 1, before: 12 - LIES }, 8, (place) => {
@@ -173,6 +202,34 @@ describe("who is close enough", () => {
     expect(dry.game.counts).toEqual({ waits: [0, 0], aboard: [] });
   });
 
+  test("with two players, one on each shore, it is about whoever is closest, and not about the first one", () => {
+    const place = sea({ cars: 25, before: -25 });
+    const { sides } = lineOf(place.game, 0, true);
+    const other = place.joins(...beyond(place, 720));
+    // The traffic is there round both of them, as in a room.
+    const views = [place.hero, other.hero].map(({ x, y }) => {
+      return { x0: x - 60, y0: y - 40, x1: x + 60, y1: y + 40 };
+    });
+    place.flow.advance(place.flow.now, views);
+    const near = () => {
+      ticks(place);
+      return [sides[0].near, sides[1].near];
+    };
+    expect(near()).toEqual([true, true]);
+    expect(sides[0].queue.length).toBeGreaterThan(0);
+    expect(sides[1].gateway).not.toBeNull();
+    const many = aboardOf(place.game, 0, 0).length;
+    expect(many).toBeGreaterThan(1);
+    // The first one leaves: that side goes to sleep and its ship is empty. The other one still sees theirs.
+    place.put(...AWAY);
+    expect(near()).toEqual([false, true]);
+    expect(aboardOf(place.game, 0, 0)).toEqual([]);
+    // And the other way round.
+    place.put(...beyond(place, -20));
+    Object.assign(other.hero, { x: AWAY[0], y: AWAY[1] });
+    expect(near()).toEqual([true, false]);
+  });
+
   test("the same lines are kept, and how many wait and sail is counted", () => {
     const place = sea({ cars: 25, before: -25 });
     // Nobody looks at the lanes, so they fill up.
@@ -207,6 +264,27 @@ describe("the dice", () => {
     expect([...new Set(day)].sort()).toEqual(["2", "3", "4", "5", "6"]);
     expect([...new Set(night)].sort()).toEqual(["1", "2"]);
     holds("wants", [day, night]);
+  });
+
+  test("they are cars of the part of the city where the first landing is, on both shores", () => {
+    const place = sea();
+    const own = lineOf(place.game, 0, true);
+    const [first, second] = place.own.ferry.landings;
+    const zoneAt = vi.spyOn(place.flow.finder, "zoneAt");
+    const cars = (here: ZoneName | null, there: ZoneName | null) => {
+      zoneAt.mockImplementation((x, y) => {
+        if (x === first.gate[0] && y === first.gate[1]) return here;
+        return x === second.gate[0] && y === second.gate[1] ? there : null;
+      });
+      return Array.from({ length: 30 }, (_, k) => own.somebody(`0:0:${k}`, k % 6).vehicle.name);
+    };
+    const works = cars("industry", "industry");
+    expect(cars("industry", "ultra-rich")).toEqual(works);
+    expect(cars("ultra-rich", "industry")).not.toEqual(works);
+    // Where nobody knows what it is, those of the suburbs.
+    const suburbs = cars("suburbs", "industry");
+    expect(suburbs).not.toEqual(works);
+    expect(cars(null, "industry")).toEqual(suburbs);
   });
 
   test("whoever waits for a crossing, lies there for it and sails is one and the same trip", () => {

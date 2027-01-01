@@ -102,6 +102,7 @@ type Open = Pick<Known, "keeps"> & {
   sides: Known["sides"];
   ships: Known["ships"];
   wants: Known["wants"];
+  somebody: Known["somebody"];
   lines: Known["lines"];
   stolen: Known["stolen"];
   tripOf: Known["tripOf"];
@@ -182,8 +183,15 @@ export function sea(about: Sea = {}) {
     const car = town.free(vehicleOf("merrow"), [200, 60, 60], 0.4, ...onDeck(n, a, b), ship(n).dir);
     return Object.assign(car, { h: CRAFT.deck, aboard: [], driven: false });
   };
+  /** One more player in the same town. */
+  const joins = (x: number, y: number): World => {
+    const one = new World(flow, x, y, parkedIn, undefined, null, town);
+    Object.assign(one.hero, { x, y, h: 0 });
+    if (!town.guests.includes(one)) town.guests.push(one);
+    return one;
+  };
   return {
     ...{ city, flow, town, world, hero, game, lines, own, landing, run, put, ship, onDeck, deckOf },
-    ...{ parks, now: () => now },
+    ...{ parks, joins, now: () => now },
   };
 }
