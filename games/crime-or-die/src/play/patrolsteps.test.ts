@@ -244,7 +244,11 @@ describe("what is left of them", () => {
       else who.hero.car = own.theirs;
       own.unit.chase(own.police.fileOf(who));
       own.look(own.unit);
-      expect([own.unit.car, own.unit.officers.length, enraged.mock.calls.length]).toEqual([null, 1, 0]);
+      expect([own.unit.car, own.unit.officers.length, enraged.mock.calls.length]).toEqual([
+        null,
+        1,
+        0,
+      ]);
     }
   });
   test("who is hurt or went away is not one of them any more", () => {
@@ -319,14 +323,21 @@ describe("in and out of the car", () => {
         dy: expect.closeTo(c * side, 6),
         ...{ state: "work", duty: true, low: 0.3 },
       });
-      expect(o).toMatchObject({ puff: 3.2, tired: false, crumb: -1, aims: 0, to: null, floor: null });
+      expect(o).toMatchObject({
+        puff: 3.2,
+        tired: false,
+        crumb: -1,
+        aims: 0,
+        to: null,
+        floor: null,
+      });
     }
     expect([theirs.aboard, theirs.locks]).toEqual([[], false]);
   });
   test("on the other side when there is a wall, but not past a bar, and not at all between two walls", () => {
     const beside = (...walls: readonly { y: number; bar?: boolean }[]) => {
       const own = parked();
-      const all = walls.map((w) => ({ ...on(0, w.y), dir: 0, long: 9, wide: 1, bar: false, ...w, }));
+      const all = walls.map((w) => ({ ...on(0, w.y), dir: 0, long: 9, wide: 1, bar: false, ...w }));
       vi.mocked(own.town.around).mockReturnValue({
         wallsAt: () => all.map((w) => ({ ...w, y: HERE.y + (w.y - 0) })),
       } as never);
@@ -409,7 +420,11 @@ describe("a look", () => {
     expect([own.unit.file, own.unit.post, own.strolls.mock.calls.length]).toEqual([null, null, 1]);
   });
   test("what they are done with goes after five seconds, as soon as nobody is within eighty-five metres", () => {
-    const goes = (ago: number, x: number, does: (own: ReturnType<typeof parked>) => void = () => {}) => {
+    const goes = (
+      ago: number,
+      x: number,
+      does: (own: ReturnType<typeof parked>) => void = () => {},
+    ) => {
       const own = parked();
       own.player(x);
       own.unit.done();
@@ -453,7 +468,9 @@ describe("a look", () => {
     for (const o of unit.officers) o.puff = 1;
     own.look(unit);
     expect([first.state, second.state, second.leader === first]).toEqual(["back", "back", true]);
-    expect(unit.officers.map((o) => o.puff)).toEqual([1.045, 1.045].map((n) => expect.closeTo(n, 9)));
+    expect(unit.officers.map((o) => o.puff)).toEqual(
+      [1.045, 1.045].map((n) => expect.closeTo(n, 9)),
+    );
     Object.assign(first, { state: "fly" });
     own.look(unit);
     expect([second.leader, second.state]).toEqual([null, "back"]);
@@ -466,7 +483,10 @@ describe("a look", () => {
 describe("to the station", () => {
   const station = on(500);
   /** Somebody in the back of their car, and everybody else in it. */
-  const rides = (x = 0, does: (own: Looks & { unit: Patrol; theirs: Loose }) => void = () => {}) => {
+  const rides = (
+    x = 0,
+    does: (own: Looks & { unit: Patrol; theirs: Loose }) => void = () => {},
+  ) => {
     const own = parked(x);
     const who = own.player(0);
     Object.assign(own.theirs, { damage: 10 });
@@ -495,9 +515,10 @@ describe("to the station", () => {
     const without = open().unit();
     const third = own.player(4);
     without.takes(third);
-    expect([without.prisoners.length, vi.mocked(third.cuffed ?? vi.fn()).mock.calls.length]).toEqual([
-      ...[1, 0],
-    ]);
+    expect([
+      without.prisoners.length,
+      vi.mocked(third.cuffed ?? vi.fn()).mock.calls.length,
+    ]).toEqual([...[1, 0]]);
   });
   test("they are there within twenty-four metres, or after forty seconds", () => {
     const there = (x: number, ago: number) => {
@@ -534,7 +555,8 @@ describe("to the station", () => {
       }
       return own.frees.map(([w]) => w === own.who);
     };
-    const hurt = (much: number) => free(({ theirs }) => void Object.assign(theirs, { damage: 10 + much }));
+    const hurt = (much: number) =>
+      free(({ theirs }) => void Object.assign(theirs, { damage: 10 + much }));
     expect([hurt(FREES), hurt(FREES - 0.1)]).toEqual([[true], []]);
     const down = (state: Walker["state"]) =>
       free(({ unit }) => {

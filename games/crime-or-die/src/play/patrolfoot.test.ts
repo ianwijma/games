@@ -134,7 +134,10 @@ describe("after somebody they see", () => {
       const still = own.goes() === 0;
       if (still) {
         const d = Math.hypot(x, y);
-        expect([own.w.dx, own.w.dy]).toEqual([expect.closeTo(-x / d, 9), expect.closeTo(-y / d, 9)]);
+        expect([own.w.dx, own.w.dy]).toEqual([
+          expect.closeTo(-x / d, 9),
+          expect.closeTo(-y / d, 9),
+        ]);
       }
       return still;
     };
@@ -319,7 +322,13 @@ describe("what comes first", () => {
     const tends = vi.spyOn(own.police.army, "tends").mockReturnValue(true);
     const aims = vi.spyOn(own.police, "targetFor");
     own.look();
-    expect(tends.mock.calls.map(([u, o, w]) => [u === own.unit, own.unit.officers.indexOf(o), own.all.indexOf(w)])).toEqual([
+    expect(
+      tends.mock.calls.map(([u, o, w]) => [
+        u === own.unit,
+        own.unit.officers.indexOf(o),
+        own.all.indexOf(w),
+      ]),
+    ).toEqual([
       [true, 0, 0],
       [true, 1, 1],
     ]);
@@ -383,7 +392,9 @@ describe("where somebody called about", () => {
     own.unit.foot = foot;
     own.unit.look(on(0));
     if (arrived !== null) Object.assign(own.unit, { arrived: own.town.now - arrived });
-    const pavement = vi.spyOn(own.town.ground, "pavement").mockImplementation((a, b) => ({ x: a, y: b }));
+    const pavement = vi
+      .spyOn(own.town.ground, "pavement")
+      .mockImplementation((a, b) => ({ x: a, y: b }));
     return { ...own, pavement };
   };
   test("they walk from one spot to the next, no more than fourteen metres from it, for twenty-two seconds", () => {
@@ -513,7 +524,12 @@ describe("from heat 3 on", () => {
   /** An officer who sees them, with everything that they shoot written down. */
   const aims = (
     x: number,
-    { kind = "officer", is = {} as Partial<Player>, floor = null as Premises | null, dice = 0.5 } = {},
+    {
+      kind = "officer",
+      is = {} as Partial<Player>,
+      floor = null as Premises | null,
+      dice = 0.5,
+    } = {},
   ) => {
     const own = hunts([[x]], { heat: WAR, is, kind });
     own.o.floor = floor;
@@ -580,12 +596,18 @@ describe("from heat 3 on", () => {
       expect([who === own.who, arm, reach]).toEqual([true, numberOfArm("rocket"), gun.far + 6]);
       const out = { x: from.x - own.w.x, y: from.y - own.w.y };
       expect(Math.hypot(out.x, out.y)).toBeCloseTo(1, 9);
-      expect(Math.atan2(out.y, out.x)).toBeCloseTo(Math.atan2(Math.sin(from.dir), Math.cos(from.dir)), 9);
+      expect(Math.atan2(out.y, out.x)).toBeCloseTo(
+        Math.atan2(Math.sin(from.dir), Math.cos(from.dir)),
+        9,
+      );
       expect([from.h, own.fires.mock.calls.length]).toEqual([0, 0]);
       const off = from.dir - Math.PI;
       return Math.round(off * 1e6) / 1e6;
     };
-    expect([fired(gun.near - 0.1, true, []), fired(gun.near, true, [0, 0.5])]).toEqual(["pistol", 0]);
+    expect([fired(gun.near - 0.1, true, []), fired(gun.near, true, [0, 0.5])]).toEqual([
+      "pistol",
+      0,
+    ]);
     expect([fired(20, true, [0, 0]), fired(20, true, [0, 1])]).toEqual([-0.03, 0.03]);
     // The first one is the warning: a fifth of a radian past them, to one side or the other.
     expect([fired(20, false, [0, 0.5, 0.4]), fired(20, false, [0, 0.5, 0.6])]).toEqual([-0.2, 0.2]);
@@ -617,7 +639,11 @@ describe("from heat 3 on", () => {
 
 describe("what stands in between", () => {
   /** One look of somebody who jogs east, back to a car on the other side of what is there. */
-  const past = (near: object, is: Partial<Walker> = {}, loose: readonly [number, number][] = []) => {
+  const past = (
+    near: object,
+    is: Partial<Walker> = {},
+    loose: readonly [number, number][] = [],
+  ) => {
     const own = afoot([[0, 0, is]], { car: 40 });
     for (const [x, y] of loose) own.car("merrow", x, y);
     const car = own.theirs as Loose;

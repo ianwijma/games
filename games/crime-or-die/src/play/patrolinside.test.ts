@@ -68,7 +68,18 @@ function inside(
     look();
     return before - w.x;
   };
-  return { ...own, floor, way: (place.way as typeof way | undefined) ?? way, w, unit, o, who, file: about, look, goes };
+  return {
+    ...own,
+    floor,
+    way: (place.way as typeof way | undefined) ?? way,
+    w,
+    unit,
+    o,
+    who,
+    file: about,
+    look,
+    goes,
+  };
 }
 
 describe("who sees them in there", () => {
@@ -111,7 +122,9 @@ describe("who sees them in there", () => {
     ]);
   });
   test("forgets where they were looking before", () => {
-    const own = inside(3, { officer: { looked: 2, leaves: true, to: on(5), waits: 1, wrong: true } });
+    const own = inside(3, {
+      officer: { looked: 2, leaves: true, to: on(5), waits: 1, wrong: true },
+    });
     own.look();
     expect(own.o).toMatchObject({ looked: 0, leaves: false, to: null, waits: 0, wrong: false });
   });
@@ -254,7 +267,10 @@ describe("the way through it", () => {
     const corners = [on(8.9), on(8.9, 0.1), on(8.9, 9)];
     const own = inside(9, { place: { way: vi.fn(() => corners.map((c) => ({ ...c }))) } });
     own.look();
-    expect([own.w.x, own.w.y]).toEqual([HERE.x + 8.9, expect.closeTo(HERE.y + SPRINT * TICK - 0.1, 6)]);
+    expect([own.w.x, own.w.y]).toEqual([
+      HERE.x + 8.9,
+      expect.closeTo(HERE.y + SPRINT * TICK - 0.1, 6),
+    ]);
     expect(own.o.path).toHaveLength(1);
     expect([own.w.dx, own.w.dy]).toEqual([expect.closeTo(0, 6), 1]);
     // As the crow flies, and not along the corners.

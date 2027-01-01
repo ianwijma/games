@@ -319,7 +319,10 @@ describe("the army at the wheel", () => {
     const plain = wheel(-40);
     const other = vi.spyOn(plain.unit.turret, "tick");
     plain.look();
-    expect([other.mock.calls.length, plain.strolls.mock.calls]).toEqual([0, [[plain.car, null, 10]]]);
+    expect([other.mock.calls.length, plain.strolls.mock.calls]).toEqual([
+      0,
+      [[plain.car, null, 10]],
+    ]);
   });
 });
 
