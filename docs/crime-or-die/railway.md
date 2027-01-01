@@ -53,13 +53,7 @@ A real railway from the main island to one of its neighbours (row 183). The plan
 | `play/stationwalk.ts`   | Walking in a station. One in a cutting is open: the ground round it is the floor of the cutting      |
 | `play/tracks.ts`        | A train and whoever is on its tracks, outside of a station                                           |
 | `traffic/overpasses.ts` | The sea bridge and the decks as something to walk and drive on, and the platforms as walls for a car |
-
-**There is no `features/railway/`, and that is on purpose.** The railway is a piece of the map with trains on it:
-
-- **Who plays meets it in `features/transit/`:** the sign, getting on and off and the phone are those of the metro. In `player.ts` there are two
-  things more: `onTracks`, for who stands on its tracks outside of a station, and `railway`, whether this city has one.
-- **A car on its tracks** is of the town: `takesAlong` in `play/tracks.ts`, which `play/town/crashing.ts` asks.
-- **All the rest** is in the table above: the map, the timetable and the drawing, for everybody in the city.
+| `sound/hums/trains.ts`  | A train that passes, and its horn for who stands on its track                                        |
 
 - **The railway is a kind of "water" on the map,** as a storm channel is. So hills and streets stay clear of it already, and cars
   and people know its floor from `traffic/hollows.ts`. Small towns and the airport come first: the railway goes round them.
@@ -72,6 +66,15 @@ A real railway from the main island to one of its neighbours (row 183). The plan
 - **Check more than one city.** Everything here was right in the default city, and wrong in half of the others: no way in, a hole
   beside a deck, a gap before the bridge. `play/railway.test.ts` now walks through five of the cities where it went wrong.
 - **Both halves of the line meet in the middle of the sea,** as those of the metro do. The same trains drive on both.
+
+### Why there is no `features/railway/`
+
+The railway is a piece of the map with trains on it. So what there is of it stands with the map, the timetable, the drawing and the sound, as
+in the table above, and is there for everybody in the city. Two things are somewhere else:
+
+- **Who plays meets it in `features/transit/`:** the sign, getting on and off and the phone are those of the metro. In `player.ts` there are two
+  things more: `onTracks`, for who stands on its tracks outside of a station, and `railway`, whether this city has one.
+- **A car on its tracks** is of the town: `takesAlong` in `play/tracks.ts`, which `play/town/crashing.ts` asks.
 
 ## Not there yet
 
