@@ -2,7 +2,8 @@
 import { describe, expect, test } from "vitest";
 import { afloat, bobs, type Float, sails, type Water } from "./boat";
 import { type Car, HANDS_OFF, parked, STEP, type Steering, speedOf } from "./car";
-import { DRIVES, vehicleOf } from "./vehicles";
+import { vehicleOf } from "./vehicles";
+import { DRIVES } from "./vehicles/drives";
 
 const SMALL = ["bobber", "splashback", "aquaholic", "patrol-boat"] as const;
 const BIG = ["knot-guilty", "pushover", "reel-deal", "ferrywell", "dead-weight"] as const;
