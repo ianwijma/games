@@ -261,7 +261,16 @@ const LIFE = {
   how: "fall",
 };
 const WELL = {
-  ...{ health: 100, armour: 0, condition: "up", left: 0, blows: 0, lost: 0, holds: null, helper: null },
+  ...{
+    health: 100,
+    armour: 0,
+    condition: "up",
+    left: 0,
+    blows: 0,
+    lost: 0,
+    holds: null,
+    helper: null,
+  },
   ...{ bed: null, gown: null, arrested: false, sentenced: false, kept: false, woke: 0, bill: null },
 };
 const CUFFED = { cuffs: true, arrested: false };
@@ -356,10 +365,19 @@ const SCENES = {
   "on the way, and it gets black": [[play(...ill({ ...gone, left: 4.4 })), rule]],
   "the bill": [[play(car, ...ill({ ...gone, bill: LIFE })), rule, buzz]],
   "the bill of the police": [
-    [play(...ill({ ...gone, arrested: true, kept: true, bill: { ...LIFE, how: "arrest", army: 0 } }))],
+    [
+      play(
+        ...ill({ ...gone, arrested: true, kept: true, bill: { ...LIFE, how: "arrest", army: 0 } }),
+      ),
+    ],
   ],
   "in a bed": [
-    [play(sign, ...ill({ bed: { of: "Saint Relapse", left: null }, gown: "gown", lost: 9, woke: 1 }))],
+    [
+      play(
+        sign,
+        ...ill({ bed: { of: "Saint Relapse", left: null }, gown: "gown", lost: 9, woke: 1 }),
+      ),
+    ],
   ],
   "in a bed, with a thumb": [
     [play(...ill({ bed: { of: "Saint Relapse", left: null }, gown: "gown", woke: 2 }, true)), rule],
