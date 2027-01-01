@@ -106,23 +106,23 @@ A feature is one folder, `features/<feature>/`, and one line in each list it nee
 How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor/moving-a-feature.md).
 **The first word of the name of a file is its layer,** and it only has the files it needs.
 
-| File                 | What is in it                                              | Values from               | Its line goes in                                                            |
-| -------------------- | ---------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------- |
-| `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                                                        |
-| `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`                                    |
-| `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts`                                  |
-| `actions.ts`         | Its buttons: `ActionPart`, and `HoldPart` for a held key   | As `play`                 | `play/actions.ts`, where its order says                                     |
-| `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Only packages, as `react` | `designer/wheelsigns.tsx`                                                   |
-| `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says                                      |
-| `wire.ts`            | What a page hears of it: a `WirePart`, see `room/part.ts`  | As `room`, without screen | All three lists of `room/parts.ts`                                          |
-| `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`. What it keeps beside the town: `room/cityparts.ts`      |
-| `round.ts`           | What it keeps in the save of a round, and its actions      | As `room`, without screen | `room/roundparts.ts`, `room/acts.ts`                                        |
-| `page.ts`            | What a page sends instead of doing it, and its events      | As `play`                 | `room/pagesystems.ts` in place of `rules`, `room/happenings.ts`             |
-| `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`, or of a boat `draw/hulls.ts`                             |
-| `marks.ts`           | Its marks on both maps: a `MarkPart`, `draw/markpart.ts`   | As `draw`                 | `draw/mapmarks.ts`, where its order says                                    |
-| `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                                                            |
+| File                 | What is in it                                                                                                       | Values from               | Its line goes in                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------- |
+| `types.ts`           | All that others may know of it. Write it first                                                                      | Nowhere. Types as `play`  | None                                                                        |
+| `rules.ts`           | What happens: a `System`                                                                                            | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`                                    |
+| `player.ts`          | What one player does: a part, see `play/part.ts`                                                                    | As `play`                 | A field in `play/world.ts` or `indoors.ts`                                  |
+| `actions.ts`         | Its buttons: `ActionPart`, and `HoldPart` for a held key                                                            | As `play`                 | `play/actions.ts`, where its order says                                     |
+| `icons.tsx`          | The pictures of those: `export const race = <path … />`                                                             | Only packages, as `react` | `designer/wheelsigns.tsx`                                                   |
+| `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`                                                           | As `play`                 | `play/places.ts`, where its order says                                      |
+| `wire.ts`            | What a page hears of it: a `WirePart`, see `room/part.ts`                                                           | As `room`, without screen | All three lists of `room/parts.ts`                                          |
+| `host.ts`            | What the host does with a report, see `room/handler.ts`                                                             | As `room`, without screen | `room/handlers.ts`. What it keeps beside the town: `room/cityparts.ts`      |
+| `round.ts`           | What it keeps in the save of a round, and its actions                                                               | As `room`, without screen | `room/roundparts.ts`, `room/acts.ts`                                        |
+| `page.ts`            | What a page sends instead of doing it, and its events                                                               | As `play`                 | `room/pagesystems.ts` in place of `rules`, `room/happenings.ts`             |
+| `draw.ts`            | What it adds to the picture                                                                                         | As `draw`                 | `draw/drawers.ts`, or of a boat `draw/hulls.ts`                             |
+| `marks.ts`           | Its marks on both maps: a `MarkPart`, `draw/markpart.ts`                                                            | As `draw`                 | `draw/mapmarks.ts`, where its order says                                    |
+| `sound.ts`           | What you hear of it, see `sound/part.ts`                                                                            | As `sound`                | `sound/parts.ts`                                                            |
 | `hud.tsx`, `hud.css` | Its part of the screen: `HudPart`, `LinePart`, `BoardPart`. `hud.ts` when it only says something, without a picture | As `designer`             | `designer/hudparts.ts`, or in `room/` one of `lines.ts` and `boardparts.ts` |
-| `app.tsx`, `app.css` | Its app on the phone: `AppPart`, `designer/apppart.ts`     | As `designer`             | `room/apps.tsx`, or `designer/ownapps.tsx`                                  |
+| `app.tsx`, `app.css` | Its app on the phone: `AppPart`, `designer/apppart.ts`                                                              | As `designer`             | `room/apps.tsx`, or `designer/ownapps.tsx`                                  |
 
 - "As `play`" is from `play` and from whatever `play` may use. It counts for types too, but `page`, `hud` and `app` get theirs as `room`.
 - **It never uses another feature,** no type either, and a test neither. What two of them need goes to `play`, `room` or `draw`.
