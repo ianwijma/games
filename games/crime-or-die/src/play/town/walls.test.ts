@@ -14,6 +14,7 @@ import { type Piece, SORTS } from "../../shops/pieces";
 import type { Room } from "../../shops/room";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
+import type { Guest } from "../guest";
 import type { Panel, Wall } from "../kerb";
 import type { Loose } from "../loose";
 import type { Nearby } from "../nearby";
@@ -1136,4 +1137,99 @@ test("two pieces of one wall are one blow, and a chair before it is not a part o
   expect(after(stock, { walled: NOW - 0.01 }, 5)).toEqual(light(5 * keeps));
   expect(after(stock, { broke: NOW - 0.14 }, 3.4).many).toBe(0);
   expect(after(stock, { broke: NOW - 0.14 }, 5, false)).toEqual(light(5 * keeps));
+});
+
+// --- Two cars in one step, and what is said first ---
+
+test("two cars in one step have a blow each, whatever they go through, and each driver feels their own", () => {
+  const all = fenced();
+  const { town, me, car, nearby, near, shop, bumped, torn, show } = all;
+  const friend = { shake: 0, bumped: vi.fn() };
+  const other = town.free(vehicleOf("merrow"), RED, 0.5, HERE.x, HERE.y, 0);
+  const [v, { wall, stock }] = [14, SORTS];
+  const u = shop("a", 0.6, SOLID);
+  const { front } = house(all, 0.6);
+  const meets = (kind: FenceKind) => (one: Loose, by: Guest) => {
+    near.panels = [{ ...against(one, 0.6, v), key: "piece", kind, piece: true }];
+    town.ram(one, nearby, by, () => {});
+  };
+  const enters = (at: Front) => (one: Loose, by: Guest) => {
+    near.doors = at === u ? [u] : [];
+    put(one, at, { a: 5, v });
+    town.breakIn(one, nearby, by);
+  };
+  const jumps = (one: Loose, by: Guest) => town.over(one, against(one, 0.6, v), by);
+  for (const [goes, keep, much, walled] of [
+    [enters(u), 0.66, harm(v, car.mass, 0), NOW],
+    [enters(front), 0.6, harm(v, car.mass, 0), 0],
+    [meets(wall), 0.66, harm(v, car.mass, 0), NOW],
+    [meets(stock), 0.92, 0.08 * 8, 0],
+    [jumps, 0.82, 9, 0],
+  ] as const) {
+    for (const spy of [bumped, friend.bumped, torn, show]) spy.mockClear();
+    Object.assign(me, { shake: 0 });
+    friend.shake = 0;
+    for (const one of [car, other]) {
+      Object.assign(one, { driven: false, broke: 0, walled: 0, damage: 0 });
+    }
+    goes(car, me);
+    goes(other, friend as unknown as Guest);
+    for (const one of [car, other]) {
+      expect(Math.hypot(one.vx, one.vy)).toBeCloseTo(v * keep);
+      expect(one.damage).toBeCloseTo(much);
+      expect([one.broke, one.walled]).toEqual([NOW, walled]);
+    }
+    expect(friend.bumped.mock.calls).toEqual(bumped.mock.calls);
+    expect([friend.shake, me.shake > 0]).toEqual([me.shake, true]);
+    const by = torn.mock.calls.map((call) => call.at(-1));
+    const half = by.length / 2;
+    expect(by.slice(0, half).every((who) => who === me)).toBe(true);
+    expect(by.slice(half).every((who) => who === (friend as unknown))).toBe(true);
+    expect(by.length + show.mock.calls.length).toBeGreaterThan(1);
+  }
+});
+
+test("what is said first: the front, the police, its pieces, and at the end the blow", () => {
+  /** All that the town and the driver heard, in the order they did. What broke by its own name. */
+  const said = ({ torn, crime, bumped, look, show }: ReturnType<typeof start>) =>
+    Object.entries({ torn, crime, bumped, look, show })
+      .flatMap(([name, { mock }]) =>
+        mock.calls.map((call, k) => ({
+          name: name === "torn" ? String(call[0]) : name,
+          at: mock.invocationCallOrder[k] ?? 0,
+        })),
+      )
+      .sort((a, b) => a.at - b.at)
+      .map(({ name }) => name);
+
+  // Two shops at once: all of the first one, and then the next.
+  const seam = start();
+  const u = seam.shop("a", 0.6, SOLID);
+  seam.beside(u, "b");
+  seam.goes(u, { a: 10.5, v: 14 });
+  expect(said(seam)).toEqual([
+    ...["front:a", "crime", "wall:all"],
+    ...["front:b", "crime", "wall:left", "glass:front"],
+    ...["bumped", "look"],
+  ]);
+
+  // Of a house all that goes is one crime.
+  const plain = start();
+  plain.goes(house(plain, 0.6).front, { a: 3.33, v: 14 });
+  expect(said(plain)).toEqual([...["bite:0:1:0:0:1", "bite:0:1:0:0:0"], "crime", "bumped", "look"]);
+
+  // And for an explosion each bite is one, before what the blast does behind it.
+  const blown = start();
+  const blast = vi.spyOn(blown.town.blows, "blast").mockImplementation(() => {});
+  const { front } = house(blown, 0.6);
+  const [x, y] = onMapOf(front, 0.1, 0.1);
+  blown.town.wrecks(x, y, 0, 0, 5, blown.me);
+  expect(said({ ...blown, show: blast as never })).toEqual([
+    ...["bite:0:1:0:0:0", "crime", "bite:0:1:0:3:2", "crime", "show"],
+  ]);
+
+  // Of a fence the driver feels it before it is gone.
+  const boards = fenced();
+  boards.meets([{ kind: BOARDS }, { kind: BOARDS }], { v: 20 });
+  expect(said(boards)).toEqual(["bumped", "fence:0", "bumped", "fence:1"]);
 });
