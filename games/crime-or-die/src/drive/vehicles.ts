@@ -245,13 +245,8 @@ export const TRUCKS = [
   "packhorse",
 ] as const;
 
-/**
- * What is on the road. **Nobody can add one here:** it is the first group of `FLEET`, so every vehicle of the groups behind it would get
- * another number, on the network and in every save. And `trafficIn` picks the cars that drive around by themselves only out of this group.
- * So a new one behind the last group can be driven, parked and sent, but it does not come by in the traffic. Whoever wants that has to let
- * `trafficIn` look further first, and that changes which cars drive in every city.
- */
-export const VEHICLES: Vehicle[] = [
+/** Cars, from a city car to a hot rod: the first stretch of `VEHICLES`. **Never sort or split it:** the place of each is its number. */
+const CARS: Vehicle[] = [
   make(
     "pipkin",
     "Pipkin",
@@ -440,6 +435,12 @@ export const VEHICLES: Vehicle[] = [
     1,
     "high",
   ),
+];
+/**
+ * Vans, lorries, whoever has a siren, and the machines of the city, the harbour, the airport and the farm: the second stretch of
+ * `VEHICLES`. **Never sort or split it:** the place of each is its number.
+ */
+const WORKING: Vehicle[] = [
   make(
     "tinker",
     "Tinker",
@@ -702,6 +703,12 @@ export const VEHICLES: Vehicle[] = [
     0,
     "high",
   ),
+];
+/**
+ * Two bikes, an ice cream van, buses, a digger, a fuel truck, a tram, the FBI and the army: the last stretch of `VEHICLES`. **Never sort or
+ * split it:** the place of each is its number.
+ */
+const BIKE_TO_TANK: Vehicle[] = [
   make(
     "zizzer",
     "Zizzer",
@@ -757,6 +764,13 @@ export const VEHICLES: Vehicle[] = [
   // Comes at heat 6 too, or out of the garage of a safehouse. It is as big as fits in there.
   make("army-tank", "Tank", "emergency", [7, 3.2, 2.4], "tank", { olive: 1 }, 0, "high"),
 ];
+/**
+ * What is on the road. **Nobody can add one here:** it is the first group of `FLEET`, so every vehicle of the groups behind it would get
+ * another number, on the network and in every save. And `trafficIn` picks the cars that drive around by themselves only out of this group.
+ * So a new one behind the last group can be driven, parked and sent, but it does not come by in the traffic. Whoever wants that has to let
+ * `trafficIn` look further first, and that changes which cars drive in every city.
+ */
+export const VEHICLES: Vehicle[] = [...CARS, ...WORKING, ...BIKE_TO_TANK];
 /** One car of a tram, once it is loose. */
 export const TRAMCAR = "tramcar";
 /** What carries fuel without a trailer. */
