@@ -27,7 +27,8 @@ Measured on 2 January 2027, on develop `01ce94f4`, in the same way as on the day
 | Pull requests that edit four or more hub files                   | 46%             | under 5%  | To be counted on the first 20 features after this                |
 
 - **The same game in more files:** 627 became 1,412, with 167,681 lines of code where it was 161,043 (+4%). Comments went from 19,977 to 23,502 lines, and imports from 4,027 to 8,314. 32 features have a folder of their own.
-- **The price is in the tests:** 263 test files became 631. All of them together were 58 minutes of work on CI and are 80 now. The ones from before take as long as they did.
+- **What counts as a file of the game:** every `ts` and `tsx` in `src`, without the tests, their helpers and the scenes of the lock. Of the helpers one is bigger: `draw/testworlds.ts`, with 1,090 lines.
+- **The price is in the tests:** 263 test files became 632. All of them together were 58 minutes of work on CI and are 80 now. The ones from before take as long as they did.
 - **A pull request that changes `scripts/` too** takes 10.3 minutes in the middle, of 51: then the tests of all games run.
 
 ### A new feature, after
@@ -1270,15 +1271,16 @@ Done when: Four of the five goals show a measured number.
 _Needs you._
 
 - A preview of the last commit, with the label `preview`.
-- A problem you find gets a follow-up PR.
+- What you find is compared with release 0.7.0, the last one from before the refactor. What the refactor did gets a follow-up PR. The rest
+  becomes an issue on GitHub, for after it (decision 45).
 
 Owns: Nothing.
 
-Done when: You played, and each thing you found has a PR.
+Done when: You played, and say that it counts as done.
 
 #### D1 · Done: nothing is open
 
-- Every follow-up from the two previews is merged. Nothing from the refactor is left to fix.
+- Every follow-up from the two previews for something that the refactor did is merged. Nothing from the refactor is left to fix.
 - The lead tells you. You start feature threads again, yourself.
 - The lead reminds you of two things: the refactor standards you want to set, and the new map version.
 - The list of old bugs is on GitHub as issues.

@@ -66,8 +66,12 @@ red, until somebody accepts one.
 - **`--kept`** holds the numbers of the last commit that was fine, so usually only the new commit has to play. The other one plays too
   when the scenes, the version of Node or the machine are not the same as then. A commit that differs is not kept: so it stays red
   until somebody undoes it, and then it is the same again. `--accept` keeps a commit although it differs.
-- **It never ends green without a comparison.** With nothing kept and no other commit, with this commit itself, with `--base` and no
-  `--against`, or when the other commit can play none of the scenes, it says so and is red.
+- **With `--kept` or `--against` it never ends green without a comparison.** With nothing kept and no other commit, with this commit itself,
+  or when the other commit can play none of the scenes, it says so and is red. `--base` without the two, and `--twice` with one of them, are
+  refused.
+  - **Only `--accept` can do that,** because then somebody says so: for the very first one that is kept, and when nothing could be compared.
+    Read the notice on that run.
+  - Without any of those it compares nothing, and only looks at [what is always so](#what-is-always-so).
 
 ## What they never reach
 

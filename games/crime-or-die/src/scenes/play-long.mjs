@@ -330,6 +330,9 @@ async function main() {
   await server.close();
   if (names.length === 0) throw new Error("No long scene like that");
   if (values.kept && positionals.length > 0) throw new Error("--kept is for all of them");
+  // That plays this commit twice, and no other one. So it says nothing about another commit, and is nothing to keep.
+  if (values.twice && (values.kept || values.against))
+    throw new Error("--twice compares this commit with itself: not with --against or --kept");
   // Without this it only plays this commit, and ends green.
   if (values.base && !values.against && !values.kept)
     throw new Error("--base says where the other commit is. Which one it is: --against <commit>");
