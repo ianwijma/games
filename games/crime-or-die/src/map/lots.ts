@@ -11,6 +11,8 @@ import { farmRules, layFarm, styleOf } from "./farms";
 import { layHarbour } from "./harbour";
 import { layPeak, wildLot } from "./hilltop";
 import { layLandmark } from "./landmarks";
+import { roomIn } from "./lots/house";
+import { pavementOf, rulesFor, withTheme, type ZoneRules } from "./lots/rules";
 import { chooseMalls, choosePlots, layMall, mallSize } from "./malls";
 import { chooseNature, layNature, NATURE_PARK } from "./nature";
 import { atan2, clamp, Rng } from "./num";
@@ -18,19 +20,7 @@ import { overheadOf } from "./overhead";
 import { layPark, parkRules } from "./parks";
 import { type Candidate, choosePlaces, JOBS } from "./places";
 import { cityRadiusAt, type Plan } from "./plan";
-import {
-  area,
-  centroid,
-  clip,
-  extent,
-  holds,
-  inset,
-  type Poly,
-  PolyList,
-  polyAt,
-  spanAt,
-  tightBox,
-} from "./poly";
+import { area, centroid, clip, holds, inset, type Poly, PolyList, polyAt, tightBox } from "./poly";
 import {
   AIRPORT,
   numberOf,
@@ -45,7 +35,7 @@ import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
 import { heightAt } from "./terrain";
-import { THEMES, type Theme } from "./themes";
+import { THEMES } from "./themes";
 import {
   type Bridge,
   BUILDING,
@@ -67,63 +57,12 @@ import { Yard } from "./yards/yard";
 
 export { polyAt };
 
-interface ZoneRules {
-  floorsMin: number;
-  floorsMax: number;
-  lotWidth: number;
-  lotDepth: number;
-  cover: number;
-  garden: number;
-  alleys: number;
-  back: number;
-  courts: number;
-  empty: number;
-  floorHeight: number;
-}
-
-function rulesFor(settings: Settings, zone: number): ZoneRules {
-  const at = (what: string) => numberOf(settings, `${ZONES[zone]}-${what}`);
-  return {
-    floorsMin: at("floors-min"),
-    floorsMax: Math.max(at("floors-min"), at("floors-max")),
-    lotWidth: at("lot-width"),
-    lotDepth: at("lot-depth"),
-    cover: at("building-cover") / 100,
-    garden: at("front-garden"),
-    alleys: at("alleys"),
-    back: at("back-alleys"),
-    courts: at("courts"),
-    empty: at("empty-lots"),
-    floorHeight: ZONES[zone] === "industry" ? 8 : 3.5,
-  };
-}
-
-/** The rules of a zone, with what the theme of the district says instead. */
-const withTheme = (r: ZoneRules, t: Theme): ZoneRules => ({
-  ...r,
-  empty: t.empty ?? r.empty,
-  alleys: t.alleys ?? r.alleys,
-  courts: t.courts ?? r.courts,
-  floorsMax: Math.max(r.floorsMin, r.floorsMax * (t.tall ?? 1)),
-  floorsMin: r.floorsMin * Math.min(1, t.tall ?? 1),
-});
-
 const COUNTRY = ZONES.indexOf("countryside");
 const RICH = ZONES.indexOf("rich-side");
 /** What stands on a hillside, the first one most. */
 const HILLSIDE = ["villa", "corner-house", "bungalow", "house-garage"].map((name) =>
   DESIGNS.findIndex((d) => d.name === name),
 );
-
-/** Next to a highway it is a verge with a crash barrier instead of a pavement. */
-export const pavementOf = (tag: number, pavement: number, zone = -1): number => {
-  if (tag === ROAD.highway) return pavement * 1.4;
-  // Shopping streets have room for tables outside.
-  const shops = SHOPPING[zone] ?? 1;
-  return pavement * Math.max(tag === ROAD.boulevard ? 1.6 : 1, shops);
-};
-/** How wide the pavement is in each zone, compared with a normal one, in the order of `ZONES`. */
-const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1, 1];
 /** Zones where shops with a car park in front come up on any lot. */
 const MALLS = [3, 5, 6];
 /** What takes a block of its own, after the malls, and the setting that says how much of it. */
@@ -141,67 +80,6 @@ const DIRTY = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0];
 
 /** Zones without a blade of grass next to the highway: downtown, both coasts and the works. */
 const STONY = [0, 1, 3, 5, 6];
-
-interface Room {
-  /** Left and right end, the front line and the depth, in the lot's own directions. */
-  lo: number;
-  hi: number;
-  front: number;
-  deep: number;
-}
-
-/**
- * The best rectangle for a building inside a lot. A slanted or dented lot gets several tries: a bit
- * further from the street, or less deep.
- */
-function roomIn(lot: Poly, ux: number, uy: number, garden: number, size: number): Room | null {
-  const e = extent(lot, ux, uy);
-  const depth = e.v1 - e.v0;
-  const first = e.v0 + Math.min(garden, depth * 0.35);
-  const last = e.v1 - Math.min(garden * 0.5, depth * 0.2) - 0.1;
-  let best: Room | null = null;
-  let bestScore = 0;
-  for (let a = 0; a < 5; a++) {
-    const front = first + (last - first) * a * 0.12 + 0.05;
-    for (const part of [1, 0.8, 0.6, 0.42]) {
-      const deep = (last - front) * part;
-      if (deep < 5) break;
-      const near = spanAt(lot, ux, uy, front);
-      const rear = spanAt(lot, ux, uy, front + deep);
-      if (!near || !rear) continue;
-      let lo = Math.max(near[0], rear[0]);
-      let hi = Math.min(near[1], rear[1]);
-      const corners: number[] = [];
-      for (let i = 0; i < lot.x.length; i++) {
-        const v = (lot.y[i] as number) * ux - (lot.x[i] as number) * uy;
-        if (v <= front || v >= front + deep) continue;
-        corners.push((lot.x[i] as number) * ux + (lot.y[i] as number) * uy);
-        const span = spanAt(lot, ux, uy, v);
-        if (!span) continue;
-        lo = Math.max(lo, span[0]);
-        hi = Math.min(hi, span[1]);
-      }
-      const width = hi - lo;
-      if (width < 5) continue;
-      // Close to the street counts, so shop fronts stay in line.
-      const score = width * deep * (1 - a * 0.08);
-      if (score <= bestScore) continue;
-      // A dent can still reach in from the front or the back.
-      let clear = !corners.some((u) => u > lo + 0.2 && u < hi - 0.2);
-      for (let s = 0; s <= 4 && clear; s++) {
-        const u = lo + 0.2 + ((width - 0.4) * s) / 4;
-        for (const v of [front + 0.2, front + deep - 0.2]) {
-          clear = clear && holds(lot, u * ux - v * uy, u * uy + v * ux);
-        }
-      }
-      if (!clear) continue;
-      best = { lo, hi, front, deep };
-      bestScore = score;
-    }
-    if (bestScore > size * 0.7) break;
-  }
-  return best;
-}
 
 export function buildLots(
   settings: Settings,
