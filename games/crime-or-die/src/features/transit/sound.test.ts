@@ -1,9 +1,10 @@
 /** What somebody hears of the train that they are in: the gong when they get on, and the rails under it. What drives by: `trains.test.ts`. */
 import { expect, test, vi } from "vitest";
-import { door, ride } from "./ears/body";
-import { rails, train } from "./hums/trains";
-import type { Hearing, Humming } from "./part";
-import { EARS, HUMS } from "./parts";
+import { door } from "../../sound/ears/body";
+import { train } from "../../sound/hums/trains";
+import type { Hearing, Humming } from "../../sound/part";
+import { EARS, HUMS } from "../../sound/parts";
+import { rails, ride } from "./sound";
 
 /** Two who listen, each with ears of their own. Only what these two parts ask of a world is in there. */
 function listener() {

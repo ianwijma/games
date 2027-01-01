@@ -1,8 +1,9 @@
 /** Getting on and off, and a train that comes while they stand on its track: for two who travel over lines on paper, see `testtransit.ts`. */
 import { describe, expect, test } from "vitest";
-import { inStation, onMap } from "../map/stations";
-import type { Island, System } from "../map/types";
-import type { Vehicles } from "../traffic/departures";
+import { inStation, onMap } from "../../map/stations";
+import type { Island, System } from "../../map/types";
+import type { Vehicles } from "../../traffic/departures";
+import { getOn } from "./rules";
 import {
   LINE,
   momentOf,
@@ -15,7 +16,6 @@ import {
   turned,
   type Who,
 } from "./testtransit";
-import { getOn } from "./travel";
 
 const {
   paper,

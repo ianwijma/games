@@ -2,11 +2,11 @@
  * Going by tram, bus, metro and elevated train: what the board at a stop says, going down to a platform,
  * getting on and getting off. No screen. Whoever runs the vehicles tells where they are: see `Vehicles`.
  */
-import { titleOf } from "../map/board";
-import { floorOfLine } from "../map/floors";
-import { Trips } from "../map/journey";
-import { inStation, onMap } from "../map/stations";
-import { heightAt } from "../map/terrain";
+import { titleOf } from "../../map/board";
+import { floorOfLine } from "../../map/floors";
+import { Trips } from "../../map/journey";
+import { inStation, onMap } from "../../map/stations";
+import { heightAt } from "../../map/terrain";
 import type {
   City,
   Kerbside,
@@ -16,12 +16,12 @@ import type {
   Transit,
   TransitLine,
   TransitStop,
-} from "../map/types";
-import { hallId } from "../shops/company";
-import type { Passing, Standing, VehicleId, Vehicles } from "../traffic/departures";
-import { Concourse } from "./concourse";
-import { type Footing, type Stand, type StationWalk, walkAt } from "./stationwalk";
-import type { Board, Choice } from "./travelsign";
+} from "../../map/types";
+import { Concourse } from "../../play/concourse";
+import { type Footing, type Stand, type StationWalk, walkAt } from "../../play/stationwalk";
+import { hallId } from "../../shops/company";
+import type { Passing, Standing, VehicleId, Vehicles } from "../../traffic/departures";
+import type { Board, Choice } from "./types";
 
 /** Somewhere in a station, from the first stair to the rails, or on board. */
 export type Travel =

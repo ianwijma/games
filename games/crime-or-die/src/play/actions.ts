@@ -15,13 +15,13 @@ import { drops, picksUp, robs } from "../features/finds/actions";
 import { lifts, putsDown, talks, works } from "../features/jobs/actions";
 import { races } from "../features/races/actions";
 import { pullsOpen } from "../features/ships/actions";
+import { boards, boardsLater } from "../features/transit/actions";
 import { loads, opensGate } from "../features/warehouses/actions";
 import type { ActionOf, ActionPart, HoldPart, Look, Place } from "./actionpart";
 import { reads } from "./actions/day";
 import { dropsTrailer, getsIn, getsOut, takesWheel, wears } from "./actions/driving";
 import { helps } from "./actions/health";
 import { usesWaterDoor } from "./actions/safehouses";
-import { boards, boardsLater } from "./actions/transit";
 import type { Does } from "./keys";
 import type { World } from "./world";
 

@@ -3,9 +3,9 @@
  * on the second island: so its first landing lies where the first line has its second. In a real city: `ferrytrip.test.ts`.
  */
 import { expect, test } from "vitest";
-import { APRON } from "../map/quays/ferries";
-import { type Ferries, type FerryLine, LIVERY } from "../traffic/ferries";
-import { ferrySign, landingAt } from "./ferrysign";
+import { APRON } from "../../map/quays/ferries";
+import { type Ferries, type FerryLine, LIVERY } from "../../traffic/ferries";
+import { ferrySign, landingAt } from "./rules-ferry";
 import { momentOf, NAMES, OTHER_PIERS, PIERS, paperFerry, planner, spotAt } from "./testtransit";
 
 const paper = paperFerry();

@@ -1,20 +1,20 @@
 /** Transit on the phone: whoever does what it says gets there, and whoever does not gets another plan. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { titleOf } from "../map/board";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { onMap } from "../map/stations";
-import type { City } from "../map/types";
-import type { Friend } from "../people/health";
-import { Flow } from "../traffic/flow";
-import { Rides } from "../traffic/rides";
-import { Guide } from "./guide";
-import { testSpot } from "./testspot";
-import { type Step, Transit } from "./transit";
-import { getOn } from "./travel";
-import { World } from "./world";
+import { HANDS_OFF } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { titleOf } from "../../map/board";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { onMap } from "../../map/stations";
+import type { City } from "../../map/types";
+import type { Friend } from "../../people/health";
+import { Guide } from "../../play/guide";
+import { testSpot } from "../../play/testspot";
+import { World } from "../../play/world";
+import { Flow } from "../../traffic/flow";
+import { Rides } from "../../traffic/rides";
+import { getOn } from "./rules";
+import { type Step, Transit } from "./rules-plan";
 
 vi.setConfig({ testTimeout: 60_000 });
 

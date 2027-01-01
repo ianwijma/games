@@ -6,16 +6,16 @@
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { Journey, Leg, Ride } from "../map/journey";
-import type { Goal } from "../play/goal";
-import { numberOn, paperFerry, planner, spotAt, turned } from "../play/testtransit";
-import type { Step, Transit } from "../play/transit";
-import type { World } from "../play/world";
-import type { Hands, OwnNow } from "./apppart";
-import { type Leads, useGuide } from "./navigate";
-import { OWN_APPS } from "./ownapps";
-import { outline } from "./testscreen";
-import { sayTransit } from "./transit";
+import type { Hands, OwnNow } from "../../designer/apppart";
+import { type Leads, useGuide } from "../../designer/navigate";
+import { OWN_APPS } from "../../designer/ownapps";
+import { outline } from "../../designer/testscreen";
+import type { Journey, Leg, Ride } from "../../map/journey";
+import type { Goal } from "../../play/goal";
+import type { World } from "../../play/world";
+import { sayTransit } from "./app-trip";
+import type { Step, Transit } from "./rules-plan";
+import { numberOn, paperFerry, planner, spotAt, turned } from "./testtransit";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;

@@ -3,12 +3,12 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import type { Board } from "../play/travelsign";
-import type { Departure } from "../traffic/departures";
-import { HUD } from "./hudparts";
-import type { HudNow } from "./part";
-import type { Seen } from "./seen";
-import { outline } from "./testscreen";
+import { HUD } from "../../designer/hudparts";
+import type { HudNow } from "../../designer/part";
+import type { Seen } from "../../designer/seen";
+import { outline } from "../../designer/testscreen";
+import type { Departure } from "../../traffic/departures";
+import type { Board } from "./types";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;

@@ -5,20 +5,20 @@
 import { STEP } from "../../drive/car";
 import type { City } from "../../map/types";
 import { painOf } from "../../people/health";
+import type { Concourse } from "../../play/concourse";
+import { carOf } from "../../play/guest";
+import type { Guide } from "../../play/guide";
+import { APART } from "../../play/height";
+import { Part } from "../../play/part";
+import { isStanding, trainAt } from "../../play/tracks";
+import type { Wish } from "../../play/world";
+import { RUN, runs, WALK } from "../../play/world/pace";
 import type { Vehicles } from "../../traffic/departures";
 import type { Sailing } from "../../traffic/ferries";
-import type { Concourse } from "../concourse";
-import { ferrySign } from "../ferrysign";
-import { carOf } from "../guest";
-import type { Guide } from "../guide";
-import { APART } from "../height";
-import { Part } from "../part";
-import { isStanding, trainAt } from "../tracks";
-import { Transit as Plan } from "../transit";
-import { Travels } from "../travel";
-import type { Board, Choice } from "../travelsign";
-import type { Wish } from "../world";
-import { RUN, runs, WALK } from "./pace";
+import { Travels } from "./rules";
+import { ferrySign } from "./rules-ferry";
+import { Transit as Plan } from "./rules-plan";
+import type { Board, Choice } from "./types";
 
 /** Where somebody is when they travel, and what they can do there. Null: in this city nothing drives. */
 export type Travelling = Travels | null;

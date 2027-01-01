@@ -1,17 +1,17 @@
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { vehicleOf } from "../drive/vehicles";
-import { titleOf } from "../map/board";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { inStation, onMap } from "../map/stations";
-import type { City, System } from "../map/types";
-import { Flow } from "../traffic/flow";
-import { Rides } from "../traffic/rides";
-import { actionsOf, wanted } from "./actions";
-import { getOn } from "./travel";
-import { type Wish, World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { vehicleOf } from "../../drive/vehicles";
+import { titleOf } from "../../map/board";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { inStation, onMap } from "../../map/stations";
+import type { City, System } from "../../map/types";
+import { actionsOf, wanted } from "../../play/actions";
+import { type Wish, World } from "../../play/world";
+import { Flow } from "../../traffic/flow";
+import { Rides } from "../../traffic/rides";
+import { getOn } from "./rules";
 
 vi.setConfig({ testTimeout: 90_000 });
 

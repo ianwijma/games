@@ -3,15 +3,15 @@
  * and the stations are made up here, so everything is exactly where a test wants it. Real ones: `travel.test.ts` and `railway.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { painOf } from "../people/health";
-import { APART } from "./height";
-import { PLAIN, testSpot } from "./testspot";
-import { sameStreet } from "./teststreet";
-import { when } from "./testwhen";
-import type { Wish } from "./world";
+import { STEP } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { painOf } from "../../people/health";
+import { APART } from "../../play/height";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { sameStreet } from "../../play/teststreet";
+import { when } from "../../play/testwhen";
+import type { Wish } from "../../play/world";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

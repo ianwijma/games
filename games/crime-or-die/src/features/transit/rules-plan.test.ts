@@ -3,12 +3,11 @@
  * theirs, and they stand at two sides of one stop. In a real city: `transit.test.ts` and `ferrytrip.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import type { Journey, Leg, Ride } from "../map/journey";
-import { leavingAt } from "../map/journey";
-import { onMap } from "../map/stations";
-import type { Island, TransitStop } from "../map/types";
-import type { Friend } from "../people/health";
-import type { Goal } from "./goal";
+import { type Journey, type Leg, leavingAt, type Ride } from "../../map/journey";
+import { onMap } from "../../map/stations";
+import type { Island, TransitStop } from "../../map/types";
+import type { Friend } from "../../people/health";
+import type { Goal } from "../../play/goal";
 import {
   LINE,
   momentOf,

@@ -18,6 +18,8 @@ import { canRace, enters, nextMark, waitsForStart } from "../features/races/play
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { OnDeck } from "../features/ships/player";
 import type { Way } from "../features/ships/types";
+import { Transit, type Travelling } from "../features/transit/player";
+import type { Board, Choice } from "../features/transit/types";
 import { loadsUp, stockHere } from "../features/warehouses/player";
 import type { System } from "../map/types";
 import { ARMS, type Gear, threatOf } from "../people/arms";
@@ -50,7 +52,6 @@ import type { Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import { Town } from "./town";
-import type { Board, Choice } from "./travelsign";
 import { showsFrom } from "./upgrades";
 import { isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
@@ -79,7 +80,6 @@ import { Payouts } from "./world/payouts";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
-import { Transit, type Travelling } from "./world/transit";
 import {
   airportSpot,
   boatAt,

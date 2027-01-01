@@ -1,6 +1,6 @@
 /** Getting on and off what drives by a timetable, and down to its platform. It has two places in the list. */
-import type { ActionOf, ActionPart } from "../actionpart";
-import type { World } from "../world";
+import type { ActionOf, ActionPart } from "../../play/actionpart";
+import type { World } from "../../play/world";
 
 const rides = (me: World) => {
   const lines = me.choices();
