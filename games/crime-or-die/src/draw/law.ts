@@ -1,6 +1,6 @@
 /**
  * What of the police is drawn together with a car or somebody on the street: the lights of their cars, a phone over the head of who calls them,
- * and sparks from the rims of a car with flat tyres. The spikes are in `features/police/draw.ts`, and the maps in `mapmarks/police.ts`.
+ * and sparks from the rims of a car with flat tyres. The spikes and the maps are in `features/police/`: `draw.ts` and `marks.ts`.
  */
 import type { Loose } from "../play/loose";
 import { BLUE, RED } from "./lawcolours";

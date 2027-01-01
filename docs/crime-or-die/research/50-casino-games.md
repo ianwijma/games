@@ -352,13 +352,13 @@ generator whose state is one number. Every other page only sees what it is sent.
 
 ### What a day earns
 
-| What                                     | Pays                                         | Mark                 |
-| ---------------------------------------- | -------------------------------------------- | -------------------- |
-| Quota, day 1, one player, 15 minutes     | $5,000, so **$333 a minute**                 | M, README            |
-| Quota, day 10, one player, normal        | $14,000, so $933 a minute                    | M, README            |
-| A stolen car in the harbour              | $200, $500 or $1,200. Less when it is dented | M, `play/dealers.ts` |
-| The same at a chop shop                  | 70% of that                                  | M, `play/dealers.ts` |
-| Holding up a shop, a job (not all built) | $250 to $750, $500 to $1,000                 | M, README            |
+| What                                     | Pays                                         | Mark                           |
+| ---------------------------------------- | -------------------------------------------- | ------------------------------ |
+| Quota, day 1, one player, 15 minutes     | $5,000, so **$333 a minute**                 | M, README                      |
+| Quota, day 10, one player, normal        | $14,000, so $933 a minute                    | M, README                      |
+| A stolen car in the harbour              | $200, $500 or $1,200. Less when it is dented | M, `features/dealers/rules.ts` |
+| The same at a chop shop                  | 70% of that                                  | M, `features/dealers/rules.ts` |
+| Holding up a shop, a job (not all built) | $250 to $750, $500 to $1,000                 | M, README                      |
 
 ### The purse: one rule against every trick (I)
 
@@ -707,4 +707,4 @@ casino (V L1). Ours is the second kind.
 
 **Cheating.** C1 V [cheating in casinos](https://en.wikipedia.org/wiki/Cheating_in_casinos) · C2 V [late bets](https://en.wikipedia.org/wiki/Late_betting) · C3 V [counting cards](https://oddsbar.ca/card-counting/).
 
-**Our own code and documents:** `shops/casino.ts`, `shops/games.ts`, `shops/kinds.ts`, `draw/gamethings.ts`, `play/dealers.ts`, `packages/game/src/random.ts`, `packages/realtime/src/types.ts`, [architecture.md](../../architecture.md), [into-the-game.md](../into-the-game.md), [day.md](../day.md), [police.md](../police.md), [README](../README.md).
+**Our own code and documents:** `shops/casino.ts`, `shops/games.ts`, `shops/kinds.ts`, `draw/gamethings.ts`, `features/dealers/rules.ts`, `packages/game/src/random.ts`, `packages/realtime/src/types.ts`, [architecture.md](../../architecture.md), [into-the-game.md](../into-the-game.md), [day.md](../day.md), [police.md](../police.md), [README](../README.md).
