@@ -1,4 +1,7 @@
-/** Turns buildings and small things into numbers for the graphics card, patch by patch. */
+/**
+ * Turns buildings and small things into numbers for the graphics card, patch by patch. What you see of the ways into a building is in
+ * `meshes/doorways.ts`.
+ */
 import { baysOf, isOffBeach } from "../map/beaches";
 import { finish } from "../map/bites";
 import { DESIGNS } from "../map/designs";
