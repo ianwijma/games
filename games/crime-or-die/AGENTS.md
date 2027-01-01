@@ -131,8 +131,10 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 - **Inside it only goes down:** types, rules, wire, and then host, round or page. `player`, `actions`, `places`, `draw` and `sound` use types
   and rules, `marks` uses `draw` too, and `hud` and `app` use `draw` and `sound` too. Nothing goes round, types counted too.
 - **`app.tsx` takes nothing from its own `hud.tsx`,** or `hud.css` comes along to another place. What both show goes in `draw`, or in a
-  second file of `app`, such as `app-cards.tsx`: that one `hud` may use, and never `app.tsx` itself. **The picture of an app stands in `app.tsx`,** and not in `icons.tsx`: the wheel has to take
-  all of that one. When `hud.tsx` shows it too, it goes in `icons-app.tsx`, that both may use.
+  second file of `app`, such as `app-cards.tsx`. `hud` may use that one and never `app.tsx` itself, so it takes nothing from `app.tsx`, and
+  loads no style sheet.
+- **The picture of an app stands in `app.tsx`,** and not in `icons.tsx`: the wheel has to take all of that one. When `hud.tsx` shows it too,
+  it goes in `icons-app.tsx`, that both may use.
 - **An action never stands in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Its picture
   never in `hud.tsx`:** the wheel would load `hud.css` with it, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
