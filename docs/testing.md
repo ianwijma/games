@@ -142,7 +142,11 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
 - **A helper that more files share has no hooks.** It only runs once in a process, so a `beforeEach`, an `afterEach` or a `vi.setConfig`
   at its top counts for the first file that loads it and for no other, and nothing is red. Put those in each test file. What is made once
   for a file, such as a town, comes out of a function that each file calls: `crashTown` in `play/town/testcrash.ts`.
-- **A file gets too big?** `scripts/refactor/cut-by-subject.mjs` cuts it by subject, and proves that no test changed.
+- **A file gets too big?** `scripts/refactor/cut-by-subject.mjs` cuts it by subject, and proves that no test changed. With `--played` Vitest
+  itself counts the tests, before and after.
+  - Cut where a reader gains by it, and not for the clock alone. A cut makes no machine faster: what counts is the sum of all files.
+  - Ask `tsc --noEmit --noUnusedLocals` after it. A cut leaves names that nobody uses any more.
+  - Write the seconds of the pieces in `test-times.json` by hand. `test-times.mjs` has those of the whole file until the old runs are too old.
 - **Some big files stay whole,** because a cut costs more than it is worth. Every piece makes its own city and town, and that is about 5 seconds
   on CI: `play/step`, `play/falling`, `play/world`, `play/town/rolling`, `play/patrolwheel`, `play/patrolsteps`, `features/army/rules`,
   `features/police/rules` and `sound/order`. Or all tests use one big table: `play/actions`, `play/weapons` and `room/hear`. Others are not

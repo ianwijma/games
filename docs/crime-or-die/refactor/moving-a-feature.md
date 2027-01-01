@@ -550,6 +550,7 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
 its example, and no test of the game says so. A new list for a layer that has one already shows there too, and not when you run only the guard.
+A new `"*"` under `lists` in `structure.json` needs its file in the made-up game of that test, or some 40 of its tests do not run at all (X7).
 
 **And the lint, that `npm run check` does not do.** Between 266 warnings nobody sees the one error, so ask for errors only, from the top of the repository. It also looks at the
 tables in documents. Two pull requests were red by the width of a table, after "lint is green":
@@ -667,7 +668,9 @@ done
 git -C <that checkout> checkout -- . && git -C <that checkout> clean -fd games   # it replaced the scenes in there, also with new files of yours
 ```
 
-Without `--against` it compares nothing, and ends with 0 when no rule breaks. **Do you have to merge while it plays from your worktree?** Do that in another checkout, or the game changes under the run.
+**The lock as a whole, `scenes-compare.mjs`, does not fit in 6 GB either:** it is four processes. Play its parts one by one, with `play.mjs --part 1/2` on both sides, and compare the two folders with its `compareFolders`.
+
+Without `--against` the long evening compares nothing, and ends with 0 when no rule breaks. **Do you have to merge while it plays from your worktree?** Do that in another checkout, or the game changes under the run.
 
 ## Traps
 
@@ -708,7 +711,10 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
   and not "what is left of the buyers".
 - **`vi.mock` is invisible to the planter.** A test with it is not run for a planted mistake, unless it gets a process of its own. Make a small real city, with the one thing in it that you ask about.
 - **A test about the edge of a tick** asks right before it and right after it. Exactly on the tick it is a matter of rounding.
-- **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
+- **Check what the text of your pull request says about a test, and count again before you write a number.** The pilot promised a test that was not there, and part X7 had three numbers wrong: of fields, places and tests.
+- **First show that a test can fail.** One of X7 held "no report goes up" for a car that would not have sent one anyway. So let it hold first that it does go up when nothing is wrong.
+- **A test makes names up in a text,** as `"floating()"` in the test of the keys, or writes one with `Object.assign(me, …)`. No compiler sees either: see "Traps" in `AGENTS.md`. Search between quotes before you move a name.
+- **`import()` of a path that is worked out** stops every program that moves code. Read the text of that file instead.
 - **You say that something has no test?** Search for the name of the function in all tests, and not for a file with its name. The wheel of a boat (X10) was tested in `wheel.test.ts`, with that of a car, and got the same tests twice.
 - **`UNORDERED` of `scenes/shape.ts` asks where a field is shown.** State that `MOVED` puts back in the town keeps its word in the line of `Town`. A line for your own class does nothing there, and then the scenes are red by the order of a set.
 - **A private method of the town that `townstep.test.ts` listens to, as `waves`,** stands by name in `scripts/refactor/part-plans-town.mjs` and `part-out.test.mjs` too. Only `npm run check` sees that.

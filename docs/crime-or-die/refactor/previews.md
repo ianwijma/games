@@ -45,3 +45,31 @@ The machine was busy, and the old version differs up to 1.8% from itself. The li
 ### What the owner found
 
 Played on 2027-01-01, a quick test: "it looks working", and the work may go on. Nothing to repair.
+
+## Preview 2: every feature has its place (part P2)
+
+- **The commit:** 01ce94f4ce1dc50aa85507ace46efbab727ccb5b on `develop`, of 2027-01-02. This chapter is the only thing that the preview
+  has more. From here on only tests and documents change.
+- **What to try, 20 minutes, with a guest, and with the sound on:** no machine can hear the sound.
+
+| Minutes | Do                                                                                | Listen and look for                                                    |
+| ------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 5       | Drive, crash, a few weapons, a grenade, a burning bottle                          | The engine, shots, glass, fire                                         |
+| 5       | Get wanted until the helicopter comes, set off an alarm, and get arrested or hurt | The rotor, the siren, the alarm. The black screen, the bed or the cell |
+| 4       | A casino: one table and one machine. And an arcade                                | Coins, cards, the wheel, the money                                     |
+| 3       | A boat or the harbour, and a tram or the metro                                    | Water, the horn, the doors                                             |
+| 3       | A day with a quota: the morning, a job, the report at night                       | The bells, the money, what the board says                              |
+
+**Known, and not of the refactor:** for a guest a burning bottle can break again and again (#693), and the map maker's "Save as level…"
+gives no file (#558).
+
+### What the owner found
+
+Played on 2027-01-02: small things only, and the preview counts as done (decision 45). Each one is compared with release 0.7.0, the last
+one from before the refactor. What the refactor did is repaired before it is called done, and the rest after it.
+
+| What                                                                       | The refactor's fault                                                |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Drive into the side of a moving train, and the car flies off and burns     | No. `takesAlong` in `play/tracks.ts` is the same, word for word     |
+| The police lose you at once when you get away                              | No. That is decision 58 of the game. A cooldown there is a wish now |
+| A car that goes down the tracks of the train looks as if it is upside down | No. It does the same on the site from before the refactor           |
