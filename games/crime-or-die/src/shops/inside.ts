@@ -1,6 +1,10 @@
 /**
  * Who is in a shop: they look at things, queue up, pay and make room for you. How they come in, leave again and get away when
  * something happens is in `comings.ts`. No screen.
+ *
+ * Here are who is in there, one step of all of them, and how whoever plays gets through between them. Each other subject is a file in
+ * `inside/`, as functions that get the shop first: violence, a hold-up, officers in a station, the guards of a hospital, what breaks,
+ * and where somebody is. Its line stays in this class, and everybody calls that. Its state stays here too.
  */
 import { hashText, Rng } from "../map/num";
 import { FOLK, lookOf } from "../people/folk";
@@ -178,6 +182,9 @@ export class Inside implements Company, ShopFloor {
   leavers(): Leaver[] {
     return leavers(this);
   }
+
+  // --- How they walk ---
+
   /**
    * How somebody walks there, round everything and through the doors. Also not through a window that is broken, which only
    * whoever plays does. Null: they cannot get there.
@@ -199,7 +206,7 @@ export class Inside implements Company, ShopFloor {
     return handsUp(this, p, at, seconds, foe);
   }
 
-  // --- In a station ---
+  // --- What they see ---
 
   /** Whether nothing but glass and furniture stands between two spots. */
   sees(p: Point, q: Point): boolean {
@@ -259,6 +266,8 @@ export class Inside implements Company, ShopFloor {
   dismiss() {
     return dismiss(this);
   }
+
+  // --- All day, and whoever plays among them ---
 
   browse(): Stand {
     const { spots } = this.room;
@@ -441,9 +450,10 @@ export class Inside implements Company, ShopFloor {
     }
   }
 
-  // --- What breaks (feedback 187, 188, 204 and 209) ---
+  // --- What breaks: see `inside/breaks.ts` ---
 
-  // These fields are for `inside/` alone. Everybody else asks `pieces`, `broken`, `scorched`, `shut` and `wears`.
+  // These fields, and those below the lines that hand on, are for `inside/` alone. Everybody else asks `pieces`, `broken`, `scorched`,
+  // `shut` and `wears`.
   all: readonly Piece[] | null = null;
   left: readonly Piece[] = [];
   /** What is broken here, in the order of the room. */
@@ -452,8 +462,6 @@ export class Inside implements Company, ShopFloor {
   gaps: readonly Piece[] = [];
   known = -1;
   fresh: Piece[] = [];
-
-  // --- What breaks: see `inside/breaks.ts` ---
 
   look() {
     return look(this);
