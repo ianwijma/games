@@ -116,6 +116,22 @@ describe("all that is at work in a city", () => {
     );
   });
 
+  test("a box changes hands at the very second: on the ship, at the trailer and at the stack", () => {
+    const loads = (m: Machine, t: number) =>
+      works.hookOf(m, m.phase + 40 * CYCLE + t).load !== null;
+    const at = (what: string, job: string) =>
+      works.machines.find((m) => m.what === what && m.job === job) as Machine;
+    const ends = [0.01, 1.99, 2.01, 34.99, 35.01, 59.9];
+    const [on, off] = [true, false];
+    const all = (m: Machine) => ends.map((t) => loads(m, t));
+    expect(all(at("gantry", "import"))).toEqual([off, off, on, on, off, off]);
+    expect(all(at("gantry", "export"))).toEqual([on, on, off, off, on, on]);
+    const yard = [4.99, 5.01, 17.99, 18.01, 29.99, 30.01];
+    const stack = (m: Machine) => yard.map((t) => loads(m, t));
+    expect(stack(at("strider", "import"))).toEqual([off, on, on, off, off, off]);
+    expect(stack(at("strider", "export"))).toEqual([off, on, on, on, on, off]);
+  });
+
   test("how a digger swings", () => {
     // Those who only just go to the one side or the other.
     const off = (m: Machine) => Math.abs(m.dice - 0.5);
