@@ -1,8 +1,8 @@
 /**
  * Somebody who plays, in the town: what makes them, what the town and the screen may ask of them, the order of a step in `move`, and what
- * the one key does first in `use`. What they do in it is in `world/`, one file for each thing. A name that others use stays here as one
- * line that hands it on: see `part.ts`. Everything that is not theirs alone is in `town.ts`, and the shops they go into in `indoors.ts`.
- * No screen and no dice of its own.
+ * the one key does first in `use`. What they do in it is in `world/`, one file for each thing. A name that many use, or that a test makes up,
+ * stays here as one line that hands it on: see `part.ts`. Who else wants something of a part asks the part: `me.deck.carried()`. Everything
+ * that is not theirs alone is in `town.ts`, and the shops they go into in `indoors.ts`. No screen and no dice of its own.
  */
 import { type Box, type Help, STEP } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
@@ -26,7 +26,6 @@ import type { Way } from "../features/ships/types";
 import { Transit, type Travelling } from "../features/transit/player";
 import type { Board, Choice } from "../features/transit/types";
 import { loadsUp, stockHere } from "../features/warehouses/player";
-import type { System } from "../map/types";
 import { ARMS, type Gear, threatOf } from "../people/arms";
 import { type Friend, painOf } from "../people/health";
 import type { Company } from "../shops/company";
@@ -88,23 +87,11 @@ import {
   boatsHere,
   marinaAt,
   marinasHere,
-  visitAirport,
-  visitBoat,
-  visitHighway,
-  visitMarina,
   visitPavement,
   visitSpot,
-  visitStop,
 } from "./world/visits";
 import { around, walk } from "./world/walking";
 import { Wearing } from "./world/wearing";
-
-export { boxesOf } from "./boxes";
-export type { Effect } from "./effects";
-export type { Hero } from "./guest";
-export type { ParkedLook } from "./kerb";
-export type { Dropped, Loose } from "./loose";
-export { keyOf } from "./nearby";
 
 export class World extends Indoors implements Guest {
   readonly hero: Hero;
@@ -620,12 +607,6 @@ export class World extends Indoors implements Guest {
   airportSpot(): Before | null {
     return airportSpot(this);
   }
-  visitAirport(): boolean {
-    return visitAirport(this);
-  }
-  visitHighway(): boolean {
-    return visitHighway(this);
-  }
   closestDealer(what: Dealer, beyond = -1): Pad | null {
     return closestDealer(this, what, beyond);
   }
@@ -641,9 +622,6 @@ export class World extends Indoors implements Guest {
   marinaAt(n: number): { x: number; y: number } | null {
     return marinaAt(this, n);
   }
-  visitMarina(n: number): boolean {
-    return visitMarina(this, n);
-  }
   boatAt(key: string): { x: number; y: number } | null {
     return boatAt(this, key);
   }
@@ -652,12 +630,6 @@ export class World extends Indoors implements Guest {
   }
   visitShip(id: string): boolean {
     return this.deck.visitShip(id);
-  }
-  visitBoat(key: string): boolean {
-    return visitBoat(this, key);
-  }
-  visitStop(system: System): boolean {
-    return visitStop(this, system);
   }
 
   // --- The door of a safehouse at the water: see `features/safehouses/player.ts` ---
@@ -952,9 +924,6 @@ export class World extends Indoors implements Guest {
 
   get railway(): boolean {
     return this.transit.railway;
-  }
-  rises() {
-    return this.transit.rises();
   }
   get halls(): Transit["halls"] {
     return this.transit.halls;
