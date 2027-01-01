@@ -103,7 +103,7 @@ export class Casinos {
   }
 
   /** Whether they play somewhere. */
-  has(by: Guest): boolean {
+  plays(by: Guest): boolean {
     return this.seated.has(by);
   }
   /** Whether somebody sits there. */

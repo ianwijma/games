@@ -111,19 +111,19 @@ describe("sitting down", () => {
     room.run(2.5);
     a.wish = {};
     expect(a.me.seat).not.toBeNull();
-    expect(room.live.town.casinos.has(visitor(a))).toBe(true);
+    expect(room.live.town.casinos.plays(visitor(a))).toBe(true);
     a.me.use();
     room.run(0.2);
     expect(a.me.seat).toBeNull();
     room.run(0.4);
-    expect(room.live.town.casinos.has(visitor(a))).toBe(false);
+    expect(room.live.town.casinos.plays(visitor(a))).toBe(false);
     expect(a.me.inside).not.toBeNull();
     b.me.play();
     room.run(1);
     b.me.hero.down = 1;
     room.run(0.4);
     expect(b.me.seat).toBeNull();
-    expect(room.live.town.casinos.has(visitor(b))).toBe(false);
+    expect(room.live.town.casinos.plays(visitor(b))).toBe(false);
   });
 });
 
@@ -195,12 +195,12 @@ describe("playing", () => {
   test("after a reload of the owner nobody sits there any more", () => {
     b.me.play();
     room.run(0.6);
-    expect(room.live.town.casinos.has(visitor(b))).toBe(true);
+    expect(room.live.town.casinos.plays(visitor(b))).toBe(true);
     room.reload(room.save());
     room.run(5);
     // Their page still thought that they sat there.
     expect(b.me.seat).toBeNull();
-    expect(room.live.town.casinos.has(visitor(b))).toBe(false);
+    expect(room.live.town.casinos.plays(visitor(b))).toBe(false);
   });
 });
 

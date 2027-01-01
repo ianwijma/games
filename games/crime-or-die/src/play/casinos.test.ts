@@ -308,7 +308,7 @@ describe("sitting down", () => {
     hall.walks(ann, stools[0] as { a: number; b: number });
     expect(sits(ann, 9)).toBe(false);
     expect(hall.casinos.sit(ann.self, hall.unit, 7, 0)).toBe(false);
-    expect(hall.casinos.has(ann.self)).toBe(false);
+    expect(hall.casinos.plays(ann.self)).toBe(false);
     expect(hall.casinos.view(ann.self)).toBeNull();
     // Six metres, and not one step more.
     const stool = stools[0] as { a: number; b: number };
@@ -316,7 +316,7 @@ describe("sitting down", () => {
     expect(sits(ann, 0)).toBe(false);
     hall.walks(ann, { a: stool.a, b: stool.b - 5.99 });
     expect(sits(ann, 0)).toBe(true);
-    expect(hall.casinos.has(ann.self)).toBe(true);
+    expect(hall.casinos.plays(ann.self)).toBe(true);
     hall.walks(bob, stool);
     expect(sits(bob, 0)).toBe(false);
     expect([0, 1].map((k) => hall.casinos.taken(hall.unit, n, k))).toEqual([true, false]);
@@ -531,7 +531,7 @@ describe("a bet that comes too late", () => {
     expect(hall.asks(ann, LATE, much)).toBe(0);
     hall.step();
     expect(nerves(hall, ann)).toBe(1);
-    expect(hall.casinos.has(ann.self)).toBe(true);
+    expect(hall.casinos.plays(ann.self)).toBe(true);
   }
   /** Rounds until this can be done with it. */
   function until(what: string, round: () => boolean) {
@@ -618,7 +618,7 @@ describe("a bet that comes too late", () => {
   test("one in every round, and at the fourth they are put outside", () => {
     const { hall, ann, view } = at("casino", "roulette", "roulette");
     let many = 0;
-    for (; many < 9 && hall.casinos.has(ann.self); many++) {
+    for (; many < 9 && hall.casinos.plays(ann.self); many++) {
       hall.until("the next round", () => view().phase === "bet");
       hall.asks(ann, FIELD, 25);
       hall.asks(ann, GO);
@@ -843,7 +843,7 @@ describe("behind the dealer", () => {
     const cat = hall.comes("cat");
     hall.sits(cat, hall.placeOf("roulette"));
     const [heard, coughed] = [[] as number[], [] as number[]];
-    for (let k = 0; k < 14 && hall.casinos.has(ann.self); k++) {
+    for (let k = 0; k < 14 && hall.casinos.plays(ann.self); k++) {
       hall.peeks(bob, place);
       hall.step();
       hall.casinos.cough(bob.self);
@@ -878,12 +878,12 @@ describe("behind the dealer", () => {
         hall.casinos.cough(bob.self);
         hall.walks(bob, { a: 5, b: 3 });
         hall.casinos.forgets(but.self);
-        if (!hall.casinos.has(ann.self)) continue;
+        if (!hall.casinos.plays(ann.self)) continue;
         hall.asks(ann, STAND);
         hall.step();
         hall.asks(ann, SEEN);
       }
-      expect(hall.casinos.has(ann.self)).toBe(name === "bob");
+      expect(hall.casinos.plays(ann.self)).toBe(name === "bob");
       expect(hall.casinos.barred(but.self)).toEqual([]);
       return many;
     };
@@ -992,7 +992,7 @@ describe("whoever is thrown out", () => {
       if (k === 3) Object.assign(ann, { shop: undefined });
       hall.asks(ann, LATE, 25);
     }
-    expect(hall.casinos.has(ann.self)).toBe(false);
+    expect(hall.casinos.plays(ann.self)).toBe(false);
     expect(hall.casinos.barred(ann.self)).toEqual([]);
     ann.shop = DOOR;
     expect(hall.sits(ann, hall.placeOf("roulette"))).toBe(false);
@@ -1012,7 +1012,7 @@ describe("whoever is thrown out", () => {
     const late = view().late?.[1] ?? 0;
     expect(late).toBeGreaterThan(0);
     hall.asks(ann, LATE, 25);
-    expect(hall.casinos.has(ann.self)).toBe(false);
+    expect(hall.casinos.plays(ann.self)).toBe(false);
     // The chip won already, and that would have come with the next step. They have none of it, and the house has the chip.
     hall.run(1);
     expect(ann.cash).toBe(cash - 25);
