@@ -1,7 +1,7 @@
 /**
  * What makes a car of the team better for good (rows 71, 104, 135 and 148): nitro and tyres, in three steps each. They belong to
  * the car, so they are still there after a repair. Here is what each step costs and does, because the garage, the wheels, the spikes of
- * the police and the boats ask that. The tank itself: `nitrotank.ts`. Only the rules: no screen and no town.
+ * the police and the boats ask that. The tank itself: `features/garages/rules-tank.ts`. Only the rules: no screen and no town.
  */
 
 export const PARTS = ["nitro", "tyres"] as const;

@@ -1,6 +1,6 @@
 /**
  * The tank with nitro of one car of the team (rows 71 and 148): it burns until it is empty, and then it fills up by itself. How long a
- * burst lasts, and what it does to a car: `tuning.ts`. Only the rules: no screen and no town.
+ * burst lasts, and what it does to a car: `play/tuning.ts`. Only the rules: no screen and no town.
  */
 import { burstOf, type Tune } from "../../play/tuning";
 

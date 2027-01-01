@@ -1,4 +1,4 @@
-/** The cars of the team that stand in a safehouse. The place itself, with its three doors, is drawn by `den.ts`. */
+/** The cars of the team that stand in a safehouse. The place itself, with its three doors, is drawn by `draw/den.ts`. */
 import { denIn } from "../../draw/indoors";
 import type { Drawer, Street } from "../../draw/part";
 import type { Colour, Solids } from "../../draw/solids";

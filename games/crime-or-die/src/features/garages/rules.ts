@@ -1,6 +1,6 @@
 /**
  * What happens to the cars of the team (rows 104, 130 and 400): a deal, the evening and the morning, a wreck, where somebody left one, and
- * a save. What is for sale, what there is to do at a place, and what that costs: `garage.ts`. Only the rules: no screen, and no town.
+ * a save. What is for sale, what there is to do at a place, and what that costs: `play/garage.ts`. Only the rules: no screen, and no town.
  */
 import type { Rgb } from "../../drive/vehicles";
 import {

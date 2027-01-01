@@ -1,6 +1,6 @@
 /**
  * What only a safehouse has: its garage, the screens, the pig, and what takes everybody to the next day. The cars of the team in that
- * garage: `kept.ts`.
+ * garage: `features/garages/draw.ts`.
  */
 import { vehicleOf } from "../drive/vehicles";
 import type { DenStyle } from "../shops/buildingsites";

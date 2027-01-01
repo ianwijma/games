@@ -1,6 +1,6 @@
 /**
  * The nitro in what they drive: whether there is any, letting go of it, what it does in a step, and how that wears off. What a tank is:
- * `nitrotank.ts`. What a step of it costs: `tuning.ts`. No screen.
+ * `rules-tank.ts`. What a step of it costs: `play/tuning.ts`. No screen.
  */
 import { driveOf, STEP, speedOf } from "../../drive/car";
 import type { Loose } from "../../play/loose";

@@ -1,7 +1,7 @@
 /**
  * The two lists of what features keep in the head of a round, and what the compiler says about them. What each part does in a round:
- * `garageround.test.ts`, and `round.test.ts` in `features/dealers/`, `features/hitlist/` and `features/jobs/`. The whole save with the order of
- * all its fields: `saveround.test.ts`.
+ * `round.test.ts` in `features/garages/`, `features/dealers/`, `features/hitlist/` and `features/jobs/`. The whole save with the order of all
+ * its fields: `saveround.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import type { GARAGE } from "../features/garages/round";

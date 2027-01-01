@@ -1050,7 +1050,7 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- Nitro: see `world/nitro.ts` ---
+  // --- Nitro: see `features/garages/player.ts` ---
 
   get wild(): boolean {
     return this.bottles.wild;
