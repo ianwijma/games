@@ -7,10 +7,8 @@ import { FOLK, lookOf } from "../people/folk";
 import type { Trouble } from "../people/temper";
 import { Comings, type Leaver } from "./comings";
 import { shopId, type Company, type ShopFloor } from "./company";
-import { LIES } from "./duty";
 import { WALL } from "./grid";
 import { lockKey } from "./hotel";
-import { GUN } from "./lawconsts";
 import { stallAt } from "./mall";
 import { Nerves } from "./nerves";
 import { hasDuty, type Duty, type Foe, type Haste, type Person } from "./person";
@@ -18,7 +16,7 @@ import { BLOWN, ashKey, blownKey, frontKey, liftKey, piecesOf, shutIn, type Piec
 import type { Lift, Room } from "./room";
 import type { Crew, Lock } from "./roomparts";
 import { tastingsOf } from "./samples";
-import { ARM, Shift, isHunter, newDuty, sendAfter } from "./shift";
+import { Shift, newDuty, sendAfter } from "./shift";
 import type { Point, Rect, Side, Stand } from "./spots";
 import { squaresOf, type Square } from "./squares";
 import type { Unit } from "./unit";
@@ -26,6 +24,7 @@ import { onMapOf } from "./units";
 import { PLACES, lookAt } from "./visits";
 import { floor, hear, lay, leavers, lies, panic, stagger } from "./inside/violence";
 import { clerkAt, handsUp } from "./inside/holdup";
+import { alert, apart, calm, holdsOn, lowers, shoots } from "./inside/station";
 
 /** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
 export type Opened = "key" | "picked" | "kicked";
@@ -33,10 +32,6 @@ export type Opened = "key" | "picked" | "kicked";
 const [PACE, SPACE] = [1.25, 0.72];
 /** Metres per second of who runs for their life. */
 const FLEES = 4.2;
-/** Metres from which an officer in a station sees what somebody does. */
-const NOTICES = 14;
-/** Metres that those who go after the same one keep between them. */
-const ELBOWS = 0.75;
 /** Whoever has no hours at all only comes when somebody calls. */
 const isReserve = ({ crew }: Duty): boolean => crew.when?.length === 0;
 
@@ -207,67 +202,23 @@ export class Inside implements Company, ShopFloor {
       return from <= to;
     });
   }
-  /**
-   * Somebody who plays does something wrong here, or is wanted already. Every officer who sees it goes after them, and of a
-   * `loud` thing everybody on this floor hears. How many that are.
-   */
+
+  // --- In a station: see `inside/station.ts` ---
+
   alert(at: Point, loud = false): number {
-    let count = 0;
-    for (const p of this.people) {
-      if (!hasDuty(p) || !p.duty.here || p.down > 0 || !isHunter(p.duty.crew)) continue;
-      const far = Math.hypot(p.a - at.a, p.b - at.b);
-      if (LIES.has(p.pose) || (!loud && (far > NOTICES || !this.sees(p, at)))) continue;
-      sendAfter(p.duty);
-      count++;
-    }
-    return count;
+    return alert(this, at, loud);
   }
-  /** One of them holds on to who stands there. */
   holdsOn(at: Point): boolean {
-    return this.people.some(
-      (p) =>
-        hasDuty(p) &&
-        p.duty.hunts > 0 &&
-        p.duty.hold <= 0 &&
-        p.down <= 0 &&
-        Math.hypot(p.a - at.a, p.b - at.b) < ARM,
-    );
+    return holdsOn(this, at);
   }
-  /**
-   * One step of `dt` seconds in which those who go after somebody shoot at them, as on the street (feedback 197): no more
-   * than `many` at the same time. Which of them shoot now.
-   */
   shoots(at: Point, dt: number, many: number): Person[] {
-    this.shift.range = GUN.keeps;
-    const now: Person[] = [];
-    let busy = 0;
-    // Whoever has a gun out already goes on.
-    const all = this.people.filter(hasDuty).sort((p, q) => q.duty.aims - p.duty.aims);
-    for (const p of all) {
-      const { duty } = p;
-      const free = duty.hunts > 0 && duty.hold <= 0 && p.down <= 0 && busy < many;
-      if (!free || Math.hypot(p.a - at.a, p.b - at.b) > GUN.far || !this.sees(p, at)) {
-        duty.aims = 0;
-        continue;
-      }
-      busy++;
-      [duty.aims, duty.shot] = [duty.aims + dt, duty.shot - dt];
-      if (duty.aims < GUN.draws || duty.shot > 0) continue;
-      duty.shot = GUN.every * (0.8 + this.rng.next() * 0.5);
-      now.push(p);
-    }
-    return now;
+    return shoots(this, at, dt, many);
   }
-  /** Nobody shoots any more. */
   lowers() {
-    if (this.shift.range === 0) return;
-    this.shift.range = 0;
-    for (const { duty } of this.people) if (duty) duty.aims = 0;
+    return lowers(this);
   }
-  /** Back to work, everybody. */
   calm() {
-    this.lowers();
-    for (const p of this.people) if (p.duty) p.duty.hunts = 0;
+    return calm(this);
   }
 
   // --- The guards of a hospital: see `play/security.ts` ---
@@ -304,23 +255,6 @@ export class Inside implements Company, ShopFloor {
     if (!next) return;
     next.duty.called = true;
     sendAfter(next.duty);
-  }
-  /** Those who go after somebody do not stand in each other. */
-  private apart() {
-    const all = this.people.filter((p) => p.duty && p.duty.hunts > 0 && p.down <= 0);
-    const { grid } = this.room;
-    all.forEach((p, n) => {
-      for (const q of all.slice(0, n)) {
-        const [da, db] = [p.a - q.a, p.b - q.b];
-        const far = Math.hypot(da, db);
-        if (far >= ELBOWS) continue;
-        // Whoever stands on the same spot goes to the side that is theirs.
-        const [ua, ub] = far > 0.01 ? [da / far, db / far] : [Math.cos(n), Math.sin(n)];
-        const by = Math.min(0.06, ELBOWS - far);
-        const [a, b] = [p.a + ua * by, p.b + ub * by];
-        if (grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
-      }
-    });
   }
   /** It is over. Who came to help goes home, and the others go on with their round. */
   dismiss() {
@@ -431,7 +365,7 @@ export class Inside implements Company, ShopFloor {
       p.steps += move;
       turn(p, da / far, db / far, dt);
     }
-    this.apart();
+    apart(this);
   }
 
   /** The hero, pushed out of the walls, of what stands there and of everybody inside. */
