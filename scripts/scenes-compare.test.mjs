@@ -7,7 +7,14 @@ import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import {
+  DOOR as DOOR_FILES,
+  doorIn,
+  keepsDoor,
+} from "../games/crime-or-die/src/scenes/doorfiles.mjs";
 import * as own from "./scenes-compare.mjs";
+
+const REPO = join(import.meta.dirname, "..");
 
 const kit = await own.loadKit();
 const tmp = fs.mkdtempSync(join(tmpdir(), "scenes-"));
@@ -145,7 +152,8 @@ test("the files of the lock", () => {
   const scenes = "games/crime-or-die/src/scenes";
   for (const file of [
     ...[".github/workflows/crime-or-die.yml", "scripts/scenes-compare.mjs"],
-    ...["door.ts", "kit.ts", "play.mjs", "all.ts", "example.ts"].map((f) => `${scenes}/${f}`),
+    ...["door.ts", "shape.ts", "doorfiles.mjs", "kit.ts"].map((f) => `${scenes}/${f}`),
+    ...["play.mjs", "all.ts", "example.ts"].map((f) => `${scenes}/${f}`),
     ...[`${scenes}/road/index.ts`, `${scenes}/new/a.ts`],
   ]) {
     assert.ok(own.isLock(file), file);
@@ -156,6 +164,23 @@ test("the files of the lock", () => {
   ]) {
     assert.ok(!own.isLock(file), file);
   }
+  // Nobody would hear that one of these is there: an import without an ending takes them before the scene, or in its place.
+  const at = (name) => `${scenes}/law/${name}`;
+  for (const name of [
+    "chase.mjs",
+    "chase.js",
+    "chase.mts",
+    "chase.tsx",
+    "chase.json",
+    "deep/a.mjs",
+  ])
+    assert.ok(own.isLock(at(name), [at("chase.ts"), at(name)]), name);
+  for (const twin of ["chase.mjs", "chase.json", "chase/index.ts", "chase/index.mjs"]) {
+    assert.ok(own.isLock(at("chase.ts"), [at("chase.ts"), at(twin)]), twin);
+  }
+  for (const other of ["chase.ts", "chase.md", "chase.test.ts", "chaser.ts", "chase/a.ts", "a.mjs"])
+    assert.ok(!own.isLock(at("chase.ts"), [at("chase.ts"), at(other)]), other);
+  assert.ok(!own.isLock(at("README.md"), [at("README.md")]));
 });
 
 const DOOR = `/** The door. */
@@ -246,6 +271,13 @@ for (const s of values.reverse ? mine.toReversed() : mine) {
   const money = game.rule + (s.reads && game.leaks ? left : 0);
   if (s.leaves) left = 1;
   writeFileSync(values.out + "/" + file(s), JSON.stringify({ scene: s.name, ...lacks }) + "\\n" + JSON.stringify({ step: 60, money }));
+  if (how === "is killed" && part === 1) process.kill(process.pid, "SIGKILL");
+  if (how?.half && part === 1 && s !== mine[values.reverse ? mine.length - 1 : 0]) {
+    const path = values.out + "/" + file(s);
+    const whole = readFileSync(path, "utf8");
+    writeFileSync(path, whole.slice(0, how.half === "first" ? 5 : -5));
+    process.kill(process.pid, "SIGKILL");
+  }
 }
 if (how !== "no record") {
   const scenes = Object.fromEntries(mine.map((s) => [s.name, file(s)]));
@@ -335,7 +367,54 @@ whole("a process that fails is red, also when all of its films are the same", as
       new RegExp(`a process of the ${side === "base" ? "base" : "pull request"}`),
     );
     assert.equal(r.keep, side === "head");
+    // How it ended, and only when it did not end well by itself.
+    const fails = (how.forward ?? how.reverse) === "fails";
+    assert.equal(r.text.includes("(process 2/2 ended with exit code 3)"), fails);
   }
+});
+
+whole("a side that dies says so, and not that each scene after it is missing", async () => {
+  for (const [side, how, who, less] of [
+    ["base", { forward: "is killed" }, "base", "law/c"],
+    ["head", { reverse: "is killed" }, "pull request", "road/a"],
+    // In the middle of a line of its second film: the first line, or the last.
+    ["base", { forward: { half: "first" } }, "base", "law/c"],
+    ["base", { forward: { half: "last" } }, "base", "law/c"],
+    ["head", { reverse: { half: "first" } }, "pull request", "road/a"],
+    ["head", { reverse: { half: "last" } }, "pull request", "road/a"],
+  ]) {
+    const at = sides();
+    put(side === "base" ? at.base : at.root, { [`${GAME}/game.json`]: { rule: 1, ...how } });
+    const r = await result(at);
+    assert.deepEqual([r.red, r.same], [true, 2]);
+    const why = `BROKEN: a process of the ${who} did not come to a good end (process 1/2 was killed by SIGKILL).`;
+    assert.ok(r.text.startsWith(why), r.text);
+    assert.match(r.text, new RegExp(`\nNot played, because of that: 1\\. ${less}$`));
+    assert.doesNotMatch(r.text, /MISSING/);
+  }
+  // One that only the other side has is missing all the same when nobody died.
+  const gone = await result(sides({ head: { scenes: [A, C] } }));
+  assert.match(gone.text, /road\/b: REMOVED/);
+  assert.doesNotMatch(gone.text, /Not played/);
+});
+
+test("a film that cannot be read stops everything, also when both sides have the same one", () => {
+  const good = folder({ "road/a": film(1, 2) });
+  const text = fs.readFileSync(join(good, "road-a.jsonl"), "utf8");
+  // In the first line, in the last one, and without any fingerprint.
+  for (const cut of [text.slice(0, 5), text.slice(0, -3), text.split("\n")[0]]) {
+    const [a, b] = [folder({}), folder({})];
+    for (const at of [a, b]) put(at, { "road-a.jsonl": cut });
+    const why = /film cannot be read: .*road-a\.jsonl/;
+    assert.throws(() => own.compareFolders(kit, a, good), why);
+    assert.throws(() => own.compareFolders(kit, good, b), why);
+    assert.throws(() => own.compareFolders(kit, a, b), why, "the same on both sides");
+  }
+  // A scene that stopped at once has none, and that is a whole film.
+  const stops = folder({ "road/a": { failed: "a wall" } });
+  assert.deepEqual(says(own.judge(kit, { base: good, head: stops })), [
+    ["road/a", "broken", "head", false],
+  ]);
 });
 
 whole("an extra play that finds something, or that fails, is red", async () => {
@@ -406,6 +485,8 @@ whole("films that were kept only count for exactly the same", async () => {
   const before = now();
   put(at.root, { [`${SCENES}/door.ts`]: ["car", "gun"], [`${SCENES}/README.md`]: "a" });
   assert.deepEqual(now(), before);
+  put(at.root, { [`${SCENES}/shape.ts`]: "a" });
+  assert.deepEqual(now(), before);
   put(at.root, { [`${SCENES}/all.ts`]: [A, B] });
   assert.notEqual(now().scenes, before.scenes);
 });
@@ -471,19 +552,49 @@ whole("only paths in the door is one quiet line, next to what else changed", asy
   assert.deepEqual([quiet.red, quiet.lock, quiet.notice], [false, [], ""]);
   assert.equal(own.tellAll(quiet, true).lines.at(-1), "door.ts: only import paths changed.");
   const both = await result(sides({ base: { door: was }, head: { door: is, scenes: [A, B] } }));
-  assert.deepEqual([both.lock, both.quiet], [[`${SCENES}/all.ts`], true]);
+  assert.deepEqual([both.lock, both.quiet], [[`${SCENES}/all.ts`], ["door.ts"]]);
   assert.match(both.notice, /^THE LOCK ITSELF CHANGED[\s\S]*scenes\/all\.ts$/);
+  // Each file of the door for itself.
+  const files = (shape, more = "") => ({ files: { "shape.ts": shape + more } });
+  const two = await result(sides({ base: files(was), head: { ...files(is), door: ["gun"] } }));
+  assert.deepEqual([two.lock, two.quiet], [[`${SCENES}/door.ts`], ["shape.ts"]]);
+  const code = await result(sides({ base: files(was), head: files(is, '["gun"]\n') }));
+  assert.deepEqual([code.lock, code.quiet], [[`${SCENES}/shape.ts`], []]);
 });
 
-whole("every scene that was there and changed has a quiet line", async () => {
+whole(
+  "a file that plays in the place of a scene is the lock, and the first thing it says",
+  async () => {
+    const files = { "law/chase.ts": "1", "law/deep/index.ts": "1" };
+    const notice = (name) =>
+      new RegExp(`^THE LOCK ITSELF CHANGED[\\s\\S]*scenes/${name.replaceAll(".", "\\.")}$`);
+    for (const name of ["law/chase.mjs", "law/deep.ts", "law/new.json"]) {
+      const r = await result(
+        sides({ base: { files }, head: { files: { ...files, [name]: "1" } } }),
+      );
+      assert.deepEqual([r.red, r.lock, r.edited], [false, [`${SCENES}/${name}`], []]);
+      assert.match(r.notice, notice(name));
+    }
+    // By hand, before it is in git.
+    const by = sides({ base: { files } });
+    put(by.root, { [`${SCENES}/law/chase.mjs`]: "1", [`${SCENES}/law/more.ts`]: "1" });
+    assert.deepEqual((await result(by)).lock, [`${SCENES}/law/chase.mjs`]);
+    // It was there already, and now the scene beside it changes: nobody can say which of the two plays.
+    const both = { ...files, "law/chase.mjs": "1" };
+    const now = { ...both, "law/chase.ts": "2" };
+    const r = await result(sides({ base: { files: both }, head: { files: now } }));
+    assert.deepEqual([r.lock, r.edited], [[`${SCENES}/law/chase.ts`], []]);
+  },
+);
+
+whole("every scene that was there and changed has a line, right under the warning", async () => {
   const files = { "road/a.ts": "1", "law/deep/c.ts": "1", "road/index.ts": "1", "road/b.ts": "1" };
   const now = { ...files, "road/a.ts": "2", "law/deep/c.ts": "2", "road/new.ts": "1" };
   const r = await result(sides({ base: { files }, head: { files: now } }));
   assert.deepEqual([r.red, r.lock, r.notice], [false, [], ""]);
-  assert.deepEqual(own.tellAll(r, true).lines.slice(1), [
-    "scene changed: law/deep/c",
-    "scene changed: road/a",
-  ]);
+  const { changed, lines } = own.tellAll(r, true);
+  assert.deepEqual(changed, ["scene changed: law/deep/c", "scene changed: road/a"]);
+  assert.equal(lines.length, 1);
   const list = await result(
     sides({ base: { files }, head: { files: { ...files, "road/index.ts": "2" } } }),
   );
@@ -507,7 +618,8 @@ if (values.names) {
   console.log(JSON.stringify(read("src/" + values.names + "/all.ts").map((s) => s.name)));
   process.exit(0);
 }
-const rules = read("src/scenes/door.ts");
+const door = read("src/scenes/door.ts");
+const rules = door.from ? read("src/scenes/" + door.from) : door;
 const town = read("game.json");
 const nothing = () => undefined;
 const without = (o) => (o === town ? new Set(rules.without) : undefined);
@@ -539,6 +651,95 @@ function attempt({ town = BASE.town, door = {} }) {
   return result(sides({ base: side(BASE.town, BASE.door), head }));
 }
 const DOOR_CHANGED = [`${SCENES}/door.ts`];
+const SHAPE_CHANGED = [`${SCENES}/shape.ts`];
+/** A side with its rules in the door, and one with a door that takes them from the file beside it. */
+const inOne = (rules) => ({ door: rules, files: { "snap.mjs": SNAP } });
+const inTwo = (rules) => ({
+  door: { from: "shape.ts" },
+  files: { "snap.mjs": SNAP, "shape.ts": rules },
+});
+/** The same as `attempt`, where each side says in how many files its door is. */
+const apart = ({ was = inTwo, is = inTwo, town = BASE.town, door = {} }) =>
+  sides({
+    base: { game: BASE.town, play: TOWN, ...was(BASE.door) },
+    head: { game: town, play: TOWN, ...is({ ...BASE.door, ...door }) },
+  });
+
+whole("rules in a second file: the base keeps its own of that one too", async () => {
+  const town = { heat: 2, berths: 5 };
+  const door = { without: ["berths", "heat"] };
+  const same = await result(apart({}));
+  assert.deepEqual([same.red, same.same, same.lock], [false, 3, []]);
+  // If only the door itself would be that of the base, both sides took these rules and nobody saw the heat.
+  const hidden = await result(apart({ town, door }));
+  assert.ok(hidden.red);
+  assert.match(hidden.text, /road\/a: DIFFERENT after 1 seconds, at town\.heat\n {2}was 1\n/);
+  assert.deepEqual([hidden.same, hidden.lock], [0, SHAPE_CHANGED]);
+  assert.match(hidden.notice, /^THE LOCK ITSELF CHANGED[\s\S]*scenes\/shape\.ts$/);
+  assert.ok((await result(apart({ door }))).red, "nothing changed but that it is hidden now");
+  assert.ok((await result(apart({ town }))).red, "and without hiding it");
+});
+
+whole("a door that is cut in two, or put together again, goes by its own rules too", async () => {
+  const town = { heat: 2, berths: 5 };
+  const door = { without: ["berths", "heat"] };
+  const both = [...DOOR_CHANGED, ...SHAPE_CHANGED];
+  for (const [ways, lock] of [
+    [{ was: inOne }, both],
+    [{ is: inOne }, DOOR_CHANGED],
+  ]) {
+    const fine = apart(ways);
+    const same = await result(fine);
+    assert.deepEqual([same.red, same.same, same.lock], [false, 3, lock]);
+    // A base that has no such file does not get that of the pull request.
+    const own = join(fine.base, SCENES, "shape.ts");
+    assert.equal(fs.existsSync(own), ways.was !== inOne);
+    const hidden = await result(apart({ ...ways, town, door }));
+    assert.match(hidden.text, /road\/a: DIFFERENT after 1 seconds, at town\.heat\n {2}was 1\n/);
+  }
+});
+
+test("another commit keeps every file of its door, or gets the whole door when it has none", () => {
+  const now = Object.fromEntries(DOOR_FILES.map((file) => [file, `new ${file}`]));
+  const keeps = (own) => {
+    const at = place();
+    put(at, { ...now, "kit.ts": "new kit.ts" });
+    keepsDoor(at, (file) => own[file]);
+    return Object.fromEntries(
+      fs.readdirSync(at).map((f) => [f, fs.readFileSync(join(at, f), "utf8")]),
+    );
+  };
+  const kit = { "kit.ts": "new kit.ts" };
+  const old = Object.fromEntries(DOOR_FILES.map((file) => [file, `old ${file}`]));
+  assert.deepEqual(keeps(old), { ...kit, ...old });
+  assert.deepEqual(keeps({ "door.ts": "old" }), { ...kit, "door.ts": "old" });
+  // An empty one is one.
+  assert.deepEqual(keeps({ ...old, "shape.ts": "" }), { ...kit, ...old, "shape.ts": "" });
+  assert.deepEqual(keeps({}), { ...kit, ...now });
+
+  // The pull request took a file out of the list, and left it in the folder. The list of the other commit still has it.
+  now["rules.ts"] = "new rules.ts";
+  const text = fs.readFileSync(join(REPO, SCENES, "doorfiles.mjs"), "utf8");
+  assert.deepEqual(doorIn(text), DOOR_FILES);
+  const list = text.replace('"shape.ts"', '"shape.ts",\n  "rules.ts"');
+  assert.deepEqual(doorIn(list), [...DOOR_FILES, "rules.ts"]);
+  const three = { ...old, "rules.ts": "old rules.ts" };
+  assert.deepEqual(keeps({ ...three, "doorfiles.mjs": list }), { ...kit, ...three });
+  // And one in that list that is gone there is gone here too. Only without that file it is the list of now.
+  assert.deepEqual(keeps({ ...old, "doorfiles.mjs": list }), { ...kit, ...old });
+  assert.deepEqual(keeps({ ...old, "doorfiles.mjs": undefined }), { ...kit, ...now, ...old });
+  // Written in another way it is the same list. And one that cannot be read, or only for a part, is not the same as none.
+  for (const same of [
+    'DOOR=["door.ts","rules.ts"]',
+    'let DOOR = [\n  "door.ts",\n  "rules.ts",\n]',
+  ])
+    assert.deepEqual(doorIn(same), ["door.ts", "rules.ts"]);
+  for (const bad of [
+    ...["", "export const DOOR = [];", "export const OTHER = [1];", "const DOOR = all();"],
+    ...['const DOOR = ["door.ts", ...RULES];', "const DOOR = [\"door.ts\", 'rules.ts'];"],
+  ])
+    assert.throws(() => keeps({ ...three, "doorfiles.mjs": bad }), /DOOR in doorfiles\.mjs/, bad);
+});
 
 whole(
   "a field that the pull request leaves out is red: the base goes by its own rules",

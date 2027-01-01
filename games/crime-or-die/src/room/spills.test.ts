@@ -138,7 +138,7 @@ test("one of them pulls a container open, and then it is gone for both", () => {
 
 /**
  * The dice of a ship that breaks count its steps, and the oil counts its own for how often its fire looks round. That was one number, and
- * the fingerprint of a scene only has that of the ships: see `WITHOUT` in `scenes/door.ts`. As long as that line is there, this test is.
+ * the fingerprint of a scene only has that of the ships: see `WITHOUT` in `scenes/shape.ts`. As long as that line is there, this test is.
  */
 test("the oil and the ships count the same steps, whatever happens", () => {
   const { room, ship, run, holes, pages } = start();

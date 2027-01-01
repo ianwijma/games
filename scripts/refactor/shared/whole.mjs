@@ -24,6 +24,7 @@ import { eachName, isInType, isTypeOnly, isWay, namesOf, targetIn } from "./tree
 
 /** All of that, as sentences. What was moved already does not count. */
 export function throughWhole(code, plan) {
+  if (plan.handsOn) return [];
   const { changed, values, resized } = changesOf(code, plan);
   const found = new Set();
   /** Who takes the whole of a file first. */

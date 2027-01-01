@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
+import { DOOR, keepsDoor } from "./doorfiles.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../../../..");
@@ -136,7 +137,7 @@ function madeOf() {
     .readdirSync(HERE, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile() && !/\.md$|\.test\.ts$/.test(f.name))
     .map((f) => relative(HERE, join(f.parentPath, f.name)))
-    .filter((f) => f !== "door.ts")
+    .filter((f) => !DOOR.includes(f))
     .sort();
   const hash = createHash("sha256");
   for (const f of files) hash.update(`${f}\0`).update(fs.readFileSync(join(HERE, f)));
@@ -187,12 +188,13 @@ function otherSide(commit) {
       });
     }
     const scenes = join(folder, SCENES);
-    const has = at("ls-tree", "--name-only", "HEAD", "--", `${SCENES}/door.ts`).trim() !== "";
-    const door = has && at("show", `HEAD:${SCENES}/door.ts`);
     fs.rmSync(scenes, { recursive: true, force: true });
     fs.cpSync(HERE, scenes, { recursive: true });
-    // From before the scenes were there: then through the door of this commit.
-    if (door) fs.writeFileSync(join(scenes, "door.ts"), door);
+    keepsDoor(scenes, (file) => {
+      const path = `${SCENES}/${file}`;
+      const has = at("ls-tree", "--name-only", "HEAD", "--", path).trim() !== "";
+      return has ? at("show", `HEAD:${path}`) : undefined;
+    });
     return folder;
   };
   return {

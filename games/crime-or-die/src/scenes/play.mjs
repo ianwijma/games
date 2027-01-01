@@ -86,7 +86,7 @@ const stale = positionals.length === 0 ? unused() : [];
 // Another part may have it. So then this is no error yet: who puts the parts together sees what none of them found.
 const shared = parts > 1 && values.out !== undefined;
 if (!shared && stale.length > 0) {
-  console.error(`MOVED in door.ts has rules that found nothing:\n  ${stale.join("\n  ")}`);
+  console.error(`MOVED in shape.ts has rules that found nothing:\n  ${stale.join("\n  ")}`);
 }
 await server.close();
 if (values.out) {

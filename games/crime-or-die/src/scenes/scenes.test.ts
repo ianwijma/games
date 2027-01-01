@@ -287,7 +287,7 @@ describe("a fingerprint", () => {
       ["guests.p0.idle", on.guest(0)],
       ["host.ticks", live],
       ["players.p0.fight.rests", on.me(0).fight],
-      // It moved to a system of the page, and has its old name: see `MOVED` in `door.ts`.
+      // It moved to a system of the page, and has its old name: see `MOVED` in `shape.ts`.
       ["sees.p0.doubts", on.page(0).mirror.systems.docks],
       ["pages.p0.played", on.page(0)],
     ];
@@ -744,6 +744,10 @@ describe("what the game works out for a city, where somebody comes", () => {
 
 describe("the files", () => {
   const root = import.meta.dirname;
+  /** What the door is: the same list that the programs have who play another commit. Out of the text, because that is no TypeScript. */
+  const [, list = ""] =
+    /const DOOR = \[(.*)\]/.exec(readFileSync(join(root, "doorfiles.mjs"), "utf8")) ?? [];
+  const DOOR = [...list.matchAll(/"([^"]+)"/g)].map(([, file = ""]) => file);
   const files = readdirSync(root, { recursive: true, encoding: "utf8" })
     // The same pattern is in `LOOKS` of scripts/tests-to-run.mjs, or a pull request does not run this test.
     .filter((f) => /\.tsx?$/.test(f))
@@ -775,13 +779,52 @@ describe("the files", () => {
   /** Everything outside of this folder is the game, also a package. */
   const fromTheGame = (given: { file: string; text: string }) =>
     takes(given).filter(({ file, to }) => {
-      if (file === "door.ts") return false;
+      if (DOOR.includes(file)) return false;
       if (file.endsWith(".test.ts") && /^(node:|vitest$|typescript$)/.test(to)) return false;
       return !files.some((f) => [`${to}.ts`, `${to}/index.ts`].includes(f.file));
     });
   const isScene = /^(example\.ts$|(road|water|law|indoors)\/)/;
   const runsTheDoor = (given: { file: string; text: string }) =>
     takes(given).filter(({ file, to, type }) => isScene.test(file) && to === "door" && !type);
+
+  /** Who takes something from a part of the door, past the door itself. The door of another commit may not have that part. */
+  const pastTheDoor = (given: { file: string; text: string }) =>
+    takes(given).filter(
+      ({ file, to }) => !DOOR.includes(file) && DOOR.slice(1).includes(`${to}.ts`),
+    );
+
+  test("nobody goes past the door, to one of its parts", () => {
+    expect(DOOR.slice(0, 2)).toEqual(["door.ts", "shape.ts"]);
+    expect(files.flatMap(pastTheDoor)).toEqual([]);
+    const line = (file: string) => ({ file, text: 'import type { SHAPE } from "./shape";' });
+    expect([pastTheDoor(line("kit.ts")).length, pastTheDoor(line("door.ts"))]).toEqual([1, []]);
+  });
+
+  /**
+   * What the door takes from this folder that is no part of it. Another commit gets that from the pull request, so a rule in there counts for
+   * both sides, and whatever it hides is hidden on both. Only the walk itself may be one: `snap.ts` goes through everything that it is given, and
+   * decides nothing.
+   */
+  const besideTheDoor = (given: { file: string; text: string }) =>
+    takes(given).filter(({ file, to }) => {
+      const isHere = !to.startsWith("..") && !to.startsWith("@") && !to.startsWith("node:");
+      return DOOR.includes(file) && isHere && to !== "snap" && !DOOR.includes(`${to}.ts`);
+    });
+
+  test("the door takes nothing from this folder but its own parts and the walk", () => {
+    expect(files.flatMap(besideTheDoor)).toEqual([]);
+    for (const line of [
+      'import { MORE } from "./hidden";',
+      'import type { More } from "./hidden";',
+      'export * from "./hidden";',
+      'import more from "./hidden.json";',
+      'import { MORE } from "./snap/hidden";',
+      'const { MORE } = await import("./road/hidden");',
+    ]) {
+      expect(besideTheDoor({ file: "shape.ts", text: line }), line).toHaveLength(1);
+      expect(besideTheDoor({ file: "kit.ts", text: line }), line).toEqual([]);
+    }
+  });
 
   test("only the door imports the game", () => {
     expect(files.flatMap(fromTheGame)).toEqual([]);

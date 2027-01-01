@@ -89,7 +89,7 @@ All of this is worked out, and none of it was tried.
   - **The lock stays as strict** when that job writes its films and their `made.json` through `playBase` of
     `scripts/scenes-compare.mjs`, and `keptIn` there stays the judge of whether they are right. No films yet, or wrong ones, means that
     both sides play. Never green without a comparison.
-  - **It does not help a pull request that changes any file in this folder but `.md`, `.test.ts` and `door.ts`:** `madeOf` counts
+  - **It does not help a pull request that changes any file in this folder but `.md`, `.test.ts` and the door:** `madeOf` counts
     all others, also `cost.mjs`, `play-long.mjs` and `pictures/`. One that opens before that job is ready plays both sides too.
 - **More processes:** in the slow runs a scene took about 85% longer with four processes than in the run with two, so there the
   machine is full. In the quick runs that was only 10 to 45%, so those may have some room left. Nobody measured more than four.
