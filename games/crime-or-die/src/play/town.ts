@@ -4,7 +4,7 @@
  * one with weight. It knows who plays as `guests`, but not how they walk or drive. No screen, no keys and no
  * dice of its own, so the device of one player can run it for all of them.
  */
-import { type Boost, type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
+import { type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
@@ -768,7 +768,7 @@ export class Town {
     const { damage } = car;
     if (isBoat(car)) {
       car.idle = 0;
-      this.sails(car, wish);
+      this.systems.boats.sails(car, wish);
       if (this.isOf(SAILORS, car)) car.damage = damage + (car.damage - damage) * 0.25;
       return;
     }
@@ -1217,21 +1217,6 @@ export class Town {
   /** See `boats.ts`. It is a line here because the town of the owner's device writes down whom it has to tell. */
   moors(who: Guest, car: Loose, moor: Moor | null) {
     this.systems.boats.moors(who, car, moor);
-  }
-  goesUnder(car: Loose) {
-    this.systems.boats.goesUnder(car);
-  }
-  drifts(car: Loose) {
-    this.systems.boats.drifts(car);
-  }
-  sails(car: Loose, wish: Steering, boost: Boost | null = null) {
-    this.systems.boats.sails(car, wish, boost);
-  }
-  get moored() {
-    return this.systems.boats.moored;
-  }
-  get sailed() {
-    return this.systems.boats.sailed;
   }
 
   readonly berths = new Map<string, Spot | null>();

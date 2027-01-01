@@ -28,15 +28,15 @@ test("a boat that slips is nobody's any more, and all others stay tied up", () =
     [b, next],
     [c, own],
   ] as const) {
-    town.moored.set(who, car);
+    town.systems.boats.moored.set(who, car);
   }
   town.slips(own);
-  expect([...town.moored]).toEqual([[b, next]]);
+  expect([...town.systems.boats.moored]).toEqual([[b, next]]);
   expect([own.moor, next.moor]).toEqual([null, tied]);
   // One that is on nobody's list, because whoever tied it up has another one by now.
   const first = boat(12, 12, { moor: tied });
   town.slips(first);
-  expect([first.moor, [...town.moored]]).toEqual([null, [[b, next]]]);
+  expect([first.moor, [...town.systems.boats.moored]]).toEqual([null, [[b, next]]]);
 });
 
 test("somebody drives through a food cart: it pays once, and flies in three sorts of pieces", () => {

@@ -87,7 +87,7 @@ export class Mooring extends Part {
         town.moors(me, car, null);
         this.berth = null;
       } else {
-        town.drifts(car);
+        town.systems.boats.drifts(car);
         car.idle = 0;
         [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
         [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
@@ -95,7 +95,7 @@ export class Mooring extends Part {
       }
     }
     const boost = waits ? null : me.bottles.burns(car, wish);
-    town.sails(car, car.damage >= 100 ? HANDS_OFF : goes, boost);
+    town.systems.boats.sails(car, car.damage >= 100 ? HANDS_OFF : goes, boost);
     car.idle = 0;
     [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
     const ship = isShip(car) ? town.systems.ships.of(car) : null;

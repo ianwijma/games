@@ -32,8 +32,8 @@ function start(name = "splashback") {
   Object.assign(boat, { vx: 1.5, vy: -0.5, h: -1.1, idle: 7, moor: null });
   const log: string[] = [];
   const notes = (what: string) => () => void log.push(what);
-  const sails = vi.spyOn(town, "sails").mockImplementation(notes("sails"));
-  const drifts = vi.spyOn(town, "drifts").mockImplementation(notes("drifts"));
+  const sails = vi.spyOn(town.systems.boats, "sails").mockImplementation(notes("sails"));
+  const drifts = vi.spyOn(town.systems.boats, "drifts").mockImplementation(notes("drifts"));
   const moors = vi.spyOn(town, "moors").mockImplementation((_, car, moor) => {
     log.push("moors");
     car.moor = moor;
@@ -233,14 +233,14 @@ test("somebody else who takes the wheel of a boat that they left lets it go. The
   const other = newcomer(own);
   town.guests.push(other);
   expect(me.moors()).toBe(true);
-  expect(town.moored.get(me)).toBe(boat);
+  expect(town.systems.boats.moored.get(me)).toBe(boat);
   hero.car = null;
   other.hero.car = boat;
   log.length = 0;
   other.move({ ...HANDS_OFF, run: false, gas: 1 });
   expect(log).toContain("sails");
   // It is no boat of whoever took it, so the town still has it under who tied it up.
-  expect([boat.moor, town.moored.get(me)]).toEqual([null, boat]);
+  expect([boat.moor, town.systems.boats.moored.get(me)]).toEqual([null, boat]);
   expect(me.mooring.berth).not.toBeNull();
   expect(me.ownBoat).toBeNull();
 });

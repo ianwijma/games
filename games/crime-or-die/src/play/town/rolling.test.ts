@@ -57,9 +57,9 @@ function start() {
     crash: vi.spyOn(town, "crash").mockImplementation(nothing),
     remove: vi.spyOn(town, "remove").mockImplementation(nothing),
     stays: vi.spyOn(town, "stays").mockReturnValue(false),
-    drifts: vi.spyOn(town, "drifts").mockImplementation(nothing),
-    sails: vi.spyOn(town, "sails").mockImplementation(nothing),
-    goesUnder: vi.spyOn(town, "goesUnder").mockImplementation(nothing),
+    drifts: vi.spyOn(town.systems.boats, "drifts").mockImplementation(nothing),
+    sails: vi.spyOn(town.systems.boats, "sails").mockImplementation(nothing),
+    goesUnder: vi.spyOn(town.systems.boats, "goesUnder").mockImplementation(nothing),
     floats: vi.spyOn(town.depths, "floats").mockImplementation(nothing),
     bumped: vi.spyOn(me, "bumped").mockImplementation(nothing),
   };
