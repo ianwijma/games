@@ -17,6 +17,7 @@ import { Docks } from "../features/docks/rules";
 import { Holdups } from "../features/holdups/rules";
 import { Races } from "../features/races/rules";
 import { Drivers } from "./drivers";
+import { Jobs } from "./jobs";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
@@ -72,6 +73,7 @@ export const SYSTEM_CLASSES = {
   banks: Banks,
   holdups: Holdups,
   burglaries: Burglaries,
+  jobs: Jobs,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -118,7 +120,7 @@ export const BEFORE: readonly Step[] = [
   (town) => town.systems.callers.step(),
   (town) => town.systems.holdups.step(STEP),
   (town) => town.systems.burglaries.step(STEP),
-  (town) => town.jobs.step(),
+  (town) => town.systems.jobs.step(),
   (town) => town.systems.races.step(),
 ];
 
@@ -132,7 +134,7 @@ const ships: Driver = (town) => town.ships;
 export const STEERS: readonly Driver[] = [
   (town) => town.police,
   (town) => town.systems.drivers,
-  (town) => town.jobs,
+  (town) => town.systems.jobs,
   (town) => town.systems.races,
   ships,
 ];
@@ -158,7 +160,7 @@ export const AFTER: readonly Step[] = [
  * has `tells` for it. See `room/roundpart.ts`.
  */
 export const DAYS: readonly ((town: Town, day: Day) => void)[] = [
-  (town, day) => town.jobs.today(day),
+  (town, day) => town.systems.jobs.today(day),
   (town, day) => town.systems.races.today(day),
   (town, day) => town.casinos.today(day),
 ];

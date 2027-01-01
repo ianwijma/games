@@ -70,6 +70,14 @@ const ON_A_PAGE: {
     ...{ begins: "same", ends: "same", isBusy: "same", wasShut: "same" },
   },
   burglaries: { opens: "page", searches: "page" },
+  jobs: {
+    ...{ sight: "same", does: "same" },
+    // No job runs on a page, so for these it has nobody in a crew and no car of one. What it knows of the one that is locked it was told.
+    ...{ dice: "same", firstDay: "same", shut: "same", join: "same", go: "same", leave: "same" },
+    ...{ stop: "same", pays: "same", has: "same", keeps: "same", wishOf: "same", today: "same" },
+    // Who has one a page works out by itself, from the same day.
+    isWith: "same",
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */

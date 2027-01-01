@@ -174,6 +174,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.docks.had": "had",
     "systems.banks.open": "tellers",
     "systems.holdups": "holdups",
+    ...{ "systems.jobs": "jobs", "systems.jobs.cards": "today", "systems.jobs.asking": "asking" },
     // The pieces of a page, in `room/mirror/`.
     ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
     ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },

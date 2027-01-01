@@ -5,6 +5,7 @@
  */
 import { HANDS_OFF, STEP, type Steering } from "../drive/car";
 import { hash, unit } from "../map/num";
+import { type Giver, giversOf, TALKS, type Today } from "./givers";
 import type { Guest } from "./guest";
 import { TICK } from "./jobconsts";
 import type { JobCrew, Running } from "./jobdef";
@@ -41,10 +42,32 @@ export class Jobs implements JobCrew {
   private thrown = 0;
   /** It changed since somebody asked last. A new day is news too. */
   fresh = true;
-  constructor(private readonly town: Town) {}
+  /** All jobs of today, and which of those can still begin. Whoever runs or shows the world says so. */
+  cards: (Today & { open: readonly JobId[] }) | null = null;
+  private asking: { key: string; all: Giver[] } | null = null;
+  constructor(protected readonly town: Town) {}
 
   today({ quota, nr, first }: Day) {
     [this.quota, this.day, this.firstDay] = [quota, nr, first];
+  }
+
+  /** The people in the city who have one. */
+  get givers(): Giver[] {
+    const { cards, town } = this;
+    if (!cards) return [];
+    const { flow, ground } = town;
+    const { day, home, jobs, open } = cards;
+    const key = `${day} ${home.x} ${home.y} ${jobs.join()}`;
+    if (this.asking?.key !== key) {
+      const onFoot = (x: number, y: number) => ground.pavement(x, y);
+      this.asking = { key, all: giversOf(flow.city, flow.works, onFoot, cards) };
+    }
+    return this.asking.all.filter((g) => open.includes(g.id));
+  }
+  /** Whether somebody here is with whoever has this one. What they see is a moment older than what the town knows, so a bit further counts. */
+  isWith({ x, y }: { x: number; y: number }, id: JobId): boolean {
+    const far = (g: Giver) => Math.hypot(g.x - x, g.y - y);
+    return this.givers.some((g) => g.id === id && far(g) < TALKS + 3);
   }
 
   dice = (): number => unit(hash(this.thrown++, Math.round(this.town.now * 10), 23, 613));
@@ -82,7 +105,7 @@ export class Jobs implements JobCrew {
       state.crew.push(own);
       if (state.phase === "asks") {
         Object.assign(state, this.deal(id));
-        if (this.crew.length >= town.guests.length) this.begin();
+        if (this.crew.length >= town.guests.length) this.starts();
       }
       this.fresh = true;
       return true;
@@ -102,10 +125,11 @@ export class Jobs implements JobCrew {
     const { state, crew } = this;
     if (state?.phase !== "asks" || !crew.includes(who)) return false;
     if (crew.length < 2 && !alone) return false;
-    this.begin();
+    this.starts();
     return true;
   }
-  private begin() {
+  /** Not `begin`: of a system that is what it does before every step. */
+  private starts() {
     const { state, town, crew } = this;
     if (!state) return;
     // Somebody can have left while they waited.
@@ -181,7 +205,7 @@ export class Jobs implements JobCrew {
     }
     const late = town.now >= state.until;
     // Who is in by then does it.
-    if (late && state.phase === "asks" && this.crew.length > 1) this.begin();
+    if (late && state.phase === "asks" && this.crew.length > 1) this.starts();
     else if (run?.done || late) this.over();
   }
 

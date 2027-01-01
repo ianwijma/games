@@ -44,14 +44,12 @@ import type { BagMark, Drop } from "./drop";
 import { type Effect, type Fire, lastsFor, type Sight } from "./effects";
 import { FerryCars } from "./ferrycars";
 import type { Deal, Garage } from "./garage";
-import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { type HoseLine, Hoses } from "./hoses";
-import { Jobs } from "./jobs";
-import type { Does, JobId, JobSight } from "./jobsight";
+import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
@@ -270,7 +268,6 @@ export class Town {
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
-  readonly jobs = new Jobs(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -487,20 +484,17 @@ export class Town {
 
   // --- A job for the whole group: see `jobs.ts` ---
 
-  /** All jobs of today, and which of those can still begin. Whoever runs or shows the world says so. */
-  today: (Today & { open: readonly JobId[] }) | null = null;
-  private asking: { key: string; all: Giver[] } | null = null;
-  /** The people in the city who have one. */
-  get givers(): Giver[] {
-    const { today, flow, ground } = this;
-    if (!today) return [];
-    const { day, home, jobs, open } = today;
-    const key = `${day} ${home.x} ${home.y} ${jobs.join()}`;
-    if (this.asking?.key !== key) {
-      const onFoot = (x: number, y: number) => ground.pavement(x, y);
-      this.asking = { key, all: giversOf(flow.city, flow.works, onFoot, today) };
-    }
-    return this.asking.all.filter((g) => open.includes(g.id));
+  get jobs() {
+    return this.systems.jobs;
+  }
+  get today() {
+    return this.systems.jobs.cards;
+  }
+  set today(cards) {
+    this.systems.jobs.cards = cards;
+  }
+  get givers() {
+    return this.systems.jobs.givers;
   }
 
   /** What somebody in the crew sees of it. Null: they are not in one. */

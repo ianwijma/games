@@ -34,6 +34,7 @@ import { DocksOnPage } from "../features/docks/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
+import { Jobs } from "../play/jobs";
 import type { System, Systems } from "../play/systems";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
@@ -77,6 +78,7 @@ export const PAGE_CLASSES: {
   banks: BanksOnPage,
   holdups: HoldupsOnPage,
   burglaries: BurglariesOnPage,
+  jobs: Jobs,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
