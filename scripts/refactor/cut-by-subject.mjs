@@ -13,8 +13,13 @@
 //   into     The pieces. `file`, `about` for its top (without it: what the old file has there), and `takes`: first words of a title at the
 //            top of the file, of a `test` or of a whole `describe`, or `[first, last]` for all from the one to the other. For some tests of
 //            one `describe`: `{ of: "its first words", takes: [...] }`.
+//   tests    Names of functions in the file that make a test, and take its title first: `story("…", …)`.
 //
-// It stops when those words are not there exactly once, when a test goes nowhere, and when one goes to two files.
+// It stops when those words are not there exactly once, when a test goes nowhere, and when one goes to two files. And at every statement that it
+// does not know, such as a `for` with tests in it: nobody can say then to which piece those go.
+//
+// It only reads the code. What Vitest really plays says `--played <checkout of before>`, with an install of its own: the same names before and
+// after, each as often.
 //
 // Files share a process here (`isolate: false`), and a file that is imported only runs once in it. So what stands around the tests goes to
 // three places:
@@ -23,7 +28,9 @@
 //     So it is made once for each file, as it was, and it is gone when the file is done. A list or an object counts too, because a test
 //     could write on it, unless it is `as const` or under `still`.
 //   - `vi.setConfig`, `beforeEach` and all others that do something for the whole file are copied into every piece. In a shared file they
-//     would only count for the first test file that loads it, and nothing would be red. A `let`, and all that uses one, is copied too.
+//     would only count for the first test file that loads it, and nothing would be red. So is `const spy = vi.spyOn(…)`, also where nobody
+//     names it: only `vi.fn()` changes nothing outside of itself. A `let`, and all that uses one, is copied too.
+//   - `// @vitest-environment jsdom` at the top goes to every piece.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
@@ -41,13 +48,14 @@ const { SyntaxKind } = ts;
 // --- Reading ---
 
 /** Files as trees, and what every name in them stands for. Only within one file: nothing that is imported is looked up. */
-function read(files) {
+function read(files, testers = []) {
   const sources = new Map(
     [...files].map(([name, text]) => [
       name,
       ts.createSourceFile(name, text, ts.ScriptTarget.ES2022, true),
     ]),
   );
+  for (const source of sources.values()) TESTERS.set(source, testers);
   for (const [name, { parseDiagnostics }] of sources)
     if (parseDiagnostics.length > 0)
       fail(`${name} is no TypeScript: ${parseDiagnostics[0].messageText}`);
@@ -64,13 +72,21 @@ const symbolOf = (checker, id) =>
     ? checker.getShorthandAssignmentValueSymbol(id.parent)
     : checker.getSymbolAtLocation(id);
 
-/** `test` or `describe`, and its title. Also of `test.each(…)("…", …)`. Null for anything else. */
-function titled(s) {
-  if (!ts.isExpressionStatement(s) || !ts.isCallExpression(s.expression)) return null;
+/** By file: what else makes a test in there, besides `test` and `it`. */
+const TESTERS = new WeakMap();
+/** What a call begins with: `test` of `test.each(…)("…", …)`. Undefined for what is no call. */
+function rootOf(s) {
+  if (!ts.isExpressionStatement(s) || !ts.isCallExpression(s.expression)) return undefined;
   let root = s.expression.expression;
   while (ts.isCallExpression(root) || ts.isPropertyAccessExpression(root)) root = root.expression;
-  const kind = root.getText();
-  if (kind !== "test" && kind !== "describe") return null;
+  return root.getText();
+}
+/** Whether it is a `test` or a `describe`, and its title. Null for anything else. */
+function titled(s) {
+  const root = rootOf(s);
+  const isTest = ["test", "it", ...TESTERS.get(s.getSourceFile())].includes(root);
+  if (!isTest && root !== "describe") return null;
+  const kind = isTest ? "test" : "describe";
   const [title] = s.expression.arguments;
   if (!title || !ts.isStringLiteralLike(title))
     fail(`A ${kind} without a plain title: ${s.getText().slice(0, 80)}`);
@@ -99,6 +115,43 @@ function declared(s) {
 }
 const isType = (s) => ts.isTypeAliasDeclaration(s) || ts.isInterfaceDeclaration(s);
 const isLet = (s) => ts.isVariableStatement(s) && !(s.declarationList.flags & ts.NodeFlags.Const);
+const isHook = (s) => /^(before|after)(Each|All)$/.test(rootOf(s) ?? "");
+/** Whether a value asks something of `vi` when the file loads, other than a new `vi.fn()`. */
+function asksVi(node) {
+  if (ts.isFunctionLike(node)) return false;
+  if (ts.isCallExpression(node) && /^vi\.(?!fn\b)/.test(node.expression.getText())) return true;
+  return ts.forEachChild(node, (child) => asksVi(child) || undefined) ?? false;
+}
+/** What does something for the whole file, or for its whole `describe`. */
+const isLoud = (s) => isHook(s) || rootOf(s) === "vi" || (ts.isVariableStatement(s) && asksVi(s));
+/** What nobody knows here: it could make tests, or change something. */
+const isStrange = (s) => {
+  const makes =
+    ts.isVariableStatement(s) ||
+    ts.isFunctionDeclaration(s) ||
+    ts.isClassDeclaration(s) ||
+    ts.isEnumDeclaration(s) ||
+    ts.isModuleDeclaration(s) ||
+    isType(s);
+  return !ts.isImportDeclaration(s) && !makes && !isLoud(s) && !titled(s);
+};
+const shortOf = (s) => s.getText().replace(/\s+/g, " ").slice(0, 80);
+
+/** Where the text of a statement begins and ends. What stands behind it on its last line is its own, and not of the next one. */
+function spanOf(s) {
+  const { text } = s.getSourceFile();
+  const past = (pos) => ts.getTrailingCommentRanges(text, pos)?.at(-1).end ?? pos;
+  const top = s.getFullStart();
+  return [top === 0 ? 0 : past(top), past(s.getEnd())];
+}
+/** Lines at the top that tell a tool something about the whole file, such as `// @vitest-environment jsdom`. */
+function ordersOf(source) {
+  const all = ts.getLeadingCommentRanges(source.text, 0) ?? [];
+  const texts = all.map((c) => source.text.slice(c.pos, c.end));
+  const inDoc = texts.find((t) => t.startsWith("/*") && /@vitest-environment/.test(t));
+  if (inDoc) fail(`${source.fileName}: give \`@vitest-environment\` a line of its own, with //`);
+  return texts.filter((t) => /^\/\/\s*(@|biome-ignore-all)/.test(t));
+}
 
 /** Whether this value is the same for ever: nothing is made, asked or called for it, and nobody can write on it. */
 function isPlain(node, still = false) {
@@ -201,8 +254,8 @@ function taken(tests, takes) {
 }
 
 /** The new files of one cut: their names and their text, as the program writes them. */
-export function cut(text, { from, shared, into }) {
-  const { sources, checker } = read([[from, text]]);
+export function cut(text, { from, shared, into, tests: testers }) {
+  const { sources, checker } = read([[from, text]], testers);
   const { source, imports, tests, rest, maker } = apart(sources.get(from), checker);
   const still = shared?.still ?? [];
   const twice = shared?.twice ?? [];
@@ -210,6 +263,9 @@ export function cut(text, { from, shared, into }) {
   for (const name of [...still, ...twice]) if (!known.has(name)) fail(`${from} has no ${name}`);
 
   const pieces = into.map((piece) => ({ ...piece, ...taken(tests, piece.takes) }));
+  const inParts = pieces.flatMap((p) => [...p.some.keys()]).flatMap((d) => inside(d).statements);
+  for (const s of [...rest, ...inParts])
+    if (isStrange(s)) fail(`${from}: which piece gets this? ${shortOf(s)}`);
   for (const t of tests) {
     const wholes = pieces.filter((p) => p.whole.includes(t)).length;
     const parts = pieces.flatMap((p) => p.some.get(t) ?? []);
@@ -222,7 +278,7 @@ export function cut(text, { from, shared, into }) {
     }
   }
 
-  const loud = rest.filter(ts.isExpressionStatement);
+  const loud = rest.filter(isLoud);
   const uses = new Map();
   /** What stands beside the tests and is used here, with all that it uses itself. */
   const withAll = (nodes) => {
@@ -244,18 +300,17 @@ export function cut(text, { from, shared, into }) {
     /** Of a `describe` in parts: its first line, what stands beside its tests and does something, and these tests. */
     const parts = [...p.some].flatMap(([group, own]) => [
       ...headOf(group),
-      ...inside(group).statements.filter((s) => !titled(s) && ts.isExpressionStatement(s)),
+      ...inside(group).statements.filter(isLoud),
       ...own,
     ]);
     p.kept = withAll([...p.whole, ...parts, ...loud]);
   }
-  /** What only works in the file of the tests: a `let`, and all that uses one. */
-  const copied = (s) => reaches(s, isLet);
+  /** What only works in the file of the tests: a `let`, what does something for the whole file, and all that uses one of those. */
+  const copied = (s) => reaches(s, (u) => isLet(u) || isLoud(u));
   const common = new Set(
     rest.filter(
       (s) =>
         shared &&
-        !ts.isExpressionStatement(s) &&
         !ts.isModuleDeclaration(s) &&
         !copied(s) &&
         !declared(s).some((n) => twice.includes(n.text)) &&
@@ -276,6 +331,13 @@ export function cut(text, { from, shared, into }) {
         .map((n) => n.text)
         .join(", ")}`,
     );
+
+  // All of it is made at once, so nothing else may happen in between. A hook only says what comes later, and `vi.setConfig` too.
+  const isNow = (s) =>
+    !isHook(s) && !s.getText().startsWith("vi.setConfig(") && (isLoud(s) || !isQuiet(s, still));
+  for (const s of rest)
+    if (!common.has(s) && s.pos > made[0]?.pos && s.pos < made.at(-1).pos && isNow(s))
+      fail(`${from}: this stands between what \`${shared.make}\` makes: ${shortOf(s)}`);
 
   /** The imports that these statements use. */
   const importsFor = (nodes) => {
@@ -303,10 +365,10 @@ export function cut(text, { from, shared, into }) {
         : [];
     });
   };
-  const copy = (s, exported = false) =>
-    exported
-      ? `${text.slice(s.getFullStart(), s.getStart())}export ${s.getText()}`
-      : s.getFullText();
+  const copy = (s, exported = false) => {
+    const [start, end] = spanOf(s);
+    return `${text.slice(start, s.getStart())}${exported ? "export " : ""}${text.slice(s.getStart(), end)}`;
+  };
   const files = new Map();
   const where = (file) =>
     file.includes("/")
@@ -351,10 +413,13 @@ export function cut(text, { from, shared, into }) {
       if (!p.some.has(s)) return before + copy(s);
       const block = inside(s);
       const mine = block.statements.filter((i) => p.kept.has(i));
-      const end = text.slice(block.statements.at(-1).getEnd(), s.getEnd());
-      return `${before}${text.slice(s.getFullStart(), block.getStart() + 1)}${mine.map((i) => copy(i)).join("")}${end}`;
+      const [start, end] = spanOf(s);
+      const head = text.slice(start, spanOf(block.statements[0])[0]);
+      return `${before}${head}${mine.map((i) => copy(i)).join("")}${text.slice(spanOf(block.statements.at(-1))[1], end)}`;
     });
-    const top = p.about ?? text.slice(0, source.statements[0].getStart()).trimEnd();
+    const top = p.about
+      ? [...ordersOf(source), p.about].join("\n")
+      : text.slice(0, source.statements[0].getStart()).trimEnd();
     put(p.file, top, lines, code.join(""));
   }
   if (common.size > 0) {
@@ -399,7 +464,16 @@ const isField = (id) =>
   (ts.isPropertyAccessExpression(id.parent) && id.parent.name === id) ||
   (ts.isPropertyAssignment(id.parent) && id.parent.name === id) ||
   (ts.isBindingElement(id.parent) && id.parent.propertyName === id);
-/** Comments of a file, without what the formatter does to them. */
+const COMMENTS = new WeakMap();
+/** The comments of one statement, in their order. */
+function commentsOf(s) {
+  const source = s.getSourceFile();
+  if (!COMMENTS.has(source)) COMMENTS.set(source, commentsIn(source));
+  const [start, end] = spanOf(s);
+  const own = [...COMMENTS.get(source)].filter(([pos]) => pos >= start && pos < end);
+  return own.sort(([a], [b]) => a - b).map(([, text]) => flat(text));
+}
+/** Comments of a file by where they stand, without what the formatter does to them. */
 function commentsIn(source) {
   const text = source.text;
   const found = new Map();
@@ -416,7 +490,7 @@ function commentsIn(source) {
     for (const child of n.getChildren(source)) walk(child);
   };
   walk(source);
-  return [...found.values()];
+  return found;
 }
 const flat = (comment) => comment.replace(/\s+/g, " ").trim();
 
@@ -435,15 +509,18 @@ function testsOf(source) {
 }
 
 /** Whatever is not as it was. `now` are the new files, by name. An empty list: every test is there once, and asks the same. */
-export function problems(before, now, { from, shared, into }) {
+export function problems(before, now, { from, shared, into, tests: testers }) {
   const wrong = [];
   const say = (what) => void wrong.push(what);
   const where = (file) => posix.join(posix.dirname(from), file);
   const sharedName = shared && now.has(where(shared.file)) ? where(shared.file) : null;
   const wanted = [...into.map((p) => where(p.file)), ...(sharedName ? [sharedName] : [])];
   for (const name of wanted) if (!now.has(name)) return [`${name} is not there`];
-  const old = read([[from, before]]);
-  const fresh = read(wanted.map((name) => [name, now.get(name)]));
+  const old = read([[from, before]], testers);
+  const fresh = read(
+    wanted.map((name) => [name, now.get(name)]),
+    testers,
+  );
   const was = apart(old.sources.get(from), old.checker);
   const is = new Map(wanted.map((name) => [name, apart(fresh.sources.get(name), fresh.checker)]));
 
@@ -562,8 +639,11 @@ export function problems(before, now, { from, shared, into }) {
     }
   }
 
-  /** Whether these statements were all there, in this order. `all`: whatever does something has to be there. */
+  const sameComments = (a, b) => JSON.stringify(commentsOf(a)) === JSON.stringify(commentsOf(b));
+  /** Whether these statements were all there, in this order, with their comments. And whether all that does something is there. */
   const inOrder = (olds, news, file, what) => {
+    for (const s of [...olds, ...news])
+      if (isStrange(s)) say(`${what}: nobody can say what this does: ${shortOf(s)}`);
     let last = -1;
     const found = new Set();
     for (const s of news) {
@@ -582,6 +662,8 @@ export function problems(before, now, { from, shared, into }) {
       if (at <= last) say(`${what} has another order: ${s.getText().slice(0, 80)}`);
       last = Math.max(last, at);
       found.add(o);
+      // All of it is here.
+      if (own?.kind === "describe" && !differs(o, s, file) && sameComments(o, s)) continue;
       if (own?.kind === "describe") {
         const [heads, others] = [headOf(o), headOf(s)];
         const head =
@@ -596,17 +678,37 @@ export function problems(before, now, { from, shared, into }) {
       } else {
         const more = differs(o, s, file);
         if (more) say(`${what}: ${more}`);
+        if (!sameComments(o, s)) say(`${what} has other comments: ${shortOf(s)}`);
       }
     }
     for (const o of olds)
-      if (ts.isExpressionStatement(o) && !titled(o) && !found.has(o))
-        say(`${what} does not do this: ${o.getText().slice(0, 80)}`);
+      if (isLoud(o) && !found.has(o)) say(`${what} does not do this: ${shortOf(o)}`);
   };
   const olds = was.all.filter((s) => !ts.isImportDeclaration(s));
+  /** Where a statement stood: that with the same title or name. What has neither is found by its code. */
+  const placeOf = (s, file) =>
+    olds.find((o) => {
+      const [own, name] = [titled(s), declared(s)[0]?.text];
+      if (own) return titled(o)?.title === own.title;
+      if (name) return declared(o)[0]?.text === name;
+      return rootOf(o) === rootOf(s) && !titled(o) && !differs(o, s, file);
+    })?.pos;
+  const places = inMaker.map((s) => placeOf(s, sharedName)).filter((pos) => pos !== undefined);
+  const [first, end] = [Math.min(...places), Math.max(...places)];
+  const orders = ordersOf(was.source).map(flat);
   for (const p of into) {
-    const { all } = is.get(where(p.file));
+    const { all, source } = is.get(where(p.file));
+    for (const line of orders)
+      if (!ordersOf(source).map(flat).includes(line)) say(`${p.file} does not say ${line}`);
     const calls = all.filter(isCall);
     if (calls.length > 1) say(`${p.file} makes all of it ${calls.length} times`);
+    // What stood above all that is made stands above the call, and what stood below all of it below.
+    for (const s of calls.length > 0 ? all : []) {
+      if (ts.isImportDeclaration(s) || isCall(s)) continue;
+      const [pos, isAbove] = [placeOf(s, where(p.file)), s.pos < calls[0].pos];
+      if ((pos < first && !isAbove) || (pos > end && isAbove))
+        say(`${p.file} calls ${shared.make} at another place: ${shortOf(s)}`);
+    }
     inOrder(
       olds,
       all.filter((s) => !ts.isImportDeclaration(s) && !isCall(s)),
@@ -616,10 +718,10 @@ export function problems(before, now, { from, shared, into }) {
   }
   if (store) {
     const quiet = store.rest.filter((s) => s !== maker);
-    const still = olds.filter((s) => !ts.isExpressionStatement(s));
+    const still = olds.filter((s) => !isLoud(s) && !isStrange(s));
     inOrder(still, quiet, sharedName, shared.file);
     inOrder(still, inMaker, sharedName, `${shared.make}()`);
-    for (const s of [...store.tests, ...quiet.filter(ts.isExpressionStatement)])
+    for (const s of [...store.tests, ...[...quiet, ...inMaker].filter(isLoud)])
       say(`${shared.file} does something by itself: ${s.getText().slice(0, 80)}`);
     for (const s of quiet)
       if (isLet(s) || !isQuiet(s, shared.still ?? []))
@@ -641,8 +743,9 @@ export function problems(before, now, { from, shared, into }) {
     .filter(Boolean)
     .map(flat)
     .join(" ");
-  const oldOnes = commentsIn(was.source).map(flat);
-  const newOnes = new Set(wanted.flatMap((name) => commentsIn(is.get(name).source).map(flat)));
+  const textsIn = ({ source }) => [...commentsIn(source).values()].map(flat);
+  const oldOnes = textsIn(was);
+  const newOnes = new Set(wanted.flatMap((name) => textsIn(is.get(name))));
   for (const c of oldOnes)
     if (!newOnes.has(c) && !top.includes(c)) say(`A comment is gone: ${c.slice(0, 80)}`);
   for (const c of newOnes)
@@ -651,18 +754,63 @@ export function problems(before, now, { from, shared, into }) {
 }
 
 /** How many tests a file has by their titles. One `test.each` counts once. */
-export const countOf = (name, text) => testsOf(read([[name, text]]).sources.get(name)).length;
+export const countOf = (name, text, testers) =>
+  testsOf(read([[name, text]], testers).sources.get(name)).length;
+
+/** What has to be under `ALONE` in the `vitest.config.ts` with this text, and is not: a piece that puts something in the place of a file. */
+export const notAlone = (files, config) =>
+  [...files]
+    .filter(
+      ([name, text]) => /\bvi\.(mock|doMock|hoisted)\b/.test(text) && !config.includes(`"${name}"`),
+    )
+    .map(([name]) => `${name} uses \`vi.mock\`: put it under ALONE in vitest.config.ts`);
+
+/** What is played less often and more often than before, by the names of Vitest. */
+export function otherNames(before, now) {
+  const count = new Map();
+  for (const name of before) count.set(name, (count.get(name) ?? 0) - 1);
+  for (const name of now) count.set(name, (count.get(name) ?? 0) + 1);
+  return [...count]
+    .filter(([, n]) => n !== 0)
+    .map(([name, n]) => `${n > 0 ? "+" : ""}${n} ${name}`);
+}
 
 // --- On the command line ---
+
+/** The names of all tests that Vitest finds in these files of a checkout. */
+function namesIn(root, files) {
+  const command = [join(root, "node_modules/vitest/vitest.mjs"), "list", "--json", ...files];
+  const says = execFileSync(process.execPath, command, {
+    ...{ cwd: join(root, GAME), encoding: "utf8", maxBuffer: 1e9 },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const own = new Set(files.map((file) => join(root, GAME, file)));
+  const all = JSON.parse(says.slice(says.indexOf("[")));
+  return all.filter((t) => own.has(t.file)).map((t) => t.name);
+}
 
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { verify: { type: "string" } },
+    options: { verify: { type: "string" }, played: { type: "string" } },
   });
   const [list] = positionals;
   if (!list) fail("Which list? For example scripts/refactor/cuts/q7-1.mjs");
   const { default: cuts } = await import(pathToFileURL(resolve(list)).href);
+  if (values.played !== undefined) {
+    for (const { from, into } of cuts) {
+      const before = namesIn(resolve(values.played), [from]);
+      const pieces = into.map((p) => posix.join(posix.dirname(from), p.file));
+      const others = otherNames(before, namesIn(ROOT, pieces));
+      console.log(
+        `${from}: Vitest played ${before.length} tests. ${others.length} are not as often there now`,
+      );
+      for (const one of others) console.log(`  NOT THE SAME: ${one}`);
+      if (before.length === 0 || others.length > 0) process.exitCode = 1;
+    }
+    return;
+  }
+  const config = readFileSync(join(ROOT, GAME, "vitest.config.ts"), "utf8");
   const show = (commit, name) =>
     execFileSync("git", ["show", `${commit}:${GAME}/${name}`], {
       cwd: ROOT,
@@ -670,10 +818,8 @@ async function main() {
       maxBuffer: 1e8,
     });
   const onDisk = (name) => join(ROOT, GAME, name);
-  const sizes = (files) => {
-    for (const [name, text] of files)
-      console.log(`  ${name}: ${text.split("\n").length - 1} lines, ${countOf(name, text)} tests`);
-  };
+  const sizeOf = (name, text, testers) =>
+    `${name}: ${text.split("\n").length - 1} lines, ${countOf(name, text, testers)} tests`;
   const results = cuts.map((plan) => {
     const { from, shared, into } = plan;
     const names = [...into, ...(shared ? [shared] : [])].map((p) =>
@@ -684,18 +830,26 @@ async function main() {
       const files = new Map(
         names.filter((n) => existsSync(onDisk(n))).map((n) => [n, readFileSync(onDisk(n), "utf8")]),
       );
-      return { from, before, files, wrong: problems(before, files, plan) };
+      const wrong = [...problems(before, files, plan), ...notAlone(files, config)];
+      return { plan, before, files, wrong };
     }
     for (const name of names)
       if (name !== from && existsSync(onDisk(name))) fail(`${name} is there already`);
     if (!names.includes(from)) fail(`${from} has to stay one of the pieces`);
     const before = readFileSync(onDisk(from), "utf8");
     const files = cut(before, plan);
-    return { from, before, files, wrong: problems(before, files, plan) };
+    return {
+      plan,
+      before,
+      files,
+      wrong: problems(before, files, plan),
+      todo: notAlone(files, config),
+    };
   });
-  for (const { from, before, files, wrong } of results) {
-    console.log(`${from}: ${before.split("\n").length - 1} lines, ${countOf(from, before)} tests`);
-    sizes(files);
+  for (const { plan, before, files, wrong, todo = [] } of results) {
+    console.log(sizeOf(plan.from, before, plan.tests));
+    for (const [name, text] of files) console.log(`  ${sizeOf(name, text, plan.tests)}`);
+    for (const t of todo) console.log(`  BY HAND: ${t}`);
     for (const w of wrong) console.log(`  NOT THE SAME: ${w}`);
   }
   if (results.some((r) => r.wrong.length > 0)) {

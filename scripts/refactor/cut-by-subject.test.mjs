@@ -1,7 +1,7 @@
 // A tiny test file is cut, and then somebody makes a mistake in the pieces: the proof has to see each of them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cut, problems } from "./cut-by-subject.mjs";
+import { cut, notAlone, otherNames, problems } from "./cut-by-subject.mjs";
 
 const OLD = `/** All about boats and cars. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -178,6 +178,168 @@ test("the proof sees every mistake that somebody makes in the pieces", () => {
     const found = problems(OLD, new Map(files).set(name, text.replace(old, fresh)), PLAN);
     assert.match(found.join("\n"), says, `${file}: ${fresh || `without ${old}`}`);
   }
+});
+
+/** A small file with this at its top, and two tests that each go to a file of their own. */
+const small = (top, body = "", more = {}) => {
+  const old = `/** Small. */
+import { beforeEach, describe, expect, it, test, vi } from "vitest";
+import { make } from "./make";
+
+${top}
+test("one", () => {
+  expect(made).toBe(1);
+});
+${body}
+test("two", () => {
+  expect(made).toBe(2);
+});
+`;
+  const plan = {
+    from: "src/all.test.ts",
+    shared: { file: "testall.ts", about: "/** Shared. */", make: "makes", says: "/** Makes. */" },
+    into: [
+      { file: "all.test.ts", about: "/** One. */", takes: ["one"] },
+      { file: "more.test.ts", about: "/** Two. */", takes: ["two"] },
+    ],
+    ...more,
+  };
+  return { old, plan };
+};
+const MADE = "const made = make();";
+/** What the proof says when this stands in the place of that, in one of the pieces. */
+const swapped = ({ old, plan }, name, before, after) => {
+  const files = cut(old, plan);
+  assert.deepEqual(problems(old, files, plan), []);
+  const text = files.get(name);
+  assert.ok(text.includes(before), `${name} has no ${before}:\n${text}`);
+  return problems(old, new Map(files).set(name, text.replace(before, after)), plan).join("\n");
+};
+
+test("it stops at a statement that it does not know, and the proof does too", () => {
+  const loop = 'for (const n of [1, 2]) {\n  test("more " + n, () => {});\n}';
+  for (const body of [
+    loop,
+    'if (made) test("more", () => {});',
+    "{\n}",
+    "made.push(1);",
+    "story();",
+  ]) {
+    const { old, plan } = small(MADE, body);
+    assert.throws(() => cut(old, plan), /which piece gets this\?/, body);
+    const without = cut(small(MADE).old, plan);
+    assert.match(problems(old, without, plan).join("\n"), /nobody can say what this does/, body);
+  }
+  const inCut = small(
+    MADE,
+    `describe("three", () => {\n${loop}\n  test("a", () => {});\n  test("b", () => {});\n});`,
+  );
+  const into = inCut.plan.into.map((p, k) => ({
+    ...p,
+    takes: [...p.takes, { of: "three", takes: ["ab"[k]] }],
+  }));
+  assert.throws(() => cut(inCut.old, { ...inCut.plan, into }), /which piece gets this\? for/);
+  // Nobody has to know it in a `describe` that stays whole.
+  const whole = inCut.plan.into.map((p, k) => (k ? { ...p, takes: [...p.takes, "three"] } : p));
+  const plan = { ...inCut.plan, into: whole };
+  const files = cut(inCut.old, plan);
+  assert.deepEqual(problems(inCut.old, files, plan), []);
+  const text = files.get("src/more.test.ts");
+  const gone = new Map(files).set("src/more.test.ts", text.replace(loop, ""));
+  assert.notDeepEqual(problems(inCut.old, gone, plan), []);
+});
+
+test("`it` is a test, and so is a function that the list names", () => {
+  const { old, plan } = small(MADE, 'it("three", () => {});');
+  assert.throws(() => cut(old, plan), /In 0 files: three/);
+  const story =
+    "const story = (name: string, n: number) => test(name, () => expect(n).toBe(made));";
+  const told = small(`${MADE}\n${story}`, 'story("three", 3);');
+  assert.throws(() => cut(told.old, told.plan), /which piece gets this\? story/);
+  assert.throws(() => cut(told.old, { ...told.plan, tests: ["story"] }), /In 0 files: three/);
+  const into = told.plan.into.map((p, k) => (k ? { ...p, takes: ["three", "two"] } : p));
+  const named = { ...told, plan: { ...told.plan, tests: ["story"], into } };
+  assert.match(
+    swapped(named, "src/more.test.ts", 'story("three", 3);', ""),
+    /0 times there: three/,
+  );
+});
+
+test("what the top says to Vitest is in every piece", () => {
+  const { old, plan } = small(MADE);
+  const line = "// @vitest-environment jsdom";
+  const files = cut(`${line}\n${old}`, plan);
+  for (const p of plan.into)
+    assert.ok(files.get(`src/${p.file}`).startsWith(`${line}\n/** `), p.file);
+  assert.ok(!files.get("src/testall.ts").includes("jsdom"));
+  const says = swapped({ old: `${line}\n${old}`, plan }, "src/more.test.ts", `${line}\n`, "");
+  assert.match(says, /more\.test\.ts does not say \/\/ @vitest-environment jsdom/);
+  assert.throws(() => cut(`/** @vitest-environment jsdom */\n${old}`, plan), /a line of its own/);
+});
+
+test("what is made is made where it was: behind what stood above it, and before what stood below", () => {
+  const spy = 'vi.stubGlobal("a", 1);';
+  const between = small(`const first = make();\n${spy}\nconst made = [first, make()];`);
+  assert.throws(
+    () => cut(between.old, between.plan),
+    /stands between what `makes` makes: vi\.stub/,
+  );
+  const above = small(`${spy}\n${MADE}\nbeforeEach(() => {});`);
+  const call = "const { made } = makes();";
+  const text = cut(above.old, above.plan).get("src/all.test.ts");
+  assert.ok(
+    text.indexOf(spy) < text.indexOf(call) && text.indexOf(call) < text.indexOf("beforeEach(()"),
+  );
+  for (const [before, after] of [
+    [spy, `${call}\n${spy}`],
+    ["beforeEach(() => {});", `beforeEach(() => {});\n${call}`],
+  ]) {
+    const files = cut(above.old, above.plan);
+    const moved = text.replace(call, "").replace(before, after);
+    const says = problems(above.old, new Map(files).set("src/all.test.ts", moved), above.plan);
+    assert.match(says.join("\n"), /calls makes at another place/);
+  }
+});
+
+test("a spy at the top is in every piece, also where nobody names it. A new `vi.fn()` is not", () => {
+  const spy = 'const log = vi.spyOn(console, "log");';
+  const all = small(`${MADE}\n${spy}\nconst free = vi.fn();`);
+  const files = cut(all.old, all.plan);
+  for (const p of all.plan.into) {
+    assert.ok(files.get(`src/${p.file}`).includes(spy), p.file);
+    assert.ok(!files.get(`src/${p.file}`).includes("free"), p.file);
+  }
+  assert.match(swapped(all, "src/more.test.ts", spy, ""), /does not do this: const log/);
+});
+
+test("a comment stays with its own statement, in every piece that has it", () => {
+  const ignore = "// biome-ignore lint/suspicious/noConsole: to see it";
+  const all = small(
+    `${MADE} // Only once.\n${ignore}\nbeforeEach(() => console.log(1)); // Each time.`,
+  );
+  const files = cut(all.old, all.plan);
+  assert.match(files.get("src/testall.ts"), /const made = make\(\); \/\/ Only once\.\n/);
+  for (const p of all.plan.into)
+    assert.match(
+      files.get(`src/${p.file}`),
+      /to see it\nbeforeEach\(.*\); \/\/ Each time\.\n/,
+      p.file,
+    );
+  assert.match(swapped(all, "src/more.test.ts", ignore, ""), /more\.test\.ts has other comments/);
+});
+
+test("a piece with a mock needs a process of its own", () => {
+  const files = new Map([
+    ["src/a.test.ts", 'vi.mock("./b");'],
+    ["src/c.test.ts", "vi.fn();"],
+  ]);
+  assert.equal(notAlone(files, "").length, 1);
+  assert.deepEqual(notAlone(files, 'const ALONE = ["src/a.test.ts"];'), []);
+});
+
+test("what Vitest plays is counted by name, and not only how many there are", () => {
+  assert.deepEqual(otherNames(["a", "b", "b"], ["b", "a", "b"]), []);
+  assert.deepEqual(otherNames(["a", "b", "b"], ["b", "c", "a"]), ["-1 b", "+1 c"]);
 });
 
 test("a thing that is made once for all files, and not for each, is seen", () => {
