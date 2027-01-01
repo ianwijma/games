@@ -7,7 +7,7 @@ const FAR = 150;
 
 export const rotor = (): Hum => ({
   listen({ world, here, all }) {
-    const { flying } = world.town;
+    const { flying } = world.town.systems.helicopters;
     const air = flying && hearFrom(here, flying, FAR);
     if (!flying || !air) return;
     const name = flying.army ? "gunship" : "rotor";

@@ -246,12 +246,12 @@ describe("the police in a room", () => {
     const { town } = room.live;
     vi.spyOn(town.police as unknown as { sends: () => void }, "sends").mockImplementation(() => {});
     town.police.accuse(visitor(0), 4);
-    expect(until(40, () => town.flying?.sees === true)).toBeLessThan(40);
+    expect(until(40, () => town.systems.helicopters.flying?.sees === true)).toBeLessThan(40);
     room.run(1.5);
-    const air = town.flying;
+    const air = town.systems.helicopters.flying;
     if (!air) throw new Error("no helicopter");
     for (const { mirror } of pages) {
-      const own = mirror.flying;
+      const own = mirror.systems.helicopters.flying;
       if (!own) throw new Error("not on this page");
       expect(Math.hypot(own.x - air.x, own.y - air.y)).toBeLessThan(2.5);
       expect(Math.hypot(own.lx - air.lx, own.ly - air.ly)).toBeLessThan(2.5);
@@ -264,7 +264,7 @@ describe("the police in a room", () => {
     friend.me.fight.take(2);
     for (let k = 0; k < 90 && !air.falls; k++) {
       const { hero } = friend.me;
-      const own = friend.mirror.flying ?? air;
+      const own = friend.mirror.systems.helicopters.flying ?? air;
       const aim = Math.atan2(own.y - hero.y, own.x - hero.x);
       friend.wish = { fire: true, exact: true, aim };
       room.run(0.3);
@@ -274,24 +274,26 @@ describe("the police in a room", () => {
     // Whoever does that is wanted too.
     expect(visitor(1).law.heat).toBeGreaterThanOrEqual(2);
     room.run(3);
-    for (const { mirror } of pages) expect(mirror.flying).toBeNull();
+    for (const { mirror } of pages) expect(mirror.systems.helicopters.flying).toBeNull();
   });
 
   test("where the attack helicopter of the army shoots is the same on every page, and it hurts who is there", () => {
     const { town } = room.live;
     vi.spyOn(town.police as unknown as { sends: () => void }, "sends").mockImplementation(() => {});
     town.police.accuse(visitor(0), 6);
-    expect(until(50, () => town.flying?.gun === "aims")).toBeLessThan(50);
+    expect(until(50, () => town.systems.helicopters.flying?.gun === "aims")).toBeLessThan(50);
     room.run(0.5);
-    const air = town.flying;
+    const air = town.systems.helicopters.flying;
     if (!air) throw new Error("no helicopter");
     for (const { mirror } of pages) {
-      const own = mirror.flying;
+      const own = mirror.systems.helicopters.flying;
       if (!own) throw new Error("not on this page");
       expect([own.army, own.gun]).toEqual([true, "aims"]);
       expect(Math.hypot(own.gx - air.gx, own.gy - air.gy)).toBeLessThan(2);
     }
-    expect(until(4, () => pages.every((p) => p.mirror.flying?.gun === "fires"))).toBeLessThan(4);
+    expect(
+      until(4, () => pages.every((p) => p.mirror.systems.helicopters.flying?.gun === "fires")),
+    ).toBeLessThan(4);
     expect(until(3, () => at(0).vitals.health < 100)).toBeLessThan(3);
   });
 

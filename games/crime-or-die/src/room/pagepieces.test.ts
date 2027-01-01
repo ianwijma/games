@@ -68,20 +68,20 @@ describe("the helicopter", () => {
 
   test("it is there at once, as a copy of what the town said", () => {
     const { mirror, hears, shows } = open();
-    expect(mirror.flying).toBeNull();
+    expect(mirror.systems.helicopters.flying).toBeNull();
     const air = { ...FIRST };
     hears(100.01, { air });
-    expect(mirror.flying).toBeNull();
+    expect(mirror.systems.helicopters.flying).toBeNull();
     shows(100.01);
-    expect(mirror.flying).toEqual(FIRST);
-    expect(mirror.flying).not.toBe(air);
+    expect(mirror.systems.helicopters.flying).toEqual(FIRST);
+    expect(mirror.systems.helicopters.flying).not.toBe(air);
     hears(100.02, { air: null });
     shows(100.02);
-    expect(mirror.flying).toBeNull();
+    expect(mirror.systems.helicopters.flying).toBeNull();
   });
 
   test("it goes softly to where it is now, and its light and its gun too", () => {
-    const air = must(flies(FIRST, NEXT).mirror.flying);
+    const air = must(flies(FIRST, NEXT).mirror.systems.helicopters.flying);
     const k = 1 - Math.exp(-0.05 * 9);
     expect(k).toBeGreaterThan(0.3);
     const [from, to] = [FIRST, NEXT];
@@ -93,7 +93,7 @@ describe("the helicopter", () => {
   });
 
   test("a gun that was off begins where it points now", () => {
-    const air = must(flies({ ...FIRST, gun: "off" }, NEXT).mirror.flying);
+    const air = must(flies({ ...FIRST, gun: "off" }, NEXT).mirror.systems.helicopters.flying);
     expect([air.gx, air.gy]).toEqual([NEXT.gx, NEXT.gy]);
     expect(air.lx).toBeLessThan(NEXT.lx);
   });
@@ -101,7 +101,7 @@ describe("the helicopter", () => {
   test("another one, more than 40 metres from there, is not the same one", () => {
     const slides = ([dx, dy]: readonly [number, number]) => {
       const next = { ...FIRST, x: FIRST.x + dx, y: FIRST.y + dy };
-      const air = must(flies(FIRST, next).mirror.flying);
+      const air = must(flies(FIRST, next).mirror.systems.helicopters.flying);
       return air.x !== next.x || air.y !== next.y;
     };
     expect(
@@ -118,9 +118,9 @@ describe("the helicopter", () => {
 
   test("whoever hits it sees the glass there at once, and the town hears no more than 100", () => {
     const { mirror, says } = flies(FIRST, NEXT);
-    const { x, y } = must(mirror.flying);
-    mirror.hitAir(30);
-    mirror.hitAir(130);
+    const { x, y } = must(mirror.systems.helicopters.flying);
+    mirror.systems.helicopters.hit(30);
+    mirror.systems.helicopters.hit(130);
     expect(mirror.effects).toMatchObject([
       { kind: "glass", x, y },
       { kind: "glass", x, y },
@@ -130,7 +130,7 @@ describe("the helicopter", () => {
       ["air", 100],
     ]);
     const without = open();
-    without.mirror.hitAir(30);
+    without.mirror.systems.helicopters.hit(30);
     expect(without.mirror.effects).toEqual([]);
     expect(without.says().r).toEqual([["air", 30]]);
   });
@@ -854,9 +854,9 @@ describe("after a break in the connection", () => {
     own.shows(100.1);
     mirror.forget();
     const all = () => [mirror.jobOf(), mirror.tableOf(), mirror.watched(), mirror.barred()];
-    expect([mirror.flying, ...all()]).toEqual([air, job, table, watched, [4]]);
+    expect([mirror.systems.helicopters.flying, ...all()]).toEqual([air, job, table, watched, [4]]);
     own.shows(100.2);
-    expect([mirror.flying, ...all()]).toEqual([air, job, table, watched, [4]]);
+    expect([mirror.systems.helicopters.flying, ...all()]).toEqual([air, job, table, watched, [4]]);
   });
 
   test("the car that is locked is still that one, for who sits in it", () => {

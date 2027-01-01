@@ -26,8 +26,8 @@ function start(heat: number) {
 type Own = ReturnType<typeof start>;
 /** The helicopter is there, with its light on the player. */
 function lit(own: Own): Flying {
-  expect(own.until(40, () => own.town.flying?.sees === true)).toBeLessThan(40);
-  return own.town.flying as Flying;
+  expect(own.until(40, () => own.town.systems.helicopters.flying?.sees === true)).toBeLessThan(40);
+  return own.town.systems.helicopters.flying as Flying;
 }
 /** A tree with room under it. */
 const under = (own: Own) => {
@@ -38,7 +38,7 @@ describe("the helicopter", () => {
   test("it comes at heat 4, follows with its light, and never shoots", () => {
     const early = start(WAR);
     early.run(12);
-    expect(early.town.flying).toBeNull();
+    expect(early.town.systems.helicopters.flying).toBeNull();
 
     const own = start(AIR);
     const { me, town, run } = own;
@@ -74,7 +74,7 @@ describe("the helicopter", () => {
     expect(far).toBeGreaterThan(LIGHT);
     // And it is gone when nobody wants them any more.
     own.police.forgives(me);
-    expect(own.until(30, () => own.town.flying === null)).toBeLessThan(30);
+    expect(own.until(30, () => own.town.systems.helicopters.flying === null)).toBeLessThan(30);
   });
 
   test("a bridge, a car park and a tree hide somebody, the open street does not", () => {
@@ -114,7 +114,7 @@ describe("shooting it down", () => {
     // A pistol does 6 of 100 with every bullet, and not all of them hit.
     expect(shots).toBeGreaterThanOrEqual(16);
     const down = police.now;
-    expect(until(4, () => town.flying === null)).toBeLessThan(4);
+    expect(until(4, () => town.systems.helicopters.flying === null)).toBeLessThan(4);
     expect(me.score - before).toBeGreaterThanOrEqual(1000);
     // Whoever does that is not forgotten.
     police.accuse(me, AIR);
@@ -123,9 +123,9 @@ describe("shooting it down", () => {
       const last = { ...file.last, x: me.hero.x, y: me.hero.y, vx: 0, vy: 0 };
       Object.assign(file, { seen: true, hidden: 0, last });
     });
-    expect(town.flying).toBeNull();
+    expect(town.systems.helicopters.flying).toBeNull();
     police.accuse(me, AIR);
-    expect(until(60, () => town.flying !== null)).toBeLessThan(60);
+    expect(until(60, () => town.systems.helicopters.flying !== null)).toBeLessThan(60);
     expect(police.now - down).toBeGreaterThan(88);
   });
 

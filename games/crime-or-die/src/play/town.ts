@@ -33,7 +33,6 @@ import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { Burglaries } from "./burglary";
 import { Casinos, type Sits } from "./casinos";
-import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Crews } from "./crew";
@@ -791,17 +790,8 @@ export class Town {
 
   // --- The police on the road, and what hides somebody from above: see `town/lawmen.ts` ---
 
-  get flying(): Flying | null {
-    return this.systems.helicopters.flying;
-  }
   covered(who: Guest, x: number, y: number, h: number): boolean {
     return covered(this, who, x, y, h);
-  }
-  hitAir(much: number, by: Guest | null = null) {
-    return this.systems.helicopters.hit(much, by);
-  }
-  rains(x: number, y: number) {
-    return this.systems.helicopters.rains(x, y);
   }
   patrolCar(x: number, y: number, dir: number): Loose {
     return patrolCar(this, x, y, dir);

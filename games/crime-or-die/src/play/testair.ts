@@ -33,7 +33,6 @@ export function paperSky(...files: File[]) {
   const asked: unknown[][] = [];
   const guests = files.map(({ who }) => who);
   let thrown = 0;
-  const rains = (x: number, y: number) => void said.push(["rains", x, y]);
   const town = {
     covered(...all: unknown[]) {
       asked.push(["covered", ...all]);
@@ -41,8 +40,9 @@ export function paperSky(...files: File[]) {
     },
     burst: (...all: unknown[]) => void said.push(["burst", ...all]),
     bang: (...all: unknown[]) => void said.push(["bang", ...all]),
-    rains,
-    systems: { helicopters: { rains } },
+    systems: {
+      helicopters: { rains: (x: number, y: number) => void said.push(["rains", x, y]) },
+    },
   };
   const police = {
     ...{ now: 100, town },

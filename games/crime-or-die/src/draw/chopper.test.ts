@@ -33,7 +33,7 @@ function drawn(more: Partial<Flying> | null, { clock = 2.3, calm = false, away =
   const glow = (...given: unknown[]) => void rows.push(["glow", ...(given.flat() as Row)]);
   const life = { solids: layer("street"), above: layer("above"), glow, calm } as unknown as Life;
   const flying = more && { ...OVER, ...more };
-  const world = { away, town: { flying, systems: { helicopters: { flying } } } };
+  const world = { away, town: { systems: { helicopters: { flying } } } };
   NAMED.chopper.street({ life, world: world as unknown as World, others: [], clock } as never);
   return rows;
 }

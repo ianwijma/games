@@ -15,7 +15,7 @@ const HERE = { x: 10, y: 20, indoors: false };
 function heard(far: number, more: Partial<Flying> | null = {}) {
   const all = new Map<string, Keeps>();
   const flying = more && { x: HERE.x + far * 0.6, y: HERE.y - far * 0.8, ...more };
-  const world = { town: { flying, systems: { helicopters: { flying } } } };
+  const world = { town: { systems: { helicopters: { flying } } } };
   rotor().listen({ world, here: HERE, all } as unknown as Humming);
   return [...all];
 }

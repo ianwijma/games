@@ -65,6 +65,9 @@ export class Gunship {
     if (this.bullet > 0) return;
     this.bullet += EVERY;
     const [way, far] = [police.dice() * Math.PI * 2, Math.sqrt(police.dice()) * WIDE];
-    police.town.rains(own.gx + Math.cos(way) * far, own.gy + Math.sin(way) * far);
+    police.town.systems.helicopters.rains(
+      own.gx + Math.cos(way) * far,
+      own.gy + Math.sin(way) * far,
+    );
   }
 }

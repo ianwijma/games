@@ -2,6 +2,7 @@
 import { type Flying, LIGHT } from "../play/chopper";
 import { AMBER, BLUE, RED, RUBBER, STEEL } from "./lawcolours";
 import type { Layers } from "./layers";
+import type { Drawer, Drawing } from "./part";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const [HULL, PANE, WHITE, PALE]: [Colour, Colour, Colour, Colour] = [
@@ -107,7 +108,7 @@ function drawGun(life: Layers, { x, y, dir, gun, gx, gy }: Flying, clock: number
   if (!life.calm) life.glow(nose.x, nose.y, 6, [255, 206, 120, 150]);
 }
 /** Their helicopter. It hangs over everything, so it is drawn over everything. */
-export function drawChopper(life: Layers, air: Flying, clock: number) {
+function drawChopper(life: Layers, air: Flying, clock: number) {
   const { x, y, h, dir, whole, falls } = air;
   if (!falls) drawLight(life, air, clock);
   const [c, d] = [Math.cos(dir), Math.sin(dir)];
@@ -147,3 +148,10 @@ export function drawChopper(life: Layers, air: Flying, clock: number) {
     );
   }
 }
+/** Not for who is in a shop or on a train: from there nobody sees the sky. */
+export const HELICOPTERS = {
+  street({ life, world, clock }: Drawing) {
+    const { flying } = world.town.systems.helicopters;
+    if (flying && !world.away) drawChopper(life, flying, clock);
+  },
+} satisfies Drawer;

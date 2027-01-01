@@ -3,10 +3,10 @@ import type { Handlers } from "../handler";
 
 export const HELICOPTERS = {
   air(host, v, r) {
-    const { town } = host;
+    const { helicopters } = host.town.systems;
     const { hero } = v;
-    const { flying } = town;
+    const { flying } = helicopters;
     if (!flying || Math.hypot(flying.x - hero.x, flying.y - hero.y) > host.reachOf(v)) return;
-    town.hitAir(r[1], v);
+    helicopters.hit(r[1], v);
   },
 } satisfies Partial<Handlers>;

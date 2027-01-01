@@ -787,7 +787,7 @@ export function chases(town: Town, unit: Patrol, who: Visitor, out = false) {
 export const crewOf = ({ officers }: Patrol) =>
   officers.map(({ look, w }) => ({ kind: look.kind.name, w }));
 /** The helicopter over the town, or null. */
-export const flyingOver = ({ flying }: Town) => flying;
+export const flyingOver = ({ systems }: Town) => systems.helicopters.flying;
 /** What burns: bottles on the street, squares of a floor, and the fires that the fire brigade knows. */
 export const burning = ({ shells, spread }: Town) => ({
   ...{ pools: shells.pools, floors: spread.all, blazes: spread.blazes },
