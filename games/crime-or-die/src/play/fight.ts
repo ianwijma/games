@@ -33,6 +33,7 @@ import type { Walker } from "../traffic/walker";
 import { BROAD } from "./airborne";
 import { CANNON, isTank, paddingOf, trains } from "./army";
 import { boxesOf } from "./boxes";
+import { CLOSE_BY, LINGERS, MOST_TRACES } from "./fight/numbers";
 import { groupOf, nextOf, type Only, pickOf } from "./groups";
 import { carOf } from "./guest";
 import { APART } from "./height";
@@ -65,18 +66,10 @@ interface Somebody {
 }
 /** How far to each side somebody looks for who to hit, in radians, when they do not aim. */
 const AHEAD = 1.5;
-/** Metres from the middle of somebody to the end of what they shoot with. */
-export const MUZZLE = 0.95;
-/** Seconds the camera still looks where they aimed. */
-const LINGERS = 0.35;
 /** Seconds a tap still counts that came before the gun was ready again. */
 const LATE = 0.35;
-/** The least metres that somebody throws something. */
-const CLOSE_BY = 2;
 /** How fast a player turns the turret of a tank, in radians per second, and seconds that a tap waits for that. */
 const [TURRET, LAYS] = [2.4, 1.6];
-/** The light of a shot, for so many seconds, and how many of those are kept. */
-export const [FLASH, MOST_TRACES] = [0.09, 24];
 
 /**
  * In a car: which gun comes out by itself, the first of these that they have bullets for. Everything with a `gun` that somebody can carry is

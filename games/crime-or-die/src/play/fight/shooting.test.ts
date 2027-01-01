@@ -7,8 +7,8 @@ import { hash, unit } from "../../map/num";
 import { type ArmId, armOf, numberOfArm } from "../../people/arms";
 import { type Cart, VENDORS } from "../../shops/carts";
 import type { Piece } from "../../shops/pieces";
-import { MOST_TRACES } from "../fight";
 import { paperFighter } from "../testfight";
+import { MOST_TRACES } from "./numbers";
 
 const near = (n: number) => expect.closeTo(n, 6);
 type On = ReturnType<typeof paperFighter>;
