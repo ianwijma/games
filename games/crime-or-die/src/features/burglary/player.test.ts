@@ -5,7 +5,6 @@
 import { describe, expect, test } from "vitest";
 import { STEP } from "../../drive/car";
 import type { Indoors } from "../../play/indoors";
-import { Rooms } from "../../play/indoors/rooms";
 import { Inside } from "../../shops/inside";
 import type { Lock } from "../../shops/roomparts";
 import type { Unit } from "../../shops/unit";
@@ -39,17 +38,18 @@ function begin(locks: readonly Lock[] = LOCKS, floor: Unit = FLOOR) {
       stands: { taken },
       systems: {
         burglaries: {
-          opens: (...all: unknown[]) => void said.push(["opens", ...all]),
           searches: (...all: unknown[]) => void said.push(["searches", ...all]),
         },
       },
     },
-    /** The rooms that are open for them, as in the game: there it says that they picked a lock. */
-    get rooms(): Rooms {
-      return rooms;
+    /** The hotel opens that door for them at once, as in the game. The two together, in a real hotel: `play/indoors.test.ts`. */
+    rooms: {
+      opensDoor(shop: Inside, lock: Lock, how: "picked" | "kicked") {
+        shop.opened.set(lock.number, how);
+        said.push(["opens", shop, lock, how]);
+      },
     },
   };
-  const rooms = new Rooms(me as unknown as Indoors);
   const part = new Burgling(me as unknown as Indoors);
   const goes = (at: { a: number; b: number }, da = 0, db = 0) => {
     [hero.x, hero.y] = onMapOf(floor, at.a + da, at.b + db);
@@ -68,7 +68,7 @@ function begin(locks: readonly Lock[] = LOCKS, floor: Unit = FLOOR) {
     }
     return null;
   };
-  return { part, rooms, me, hero, inside, taken, said, goes, from, holds };
+  return { part, me, hero, inside, taken, said, goes, from, holds };
 }
 /** So many steps, give or take one: a part of them is added up, and a number like that is never exact. */
 const about = (n: number | null, seconds: number) => Math.abs((n ?? 0) - seconds / STEP) <= 1;
@@ -159,7 +159,7 @@ describe("what it is", () => {
 
 describe("for as long as they hold the button", () => {
   test("a lock takes 5 seconds, and they stand still with their face to the door", () => {
-    const { part, rooms, hero, inside, said, goes, holds } = begin();
+    const { part, hero, inside, said, goes, holds } = begin();
     goes(LEFT.before, 0.3);
     expect(part.breaks(true)).toBe(true);
     expect(part.breaking).toEqual({ shop: inside, lock: LEFT, what: "lock", part: STEP / 5 });
@@ -168,9 +168,7 @@ describe("for as long as they hold the button", () => {
     expect(said).toEqual([]);
     expect(inside.isOpen(LEFT)).toBe(false);
     expect(about(holds(), 5)).toBe(true);
-    expect(said).toEqual([["opens", "me", FLOOR, 101, false]]);
-    expect(inside.opened.get(101)).toBe("picked");
-    expect([...rooms.keys]).toEqual([["0:12:1#101", "picked"]]);
+    expect(said).toEqual([["opens", inside, LEFT, "picked"]]);
   });
 
   test("a room takes 3 seconds, and they look where they like", () => {
