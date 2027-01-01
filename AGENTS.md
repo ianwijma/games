@@ -91,3 +91,27 @@ npm test && npm run typecheck && npm run build   # everything; slow, run once be
   source and compares; after a change in `engine/`, run `engine/build.sh` and commit the file.
 - Do not recreate an existing commercial game's name, artwork or exact content.
   Games in the same genre with their own identity are fine.
+
+## Tidy as you go
+
+- Big files are fine. You may still look at one for cleanup or a refactor.
+- Not everything has to be refactored. Refactor only when the points in this
+  section hold. Otherwise leave the code as it is.
+- Change the files your task needs. Tidy only those, in their own commit.
+- You may suggest more: a file to cut, a nearby mess. Write it in the PR text or
+  tell your parent thread. The parent or the owner decides.
+- A massive change (more than 3 files, or code moved between folders): ask your
+  parent thread or the owner first.
+- Before a refactor, look at its cost: read the file and what imports it. Tokens
+  count. Say so in the PR when it is more than a few files.
+
+### For refactors only
+
+- Behaviour must not change. If the code has no test, add one first. Show the
+  same result: tests, and a check of the output where one exists.
+- A move or rename is merged alone. Then develop is green before the next move.
+- Merge conflicts and CI time are real costs here. A hub (a file many others
+  import) reaches most tests, so change it only when the task needs it, and one
+  owner at a time.
+- Keep imports one way. Where a structure guard exists, run it.
+- Format only the files you changed, as a commit of its own.
