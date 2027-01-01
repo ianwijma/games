@@ -4,9 +4,10 @@ import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import { FOLK, type Kind, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
+import type { Kind } from "../people/look";
 import { testSpot } from "../play/testspot";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";
 import { packSeats, readSeats, type Seen, soundOfCar, soundsOf } from "./wire";
 

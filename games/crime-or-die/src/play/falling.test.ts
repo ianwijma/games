@@ -8,7 +8,7 @@ import { makeCity } from "../map/generate";
 import { hash, unit } from "../map/num";
 import { defaults } from "../map/settings";
 import { painOf } from "../people/health";
-import { CLASH, KEEPS } from "../traffic/people";
+import { CLASH, KEEPS } from "../traffic/pavement";
 import { APART } from "./height";
 import type { Kerb, Panel, Wall } from "./kerb";
 import { HELMET } from "./safety";

@@ -7,7 +7,7 @@ import { type Box, STEP } from "../drive/car";
 import { CARGO, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
-import { Body } from "../traffic/flow";
+import { Body } from "../traffic/body";
 import * as afloat from "./afloat";
 import { TANK } from "./army";
 import { TRACTOR } from "./boxes";

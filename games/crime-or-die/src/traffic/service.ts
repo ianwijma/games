@@ -1,7 +1,7 @@
 /** A line of trams, trains or buses with its timetable, and the round of a bus that also drives on another island. */
 import type { Rgb as Colour } from "../drive/vehicles";
 import type { TransitLine } from "../map/types";
-import type { Service as StreetLine } from "./flow";
+import type { Service as StreetLine } from "./body";
 import type { Leg } from "./routes";
 
 /** What it does from one moment on: stand at a stop, or ride to the next one. */

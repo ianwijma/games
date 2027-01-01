@@ -13,7 +13,6 @@ import {
   colourOf,
   type Rgb,
   TRAILERS,
-  type TrailerName,
   trafficIn,
   trailerOf,
   type Vehicle,
@@ -27,189 +26,40 @@ import { DIRT_ROAD } from "../map/trails";
 import { type City, ROAD } from "../map/types";
 import { Carts } from "../shops/carts";
 import { type Area, together, wider, within } from "./areas";
+import { Body, busId, type Obstacle, type Phase, type Piece, type Service, type Way } from "./body";
 import { type Blaze, Brigade } from "./brigade";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
 import { Ferries } from "./ferries";
 import { Freight } from "./freight";
 import { Hollows } from "./hollows";
-import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
+import { type Crossing, Junctions, type Light, lightOf } from "./junctions";
 import type { Junction, Lane, Stretch, Turn } from "./lanes";
 import { type Dot, Line } from "./line";
 import { Overpasses } from "./overpasses";
-import { People, type Walker } from "./people";
+import { BUSY, LONGEST, MOST_CARS, PACE, PLACE, SPEED, TICK } from "./pace";
+import { People } from "./people";
 import { Rescue, type Route } from "./rescue";
 import { Roads } from "./roads";
 import { Rounds } from "./rounds";
+import type { Walker } from "./walker";
 import { Works } from "./works";
 
-interface Phase {
-  time: number;
-  leg: number;
-  from: number;
-  to: number;
-}
-/** A line of trams or buses with its timetable. */
-export interface Service {
-  /** Its own number, for `riding`. */
-  id: number;
-  kind: "tram" | "bus";
-  colour?: Rgb;
-  /** The whole thing, all cars together. */
-  long: number;
-  wide: number;
-  count: number;
-  /** Seconds until one is back where it was. */
-  round: number;
-  legs: { long: number; ring: boolean; spot: (s: number) => readonly number[] }[];
-  /** It stands still when `from` and `to` are the same. In order of time. */
-  phases: Phase[];
-  /** How far one is in its round, in seconds. */
-  timeOf: (number: number, now: number) => number;
-  /** Where the timetable wants it. */
-  place: (number: number, now: number) => { leg: number; at: number } | null;
-}
-
-/** Metres per second by class of road: nothing, highway, boulevard, avenue, street, and a dirt road. */
-export const SPEED = [0, 21, 14, 12.5, 9, 8];
-/** How many cars there are, compared with a street. */
-const BUSY = [0, 2.6, 2.4, 2, 1, 0.5];
-/** The longest that may drive there on its own. */
-const LONGEST = [0, 17, 17, 17, 10, 10];
-const PACE: Record<"car" | "heavy" | "bus" | "tram", { top: number; gain: number; brake: number }> =
-  {
-    car: { top: 0, gain: 2.4, brake: 2.8 },
-    heavy: { top: 0, gain: 1.1, brake: 1.9 },
-    bus: { top: 11, gain: 1.1, brake: 1.4 },
-    tram: { top: 12.5, gain: 1.1, brake: 1.3 },
-  };
-
-/** Seconds per step. What you see lies in between two steps. */
-export const TICK = 0.1;
 /** Metres round the screen where everything still drives. */
 const ROUND = 90;
 /** Metres outside of the picture where a tram that comes in can still be seen: half its length. */
 const EDGE = 16;
 /** More than this many seconds at once: everything starts again. */
 const GAP = 1.6;
-const MOST_CARS = 900;
-/** Metres from one place in a lane to the next. Together 60 on a kilometre of street. */
-const PLACE = 33;
 /** Metres outside the area where junctions are worked out ahead, and seconds a car that left is remembered. */
 const [AHEAD, REMEMBER] = [130, 60];
 /** Seconds the place of a car that was taken or wrecked stays empty. */
 const EMPTY = 150;
 
-interface Piece {
-  line: Line;
-  /** Where on the way it starts, and how far along the line that is. */
-  start: number;
-  skip: number;
-  lane?: Lane;
-}
-
-/** One car, tram or bus. */
-export class Body implements Mover {
-  s = 0;
-  /** Where it was one step ago. */
-  was = 0;
-  v = 0;
-  /** How fast it wants to go. */
-  top = 10;
-  /** The junctions it comes to, the first one first. */
-  crossings: Crossing[] = [];
-  /** Its middle and where it looks. */
-  x = 0;
-  y = 0;
-  dx = 1;
-  dy = 0;
-  /** Metres above the street. */
-  h = 0;
-  /** Who it waits for, and for how many seconds it stands still. */
-  behind: Body | Walker | null = null;
-  gap = Infinity;
-  still = 0;
-  braking = false;
-  /** It may squeeze past this one, because they wait for each other. */
-  past: Body | Walker | null = null;
-  pieces: Piece[] = [];
-  /** For trams and buses. */
-  service: Service | undefined;
-  number = 0;
-  phase = 0;
-  leg = -1;
-  stood = 0;
-  changing = 0;
-  /** How many junctions it chose a way at: the dice of the next one follow from it. */
-  turns = 0;
-  /** For an ambulance on its way: where it has to be. It keeps to its way and drives through red. */
-  stop: number | null = null;
-  /** For a lorry in a yard: where it stands still, without a siren. */
-  halt: number | null = null;
-  /** For cars: what it is. */
-  vehicle: Vehicle | undefined;
-  colour: Rgb = [200, 200, 200];
-  trailer: TrailerName | null = null;
-  /** For something that is only in the crowd: the loose car it stands for. See `Town.tell`. */
-  loose: object | null = null;
-  /** And whoever drives that leans on the horn, so whoever is before it steps aside. */
-  horns = false;
-  constructor(
-    /** For a car the number of its place, so it is the same car on every device. */
-    readonly id: number,
-    readonly kind: "car" | "heavy" | "tram" | "bus",
-    readonly long: number,
-    readonly wide: number,
-    /** 0 to 1, for its small differences. */
-    readonly dice: number,
-  ) {}
-  get car(): boolean {
-    return this.service === undefined;
-  }
-  locate(s: number, out: Dot): Dot {
-    const { pieces } = this;
-    let i = pieces.length - 1;
-    while (i > 0 && (pieces[i] as Piece).start > s) i--;
-    const p = pieces[i] as Piece;
-    return p.line.locate(s - p.start + p.skip, out);
-  }
-  /** Metres above the street at a spot on its way. */
-  highAt(s: number): number {
-    const { pieces } = this;
-    let i = pieces.length - 1;
-    while (i > 0 && (pieces[i] as Piece).start > s) i--;
-    const p = pieces[i] as Piece;
-    return p.line.highAt(s - p.start + p.skip);
-  }
-  get end(): number {
-    const p = this.pieces[this.pieces.length - 1] as Piece;
-    return p.start + p.line.long - p.skip;
-  }
-}
-
-/** One leg of a tram or bus line, with the junctions it comes over. */
-interface Way {
-  line: Line;
-  crossings: Crossing[];
-}
-
-/** Below zero, so it is never the number of a car. */
-const busId = (service: number, number: number) => -(service * 1000 + number + 1);
-
 /** What stands or drives in the way of one body. */
 interface Ahead {
   gap: number;
   who: Body | Walker | null;
-}
-
-/** Something that is not in here but stands in the way, such as the car of a player. */
-export interface Obstacle {
-  x: number;
-  y: number;
-  r: number;
-  who: Body;
-  /** Metres above the street. */
-  h?: number;
 }
 
 export class Flow {

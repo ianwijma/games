@@ -7,7 +7,7 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { CREW, lookOf } from "../people/folk";
 import { GUN } from "../shops/lawconsts";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { CARRIER, DROPS, isSoldier, MENDS, paddingOf, SQUAD, shooterFor } from "./army";
 import { ALL_OUT, ARMY, chanceOf, FORCES, forHeat, MOST_HEAT, WORSE } from "./law";
 import type { Patrol } from "./patrol";

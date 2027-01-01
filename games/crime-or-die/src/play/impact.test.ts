@@ -6,10 +6,11 @@ import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import { FOLK, type Kind, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
 import { FULL, painOf } from "../people/health";
+import type { Kind } from "../people/look";
 import { Flow } from "../traffic/flow";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { PLAIN, testSpot } from "./testspot";
 import { World } from "./world";
 

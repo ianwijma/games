@@ -12,7 +12,7 @@ import type { Piece } from "../shops/pieces";
 import type { Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { inUnit } from "../shops/units";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { isTank } from "./army";
 import { boxesOf, boxOfCart } from "./boxes";
 import { APART } from "./height";

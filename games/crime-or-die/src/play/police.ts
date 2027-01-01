@@ -11,7 +11,7 @@ import { isHall, shopId, stopOf } from "../shops/company";
 import { densOf } from "../shops/den";
 import { KNOWN } from "../shops/lawconsts";
 import { lightAt } from "../sky/day";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import {
   CALLED,
   CARRIER,

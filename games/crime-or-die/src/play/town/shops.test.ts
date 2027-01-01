@@ -10,7 +10,7 @@ import { vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import { SPOT } from "../../map/types";
-import type { Look } from "../../people/folk";
+import type { Look } from "../../people/look";
 import type { Caller, Leaver } from "../../shops/comings";
 import type { Company } from "../../shops/company";
 import { Inside } from "../../shops/inside";

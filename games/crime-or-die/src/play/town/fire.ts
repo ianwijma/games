@@ -4,7 +4,7 @@
  */
 import { STEP } from "../../drive/car";
 import type { Jet } from "../../traffic/brigade";
-import type { Walker } from "../../traffic/people";
+import type { Walker } from "../../traffic/walker";
 import type { Fire } from "../effects";
 import type { Guest } from "../guest";
 import { APART } from "../height";

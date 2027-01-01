@@ -29,7 +29,7 @@ import type { Friend } from "../people/health";
 import type { Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import type { Piece } from "../shops/pieces";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { isTank, paddingOf, trains } from "./army";
 import { boxesOf } from "./boxes";
 import { BROAD } from "./chopper";

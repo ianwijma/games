@@ -7,8 +7,9 @@
 import type { House } from "../map/finder";
 import { hash } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
-import type { Body, Flow } from "./flow";
-import type { Walker } from "./people";
+import type { Body } from "./body";
+import type { Flow } from "./flow";
+import type { Walker } from "./walker";
 
 const TICK = 0.1;
 /**

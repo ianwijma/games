@@ -7,37 +7,50 @@
 import type { BlockAt } from "../map/finder";
 import { hash, Rng, unit } from "../map/num";
 import { inset, type Poly } from "../map/poly";
-import type { ZoneName } from "../map/settings";
 import { outline } from "../map/taken";
 import { ROAD } from "../map/types";
 import { zebraShift } from "../map/zebras";
-import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "../people/folk";
+import { ALLEY_FOLK, kindFor, lookOf, YARD_FOLK } from "../people/folk";
+import type { Kind, Look } from "../people/look";
 import { BRAWLS, dares, reactionTo, type Trouble, temperOf, toolOf } from "../people/temper";
 import { alleysOf } from "./alleys";
 import { type Area, together, wider, within } from "./areas";
 import type { Flow } from "./flow";
-import { type Crossing, lightOf, type Mover } from "./junctions";
+import { type Crossing, lightOf } from "./junctions";
 import { Line } from "./line";
+import {
+  BODY,
+  briskOf,
+  CLASH,
+  CROWD,
+  KEEPS,
+  LANES,
+  MOST,
+  NEAR_DOOR,
+  outside,
+  PLACE,
+  TICK,
+  TO_DOOR,
+  TOGETHER,
+} from "./pavement";
+import {
+  type Foe,
+  type Ride,
+  type Ring,
+  type Spot,
+  type State,
+  sideOf,
+  Walker,
+  type Zebra,
+} from "./walker";
 
-/** Metres of kerb from one place for a person to the next. */
-const PLACE = 11;
-/** More than this many never walk at once. When a view holds more places, every place gets fewer. */
-const MOST = 1100;
-/** How many one place gives on average, because some walk together. */
-const TOGETHER = 1.5;
 /** Metres round the screen where people walk. Less than for cars, because there are so many more. */
 const ROUND = 45;
 const GRAVITY = 9.8;
-const TICK = 0.1;
-/** Metres from the kerb that people walk, one of these each. */
-const LANES = [1.0, 1.6, 2.2, 0.7, 2.7];
-const BODY = 0.35;
 /** Hit with this many metres per second or more, somebody is hurt and stays down. Slower is a push. */
 const HARD = 5;
 /** The same for who flies into a wall. */
 const CRASH = 7;
-/** And for two people who run into each other. What is left of the speed of the one who flew. */
-export const [CLASH, KEEPS] = [7, 0.65];
 
 /**
  * How many seconds before it hits them somebody notices a car, by a throw from 0 to 1. More than half see it
@@ -50,64 +63,6 @@ function noticed(roll: number): number {
 
 /** Metres before a car that stands still from which its horn chases them off. */
 const HORN = 9;
-/** Metres from the pavement to the door of a shop: over a car park that is a bit. How fast somebody walks that part. */
-const [NEAR_DOOR, TO_DOOR] = [34, 1.8];
-
-/** How fast they get off a road, in metres per second. */
-function briskOf({ pace, quick = 1 }: Kind): number {
-  return quick < 1 ? Math.max(1.2, Math.min(1.9, pace * 1.25)) : Math.max(1.9, Math.min(3, pace));
-}
-
-export type State =
-  | "walk"
-  | "stand"
-  | "wait"
-  | "cross"
-  | "dodge"
-  | "flee"
-  | "fly"
-  | "lie"
-  | "back"
-  /** Somebody hurt them, and they go after who did it. */
-  | "fight"
-  /** On duty: somebody else moves them. */
-  | "work"
-  /** Stands still and calls the police. Who keeps count of that is `play/police.ts`. */
-  | "call";
-
-/** Whoever somebody on the street is angry at. */
-export interface Foe {
-  readonly hero: { x: number; y: number; h: number };
-  /** On their feet and in reach: nobody hits who lies there, or sits in a car or in a shop. */
-  readonly fair: boolean;
-  /** What they have in their hands: 0 fists, 1 something to hit with, 2 a gun or worse. */
-  readonly threat: number;
-  /** The car they sit in. Somebody who is angry enough goes for that (feedback 205). */
-  readonly sitsIn?: Ride | null;
-}
-interface Spot {
-  readonly x: number;
-  readonly y: number;
-}
-/** A car, as far as somebody has to know who wants to hit it. */
-export interface Ride {
-  x: number;
-  y: number;
-  dir: number;
-  long: number;
-  wide: number;
-  vx: number;
-  vy: number;
-}
-/** Metres from somebody to the side of a car, and the spot on it that is closest to them. */
-export function sideOf(w: Spot, b: Ride): Spot & { far: number } {
-  const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
-  const [dx, dy] = [w.x - b.x, w.y - b.y];
-  const clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
-  const [a, o] = [clamp(dx * c + dy * s, b.long / 2), clamp(dy * c - dx * s, b.wide / 2)];
-  const [x, y] = [b.x + c * a - s * o, b.y + s * a + c * o];
-  return { x, y, far: Math.hypot(w.x - x, w.y - y) };
-}
 
 /** In these states somebody can be in the way of a car. */
 const ON_ROAD = new Set<State>(["cross", "back", "flee", "lie", "work", "fight"]);
@@ -125,159 +80,6 @@ const OUTRUN = 4;
 const AHEAD = 1.6;
 /** Metres per second somebody blind runs who has no idea where to. */
 const BLINDLY = 3.4;
-
-export interface Zebra {
-  /** From one kerb straight to the other. */
-  line: Line;
-  /** Where that is on the ring of this block. */
-  at: number;
-  to: BlockAt;
-}
-
-interface Ring {
-  line: Line;
-  zebras: Zebra[];
-}
-
-/** The floor of a shop: see `play/floor.ts`. */
-export interface Indoors {
-  readonly id: number;
-  /** Which floor of the building it is: 0 is the one at the street. */
-  readonly level: number;
-  /** Whether nothing is in the way between two spots. */
-  passes(from: { x: number; y: number }, to: { x: number; y: number }): boolean;
-  /** How high above the street the floor is under who stands there. Not given: it is level with the street. */
-  lands?(at: { x: number; y: number; low: number }): number;
-}
-export class Walker implements Mover {
-  /** Where on the ring, or on the zebra. */
-  s = 0;
-  v = 0;
-  readonly long = 0.8;
-  x = 0;
-  y = 0;
-  /** Where it was one step ago, to draw what lies in between. */
-  px = 0;
-  py = 0;
-  z = 0;
-  pz = 0;
-  dx = 1;
-  dy = 0;
-  vx = 0;
-  vy = 0;
-  vz = 0;
-  state: State = "walk";
-  /** Seconds until this state ends. */
-  left = 0;
-  /** Metres walked, for the legs. */
-  steps = 0;
-  /** 1 along the ring, -1 the other way. */
-  way: 1 | -1 = 1;
-  /** Runs away along the ring, round its corners too, and not only straight on. */
-  round = false;
-  crossing: Crossing | null = null;
-  zebra: Zebra | null = null;
-  /** After a hit nobody pays for the same person for a while. */
-  paid = 0;
-  /** How many blows they took, up to 100, and when the last one was. `dazed`: one landed just now. */
-  bruises = 0;
-  struck = Number.NEGATIVE_INFINITY;
-  /** When fists knocked them out the last time: a second time in a row is worse. */
-  floored = Number.NEGATIVE_INFINITY;
-  dazed = false;
-  /** Who hurt them, for as long as they care, and seconds before they let it be. */
-  foe: Foe | null = null;
-  rage = 0;
-  /** How often they hit back, seconds until the next one, and when the last one was. */
-  swings = 0;
-  rests = 0;
-  swungAt = Number.NEGATIVE_INFINITY;
-  /** Does not get up without help, and since when they lie there. */
-  hurt = false;
-  since = 0;
-  /** What threw them was only a push, so they get up again whatever they run into. */
-  soft = false;
-  /** How far below the street they are, as less than zero: in a storm drain. */
-  low = 0;
-  phoning = false;
-  /** An officer at work: nothing makes them run off, and when they get up they go on. */
-  duty = false;
-  /** The shop an officer went into: then the walls of that room count, and not those of the building. */
-  indoors: Indoors | null = null;
-  /** The same for a guard of somebody else: not one of the police. */
-  hired = false;
-  /** On their way into a shop: where its door is, how far along the pavement, and what happens when they are in. */
-  errand: { x: number; y: number; s: number; arrives: () => void } | null = null;
-  /** Hangs about in an alley, or works somewhere. */
-  hangs = false;
-  /** Where they belong and look, and the spot close by they walk to now. `roams`: they walk about there. */
-  home: {
-    x: number;
-    y: number;
-    dx: number;
-    dy: number;
-    tx: number;
-    ty: number;
-    roams: boolean;
-  } | null = null;
-  ring: Ring;
-  constructor(
-    readonly id: number,
-    readonly look: Look,
-    public block: BlockAt,
-    readonly lane: number,
-    /** Who they walk with: the leader, and which place beside or behind them. */
-    public leader: Walker | null,
-    readonly spot: number,
-    ring: Ring,
-  ) {
-    this.ring = ring;
-  }
-  get kind(): Kind {
-    return this.look.kind;
-  }
-}
-
-/** How busy it is, compared with an ordinary street. Downtown you wade through the crowd. */
-const CROWD: Record<ZoneName, number> = {
-  downtown: 7,
-  "leisure-coast": 4.5,
-  waterfront: 2.6,
-  "poor-side": 2,
-  "rich-side": 1.6,
-  airport: 1,
-  parks: 1,
-  suburbs: 0.8,
-  industry: 0.4,
-  countryside: 0.12,
-  // There are more people at work in the gardens than on the road.
-  "ultra-rich": 0.3,
-};
-/** How busy it is over the day: the hour, and which part of everybody is outside. */
-const DAY: readonly (readonly [hour: number, part: number])[] = [
-  [0, 0.2],
-  [3, 0.05],
-  [5, 0.08],
-  [7, 0.6],
-  [8.5, 1],
-  [10, 0.8],
-  [12.5, 1.1],
-  [15, 0.9],
-  [17.5, 1.15],
-  [20, 0.8],
-  [22, 0.4],
-  [24, 0.2],
-];
-/** Where people go out: there it stays busy until late. */
-const LATE = new Set<ZoneName>(["downtown", "leisure-coast"]);
-export function outside(hour: number, zone: ZoneName): number {
-  let k = 0;
-  while (k < DAY.length - 2 && (DAY[k + 1]?.[0] ?? 24) <= hour) k++;
-  const [[h0, p0], [h1, p1]] = [DAY[k] as [number, number], DAY[k + 1] as [number, number]];
-  const part = p0 + ((p1 - p0) * (hour - h0)) / (h1 - h0);
-  const late = LATE.has(zone) ? (hour > 19 ? 0.55 : hour < 4 ? 0.55 - hour * 0.12 : 0) : 0;
-  return Math.max(part, late);
-}
 
 export class People {
   walkers: Walker[] = [];

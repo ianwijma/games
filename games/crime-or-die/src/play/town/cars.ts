@@ -13,12 +13,13 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../../drive/vehicles";
-import { type Look, lookOf, YARD_FOLK } from "../../people/folk";
-import type { Body } from "../../traffic/flow";
-import type { Walker } from "../../traffic/people";
+import { lookOf, YARD_FOLK } from "../../people/folk";
+import type { Look } from "../../people/look";
+import type { Hauler } from "../../traffic/atwork";
+import type { Body } from "../../traffic/body";
 import { BODY_OF, planesAt } from "../../traffic/planes";
 import { paintOf, type Rounder } from "../../traffic/rounds";
-import type { Hauler } from "../../traffic/works";
+import type { Walker } from "../../traffic/walker";
 import { ashore } from "../afloat";
 import { boxesOf, TRACTOR } from "../boxes";
 import { SWIMS } from "../effects";
