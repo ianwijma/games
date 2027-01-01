@@ -37,7 +37,8 @@ export class OnDeck extends Part {
     // The car that they drive on a ferry goes along with them in it. Whoever sits beside them goes where the car goes.
     const { x, y, h } = car && !isBoat(car) ? car : hero;
     const free = !this.me.away && !hero.rides && !(car && isBoat(car));
-    const on = free ? (town.systems.ships.under(x, y, h) ?? town.rafts.under(x, y, h)) : null;
+    const { rafts, ships } = town.systems;
+    const on = free ? (ships.under(x, y, h) ?? rafts.under(x, y, h)) : null;
     const [a, b] = on?.toOwn(x, y) ?? [0, 0];
     this.stood = on && { on, a, b, way: on.way, x, y, car };
   }

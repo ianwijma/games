@@ -36,7 +36,6 @@ import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import type { Body } from "../traffic/body";
 import type { Jet } from "../traffic/brigade";
-import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
 import { happened } from "./happenings";
@@ -46,7 +45,6 @@ import { CasinoOnPage } from "./mirror/casino";
 import { FindsOnPage } from "./mirror/finds";
 import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
-import { RaftsOnPage } from "./mirror/rafts";
 import { StreetOnPage } from "./mirror/street";
 import { TrafficOnPage } from "./mirror/traffic";
 import { BREAKS, FOLLOWS, NIGHTS, type PageSystems, PICTURES, pageSystemsOf } from "./pagesystems";
@@ -108,8 +106,6 @@ const STRANGER: Guest = {
 export class Mirror extends Town {
   /** Who plays on this page. */
   me: World | null = null;
-  /** Where the loose parts of piers are in the town. */
-  readonly jetties: RaftsOnPage = new RaftsOnPage(this);
   /** Where they play, and who watches them there. */
   readonly gambling: CasinoOnPage = new CasinoOnPage(this);
   /** What lies about, and what they picked up of that. */
@@ -821,16 +817,6 @@ export class Mirror extends Town {
     // Where the shop windows and the walls of a closed building are, the owner's device does not look.
     if (homeOf(key)) this.send(["glass", key, x, y, vx, vy]);
     else this.send(["panel", key, vx, vy]);
-  }
-  override splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
-    if (this.stands.taken.has(p.key) && !this.rafts.of(p.key)) return;
-    super.splinter(p, vx, vy, by);
-    this.send(["panel", p.key, vx, vy]);
-  }
-  /** What nothing holds to the land any more, and what falls apart in two, the owner's device says. */
-  override hangsLoose() {}
-  override comesOff(key: string) {
-    this.rafts.of(key)?.planks.delete(key);
   }
   /** A wreck that goes down does that here as well, all of them in `step`. When it is gone the owner's device says. */
   override goesUnder() {}

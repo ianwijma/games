@@ -135,10 +135,10 @@ burns. Taking something is not.
 | `shops/hospitalsmall.ts`, `hospitalsmallup.ts` and `hospitalsmallest.ts`  | The same for the small ones                                                                   |
 | `shops/hospitalscenes.ts`                                                 | What people do in more than one hospital, such as an operation                                |
 | `shops/hospitalkit.ts`                                                    | What every sign stands for                                                                    |
-| `draw/hospitalthings.ts`                                                  | The 43 things that only stand in a hospital                                                   |
+| `draw/hospitalthings/`                                                    | The 43 things that only stand in a hospital                                                   |
 | `play/indoors.ts`, "Hospitals"                                            | The bed, the gown, being patched up, and the way outside                                      |
 | `play/security.ts`                                                        | The guards: when they come after you, call for more, and call the police                      |
-| `shops/jobs.ts`, `draw/folk.ts`                                           | What everybody wears, how somebody lies in a bed or on a table, and what a porter pushes      |
+| `shops/jobs.ts`, `draw/folk/`                                             | What everybody wears, how somebody lies in a bed or on a table, and what a porter pushes      |
 
 - **Your own page plays the guards,** as it does the officers in a station: only pages know who is in a building. A friend beside
   you sees them at their work.

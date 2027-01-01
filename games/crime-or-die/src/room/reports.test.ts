@@ -207,9 +207,9 @@ const ROWS: Row[] = [
     town: ["tearDown", "fence:26", 3004, 2001, 3, 4, "boards", "ann"],
   },
   {
-    does: (m, { me }) => m.splinter({ key: "pier:0:0:0:0" } as Plank, 3, 4, me),
+    does: (m, { me }) => m.systems.rafts.splinter({ key: "pier:0:0:0:0" } as Plank, 3, 4, me),
     sends: ["panel", "pier:0:0:0:0", 3, 4],
-    town: ["splinter", "pier:0:0:0:0", 3, 4, "ann"],
+    town: ["systems.rafts.splinter", "pier:0:0:0:0", 3, 4, "ann"],
     when: ({ ann, own }) => {
       Object.assign(ann.hero, { car: own(3) });
       Object.assign(own(3), near(30, 5));

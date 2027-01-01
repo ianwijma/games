@@ -658,7 +658,7 @@ describe("off a ship that burns", () => {
       expect(jumps(own)).toBe(11);
       expect(at()).toEqual(near([-15.8, side * 9.3]));
     }
-    // As the game is today: from there they go right through the containers. An old mistake, and not one to repair in a move.
+    // As the game is today: from there they go right through the containers. An old mistake, and not one to repair in a move: issue #599.
     for (const b of [0.5, -0.5]) {
       const between = burns(-20, b);
       expect(jumps(between)).toBeGreaterThan(0);

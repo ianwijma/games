@@ -38,6 +38,7 @@ import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { JobsOnPage } from "./mirror/jobs";
+import { RaftsOnPage } from "./mirror/rafts";
 import { ShellsOnPage } from "./mirror/shells";
 import { ShipsOnPage } from "./mirror/ships";
 import type { PageHost } from "./part";
@@ -63,6 +64,7 @@ export interface PageSystems extends Systems {
   readonly jobs: JobsOnPage;
   readonly helicopters: HelicoptersOnPage;
   readonly oil: OilOnPage;
+  readonly rafts: RaftsOnPage;
   readonly ships: ShipsOnPage;
 }
 /**
@@ -89,6 +91,7 @@ export const PAGE_CLASSES: {
   helicopters: HelicoptersOnPage,
   oil: OilOnPage,
   ferrycars: FerryCars,
+  rafts: RaftsOnPage,
   ships: ShipsOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
@@ -104,13 +107,12 @@ interface Itself {
   fades(): void;
   slides(now: number, known: number): void;
   /** Pieces of it that are no system yet: see `mirror/piece.ts`. */
-  readonly jetties: { floatOn(): void; forgets(): void };
   readonly traffic: { forgets(): void; goes(now: number, known: number): void };
   readonly street: { forgets(): void; goes(now: number, known: number, passed: number): void };
 }
 /**
- * One line of a list: what it does on this page. **Whoever becomes a system changes one word in its own lines,** `page.jetties` into
- * `page.systems.rafts`, and nothing else in here.
+ * One line of a list: what it does on this page. **Whoever becomes a system changes one word in its own lines,** `page.street` into
+ * `page.systems.street`, and nothing else in here.
  */
 export type PageStep = (page: PageHost & Itself) => void;
 /**
@@ -137,7 +139,7 @@ export const FOLLOWS: readonly PageStep[] = [
   (page) => page.systems.docks.follows(),
   (page) => page.rollsOn(),
   (page) => page.systems.shells.follows(),
-  (page) => page.jetties.floatOn(),
+  (page) => page.systems.rafts.follows(),
   (page) => page.systems.oil.follows(),
   (page) => page.depths.follows(),
   // Not the people: where they are comes in. The bags of a page are in no list of its town.
@@ -170,7 +172,7 @@ export const BREAKS: readonly PageStep[] = [
   (page) => page.traffic.forgets(),
   (page) => page.street.forgets(),
   (page) => page.systems.docks.forgets(),
-  (page) => page.jetties.forgets(),
+  (page) => page.systems.rafts.forgets(),
 ];
 
 /**

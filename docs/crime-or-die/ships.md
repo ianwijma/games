@@ -121,11 +121,11 @@ You can walk about on three more, wherever they are: at their pier, on their rou
   next, and what that does to boats, people, piers and whoever plays. What both have to know of one patch is in `play/slick.ts`. Who asks
   whom:
 
-  | Who asks         | What                                                                                                         |
-  | ---------------- | ------------------------------------------------------------------------------------------------------------ |
-  | The ship the oil | `spill` when it leaks or breaks, `light` at a blast, and `all`: what burns against its hull                  |
+  | Who asks         | What                                                                                                           |
+  | ---------------- | -------------------------------------------------------------------------------------------------------------- |
+  | The ship the oil | `spill` when it leaks or breaks, `light` at a blast, and `all`: what burns against its hull                    |
   | The oil the ship | `systems.ships.under`: on whose deck somebody stands. `roasts` of its `spills`: what the fires on that deck do |
-  | The oil          | The value `isShip` of `play/vessel.ts`: oil does not burn a container ship as it does a boat                 |
+  | The oil          | The value `isShip` of `play/vessel.ts`: oil does not burn a container ship as it does a boat                   |
 
   **For part X07, when the ships move:** `isShip` and `bobs` stay in `play/`, in a small file. More than 50 lines ask the first, and
   `play/depths.ts`, `play/town/rolling.ts` and `draw/loose.ts` the second.

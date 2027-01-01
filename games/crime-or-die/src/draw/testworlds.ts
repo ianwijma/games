@@ -434,7 +434,7 @@ function pier(s: Studio): Picture {
   own.tell(found.key, true);
   s.run(0.3);
   const loose = own.loosenedBy(found)[0] ?? [];
-  town.rafts.launch(loose);
+  town.systems.rafts.launch(loose);
   for (const p of loose) own.tell(p.key, true);
   town.systems.oil.spill(found.x + 5, found.y, 3).lit = 1;
   return s.shoot();

@@ -319,7 +319,9 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
 - **Does `hear` read what another part brought?** Then it says so: `WirePart<"table", "ack">`. The compiler refuses it otherwise.
 - **Something on a deck:** `hearing.onDeck(o)`, for whoever stands behind `CARS` in `HEARS`.
-- **Rafts and oil share a byte, so they share `AFLOAT`.** Who of the two moves first only takes its `hears` along, and the part stays in `room/wire/`.
+- **A byte that two features share stays in `room/wire/`, and who gathers and hears it goes with each feature.** The rafts and the oil are the example: `AFLOAT` in
+  `wire/afloat.ts` is a `Packs`, so only bytes, and has the one line in `LIST`. `RAFTS` and `OIL` are each a `TellPart` in their own `wire.ts`, with `near` and `hear`, and
+  have a line in `GATHERS` and `HEARS`. So no feature knows the other one, and no byte changes.
 
 **You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
 Three parts found that only on CI.
@@ -561,7 +563,7 @@ Which line is for whom:
 | `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                                       |
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground |
 
-**`drawHoles` of `room/broken.ts` can go along with `fronts`:** nobody else takes it, and those three are exported. It draws windows that are out too, so ask X20 (glass) first. The
+**`draw/room/holes.ts`, with `drawHoles`, goes along with `fronts` as a whole file:** nobody else takes it, and it has those three from `room/broken.ts`. It draws windows that are out too, so ask X20 (glass) first. The
 `drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below

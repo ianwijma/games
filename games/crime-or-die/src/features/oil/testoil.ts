@@ -11,7 +11,7 @@ import type { City } from "../../map/types";
 import type { Guest } from "../../play/guest";
 import type { Kerb } from "../../play/kerb";
 import type { Loose } from "../../play/loose";
-import { Rafts } from "../../play/rafts";
+import { SYSTEM_CLASSES } from "../../play/systems";
 import type { Town } from "../../play/town";
 import { Vessel } from "../../play/vessel";
 import { type Plank, Planks } from "../../traffic/planks";
@@ -52,7 +52,6 @@ export function paperSea(
       return [`9:${k}`, poly] as const;
     }),
   );
-  const rafts = new Rafts();
 
   const free = (vehicle: Vehicle, x: number, y: number, dir: number): Loose => {
     const own = { id: 1 + loose.length, colour: [200, 60, 50], dice: 0.4, h: -1.1, driven: false };
@@ -62,7 +61,7 @@ export function paperSea(
     return car as unknown as Loose;
   };
   const town = {
-    ...{ now: 100, loose, rafts, flow: { time: 7, people: { walkers }, rounds: {} } },
+    ...{ now: 100, loose, flow: { time: 7, people: { walkers }, rounds: {} } },
     ground: { wet, planks },
     stands: {
       taken,
@@ -80,7 +79,6 @@ export function paperSea(
     },
     // Nobody has anything on a hook here.
     isHeld: () => false,
-    isSturdy: (p: Plank) => sturdy.has(p.key),
     offRound(r: Rounder) {
       told.push(["offRound", r.id]);
       sails.splice(sails.indexOf(r), 1);
@@ -99,6 +97,10 @@ export function paperSea(
     torch(w: Walker, dx: number, dy: number, by: Guest | null) {
       told.push(["torch", w.id, dx, dy, by]);
     },
+  };
+  // Those of the game, out of the list: a feature takes nothing from another one. Only what breaks and what holds is up to the test.
+  const rafts = Object.assign(new SYSTEM_CLASSES.rafts(town as unknown as Town), {
+    isSturdy: (p: Plank) => sturdy.has(p.key),
     splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
       told.push(["splinter", p.key, vx, vy, by]);
       const raft = taken.has(p.key) ? rafts.all.find((r) => r.planks.has(p.key)) : undefined;
@@ -107,7 +109,7 @@ export function paperSea(
         if (raft.planks.size === 0) rafts.all.splice(rafts.all.indexOf(raft), 1);
       } else taken.add(p.key);
     },
-  };
+  });
   Object.assign(town.flow.rounds, {
     at: (now: number, x0: number, y0: number, x1: number, y1: number) => {
       if (now !== town.flow.time) throw new Error("That is another clock");
@@ -117,7 +119,7 @@ export function paperSea(
     },
   });
   const oil = new Oil(town as unknown as Town);
-  Object.assign(town.systems, { oil });
+  Object.assign(town.systems, { oil, rafts });
 
   /** One step of all that the oil does, in the order of the game: see `BEFORE` in `play/systems.ts`. The ships leak and burn in between. */
   const step = () => {

@@ -616,7 +616,7 @@ describe("loose parts of a pier", () => {
     look: { stamp: 9, keys: [ONE, TWO] },
     ...more,
   });
-  const rafts = ({ mirror }: Own) => mirror.rafts.all;
+  const rafts = ({ mirror }: Own) => mirror.systems.rafts.all;
   const made = (own: Own) => rafts(own).map((r) => [r.id, r.stamp, [...r.planks.keys()]]);
 
   test("one comes with its pieces, and only those that are a pier here", () => {
@@ -695,7 +695,7 @@ describe("loose parts of a pier", () => {
     own.hears(100.2, { rafts: [{ ...other, look: null }] });
     expect(made(own)).toEqual([[6, 4, [THREE]]]);
     const [raft] = rafts(own);
-    own.mirror.rafts.drop(must(raft));
+    own.mirror.systems.rafts.drop(must(raft));
     own.hears(100.3, { rafts: null });
     const place = vi.spyOn(must(raft), "place");
     own.mirror.step();

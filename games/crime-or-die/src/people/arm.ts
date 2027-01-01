@@ -126,7 +126,7 @@ export interface ArmDef {
   /** The gun shop has it. `name`: what it is called there, when that is not its label. `den`: a safehouse has it too. */
   sold: { name?: string; price: number; den?: true } | null;
   gun?: GunDef;
-  /** They swing it with both hands, and do not punch with it. It is drawn as a bat: see `batter` in `draw/folk.ts`. */
+  /** They swing it with both hands, and do not punch with it. It is drawn as a bat: see `batter` in `draw/folk/armed.ts`. */
   swings?: boolean;
   /** So heavy that they only walk with it, and this much slower than usual. */
   slow?: number;
