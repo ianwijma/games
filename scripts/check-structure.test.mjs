@@ -581,7 +581,7 @@ describe("the order of the style sheets", () => {
     assert.deepEqual(more, []);
     assert.match(
       one,
-      /room\/room\.css loads between two sheets that room\/map\.tsx has too, with room\/page\.tsx/,
+      /^room\/page\.tsx loads room\/room\.css between two sheets that room\/map\.tsx has too\./,
     );
     assert.match(one, /designer\/base\.css up to designer\/hints\.css/);
     // Whichever of the two it is, and behind them it is fine. So it is between two that only one page has.

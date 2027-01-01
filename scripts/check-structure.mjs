@@ -593,8 +593,8 @@ export function sheetsBetween(sheets) {
       const between = own.slice(first, last).filter((_, i) => !shared[first + i]);
       if (between.length === 0) return [];
       return [
-        `${between.join(" and ")} loads between two sheets that ${other} has too, with ${entry}.\n` +
-          "    The bundler may join all that both pages share in one file, and then this one loads behind all of that. Only the built site shows it.\n" +
+        `${entry} loads ${between.join(" and ")} between two sheets that ${other} has too.\n` +
+          "    The bundler can join all that both pages share in one file, and then this loads behind all of that. Only the built site shows it.\n" +
           `    What both share stands together: ${own[first]} up to ${own[last]}. Import what only ${entry} has behind that.`,
       ];
     }),
