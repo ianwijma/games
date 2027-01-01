@@ -552,7 +552,7 @@ describe("oil on the sea", () => {
     ...{ id: 6, ...near(-9, 9), wide: 5, old: 10, lit: -1, burns: 50 },
     ...more,
   });
-  const all = ({ mirror }: Own) => mirror.spills.oil.all;
+  const all = ({ mirror }: Own) => mirror.systems.oil.all;
 
   test("new oil comes as the town said, and it is of nobody", () => {
     const own = open();
@@ -599,7 +599,7 @@ describe("oil on the sea", () => {
 
   test("oil that only this page knows goes with a message, when the page is there for nine seconds", () => {
     const own = open();
-    own.mirror.spills.oil.spill(HERE.x, HERE.y, 4);
+    own.mirror.systems.oil.spill(HERE.x, HERE.y, 4);
     own.mirror.now = 8.9;
     own.hears(100.1);
     expect(all(own)).toHaveLength(1);

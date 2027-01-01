@@ -21,7 +21,7 @@ export const burning = (): Hum => ({
     for (const p of town.flames) if (p.shop === shop) burns(p, 0.9, true);
     for (const c of loose) if (c.damage >= 85 && c.fuse > -1.5) burns(onHull(c, here), 1);
     // And oil on the sea, from its edge.
-    for (const p of town.spills.oil.all) {
+    for (const p of town.systems.oil.all) {
       if (p.lit < 0.4 || shop !== 0) continue;
       const far = Math.max(0.1, Math.hypot(here.x - p.x, here.y - p.y));
       const part = Math.min(1, reachOf(p) / far);

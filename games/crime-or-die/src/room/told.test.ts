@@ -83,7 +83,7 @@ describe("numbers at the first mention", () => {
     const later = stands(room, "pipkin", 9);
     expect([a.id, b.id, later.id]).toEqual([1, 2, 41]);
     expect([floats(room).id, floats(room).id]).toEqual([1, 2]);
-    expect(town.spills.oil.spill(SEA.x, SEA.y, 5).id).toBe(1);
+    expect(town.systems.oil.spill(SEA.x, SEA.y, 5).id).toBe(1);
     expect(idsOf(room.hears().bodies)).toEqual([1]);
   });
 });
@@ -96,7 +96,7 @@ describe("the same snapshot twice", () => {
     walks(room, 12);
     stands(room, "splashback", 15);
     floats(room);
-    room.live.town.spills.oil.spill(SEA.x - 20, SEA.y, 6);
+    room.live.town.systems.oil.spill(SEA.x - 20, SEA.y, 6);
     return room;
   }
   const lookedAt = ({ bodies, walkers, cars, rafts, oil }: Near) => ({

@@ -118,7 +118,7 @@ test("the order in which a page takes a message in", () => {
   touched(flow.brigade, "jets", "water", "set");
   called(flow.timetable as Map<number, Service>, "get", "the traffic");
   called(mirror.ground.planks, "of", "rafts");
-  called(mirror.spills.oil.all, "push", "oil");
+  called(mirror.systems.oil.all, "push", "oil");
   called(Town.prototype, "free", "a new car");
   touched(flow.works, "mine", "cranes", "get");
   called(mirror.trailers, "push", "trailers");

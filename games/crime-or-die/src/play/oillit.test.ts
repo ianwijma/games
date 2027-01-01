@@ -23,7 +23,7 @@ function start() {
   const { me, hero, town } = street();
   Object.assign(me.near, { kerbs: [], panels: [], carts: [] });
   vi.spyOn(me.near, "wallsAt").mockReturnValue([]);
-  const { oil } = town.spills;
+  const { oil } = town.systems;
   oil.all.length = 0;
   const spill = (on: number, wide: number, more: Partial<Patch> = {}) => {
     const [x, y] = [HERE.x + Math.cos(WAY) * on, HERE.y + Math.sin(WAY) * on];

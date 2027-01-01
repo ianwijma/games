@@ -806,7 +806,7 @@ export class Fight extends Part {
       // Oil on the water in front of them.
       const reach = Math.min(arm.reach, stop.far) - 1;
       const [ex, ey] = [Math.cos(dir) * reach, Math.sin(dir) * reach];
-      const oil = town.spills.oil.closest(hero.x + ex, hero.y + ey);
+      const oil = town.systems.oil.closest(hero.x + ex, hero.y + ey);
       const lights = oil && oil.off < 1 && oil.patch.lit < 0 && hero.h < 1.5;
       if (lights) town.kindles(hero.x + ex, hero.y + ey, hero.h, 0, me);
     }

@@ -66,10 +66,10 @@ test("both see the same oil, the same fire and the same ship that breaks", () =>
   holes(7);
   expect(ship.damage).toBeGreaterThan(LEAKS);
   run(9);
-  const { oil } = town.spills;
+  const { oil } = town.systems;
   expect(oil.all.length).toBeGreaterThan(3);
   const same = (n: number) => {
-    const theirs = seen(n).spills.oil.all;
+    const theirs = seen(n).systems.oil.all;
     expect(theirs.length).toBeGreaterThanOrEqual(oil.all.length - 1);
     for (const p of theirs) {
       const own = oil.all.find((o) => o.id === p.id);
@@ -85,7 +85,7 @@ test("both see the same oil, the same fire and the same ship that breaks", () =>
   expect(isDoomed(ship)).toBe(true);
   for (const n of [0, 1]) {
     same(n);
-    expect(seen(n).spills.oil.all.some((p) => p.lit > 3)).toBe(true);
+    expect(seen(n).systems.oil.all.some((p) => p.lit > 3)).toBe(true);
     const theirs = seen(n).loose.find(isShip) as Loose;
     expect(isDoomed(theirs)).toBe(true);
     // How long it burns already they count by themselves.
@@ -104,7 +104,7 @@ test("both see the same oil, the same fire and the same ship that breaks", () =>
   run(sinksFor(ship) + 1, 60);
   for (const n of [0, 1]) {
     expect(seen(n).loose.some(isShip)).toBe(false);
-    expect(seen(n).spills.oil.all.length).toBeLessThanOrEqual(MOST_PATCHES * 1.3 + 1);
+    expect(seen(n).systems.oil.all.length).toBeLessThanOrEqual(MOST_PATCHES * 1.3 + 1);
   }
 });
 
@@ -183,7 +183,7 @@ test("a whole sea on fire still fits in the messages, with everything else", () 
   const { town, ship, run, room, seen } = start();
   for (let k = 0; k < MOST_PATCHES; k++) {
     const [x, y] = [ship.x + 60 + (k % 8) * 12, ship.y + Math.floor(k / 8) * 12];
-    town.spills.oil.spill(x, y, 8, { lit: 0, burns: 200 });
+    town.systems.oil.spill(x, y, 8, { lit: 0, burns: 200 });
   }
   let most = 0;
   for (let k = 0; k < 20; k++) {
@@ -192,7 +192,7 @@ test("a whole sea on fire still fits in the messages, with everything else", () 
   }
   // As text it is a third longer.
   expect(most).toBeLessThanOrEqual(Math.ceil(NEAR_MOST * 1.4) + 8);
-  expect(seen(0).spills.oil.all).toHaveLength(MOST_PATCHES);
+  expect(seen(0).systems.oil.all).toHaveLength(MOST_PATCHES);
   expect(FLOATS).toBeLessThan(12);
   expect(SHIP.long).toBeGreaterThan(100);
 });

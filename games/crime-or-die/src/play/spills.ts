@@ -12,7 +12,6 @@ import type { Bang } from "./bang";
 import { SWIMS } from "./effects";
 import { carOf, type Guest } from "./guest";
 import type { Loose } from "./loose";
-import type { Oil } from "./oil";
 import {
   BLASTS,
   FIRES,
@@ -58,8 +57,6 @@ const [ARMED, LEAST, MOST] = [0.4, 200, 500] as const;
 /** So wanted is whoever lost it (question 278). */
 const HEAT = 4;
 
-type Spot = { x: number; y: number };
-
 /** Whether it is a container that floats. On land none of them ever lies that low. */
 export const bobs = (c: Pick<Loose, "vehicle" | "h">): boolean => isCargo(c.vehicle) && c.h < -0.5;
 
@@ -78,7 +75,7 @@ export class Spills {
 
   constructor(private readonly town: Town) {}
   /** What they leak, and what burns them. */
-  get oil(): Oil {
+  private get oil() {
     return this.town.systems.oil;
   }
 
@@ -111,10 +108,6 @@ export class Spills {
     const near = ([fa, fb, size]: (typeof FIRES)[number], k: number) =>
       hypot(fa - a, fb - b) < size * 0.45 * this.fireOf(car, k);
     return FIRES.some(near) ? ROASTS : 0;
-  }
-  /** The old name of what moved to the oil, until the last commit. */
-  heat(at: Spot & { h: number }, inBoat: boolean): number {
-    return this.oil.heat(at, inBoat);
   }
   /** Somebody is on a ship that explodes in a moment, or too close to it: which part of the time is left, from 1 to 0. */
   danger({ hero, away }: Pick<Guest, "hero" | "away">): { left: number; aboard: boolean } | null {
