@@ -17,7 +17,7 @@ export const isWeapon = (what: string): what is Weapon =>
   ARMS.some((a) => a.id === what && a.gun !== undefined);
 
 /** How often each of them lies somewhere, compared with the others. */
-const OFTEN: readonly [Find, number][] = [
+export const OFTEN: readonly [Find, number][] = [
   ["bullets", 28],
   ["health", 24],
   ["crate", 15],

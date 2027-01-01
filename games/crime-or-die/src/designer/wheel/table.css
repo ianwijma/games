@@ -1,4 +1,4 @@
-/* What only the money wheel has. The picture and the buttons are as at roulette, two dice and the dome: see their `table.css`. */
+/* What only the money wheel has. The picture and the buttons are as at roulette, two dice and the dome: see `bettable.css`, and the `table.css` of those two. */
 .cod-bigwheel .cod-table {
   /* Nothing stands above a finger here. */
   overflow: hidden;
