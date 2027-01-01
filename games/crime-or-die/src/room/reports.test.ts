@@ -319,9 +319,9 @@ const ROWS: Row[] = [
   { does: (m) => m.cough(), sends: ["cough"], town: ["cough", "ann"] },
   // --- Jobs, races and the police ---
   {
-    does: (m, { me }) => m.jobDoes(me, "take", true),
+    does: (m, { me }) => m.systems.jobs.does(me, "take", true),
     sends: ["job", 2, true],
-    town: ["jobDoes", "ann", "take", true],
+    town: ["systems.jobs.does", "ann", "take", true],
   },
   {
     does: (m, { me }) => m.systems.races.asks(me, "clock"),
