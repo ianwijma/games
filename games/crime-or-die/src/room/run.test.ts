@@ -15,7 +15,6 @@ import {
   VOTE,
 } from "../play/run";
 import { noOwn, noShared } from "../play/upgrades";
-import { best } from "./awards";
 import {
   bank,
   better,
@@ -611,9 +610,8 @@ describe("what they did", () => {
       brings(run, ann, 7000);
       say(run, "ann", true);
       step(run, 200 * day, [ann]);
-      const prizes = best(run.report?.rows ?? []).map((a) => `${a.title} ${a.value}`);
-      expect(prizes).toContain(`Longest jump ${(jump / 10).toFixed(1)} s`);
-      expect(prizes).toContain(`Best combo ×${combo / 100}`);
+      // That of the day itself has what they did that day, also when it was better before.
+      expect(run.report?.rows[0]).toMatchObject({ jump, combo });
       say(run, "ann", true);
       for (const later of [1, 1 + GOES, 2 + GOES]) step(run, 200 * day + later, [ann]);
     }
