@@ -1,17 +1,17 @@
 /** The attack helicopter of the army (feedback 231): when it comes, where its bullets land, and how to get away from them. */
 import { describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { numberOfArm } from "../people/arms";
-import { CREW, lookOf } from "../people/folk";
-import { TANK } from "./army";
-import type { Flying } from "./chopper";
-import { AFTER_FOOT, AIMS, BURST, HURTS } from "./gunship";
-import { AIR, ALL_OUT, ARMY } from "./law";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { numberOfArm } from "../../people/arms";
+import { CREW, lookOf } from "../../people/folk";
+import { TANK } from "../../play/army";
+import { AIR, ALL_OUT, ARMY } from "../../play/law";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { AFTER_FOOT, AIMS, BURST, HURTS } from "./rules-gun";
+import type { Flying } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });

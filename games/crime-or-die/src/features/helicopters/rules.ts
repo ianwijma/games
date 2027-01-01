@@ -2,41 +2,21 @@
  * The police helicopter (rows 327 and 328). It flies round a light on the street, and that light follows whoever is wanted
  * most. Whoever stands in the light is seen, unless something hangs over them. It never shoots. Enough bullets or a few
  * rockets bring it down. See docs/crime-or-die/police.md. At heat 6 one of the army comes instead, and that one does shoot
- * (feedback 231): see `gunship.ts`. No screen.
+ * (feedback 231): see `rules-gun.ts`. No screen.
  */
-import { inBox, speedOf } from "../drive/car";
-import { isSoldier } from "./army";
-import type { Branch } from "./branch";
-import { carOf, type Guest } from "./guest";
-import { DENTS, Gunship, HURTS, TOUCH } from "./gunship";
-import { AIR, ARMY } from "./law";
-import type { Loose } from "./loose";
-import type { Police } from "./police";
-import type { File } from "./policefile";
-import type { Town } from "./town";
+import { inBox, speedOf } from "../../drive/car";
+import { isSoldier } from "../../play/army";
+import type { Branch } from "../../play/branch";
+import { carOf, type Guest } from "../../play/guest";
+import { AIR, ARMY } from "../../play/law";
+import type { Loose } from "../../play/loose";
+import type { Police } from "../../play/police";
+import type { File } from "../../play/policefile";
+import type { Town } from "../../play/town";
+import { DENTS, Gunship, HURTS, TOUCH } from "./rules-gun";
+import type { Flying } from "./types";
 
 type Spot = { x: number; y: number };
-/** What a page has to know of it. */
-export interface Flying {
-  x: number;
-  y: number;
-  /** Metres above the street, and where its nose points. */
-  h: number;
-  dir: number;
-  /** The middle of its light on the street. */
-  lx: number;
-  ly: number;
-  /** Whether it has somebody in its light now, and what is left of it, from 0 to 1. */
-  sees: boolean;
-  whole: number;
-  /** It was hit too often, and comes down. */
-  falls: boolean;
-  /** It is one of the army, with a gun: what that does now, and the spot in the street where its bullets come down. */
-  army: boolean;
-  gun: "off" | "aims" | "fires";
-  gx: number;
-  gy: number;
-}
 
 /** How high it flies, in metres. Higher, and on foot it would be outside of the picture. */
 export const HIGH = 9;
@@ -64,11 +44,7 @@ const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
  * of police, and only they have it, as `police.chopper`. A page has a class of its own of this one, that knows what it heard.
  */
 export class Helicopters {
-  /**
-   * Nothing of it runs by itself: the police fly it, and everybody else calls it by name. So it has no line in the lists of
-   * `play/systems.ts`. Only a type: there is no such field.
-   */
-  declare readonly step?: never;
+  // Nothing of it runs by itself: the police fly it, and everybody else calls it by name. So it has no line in the lists of `play/systems.ts`.
   constructor(protected readonly town: Town) {}
 
   /** The one over the town, when there is one. */

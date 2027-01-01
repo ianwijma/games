@@ -4,12 +4,12 @@
  *
  * What is a rule in the game is one in here too: their dice are the real ones, and they are alone when nobody who plays is closer than that.
  */
-import { STEP } from "../drive/car";
-import { hash, unit } from "../map/num";
-import { Chopper } from "./chopper";
-import type { Guest } from "./guest";
-import type { Police } from "./police";
-import type { File } from "./policefile";
+import { STEP } from "../../drive/car";
+import { hash, unit } from "../../map/num";
+import type { Guest } from "../../play/guest";
+import type { Police } from "../../play/police";
+import type { File } from "../../play/policefile";
+import { Chopper } from "./rules";
 
 /** Where whoever plays stands. Not on a round number, and not as far along one street as along the other. */
 export const AT = { x: 500, y: 300 };

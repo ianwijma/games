@@ -1,14 +1,14 @@
 /**
  * The helicopter step by step, over an empty sky: when it comes and from how far, how it flies, where its light goes, who stands in that, and
  * how it comes down. Everything stands right before or right behind the point where it begins to count. In a real street, with people and
- * police on the ground: `chopper.test.ts`.
+ * police on the ground: `chase.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import type { Flying } from "./chopper";
-import type { Guest } from "./guest";
-import type { File } from "./policefile";
+import { STEP } from "../../drive/car";
+import type { Guest } from "../../play/guest";
+import type { File } from "../../play/policefile";
 import { AT, carAt, codeOf, paperSky, type Sky, wanted } from "./testair";
+import type { Flying } from "./types";
 
 const air = ({ chopper }: Sky): Flying => {
   if (!chopper.flying) throw new Error("There is no helicopter");
@@ -266,7 +266,7 @@ describe("its light", () => {
   });
 });
 
-/** What the gun itself does is in `gunshipsteps.test.ts`. */
+/** What the gun itself does is in `rules-gun.test.ts`. */
 describe("the gun of the army", () => {
   const isOff = (sky: Sky) => air(sky).gun === "off";
 

@@ -3,10 +3,10 @@
  * down, and when the next burst is. In a real street: `gunship.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import type { Flying } from "./chopper";
-import { Gunship } from "./gunship";
+import { STEP } from "../../drive/car";
+import { Gunship } from "./rules-gun";
 import { AT, carAt, codeOf, paperSky, wanted } from "./testair";
+import type { Flying } from "./types";
 
 function armed({ x = AT.x + 8, y = AT.y - 6 } = {}) {
   const { who } = wanted(6);

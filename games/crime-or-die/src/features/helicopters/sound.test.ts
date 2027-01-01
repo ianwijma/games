@@ -1,13 +1,13 @@
 /**
  * What you hear of a helicopter: from how far, that of the army as another one, and how it falls. Where it stands between the other sounds
- * is in `order.test.ts`.
+ * is in `sound/order.test.ts`.
  */
 import { expect, test } from "vitest";
-import type { Flying } from "../play/chopper";
-import { hearFrom } from "./around";
-import { rotor } from "./hums/helicopters";
-import type { Keeps } from "./mixer";
-import type { Humming } from "./part";
+import { hearFrom } from "../../sound/around";
+import type { Keeps } from "../../sound/mixer";
+import type { Humming } from "../../sound/part";
+import { rotor } from "./sound";
+import type { Flying } from "./types";
 
 const HERE = { x: 10, y: 20, indoors: false };
 

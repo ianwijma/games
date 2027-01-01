@@ -1,5 +1,5 @@
 /** Somebody says that they hit the helicopter. */
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
 
 export const HELICOPTERS = {
   air(host, v, r) {

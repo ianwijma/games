@@ -493,7 +493,8 @@ For the army (X15) and the police (X13). The helicopters were the first, and the
 - **Its rules never read a getter that a page replaces,** not even to look: `pagesystems.test.ts` is red. So `hit` takes `town.police.chopper.flying`, and not its own `flying`. A question
   that has to work on both, such as whether a bullet meets it, stands with who asks it.
 - **No value comes from `play/policecars.ts`:** that is a list. For what gets through the armour of a car there is `town.wears(car, much)`.
-- **`police.alone`, `hides`, `recognises`, `provoked`, `enraged` and `dice`** are all that it asks of the police. `play/testair.ts` has those on paper.
+- **`police.alone`, `hides`, `recognises`, `provoked`, `enraged` and `dice`** are all that it asks of the police. `testair.ts` in its folder has those on paper.
+- **Its old test in a real street, `chase.test.ts`, also has two things of the police alone:** how the heat goes up, and what heat 5 pays. X13 can take those out.
 
 ## Your sound
 
@@ -502,8 +503,9 @@ The rotor (X14) was the first one with a line in `sound/parts.ts`:
 - **First it gets a file of its own, `sound/hums/<f>.ts` or `sound/ears/<f>.ts`.** Most stand in a file with others, and share a table of distances such as `REACH`. Its own number goes along.
 - **It keeps its name,** `rotor`, because a list of sounds takes functions and a feature can have more than one. Its place stays: only the import changes.
 - **The loop itself stays in `sound/motors.ts`,** and its name in `sound/bank.ts`. That is a recording and no rule.
-- **`sound/order.test.ts` has the order,** in a real city. What it does not have is from how far something is heard, and what of it changes. A test on paper needs no more than
-  `{ world, here, all }`, and takes a millisecond.
+- **`sound/order.test.ts` has the order,** in a real city. What it does not have is from how far something is heard, and what of it changes. A test of a `Hum` on paper needs no more than
+  `{ world, here, all }`, and takes a millisecond. An `Ear` has no `all`: it needs `world`, `first` and `out`, and often `here` or `dice`. What is only heard when it changes is made with `changes` of
+  `sound/ears/say.ts`.
 
 ## Your drawer
 

@@ -1,6 +1,6 @@
 /** The police helicopter, when it is close enough to see or hear. */
-import type { WirePart } from "../part";
-import type { Near, NearReader, NearWriter } from "./near";
+import type { WirePart } from "../../room/part";
+import type { Near, NearReader, NearWriter } from "../../room/wire/near";
 
 /** Metres outside of somebody's picture from where they hear it: you hear it before you see it. */
 const HEARD = 110;
