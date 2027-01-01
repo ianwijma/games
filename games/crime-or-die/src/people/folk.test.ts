@@ -53,6 +53,15 @@ describe("who walks through the city", () => {
     );
   });
 
+  test("the last ones of the list have their turn too", () => {
+    const many = Array.from({ length: 400 }, (_, i) => i * 7919 + 3);
+    const who = (["downtown", "ultra-rich", "airport"] as const).map((zone) =>
+      many.map((seed) => kindFor(zone, 13, 0, seed)?.name ?? null),
+    );
+    expect(who[1]).toContain("butler");
+    holds("last ones", codeOf(who));
+  });
+
   test("the same looks for the same number", () => {
     const all = Object.values(LISTS)
       .flat()

@@ -6,6 +6,7 @@ import type { Hook, Machine } from "./atwork";
 export const CYCLE = 60;
 /** The same for a tower crane, a digger, and the arm of the bucket wheel. */
 export const [CRANE_ROUND, DIG_ROUND, SWEEP] = [90, 18, 270];
+/** A roll from 0 to 1 for the work in a city. Nothing turns by it. Every question has a `k` of its own: 2 to 7, 20, 60, 300, 400, 500 on. */
 export const turnBy = (seed: number, k: number) => unit(hash(seed, k, 3, 881));
 export const boxDice = (seed: number, visit: number, way: number): number =>
   unit(hash(seed, visit, way, 886));

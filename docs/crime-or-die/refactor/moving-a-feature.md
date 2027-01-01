@@ -379,8 +379,8 @@ export const OIL = { street: drawOil } satisfies Drawer;
 - **The rooms are the first line.** They say how high the floor is, for all that comes in there after them.
 - **What takes long comes after the traffic.** In `enliven` the traffic goes on for so many milliseconds of a picture, so `park` stands behind it. In a test the clock
   stands still, and there that order makes no difference.
-- **The order has its names written out** in `frames.test.ts`. A move changes nothing there. A new drawer is a word more, and something of it in the world `everything`
-  or `quay`, and in `metro` for a `below`: in one picture with both of its neighbours.
+- **The order has its names written out** in `frames.test.ts`. A move changes nothing there. A new drawer is a word more, and something of it in the world `everything`,
+  `quay` or `den`, in `metro` for a `below`, and in the view `peek` for a `peek`. With each of its two neighbours it is in one picture, which may be another one for each.
 
 Which line is for whom:
 
@@ -395,7 +395,7 @@ Which line is for whom:
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground |
 
 **`drawHoles` of `room.ts` can go along with `fronts`:** nobody else takes it, once those three are exported. It draws windows that are out too, so ask X20 (glass) first. The
-`drawHoles` of `spill.ts` is another one: ships that smoke.
+`drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
 the hook of who works one is in `me`, with whoever plays.
