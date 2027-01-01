@@ -98,7 +98,7 @@ export class People {
   private readonly seed: number;
   private ticks = 0;
 
-  constructor(private readonly flow: Flow) {
+  constructor(readonly flow: Flow) {
     this.seed = hash(flow.city.thingSeed, 95, 1, 1);
     this.rng = new Rng(this.seed, 96);
   }
