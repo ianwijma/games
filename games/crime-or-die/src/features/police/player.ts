@@ -1,7 +1,7 @@
 /**
  * In the hands of the police: cuffs, the way to a cell, and the officers in a station that see what they do, hold on to them or shoot. What
- * the police want and who they send: `rules.ts`. Where somebody wakes up after this, the cell and the prison, is in `play/world/waking.ts`. No
- * screen.
+ * the police want and who they send: `rules.ts`. Where somebody wakes up after this, the cell and the prison, is in
+ * `features/health/player.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
 import { hash, unit } from "../../map/num";
