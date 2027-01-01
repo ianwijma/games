@@ -9,12 +9,12 @@ import { FULL } from "../people/health";
 import { MOST_HEAT } from "../play/law";
 import { shipsOf, teleport } from "../play/places";
 import type { World } from "../play/world";
+import { visitHighway } from "../play/world/visits";
 import { GROUPS } from "../sound/bank";
 import { mixer } from "../sound/mixer";
 import { CARS, HOURS, LEFTS, SKIES } from "../tools/lists";
 import { PlaceList } from "./placelist";
 import { Switch } from "./switch";
-import { visitHighway } from "../play/world/visits";
 
 /** What everybody notices. The owner's device does it, and says in the chat who asked: see `tools/host.ts`. */
 const PICKS = [

@@ -11,10 +11,10 @@ import { carOf } from "../play/guest";
 import type { Loose } from "../play/loose";
 import { testSpot } from "../play/testspot";
 import { World } from "../play/world";
+import { visitBoat } from "../play/world/visits";
 import { Flow } from "./flow";
 import { isOn, type Plank, Planks } from "./planks";
 import { Rides } from "./rides";
-import { visitBoat } from "../play/world/visits";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const EMPTY = { islands: [] } as unknown as City;

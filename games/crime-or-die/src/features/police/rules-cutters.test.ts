@@ -10,8 +10,8 @@ import { ARMY } from "../../play/law";
 import type { Loose } from "../../play/loose";
 import { policeTown } from "../../play/testpolice";
 import { PLAIN, testSpot } from "../../play/testspot";
-import { CUTTER, PULLS } from "./rules-cutters";
 import { visitBoat } from "../../play/world/visits";
+import { CUTTER, PULLS } from "./rules-cutters";
 
 vi.setConfig({ testTimeout: 90_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });

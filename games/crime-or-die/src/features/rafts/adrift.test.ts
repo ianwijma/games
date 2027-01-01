@@ -13,12 +13,12 @@ import { boxOfKerb } from "../../play/nearby";
 import { testSpot } from "../../play/testspot";
 import type { Town } from "../../play/town";
 import { World } from "../../play/world";
+import { visitBoat } from "../../play/world/visits";
 import { Flow } from "../../traffic/flow";
 import { type Plank, Planks } from "../../traffic/planks";
 import { Rides } from "../../traffic/rides";
 import { Rafts } from "./rules";
 import { hangsOn } from "./rules-raft";
-import { visitBoat } from "../../play/world/visits";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const EMPTY = { islands: [] } as unknown as City;

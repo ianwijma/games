@@ -9,8 +9,8 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { heightAt } from "../map/terrain";
 import type { City, System } from "../map/types";
-import { type Page, TestRoom } from "./testroom";
 import { visitStop } from "../play/world/visits";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000 });
 

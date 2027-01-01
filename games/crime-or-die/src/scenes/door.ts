@@ -84,6 +84,7 @@ import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
 import { Payouts } from "../play/world/payouts";
 import { Special } from "../play/world/special";
+import { visitAirport, visitMarina, visitStop } from "../play/world/visits";
 import { Wearing } from "../play/world/wearing";
 import { LiveCity } from "../room/city";
 import { weatherIn } from "../room/clock";
@@ -124,7 +125,6 @@ import type { Walker } from "../traffic/walker";
 import { aheadOf } from "../traffic/ways";
 import { Works } from "../traffic/works";
 import { digest, type Shape } from "./snap";
-import { visitAirport, visitMarina, visitStop } from "../play/world/visits";
 
 // --- For the kit ---
 

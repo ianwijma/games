@@ -10,10 +10,10 @@ import type { City, System } from "../../map/types";
 import { actionsOf, wanted } from "../../play/actions";
 import type { Wish } from "../../play/wish";
 import { World } from "../../play/world";
+import { visitStop } from "../../play/world/visits";
 import { Flow } from "../../traffic/flow";
 import { Rides } from "../../traffic/rides";
 import { getOn } from "./rules";
-import { visitStop } from "../../play/world/visits";
 
 vi.setConfig({ testTimeout: 90_000 });
 
