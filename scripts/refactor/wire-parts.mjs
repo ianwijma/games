@@ -584,13 +584,38 @@ function loudParts(was, is, now, plan) {
   return { parts, wrong };
 }
 
+/**
+ * When all that `wire.ts` was loud for went to one part, that part has to run exactly where `wire.ts` did among the loud files, whichever
+ * file is first. Gives that part, and what is wrong.
+ */
+function heirOf(was, is, plan) {
+  const [heir, ...others] = goalsOf(plan);
+  const why = was.loud.get(WIRE);
+  const isOne = others.length === 0 && !!why && !is.loud.has(WIRE);
+  if (!isOne || !is.loud.get(heir)?.every((one) => why.includes(one))) return { wrong: [] };
+  const isLoud = (file) => file.endsWith(".css") || was.loud.has(file) || is.loud.has(file);
+  const wrong = [];
+  for (const first of was.loads.keys()) {
+    if (!isOurs(first)) continue;
+    const old = orderFrom(first, was.loads).map((file) => (file === WIRE ? heir : file));
+    const now = orderFrom(first, is.loads).filter((file) => file !== WIRE);
+    if (old.filter(isLoud).join() !== now.filter(isLoud).join())
+      wrong.push(`With ${first} first ${heir} does not run where ${WIRE} did`);
+  }
+  return { heir, wrong };
+}
+
 /** The order in which files run, of both sides. */
 export function compareLoading(before, now, { plan }) {
   const [a, b] = [loadingOf(before), loadingOf(now, true)];
   const { parts, wrong } = loudParts(a, b, now, plan);
-  // `wire.ts` stays loud in the old side, so its own place among the loud files is still compared.
-  const loud = new Map([...b.loud].filter(([file]) => !parts.has(file)));
-  const order = compareOrder(a, { ...b, loud }, plan);
+  const { heir, wrong: misplaced } = heirOf(a, b, plan);
+  wrong.push(...misplaced);
+  // `wire.ts` stays loud in the old side, so its own place among the loud files is still compared. Not when it has an heir: that was looked
+  // at just now.
+  const loud = new Map([...b.loud].filter(([file]) => !parts.has(file) && file !== heir));
+  const old = new Map([...a.loud].filter(([file]) => !heir || file !== WIRE));
+  const order = compareOrder({ ...a, loud: old }, { ...b, loud }, plan);
   const [was, is] = order.circles;
   wrong.push(...order.wrong);
   if (is.length > was.length || is.flat().length > was.flat().length)
