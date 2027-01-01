@@ -12,13 +12,24 @@ import type { Branch, OpenCar, OwnCar } from "./branch";
 import type { Floor } from "./floor";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import { FORCES, beatOf, type Beat, type Crime, type Force, type Strength } from "./law";
+import { type Beat, beatOf, type Crime, FORCES, type Force, type Strength } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import type { Patrol, Place } from "./patrol";
 import { fires, rammed, rams, targetFor } from "./police/aims";
+import { frees, holds, jails } from "./police/arrest";
 import { heldUp, phones, ranOut, reported, seeks } from "./police/calls";
-import { accuse, bares, crime, enraged, forgets, forgetsLooks, handed, provoked, stolen } from "./police/crimes";
+import {
+  accuse,
+  bares,
+  crime,
+  enraged,
+  forgets,
+  forgetsLooks,
+  handed,
+  provoked,
+  stolen,
+} from "./police/crimes";
 import { allEyes, clear, hides, recognises, sees } from "./police/eyes";
 import type { Call, Job, Office, Sought } from "./police/office";
 import { floorOf, hasRoom, watches } from "./police/premises";
@@ -31,7 +42,7 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
-import { frees, holds, jails } from "./police/arrest";
+
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
 interface Lists {
   /** One of each kind of police, in the order of their turns, by the name of its field: `police.blocks`. */
