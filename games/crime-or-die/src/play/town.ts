@@ -546,17 +546,6 @@ export class Town {
     this.holdups.ends(by, part);
   }
 
-  // --- In a hotel: see `burglary.ts` ---
-
-  /** They broke this door open. */
-  opensRoom(by: Guest, floor: Unit, number: number, kicked: boolean) {
-    this.systems.burglaries.opens(by, floor, number, kicked);
-  }
-  /** They went through this room. */
-  searchesRoom(by: Guest, floor: Unit, number: number) {
-    this.systems.burglaries.searches(by, floor, number);
-  }
-
   // --- In a casino: see `casinos.ts` ---
 
   /** They sit down there to play. */

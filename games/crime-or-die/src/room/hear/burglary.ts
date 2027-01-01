@@ -6,8 +6,8 @@ const hotelRoom: Hears<"door" | "search"> = (host, v, r) => {
   const { hero } = v;
   const floor = v.shop === r[1] ? town.stands.unitOf(r[1], hero.x, hero.y) : null;
   if (!floor) return;
-  if (r[0] === "door") town.opensRoom(v, floor, r[2], r[3]);
-  else town.searchesRoom(v, floor, r[2]);
+  if (r[0] === "door") town.systems.burglaries.opens(v, floor, r[2], r[3]);
+  else town.systems.burglaries.searches(v, floor, r[2]);
 };
 
 export const BURGLARY = {

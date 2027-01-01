@@ -56,6 +56,7 @@ export class Rooms extends Part<Indoors> {
   /** Without a key. In a room the owner's device tells the others, and whoever sits at the desk. */
   opensDoor(shop: Inside, { number }: Lock, how: "picked" | "kicked") {
     this.unlock(shop.unit.key, number, how);
-    this.me.town.opensRoom(this.me.self, shop.unit, number, how === "kicked");
+    const { self, town } = this.me;
+    town.systems.burglaries.opens(self, shop.unit, number, how === "kicked");
   }
 }

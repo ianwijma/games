@@ -282,15 +282,15 @@ const ROWS: Row[] = [
     town: ["holdups.ends", "ann", 0.46],
   },
   {
-    does: (m, { me }) => m.opensRoom(me, unit, 412, true),
+    does: (m, { me }) => m.systems.burglaries.opens(me, unit, 412, true),
     sends: ["door", SHOP, 412, true],
-    town: ["opensRoom", "ann", "0:12", 412, true],
+    town: ["systems.burglaries.opens", "ann", "0:12", 412, true],
     when: inShop,
   },
   {
-    does: (m, { me }) => m.searchesRoom(me, unit, 412),
+    does: (m, { me }) => m.systems.burglaries.searches(me, unit, 412),
     sends: ["search", SHOP, 412],
-    town: ["searchesRoom", "ann", "0:12", 412],
+    town: ["systems.burglaries.searches", "ann", "0:12", 412],
     when: inShop,
   },
   {

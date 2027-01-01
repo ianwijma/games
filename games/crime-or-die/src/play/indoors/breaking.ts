@@ -35,7 +35,7 @@ export class Burgling extends Part<Indoors> {
   breaks(holds: boolean): boolean {
     const here = holds ? this.breakHere() : null;
     const { breaking } = this;
-    const { hero } = this.me;
+    const { hero, self, town, rooms } = this.me;
     if (!here) {
       this.breaking = null;
       return false;
@@ -48,8 +48,8 @@ export class Burgling extends Part<Indoors> {
     if (what === "lock") [hero.dx, hero.dy] = shop.wayOnMap(lock.before.da, lock.before.db);
     if (part < 1) return true;
     this.breaking = null;
-    if (what === "lock") this.me.rooms.opensDoor(shop, lock, "picked");
-    else this.me.town.searchesRoom(this.me.self, shop.unit, lock.number);
+    if (what === "lock") rooms.opensDoor(shop, lock, "picked");
+    else town.systems.burglaries.searches(self, shop.unit, lock.number);
     return true;
   }
   /** What they found last, in words, and how often that was: for who shows it. */

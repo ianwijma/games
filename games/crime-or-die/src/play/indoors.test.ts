@@ -214,7 +214,7 @@ describe("a room of a hotel", () => {
 
   test("whoever keeps walking against its door kicks it in, and has to go on doing that", () => {
     const { me, town, goes } = start();
-    const opens = vi.spyOn(town, "opensRoom").mockImplementation(() => {});
+    const opens = vi.spyOn(town.systems.burglaries, "opens").mockImplementation(() => {});
     const { a, b, da, db } = LOCK.before;
     const inside = goes(FLOOR, { a: a + da * 0.3, b: b + db * 0.3 });
     const pushes = (seconds: number, way = 1) => {
@@ -234,8 +234,9 @@ describe("a room of a hotel", () => {
 
   test("they pick the lock in 5 seconds and search the room in 3, and begin again when they let go", () => {
     const { me, hero, town, goes } = start();
-    const opens = vi.spyOn(town, "opensRoom").mockImplementation(() => {});
-    const searches = vi.spyOn(town, "searchesRoom").mockImplementation(() => {});
+    const { burglaries } = town.systems;
+    const opens = vi.spyOn(burglaries, "opens").mockImplementation(() => {});
+    const searches = vi.spyOn(burglaries, "searches").mockImplementation(() => {});
     const { a, b, da, db } = LOCK.before;
     const inside = goes(FLOOR, { a: a - da * 1.05, b: b - db * 1.05 });
     expect(me.breaks(true), "too far from the door").toBe(false);

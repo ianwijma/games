@@ -37,8 +37,12 @@ function begin(locks: readonly Lock[] = LOCKS, floor: Unit = FLOOR) {
     shops: new Map([[floor.key, inside]]),
     town: {
       stands: { taken },
-      opensRoom: (...all: unknown[]) => void said.push(["opens", ...all]),
-      searchesRoom: (...all: unknown[]) => void said.push(["searches", ...all]),
+      systems: {
+        burglaries: {
+          opens: (...all: unknown[]) => void said.push(["opens", ...all]),
+          searches: (...all: unknown[]) => void said.push(["searches", ...all]),
+        },
+      },
     },
     /** The rooms that are open for them, as in the game: there it says that they picked a lock. */
     get rooms(): Rooms {
