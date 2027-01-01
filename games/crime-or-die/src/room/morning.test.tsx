@@ -27,6 +27,10 @@ const holds = (what: string) => {
 /** The city from above: how big it is on the page, and every picture that was asked for. */
 let size: [number, number] = [800, 600];
 const pictures: { wide: number; high: number; dense: number; camera: BigMap["camera"] }[] = [];
+/** What else the map was told to draw: who plays, their pins, and whether the lines of trams are on it. */
+let told: unknown[] = [];
+/** What is watched for another size. */
+let watched: unknown = null;
 /** There is more to come, so the next picture comes at once. */
 let more = false;
 const frames = new Map<number, FrameRequestCallback>();
@@ -53,9 +57,11 @@ beforeEach(() => {
       constructor(call: () => void) {
         sized = call;
       }
-      observe() {}
+      observe(el: unknown) {
+        watched = el;
+      }
       disconnect() {
-        sized = null;
+        [sized, watched] = [null, null];
       }
     },
   );
@@ -65,8 +71,10 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => size[0]);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => size[1]);
   HTMLElement.prototype.setPointerCapture = () => {};
-  vi.spyOn(BigMap.prototype, "draw").mockImplementation(function (this: BigMap, _c, at, dense) {
-    pictures.push({ wide: at[0], high: at[1], dense, camera: { ...this.camera } });
+  vi.spyOn(BigMap.prototype, "draw").mockImplementation(function (this: BigMap, ...given) {
+    const [, [wide, high], dense, ...rest] = given;
+    pictures.push({ wide, high, dense, camera: { ...this.camera } });
+    told = rest;
     return more;
   });
   // Ten pixels for a metre, and the middle of the city in the middle.
@@ -274,9 +282,18 @@ describe("the map", () => {
       },
     ]);
     expect([canvas().width, canvas().height]).toEqual([1200, 900]);
+    // Nobody is in the city yet, so there is nothing else on it.
+    expect(told).toEqual([null, [], false]);
+    // Another width alone, and then another height alone.
+    size = [600, 600];
+    picture(100);
+    size = [600, 400];
+    picture(200);
+    expect([canvas().width, canvas().height]).toEqual([900, 600]);
+    pictures.length = 1;
     vi.stubGlobal("devicePixelRatio", 3);
     size = [500, 301];
-    picture(200);
+    picture(300);
     expect([canvas().width, canvas().height, pictures[1]?.dense]).toEqual([1000, 602, 2]);
     vi.stubGlobal("devicePixelRatio", 0);
     picture(400);
@@ -295,6 +312,7 @@ describe("the map", () => {
     picture(216);
     picture(232);
     expect(pictures).toHaveLength(4);
+    expect(watched).toBe(canvas());
     sized?.();
     picture(248);
     picture(264);
@@ -359,13 +377,13 @@ describe("the map", () => {
     expect(friends()).toEqual([]);
   });
 
-  const touch = (type: string, x: number, y: number) => {
+  const touch = (type: string, x: number, y: number, on = canvas()) => {
     const e = new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true });
-    screen.does(() => void canvas().dispatchEvent(Object.assign(e, { pointerId: 1 })));
+    screen.does(() => void on.dispatchEvent(Object.assign(e, { pointerId: 1 })));
   };
-  const tapAt = (x: number, y: number) => {
-    touch("pointerdown", x, y);
-    touch("pointerup", x, y);
+  const tapAt = (x: number, y: number, on = canvas()) => {
+    touch("pointerdown", x, y, on);
+    touch("pointerup", x, y, on);
   };
   test("a finger on a number or close to its spot picks that one", () => {
     shows();
@@ -400,8 +418,8 @@ describe("the map", () => {
     const was = canvas();
     screen.gone();
     expect([frames.size, sized]).toEqual([0, null]);
-    was.dispatchEvent(Object.assign(new MouseEvent("pointerdown"), { pointerId: 1 }));
-    was.dispatchEvent(Object.assign(new MouseEvent("pointerup"), { pointerId: 1 }));
+    // Right on the first safehouse.
+    tapAt(700, 600, was);
     expect(pick).not.toHaveBeenCalled();
   });
 

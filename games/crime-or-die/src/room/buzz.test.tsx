@@ -167,7 +167,10 @@ describe("they stand on NEXT DAY", () => {
     // In another city nobody knows yet where they stand.
     Object.assign(page, { world: null });
     wait(250);
-    expect(title()).not.toBe("Call it a day?");
+    wait(3400);
+    expect([title(), texts("p span")[0]]).toEqual([
+      ...["Quota hit!", "You can all call it a day early"],
+    ]);
   });
 });
 
