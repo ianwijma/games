@@ -1,7 +1,7 @@
 /**
  * The police: who saw what, who calls them, how much they want somebody, where they look, and when somebody is caught. See
- * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
- * runs the town thinks about this. No screen, and dice that always fall the same way.
+ * docs/crime-or-die/police.md. What one patrol car does is in `patrol.ts`, and how it drives and what its officers do
+ * in `patrol/`. Only the device that runs the town thinks about this. No screen, and dice that always fall the same way.
  */
 import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { hash, hashText, unit } from "../map/num";

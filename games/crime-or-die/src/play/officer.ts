@@ -7,7 +7,7 @@ import type { Walker } from "../traffic/walker";
 import type { Guest, Hero } from "./guest";
 import type { Premises, Spot } from "./premises";
 
-/** Seconds of sprint they have, and how much of a second they get back in one. */
+/** Seconds of sprint they have, and how much of a second they get back in one. Only `patrol/onfoot.ts` asks the second one. */
 export const [PUFF, REST] = [3.2, 0.45];
 
 /** Whoever drives a patrol car, for a town that wants to know who did it: nobody who plays. */
