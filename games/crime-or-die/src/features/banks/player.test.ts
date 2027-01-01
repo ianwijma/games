@@ -1,10 +1,10 @@
 /**
- * Who takes their cash, on paper: somebody at a till, and a town that only writes down what it was asked. In a real bank: `bank.test.ts`.
- * The pig of a safehouse: `den.test.ts`.
+ * Who takes their cash, on paper: somebody at a till, and a town that only writes down what it was asked. In a real bank: `visit.test.ts`.
+ * The pig of a safehouse: `play/den.test.ts`.
  */
 import { expect, test, vi } from "vitest";
-import type { Indoors } from "../indoors";
-import { deposit, teller } from "./tellers";
+import type { Indoors } from "../../play/indoors";
+import { deposit, teller } from "./player";
 
 /** Somebody at the till of a place. `mall`: what kind of building it is in, and null for a shop of its own. */
 function stands(mall: object | null, { score = 300.4, heat = 0, atTill = true } = {}) {

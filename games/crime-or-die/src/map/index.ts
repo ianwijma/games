@@ -74,8 +74,6 @@ export {
   type Setting,
   type Settings,
   SUBURBS,
-  type TextSetting,
-  type ToggleSetting,
   tidy,
   ULTRA,
   type Value,
@@ -83,6 +81,7 @@ export {
   ZONES,
   type ZoneName,
 } from "./settings";
+export type { TextSetting, ToggleSetting } from "./settings/kinds";
 export { LOOK_SETTINGS, VIEW_SETTINGS } from "./settings/look";
 export { hasAwning } from "./shops";
 export {
@@ -127,7 +126,9 @@ export {
 } from "./trails";
 export { COACH, SEA_BRIDGE } from "./trainstation";
 export { TRAM_HALF } from "./tramstop";
-export { DRIVE, pieceOf, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
+export { DRIVE, rideAt, rideTime, STOP_LONG } from "./transit/drive";
+export { systemsOf } from "./transit/input";
+export { pieceOf } from "./transit/paths";
 export * from "./types";
 export { DECK_HIGH, Highline, RAISED, RAMP_HALF } from "./viaducts";
 export {

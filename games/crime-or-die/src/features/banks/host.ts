@@ -1,5 +1,5 @@
 /** They brought their cash to a teller, or to the pig of a safehouse. */
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
 
 /** Metres from the middle of a bank to somebody at one of its tellers. */
 const NEAR = 60;

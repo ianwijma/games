@@ -1,6 +1,6 @@
 /** Bringing cash to a teller, on the page of a player: what it sends, and that it knows from then on which news about money is old. */
 import { expect, test, vi } from "vitest";
-import { open } from "./testreports";
+import { open } from "../../room/testreports";
 
 test("the page keeps the number of that report, so news from before it does not give the cash back", () => {
   const { mirror } = open();

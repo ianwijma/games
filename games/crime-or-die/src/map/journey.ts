@@ -8,7 +8,8 @@ import { titleOf } from "./board";
 import type { Point } from "./extras";
 import { Ways } from "./network";
 import { holds, type Poly } from "./poly";
-import { facing, pieceOf, rideTime } from "./transit";
+import { rideTime } from "./transit/drive";
+import { facing, pieceOf } from "./transit/paths";
 import type { City, Island, System, TransitLine, TransitStop } from "./types";
 
 /** Metres per second on foot, from map.md section 9. */
