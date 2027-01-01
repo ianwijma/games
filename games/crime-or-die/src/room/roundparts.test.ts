@@ -4,8 +4,8 @@
  * all its fields: `saveround.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
+import type { GARAGE } from "../features/garages/round";
 import type { Head, HeadParts } from "./head";
-import type { GARAGE } from "./round/garage";
 import type { RoundPart, Tick } from "./roundpart";
 import {
   dayBreaks,

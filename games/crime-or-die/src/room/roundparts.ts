@@ -9,6 +9,7 @@
  * `STEPS`. As names that are missing in `{}`.
  */
 import { WANTED } from "../features/dealers/round";
+import { GARAGE } from "../features/garages/round";
 import { HITS } from "../features/hitlist/round";
 import { JOBS } from "../features/jobs/round";
 import type { Town } from "../play/town";
@@ -16,7 +17,6 @@ import type { Bag } from "./checks";
 import type { LiveCity } from "./city";
 import type { Head, HeadParts } from "./head";
 import type { PageTown } from "./pagetown";
-import { GARAGE } from "./round/garage";
 import type { RoundPart, Tick } from "./roundpart";
 import type { Twice } from "./table";
 import type { TownEvent } from "./wire/events";

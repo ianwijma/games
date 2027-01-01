@@ -4,10 +4,10 @@
  */
 import { type Rgb, vehicleOf } from "../../drive/vehicles";
 import { costOf, noGarage, STOCK } from "../../play/garage";
-import { dealt, evening, left, lost, morning, readGarage } from "../../play/garagerules";
 import { isDay } from "../../play/run";
-import type { RoundPart } from "../roundpart";
-import { pays } from "../run";
+import type { RoundPart } from "../../room/roundpart";
+import { pays } from "../../room/run";
+import { dealt, evening, left, lost, morning, readGarage } from "./rules";
 
 export const GARAGE = {
   name: "garage",

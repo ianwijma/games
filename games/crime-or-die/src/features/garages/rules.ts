@@ -2,7 +2,7 @@
  * What happens to the cars of the team (rows 104, 130 and 400): a deal, the evening and the morning, a wreck, where somebody left one, and
  * a save. What is for sale, what there is to do at a place, and what that costs: `garage.ts`. Only the rules: no screen, and no town.
  */
-import type { Rgb } from "../drive/vehicles";
+import type { Rgb } from "../../drive/vehicles";
 import {
   costOf,
   type Deal,
@@ -18,8 +18,8 @@ import {
   type Stock,
   stockOf,
   tuneOf,
-} from "./garage";
-import { PARTS, type Part, PLAIN, STEPS, type Tune } from "./tuning";
+} from "../../play/garage";
+import { PARTS, type Part, PLAIN, STEPS, type Tune } from "../../play/tuning";
 
 /** What is left after a deal. By day whatever is whole goes out at once. Null: that cannot be now. */
 export function dealt(

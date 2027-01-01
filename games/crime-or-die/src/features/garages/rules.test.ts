@@ -1,7 +1,6 @@
 /** The garage of the safehouses: what can be bought, when a car goes out, and what a wreck costs (rows 104, 130 and 400). */
 import { describe, expect, test } from "vitest";
-import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { BAYS, inBay } from "../shops/den";
+import { type Rgb, vehicleOf } from "../../drive/vehicles";
 import {
   badgeOf,
   costOf,
@@ -17,8 +16,9 @@ import {
   placeOf,
   STOCK,
   type Stands,
-} from "./garage";
-import { dealt, evening, left, lost, morning, readGarage } from "./garagerules";
+} from "../../play/garage";
+import { BAYS, inBay } from "../../shops/den";
+import { dealt, evening, left, lost, morning, readGarage } from "./rules";
 
 const RED: Rgb = [200, 30, 30];
 const VAN = STOCK.findIndex((s) => s.name === "packhorse");
