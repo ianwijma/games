@@ -778,6 +778,8 @@ export function withoutBuses({ flow }: Town) {
 }
 /** The police want somebody this much, and know where they are. */
 export const accuse = ({ police }: Town, who: Visitor, heat: number) => police.accuse(who, heat);
+/** An officer in a station saw what this player did there. Only their own page knows that, and says it to the town. */
+export const suspected = (me: World, heat: number) => me.town.suspects(me, heat);
 /** What the police know about somebody. */
 export const fileOn = ({ police }: Town, who: Visitor) => police.fileOf(who);
 /** Every car of the police and the army, with who came in it. */
