@@ -83,7 +83,7 @@ describe("bites out of a building", () => {
       const all = own.map((name) => biteOf(PLAIN, blocks, name) as { x: number; y: number });
       asks.mockClear();
       const seen = stands.bitesNear(x, y, 41);
-      expect(seen).toEqual(all.toSorted((p, q) => far(p) - far(q)));
+      expect(seen).toEqual([...all].sort((p, q) => far(p) - far(q)));
       expect(asks.mock.calls).toEqual([square(x, y, 41)]);
       // The same ones in every picture: who draws them keeps what it made of each.
       expect(stands.bitesNear(x, y, 41)[0]).toBe(seen[0]);

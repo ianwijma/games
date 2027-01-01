@@ -6,9 +6,44 @@
 // All state stays a field of `Stands`.
 import { HELPERS } from "./part-others.mjs";
 
-const section = ({ seen, ...plan }) => ({
+/** The names it is called with stand in those same tests. Of a `Stands` that is only `bringBack`, and that stays where it is. */
+const HEARD = "listens to things of a page, and of its `stands` only to `bringBack`, that stays";
+/** Lines that `part-out.mjs` stops at for both sections. */
+const OTHERS = [
+  ...HELPERS,
+  [
+    "?",
+    "draw/testview.ts",
+    "if (!Object.is(Reflect.get(of, name), v)) Object.assign(of, { [name]: v });",
+    "puts back numbers and words in fields of the traffic: only state, and no `Stands` is in there",
+  ],
+  [
+    "?",
+    "room/round/hits.ts",
+    "own[id] = list;",
+    "the list of one player in the head of a round, by who they are",
+  ],
+  ...["room/pagehears.test.ts", "room/pagebreaks.test.ts"].flatMap((test) => [
+    ["?", test, "Object.defineProperty(o, name, {", HEARD],
+    [
+      "?",
+      test,
+      "vi.spyOn(o, name as never).mockImplementation(function (this: unknown, ...given: unknown[]) {",
+      HEARD,
+    ],
+  ]),
+  [
+    "?",
+    "room/pagebreaks.test.ts",
+    "Object.defineProperty(o, name, { configurable: true, value: list });",
+    HEARD,
+  ],
+];
+
+const section = ({ seen, others = [], ...plan }) => ({
   ...{ from: "play/nearby.ts", of: "Stands", as: "functions", self: "stands", through: seen },
-  ...{ others: HELPERS, stays: Object.fromEntries(seen.map((name) => [name, ""])) },
+  ...{ others: [...OTHERS, ...others] },
+  stays: Object.fromEntries(seen.map((name) => [name, ""])),
   ...plan,
 });
 
@@ -21,6 +56,14 @@ export const PLANS = {
  */`,
     names: ["blocksOf", "without", "bitesNear"],
     seen: ["blocksOf", "bitesNear"],
+    others: [
+      [
+        "without",
+        "slots/card/machine.ts",
+        'if ("without" in need) return !need.without.some((sign) => line.includes(sign));',
+        "what a line of a slot machine needs, in `packages/wheels`",
+      ],
+    ],
     // \`nearby.ts\` takes a \`blocksOf\` from \`play/bites.ts\`, that works it out.
     named: { blocksOf: "blocksOnce" },
     outside: [],
