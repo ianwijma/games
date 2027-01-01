@@ -9,6 +9,7 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { heightAt } from "../map/terrain";
 import type { City, System } from "../map/types";
+import { visitStop } from "../play/world/visits";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -215,7 +216,7 @@ test("somebody on an elevated platform is seen from the street, up there", () =>
 test("somebody in a tram or a bus is an arrow above it, for who stands on the street", () => {
   const { room, pages } = open(2);
   const [a, b] = pages;
-  expect(a.me.visitStop("tram")).toBe(true);
+  expect(visitStop(a.me, "tram")).toBe(true);
   for (let t = 0; t < 1200 && a.me.travels?.now?.kind !== "ride"; t++) {
     a.me
       .choices()

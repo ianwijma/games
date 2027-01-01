@@ -19,7 +19,8 @@ import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { actionsOf, wanted } from "./actions";
 import { garageOnRight } from "./chops";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());

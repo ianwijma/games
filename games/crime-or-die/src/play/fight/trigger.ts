@@ -6,7 +6,7 @@ import { STEP, turnTo } from "../../drive/car";
 import { trains } from "../army";
 import type { Fight } from "../fight";
 import type { Loose } from "../loose";
-import type { Wish } from "../world";
+import type { Wish } from "../wish";
 import { CLOSE_BY, LINGERS } from "./numbers";
 
 /** Seconds a tap still counts that came before the gun was ready again. */

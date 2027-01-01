@@ -13,6 +13,7 @@ import { boxOfKerb } from "../../play/nearby";
 import { testSpot } from "../../play/testspot";
 import type { Town } from "../../play/town";
 import { World } from "../../play/world";
+import { visitBoat } from "../../play/world/visits";
 import { Flow } from "../../traffic/flow";
 import { type Plank, Planks } from "../../traffic/planks";
 import { Rides } from "../../traffic/rides";
@@ -227,7 +228,7 @@ describe("a pier of the city", () => {
     expect(hero.swims).toBe(false);
     expect(raft.at(hero.x, hero.y)).not.toBeNull();
     const [berth] = world.boats(1);
-    world.visitBoat(berth?.key ?? "");
+    visitBoat(world, berth?.key ?? "");
     run(0.1);
     world.getIn();
     const car = carOf(hero) as Loose;

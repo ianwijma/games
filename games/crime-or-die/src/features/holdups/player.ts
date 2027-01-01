@@ -5,7 +5,7 @@
 import { STEP } from "../../drive/car";
 import { Part } from "../../play/part";
 import { hasTill, isShut } from "../../play/tills";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 import type { Inside } from "../../shops/inside";
 import type { Person } from "../../shops/person";
 import type { Unit } from "../../shops/unit";

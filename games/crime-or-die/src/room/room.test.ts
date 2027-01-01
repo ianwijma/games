@@ -4,7 +4,7 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { collide, speedOf } from "../drive/car";
-import type { Loose } from "../play/world";
+import type { Loose } from "../play/loose";
 import type { Page } from "./testroom";
 import { at, beside, onOneRoad, put, steal, there } from "./testtogether";
 

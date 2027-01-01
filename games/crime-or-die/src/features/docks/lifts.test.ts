@@ -4,7 +4,7 @@ import { vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import type { City } from "../../map/types";
-import type { Loose } from "../../play/world";
+import type { Loose } from "../../play/loose";
 import { type Page, TestRoom } from "../../room/testroom";
 import type { Machine } from "../../traffic/atwork";
 

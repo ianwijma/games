@@ -10,6 +10,7 @@ import { ARMY } from "../../play/law";
 import type { Loose } from "../../play/loose";
 import { policeTown } from "../../play/testpolice";
 import { PLAIN, testSpot } from "../../play/testspot";
+import { visitBoat } from "../../play/world/visits";
 import { CUTTER, PULLS } from "./rules-cutters";
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -23,7 +24,7 @@ function afloat(name = "splashback") {
   const { wet } = town.ground;
   const [berth] = me.boats(1);
   if (!berth) throw new Error("no boat");
-  me.visitBoat(berth.key);
+  visitBoat(me, berth.key);
   run(0.1);
   me.getIn();
   const boat = carOf(hero) as Loose;

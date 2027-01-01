@@ -9,7 +9,8 @@ import { isHall } from "../shops/company";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import type { Commuter, Concourse } from "./concourse";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000 });
 

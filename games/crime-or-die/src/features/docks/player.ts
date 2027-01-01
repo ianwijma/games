@@ -5,7 +5,9 @@
  */
 import { inBox, STEP } from "../../drive/car";
 import { carOf, type Guest } from "../../play/guest";
-import type { Loose, Wish, World } from "../../play/world";
+import type { Loose } from "../../play/loose";
+import type { Wish } from "../../play/wish";
+import type { World } from "../../play/world";
 import type { Hook, Machine } from "../../traffic/atwork";
 import type { Works } from "../../traffic/works";
 

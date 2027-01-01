@@ -13,7 +13,8 @@ import type { Loose } from "../loose";
 import { HIT } from "../shove";
 import { fellIn } from "../sinking";
 import { gripOf } from "../tuning";
-import type { Wish, World } from "../world";
+import type { Wish } from "../wish";
+import type { World } from "../world";
 
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
 const BURNS_AFTER = 6;

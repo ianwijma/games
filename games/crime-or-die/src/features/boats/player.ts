@@ -11,7 +11,7 @@ import { carOf } from "../../play/guest";
 import type { Loose } from "../../play/loose";
 import { Part } from "../../play/part";
 import { HELM, isShip, SHIP } from "../../play/vessel";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 
 /** Metres per second from which on nobody ties a boat up or drops its anchor. */
 const MOORS = 2.5;

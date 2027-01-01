@@ -6,7 +6,7 @@ import { driveOf, STEP, speedOf } from "../../drive/car";
 import type { Loose } from "../../play/loose";
 import { Part } from "../../play/part";
 import { BOOST, WILD } from "../../play/tuning";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 import { Tank } from "./rules-tank";
 
 /** What a car loses every second of what the nitro gave it, once that is gone. */

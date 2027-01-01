@@ -102,7 +102,8 @@ are in the list. `play/systems.ts` and `room/pagesystems.ts` keep their own.
 
 **A player has no list.** What one player does is a part (`play/part.ts`), made in a field of `World` or `Indoors` and called by its
 name at its own place in the step. Without state of its own it is no part, but functions that get `me` first. The first one is
-`play/world/climbing.ts`. In a feature it is `player.ts`, and those fields are its list.
+`play/world/climbing.ts`. In a feature it is `player.ts`, and those fields are its list. A feature that wants the one key for everything gets
+a line in `play/world/onekey.ts`, at the place where it belongs: the first that does something ends it.
 
 **Who is in a shop is no feature either.** That is the building itself: `Inside` in `shops/inside.ts`, with its subjects as functions in
 `shops/inside/`. What a feature does to somebody in there, such as a hold-up, it asks of `Inside`.

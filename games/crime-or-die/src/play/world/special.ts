@@ -7,7 +7,7 @@ import type { Jet } from "../../traffic/brigade";
 import { APART } from "../height";
 import type { Loose } from "../loose";
 import { Part } from "../part";
-import type { Wish } from "../world";
+import type { Wish } from "../wish";
 
 export class Special extends Part {
   /** The water of their own cannon, when they shoot with it. */

@@ -13,9 +13,12 @@ import { Flow } from "../traffic/flow";
 import { outside } from "../traffic/pavement";
 import { planesAt } from "../traffic/planes";
 import { Rides } from "../traffic/rides";
+import type { Loose } from "./loose";
 import { ridersOf } from "./riders";
 import { PLAIN, testSpot } from "./testspot";
-import { type Loose, type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
+import { visitAirport } from "./world/visits";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -291,7 +294,7 @@ describe("people in cars", () => {
 
   test("a plane that taxis throws you aside, and one that stands is in the way", () => {
     const { world, flow, run } = start(0, 0);
-    expect(world.visitAirport()).toBe(true);
+    expect(visitAirport(world)).toBe(true);
     const all = [-1e6, -1e6, 1e6, 1e6] as const;
     const [parked] = planesAt(city, flow.time, all).filter((p) => p.what === "parked");
     if (!parked) throw new Error("Nothing stands there");

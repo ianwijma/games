@@ -9,7 +9,8 @@ import type { City } from "../map/types";
 import { around } from "../shops/sides";
 import { FENCES, type Fence, fencesOf } from "../traffic/fences";
 import { Flow } from "../traffic/flow";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 

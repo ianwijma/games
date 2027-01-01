@@ -54,7 +54,8 @@ import { Part } from "./part";
 import { endOf, type Stop } from "./shots";
 import type { Shove } from "./shove";
 import { wayOf } from "./ways";
-import type { Wish, World } from "./world";
+import type { Wish } from "./wish";
+import type { World } from "./world";
 
 /**
  * In a car: which gun comes out by itself, the first of these that they have bullets for. Everything with a `gun` that somebody can carry is

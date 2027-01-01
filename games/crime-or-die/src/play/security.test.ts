@@ -14,7 +14,8 @@ import { HELP } from "../shops/shift";
 import type { Point } from "../shops/spots";
 import { Flow } from "../traffic/flow";
 import { PLAIN, testSpot } from "./testspot";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 const settings = { ...defaults(), ...PLAIN, "more-centres": "none" };

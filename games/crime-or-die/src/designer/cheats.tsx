@@ -9,6 +9,7 @@ import { FULL } from "../people/health";
 import { MOST_HEAT } from "../play/law";
 import { shipsOf, teleport } from "../play/places";
 import type { World } from "../play/world";
+import { visitHighway } from "../play/world/visits";
 import { GROUPS } from "../sound/bank";
 import { mixer } from "../sound/mixer";
 import { CARS, HOURS, LEFTS, SKIES } from "../tools/lists";
@@ -78,7 +79,7 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
   {
     name: "Car on a highway",
     does: (w) => {
-      w.visitHighway();
+      visitHighway(w);
     },
   },
 ];

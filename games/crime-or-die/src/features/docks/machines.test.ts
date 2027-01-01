@@ -4,7 +4,9 @@ import { parkedIn } from "../../drive/parked";
 import { vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
-import { type Loose, type Wish, World } from "../../play/world";
+import type { Loose } from "../../play/loose";
+import type { Wish } from "../../play/wish";
+import { World } from "../../play/world";
 import type { Machine } from "../../traffic/atwork";
 import { Flow } from "../../traffic/flow";
 

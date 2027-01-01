@@ -1,13 +1,29 @@
 /**
- * Which way somebody on foot wants to go, and how fast: by a thumb or by the keys, on the street, in a station and on an escalator. What a
- * drink does to that: `drink.ts`. No screen.
+ * Which way somebody on foot wants to go, and how fast: by a thumb or by the keys, on the street, in a station and on an escalator. And what a
+ * drink makes of what they want, also in a car and with a gun: how much that is, is in `drink.ts`. No screen.
  */
-import type { Wish, World } from "../world";
+import { aimsOff, drivesOff, swayAt } from "../drink";
+import type { Wish } from "../wish";
+import type { World } from "../world";
 
 export const [WALK, RUN, SWIM, CRAWL] = [4, 7, 1.7, 3.2];
 /** A thumb stick pushed all the way runs. A key is always all the way, so there it takes Shift. */
 export const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 
+/** What becomes of what they want after a drink or two (L2): behind the wheel, and with a gun. On foot: see `towards`. */
+export function swayed(me: World, wish: Wish): Wish {
+  me.sway = swayAt(me.drinks, me.town.now);
+  const { sway } = me;
+  if (sway === 0) return wish;
+  const off = drivesOff(sway);
+  const drives = me.hero.car && {
+    toward: wish.toward + off,
+    turn: Math.max(-1, Math.min(1, wish.turn + off)),
+  };
+  const { aim } = wish;
+  const aims = aim !== null && aim !== undefined && { aim: aim + aimsOff(sway) };
+  return { ...wish, ...drives, ...aims };
+}
 /** Where somebody on foot wants to go, and how eagerly from 0 to 1. */
 export function towards(me: World, wish: Wish): [ax: number, ay: number, push: number] {
   // On foot the keys go up, down, left and right on the screen.

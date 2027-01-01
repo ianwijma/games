@@ -5,7 +5,7 @@
  * kept from one picture to the next.
  */
 import { hash, unit } from "../map/num";
-import type { Effect } from "../play/world";
+import type { Effect } from "../play/effects";
 import type { Flow } from "../traffic/flow";
 import { smokeGoes } from "./breeze";
 import type { Layers } from "./layers";

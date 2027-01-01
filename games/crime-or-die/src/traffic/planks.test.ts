@@ -11,6 +11,7 @@ import { carOf } from "../play/guest";
 import type { Loose } from "../play/loose";
 import { testSpot } from "../play/testspot";
 import { World } from "../play/world";
+import { visitBoat } from "../play/world/visits";
 import { Flow } from "./flow";
 import { isOn, type Plank, Planks } from "./planks";
 import { Rides } from "./rides";
@@ -121,7 +122,7 @@ describe("a boat and a pier", () => {
     const { ground } = town;
     const { planks } = ground;
     const [berth] = me.boats(1);
-    me.visitBoat(berth?.key ?? "");
+    visitBoat(me, berth?.key ?? "");
     let now = 100;
     const run = (seconds: number, wish: Partial<typeof HANDS_OFF> = {}, each?: () => void) => {
       for (let t = 0; t < seconds; t += STEP) {

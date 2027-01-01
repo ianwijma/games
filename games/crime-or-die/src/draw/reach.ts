@@ -2,9 +2,10 @@
 import { forwards, speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { carOf } from "../play/guest";
+import type { Loose } from "../play/loose";
 import { timeOf } from "../play/shipwreck";
 import { isShip, SHIP } from "../play/vessel";
-import type { Loose, World } from "../play/world";
+import type { World } from "../play/world";
 
 /**
  * Metres on the short side of the screen while you drive: standing still, and how many more at full speed. That is 200 km/h, and

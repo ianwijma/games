@@ -14,7 +14,7 @@ import { PLAIN, testSpot } from "../../play/testspot";
 import { asked, sameStreet } from "../../play/teststreet";
 import { when } from "../../play/testwhen";
 import type { Floating, Vessel } from "../../play/vessel";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 import type { Way } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });

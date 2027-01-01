@@ -1,6 +1,7 @@
 /** The boat of the team, and where others lie. */
 import type { PlacePart } from "../../play/placepart";
 import { farFrom, farText } from "../../play/placewords";
+import { visitBoat, visitMarina } from "../../play/world/visits";
 
 export const ownBoat: PlacePart<true> = {
   list: ({ ownBoat, hero }) => ({
@@ -40,6 +41,6 @@ export const boats: PlacePart<{ marina: number } | { boat: string }> = {
     find: (_, id) =>
       id.startsWith("boat-") ? { boat: id.slice(5) } : { marina: Number(id.slice(7)) },
     spot: (me, one) => ("boat" in one ? me.boatAt(one.boat) : me.marinaAt(one.marina)),
-    visit: (me, one) => ("boat" in one ? me.visitBoat(one.boat) : me.visitMarina(one.marina)),
+    visit: (me, one) => ("boat" in one ? visitBoat(me, one.boat) : visitMarina(me, one.marina)),
   },
 };

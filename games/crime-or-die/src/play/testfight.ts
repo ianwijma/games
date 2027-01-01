@@ -25,7 +25,8 @@ import type { Stop } from "./shots";
 import type { Patch } from "./slick";
 import { SYSTEM_CLASSES } from "./systems";
 import { paperStreet } from "./testshells";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 /** A weapon in every pocket, with so many bullets in each. */
 export const ALL = (many = 20) => ARMS.map((a) => (a.gun ? many : 0));
