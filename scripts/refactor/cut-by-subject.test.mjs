@@ -104,6 +104,30 @@ test("what the pieces share is made once for each file, and what does something 
   assert.doesNotMatch(files.get("src/rest.test.ts"), /wheels|a car drives|sail/);
 });
 
+test("an object that takes over another one is plain too, when the list says so. With a call in it, it is made", () => {
+  for (const [value, isMade] of [
+    ["{ ...{ ...AT, h: 9 }, far: 1 }", false],
+    ["{ ...{ ...AT, h: make() }, far: 1 }", true],
+  ]) {
+    const { old, plan } = small(`const AT = { x: 1 };\nconst made = ${value};`);
+    const shared = { ...plan.shared, still: ["AT", "made"] };
+    const text = cut(old, { ...plan, shared }).get("src/testall.ts");
+    assert.equal(/function makes/.test(text), isMade, value);
+  }
+});
+
+test("a name behind a dot in a type is only its letters, and the one before the dot is not", () => {
+  const typed = small(
+    "const made = (() => ({ deep: { far: 1 } }))();",
+    'test("own", () => {\n  const own = made;\n  const at = (a: typeof own.deep.far) => a;\n  at(1);\n});',
+  );
+  const into = typed.plan.into.map((p, k) => (k ? p : { ...p, takes: ["one", "own"] }));
+  const all = { old: typed.old, plan: { ...typed.plan, into } };
+  const says = (after) => swapped(all, "src/all.test.ts", "typeof own.deep.far", after);
+  assert.match(says("typeof own.deep.near"), /own/);
+  assert.match(says("typeof made.deep.far"), /own/);
+});
+
 test("a type of what is made is said again by who uses it, and is not left behind in the shared file", () => {
   const typed = (more) => {
     const { old, plan } = small(

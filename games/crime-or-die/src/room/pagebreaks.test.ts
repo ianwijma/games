@@ -2,7 +2,7 @@
  * What a page does with all that it holds after a break in the connection, after a night, and in every picture: whom it asks, in which
  * order, and what it leaves alone. Everything is there at the same time, because somebody who is forgotten only shows when they had something.
  *
- * What is theirs after a break, and what of it counts: `pagehears.test.ts`. What each piece does by itself: `pagepieces.test.ts`.
+ * What is theirs after a break, and what of it counts: `pagehears-break.test.ts`. What each piece does by itself: `pagepieces.test.ts`.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { FLEET } from "../drive/vehicles";
