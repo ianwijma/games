@@ -45,5 +45,5 @@ Stand between the bath and the bed and hold the same button for 3 seconds.
 
 ## Who decides
 
-The owner's device knows which doors are open and what is in a room: `play/burglary.ts`. A page only says "I picked this one" and "I
-went through that one".
+The owner's device knows which doors are open and what is in a room: `features/burglary/rules.ts`. A page only says "I picked this one"
+and "I went through that one".

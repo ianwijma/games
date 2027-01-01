@@ -2,7 +2,7 @@
 import { cutOf, drawBite } from "./bites";
 import type { Street } from "./part";
 import { drawHoles } from "./room";
-import { MOST_BITES } from "./shaders";
+import { MOST_BITES } from "./shaders/building";
 
 /** Metres from which those are seen. */
 const FAR = 70;

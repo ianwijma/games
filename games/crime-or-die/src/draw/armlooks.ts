@@ -42,9 +42,9 @@ export interface ArmLook {
    * one hand behind it and one on top. `throws`: in one hand, back over the shoulder and then forwards.
    */
   held: "short" | "long" | "shoulder" | "hip" | "throws";
-  /** It does not jump back with a shot. */
+  /** It does not jump back with a shot. What somebody `throws` never does, so there this says nothing. */
   steady?: true;
-  /** What they have on their back for it. */
+  /** What they have on their back for it, however they hold it. */
   worn?: (o: Solids) => void;
 }
 

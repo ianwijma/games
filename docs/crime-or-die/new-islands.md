@@ -74,7 +74,7 @@ From research [56](research/56-where-the-ultra-rich-live.md), [57](research/57-m
 
 - **The same house hardly ever stands twice within 330 metres,** and three of the grandest have a most per island (`most` in
   `map/mansiondesigns.ts`).
-- **A new house** is one entry in `HOUSES`, in metres, and a look with the same name in `draw/art.ts`. A part with `low` hangs in the air:
+- **A new house** is one entry in `HOUSES`, in metres, and a look with the same name in `draw/paint/mansions.ts`. A part with `low` hangs in the air:
   you drive under it, so a court behind one is a real court.
 - **The ground is flat at the ferry,** or the casino and the hotel could not open (`roomOn` in `map/terrain.ts`).
 - **On a small island** the second ring road is left out: there the golf course begins behind the first one.

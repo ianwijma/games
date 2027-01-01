@@ -11,11 +11,11 @@
  * **What only a room has does not belong in here,** such as the line of a boat race: `Board.tsx` draws that beside `.cod-play` and not
  * in it. For those there are `room/lines.ts` and `room/boardparts.ts`.
  */
+import { BURGLARY } from "../features/burglary/hud";
 import { Departures, NextStops } from "./departures";
 import { Eyelids, HospitalBed, OnTheGround } from "./healthparts";
 import { Handcuffs, Police, Sinks } from "./lawparts";
 import type { HudPart } from "./part";
-import { BURGLARY } from "./roomhaul";
 import { CasinoTable, ForSale, WhichColour, WhoStares } from "./shopparts";
 import { EnterSign, FoundThing, ShutDoor } from "./signs";
 

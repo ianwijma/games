@@ -577,6 +577,8 @@ export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
   const w = 0.5 * l.size;
   const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];
   const { held = "long", steady = false, worn } = LOOKS[id] ?? {};
+  // First of all, so it is there however they hold it.
+  worn?.(o);
   if (held === "throws") {
     // One arm back over the shoulder, and then forwards. What they throw is gone from there.
     const swing = blow ? Math.min(1, blow.part * 5) : 0;
@@ -608,7 +610,6 @@ export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
     drawGun(o, id, 0.2 - kick, 0.24, 0.86, 1, turn);
     return;
   }
-  worn?.(o);
   const long = held === "long";
   // A long one lies against the shoulder, with one hand further along it.
   const [near, far] = long ? [0.22 - back, 0.56 - back] : [0.46 - back, 0.46 - back];

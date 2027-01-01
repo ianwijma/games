@@ -285,6 +285,9 @@ review takes longer. It is the same for all three. What would go wrong otherwise
 
 ## When develop moved
 
+This is about the three codemods above. For a feature that moves into its folder,
+[the guide](../../docs/crime-or-die/refactor/moving-a-feature.md) says what to do before and after the pull request is open.
+
 Do not merge develop into a finished run, and solve no conflict by hand. Start again with "Run one", from the first line: a run takes
 five seconds. This was tried three times: the codemods were written on `a6af94e5`, and ran on `41621113`, `be17b163` and `a3112cb7`
 without one edit. On the last one the commits to take fitted too.
