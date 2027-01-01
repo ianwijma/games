@@ -3,7 +3,7 @@ import { checkStart, type Level, LevelError, openLevel, START } from "../level/i
 import { generate } from "../map/generate";
 import type { Settings } from "../map/settings";
 import type { Step } from "../map/types";
-import { keepCity } from "../room/levels";
+import { keepCity } from "./levels";
 
 /** `keep`: makes the city with this map code once more, and keeps its file: see `room/levels.ts`. */
 export type Job = { make: Settings } | { open: Blob } | { keep: Settings; code: string };

@@ -19,7 +19,7 @@ import { Card, plainCanvas } from "../draw/testcard";
 import { toQuery } from "../map/link";
 import { defaults, type Settings } from "../map/settings";
 import { PLAIN } from "../play/testspot";
-import type { FromWorker, Job } from "./worker";
+import type { FromWorker, Job } from "../room/cityworker";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -53,7 +53,7 @@ async function answersTo(job: Job): Promise<FromWorker[]> {
   if (old) return old;
   const scope = globalThis as unknown as { onmessage: typeof serves };
   if (!serves) {
-    await import("./worker");
+    await import("../room/cityworker");
     [serves, scope.onmessage] = [scope.onmessage, null];
   }
   const said: FromWorker[] = [];

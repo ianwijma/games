@@ -4,15 +4,15 @@
  * map. Every device makes it itself, in the background, and draws the last one until the next is there.
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { warningFor } from "../designer/weight";
-import type { FromWorker, Job } from "../designer/worker";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
 import { mapPart } from "../level/mapparts";
+import { warningFor } from "../level/weight";
 import { Assembly } from "../map/generate";
 import { withQuays } from "../map/quays";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
+import type { FromWorker, Job } from "./cityworker";
 import { CUSTOM, chosenFor, settingsOf } from "./config";
 import type { FromLobby } from "./lobbymaker";
 import type { LobbyPart } from "./Settings";
@@ -21,7 +21,7 @@ import type { LobbyPart } from "./Settings";
 const PAUSE = 350;
 
 const worker = () =>
-  new Worker(new URL("../designer/worker.ts", import.meta.url), { type: "module" });
+  new Worker(new URL("./cityworker.ts", import.meta.url), { type: "module" });
 const onPhone = () => matchMedia("(pointer: coarse)").matches;
 
 /** The city of these settings, once it is made. Another one takes its place, and what was being made stops. */
@@ -56,7 +56,7 @@ function useCity(settings: Settings | null): { city: City | null; busy: boolean;
 }
 
 /** The whole map maker, only for who opens it: it is a page of its own. */
-const MapMaker = lazy(() => import("../designer/Designer").then((m) => ({ default: m.MapMaker })));
+const MapMaker = lazy(() => import("../maker/Designer").then((m) => ({ default: m.MapMaker })));
 
 /** The map maker over the lobby, which cannot be used meanwhile. Escape is the same as Back. */
 function Maker({ settings, lobby }: { settings: Settings; lobby: FromLobby }) {

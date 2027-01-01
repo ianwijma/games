@@ -6,9 +6,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
+import { attachHands, limitZoom, zoomAt } from "../designer/hands";
+import { Play } from "../designer/play";
 import { type Camera, CityView, type Stats } from "../draw/index";
 import { type Level, LevelError, levelFile, packLevel } from "../level/index";
 import { mapPart, sameMap } from "../level/mapparts";
+import { warningFor } from "../level/weight";
 import { floorOf, landOn, type Storeys } from "../map/floors";
 import { stepsOf } from "../map/generate";
 import { leavingAt, Trips } from "../map/journey";
@@ -17,15 +20,14 @@ import { PRESETS, type Preset } from "../map/presets";
 import { MAP_SETTINGS, type Settings, type Value } from "../map/settings";
 import { LOOK_SETTINGS } from "../map/settings/look";
 import { BUILDING_STRIDE, type City, type Label, type Step } from "../map/types";
+import type { FromWorker, Job } from "../room/cityworker";
 import type { FromLobby } from "../room/lobbymaker";
 import { type Check, type Score, scoreMap } from "../score/score";
 import { type Picked, StopBoard, stopAt } from "./board";
 import { Buildings } from "./buildings";
 import { Groups } from "./controls";
-import { attachHands, limitZoom, zoomAt } from "./hands";
 import { Icons } from "./icons";
 import { FollowBar, type Followed, Lift } from "./lift";
-import { Play } from "./play";
 import { Menu, NamePopup, SurePopup } from "./popups";
 import { Scores, type Tour, TourBar } from "./scores";
 import {
@@ -42,9 +44,7 @@ import { FLIGHT_MS, flight, type SpeedResult, score } from "./speed";
 import { readSpot, spotText } from "./spot";
 import { newSeed, surprise } from "./surprise";
 import { type Trip, TripPanel } from "./trip";
-import { warningFor } from "./weight";
-import type { FromWorker, Job } from "./worker";
-import "./designer.css";
+import "../designer/designer.css";
 
 /** With more buildings than this the page would stand still for the score. */
 const BIG_MAP = 40_000;
@@ -376,7 +376,7 @@ function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   /** Starts a worker, in the place of the one that was busy. */
   const work = useCallback((job: Job, text: string, fail: (why: string) => void) => {
     worker.current?.terminate();
-    const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("../room/cityworker.ts", import.meta.url), { type: "module" });
     worker.current = w;
     setBusy({ text, part: 0 });
     const stop = (why: string) => {
