@@ -262,8 +262,9 @@ function evening(side, { place, strength, heat, players, seed }) {
     for (const [k, who] of all.entries()) {
       if (!town.guests.includes(who)) continue;
       who.time += STEP;
-      who.deck.crosses();
-      who.visits.getsAboard();
+      // As in a step of `World`: from one boat to another, onto a ship, and then they move.
+      who.hopping.crosses();
+      who.deck.getsAboard();
       who.move(wishes[k]);
     }
     town.step();
@@ -538,6 +539,13 @@ function speed() {
     console.log(
       `${what}: ${middle(was).toFixed(2)} µs was, ${middle(is).toFixed(2)} is: ${more.toFixed(1)}%. The base differs ${off.toFixed(1)}% from itself`,
     );
+    // On a busy machine the lowest says more: others can only make it slower.
+    const [low, now] = [was, is].map((all) => Math.min(...all));
+    const list = (all) => all.map((v) => v.toFixed(0)).join(" ");
+    console.log(
+      `  the lowest: ${low.toFixed(2)} was, ${now.toFixed(2)} is: ${((now / low - 1) * 100).toFixed(1)}%`,
+    );
+    console.log(`  all: was ${list(was)}, is ${list(is)}`);
   }
 }
 /** An evening at heat 5 and 6 with four players, where only the time of the police counts. */
