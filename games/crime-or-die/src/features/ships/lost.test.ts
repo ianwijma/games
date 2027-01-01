@@ -1,23 +1,23 @@
 /** A container ship that is lost: holes, oil, fire, the time to jump off, the explosion, and what floats after that. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { Flow } from "../traffic/flow";
-import { Rides } from "../traffic/rides";
-import type { Rounder } from "../traffic/rounds";
-import { carOf } from "./guest";
-import type { Loose } from "./loose";
-import { ROCKET } from "./shells";
-import { BREAKS, FLOATS, isBroken, isDoomed, JUMPS, LEAKS } from "./shipwreck";
-import { sinksFor } from "./sinking";
-import { bobs, REMAINS } from "./spills";
-import { testSpot } from "./testspot";
-import { HELM, isShip, LADDER, SHIP } from "./vessel";
-import { World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { carOf } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { ROCKET } from "../../play/shells";
+import { BREAKS, bobs, FLOATS, isBroken, isDoomed, JUMPS, LEAKS } from "../../play/shipwreck";
+import { sinksFor } from "../../play/sinking";
+import { testSpot } from "../../play/testspot";
+import { HELM, isShip, LADDER, SHIP } from "../../play/vessel";
+import { World } from "../../play/world";
+import { Flow } from "../../traffic/flow";
+import { Rides } from "../../traffic/rides";
+import type { Rounder } from "../../traffic/rounds";
+import { REMAINS } from "./rules-spills";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());
@@ -45,7 +45,7 @@ function start() {
   if (!r) throw new Error("no ship sails here");
   Object.assign(hero, { x: r.x, y: r.y, h: SHIP.deck, z: 0 });
   run(0.6);
-  const [ship] = town.ships.all;
+  const [ship] = town.systems.ships.all;
   if (!ship) throw new Error("no ship");
   const car = ship.car as Loose;
   /** Puts them on a spot of the ship. */
@@ -140,12 +140,12 @@ describe("a container ship that is lost", () => {
     };
     run(3, lasts);
     expect(lights()).toBe(true);
-    expect(town.spills.danger(world)).toBeNull();
+    expect(town.systems.ships.spills.danger(world)).toBeNull();
     run(4, lasts);
     expect(isDoomed(car)).toBe(true);
     // One of the rockets can have thrown them off.
     stands(HELM.a + 2, 0);
-    const warned = town.spills.danger(world);
+    const warned = town.systems.ships.spills.danger(world);
     expect(warned?.aboard).toBe(true);
     expect(warned?.left ?? 1).toBeLessThan(0.98);
     // Over the side, where a railing was.
@@ -153,13 +153,13 @@ describe("a container ship that is lost", () => {
     const before = town.stands.floating.length;
     run(2.5, lasts, { push: 1, toward: car.dir + Math.PI / 2 });
     expect(hero.swims).toBe(true);
-    expect(town.spills.danger(world)?.aboard).toBe(false);
+    expect(town.systems.ships.spills.danger(world)?.aboard).toBe(false);
     expect(before).toBeGreaterThan(10);
     // Back up there, until it is over.
     stands(HELM.a + 3, 3);
     run(JUMPS + BREAKS + 2, lasts);
     expect(isBroken(car)).toBe(true);
-    expect(town.ships.all).toHaveLength(0);
+    expect(town.systems.ships.all).toHaveLength(0);
     expect(hero.h).toBeLessThan(1);
   });
 

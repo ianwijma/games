@@ -12,8 +12,8 @@ import type { Ground } from "./ground";
 import { APART } from "./height";
 import type { Dropped, Loose } from "./loose";
 import { Patrol } from "./patrol";
+import { bobs } from "./shipwreck";
 import { fellIn, floatsFor, isSinking, sinks } from "./sinking";
-import { bobs } from "./spills";
 import type { Town } from "./town";
 
 const { cos, exp, hypot, max, sin } = Math;

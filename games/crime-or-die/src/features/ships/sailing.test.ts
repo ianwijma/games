@@ -1,21 +1,21 @@
 /** Container ships: their round, the deck that carries people, the ladder, the wheel, and what stands in the way there. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP, speedOf } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { CREW, lookOf } from "../people/folk";
-import { Flow } from "../traffic/flow";
-import { Rides } from "../traffic/rides";
-import type { Rounder } from "../traffic/rounds";
-import { carOf } from "./guest";
-import type { Loose } from "./loose";
-import { trace } from "./shots";
-import { testSpot } from "./testspot";
-import { BOX, HELM, HOUSE, halfAt, LADDER, SHIP, stacksOf, type Vessel } from "./vessel";
-import { World } from "./world";
+import { HANDS_OFF, STEP, speedOf } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { CREW, lookOf } from "../../people/folk";
+import { carOf } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { trace } from "../../play/shots";
+import { testSpot } from "../../play/testspot";
+import { BOX, HELM, HOUSE, halfAt, LADDER, SHIP, stacksOf, type Vessel } from "../../play/vessel";
+import { World } from "../../play/world";
+import { Flow } from "../../traffic/flow";
+import { Rides } from "../../traffic/rides";
+import type { Rounder } from "../../traffic/rounds";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());
@@ -30,7 +30,7 @@ function start() {
   const world = new World(flow, SPOT.x, SPOT.y, parkedIn);
   const { town, hero } = world;
   // Nobody of the crew is on board here: see `crew.test.ts`.
-  vi.spyOn(town.crews, "tick").mockImplementation(() => {});
+  vi.spyOn(town.systems.ships.crews, "tick").mockImplementation(() => {});
   let now = 100;
   const run = (seconds: number, wish: Partial<typeof HANDS_OFF> = {}, each?: () => void) => {
     for (let t = 0; t < seconds; t += STEP) {
@@ -50,7 +50,7 @@ function start() {
     });
     Object.assign(hero, { ...at(LADDER.a, SHIP.wide / 2 + 1.5), h: 0, z: 0, swims: true });
     run(0.6);
-    const [ship] = town.ships.all;
+    const [ship] = town.systems.ships.all;
     if (!ship) throw new Error("no ship");
     const [x, y] = ship.toMap(LADDER.a, SHIP.wide / 2 + 1);
     Object.assign(hero, { x, y, swims: true });
@@ -254,7 +254,7 @@ describe("at the wheel", () => {
     expect(world.getIn()).toBe(true);
     run(0.2);
     expect(hero.car).toBe(ship.car);
-    expect(town.ships.has(ship.car as Loose)).toBe(false);
+    expect(town.systems.ships.has(ship.car as Loose)).toBe(false);
     const { dir } = ship.car;
     run(1, { gas: 1, turn: 1 });
     expect(Math.abs(ship.car.dir - dir)).toBeLessThan(0.03);

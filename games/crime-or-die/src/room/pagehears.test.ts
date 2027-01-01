@@ -123,7 +123,7 @@ test("the order in which a page takes a message in", () => {
   touched(flow.works, "mine", "cranes", "get");
   called(mirror.trailers, "push", "trailers");
   called(mirror.fires, "push", "trees that burn");
-  vi.spyOn(mirror.ships, "all", "get").mockImplementation(() => {
+  vi.spyOn(mirror.systems.ships, "all", "get").mockImplementation(() => {
     says("what sails");
     return [];
   });

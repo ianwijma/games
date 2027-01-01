@@ -26,7 +26,7 @@ const names = (list: readonly ((town: Town) => System)[]) => {
 };
 
 test("a step goes in the order of the game", () => {
-  // The ships ask how long each of them burns, so that goes first in there: `shiprules.test.ts` has it.
+  // The ships ask how long each of them burns, so that goes first in there: `rules.test.ts` of the ships has it.
   expect(called(BEGINS)).toEqual(["ships.begin"]);
   // Of the ships it is the crew.
   expect(called(TICKS)).toEqual(["police.tick", "ferrycars.tick", "ships.tick"]);

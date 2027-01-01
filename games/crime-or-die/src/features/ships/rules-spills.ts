@@ -1,19 +1,19 @@
 /**
  * What a container ship that is lost does to the town (feedback 316 to 318, rows 483 to 486): how it leaks, how it catches fire when its
- * oil does, how it burns and explodes, and its containers that float away. How it is lost, in numbers: see `shipwreck.ts`. The oil itself,
- * and everything else that lies in those flames, is a system of its own: `town.systems.oil`. See docs/crime-or-die/ships.md. No screen.
+ * oil does, how it burns and explodes, and its containers that float away. How it is lost, in numbers: see `play/shipwreck.ts`. The oil
+ * itself, and everything else that lies in those flames, is a system of its own: `town.systems.oil`. See docs/crime-or-die/ships.md. No screen.
  */
-import { inBox, STEP, speedOf } from "../drive/car";
-import { BOX_PAINT, isBoat, isCargo, vehicleOf } from "../drive/vehicles";
-import { hash, unit } from "../map/num";
-import type { Find } from "../shops/finds";
-import { AFLOAT, LEAPS } from "./afloat";
-import type { Bang } from "./bang";
-import { SWIMS } from "./effects";
-import { carOf, type Guest } from "./guest";
-import type { Loose } from "./loose";
+import { inBox, STEP, speedOf } from "../../drive/car";
+import { BOX_PAINT, isBoat, vehicleOf } from "../../drive/vehicles";
+import { hash, unit } from "../../map/num";
+import { AFLOAT, LEAPS } from "../../play/afloat";
+import type { Bang } from "../../play/bang";
+import { SWIMS } from "../../play/effects";
+import { carOf, type Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
 import {
   BLASTS,
+  bobs,
   FIRES,
   FLOATS,
   HOLES,
@@ -22,11 +22,12 @@ import {
   JUMPS,
   LEAKS,
   timeOf,
-} from "./shipwreck";
-import { isSinking } from "./sinking";
-import { type Patch, reachOf } from "./slick";
-import type { Town } from "./town";
-import { isShip, SHIP, type Vessel } from "./vessel";
+} from "../../play/shipwreck";
+import { isSinking } from "../../play/sinking";
+import { type Patch, reachOf } from "../../play/slick";
+import type { Town } from "../../play/town";
+import { isShip, SHIP, type Vessel } from "../../play/vessel";
+import type { Find } from "../../shops/finds";
 
 const { abs, cos, hypot, max, min, PI, sin } = Math;
 
@@ -56,9 +57,6 @@ const ARMS_IN_IT: readonly Find[] = ["smg", "rocket", "grenade", "rifle", "launc
 const [ARMED, LEAST, MOST] = [0.4, 200, 500] as const;
 /** So wanted is whoever lost it (question 278). */
 const HEAT = 4;
-
-/** Whether it is a container that floats. On land none of them ever lies that low. */
-export const bobs = (c: Pick<Loose, "vehicle" | "h">): boolean => isCargo(c.vehicle) && c.h < -0.5;
 
 export class Spills {
   /** Since when each ship burns, on this device. */

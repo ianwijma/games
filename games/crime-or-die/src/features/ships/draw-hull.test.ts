@@ -1,12 +1,12 @@
 /** A lost container ship on the screen: its halves are the whole ship, and nothing of it is too much for a phone. */
 import { describe, expect, test } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import type { Loose } from "../play/loose";
-import { BREAKS, halfDown } from "../play/shipwreck";
-import { sinksFor } from "../play/sinking";
-import { SHIP } from "../play/vessel";
-import { drawHalf, drawShip, HALVES } from "./ship";
-import { SOLID_BYTES, Solids } from "./solids";
+import { SOLID_BYTES, Solids } from "../../draw/solids";
+import { vehicleOf } from "../../drive/vehicles";
+import type { Loose } from "../../play/loose";
+import { BREAKS, halfDown } from "../../play/shipwreck";
+import { sinksFor } from "../../play/sinking";
+import { SHIP } from "../../play/vessel";
+import { drawHalf, drawShip, HALVES } from "./draw-hull";
 
 const RED = [200, 60, 50] as const;
 /** Every box of what is drawn: its two ends, its heights and how wide it is. */

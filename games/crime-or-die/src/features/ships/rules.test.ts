@@ -1,19 +1,20 @@
 /**
  * The decks of ships and ferries, on paper: which ones are there, what stands on them and goes along, how somebody gets on board, and how one
- * comes off its round and goes back to it. See `testships.ts`. In a real city: `ships.test.ts`, `decks.test.ts` and `ferrytaken.test.ts`.
+ * comes off its round and goes back to it. See `testships.ts`. In a real city: `sailing.test.ts`, and in `play/` `decks.test.ts` and
+ * `ferrytaken.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { colourOf, vehicleOf } from "../drive/vehicles";
-import { CRAFT, LIES, RAMP, type Sailing } from "../traffic/ferries";
-import type { Walker } from "../traffic/walker";
-import { planOf } from "./decks";
-import type { Loose } from "./loose";
-import { skipper } from "./riders";
-import { BREAKS } from "./shipwreck";
-import { sinksFor } from "./sinking";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { colourOf, vehicleOf } from "../../drive/vehicles";
+import { planOf } from "../../play/decks";
+import type { Loose } from "../../play/loose";
+import { skipper } from "../../play/riders";
+import { BREAKS } from "../../play/shipwreck";
+import { sinksFor } from "../../play/sinking";
+import { LADDER, SHIP, type Vessel } from "../../play/vessel";
+import { CRAFT, LIES, RAMP, type Sailing } from "../../traffic/ferries";
+import type { Walker } from "../../traffic/walker";
 import { paperShips, straight } from "./testships";
-import { LADDER, SHIP, type Vessel } from "./vessel";
 
 type Sea = ReturnType<typeof paperShips>;
 /** Which way most things here lie: no sine or cosine of it is 0 or 1. */

@@ -99,23 +99,34 @@ You can walk about on three more, wherever they are: at their pier, on their rou
 
 ## For who builds on it
 
+What is only for the ships is in `features/ships/`. What others ask about one is in `play/`:
+
+| In `play/`      | What is in it                                                 | Who else asks it                            |
+| --------------- | ------------------------------------------------------------- | ------------------------------------------- |
+| `vessel.ts`     | The plan of a ship, `isShip`, and the deck of any boat        | Boats, rafts, oil, the job of the container |
+| `decks.ts`      | The plans of all boats that somebody can walk on              | Yachts, ferries                             |
+| `shipwreck.ts`  | How far one is lost, in numbers, and whether a container bobs | The depths, cars that roll, the picture     |
+| `shipdeck.ts`   | Who is on board, and where on the deck somebody can walk      | The guards of the job                       |
+| `world/hopping` | Jumping from boat to boat. Nothing of a ship                  | It is for the boats                         |
+
 - `play/vessel.ts` has the plan in metres of the ship itself: `a` along it to the bow, `b` to the right. `toMap` and `toShip` turn
-  one into the other. The picture in `draw/ship.ts` follows the same plan.
-- `play/ships.ts` keeps them: `town.systems.ships`, with the crew as `crews` and how one is lost as `spills`. Far away a ship is only a picture on its round (`traffic/rounds.ts`), that follows from the clock.
+  one into the other. The picture in `features/ships/draw-hull.ts` follows the same plan.
+- `rules.ts` keeps them: `town.systems.ships`, with the crew as `crews` and how one is lost as `spills`. It also keeps the decks of ferries and
+  yachts. Far away a ship is only a picture on its round (`traffic/rounds.ts`), that follows from the clock.
   From 190 metres it is a loose car of the family `boat` that steers itself, and it goes back at 430 metres.
 - **The deck** is a flat ramp at 6 metres in `Floors`, so walking, falling and landing work as everywhere. Containers and railings
   are walls at that height in `Stands.floating`, that move along with every step.
 - **Who goes along:** whoever plays does that on their own page (`World.carried`). Everybody else, bodies, fires, what somebody
   dropped and blood are moved by `Ships.drags` (feedback 341). Anything new that can lie on a deck has to be in that list. A page puts
-  what a message says on the same spot of the deck (`room/mirror/ships.ts`), because the ship lies somewhere else there by then.
+  what a message says on the same spot of the deck (`features/ships/page.ts`), because the ship lies somewhere else there by then.
 - A name such as `back:field:...` in the list of what is gone says that something is not gone any more.
-- **The crew** is in `play/crew.ts`: people in the crowd, moved by the owner's device. Those with a gun are guards (`play/guards.ts`), as in
+- **The crew** is in `features/ships/rules-crew.ts`: people in the crowd, moved by the owner's device. Those with a gun are guards (`play/guards.ts`), as in
   the jobs. `wayTo` finds the way between the containers. Who is dead is in the list of what is gone, as `crew:field:...`.
 - **Another boat to walk on** is one more plan in `play/decks.ts`: how high its deck lies, its outline, what stands on it, and where the
   wheel is. A test walks over every plan and says when a lane is too narrow. Its picture has to follow the same numbers.
 - **On the waves** a deck counts as flat. Only the picture lifts whoever stands on it (`liftAt` in `draw/afloat.ts`).
-- **A ship that is lost:** `play/shipwreck.ts` has the numbers, and `play/spills.ts` how one leaks, burns and explodes, and its containers
-  that float. Only the owner's device decides. How far a wreck is goes in `Loose.sunk`, as for every boat, and every page counts that by
+- **A ship that is lost:** `play/shipwreck.ts` has the numbers, and `features/ships/rules-spills.ts` how one leaks, burns and explodes, and
+  its containers that float. Only the owner's device decides. How far a wreck is goes in `Loose.sunk`, as for every boat, and every page counts that by
   itself.
 - **The oil is a feature of its own,** `features/oil/`, with `town.systems.oil` as its rules: the patches, how fire goes from one to the
   next, and what that does to boats, people, piers and whoever plays. What both have to know of one patch is in `play/slick.ts`. Who asks
@@ -127,13 +138,10 @@ You can walk about on three more, wherever they are: at their pier, on their rou
   | The oil the ship | `systems.ships.under`: on whose deck somebody stands. `roasts` of its `spills`: what the fires on that deck do |
   | The oil          | The value `isShip` of `play/vessel.ts`: oil does not burn a container ship as it does a boat                   |
 
-  **For part X07, when the ships move:** `isShip` and `bobs` stay in `play/`, in a small file. More than 50 lines ask the first, and
-  `play/depths.ts`, `play/town/rolling.ts` and `draw/loose.ts` the second.
-
   One step is three lines in `BEFORE` of `play/systems.ts`, in this order: the oil spreads and its fire runs, the ships leak and explode, and
   then it burns what lies in it.
 - **On the wire** a patch comes when something about it is new, and again every three seconds. A page lets it grow and burn by itself,
   and forgets it after nine seconds without a word. A container that floats is a loose one that lies lower than any street
   (`bobs`).
-- **On the screen** `draw/ships.ts` says which picture there is when. It has a line in `draw/hulls.ts`, where `draw/loose.ts` and
-  `draw/rounds.ts` ask for it. `draw/ship.ts` draws one half by cutting every box where the ship breaks, between two rows of containers.
+- **On the screen** `features/ships/draw.ts` says which picture there is when. It has a line in `draw/hulls.ts`, where `draw/loose.ts` and
+  `draw/rounds.ts` ask for it. `draw-hull.ts` draws one half by cutting every box where the ship breaks, between two rows of containers.

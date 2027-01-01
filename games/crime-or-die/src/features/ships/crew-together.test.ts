@@ -1,13 +1,13 @@
 /** The sailors of a container ship over the wire (feedback 338 to 340): the cheat that puts you there, what a friend sees, and a save. */
 import { expect, test, vi } from "vitest";
-import { makeCity } from "../map/generate";
-import { withQuays } from "../map/quays";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import type { Loose } from "../play/loose";
-import { shipsOf, teleport } from "../play/places";
-import { isShip, SHIP } from "../play/vessel";
-import { type Page, TestRoom } from "./testroom";
+import { makeCity } from "../../map/generate";
+import { withQuays } from "../../map/quays";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Loose } from "../../play/loose";
+import { shipsOf, teleport } from "../../play/places";
+import { isShip, SHIP } from "../../play/vessel";
+import { type Page, TestRoom } from "../../room/testroom";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const settings = {
@@ -28,7 +28,7 @@ function open() {
   }
   const [ship, other] = [0, 1].map((n) => {
     const { x = 0, y = 0, h = 0 } = room.live.guests.get(`p${n}`)?.hero ?? {};
-    return room.live.town.ships.under(x, y, h);
+    return room.live.town.systems.ships.under(x, y, h);
   });
   if (!ship || !isShip(ship.car)) throw new Error("No ship");
   expect(other).toBe(ship);
@@ -39,11 +39,11 @@ test("the teleport puts both on the same deck, and both see the crew there", () 
   const { room, me, ship, town } = open();
   for (const n of [0, 1]) {
     const { hero, town: own } = me(n);
-    expect(own.ships.under(hero.x, hero.y, hero.h)).not.toBeNull();
+    expect(own.systems.ships.under(hero.x, hero.y, hero.h)).not.toBeNull();
     const guest = room.live.guests.get(`p${n}`)?.hero;
     expect(guest?.h).toBeCloseTo(SHIP.deck, 1);
   }
-  const { armed, plain } = town.crews.on(ship.car as Loose);
+  const { armed, plain } = town.systems.ships.crews.on(ship.car as Loose);
   expect(armed.length).toBeGreaterThan(5);
   expect(plain.length).toBeGreaterThan(2);
   for (const n of [0, 1]) {
@@ -63,7 +63,7 @@ test("the teleport puts both on the same deck, and both see the crew there", () 
 
 test("bodies, fires and what lies on deck go along with the ship (feedback 341)", () => {
   const { room, me, ship, town } = open();
-  const { armed } = town.crews.on(ship.car as Loose);
+  const { armed } = town.systems.ships.crews.on(ship.car as Loose);
   const { hero, flow } = me(0);
   const [guard] = armed
     .filter((w) => w.state !== "fly")
@@ -90,7 +90,7 @@ test("bodies, fires and what lies on deck go along with the ship (feedback 341)"
 
   /** Where everything lies on the deck, on the owner's device and on the page of who plays. */
   const page = me(0).town;
-  const own = page.ships.under(me(0).hero.x, me(0).hero.y, me(0).hero.h);
+  const own = page.systems.ships.under(me(0).hero.x, me(0).hero.y, me(0).hero.h);
   if (!own) throw new Error("They are not on it");
   const lie = () => {
     const body = doll();
@@ -124,14 +124,14 @@ test("bodies, fires and what lies on deck go along with the ship (feedback 341)"
 test("a save knows who is dead, and a ship that burns is empty before it explodes", () => {
   const { room, me, ship, town } = open();
   const car = ship.car as Loose;
-  const { armed, plain } = town.crews.on(car);
+  const { armed, plain } = town.systems.ships.crews.on(car);
   for (const w of armed.slice(0, 4)) Object.assign(w, { state: "lie", hurt: true });
   room.run(1);
   const dead = room.save().log.filter(([name]) => name.startsWith("crew:"));
   expect(dead).toHaveLength(4);
   Object.assign(car, { damage: 95, fuse: 25 });
   room.run(20);
-  expect(town.crews.on(car)).toEqual({ armed: [], plain: [] });
+  expect(town.systems.ships.crews.on(car)).toEqual({ armed: [], plain: [] });
   expect(plain.length).toBeGreaterThan(0);
   // On the page of a friend nobody walks about any more either.
   const left = me(1).flow.people.walkers.filter((w) => !w.hurt && w.state !== "lie");

@@ -4,10 +4,10 @@
  */
 import type { Guest } from "../../play/guest";
 import type { Loose } from "../../play/loose";
-import { Ships } from "../../play/ships";
+import type { PageTown } from "../../room/pagetown";
+import type { Near } from "../../room/wire/near";
 import { CRAFT, type Told } from "../../traffic/ferries";
-import type { PageTown } from "../pagetown";
-import type { Near } from "../wire/near";
+import { Ships } from "./rules";
 
 export class ShipsOnPage extends Ships {
   declare protected readonly town: PageTown;

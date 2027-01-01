@@ -1,14 +1,14 @@
 /**
  * A container ship in the picture: far away on its round, close by with its lamps, with holes in it, on fire, and in two halves. What it looks
- * like is in `ship.ts`, and what comes of one that is lost in `spill.ts`. Its line: `hulls.ts`.
+ * like is in `draw-hull.ts`, and what comes of one that is lost in `draw-wreck.ts`. Its line: `draw/hulls.ts`.
  */
-import { colourOf, vehicleOf } from "../drive/vehicles";
-import { isBroken, LEAKS } from "../play/shipwreck";
-import { leftOf, SHIP, stacksOf } from "../play/vessel";
-import type { HullPart } from "./hullpart";
-import { drawShip, LAMPS } from "./ship";
-import { bubbles } from "./sinks";
-import { drawDeckFires, drawHalves, drawHoles, sootOf } from "./spill";
+import type { HullPart } from "../../draw/hullpart";
+import { bubbles } from "../../draw/sinks";
+import { colourOf, vehicleOf } from "../../drive/vehicles";
+import { isBroken, LEAKS } from "../../play/shipwreck";
+import { leftOf, SHIP, stacksOf } from "../../play/vessel";
+import { drawShip, LAMPS } from "./draw-hull";
+import { drawDeckFires, drawHalves, drawHoles, sootOf } from "./draw-wreck";
 
 const BOXSHIP = vehicleOf(SHIP.name);
 

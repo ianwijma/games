@@ -690,7 +690,7 @@ export const CREW = {
     ["armyhelmet"],
     "webbing",
   ),
-  // On a container ship: see `play/crew.ts`. In white is who has no gun, and in dark blue who has one.
+  // On a container ship: see `features/ships/rules-crew.ts`. In white is who has no gun, and in dark blue who has one.
   sailor: kind(
     "sailor",
     "Sailor",

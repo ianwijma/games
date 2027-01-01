@@ -1,4 +1,4 @@
-/** Everybody who leans on their horn: players, and who drives behind them. That of a ship that burns: `alarm.ts`. */
+/** Everybody who leans on their horn: players, and who drives behind them. That of a ship that burns: `features/ships/sound.ts`. */
 import { speedOf } from "../../drive/car";
 import { carOf } from "../../play/guest";
 import type { Loose } from "../../play/loose";

@@ -7,9 +7,8 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import type { Loose } from "../play/loose";
 import { ROCKET } from "../play/shells";
-import { FLOATS, isBroken, isDoomed, LEAKS } from "../play/shipwreck";
+import { bobs, FLOATS, isBroken, isDoomed, LEAKS } from "../play/shipwreck";
 import { sinksFor } from "../play/sinking";
-import { bobs } from "../play/spills";
 import { isShip, SHIP } from "../play/vessel";
 import type { Rounder } from "../traffic/rounds";
 import { type Page, TestRoom } from "./testroom";
@@ -89,7 +88,7 @@ test("both see the same oil, the same fire and the same ship that breaks", () =>
     const theirs = seen(n).loose.find(isShip) as Loose;
     expect(isDoomed(theirs)).toBe(true);
     // How long it burns already they count by themselves.
-    expect(seen(n).spills.burnsFor(theirs)).toBeGreaterThan(0.3);
+    expect(seen(n).systems.ships.spills.burnsFor(theirs)).toBeGreaterThan(0.3);
   }
   // Until it is over.
   run(30);
@@ -98,7 +97,7 @@ test("both see the same oil, the same fire and the same ship that breaks", () =>
     const theirs = seen(n).loose.find(isShip) as Loose;
     expect(isBroken(theirs)).toBe(true);
     expect(Math.abs((theirs.sunk ?? 0) - (ship.sunk ?? 0))).toBeLessThan(0.03);
-    expect(seen(n).ships.all).toHaveLength(0);
+    expect(seen(n).systems.ships.all).toHaveLength(0);
     same(n);
   }
   run(sinksFor(ship) + 1, 60);
@@ -139,14 +138,15 @@ test("one of them pulls a container open, and then it is gone for both", () => {
 
 /**
  * The dice of a ship that breaks count its steps, and the oil counts its own for how often its fire looks round. That was one number, and
- * the fingerprint of a scene only has that of the ships: see `WITHOUT` in `scenes/door.ts`. When the ships move too, this test can go.
+ * the fingerprint of a scene only has that of the ships: see `WITHOUT` in `scenes/door.ts`. As long as that line is there, this test is.
  */
 test("the oil and the ships count the same steps, whatever happens", () => {
   const { room, ship, run, holes, pages } = start();
   const ticks = (o: object) => (o as { ticks: number }).ticks;
   /** What they say now: first the town, and then both pages. */
   const both = () =>
-    [room.live.town, ...pages.map((p) => p.mirror)].map(({ spills, systems }) => {
+    [room.live.town, ...pages.map((p) => p.mirror)].map(({ systems }) => {
+      const { spills } = systems.ships;
       expect(ticks(systems.oil)).toBe(ticks(spills));
       return ticks(spills);
     });

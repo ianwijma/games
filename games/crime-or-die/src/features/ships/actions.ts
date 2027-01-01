@@ -1,5 +1,5 @@
 /** What somebody can do with what fell off a container ship. */
-import type { ActionPart } from "../actionpart";
+import type { ActionPart } from "../../play/actionpart";
 
 export const pullsOpen: ActionPart<"sack"> = (me) => {
   if (!me.floating()) return null;
