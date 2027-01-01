@@ -17,6 +17,7 @@ import {
   FLOORS,
   type Gear,
   type Gun,
+  inOrder,
   isThrown,
   mostFor,
   NONE,
@@ -78,11 +79,14 @@ const [TURRET, LAYS] = [2.4, 1.6];
 /** The light of a shot, for so many seconds, and how many of those are kept. */
 export const [FLASH, MOST_TRACES] = [0.09, 24];
 
-/** In a car: which gun comes out by itself, the first of these that they have bullets for. */
-export const OUT_FIRST: readonly ArmId[] = [
+/**
+ * In a car: which gun comes out by itself, the first of these that they have bullets for. Everything with a `gun` that somebody can carry is
+ * in here, and one that is not named comes behind these.
+ */
+export const OUT_FIRST: readonly ArmId[] = inOrder([
   ...(["smg", "rifle", "pistol", "revolver", "shotgun", "minigun", "flamer"] as const),
   ...(["molotov", "grenade", "fireworks", "launcher", "rocket", "sniper", "teddy"] as const),
-];
+]).flatMap(({ id, gun, mounted }) => (gun && !mounted ? [id] : []));
 
 /** Whether a bullet stopped in somebody or in a car, and not in a wall or in nothing. */
 const isSomebody = ({ walker, friend, car, person }: Stop): boolean =>
@@ -526,8 +530,8 @@ export class Fight extends Part {
     if (me.safe) return;
     const company = place ?? me.company;
     // Their ragdoll wants to know what hit them.
-    const { gun, id } = this.arm;
-    const cause = gun?.shot === "bullets" ? "shot" : id === "bat" ? "swing" : "blow";
+    const { gun, swings } = this.arm;
+    const cause = gun?.shot === "bullets" ? "shot" : swings ? "swing" : "blow";
     const who = walker ?? company?.people[person ?? -1];
     if (who) town.dolls.because(who, cause);
     if (walker) {
@@ -753,7 +757,7 @@ export class Fight extends Part {
     const { far, out, panes } = this.sight(dir, points);
     // A rocket finds its own way: what drives there now can be gone when it comes. In a shop only this page
     // knows what is in the way.
-    const rocket = arm.gun?.shot === "rocket" || arm.mounted === true;
+    const rocket = !comesDown(arm.gun);
     const outside = out === undefined ? null : further({ x, y, h, dir }, out);
     if (outside && out !== undefined) {
       // From the window on it is something on the street.
