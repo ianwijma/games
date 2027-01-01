@@ -126,7 +126,9 @@ export {
 } from "./trails";
 export { COACH, SEA_BRIDGE } from "./trainstation";
 export { TRAM_HALF } from "./tramstop";
-export { DRIVE, pieceOf, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
+export { DRIVE, rideAt, rideTime, STOP_LONG } from "./transit/drive";
+export { systemsOf } from "./transit/input";
+export { pieceOf } from "./transit/paths";
 export * from "./types";
 export { DECK_HIGH, Highline, RAISED, RAMP_HALF } from "./viaducts";
 export {
