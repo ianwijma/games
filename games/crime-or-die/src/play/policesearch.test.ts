@@ -230,7 +230,9 @@ describe("who they still know", () => {
     return own.police.fileOf(who).heat;
   };
   test("a face from twenty metres, and only on foot", () => {
-    expect([wanted(FACE - 0.1, { face: true }), wanted(FACE + 0.1, { face: true })]).toEqual([1, 0]);
+    expect([wanted(FACE - 0.1, { face: true }), wanted(FACE + 0.1, { face: true })]).toEqual([
+      1, 0,
+    ]);
     for (const x of [0.5, FACE - 0.1]) expect(wanted(x, {})).toBe(0);
     for (const sits of ["car", "rides"] as const) expect(wanted(5, { face: true }, sits)).toBe(0);
   });

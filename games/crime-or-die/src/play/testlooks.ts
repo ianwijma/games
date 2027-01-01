@@ -79,7 +79,12 @@ export function policeLooks(
       return who;
     };
     /** Somebody on the street who works there, so many metres from the spot, and looks that way. */
-    const someone = (x: number, y = 0, is: Partial<Walker> = {}, kind: Kind = "officer"): Walker => {
+    const someone = (
+      x: number,
+      y = 0,
+      is: Partial<Walker> = {},
+      kind: Kind = "officer",
+    ): Walker => {
       const look = lookOf(CREW[kind], ++made);
       const w = flow.people.join(spot.x + x, spot.y + y, look, undefined, 900);
       if (!w) throw new Error("no street");
