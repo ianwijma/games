@@ -1,6 +1,6 @@
 /**
  * Thrown over by a car or a push, in the air, what they bounce off, and down again: how hard that is, and the blood where they lie. What
- * hurts how much: `people/health.ts`. The body that you see: `dolls.ts`. No screen.
+ * hurts how much: `people/health.ts`. The body that you see: `features/ragdolls/`. No screen.
  */
 import { type Box, STEP } from "../../drive/car";
 import { hash, unit } from "../../map/num";

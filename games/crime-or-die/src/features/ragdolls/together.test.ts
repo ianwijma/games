@@ -1,17 +1,17 @@
 /** Ragdolls in a room: every page has its own, but they lie on the same spot, and the blood fits what happened. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { inBox } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { FOLK, lookOf } from "../people/folk";
-import type { Kind } from "../people/look";
-import { MOST_AWAKE } from "../play/dolls";
-import type { Mess } from "../play/mess";
-import { testSpot } from "../play/testspot";
-import type { Walker } from "../traffic/walker";
-import { type Page, TestRoom } from "./testroom";
+import { inBox } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { FOLK, lookOf } from "../../people/folk";
+import type { Kind } from "../../people/look";
+import type { Mess } from "../../play/mess";
+import { testSpot } from "../../play/testspot";
+import { type Page, TestRoom } from "../../room/testroom";
+import type { Walker } from "../../traffic/walker";
+import { MOST_AWAKE } from "./rules";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

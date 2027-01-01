@@ -5,23 +5,23 @@
  * What stops a body, how high a ramp is and how a shop is turned are the rules of the game. Somebody who flies here flies on with the speed
  * that the test gave them: where they come down is up to the town, and not to their ragdoll.
  */
-import { parked, STEP } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import type { Friend } from "../people/health";
-import type { Company } from "../shops/company";
-import { Inside } from "../shops/inside";
-import type { Person } from "../shops/person";
-import type { Body } from "../traffic/body";
-import type { Decks } from "../traffic/decks";
-import type { Hollows } from "../traffic/hollows";
-import type { Walker } from "../traffic/walker";
-import { Ragdolls } from "./dolls";
-import type { Guest, Hero } from "./guest";
-import { Floors } from "./height";
-import type { Kerb, Wall } from "./kerb";
-import { PART } from "./limp";
-import type { Loose } from "./loose";
-import type { Town } from "./town";
+import { parked, STEP } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import type { Friend } from "../../people/health";
+import type { Guest, Hero } from "../../play/guest";
+import { Floors } from "../../play/height";
+import type { Kerb, Wall } from "../../play/kerb";
+import { PART } from "../../play/limp";
+import type { Loose } from "../../play/loose";
+import type { Town } from "../../play/town";
+import type { Company } from "../../shops/company";
+import { Inside } from "../../shops/inside";
+import type { Person } from "../../shops/person";
+import type { Body } from "../../traffic/body";
+import type { Decks } from "../../traffic/decks";
+import type { Hollows } from "../../traffic/hollows";
+import type { Walker } from "../../traffic/walker";
+import { Ragdolls } from "./rules";
 
 type Spot = { x: number; y: number };
 /** To a centimetre. The last digits of a sine are not the same in every version of Node. */

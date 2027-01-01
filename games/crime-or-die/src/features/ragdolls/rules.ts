@@ -6,15 +6,15 @@
  * The blood comes from what a body really touches: how hard it lands, whether it slides, and which wall it
  * hits. See docs/crime-or-die/ragdolls.md.
  */
-import { inBox, STEP, speedOf } from "../drive/car";
-import { hash, unit } from "../map/num";
-import { type Company, isHall } from "../shops/company";
-import { carOf, type Guest } from "./guest";
-import { CAR, type Limps, PART, SHOP_FLOOR, WALL } from "./limp";
-import { BOX, Doll, FLINCHES, MOST_BOXES, PARTS, RISE } from "./ragdoll";
-import { solidsNear, solidsOf } from "./solid";
-import type { Town } from "./town";
-import type { Rider } from "./vessel";
+import { inBox, STEP, speedOf } from "../../drive/car";
+import { hash, unit } from "../../map/num";
+import { carOf, type Guest } from "../../play/guest";
+import { CAR, type Limps, PART, SHOP_FLOOR, WALL } from "../../play/limp";
+import { solidsNear, solidsOf } from "../../play/solid";
+import type { Town } from "../../play/town";
+import type { Rider } from "../../play/vessel";
+import { type Company, isHall } from "../../shops/company";
+import { BOX, Doll, FLINCHES, MOST_BOXES, PARTS, RISE } from "./rules-body";
 
 /** What threw them. It says where the push lands: a car takes the legs away, a fist the head. */
 export type Cause = "car" | "blow" | "swing" | "shot" | "blast";

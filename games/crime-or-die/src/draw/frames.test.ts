@@ -18,12 +18,13 @@ import type { World } from "../play/world";
 import { NAMED } from "./drawers";
 import { Life } from "./life";
 import { drawLoose } from "./loose";
+import type { Other } from "./other";
 import type { Drawer } from "./part";
 import { PASSES } from "./passes";
 import { drawBelow, drawPlay } from "./play";
 import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { codeOf, listens, type Picture, Studio } from "./testview";
-import { quay, VIEWS, WORLDS } from "./testworlds";
+import { friend, quay, VIEWS, WORLDS } from "./testworlds";
 import { GROUND } from "./viewground";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
@@ -107,7 +108,7 @@ describe("what a drawer leaves to others", () => {
     const s = studio as Studio;
     WORLDS[world](s, city);
     const me = s.known;
-    const drawn = (clock = s.now) => {
+    const drawn = (clock = s.now, others: readonly Other[] = []) => {
       const life = new Life(city.terrain);
       if (world === "metro") drawBelow(life, [], me, clock);
       else {
@@ -116,7 +117,7 @@ describe("what a drawer leaves to others", () => {
         const view = { x0: x - 40, y0: y - 25, x1: x + 40, y1: y + 25 };
         const looking = { life, clock, view, camera, indoors, level: () => 0 };
         // No time went by, so no drop moves.
-        drawPlay({ ...looking, world: me, others: [], passed: 0, spray: live.spray });
+        drawPlay({ ...looking, world: me, others, passed: 0, spray: live.spray });
       }
       return life;
     };
@@ -143,6 +144,39 @@ describe("what a drawer leaves to others", () => {
     const high = me.halls.map((hall) => Object.create(hall, { deep: { value: false } }));
     me.halls = [...me.halls, ...high];
     expect(sizeOf(drawn())).toBe(before);
+  });
+
+  /** Every box of people in a picture, as a few letters. */
+  const looks = ({ solids, inner, low }: Life) =>
+    [solids, inner, low]
+      .flatMap(({ out, tips }) => [codeOf(out.done()), codeOf(tips.done())])
+      .join();
+  /** Makes one of them limp, and then somebody who is not in the picture. */
+  const limp = (me: World, draws: () => Life, who: object, at: { x: number; y: number }) => {
+    const { ragdolls } = me.town.systems;
+    const before = looks(draws());
+    ragdolls.flinch({}, at.x, at.y, me.hero.h, 1, 0, 5, 0);
+    expect(looks(draws()), "somebody else").toBe(before);
+    ragdolls.flinch(who, at.x, at.y, me.hero.h, 1, 0, 5, 0);
+    expect(looks(draws()), "this one").not.toBe(before);
+  };
+
+  test("whoever is limp in a station is drawn like that, and nobody else there", () => {
+    const { me, drawn } = someoneIn("metro");
+    const near = me.hall?.people.filter(
+      (p) => p.job !== "gone" && Math.hypot(p.a - me.hero.x, p.b - me.hero.y) < 50,
+    );
+    expect(near?.length).toBeGreaterThan(1);
+    // The last one: then asking for the first, or for who plays, is another picture.
+    const p = near?.at(-1);
+    if (p) limp(me, () => drawn(), p, { x: p.a, y: p.b });
+  });
+
+  test("a friend on the street who is limp is drawn like that, and not the one beside them", () => {
+    const { me, drawn } = someoneIn("poles");
+    const { x, y } = me.hero;
+    const two = [friend(1, x + 2, y), friend(2, x + 4, y)] as const;
+    limp(me, () => drawn(undefined, two), two[1], two[1]);
   });
 
   test("an officer on a deeper floor is in the light of that floor", () => {
