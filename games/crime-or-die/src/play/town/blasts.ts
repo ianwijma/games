@@ -73,7 +73,7 @@ export function burn(town: Town, car: Loose) {
     town.flee(car);
   }
   if (car.fuse < -1) return;
-  if (isBoat(car)) town.spills.oil.light(car.x, car.y, car.long / 2, car.by);
+  if (isBoat(car)) town.systems.oil.light(car.x, car.y, car.long / 2, car.by);
   // In a shop it does not burn alone.
   town.spread.light(car.x, car.y, car.h, 0, car.long / 2 + 0.7, 0.2 * STEP, car.by);
   car.fuse -= STEP;
@@ -147,7 +147,7 @@ export function burst(
       if (boxesOf(b).some((o) => inBox(o, x, y, near))) town.derail(b, by);
     } else if (away(b.x, b.y)[2] < pushes && b.vehicle) town.outOfTraffic(b);
   }
-  if (Math.abs(h) < SHIP.deck + 3) town.spills.oil.light(x, y, Math.max(1.5, wrecks), by);
+  if (Math.abs(h) < SHIP.deck + 3) town.systems.oil.light(x, y, Math.max(1.5, wrecks), by);
   for (const c of town.loose) {
     if (c === car) continue;
     // A ship of a hundred metres does not move because of that, but it does get a hole.

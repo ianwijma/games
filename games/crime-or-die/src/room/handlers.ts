@@ -11,6 +11,7 @@
 import { BANKS } from "../features/banks/host";
 import { BURGLARY } from "../features/burglary/host";
 import { CALLERS } from "../features/callers/host";
+import { HELICOPTERS } from "../features/helicopters/host";
 import { HOLDUPS } from "../features/holdups/host";
 import { RACES } from "../features/races/host";
 import type { Handlers, Hears } from "./handler";
@@ -36,6 +37,7 @@ const LIST = [
   RACES,
   BREAKING,
   FIGHT,
+  HELICOPTERS,
   MONEY,
   BANKS,
   JOBS,

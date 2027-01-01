@@ -6,7 +6,7 @@ import { defaults } from "../map/settings";
 import { type Island, PARK, PATH } from "../map/types";
 import { FRINGE, fringeTiles, mouthTiles, PATCHES } from "./fringes";
 import type { Tile } from "./gl";
-import { NO_ZONE, POINT } from "./ground";
+import { NO_ZONE, POINT } from "./ground/triangles";
 import { LOT_SURFACE, PARK_SURFACE, SURFACE } from "./surfaces";
 
 const city = makeCity(defaults());

@@ -30,13 +30,6 @@ export const FIGHT = {
     });
     town.shootsInto(car, lines, v);
   },
-  air(host, v, r) {
-    const { town } = host;
-    const { hero } = v;
-    const { flying } = town;
-    if (!flying || Math.hypot(flying.x - hero.x, flying.y - hero.y) > host.reachOf(v)) return;
-    town.hitAir(r[1], v);
-  },
   strike(host, v, r) {
     const { town } = host;
     const [, to, much, vx, vy] = r;

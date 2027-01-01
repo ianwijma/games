@@ -24,7 +24,7 @@ The game itself stays the same: no rule, no byte on the network and no pixel is 
 | `map` as a layer of its own                          | Yes   | Stays. No feature takes anything out of it                                                       |
 | The host runs the town, a page follows it            | Yes   | Stays. A page as a real view is a later plan                                                     |
 | Methods of `Town` that a page replaces               | Yes   | Stay as thin methods. Those of a feature go to its system, and its `page.ts` replaces them there |
-| `designer` with the game's screen and the map maker  | Yes   | The map maker moves to a folder `maker/` (stage 7)                                               |
+| `designer` with the game's screen                    | Yes   | Stays. The map maker has a folder of its own since part Q6, `maker/`                             |
 
 ## A feature folder
 

@@ -261,7 +261,7 @@ function lights(s: Studio, city: City, flashes: boolean, far: number): Picture {
   for (const [dx, dy] of spots) town.effects.push({ ...bang, x: x + dx, y: y + dy });
   const pool = { h: 0, left: 5, by: null, shop: 0, wide: 2.6 };
   town.shells.pools.push({ ...pool, x: x - 6, y: y + 5, behind: "wall", out: 1 });
-  Object.assign(town.spills.oil.spill(x + 8, y + 2, 3), { lit: 1 });
+  Object.assign(town.systems.oil.spill(x + 8, y + 2, 3), { lit: 1 });
   return s.shoot(0);
 }
 const bang = (s: Studio, city: City) => lights(s, city, true, 0);

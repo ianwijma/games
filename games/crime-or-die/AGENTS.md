@@ -26,8 +26,9 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | `play/`     | The rules of the game: the town, the player, weapons, police, jobs, boats              |
 | `draw/`     | Draws the city and everything in it on a canvas (WebGL 2)                              |
 | `sound/`    | What you hear, and the radio                                                           |
-| `designer/` | Two things: the screen while you play (HUD, phone, controls), and the map maker's page |
+| `designer/` | The screen while you play: HUD, phone, controls                                        |
 | `room/`     | The game with others: the host's city, a player's page, the network, saves, the lobby  |
+| `maker/`    | The page of the map maker, also over a lobby. Players load it when they open it        |
 | `features/` | One folder for each feature, with all of its layers: see below. Boat races are first   |
 | `tools/`    | Cheats. Only loaded in a test build                                                    |
 | `../cli/`   | The map maker on the command line: `npm run map -w @games/crime-or-die -- help`        |
@@ -72,19 +73,21 @@ A folder imports from the rows above it, never from a row below.
 | 4   | `casino`, then `play`   | The rules. Nothing from the rows below                   |
 | 5   | `draw`, `sound`         | They look at the rules. The rules do not know them       |
 | 6   | `designer`              |                                                          |
-| 7   | `room`                  | On top. Its screens use those of `designer`              |
+| 7   | `room`                  | Its screens use those of `designer`                      |
+| 8   | `maker`                 | On top. `room` only loads it later: see below            |
 
 - **Import from the file where a thing is made**, never through `map/index.ts`: the guard is red then, for a test too. That
   one is for the package and `../cli/`: who takes one thing there gets all of `map/`. Mind that `diceOf` exists twice: of a
   city in `map/code.ts`, of a spot in `map/spotdice.ts`.
 - `tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
+- **Of `maker` the game takes one thing:** `room/worldmap.tsx` loads its page with `import()`, for who changes the map of a world. What both
+  need is lower: the worker that makes a city in `room/cityworker.ts`, moving over a map in `designer/hands.ts`.
 - **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
   `designer`, though the rest of `room` may.
 - **Tests and test helpers are not in this table.** Some tests in low folders look at what is drawn, and take that from
   `draw`. Code of the game never copies that.
 
-One import goes the wrong way today: `designer/worker.ts` takes `keepCity` from `room/levels.ts`. Part Q6 ends it. Do not add to
-it, and do not copy it.
+No import goes the wrong way today.
 
 No files take **values** from each other in a circle, and the guard is red when some do. Then move what both need to a small file
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
@@ -188,21 +191,22 @@ npx vitest run src/features/races/rules.test.ts --maxWorkers=2
 suite on CI.** That goes before the line in the root file that says to run everything before you finish. Read
 [testing.md](../../docs/testing.md) before you write a test: files share a process, and a city takes over a second to make.
 
-| Helper               | Use it for                                                                                      |
-| -------------------- | ----------------------------------------------------------------------------------------------- |
-| `room/testroom.ts`   | More than one player, or anything on the network: a host and a page each, through the real wire |
-| `room/testsea.ts`    | What a message says of one thing, exactly: only what you put there, around one player at sea    |
-| `room/testday.ts`    | A round tick by tick, with its days, save and actions: the real game over a small city, quickly |
-| `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
-| `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
-| `play/teststreet.ts` | The same street for a whole file of short tests, put back after each. One takes 40 MB and 0.5 s |
-| `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
-| `play/testasked.ts`  | A list that only asks a player: somebody who answers, and writes down what they were asked      |
-| `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
-| `draw/testworlds.ts` | Moments to draw. What is new goes in one, and a new one at the end. `testmoments.ts`: rare ones |
-| `draw/teststeps.ts`  | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
-| `draw/testview.ts`   | The view of the game with its own clock: gives what is drawn, without a picture                 |
-| `draw/testcard.ts`   | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |
+| Helper                | Use it for                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| `room/testroom.ts`    | More than one player, or anything on the network: a host and a page each, through the real wire |
+| `room/testsea.ts`     | What a message says of one thing, exactly: only what you put there, around one player at sea    |
+| `room/testday.ts`     | A round tick by tick, with its days, save and actions: the real game over a small city, quickly |
+| `play/testspot.ts`    | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
+| `play/testpolice.ts`  | One player in an empty street, with police where you put them. No network                       |
+| `play/teststreet.ts`  | The same street for a whole file of short tests, put back after each. One takes 40 MB and 0.5 s |
+| `play/testshops.ts`   | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
+| `play/testasked.ts`   | A list that only asks a player: somebody who answers, and writes down what they were asked      |
+| `level/testcity.ts`   | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
+| `draw/testworlds.ts`  | Moments to draw. What is new goes in one, and a new one at the end. `testmoments.ts`: rare ones |
+| `draw/teststeps.ts`   | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
+| `draw/testview.ts`    | The view of the game with its own clock: gives what is drawn, without a picture                 |
+| `draw/testcard.ts`    | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |
+| `maker/testmaker.tsx` | The whole page of the map maker, with the real view and worker. You say when time passes        |
 
 ## Words
 

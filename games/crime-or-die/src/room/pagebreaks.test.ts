@@ -81,7 +81,7 @@ function full() {
     ...{ traffic: sizeOf(mirror.traffic, "puppets"), street: sizeOf(mirror.street, "folk") },
     ...{ cranes: mirror.systems.docks.cranes.size, doubts: mirror.systems.docks.doubts },
     ...{ had: mirror.systems.docks.had !== null, floats: mirror.jetties.floats.size },
-    ...{ rafts: mirror.rafts.all.length, air: mirror.flying !== null },
+    ...{ rafts: mirror.rafts.all.length, air: mirror.systems.helicopters.flying !== null },
     ...{ fires: mirror.fires.length, effects: effects.length },
     ...{ shells: shells.all.length, pools: shells.pools.length },
     ...{ stains: mess.stains.length, sold: dealers.sold.get("cab") },
@@ -231,7 +231,7 @@ describe("a picture", () => {
     touched(flow, "bodies", "traffic", "set");
     touched(flow.people, "walkers", "street", "set");
     touched(must(mirror.numbered(8)), "x", "a loose car", "set");
-    touched(must(mirror.flying), "dir", "the helicopter", "set");
+    touched(must(mirror.systems.helicopters.flying), "dir", "the helicopter", "set");
     called(flow.works.mine, "set", "hooks");
     shows(now);
     return said;

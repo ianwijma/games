@@ -1,11 +1,11 @@
 /** A container ship that is lost, for two players: the oil, the fire and what floats go over the wire. */
 import { expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { MOST_PATCHES } from "../features/oil/rules";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import type { Loose } from "../play/loose";
-import { MOST_PATCHES } from "../play/oil";
 import { ROCKET } from "../play/shells";
 import { FLOATS, isBroken, isDoomed, LEAKS } from "../play/shipwreck";
 import { sinksFor } from "../play/sinking";
@@ -66,10 +66,10 @@ test("both see the same oil, the same fire and the same ship that breaks", () =>
   holes(7);
   expect(ship.damage).toBeGreaterThan(LEAKS);
   run(9);
-  const { oil } = town.spills;
+  const { oil } = town.systems;
   expect(oil.all.length).toBeGreaterThan(3);
   const same = (n: number) => {
-    const theirs = seen(n).spills.oil.all;
+    const theirs = seen(n).systems.oil.all;
     expect(theirs.length).toBeGreaterThanOrEqual(oil.all.length - 1);
     for (const p of theirs) {
       const own = oil.all.find((o) => o.id === p.id);
@@ -85,7 +85,7 @@ test("both see the same oil, the same fire and the same ship that breaks", () =>
   expect(isDoomed(ship)).toBe(true);
   for (const n of [0, 1]) {
     same(n);
-    expect(seen(n).spills.oil.all.some((p) => p.lit > 3)).toBe(true);
+    expect(seen(n).systems.oil.all.some((p) => p.lit > 3)).toBe(true);
     const theirs = seen(n).loose.find(isShip) as Loose;
     expect(isDoomed(theirs)).toBe(true);
     // How long it burns already they count by themselves.
@@ -104,7 +104,7 @@ test("both see the same oil, the same fire and the same ship that breaks", () =>
   run(sinksFor(ship) + 1, 60);
   for (const n of [0, 1]) {
     expect(seen(n).loose.some(isShip)).toBe(false);
-    expect(seen(n).spills.oil.all.length).toBeLessThanOrEqual(MOST_PATCHES * 1.3 + 1);
+    expect(seen(n).systems.oil.all.length).toBeLessThanOrEqual(MOST_PATCHES * 1.3 + 1);
   }
 });
 
@@ -137,11 +137,53 @@ test("one of them pulls a container open, and then it is gone for both", () => {
   expect(got > 0 || me.found !== null).toBe(true);
 });
 
+/**
+ * The dice of a ship that breaks count its steps, and the oil counts its own for how often its fire looks round. That was one number, and
+ * the fingerprint of a scene only has that of the ships: see `WITHOUT` in `scenes/door.ts`. When the ships move too, this test can go.
+ */
+test("the oil and the ships count the same steps, whatever happens", () => {
+  const { room, ship, run, holes, pages } = start();
+  const ticks = (o: object) => (o as { ticks: number }).ticks;
+  /** What they say now: first the town, and then both pages. */
+  const both = () =>
+    [room.live.town, ...pages.map((p) => p.mirror)].map(({ spills, systems }) => {
+      expect(ticks(systems.oil)).toBe(ticks(spills));
+      return ticks(spills);
+    });
+  const [begun = 0, ...theirs] = both();
+  expect([begun, ...theirs]).toEqual([120, 0, 0]);
+  holes(7);
+  run(3);
+  const { oil } = room.live.town.systems;
+  const [first] = oil.all;
+  oil.light(first?.x ?? 0, first?.y ?? 0, 1, null);
+  // Step by step, while it burns.
+  for (let k = 0; k < 70; k++) {
+    room.run(1 / 60);
+    both();
+  }
+  room.lose(pages[1] as Page, 2);
+  both();
+  run(40);
+  expect(isBroken(ship)).toBe(true);
+  // A page does not run these rules at all.
+  const [now = 0, ...pagesNow] = both();
+  expect(now).toBeGreaterThan(begun + 45 * 60);
+  expect(pagesNow).toEqual([0, 0]);
+  // In another town both begin again: after a reload, and after a night.
+  room.reload(room.save());
+  room.run(1);
+  expect(both()[0]).toBeLessThan(now);
+  room.dawn();
+  room.run(1);
+  expect(both()[0]).toBeGreaterThan(0);
+});
+
 test("a whole sea on fire still fits in the messages, with everything else", () => {
   const { town, ship, run, room, seen } = start();
   for (let k = 0; k < MOST_PATCHES; k++) {
     const [x, y] = [ship.x + 60 + (k % 8) * 12, ship.y + Math.floor(k / 8) * 12];
-    town.spills.oil.spill(x, y, 8, { lit: 0, burns: 200 });
+    town.systems.oil.spill(x, y, 8, { lit: 0, burns: 200 });
   }
   let most = 0;
   for (let k = 0; k < 20; k++) {
@@ -150,7 +192,7 @@ test("a whole sea on fire still fits in the messages, with everything else", () 
   }
   // As text it is a third longer.
   expect(most).toBeLessThanOrEqual(Math.ceil(NEAR_MOST * 1.4) + 8);
-  expect(seen(0).spills.oil.all).toHaveLength(MOST_PATCHES);
+  expect(seen(0).systems.oil.all).toHaveLength(MOST_PATCHES);
   expect(FLOATS).toBeLessThan(12);
   expect(SHIP.long).toBeGreaterThan(100);
 });

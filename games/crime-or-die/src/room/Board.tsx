@@ -14,7 +14,6 @@ import { useComfort } from "../designer/comfort";
 import { PadMenus } from "../designer/padmenus";
 import { appsOf } from "../designer/phone";
 import { Play } from "../designer/play";
-import type { FromWorker, Job } from "../designer/worker";
 import { detailOf } from "../draw/detail";
 import type { Other } from "../draw/other";
 import { rowOf, sees } from "../draw/others";
@@ -27,6 +26,7 @@ import { quitOf, ROOM_APPS } from "./apps";
 import type { BoardNow } from "./boardpart";
 import { useBuzz } from "./buzz";
 import { tomorrow } from "./cities";
+import type { FromWorker, Job } from "./cityworker";
 import { floats, Gains } from "./gains";
 import type { Action } from "./head";
 import { useJobCall } from "./jobcall";
@@ -50,8 +50,7 @@ declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
 
 /** How long after somebody came in their device makes a file of the city. Then the loading is long over. */
 const KEEP_AFTER_MS = 12_000;
-const newWorker = () =>
-  new Worker(new URL("../designer/worker.ts", import.meta.url), { type: "module" });
+const newWorker = () => new Worker(new URL("./cityworker.ts", import.meta.url), { type: "module" });
 
 /** Where this browser keeps whether it shows flashes. Without it: what the device says about movement. */
 const FLASHES = "crime-or-die:flashes";

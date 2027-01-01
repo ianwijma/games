@@ -28,7 +28,7 @@ our own code and docs. I = my own idea or first guess. All jobs, names, seconds 
 | Guards at the gates of the harbour                                | `traffic/works.ts`                                               | They stand there already, and do nothing        |
 | Somebody who calls the police, and who saw what                   | `play/police.ts`, `play/law.ts`                                  | The alarm of a job                              |
 | A closed bridge and spike strips                                  | `play/blocks.ts`                                                 | Toll Free, and a harder way home                |
-| The helicopter with its light                                     | `play/chopper.ts`                                                | Comes by itself from heat 4 on                  |
+| The helicopter with its light                                     | `features/helicopters/`                                          | Comes by itself from heat 4 on                  |
 | Bags with cash that anybody can pick up                           | `play/supplies.ts`                                               | The start of every thing you carry              |
 | Cranes, forklifts and the Boxgrabber lift cars and containers     | `player.ts` and `rules.ts` in `features/docks/`                  | Swing Shift                                     |
 | Buyers with a mat: ship crane, press, shed, 60 to 70 chop shops   | `play/dealers.ts`, `play/chops.ts`                               | The drop-off                                    |

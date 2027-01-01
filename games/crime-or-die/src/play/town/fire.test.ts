@@ -54,7 +54,7 @@ function start() {
     glass: vi.spyOn(town.shards, "step").mockImplementation(nothing),
     spreads: vi.spyOn(town.spread, "light").mockImplementation(nothing),
     quench: vi.spyOn(town.spread, "quench").mockImplementation(nothing),
-    oil: vi.spyOn(town.spills.oil, "light").mockImplementation(nothing as never),
+    oil: vi.spyOn(town.systems.oil, "light").mockImplementation(nothing as never),
     opens: vi.spyOn(town.spills, "opens").mockImplementation(nothing),
   };
   const make = (name = "merrow", dir = 0.6, more: Partial<Loose> = {}): Loose => {

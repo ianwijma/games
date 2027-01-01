@@ -107,8 +107,8 @@ export class FerryCars {
     return this.known?.lines ?? [];
   }
   /** One that stands on deck with its driver in it: nobody gets out, and it is never tidied up. */
-  has(car: Loose): boolean {
-    return this.lines.some((l) => l.has(car));
+  keeps(car: Loose): boolean {
+    return this.lines.some((l) => l.keeps(car));
   }
   /** How many wait at each landing of the first line, and how many are on board of each of its ships: for the tests. */
   get counts(): LineCars["counts"] {
@@ -158,7 +158,7 @@ class LineCars {
     return this.town.flow;
   }
   /** One that stands on deck with its driver in it: nobody gets out, and it is never tidied up. */
-  has(car: Loose): boolean {
+  keeps(car: Loose): boolean {
     for (const { aboard } of this.ships.values()) {
       if (aboard.some((o) => o.car === car)) return this.isOurs(car);
     }

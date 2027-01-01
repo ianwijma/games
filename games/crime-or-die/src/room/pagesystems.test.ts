@@ -78,6 +78,20 @@ const ON_A_PAGE: {
     // Who has one a page works out by itself, from the same day.
     isWith: "same",
   },
+  helicopters: {
+    ...{ flying: "page", hit: "page", hears: "page", flies: "page" },
+    // Only its own gun calls that, and on a page none flies by itself.
+    rains: "same",
+  },
+  oil: {
+    hears: "page",
+    // A page asks the same of the oil that it knows of. `heat` is for who plays there.
+    ...{ heat: "same", fireAt: "same", closest: "same" },
+    // For the owner's device alone. Of what a page lights itself it hears like everybody.
+    ...{ spill: "same", light: "same", burns: "same" },
+  },
+  // They only move on the owner's device. A page knows of none, so there it says no about every car.
+  ferrycars: { keeps: "same" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
@@ -90,12 +104,7 @@ const replacedIn = (name: keyof Systems): string[] => {
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
     ...["trade", "leftWheel", "leftSeat", "docks.follows", "rollsOn", "shells.follows"],
-    ...[
-      "jetties.floatOn",
-      "spills.oil.step(STEP, false)",
-      "depths.follows",
-      "ships.drags([], bags)",
-    ],
+    ...["jetties.floatOn", "oil.follows", "depths.follows", "ships.drags([], bags)"],
     ...["dirty", "fades"],
   ]);
 });
@@ -107,7 +116,7 @@ test("a picture, a break and a night of a page go in the order of the game", () 
     called(PICTURES.map((go) => (page: Parameters<typeof go>[0]) => go(page, ...moment))),
   ).toEqual([
     ...["traffic.goes(now, known)", "street.goes(now, known, passed)", "slides(now, known)"],
-    ...["chopper.flies(passed)", "docks.swings(now)"],
+    ...["helicopters.flies(passed)", "docks.swings(now)"],
   ]);
   expect(called(BREAKS)).toEqual([
     ...["traffic.forgets", "street.forgets", "docks.forgets", "jetties.forgets"],
@@ -141,7 +150,7 @@ test("every system and every piece of a page has its line in the lists, and no l
     expect(withoutLine(name, own, SYSTEM_CLASSES[name].prototype)).toEqual([]);
   }
   const pieces = Object.entries(atSea().mirror).filter(([, v]) => v instanceof Piece);
-  expect(pieces.length).toBeGreaterThan(5);
+  expect(pieces.length).toBeGreaterThan(4);
   for (const [name, piece] of pieces) expect(withoutLine(name, piece)).toEqual([]);
 });
 
@@ -154,12 +163,12 @@ test("whoever forgets that line is called by name here", () => {
   expect(withoutLine("drivers", made, SYSTEM_CLASSES.drivers.prototype)).toEqual([
     ...["drivers.forgets: 0 lines and not 1", "drivers.overnight: 0 lines and not 1"],
   ]);
-  const chopper = Object.assign(Object.create(atSea().mirror.chopper), {
+  const gambling = Object.assign(Object.create(atSea().mirror.gambling), {
     ...{ follows() {}, forgets() {}, overnight() {} },
   });
-  expect(withoutLine("chopper", chopper)).toEqual([
-    ...["chopper.follows: 0 lines and not 1", "chopper.forgets: 0 lines and not 1"],
-    "chopper.overnight: 0 lines and not 1",
+  expect(withoutLine("gambling", gambling)).toEqual([
+    ...["gambling.follows: 0 lines and not 1", "gambling.forgets: 0 lines and not 1"],
+    "gambling.overnight: 0 lines and not 1",
   ]);
   // A line that stayed behind, and a word that the rules had first.
   expect(withoutLine("jetties", {})).toEqual(["jetties.forgets: 1 lines and not 0"]);
@@ -242,7 +251,7 @@ test("while a page is being made it is only asked for its systems", () => {
   }
   const page = new Page("ann", withQuays(pierCity(HERE.x + 20, HERE.y)));
   expect(asked).toEqual(["makesSystems"]);
-  expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(5);
+  expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(4);
 });
 
 test("a page walks its own list once in a step, and of the town only what begins one", () => {

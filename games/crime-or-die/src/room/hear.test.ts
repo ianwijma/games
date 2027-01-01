@@ -56,7 +56,7 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
     ({ town }) => town,
     "suspects caught respray cough moors liftGate loadsUp jumped board " +
       "rideAlong meet catchUp harms boards unboxes shove batter runDown knockDown smash trample splinter tearDown " +
-      "uncouple unloads sell mend unknown punch dent shootsInto hitAir flash launch tally torch light kindles leaveBag",
+      "uncouple unloads sell mend unknown punch dent shootsInto flash launch tally torch light kindles leaveBag",
   ],
   [({ town }) => town.casinos, "sit stand ask throws"],
   [({ town }) => town.systems.holdups, "begins ends"],
@@ -64,6 +64,7 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.dealers, "at wish"],
   [({ town }) => town.police, "crime"],
   [({ town }) => town.systems.callers, "leaves"],
+  [({ town }) => town.systems.helicopters, "hit=hitAir"],
   [({ live }) => live.flow.people, "alarm"],
 ];
 /** What it says then, when that is anything. A situation can have another answer. */
@@ -274,7 +275,7 @@ const peace: When = ({ town }) => {
 const flies =
   (dx: number): When =>
   ({ town }) => {
-    vi.spyOn(town, "flying", "get").mockReturnValue(near(dx, 0) as never);
+    vi.spyOn(town.systems.helicopters, "flying", "get").mockReturnValue(near(dx, 0) as never);
   };
 /** A bank so many metres away, or another place. */
 const place =

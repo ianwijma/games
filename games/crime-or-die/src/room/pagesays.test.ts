@@ -42,9 +42,9 @@ describe("a page that hears the same twice", () => {
   test("has everything once", () => {
     const { mirror, hears } = open(all);
     const things = () => {
-      const { loose, rafts, spills } = mirror;
+      const { loose, rafts, systems } = mirror;
       const planks = rafts.all.map((r) => [r.id, r.stamp, [...r.planks.keys()]]);
-      return { loose: loose.map((c) => c.vehicle.name), planks, oil: spills.oil.all.length };
+      return { loose: loose.map((c) => c.vehicle.name), planks, oil: systems.oil.all.length };
     };
     const once = { loose: ["goliard"], planks: [[5, 9, PIECES]], oil: 1 };
     expect(things()).toEqual(once);

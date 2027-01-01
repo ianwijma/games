@@ -3,11 +3,11 @@
  * it has, so these bytes may only change on purpose. Every message here is made by hand, in `testnear.ts` and below.
  */
 import { describe, expect, test } from "vitest";
+import type { Flying } from "../features/helicopters/types";
 import type { RaceSight } from "../features/races/types";
 import { asSent, inLines, pinsIn } from "../map/testpins";
 import { CREW, FOLK } from "../people/folk";
 import type { Kind } from "../people/look";
-import type { Flying } from "../play/chopper";
 import { NO_SIGHT } from "../play/jobconsts";
 import type { JobSight } from "../play/jobsight";
 import { MOST_HEAT, noLaw } from "../play/law";
