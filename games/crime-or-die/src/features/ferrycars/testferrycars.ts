@@ -5,21 +5,21 @@
  * Only the map is made up. The traffic, the town, the player, the timetable of the ferries and their decks are those of the game.
  */
 // biome-ignore-all lint/complexity/useLiteralKeys: what is private there, and this is how TypeScript lets a test in.
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { vehicleOf } from "../drive/vehicles";
-import { testCity } from "../level/testcity";
-import { codeOf } from "../map/code";
-import type { Point } from "../map/extras";
-import { APRON } from "../map/quays/ferries";
-import type { Ferry, Landing } from "../map/quays/kinds";
-import { type City, type Island, ROAD } from "../map/types";
-import { CRAFT, FerryLine, onDeckFrom, onMapFrom } from "../traffic/ferries";
-import { onLanding } from "../traffic/ferrylanes";
-import { Flow } from "../traffic/flow";
-import type { FerryCars } from "./ferrycars";
-import type { Loose } from "./loose";
-import { World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { vehicleOf } from "../../drive/vehicles";
+import { testCity } from "../../level/testcity";
+import { codeOf } from "../../map/code";
+import type { Point } from "../../map/extras";
+import { APRON } from "../../map/quays/ferries";
+import type { Ferry, Landing } from "../../map/quays/kinds";
+import { type City, type Island, ROAD } from "../../map/types";
+import type { Loose } from "../../play/loose";
+import { World } from "../../play/world";
+import { CRAFT, FerryLine, onDeckFrom, onMapFrom } from "../../traffic/ferries";
+import { onLanding } from "../../traffic/ferrylanes";
+import { Flow } from "../../traffic/flow";
+import type { FerryCars } from "./rules";
 
 /** From the shore to the middle of its road, and to where you come in from that. */
 const [INLAND, GATE] = [-33, -25] as const;

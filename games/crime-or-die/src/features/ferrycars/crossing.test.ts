@@ -1,20 +1,20 @@
 /** Cars of the game that take the ferry (row 496): they wait, drive on, sail along and drive off, and leave room for who plays. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { ferryOf, withQuays } from "../map/quays";
-import type { Landing } from "../map/quays/kinds";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import type { Body } from "../traffic/body";
-import { CRAFT, type FerryLine, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
-import { atLanding, onLanding } from "../traffic/ferrylanes";
-import { Flow } from "../traffic/flow";
-import { Rides } from "../traffic/rides";
-import type { Loose } from "./loose";
-import { World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { ferryOf, withQuays } from "../../map/quays";
+import type { Landing } from "../../map/quays/kinds";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Loose } from "../../play/loose";
+import { World } from "../../play/world";
+import type { Body } from "../../traffic/body";
+import { CRAFT, type FerryLine, LIES, onDeckFrom, onMapFrom } from "../../traffic/ferries";
+import { atLanding, onLanding } from "../../traffic/ferrylanes";
+import { Flow } from "../../traffic/flow";
+import { Rides } from "../../traffic/rides";
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
 const cities = new Map<string, City>();
