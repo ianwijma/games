@@ -1,6 +1,8 @@
 /**
  * What stands in the shops, as boxes. You look straight down, so the tops have to tell what it is: goods
  * in colours on a shelf, the drum of a washing machine, a table with chairs round it.
+ *
+ * The drawings are in `shopthings/`. The compiler names a thing that has none.
  */
 import type { Rgb, ThingName } from "../shops/kind";
 import { ARCADE, ARCADE_STILL } from "./arcadethings";
