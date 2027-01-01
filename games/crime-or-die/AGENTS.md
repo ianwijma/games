@@ -273,6 +273,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   them, so red says where the change is. A move never changes them. When a feature does so on purpose, `GENERATOR_VERSION` in
   `map/link.ts` goes up, and old links and saves know it. How to store them again, and what to do after a merge, stands in that test.
 - **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
-  in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do.
+  in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do. Behind it the
+  map maker loads `maker/maker.css`, and **who only plays never does:** so no screen of the game may use a class that only that one has.
 - **The order of your imports is the order of the style sheets.** It is pinned under `sheets` in `structure.json`, and the guard
-  is red when a sheet moves. A new sheet gets its line there.
+  is red when a sheet moves. A new sheet gets its line there. **Both pages need the same order,** or the bundler may join sheets in the order
+  of one page and give that to the other: then a room looks different, and only the built site shows it.

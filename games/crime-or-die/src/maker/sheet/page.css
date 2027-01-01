@@ -1,59 +1,4 @@
-/* The map generator page. Every class starts with cod- so nothing leaks into the site. */
-.cod-designer {
-  --ink: #f3ecf7;
-  --soft: #b9aac6;
-  --panel: #1d1629;
-  --raised: #2b2139;
-  --line: #43355a;
-  --amber: #f0ad4a;
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  grid-template: auto 1fr / 330px 1fr 290px;
-  grid-template-areas: "top top top" "left map right";
-  background: #0c0a14;
-  color: var(--ink);
-  font:
-    500 14px / 1.45 system-ui,
-    sans-serif;
-  overscroll-behavior: none;
-}
-.cod-designer button,
-.cod-designer select,
-.cod-designer input[type="text"],
-.cod-designer input[type="search"] {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--raised);
-  color: inherit;
-  font: inherit;
-}
-.cod-designer label {
-  margin: 0;
-  padding: 0;
-  font-weight: 500;
-}
-.cod-designer button {
-  cursor: pointer;
-  white-space: nowrap;
-}
-.cod-designer button:hover {
-  border-color: var(--amber);
-}
-.cod-designer button:active {
-  background: var(--line);
-}
-.cod-designer button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.cod-designer :focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 1px;
-}
+/* The map maker's page. Its colours, buttons and fields are those of a room too: see base.css in designer/sheet. */
 .cod-designer .cod-main {
   border-color: transparent;
   background: var(--amber);
@@ -62,30 +7,6 @@
 }
 .cod-designer .cod-main:active {
   background: #cf8f30;
-}
-.cod-designer input[type="range"],
-.cod-designer input[type="checkbox"] {
-  accent-color: var(--amber);
-}
-/* A bar with a height of its own loses the accent colour in some browsers, and turns green. */
-.cod-designer progress {
-  appearance: none;
-  overflow: hidden;
-  border: 0;
-  border-radius: 99px;
-  background: var(--line);
-  color: var(--amber);
-}
-.cod-designer progress::-webkit-progress-bar {
-  background: var(--line);
-}
-.cod-designer progress::-webkit-progress-value {
-  border-radius: 99px;
-  background: var(--amber);
-}
-.cod-designer progress::-moz-progress-bar {
-  border-radius: 99px;
-  background: var(--amber);
 }
 
 .cod-top {
