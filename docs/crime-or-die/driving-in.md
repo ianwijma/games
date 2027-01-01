@@ -178,7 +178,7 @@ Nobody can walk into these, so there is no shop behind the front. A car or an ex
   `wall:<shop>:<spot>` and `stuff:<shop>:<spot>`. All that is broken is one list for the whole city, `Stands.taken`, that lamps
   and windows were in already. So it is the same for everybody, it is in a save, and whoever comes in later hears of it.
 - **Until something breaks nothing changes.** A building is a solid block for cars, bullets and the eyes of the police. With the
-  name `front:<shop>` in the list it is hollow (`hollow` in `play/nearby.ts`): the walls that are left stand round it, and for a
+  name `front:<shop>` in the list it is hollow (`hollow` in `play/nearby/drivenin.ts`): the walls that are left stand round it, and for a
   car all that stands in there is a fence with its own strength.
 - **Whoever plays** has the shop they are in, or the open one close by: `inside` and `hole` in `play/indoors.ts`. The drawer shows
   either of them the same way, and cuts every box where a piece is gone (`draw/room.ts`).

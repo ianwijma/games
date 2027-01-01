@@ -124,7 +124,7 @@ export function roomIn(stands: Stands, u: Unit): { room: Room; pieces: Piece[] }
   }
   return own;
 }
-function boxOf(stands: Stands, u: Unit, { a0, a1, b0, b1 }: Rect): Box {
+function boxOf(u: Unit, { a0, a1, b0, b1 }: Rect): Box {
   const [x, y] = onMapOf(u, (a0 + a1) / 2, (b0 + b1) / 2);
   const flat = a1 - a0 >= b1 - b0;
   const dir = Math.atan2(u.uy, u.ux) + (flat ? 0 : Math.PI / 2);
@@ -161,7 +161,7 @@ export function hollow(stands: Stands, h: House, solid: readonly Box[]): Wall[] 
   });
   for (const u of open) {
     for (const p of stands.roomIn(u).pieces) {
-      if (p.wall && !stands.taken.has(p.key)) rest.push({ ...boxOf(stands, u, p), piece: true });
+      if (p.wall && !stands.taken.has(p.key)) rest.push({ ...boxOf(u, p), piece: true });
     }
   }
   return rest;
@@ -178,7 +178,7 @@ export function piecesNear(stands: Stands, x: number, y: number): Panel[] {
         if (stands.taken.has(p.key)) continue;
         const { a0, a1, b0, b1, less, key, kind } = p;
         const r = { a0: a0 + less, a1: a1 - less, b0: b0 + less, b1: b1 - less };
-        const box = boxOf(stands, u, r);
+        const box = boxOf(u, r);
         if (Math.abs(box.x - x) > CLOSE || Math.abs(box.y - y) > CLOSE) continue;
         out.push({ ...box, key, kind, piece: true });
       }

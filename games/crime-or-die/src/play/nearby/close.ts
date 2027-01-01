@@ -1,4 +1,4 @@
-/** How far anybody looks round a spot, and what a building is called: `nearby.ts` and the files beside this one share it. */
+/** How far anybody looks round a spot, and what a building is called: `play/nearby.ts` and the files beside this one share it. */
 import type { House } from "../../map/finder";
 
 /** Metres round a spot where walls and parked cars are looked at. */

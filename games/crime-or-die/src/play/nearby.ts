@@ -2,6 +2,8 @@
  * What stands in the city: walls, parked cars, trees, small things on the street, fences and railings.
  * `Stands` knows it for the whole city and remembers what is gone. `Nearby` is what stands round one spot,
  * looked up again when that spot moves on. Everybody who plays has one. No screen.
+ *
+ * Two sections of `Stands` are functions in files of their own: `nearby/bites.ts` and `nearby/drivenin.ts`. What they remember is here.
  */
 import type { Box } from "../drive/car";
 import type { FenceKind } from "../drive/fencekind";
@@ -496,13 +498,10 @@ export class Stands {
     return own;
   }
 
-  // --- Bites out of buildings that nobody can walk into: see `bites.ts` ---
+  // --- Bites out of buildings that nobody can walk into: see `nearby/bites.ts` ---
 
   readonly bitten = new Map<string, Set<string>>();
   readonly blocks = new Map<string, ReturnType<typeof blocksOf>>();
-
-  // --- Bites out of buildings that nobody can walk into: see `nearby/bites.ts` ---
-
   blocksOf(h: House): ReturnType<typeof blocksOf> {
     return blocksOnce(this, h);
   }
@@ -510,6 +509,7 @@ export class Stands {
     return bitesNear(this, x, y, reach);
   }
   readonly shown = new Map<string, Bite | null>();
+
   /** The shops of a building with a door on the street. */
   unitsOf(h: House): Unit[] {
     let units = this.units.get(h);
@@ -551,6 +551,8 @@ export class Stands {
   }
   dens: ReadonlySet<number> | null = null;
   readonly wounds = new Map<string, { size: number; broken: Piece[] }>();
+
+  // --- What stands close to a spot ---
 
   /** Every pile of containers within so many metres that still stands there. */
   pilesNear(x: number, y: number, reach: number): Kerb[] {
