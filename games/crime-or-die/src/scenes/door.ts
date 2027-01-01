@@ -11,6 +11,7 @@ import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { Callers } from "../features/callers/rules";
 import { Docks } from "../features/docks/rules";
 import { Races } from "../features/races/rules";
 import { Finder } from "../map/finder";
@@ -20,7 +21,6 @@ import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
 import { Blocks } from "../play/blocks";
 import { Burglaries } from "../play/burglary";
-import { Callers } from "../play/callers";
 import { Casinos } from "../play/casinos";
 import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
@@ -169,6 +169,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
     ...{ "systems.docks.cranes": "cranes", "systems.docks.doubts": "doubts" },
     "systems.docks.had": "had",
+    "systems.banks.open": "tellers",
     "systems.holdups": "holdups",
     // The pieces of a page, in `room/mirror/`.
     ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },

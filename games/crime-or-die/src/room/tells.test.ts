@@ -10,7 +10,7 @@ import { KEPT, partsShow, partsTell } from "./roundparts";
 import { SHOWS, TELLS, tellsPage } from "./tells";
 import { TestDay } from "./testday";
 
-/** What is written on a town, field by field, and nothing else happens. `dealers.wanted` is one inside of another. */
+/** What is written on a town, field by field, and nothing else happens. `dealers.wanted` is one inside of another, and `systems` has no name. */
 function written(says: (town: PageTown) => void): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const at = (way: string): object =>
@@ -47,7 +47,7 @@ test("the town on the owner's device hears six things, and a page five more", ()
   ]);
   // Together with the ones above. The twelfth of before is `epoch`: the page says that itself.
   expect(Object.keys(written(shows)).sort()).toEqual([
-    ...["hits", "shared", "strength", "tellers", "wallet"],
+    ...["banks.open", "hits", "shared", "strength", "wallet"],
   ]);
   // And nothing twice, or the last one would win.
   const all = written((page) => tellsPage(page, head, "ann"));
@@ -60,7 +60,7 @@ describe("the order of the lines says nothing", () => {
   /** With a town that throws when it is read, a line that looks at what another one said would show here. */
   const blind = (says: (town: PageTown) => void) => {
     const town = new Proxy(
-      { flow: { city: day.live.city }, dealers: {} },
+      { flow: { city: day.live.city }, dealers: {}, systems: { banks: {} } },
       {
         get(own, name) {
           if (name in own) return Reflect.get(own, name);

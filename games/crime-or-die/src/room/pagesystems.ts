@@ -27,11 +27,12 @@
  * - It takes nothing from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file, not even a type.
  */
 import { STEP } from "../drive/car";
+import { CallersOnPage } from "../features/callers/page";
 import { DocksOnPage } from "../features/docks/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { CallersOnPage } from "./mirror/callers";
+import { BanksOnPage } from "./mirror/banks";
 import { HoldupsOnPage } from "./mirror/holdups";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
@@ -51,6 +52,7 @@ export interface PageSystems extends Systems {
   readonly races: RacesOnPage;
   readonly docks: DocksOnPage;
   readonly callers: CallersOnPage;
+  readonly banks: BanksOnPage;
   readonly holdups: HoldupsOnPage;
 }
 /**
@@ -70,6 +72,7 @@ export const PAGE_CLASSES: {
   races: RacesOnPage,
   docks: DocksOnPage,
   callers: CallersOnPage,
+  banks: BanksOnPage,
   holdups: HoldupsOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>

@@ -882,7 +882,7 @@ describe("beds", () => {
 describe("a till, a door and a chain", () => {
   test("only a teller of a bank minds the police", () => {
     const { me, town, hero, goes } = start();
-    town.tellers = true;
+    town.systems.banks.open = true;
     me.score = 300;
     me.law.heat = 2;
     const bank = must("bank", me.banks[0]);
@@ -1606,8 +1606,9 @@ describe("who pays, and how much", () => {
 
   test("the bank takes whole dollars, and the cents stay in their pocket", () => {
     const { me, town, hero, goes } = start();
-    town.tellers = true;
-    const hands = vi.spyOn(town, "deposit").mockImplementation(() => {});
+    const { banks } = town.systems;
+    banks.open = true;
+    const hands = vi.spyOn(banks, "deposit").mockImplementation(() => {});
     const flash = vi.spyOn(town, "flash").mockImplementation(() => {});
     const bank = must("bank", me.banks[0]);
     goes(bank, payAt(bank));

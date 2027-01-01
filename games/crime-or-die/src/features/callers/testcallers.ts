@@ -5,19 +5,19 @@
  *
  * The shops themselves are real, so who is in there by the clock is what the game says.
  */
-import { hashText } from "../map/num";
-import type { Look } from "../people/look";
-import type { Caller, Leaver } from "../shops/comings";
-import { shopId } from "../shops/company";
-import type { ShopKind } from "../shops/kind";
-import type { Room } from "../shops/room";
-import type { Stand } from "../shops/spots";
-import type { Unit } from "../shops/unit";
-import { busyAt, lookAt, nextAt, PLACES, type Visit, visitAt } from "../shops/visits";
-import type { Walker } from "../traffic/walker";
-import { Callers } from "./callers";
-import type { Guest } from "./guest";
-import type { Town } from "./town";
+import { hashText } from "../../map/num";
+import type { Look } from "../../people/look";
+import type { Guest } from "../../play/guest";
+import type { Town } from "../../play/town";
+import type { Caller, Leaver } from "../../shops/comings";
+import { shopId } from "../../shops/company";
+import type { ShopKind } from "../../shops/kind";
+import type { Room } from "../../shops/room";
+import type { Stand } from "../../shops/spots";
+import type { Unit } from "../../shops/unit";
+import { busyAt, lookAt, nextAt, PLACES, type Visit, visitAt } from "../../shops/visits";
+import type { Walker } from "../../traffic/walker";
+import { Callers } from "./rules";
 
 type Spot = { x: number; y: number };
 
@@ -165,8 +165,11 @@ export function paperStreet(near: Unit[] = [shop(1)], inner: Inner = {}) {
       return says.pavement;
     },
     reaches: (w: Walker & { takes?: number | null }) => w.takes ?? null,
-    sends: (w: Walker, x: number, y: number, arrives: () => void) =>
-      void said.sent.push({ w, at: [x, y], arrives }),
+    sends(w: Walker, x: number, y: number, arrives: () => void) {
+      // From here on they have something to do, so nobody sends them once more.
+      w.errand = { x, y, s: 0, arrives };
+      said.sent.push({ w, at: [x, y], arrives });
+    },
   };
   const guests = [player(...OUT[0])];
   const town = {
