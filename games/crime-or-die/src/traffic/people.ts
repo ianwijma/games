@@ -5,55 +5,23 @@
  * they stay down until an ambulance comes: see `rescue.ts`.
  */
 import type { BlockAt } from "../map/finder";
-import { hash, Rng, unit } from "../map/num";
+import { Rng, hash } from "../map/num";
 import { inset, type Poly } from "../map/poly";
 import { outline } from "../map/taken";
-import { ROAD } from "../map/types";
-import { zebraShift } from "../map/zebras";
-import { ALLEY_FOLK, kindFor, lookOf, YARD_FOLK } from "../people/folk";
-import type { Kind, Look } from "../people/look";
+import { ALLEY_FOLK, YARD_FOLK } from "../people/folk";
+import type { Look } from "../people/look";
 import type { Trouble } from "../people/temper";
 import { alleysOf } from "./alleys";
-import { type Area, together, wider, within } from "./areas";
+import { together, type Area, wider, within } from "./areas";
 import type { Flow } from "./flow";
-import {
-  alarm,
-  dodge,
-  faces,
-  fight,
-  fly,
-  hit,
-  panic,
-  provoke,
-  reacts,
-  run,
-  scare,
-  stagger,
-} from "./hurting";
+import { alarm, dodge, faces, fight, fly, hit, panic, provoke, reacts, run, scare, stagger } from "./hurting";
 import { bursts, comes, lands, pair, reaches, sends, turnOff } from "./joining";
-import { type Crossing, lightOf } from "./junctions";
+import { lightOf, type Crossing } from "./junctions";
 import { Line } from "./line";
 import { TICK } from "./pace";
-import {
-  BODY,
-  briskOf,
-  CROWD,
-  KERB_PLACE,
-  LANES,
-  MOST,
-  outside,
-  TO_DOOR,
-  TOGETHER,
-} from "./pavement";
-import {
-  type Foe,
-  type Ride,
-  type Ring,
-  type Spot,
-  type State,
-  Walker,
-  type Zebra,
-} from "./walker";
+import { BODY, CROWD, KERB_PLACE, LANES, MOST, TO_DOOR, briskOf, outside } from "./pavement";
+import { Walker, type Foe, type Ride, type Ring, type Spot, type State, type Zebra } from "./walker";
+import { enter, expected, populate, settle, stroll, zebrasOf } from "./belonging";
 
 /** Metres round the screen where people walk. Less than for cars, because there are so many more. */
 const ROUND = 45;
@@ -70,14 +38,14 @@ export class People {
   /** How hard it rains, from 0 to 1. */
   wet = 0;
   private readonly rings = new Map<string, Ring>();
-  private near: BlockAt[] = [];
+  near: BlockAt[] = [];
   /** Blocks that came near and have no people yet, with the area that had them already. See `Flow.enough`. */
   private due = new Map<BlockAt, readonly Area[]>();
   area: readonly Area[] = [];
   /** Which part of everybody there is room for. */
-  private thin = 1;
+  thin = 1;
   guests = 0;
-  private readonly out = new Set<number>();
+  readonly out = new Set<number>();
   readonly rng: Rng;
   readonly seed: number;
   private ticks = 0;
@@ -117,20 +85,20 @@ export class People {
       this.drop(w);
       return false;
     });
-    this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
+    this.thin = Math.min(1, MOST / 1.1 / Math.max(1, expected(this)));
     this.due = new Map(blocks.map((b) => [b, this.due.get(b) ?? before]));
     this.bring();
     // Whoever hangs about in the alleys, late at night too.
     const alleys = alleysOf(this.flow.city);
     for (const p of together(area, (a) => alleys.near(a.x0, a.y0, a.x1, a.y1).people)) {
       if (this.out.has(p.id) || within(before, p.x, p.y) || !within(area, p.x, p.y)) continue;
-      this.settle(p, ALLEY_FOLK[p.who], false);
+      settle(this, p, ALLEY_FOLK[p.who], false);
     }
     const { hour, works } = this.flow;
     for (const p of together(area, (a) => works.near(a.x0, a.y0, a.x1, a.y1).crew)) {
       if (this.out.has(p.id) || within(before, p.x, p.y)) continue;
       if (p.day !== (hour >= 7 && hour < 19) && (p.day || p.who === "guard")) continue;
-      const w = this.settle(p, YARD_FOLK[p.who], p.who !== "lasher" && p.who !== "welder");
+      const w = settle(this, p, YARD_FOLK[p.who], p.who !== "lasher" && p.who !== "welder");
       if (w) w.low = p.floor;
     }
   }
@@ -140,7 +108,7 @@ export class People {
     if (this.flow.walkers <= 0) return;
     for (const [b, before] of this.due) {
       this.due.delete(b);
-      this.populate(b, before);
+      populate(this, b, before);
       if (this.flow.enough()) return;
     }
   }
@@ -149,58 +117,11 @@ export class People {
     const w = this.walkers.find((o) => o.id === id);
     return w?.state === "stand";
   }
-  /** Puts somebody where they belong. */
-  private settle(
-    p: { id: number; x: number; y: number; dx: number; dy: number },
-    kind: Kind,
-    roams: boolean,
-  ): Walker | null {
-    const { id, x, y, dx, dy } = p;
-    const w = this.join(x, y, lookOf(kind, hash(this.seed, id, 8, 0)), id, 600);
-    if (!w) return null;
-    const home = { x, y, dx, dy, tx: x, ty: y, roams };
-    const left = roams ? this.rng.next() * 8 : Infinity;
-    Object.assign(w, { state: "stand", left, hangs: true, dx, dy, home });
-    this.out.add(id);
-    return w;
-  }
-  /** Another spot a few steps away, for who walks about at their work. */
-  private stroll(w: Walker) {
-    const { home, look, low } = w;
-    if (!home?.roams) return;
-    const far = look.item === "none" ? 2.5 : 6;
-    const [x, y] = [
-      home.x + (this.rng.next() * 2 - 1) * far,
-      home.y + (this.rng.next() * 2 - 1) * far,
-    ];
-    w.left = 2 + this.rng.next() * 7;
-    const { works } = this.flow;
-    // Both the spot and the way there have to be free.
-    const free = [0.25, 0.5, 0.75, 1].every((t) =>
-      works.isClear(w.x + (x - w.x) * t, w.y + (y - w.y) * t, 0.6),
-    );
-    if (!free || Math.abs((this.flow.hollows.at(x, y)?.z ?? 0) - low) > 0.5) return;
-    [home.tx, home.ty] = [x, y];
-    w.state = "back";
-  }
 
-  /** How many people belong in the area when nobody counts them. */
-  private expected(): number {
-    let sum = 0;
-    const spot = { x: 0, y: 0 };
-    for (const b of this.near) {
-      const much = this.muchOf(b) / this.thin;
-      if (much <= 0) continue;
-      const { line } = this.ringOf(b, 1);
-      for (let s = KERB_PLACE / 2; s < line.long; s += KERB_PLACE) {
-        line.locate(s, spot);
-        if (within(this.area, spot.x, spot.y)) sum += much * TOGETHER;
-      }
-    }
-    return sum;
-  }
+
+
   /** How many people there are on average for one place. */
-  private muchOf(b: BlockAt): number {
+  muchOf(b: BlockAt): number {
     const busy = CROWD[b.zone] * outside(this.flow.hour, b.zone);
     return Math.min(8, (this.flow.walkers * busy * KERB_PLACE * this.thin) / 1000);
   }
@@ -220,104 +141,9 @@ export class People {
     let shape: Poly = walk ? outline(walk) : inset(b.shape, () => off);
     if (shape.x.length < 3) shape = b.shape;
     const line = new Line([...shape.x, shape.x[0] as number], [...shape.y, shape.y[0] as number]);
-    const ring = { line, zebras: walk ? [] : this.zebrasOf(b, line) };
+    const ring = { line, zebras: walk ? [] : zebrasOf(this, b, line) };
     this.rings.set(key, ring);
     return ring;
-  }
-
-  /** The zebras at the corners of a block, as they are painted on the road. */
-  private zebrasOf(b: BlockAt, line: Line): Zebra[] {
-    const { x, y, tag } = b.shape;
-    const n = x.length;
-    const out: Zebra[] = [];
-    const edge = (i: number): [number, number, number] => {
-      const j = (i + 1) % n;
-      const [ex, ey] = [(x[j] as number) - (x[i] as number), (y[j] as number) - (y[i] as number)];
-      const len = Math.hypot(ex, ey) || 1;
-      return [ex / len, ey / len, len];
-    };
-    for (let i = 0; i < n; i++) {
-      const road = tag[i] as number;
-      if (road === ROAD.none || road === ROAD.highway) continue;
-      const [ux, uy, len] = edge(i);
-      if (len < 30) continue;
-      const [px, py] = edge((i - 1 + n) % n);
-      const [qx, qy] = edge((i + 1) % n);
-      const wide = this.flow.city.widths[road] as number;
-      const spots: number[] = [];
-      const { city } = this.flow;
-      const ground = city.islands[b.island] as (typeof city.islands)[0];
-      const [first, last] = zebraShift(ground.blocks, city.widths, b.block, i);
-      if (px * ux + py * uy < 0.85) spots.push(2.8 + first);
-      if (qx * ux + qy * uy < 0.85) spots.push(len - 2.8 - last);
-      for (const d of spots) {
-        const [kx, ky] = [(x[i] as number) + ux * d, (y[i] as number) + uy * d];
-        // Over the road is to the other side of the edge than the block.
-        const [ox, oy] = [uy, -ux];
-        const to = this.flow.finder.blockAt(kx + ox * (wide + 1.2), ky + oy * (wide + 1.2));
-        if (!to || to === b) continue;
-        const over = new Line(
-          [kx - ox * 0.4, kx + ox * (wide + 0.4)],
-          [ky - oy * 0.4, ky + oy * (wide + 0.4)],
-        );
-        out.push({ line: over, at: line.nearest(kx, ky).s, to });
-      }
-    }
-    return out;
-  }
-
-  /** Everybody that belongs on a block. `hidden`: only out of this view. */
-  private populate(b: BlockAt, hidden: readonly Area[]) {
-    const much = this.muchOf(b);
-    if (much <= 0) return;
-    const ring = this.ringOf(b, 1);
-    const places = Math.floor(ring.line.long / KERB_PLACE);
-    for (let k = 0; k < places; k++) {
-      for (let n = 0; n < much && this.walkers.length < MOST; n++) {
-        this.enter(b, k, n, much - n, hidden);
-      }
-    }
-  }
-
-  /** Number `n` of the people of one place. */
-  private enter(
-    b: BlockAt,
-    place: number,
-    n: number,
-    much: number,
-    hidden: readonly Area[],
-  ): boolean {
-    const id = ((b.island * 65_536 + b.block) * 256 + (place & 255)) * 8 + n;
-    if (this.out.has(id)) return false;
-    const roll = (k: number) => unit(hash(this.seed, k, id, 0));
-    if (roll(1) >= much) return false;
-    const kind = kindFor(b.zone, this.flow.hour, this.wet, hash(this.seed, 2, id, 0));
-    if (!kind) return false;
-    const lane = Math.floor(roll(3) * LANES.length);
-    const ring = this.ringOf(b, lane);
-    if (ring.line.long < 30) return false;
-    const spot = { x: 0, y: 0 };
-    const way = roll(4) < 0.5 ? 1 : -1;
-    const s = (((place + roll(5)) * KERB_PLACE) % ring.line.long) + (kind.pace > 0 ? 0 : 6);
-    ring.line.locate(s % ring.line.long, spot);
-    if (within(hidden, spot.x, spot.y) || !within(this.area, spot.x, spot.y)) return false;
-    let leader: Walker | null = null;
-    for (let k = 0; k < kind.group; k++) {
-      const look = lookOf(kind, hash(this.seed, 6, id, k));
-      // A tour guide is followed by tourists.
-      if (kind.name === "guide" && k > 0) {
-        Object.assign(look, { item: "camera", head: k % 2 ? "sunhat" : "cap", top: look.thing });
-      }
-      const w: Walker = new Walker(k === 0 ? id : -id * 8 - k, look, b, lane, leader, k, ring);
-      w.way = way;
-      w.s = s % ring.line.long;
-      if (kind.pace === 0) w.state = "stand";
-      [w.x, w.y, w.px, w.py] = [spot.x, spot.y, spot.x, spot.y];
-      this.walkers.push(w);
-      if (k === 0) leader = w;
-    }
-    this.out.add(id);
-    return true;
   }
 
   /** Somebody who was not on the pavement: out of a car, or a medic. Null when no block is close. */
@@ -422,8 +248,8 @@ export class People {
     const { view } = this.flow;
     // As it gets late people go home, but never before your eyes.
     if (this.ticks % 100 === 0) {
-      this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
-      let spare = this.walkers.length - this.expected() * this.thin * 1.15 - 8;
+      this.thin = Math.min(1, MOST / 1.1 / Math.max(1, expected(this)));
+      let spare = this.walkers.length - expected(this) * this.thin * 1.15 - 8;
       this.walkers = this.walkers.filter((w) => {
         const stays =
           w.leader || w.hurt || w.hangs || BUSY.has(w.state) || within(view, w.x, w.y, 4);
@@ -440,7 +266,7 @@ export class People {
       const places = Math.floor(this.ringOf(b, 1).line.long / KERB_PLACE);
       if (much <= 0 || places === 0) continue;
       const n = this.rng.int(Math.ceil(much));
-      this.enter(b, this.rng.int(places), n, much - n, view);
+      enter(this, b, this.rng.int(places), n, much - n, view);
     }
   }
 
@@ -506,7 +332,7 @@ export class People {
           return;
         }
         w.foe = null;
-        if (w.home) this.stroll(w);
+        if (w.home) stroll(this, w);
         else if (w.kind.pace > 0) w.state = "walk";
         return;
       case "wait":
