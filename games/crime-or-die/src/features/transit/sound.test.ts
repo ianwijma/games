@@ -1,4 +1,4 @@
-/** What somebody hears of the train that they are in: the gong when they get on, and the rails under it. What drives by: `trains.test.ts`. */
+/** What somebody hears of the train that they are in: the gong when they get on, and the rails under it. What drives by: `sound/trains.test.ts`. */
 import { expect, test, vi } from "vitest";
 import { door } from "../../sound/ears/body";
 import { train } from "../../sound/hums/trains";

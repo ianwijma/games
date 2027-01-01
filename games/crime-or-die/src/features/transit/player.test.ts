@@ -1,6 +1,6 @@
 /**
  * Somebody and public transport: walking in a station, the stations close by, a train that comes, and what the signs say. The timetable
- * and the stations are made up here, so everything is exactly where a test wants it. Real ones: `travel.test.ts` and `railway.test.ts`.
+ * and the stations are made up here, so everything is exactly where a test wants it. Real ones: `incity.test.ts` and `play/railway.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";

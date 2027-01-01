@@ -5,10 +5,7 @@
  *
  * It loads style sheets, so `play.tsx` has to import this one below `hudtop.tsx`.
  */
-
-// It stands here until it is in its folder: that sorts before all others, and the order in which files load stays as it is then.
 import { transit } from "../features/transit/app";
-
 import type { AppPart, CheatNow, OwnNow } from "./apppart";
 import { cheats, sounds, teleport } from "./apps/cheats";
 import { map } from "./apps/map";

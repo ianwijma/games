@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Transit on the phone, word by word: the one line under the minimap, the app itself, and what leads somebody at all. The trips go over
- * lines on paper: `play/testtransit.ts`. What the plan decides: `play/tripplan.test.ts`.
+ * lines on paper: `testtransit.ts`. What the plan decides: `rules-plan.test.ts`.
  */
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";

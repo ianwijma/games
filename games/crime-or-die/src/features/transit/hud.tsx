@@ -1,5 +1,5 @@
 /** The signs of trams and trains: what comes here, and where the one they are in stops next. */
-import type { HudNow, HudPart } from "./part";
+import type { HudNow, HudPart } from "../../designer/part";
 
 /** "now", "40 s", "3 min". */
 const waitText = (seconds: number) =>

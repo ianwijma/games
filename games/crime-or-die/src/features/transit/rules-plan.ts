@@ -1,7 +1,7 @@
 /**
  * Says how to get somewhere by tram, bus, metro and elevated train (rows 281 to 283): where to walk, what to get on and
  * where to get off. It plans with the real timetable, and then watches what they do: `look`, a few times a second.
- * Whoever does something else gets another plan from where they are. The walks go by `guide.ts`.
+ * Whoever does something else gets another plan from where they are. The walks go by `play/guide.ts`.
  */
 import { titleOf } from "../../map/board";
 import {

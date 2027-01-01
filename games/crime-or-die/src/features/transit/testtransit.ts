@@ -3,7 +3,7 @@
  * milliseconds, and somebody can stand exactly where it just counts, in the second in which the doors are open.
  *
  * Only the map is made up. The timetable, the floors of a station, who waits there and the plan of a trip are those of the game. Nothing
- * lies straight here, and the ground goes up to one side, as in a real city: who forgets to turn, or takes the street for the sea, is seen.
+ * lies straight here, and the ground goes up to two sides, as in a real city: who forgets to turn, or takes the street for the sea, is seen.
  */
 import { STEP } from "../../drive/car";
 import { parkedIn } from "../../drive/parked";

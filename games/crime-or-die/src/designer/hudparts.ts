@@ -13,7 +13,7 @@
  */
 import { BURGLARY } from "../features/burglary/hud";
 import { CASINO } from "../features/casino/hud";
-import { DEPARTURES, NEXT_STOPS } from "./departures";
+import { DEPARTURES, NEXT_STOPS } from "../features/transit/hud";
 import { Eyelids, HospitalBed, OnTheGround } from "./healthparts";
 import { Handcuffs, Police, Sinks } from "./lawparts";
 import type { HudPart } from "./part";

@@ -1,7 +1,8 @@
 # People in the metro and on elevated stations
 
 Asked for on 2026-12-26: people there have to walk, and you must be able to fight there (feedback 199 and 200, rows 352 and
-353). How a station is built is in [map.md](map.md), how you walk through one and take a train in `play/travel.ts`.
+353). How a station is built is in [map.md](map.md), how you walk through one in `play/stationwalk.ts`, and how you take a train in
+`features/transit/rules.ts`.
 
 ## What they do
 

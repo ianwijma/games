@@ -1,6 +1,6 @@
 /**
  * Public transport, as somebody who travels has it: walking in a station, the stations close by with their people, a train on the tracks,
- * and what the signs say. The trips themselves: `travel.ts`. No screen.
+ * and what the signs say. The trips themselves: `rules.ts`, and what the phone plans: `rules-plan.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
 import type { City } from "../../map/types";

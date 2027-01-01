@@ -1,6 +1,6 @@
 /**
  * What the phone says to two who travel over lines on paper: see `testtransit.ts`. One walks away from a plan while the other follows
- * theirs, and they stand at two sides of one stop. In a real city: `transit.test.ts` and `ferrytrip.test.ts`.
+ * theirs, and they stand at two sides of one stop. In a real city: `planincity.test.ts` and `ferrytrip.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { type Journey, type Leg, leavingAt, type Ride } from "../../map/journey";

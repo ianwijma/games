@@ -1,4 +1,4 @@
-/** Trains and trams: the one they are in, and one that drives by. */
+/** A train that drives by, and its horn. The one that somebody is in: `features/transit/sound.ts`. */
 import { hearFrom } from "../around";
 import type { Hum } from "../part";
 

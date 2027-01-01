@@ -54,6 +54,13 @@ A real railway from the main island to one of its neighbours (row 183). The plan
 | `play/tracks.ts`        | A train and whoever is on its tracks, outside of a station                                           |
 | `traffic/overpasses.ts` | The sea bridge and the decks as something to walk and drive on, and the platforms as walls for a car |
 
+**There is no `features/railway/`, and that is on purpose.** The railway is a piece of the map with trains on it:
+
+- **Who plays meets it in `features/transit/`:** the sign, getting on and off and the phone are those of the metro. In `player.ts` there are two
+  things more: `onTracks`, for who stands on its tracks outside of a station, and `railway`, whether this city has one.
+- **A car on its tracks** is of the town: `takesAlong` in `play/tracks.ts`, which `play/town/crashing.ts` asks.
+- **All the rest** is in the table above: the map, the timetable and the drawing, for everybody in the city.
+
 - **The railway is a kind of "water" on the map,** as a storm channel is. So hills and streets stay clear of it already, and cars
   and people know its floor from `traffic/hollows.ts`. Small towns and the airport come first: the railway goes round them.
 - **What lies in the cutting is drawn first,** before everything on the street. A road over it is only painted on the ground, so

@@ -965,7 +965,7 @@ export class World extends Indoors implements Guest {
     return towards(this, wish);
   }
 
-  // --- Public transport: see `world/transit.ts` ---
+  // --- Public transport: see `features/transit/player.ts` ---
 
   get railway(): boolean {
     return this.transit.railway;
