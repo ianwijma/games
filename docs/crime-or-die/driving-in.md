@@ -154,7 +154,7 @@ Measured with nobody in their way, for a fire that begins in the middle of a gro
 ## Houses and offices: off for now
 
 The owner played this and found that it makes little sense without an inside (feedback 216, row 373). So these buildings hold
-again, against cars and explosions. The code stays, behind `fronts` in `play/town.ts`, until houses and offices have an inside.
+again, against cars and explosions. The code stays, behind `fronts` in `features/drivein/rules.ts`, until houses and offices have an inside.
 
 Nobody can walk into these, so there is no shop behind the front. A car or an explosion takes a bite out of it (row 360).
 
