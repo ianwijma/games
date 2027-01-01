@@ -81,6 +81,9 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 - **What was missed comes at the very end.** When the time is up before that, you see nothing of it. Give it more, or do it in two halves: `--part 1/2`.
 - **Tests on paper are worth it.** `testrace.ts` is a town with only what a race asks of it. 46 tests take a second, and somebody can stand exactly where
   it just counts. They found what the scenes missed: of a sample of 32 mistakes the scenes missed 12.
+- **Write that test first, and plant against it alone.** For hiding in bins the full run took 22 seconds so, with 112 of 119 seen. Against the old test, that
+  makes a town each time, it had no end after 11 minutes: without `--fast` everything that it misses gets a process of its own. What the old one sees alone
+  nobody needs to know.
 - **Look first at what a page does by itself, and at what it answers.** A report that goes missing is seen nearly always, that hardly ever.
 - **Pins:** let the test print the values, and put them in the `.json` with `Write`. Never `PINS=write`, and never again after this step.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
