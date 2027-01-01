@@ -4,7 +4,7 @@
  * `guests`, but not how they walk or drive. No screen, no keys and no dice of its own, so the device of one player
  * can run it for all of them.
  */
-import { type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
+import { STEP, drive, speedOf, type Box, type Steering } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
@@ -26,149 +26,52 @@ import type { Flow } from "../traffic/flow";
 import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
-import { type Bang, BOOM, STARS } from "./bang";
+import { BOOM, type Bang } from "./bang";
 import { Blows } from "./blows";
 import { policeOf } from "./branches";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Depths } from "./depths";
-import { type Effect, lastsFor, type Sight } from "./effects";
+import { lastsFor, type Effect, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
-import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { APART, Floors, TRUCK_RAMP, type Ramp } from "./height";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
 import type { Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { type Nearby, Stands } from "./nearby";
+import { Stands, type Nearby } from "./nearby";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
-import { dogsOf, Strays } from "./strays";
-import {
-  AFTER,
-  BEFORE,
-  BEGINS,
-  LENDS,
-  SAILORS,
-  STAYS,
-  STEERS,
-  type Systems,
-  systemsOf,
-  TICKS,
-} from "./systems";
-import {
-  board,
-  crewed,
-  empties,
-  flee,
-  hasSiren,
-  heal,
-  letOut,
-  mend,
-  respray,
-  shootsInto,
-} from "./town/aboard";
+import { Strays } from "./strays";
+import { AFTER, BEFORE, BEGINS, LENDS, SAILORS, STAYS, STEERS, TICKS, systemsOf, type Systems } from "./systems";
+import { board, crewed, empties, flee, hasSiren, heal, letOut, mend, respray, shootsInto } from "./town/aboard";
 import { bang, boom, burn, burst, tears } from "./town/blasts";
-import {
-  keepOut,
-  knockDown,
-  mugs,
-  punch,
-  runDown,
-  shove,
-  strike,
-  wayRound,
-  waysRound,
-} from "./town/blows";
+import { keepOut, knockDown, mugs, punch, runDown, shove, strike, wayRound, waysRound } from "./town/blows";
 import { berth, berthAt, boatsNear, marinas, mooringNear } from "./town/boats";
-import {
-  again,
-  allJump,
-  batter,
-  boards,
-  derail,
-  fallsIn,
-  floaters,
-  free,
-  haulers,
-  leaveAgain,
-  number,
-  offField,
-  offLine,
-  offRound,
-  outOfTraffic,
-  outOfYard,
-  overboard,
-  planes,
-  refOf,
-  remove,
-  stays,
-  tractors,
-  unpark,
-} from "./town/cars";
+import { again, allJump, batter, boards, derail, fallsIn, floaters, free, haulers, leaveAgain, number, offField, offLine, offRound, outOfTraffic, outOfYard, overboard, planes, refOf, remove, stays, tractors, unpark } from "./town/cars";
 import { crash, dent, meet, nick, rammed, wears } from "./town/crashing";
 import { fall, flames, kindles, scald, torch } from "./town/fire";
-import {
-  around,
-  cameFrom,
-  closest,
-  driverOf,
-  earn,
-  harms,
-  hasPassenger,
-  hasSeat,
-  holdsOthers,
-  isHeld,
-  jumped,
-  looseFrom,
-  nearTo,
-  numbered,
-  putOut,
-  rideAlong,
-  roundOf,
-  spares,
-  tellsWhere,
-  tuned,
-} from "./town/guests";
+import { around, cameFrom, closest, driverOf, earn, harms, hasPassenger, hasSeat, holdsOthers, isHeld, jumped, looseFrom, nearTo, numbered, putOut, rideAlong, roundOf, spares, tellsWhere, tuned } from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { crush, unstack } from "./town/lifting";
 import { covered } from "./town/overhead";
-import { isAfloat, type Spot, trample } from "./town/piers";
+import { isAfloat, trample, type Spot } from "./town/piers";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
-import {
-  fells,
-  isOut,
-  isSeen,
-  paysOut,
-  rubble,
-  smash,
-  tearDown,
-  throwsDown,
-  together,
-} from "./town/rubble";
-import {
-  brawl,
-  brawled,
-  cut,
-  isFloored,
-  opens,
-  reaches,
-  remembers,
-  runsDry,
-  tally,
-  welcomes,
-} from "./town/shops";
+import { fells, isOut, isSeen, paysOut, rubble, smash, tearDown, throwsDown, together } from "./town/rubble";
+import { brawl, brawled, cut, isFloored, opens, reaches, remembers, runsDry, tally, welcomes } from "./town/shops";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
 import type { Trains } from "./tracks";
 import type { Tune } from "./tuning";
 import type { SharedSteps } from "./upgrades";
 import type { Floating } from "./vessel";
+import { dirty, flash, show, splash, unleash } from "./town/seeing";
 
 /** Metres above or below the street from which something can be on the tracks of the railway. */
 const ON_STREET = 0.3;
@@ -377,71 +280,25 @@ export class Town {
   /** They helped this friend long enough. Whoever keeps count lets them get up. */
   helpUp(_friend: string) {}
 
-  // --- What you see ---
+  // --- What you see: see `town/seeing.ts` ---
 
-  /**
-   * Shows something. Whoever runs this for others passes it on as well. `_car`: what exploded. `_of`: whose
-   * rocket it was.
-   */
   show(s: Sight, _car?: Loose, _of?: Guest) {
-    const { mess } = this;
-    const { x, y, h } = s;
-    const before = mess.floor;
-    mess.floor = h;
-    if ("size" in s) {
-      const { place } = mess;
-      this.effects.push({ kind: s.kind, x, y, h, place, since: this.now, size: s.size });
-      mess.noise(s.kind, x, y, s.size);
-      if (s.kind === "blast") {
-        if (s.size >= STARS) mess.wreckage(x, y, s.size);
-        const { ragdolls } = this.systems;
-        ragdolls.blast(x, y, s.size);
-        for (const w of this.flow.people.walkers) {
-          if (Math.hypot(w.x - x, w.y - y) < s.size) ragdolls.because(w, "blast");
-        }
-        for (const g of this.guests) g.shake = Math.min(0.9, g.shake + s.size / 24);
-      }
-    } else if ("made" in s) mess.shatter(x, y, s.vx, s.vy, s.made);
-    else if (s.kind === "splash") {
-      mess.splash(x, y, s.vx, s.vy);
-      mess.noise("hit", x, y, Math.hypot(s.vx, s.vy));
-    } else if (s.kind === "nick") {
-      mess.nick(x, y, s.vx, s.vy);
-      mess.noise("nick", x, y);
-      // Whoever stands there, also on the page of somebody who only looks on.
-      let [who, least] = [null as Walker | null, 1.2];
-      for (const w of this.flow.people.walkers) {
-        const far = Math.hypot(w.x - x, w.y - y);
-        if (far < least && Math.abs(w.low - h) < 1) [who, least] = [w, far];
-      }
-      if (who) {
-        mess.flinch(who);
-        const { x: wx, y: wy, low, dx, dy } = who;
-        this.systems.ragdolls.flinch(who, wx, wy, low, dx, dy, s.vx, s.vy);
-      }
-    } else if (s.kind === "dogs") {
-      this.strays.loosen(s, this.now);
-      mess.noise("dogs", x, y);
-    } else mess.topple(x, y, s.vx, s.vy);
-    mess.floor = before;
+    return show(this, s, _car, _of);
   }
-  /** Whoever walks dogs lets go of them as soon as somebody hurts them. They never get them back. */
   unleash(w: Walker, vx: number, vy: number) {
-    const many = dogsOf(w);
-    if (many === 0) return;
-    w.look.item = "none";
-    const { x, y, low: h, look } = w;
-    this.show({ kind: "dogs", x, y, h, vx, vy, many, dice: look.dice });
+    return unleash(this, w, vx, vy);
   }
-  /** A small one. */
   flash(kind: "money" | "glass" | "shout" | "plunge", x: number, y: number, size = 1) {
-    this.show({ kind, x, y, h: this.depth, size });
+    return flash(this, kind, x, y, size);
+  }
+  splash(x: number, y: number, vx: number, vy: number, h: number) {
+    return splash(this, x, y, vx, vy, h);
+  }
+  dirty() {
+    return dirty(this);
   }
   /** In a station: how high the floor lies above the street of who does something now. */
   depth = 0;
-  splash(x: number, y: number, vx: number, vy: number, h: number) {
-    this.show({ kind: "splash", x, y, h, vx, vy });
-  }
 
   // --- Cars that come loose: see `town/cars.ts` ---
 
@@ -683,33 +540,6 @@ export class Town {
       out.push({ x: c.x, y: c.y, dx: Math.cos(c.dir), dy: Math.sin(c.dir), ...TRUCK_RAMP });
     }
     return out;
-  }
-
-  /** Blood under who lies there, and on the wheels that drive through it. */
-  dirty() {
-    const { mess, flow } = this;
-    const { ragdolls } = this.systems;
-    mess.step(STEP);
-    ragdolls.moves();
-    this.strays.step(STEP, this.now, (s, dt) => glide(this, this.nearTo(s.x, s.y), s, s.h, dt));
-    for (const w of flow.people.walkers) {
-      mess.floor = w.low;
-      if (w.state === "lie") {
-        const { x, y, size } = ragdolls.pool(w) ?? { x: w.x, y: w.y, size: w.hurt ? 1.1 : 0.3 };
-        mess.rests(w, x, y, size);
-      } else if (w.state !== "fly") mess.gotUp(w);
-    }
-    if (mess.stains.length === 0) return;
-    for (const c of this.loose) {
-      const v = speedOf(c);
-      mess.floor = c.h;
-      if (v > 1) mess.tread(c, c.x, c.y, c.vx / v, c.vy / v, c.long, c.wide / 2 - 0.25);
-    }
-    mess.floor = 0;
-    for (const b of flow.bodies) {
-      if (b.v <= 1 || b.h >= 1 || (this.closest(b.x, b.y)?.far ?? Infinity) > 50) continue;
-      mess.tread(b, b.x, b.y, b.dx, b.dy, b.long, b.wide / 2 - 0.25);
-    }
   }
 
   private readonly shadows = new WeakMap<Guest, Body>();
