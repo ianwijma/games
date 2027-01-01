@@ -8,6 +8,7 @@ import { type Boost, type Box, drive, STEP, type Steering, speedOf } from "../dr
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
+import type { Sits } from "../features/casino/types";
 import type { Hit as Errand } from "../features/hitlist/types";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
@@ -28,7 +29,6 @@ import type { Walker } from "../traffic/walker";
 import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import type { Sits } from "./casinos";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Dealers, type Pad } from "./dealers";

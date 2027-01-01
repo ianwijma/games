@@ -4,13 +4,13 @@
  * with the tables is of paper: see `play/testcasino.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { FIELD, GO } from "../casino/board";
-import { NUMBERS } from "../casino/boards";
-import type { GameName } from "../casino/games";
-import { BUY } from "../casino/slots";
-import { PaperHouse } from "../play/testcasino";
-import { TICK } from "./clock";
-import { TestDay } from "./testday";
+import { FIELD, GO } from "../../casino/board";
+import { NUMBERS } from "../../casino/boards";
+import type { GameName } from "../../casino/games";
+import { BUY } from "../../casino/slots";
+import { TICK } from "../../room/clock";
+import { TestDay } from "../../room/testday";
+import { PaperHouse } from "./testcasino";
 
 /** Ann and Bo stand in a casino with a roulette and a slot machine, with $1000 each. */
 function start() {

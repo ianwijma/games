@@ -10,14 +10,14 @@ import { NUMBERS } from "../../casino/boards";
 import { dealersOf, placesOf } from "../../casino/seats";
 import { BUY } from "../../casino/slots";
 import { STEP } from "../../drive/car";
+import type { Guest } from "../../play/guest";
+import { Indoors } from "../../play/indoors";
+import { Town } from "../../play/town";
 import { Inside } from "../../shops/inside";
 import type { ThingName } from "../../shops/kind";
 import type { Rect, Stand } from "../../shops/spots";
-import type { Guest } from "../guest";
-import { Indoors } from "../indoors";
-import { type HouseName, type How, PaperHouse, THROW } from "../testcasino";
-import { Town } from "../town";
-import { Playing } from "./playing";
+import { Playing } from "./player";
+import { type HouseName, type How, PaperHouse, THROW } from "./testcasino";
 
 /** To the millimetre: what is behind that is another number on another machine. */
 const mm = (all: readonly number[]) => all.map((n) => Math.round(n * 1000) / 1000 || 0);

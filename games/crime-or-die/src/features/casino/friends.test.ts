@@ -2,13 +2,13 @@
 import { HIDDEN, priceOf } from "@games/cards/poker";
 import { isOver, ready } from "@games/wheels/slots";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { FIELD, GO } from "../casino/board";
-import { NUMBERS, ROULETTE } from "../casino/boards";
-import type { BoardView } from "../casino/boardview";
-import { levelOf } from "../casino/house";
-import { entryOf, IN, SEEN, STAY } from "../casino/poker";
-import type { PokerView } from "../casino/pokerview";
-import { type Place, placesOf } from "../casino/seats";
+import { FIELD, GO } from "../../casino/board";
+import { NUMBERS, ROULETTE } from "../../casino/boards";
+import type { BoardView } from "../../casino/boardview";
+import { levelOf } from "../../casino/house";
+import { entryOf, IN, SEEN, STAY } from "../../casino/poker";
+import type { PokerView } from "../../casino/pokerview";
+import { type Place, placesOf } from "../../casino/seats";
 import {
   type Bought,
   BUY,
@@ -18,18 +18,18 @@ import {
   type SlotsView,
   SPINS,
   TICK,
-} from "../casino/slots";
-import { Finder } from "../map/finder";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { actionsOf, wanted } from "../play/actions";
-import { roomOf } from "../shops/floors";
-import type { Inside } from "../shops/inside";
-import type { Stand } from "../shops/spots";
-import type { Unit } from "../shops/unit";
-import { onMapOf, unitsOf } from "../shops/units";
-import { type Page, TestRoom } from "./testroom";
+} from "../../casino/slots";
+import { Finder } from "../../map/finder";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { actionsOf, wanted } from "../../play/actions";
+import { type Page, TestRoom } from "../../room/testroom";
+import { roomOf } from "../../shops/floors";
+import type { Inside } from "../../shops/inside";
+import type { Stand } from "../../shops/spots";
+import type { Unit } from "../../shops/unit";
+import { onMapOf, unitsOf } from "../../shops/units";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

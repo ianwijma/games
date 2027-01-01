@@ -2,7 +2,7 @@
  * What the screen knows of somebody in a casino, and whether that says something: then the name of the shop makes room for it. In here,
  * because `signs.tsx` asks it too. How it looks: `casinoeyes.tsx`.
  */
-import type { Watched } from "../casino/eyes";
+import type { Watched } from "../features/casino/types";
 
 export interface CasinoSeen {
   watched: Watched | null;

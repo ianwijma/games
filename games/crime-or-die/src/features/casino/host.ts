@@ -1,5 +1,5 @@
 /** At a table or a machine in a casino. */
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
 
 export const CASINO = {
   sit(host, v, r) {

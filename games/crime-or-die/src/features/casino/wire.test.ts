@@ -1,8 +1,8 @@
 /** What goes over the line about a casino, byte by byte: who watches somebody, behind which doors they are not welcome, and their table. */
 import { expect, test } from "vitest";
 import type { TableView } from "../../casino/table";
-import { BARRED, TABLE, WATCHED } from "./casino";
-import { type Near, NearReader, NearWriter } from "./near";
+import { type Near, NearReader, NearWriter } from "../../room/wire/near";
+import { BARRED, TABLE, WATCHED } from "./wire";
 
 /** The bytes of one part, as numbers. And what comes out of them on a page that knew something else before. */
 function sends<K extends "watched" | "barred" | "table">(

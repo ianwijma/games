@@ -14,7 +14,7 @@ import { takingsOf } from "../casino/moments";
 import { entryOf, IN, STAY } from "../casino/poker";
 import { PRIZES } from "../casino/prizes";
 import type { TableView } from "../casino/table";
-import { type HouseName, PaperHouse } from "../play/testcasino";
+import { type HouseName, PaperHouse } from "../features/casino/testcasino";
 import type { ThingName } from "../shops/kind";
 import { mixer } from "../sound/mixer";
 import { Tables } from "../sound/tables";

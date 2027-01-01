@@ -1,7 +1,7 @@
 /** How much the people of a casino mind somebody: from when on they look, when it is enough, how it fades, and a scene. */
 import { expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import { Eyes, type Trick } from "./eyes";
+import { STEP } from "../../drive/car";
+import { Eyes, type Trick } from "./rules-eyes";
 
 test("they look from 30 on, it is nearly over from 65 on, and at 100 it is enough", () => {
   const eyes = new Eyes();

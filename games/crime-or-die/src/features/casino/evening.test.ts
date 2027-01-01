@@ -5,14 +5,14 @@
  * somebody plays another game than yesterday.
  */
 import { expect, test } from "vitest";
-import { FIELD, GO } from "../casino/board";
-import { DOUBT, HIGHER, IN, LIFT, SHAKE, timed } from "../casino/dome";
-import { sayOf } from "../casino/domeliar";
-import type { GameName } from "../casino/games";
-import type { DomeTableView } from "../casino/table";
-import { hashText, Rng } from "../map/num";
-import type { ThingName } from "../shops/kind";
-import pins from "./casinoevening.json";
+import { FIELD, GO } from "../../casino/board";
+import { DOUBT, HIGHER, IN, LIFT, SHAKE, timed } from "../../casino/dome";
+import { sayOf } from "../../casino/domeliar";
+import type { GameName } from "../../casino/games";
+import type { DomeTableView } from "../../casino/table";
+import { hashText, Rng } from "../../map/num";
+import type { ThingName } from "../../shops/kind";
+import pins from "./evening.json";
 import { type HouseName, type PaperGuest, PaperHouse } from "./testcasino";
 
 /** What stands in a casino, and in an arcade: one thing for each game, and for which game it is. */

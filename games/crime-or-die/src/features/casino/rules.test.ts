@@ -1,25 +1,25 @@
 /** Who plays at which table of a casino, on paper: which way it is played there, whose dice, who gets what, and who is thrown out. */
 import { describe, expect, test, vi } from "vitest";
-import { BET, Blackjack, DEAL, HIT, SEEN, STAND } from "../casino/blackjack";
-import { BoardGame, FIELD, GO, LATE, UNDO } from "../casino/board";
-import { NUMBERS } from "../casino/boards";
-import { OUT, PLAY, TAKES } from "../casino/claw";
-import { CHIP, GATE, says, taps } from "../casino/crooks";
-import { LIFT, SHAKE, timed } from "../casino/dome";
-import type { GameName } from "../casino/games";
-import { FREE } from "../casino/house";
-import { entryOf, IN, TWICE } from "../casino/poker";
-import { PRIZES, prizesIn } from "../casino/prizes";
-import { DROP } from "../casino/pusher";
-import { PLAY as COIN, endsWith, PRICE } from "../casino/score";
-import type { Place } from "../casino/seats";
-import { BUY, PULL } from "../casino/slots";
-import { handOf } from "../casino/wheel";
-import { redsOf } from "../casino/wheelstay";
-import { Rng } from "../map/num";
-import type { ThingName } from "../shops/kind";
-import { SHOP_KINDS } from "../shops/kinds";
-import { sortOf } from "../shops/sorts";
+import { BET, Blackjack, DEAL, HIT, SEEN, STAND } from "../../casino/blackjack";
+import { BoardGame, FIELD, GO, LATE, UNDO } from "../../casino/board";
+import { NUMBERS } from "../../casino/boards";
+import { OUT, PLAY, TAKES } from "../../casino/claw";
+import { CHIP, GATE, says, taps } from "../../casino/crooks";
+import { LIFT, SHAKE, timed } from "../../casino/dome";
+import type { GameName } from "../../casino/games";
+import { FREE } from "../../casino/house";
+import { entryOf, IN, TWICE } from "../../casino/poker";
+import { PRIZES, prizesIn } from "../../casino/prizes";
+import { DROP } from "../../casino/pusher";
+import { PLAY as COIN, endsWith, PRICE } from "../../casino/score";
+import type { Place } from "../../casino/seats";
+import { BUY, PULL } from "../../casino/slots";
+import { handOf } from "../../casino/wheel";
+import { redsOf } from "../../casino/wheelstay";
+import { Rng } from "../../map/num";
+import type { ThingName } from "../../shops/kind";
+import { SHOP_KINDS } from "../../shops/kinds";
+import { sortOf } from "../../shops/sorts";
 import {
   DOOR,
   HOUSES,

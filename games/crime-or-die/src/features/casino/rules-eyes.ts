@@ -55,13 +55,3 @@ export class Eyes {
     this.marks.delete(who);
   }
 }
-
-/** What somebody in a casino sees of all that. */
-export interface Watched {
-  nerves: 0 | 1 | 2;
-  blind: boolean;
-  /** Behind a table of blackjack: the hidden card, or -1 when there is none now. Null: they do not stand there. */
-  card: number | null;
-  /** They told the table already. */
-  told: boolean;
-}
