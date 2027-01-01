@@ -6,7 +6,7 @@ import type { Pin } from "../../draw/bigmap";
 import { AMBER } from "../../draw/lawcolours";
 import { busy, lawAt } from "../../draw/lawmark";
 import type { MarkPart } from "../../draw/markpart";
-import { ofPolice } from "../../play/policecars";
+import { isOurs } from "./rules-cars";
 
 export const sirens = {
   id: "sirens",
@@ -17,7 +17,7 @@ export const sirens = {
 export const patrols = {
   id: "patrols",
   spots: ({ flow }) =>
-    flow.bodies.filter((b) => ofPolice(b.vehicle?.name) && b.stop !== null).map((b) => lawAt(b)),
+    flow.bodies.filter((b) => isOurs(b.vehicle?.name) && b.stop !== null).map((b) => lawAt(b)),
   small: { shows: "near" },
 } satisfies MarkPart;
 

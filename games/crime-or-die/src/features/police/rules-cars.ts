@@ -1,11 +1,12 @@
 /**
- * What the police and the FBI drive, a line for each. What a line is: `policecar.ts`. Their order, with those of the army in it: `policecars.ts`.
- * They are numbers and words only, so whoever wants to know something of a car can ask.
+ * What the police and the FBI drive, a line for each. What a line is: `play/policecar.ts`. Their order, with those of the army in it:
+ * `play/policecars.ts`, that takes them from `CARS` in `rules.ts`. They are numbers and words only, so whoever wants to know something of a car
+ * can ask.
  */
 import { AIR, ALL_OUT } from "../../play/law";
 import type { PoliceCar } from "../../play/policecar";
 
-/** The ordinary patrol car. It also drives around in the traffic by itself, and joins in when it is close: see `joins` in `police/sending.ts`. */
+/** The ordinary patrol car. It also drives around in the traffic by itself, and joins in when it is close: see `joins` in `rules-sending.ts`. */
 export const patrol = {
   name: "patrol",
   side: "police",
@@ -41,9 +42,15 @@ export const riot = {
   rams: true,
 } as const satisfies PoliceCar;
 
-/** The boat of the police, and of the FBI from heat 4 on. When it comes and who is in it says `cutters.ts`. */
+/** The boat of the police, and of the FBI from heat 4 on. When it comes and who is in it says `rules-cutters.ts`. */
 export const boat = {
   name: "patrol-boat",
   side: "police",
   armour: 0.8,
 } as const satisfies PoliceCar;
+
+const OURS: ReadonlySet<string | undefined> = new Set(
+  [patrol, agents, van, riot, boat].map(({ name }) => name),
+);
+/** Something that the police or the FBI drive, by its name. The same as `ofPolice` of the list of all police cars, which a feature may not ask. */
+export const isOurs = (name: string | undefined): boolean => OURS.has(name);

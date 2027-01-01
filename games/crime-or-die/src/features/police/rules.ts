@@ -36,6 +36,7 @@ import { frees, holds, jails } from "./rules-arrest";
 import { Beats } from "./rules-beats";
 import { Blocks } from "./rules-blocks";
 import { heldUp, phones, ranOut, reported, seeks } from "./rules-calls";
+import { agents, boat, patrol, riot, van } from "./rules-cars";
 import {
   accuse,
   bares,
@@ -60,6 +61,8 @@ import type { Mouth, Strip } from "./types";
 
 /** The kinds of police that are of the police themselves. `branches.ts` puts them in their order, with the helicopter and the army. */
 export const KINDS = { blocks: Blocks, beats: Beats, patrols: Patrols, cutters: Cutters } as const;
+/** What the police and the FBI drive. `policecars.ts` puts them in their order, behind those of the army. */
+export const CARS = { riot, van, agents, patrol, boat } as const;
 
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
 interface Lists {
