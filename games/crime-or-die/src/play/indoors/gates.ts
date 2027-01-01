@@ -22,6 +22,6 @@ export function gateHere(me: Indoors): Unit | null {
 }
 export function openGate(me: Indoors): boolean {
   const unit = gateHere(me);
-  if (unit) me.town.liftGate(me.self, unit);
+  if (unit) me.town.systems.warehouses.liftGate(me.self, unit);
   return unit !== null;
 }

@@ -124,6 +124,7 @@ const ON_A_PAGE: {
     // Somebody who falls down in a casino says so here too, and nobody asks a page who looked at that.
     ...{ scene: "same", forgets: "same", broken: "same" },
   },
+  warehouses: { liftGate: "page", loadsUp: "page" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */

@@ -402,6 +402,7 @@
       "play/systems.ts",
       "play/tills.ts",
       "play/travel.ts",
+      "play/warehouses.ts",
       "play/ways.ts"
     ],
     [

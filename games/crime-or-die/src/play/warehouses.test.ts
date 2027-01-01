@@ -12,8 +12,8 @@ import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
 import { bedOf, hasRoom, stockOf } from "./stock";
 import { CITY, gateOf, HALL, hallOn, standsOn, thing, truck } from "./testwarehouse";
-import { Town } from "./town";
-import { loadsUp } from "./town/shops";
+import type { Town } from "./town";
+import { Warehouses } from "./warehouses";
 
 const [ANN, BOB] = [{ id: "ann" }, { id: "bob" }] as unknown as [Guest, Guest];
 
@@ -32,16 +32,17 @@ function begin() {
       },
     },
   } as unknown as Town;
+  const rules = new Warehouses(town);
   const lifts = (unit: Unit, by: Guest | null = ANN) => {
     const before = said.length;
-    Town.prototype.liftGate.call(town, by, unit);
+    rules.liftGate(by, unit);
     return said.slice(before);
   };
   const loads = (k: Kerb, car: Loose, by = ANN) => {
     now = { k, car };
-    return loadsUp(town, by, k, car);
+    return rules.loadsUp(by, k, car);
   };
-  return { town, said, stands, then, lifts, loads };
+  return { said, stands, then, lifts, loads };
 }
 
 describe("the big door", () => {

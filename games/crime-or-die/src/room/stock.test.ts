@@ -5,9 +5,10 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { actionsOf } from "../play/actions";
+import { EACH } from "../play/dealers";
 import type { Kerb } from "../play/kerb";
 import type { Loose } from "../play/loose";
-import { bedOf, EACH, stockOf } from "../play/stock";
+import { bedOf, stockOf } from "../play/stock";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

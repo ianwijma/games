@@ -14,8 +14,6 @@ const THINGS: Readonly<Partial<Record<number, string>>> = {
   [SPOT.barrel]: "barrel",
   [SPOT.crate]: "crate",
 };
-/** Dollars for one of them, at the harbour. */
-export const EACH = 80;
 /** Metres from who takes it, and from there to the truck. */
 export const [AT_HAND, TRUCK_NEAR] = [1.9, 14] as const;
 

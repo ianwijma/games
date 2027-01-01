@@ -43,8 +43,8 @@ describe("the chain of the big door", () => {
       holes: { hole: null as Inside | null },
       town: {
         stands,
-        liftGate: (...all: unknown[]) => void said.push(["lift", ...all]),
         systems: {
+          warehouses: { liftGate: (...all: unknown[]) => void said.push(["lift", ...all]) },
           jobs: {
             sight(who: unknown) {
               jobs.push(who);
@@ -156,9 +156,13 @@ describe("supplies in a yard", () => {
       town: {
         stands,
         isHeld: (c: Loose) => held.has(c),
-        loadsUp(...all: unknown[]) {
-          asked.push(all);
-          return own.answer;
+        systems: {
+          warehouses: {
+            loadsUp(...all: unknown[]) {
+              asked.push(all);
+              return own.answer;
+            },
+          },
         },
       },
       stockHere: () => stockHere(me as unknown as World),

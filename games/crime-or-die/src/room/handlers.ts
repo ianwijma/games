@@ -20,7 +20,7 @@ import type { Handlers, Hears } from "./handler";
 import { BOATS } from "./hear/boats";
 import { BREAKING } from "./hear/breaking";
 import { CASINO } from "./hear/casino";
-import { CRIME } from "./hear/crime";
+import { WAREHOUSES } from "./hear/crime";
 import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";
 import { LIFE } from "./hear/life";
@@ -43,7 +43,7 @@ const LIST = [
   MONEY,
   BANKS,
   JOBS,
-  CRIME,
+  WAREHOUSES,
   CALLERS,
   HOLDUPS,
   BURGLARY,

@@ -70,6 +70,7 @@ import { Supplies } from "../play/supplies";
 import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
+import { Warehouses } from "../play/warehouses";
 import { World } from "../play/world";
 import { Caught } from "../play/world/caught";
 import { Climbing } from "../play/world/climbing";
@@ -431,8 +432,9 @@ const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).st
  * - The helicopters of the host: the one that flies is a kind of police. It is in the fingerprint there, as `police.chopper`.
  * - The army: how many tanks came and when the next one can is in the `files` of the police. Whom a medic helps and the gun of a tank are with
  *   their patrol, in `units`.
+ * - The warehouses, on a page too: what is gone is in `taken` of `Stands`, and how much is on a truck is `load` of that car.
  */
-const KEEPS_NOTHING = [Docks, Helicopters, Army];
+const KEEPS_NOTHING = [Docks, Helicopters, Army, Warehouses];
 const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
   Object.keys(o).every((name) => name === "town" || name === "police");

@@ -78,5 +78,5 @@ export function stockHere(me: World): { k: Kerb; car: Loose; label: string } | n
 }
 export function loadsUp(me: World): boolean {
   const here = me.stockHere();
-  return here !== null && me.town.loadsUp(me, here.k, here.car);
+  return here !== null && me.town.systems.warehouses.loadsUp(me, here.k, here.car);
 }

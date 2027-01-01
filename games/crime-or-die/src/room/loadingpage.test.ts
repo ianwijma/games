@@ -10,8 +10,9 @@ function begin() {
     sent.push([...r, mirror.stands.taken.has(String(r[1]))]);
     return sent.length;
   });
-  const loads = (key: string, n = 4) => mirror.loadsUp(me, thing(key), car(n));
-  const lifts = () => mirror.liftGate(me, unit);
+  const { warehouses } = mirror.systems;
+  const loads = (key: string, n = 4) => warehouses.loadsUp(me, thing(key), car(n));
+  const lifts = () => warehouses.liftGate(me, unit);
   return { mirror, me, car, sent, loads, lifts };
 }
 

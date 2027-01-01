@@ -1,15 +1,14 @@
 /**
  * What the town knows of people in shops, and who buys what somebody stole, on the town alone: how many blows somebody in there took and
- * whether that pays again, who lies there when somebody comes in, who walks in and out, and a car, a load or a thing out of a yard that
- * is sold. The shops, the players and the buyers are made by hand, so everything stands right before or right behind the point where it
- * begins to count. On a guest's page: `room/townpage.test.ts`.
+ * whether that pays again, who lies there when somebody comes in, who walks in and out, and a car or a load that is sold. The shops, the
+ * players and the buyers are made by hand, so everything stands right before or right behind the point where it begins to count. On a
+ * guest's page: `room/townpage.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";
 import { vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
-import { SPOT } from "../../map/types";
 import type { Look } from "../../people/look";
 import type { Caller, Leaver } from "../../shops/comings";
 import type { Company } from "../../shops/company";
@@ -18,10 +17,8 @@ import type { Foe } from "../../shops/person";
 import type { Deal, Pad } from "../dealers";
 import { SHOP_FLOOR } from "../dolls";
 import type { Guest } from "../guest";
-import type { Kerb } from "../kerb";
 import type { Loose } from "../loose";
 import type { Shove } from "../shove";
-import { TRUCK_NEAR } from "../stock";
 import { PLAIN, testSpot } from "../testspot";
 import { sameStreet } from "../teststreet";
 
@@ -585,85 +582,6 @@ test("two of the same car in one step: the second brings less, and not on the sa
     [true, true],
     [false, false],
   ]);
-});
-
-/** Something in a yard of this city that somebody pays for. */
-const yard = (() => {
-  const pays = new Set([SPOT.pallet, SPOT.spool, SPOT.tyres, SPOT.barrel, SPOT.crate]);
-  for (const [i, { spotKind }] of city.islands.entries()) {
-    const at = [...spotKind.keys()].filter((s) => pays.has(spotKind[s] as number));
-    if (at.length > 1) return at.slice(0, 2).map((s) => `spot:${i}:${s}`);
-  }
-  throw new Error("Nothing to steal in this city");
-})();
-
-/** Things in a yard, and a flatbed so many metres from them. */
-function loads(dx = 1, dy = 1, more: Partial<Loose> = {}) {
-  const all = start();
-  const truck = all.make("flatbed", { x: dx, y: dy, ...more });
-  // At nothing, so a distance is exactly what it says.
-  const [thing, next] = yard.map((key) => ({ key, x: 0, y: 0 }) as Kerb) as [Kerb, Kerb];
-  const crime = vi.spyOn(all.police, "crime").mockImplementation(() => {});
-  const take = vi.spyOn(all.town.stands, "take");
-  return { ...all, truck, thing, next, crime, take };
-}
-
-test("a thing out of a yard goes on the truck, once, and the police mind when they see it", () => {
-  const { town, bob, truck, thing, next, crime, take } = loads();
-  expect(town.loadsUp(bob, thing, truck)).toBe(true);
-  expect(truck.load).toBe(1);
-  expect(take.mock.calls).toEqual([[thing.key, 0, 0]]);
-  expect(crime.mock.calls).toEqual([[bob, "theft", 0, 0]]);
-  expect(crime.mock.calls[0]?.[0]).toBe(bob);
-  // It is gone from there now, and the next one is not.
-  expect([town.loadsUp(bob, thing, truck), truck.load]).toEqual([false, 1]);
-  expect([town.loadsUp(bob, next, truck), truck.load]).toEqual([true, 2]);
-  expect([take.mock.calls.length, crime.mock.calls.length]).toEqual([2, 2]);
-});
-
-test("where it was is told by its place, and not by that of the truck", () => {
-  const { town, bob, truck, thing, crime, take } = loads(5, 9);
-  Object.assign(thing, { x: 2, y: 3 });
-  town.loadsUp(bob, thing, truck);
-  expect(take.mock.calls).toEqual([[thing.key, 2, 3]]);
-  expect(crime.mock.calls).toEqual([[bob, "theft", 2, 3]]);
-});
-
-test("the truck has to stand close by", () => {
-  const most = TRUCK_NEAR * 1.3;
-  for (const [dx, dy, goes] of [
-    [most - 0.01, 0, true],
-    [most, 0, false],
-    [0, most - 0.01, true],
-    [0, most, false],
-    [-12, -13, true],
-    [-13, -13, false],
-  ] as const) {
-    const { town, bob, truck, thing } = loads(dx, dy);
-    expect(town.loadsUp(bob, thing, truck)).toBe(goes);
-  }
-  // From the thing to the truck, wherever on the map that is.
-  const { town, bob, truck, thing } = loads(1010, 1010);
-  Object.assign(thing, { x: 1000, y: 1000 });
-  expect(town.loadsUp(bob, thing, truck)).toBe(true);
-});
-
-test("a full truck, one of somebody else, or a thing that nobody pays for: nothing happens", () => {
-  const nobodys = { key: "spot:0:99999999" };
-  for (const [more, other] of [
-    [{ load: 8 }, {}],
-    [{ driven: true }, {}],
-    [{ aboard: [{}] as Look[] }, {}],
-    [{}, nobodys],
-  ] as const) {
-    const { town, bob, truck, thing, crime, take } = loads(1, 1, more as Partial<Loose>);
-    const before = truck.load;
-    expect(town.loadsUp(bob, { ...thing, ...other }, truck)).toBe(false);
-    expect(truck.load).toBe(before);
-    for (const spy of [crime, take]) expect(spy).not.toHaveBeenCalled();
-  }
-  const { town, bob, truck, thing } = loads(1, 1, { load: 7 });
-  expect([town.loadsUp(bob, thing, truck), truck.load]).toEqual([true, 8]);
 });
 
 test("what is on a truck is sold, to the cent, and they keep the truck", () => {
