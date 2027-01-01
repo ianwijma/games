@@ -97,15 +97,7 @@ import {
   wayRound,
   waysRound,
 } from "./town/blows";
-import {
-  berth,
-  berthAt,
-  boatsNear,
-  docks,
-  marinas,
-  mooringNear,
-  waterDoors,
-} from "./town/boats";
+import { berth, berthAt, boatsNear, docks, marinas, mooringNear, waterDoors } from "./town/boats";
 import {
   again,
   allJump,

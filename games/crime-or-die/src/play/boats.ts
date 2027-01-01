@@ -3,15 +3,7 @@
  * sea hears of all boats before each step. How a boat moves by itself is in `drive/boat.ts` and `afloat.ts`. Where somebody can step into one
  * that still lies at its pier: `town/boats.ts`. No screen.
  */
-import {
-  type Boost,
-  collide,
-  HANDS_OFF,
-  harm,
-  ON_WATER,
-  STEP,
-  type Steering,
-} from "../drive/car";
+import { type Boost, collide, HANDS_OFF, harm, ON_WATER, STEP, type Steering } from "../drive/car";
 import { drifts, LEE, type Moor } from "../drive/drift";
 import { isBoat, ON_ROUND, vehicleOf } from "../drive/vehicles";
 import { DRIVES } from "../drive/vehicles/drives";
