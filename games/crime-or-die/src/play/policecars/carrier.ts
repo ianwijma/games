@@ -1,4 +1,6 @@
-/** The armoured carrier of the army, with its squad (feedback 232). From heat 6 on nothing else is sent: see `Police.mobilises`. */
+/**
+ * The armoured carrier of the army, with its squad (feedback 232). From heat 6 on nothing else is sent: see `mobilises` in `armyrules.ts`.
+ */
 import { CARRIER, SQUAD } from "../army";
 import { ARMY } from "../law";
 import type { PoliceCar } from "../policecar";

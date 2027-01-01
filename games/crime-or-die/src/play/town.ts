@@ -309,7 +309,7 @@ export class Town {
     );
     this.supplies = new Supplies(this);
     this.systems = this.makesSystems();
-    flow.rescue.avoids = (w) => this.police.inWar(w);
+    flow.rescue.avoids = (w) => this.police.army.inWar(w);
     flow.people.glide = (w, dt) => {
       const { indoors } = w;
       if (!indoors) return glide(this, this.nearTo(w.x, w.y), w, w.low, dt);

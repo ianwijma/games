@@ -4,7 +4,7 @@
  * Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
  */
 import { turnTo } from "../drive/car";
-import type { ArmId } from "../people/arms";
+import { type ArmId, numberOfArm } from "../people/arms";
 import { GUN } from "../shops/lawconsts";
 import type { Loose } from "./loose";
 
@@ -56,6 +56,8 @@ export const CARRIER = "army-carrier";
 export const TANK = "army-tank";
 export const isTank = (car: { vehicle: { name: string } } | null | undefined): boolean =>
   car?.vehicle.name === TANK;
+/** What a tank fires, as a number of the list of weapons: that of the army, and that of who plays. A feature may not ask that list. */
+export const CANNON = numberOfArm("cannon");
 /** Turns the turret of a tank, at most so many radians, to a direction on the map. Says where the barrel points then. */
 export function trains(car: Pick<Loose, "dir" | "arm">, to: number | null, most: number): number {
   const { dir, arm = 0 } = car;

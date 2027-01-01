@@ -7,7 +7,7 @@
 //   --evenings  So many at every heat, for every strength, with one to four players.
 //   --seconds   How long the police are after them. After that they go off for two seconds, and on again for five.
 //   --part      Half of the evenings, for two processes side by side.
-//   --at        Only the evenings at one place: street, bridge, shop or station.
+//   --at        Only the evenings at one place: street, bridge, shop, station or tank.
 //   --speed     Only measures the police: each side nine times in a process of its own, in turns. On one core: `taskset -c 9`.
 //
 // It plays in a real town with traffic and people, without a room and without pages. The first player is on foot, the second in a car, the
@@ -16,6 +16,7 @@
 //
 // Most evenings begin on a street. In some the first player is on the way to a bridge, and in others they go into a shop or a station with
 // two officers behind them. At the bridge every kind of police is there in the end, one with somebody in the back, right before they go off.
+// And in some the first player sits in a tank, with the army after them: for that take `--seconds 75`, or only the first squads come.
 //
 // Both sides play in this process, one look at a time, and what somebody does follows from the dice of the evening and from what stands in
 // their own town. After every look it compares, as text, so with the order of all lists:
@@ -104,6 +105,13 @@ function follows({ vehicleOf, lookOf, CREW, Patrol }, { me, town, police }, car,
 const STAYS = 150;
 const PLACES = {
   street: (side) => ({ ...side.policeTown(side.city, side.testSpot(side.city), true) }),
+  /** In a tank, that stands still in the beginning: one of every squad takes a rocket launcher for it. */
+  tank(side) {
+    const own = side.policeTown(side.city, side.testSpot(side.city), true);
+    own.seat("army-tank");
+    const wish = { ...side.HANDS_OFF, run: false };
+    return { ...own, wants: () => wish };
+  },
   /** On foot, with a bridge ahead that they close. */
   bridge(side, seed) {
     const { ends } = side.policeTown(side.city).police.blocks;
@@ -379,8 +387,9 @@ const EVENINGS = {
   street: { heats: [1, 2, 3, 4, 5, 6], with: [1, 2, 3, 4] },
   // With a boat out on the sea.
   bridge: { heats: [3, 4, 4, 5, 5], with: [4] },
-  shop: { heats: [1, 2, 3, 5], with: [1, 2] },
+  shop: { heats: [1, 2, 3, 5, 6], with: [1, 2] },
   station: { heats: [1, 2, 4, 6], with: [1] },
+  tank: { heats: [6], with: [1, 2, 3] },
 };
 const PLAYED = Object.entries(EVENINGS)
   .filter(([place]) => values.at === undefined || values.at === place)
@@ -439,6 +448,14 @@ function compares(base, head) {
         "looks with somebody in the back",
         other.units.some((u) => u.prisoners.length) ? 1 : 0,
       );
+      const army = other.units.filter((u) => u.army);
+      const soldiers = army.flatMap((u) => u.officers);
+      counts("looks with the army", army.length > 0 ? 1 : 0);
+      counts("looks with soldiers on the street", soldiers.some((o) => o.w) ? 1 : 0);
+      counts("looks with a tank of the army", army.some((u) => u.tank) ? 1 : 0);
+      counts("looks with a medic who helps somebody", soldiers.some((o) => o.task) ? 1 : 0);
+      const rockets = soldiers.some((o) => o.kind === "rocketeer");
+      counts("looks with a rocket launcher", rockets ? 1 : 0);
       for (const [what, name] of other.tape) {
         counts(`asked ${what}`);
         if (what === "dispatch") counts(`sent ${name}`);

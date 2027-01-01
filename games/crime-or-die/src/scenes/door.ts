@@ -25,6 +25,7 @@ import { onMap } from "../map/stations";
 import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
+import { Army } from "../play/armyrules";
 import { Blocks } from "../play/blocks";
 import { Casinos } from "../play/casinos";
 import { Combos } from "../play/combo";
@@ -415,17 +416,20 @@ const OUT: ReadonlySet<string> = new Set(["out"]);
 const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).startsWith("lane ");
 
 /**
- * Systems that have nothing but their town. Nobody has to know that one is there, and `MOVED` has nothing to put back. As soon as somebody
- * gives it a field it is in the fingerprint. **But not a `#private` one, nor what stands behind a getter:** then all of the system is hidden.
- * So each of them is here by name. Whoever adds one says why, and a reviewer agrees.
+ * Systems that have nothing but their town, and kinds of police that have nothing but the police. Nobody has to know that one is there, and
+ * `MOVED` has nothing to put back. It may have a field `town` or `police`, and nothing else: as soon as somebody gives it another one it is in
+ * the fingerprint. **But not a `#private` one, nor what stands behind a getter:** then all of the system is hidden. So each of them is here by
+ * name. Whoever adds one says why, and a reviewer agrees.
  *
  * - The docks of the host: who works a crane, and what hangs on it, is with the players. Where its hook hangs is in `mine` of `Works`.
  * - The helicopters of the host: the one that flies is a kind of police. It is in the fingerprint there, as `police.chopper`.
+ * - The army: how many tanks came and when the next one can is in the `files` of the police. Whom a medic helps and the gun of a tank are with
+ *   their patrol, in `units`.
  */
-const KEEPS_NOTHING = [Docks, Helicopters];
+const KEEPS_NOTHING = [Docks, Helicopters, Army];
 const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
-  Object.keys(o).every((name) => name === "town");
+  Object.keys(o).every((name) => name === "town" || name === "police");
 
 /** How the fingerprint looks at the things of the game. */
 export const SHAPE: Shape = {
