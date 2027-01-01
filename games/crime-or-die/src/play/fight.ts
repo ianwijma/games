@@ -1,7 +1,9 @@
 /**
- * What somebody has in their hands and what they do with it: which way a blow or a shot goes, when it lands, and
- * on whom or what. What that does to the town is in `town.ts`, the weapons themselves are in `people/arms.ts`, and the
- * way of a bullet is in `shots.ts`. No screen.
+ * What somebody has in their hands, and a step of who fights: **the order of it is in here, and all that they remember.** What they do with it is
+ * in `fight/`, by subject: when a blow or a shot begins (`trigger.ts`), who is there to hit (`around.ts`), what a bullet does (`shooting.ts`), what
+ * flies out of their hands (`sending.ts`), what a blow lands on (`hitting.ts`), and their bullets (`bullets.ts`). Those pieces ask each other by
+ * way of this class. What it does to the town is in `town.ts`, the weapons themselves are in `people/arms.ts`, and the way of a bullet is in
+ * `shots.ts`. No screen.
  */
 import { STEP } from "../drive/car";
 import {
@@ -155,6 +157,9 @@ export class Fight extends Part {
   }
   /** Their guns never run out of bullets. Only a cheat does that: see `designer/cheats.tsx`. */
   endless = false;
+
+  // --- What is in their hands ---
+
   /**
    * Whether they can shoot from the car they sit in: whoever rides along can, and whoever drives only when they
    * play alone (row 150). In a tank only who drives does, with the cannon.
@@ -258,7 +263,7 @@ export class Fight extends Part {
     return needsBullets(this.bullets, this.me.town.carry);
   }
 
-  // --- Hitting ---
+  // --- A step ---
 
   /** One step of `STEP` seconds. */
   step(wish: Wish) {
@@ -368,7 +373,7 @@ export class Fight extends Part {
     return wayOf(this.me, from, reach, others, car);
   }
 
-  // --- Shooting ---
+  // --- Where they aim ---
 
   /** Where a bullet of theirs would stop now, or where a bottle would land. */
   sight(dir: number, points = this.points): Stop {
