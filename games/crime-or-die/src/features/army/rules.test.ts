@@ -4,25 +4,26 @@
  * just counts. Whole fights are in `army.test.ts` and `tanks.test.ts`, which car comes when in `policelists.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF } from "../drive/car";
-import { FLEET, type Rgb, vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { CREW, lookOf } from "../people/folk";
-import type { Walker } from "../traffic/walker";
-import { CARRIER, MENDS, SQUAD, TANK } from "./army";
-import { isOurs } from "./armyrules";
-import type { Guest } from "./guest";
-import { ALL_OUT, ARMY, FORCES, QUIET_BEAT } from "./law";
-import type { Loose } from "./loose";
-import { Patrol } from "./patrol";
-import { TICK } from "./patroltick";
-import { Police } from "./police";
-import { ofArmy } from "./policecars";
-import type { File } from "./policefile";
-import type { Premises } from "./premises";
-import { PLAIN, testSpot } from "./testspot";
-import { asked, sameStreet } from "./teststreet";
+import { HANDS_OFF } from "../../drive/car";
+import { FLEET, type Rgb, vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { CREW, lookOf } from "../../people/folk";
+import { TANK } from "../../play/army";
+import type { Guest } from "../../play/guest";
+import { ALL_OUT, ARMY, FORCES, QUIET_BEAT } from "../../play/law";
+import type { Loose } from "../../play/loose";
+import { Patrol } from "../../play/patrol";
+import { TICK } from "../../play/patroltick";
+import { Police } from "../../play/police";
+import { ofArmy } from "../../play/policecars";
+import type { File } from "../../play/policefile";
+import type { Premises } from "../../play/premises";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { asked, sameStreet } from "../../play/teststreet";
+import type { Walker } from "../../traffic/walker";
+import { isOurs } from "./rules";
+import { CARRIER, MENDS, SQUAD } from "./rules-numbers";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

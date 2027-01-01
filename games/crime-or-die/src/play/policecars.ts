@@ -8,7 +8,7 @@
  * Numbers and types only, so the rules, the drawing and the sound can all ask it. `law.ts` never takes anything from here: these take
  * their heat from there.
  */
-import { carrier, tank } from "./armyrules";
+import { carrier, tank } from "../features/army/rules";
 import type { PoliceCar, Side } from "./policecar";
 import { agents } from "./policecars/agents";
 import { boat } from "./policecars/boat";

@@ -17,6 +17,7 @@
  * in the view `peek` when it has a `peek`. With each of its two neighbours it has to be in one picture, which may be another one for each:
  * `frames.test.ts` is red without it, because then nobody would see that they change places. What a drawer is and gets: `part.ts`.
  */
+import { ARMY } from "../features/army/draw";
 import { HELICOPTERS } from "../features/helicopters/draw";
 import { HOLDUPS } from "../features/holdups/draw";
 import { OIL } from "../features/oil/draw";
@@ -31,7 +32,6 @@ import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawHits } from "./hitlist";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";
 import { drawGivers, drawJob } from "./jobs";
-import { ARMY } from "./lasers";
 import { drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";

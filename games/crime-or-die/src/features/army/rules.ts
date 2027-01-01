@@ -4,38 +4,37 @@
  * squad does like any officer is in `patrol.ts`. The gun of its tank is in `turret.ts`, and what others ask about a soldier or a tank in
  * `army.ts`. Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
  */
-import { HANDS_OFF, type Steering, speedOf } from "../drive/car";
-import { CREW, lookOf } from "../people/folk";
-import type { Walker } from "../traffic/walker";
-import { between, isAble, towards } from "./afoot";
+import { HANDS_OFF, type Steering, speedOf } from "../../drive/car";
+import { CREW, lookOf } from "../../people/folk";
+import { between, isAble, towards } from "../../play/afoot";
+import { isSoldier, isTank, TANK } from "../../play/army";
+import type { Branch } from "../../play/branch";
+import { steer, stopsIn } from "../../play/chase";
+import { carOf } from "../../play/guest";
+import { ARMY, type Force, forHeat, NEXT } from "../../play/law";
+import type { Loose } from "../../play/loose";
+import type { Officer, Patrol } from "../../play/patrol";
+import { TICK } from "../../play/patroltick";
+import type { Police } from "../../play/police";
+import type { PoliceCar } from "../../play/policecar";
+import type { File } from "../../play/policefile";
+import type { Spot } from "../../play/premises";
+import type { Walker } from "../../traffic/walker";
 import {
   CALLED,
   CARRIER,
   FIRST_TANK,
-  isSoldier,
-  isTank,
   MENDS,
   NEXT_SQUAD,
   NEXT_TANK,
   ROLLS,
   SQUAD,
   STANDS_OFF,
-  TANK,
   TANKS,
   WAR_ZONE,
-} from "./army";
-import type { Branch } from "./branch";
-import { steer, stopsIn } from "./chase";
-import { carOf } from "./guest";
-import { ARMY, type Force, forHeat, NEXT } from "./law";
-import type { Loose } from "./loose";
-import type { Officer, Patrol } from "./patrol";
-import { TICK } from "./patroltick";
-import type { Police } from "./police";
-import type { PoliceCar } from "./policecar";
-import type { File } from "./policefile";
-import type { Spot } from "./premises";
-import { type Gun, Turret } from "./turret";
+} from "./rules-numbers";
+import { Turret } from "./rules-turret";
+import type { Gun } from "./types";
 
 /** The tank. It has a clock of its own, one at a time and not without end: see `rollsOut`. */
 export const tank = {
