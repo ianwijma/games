@@ -1,4 +1,7 @@
-/* A table with a cloth to put chips on: roulette and two dice. The picture itself is as that of the card tables: see `cardtable.css`. */
+/*
+ * What the tables with chips in a round have in common: roulette, two dice, baccarat, the dome and the money wheel. The picture itself is as that of
+ * the card tables: see `cardtable.css`. Only roulette has the loupe; in a sheet of its own that would come later than what is here.
+ */
 .cod-bettable .cod-table {
   /* As wide as the panel is, the whole cloth fits in this, with the last numbers above it. */
   height: auto;

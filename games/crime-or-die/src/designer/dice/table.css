@@ -1,4 +1,4 @@
-/* What only the table with two dice has. All the rest is as at roulette: see `roulette/table.css`. */
+/* What only the table with two dice has. All the rest is as at roulette: see `bettable.css`. */
 .cod-dice .cod-table {
   /* The dice fly over it, and nothing stands above a finger here. */
   overflow: hidden;

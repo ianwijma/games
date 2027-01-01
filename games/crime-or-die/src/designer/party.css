@@ -1,0 +1,70 @@
+/* --- What they won: coins over the whole panel, and how much --- */
+.cod-party {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cod-party canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.cod-play .cod-casino .cod-party b {
+  position: relative;
+  margin-bottom: 12%;
+  color: #ffe08a;
+  font-size: 46px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow:
+    3px 0 0 #17101f,
+    -3px 0 0 #17101f,
+    0 3px 0 #17101f,
+    0 -3px 0 #17101f,
+    0 7px 0 #17101f;
+  animation: cod-party 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.cod-play .cod-casino .cod-party[data-big="2"] b {
+  font-size: 60px;
+}
+.cod-play .cod-casino .cod-party[data-big="3"] b {
+  font-size: 74px;
+}
+@keyframes cod-party {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+/* The lamps round the panel run, but slowly enough not to flash. */
+.cod-party[data-big="2"]::after,
+.cod-party[data-big="3"]::after {
+  position: absolute;
+  inset: 0;
+  border: 6px dashed #ffc76a;
+  border-radius: inherit;
+  animation: cod-lamps 1s steps(2) infinite;
+  content: "";
+}
+.cod-party[data-big="3"]::after {
+  border-width: 9px;
+}
+@keyframes cod-lamps {
+  50% {
+    border-color: #ff7a5c;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-play .cod-casino .cod-party b,
+  .cod-party::after {
+    animation: none !important;
+  }
+}
