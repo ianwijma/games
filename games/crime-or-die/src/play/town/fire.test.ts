@@ -105,6 +105,15 @@ test("a tree burns high and not long, and a wreck low and long", () => {
   expect(town.systems.fire.all).toHaveLength(2);
 });
 
+test("what burns in one town does not burn in another", () => {
+  const { town } = start();
+  const other = policeTown(city, HERE).town;
+  town.systems.fire.light(tree("tree:1"));
+  expect([town.systems.fire.all.length, other.systems.fire.all.length]).toEqual([1, 0]);
+  other.systems.fire.light(tree("tree:2"));
+  expect(town.systems.fire.all.map((f) => f.tree?.key)).toEqual(["tree:1"]);
+});
+
 test("thirty fires at most: the oldest one goes out", () => {
   const { town } = start();
   for (let k = 0; k < 30; k++) town.systems.fire.kindle(tree(`tree:${k}`), null);
@@ -288,6 +297,8 @@ test("cars in it are pushed away, light ones most, but not on a bridge over it",
     town.systems.fire.spray(engine);
     expect(Math.hypot(heavy.vx, heavy.vy)).toBeCloseTo(push / 2, 9);
     expect([engine.vx, engine.vy]).toEqual([0, 0]);
+    // None of them burned, and water lights nothing.
+    expect(town.systems.fire.all).toEqual([]);
   }
 });
 
