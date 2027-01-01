@@ -1,5 +1,5 @@
 /** Somebody in a shop: where they are, what they do there, and what they are afraid of. */
-import type { Look } from "../people/folk";
+import type { Look } from "../people/look";
 import type { Tool } from "../people/temper";
 import type { Pose } from "./duty";
 import type { Crew } from "./roomparts";

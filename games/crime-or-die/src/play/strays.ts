@@ -3,7 +3,7 @@
  * are gone. Only to look at: every page lets them run by itself, and nobody can hit them. No screen.
  */
 import { hash, unit } from "../map/num";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import type { Flies } from "./solid";
 
 export interface Stray extends Flies {

@@ -1,5 +1,5 @@
 /** What says where somebody who plays is: an arrow, a ring, a cross when they are down, and their head out of a bin. */
-import type { Look } from "../people/folk";
+import type { Look } from "../people/look";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 /** A ring of their own colour under them, so you find each other in a crowd. */

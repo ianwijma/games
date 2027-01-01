@@ -4,11 +4,12 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
-import { FOLK, type Kind, type Look, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
+import type { Kind, Look } from "../people/look";
 import { BRAWLS, dares, type Temper, type Tool, temperOf, toolOf } from "../people/temper";
 import { testSpot } from "../play/testspot";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

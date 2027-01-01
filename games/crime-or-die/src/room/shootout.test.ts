@@ -13,7 +13,7 @@ import type { Inside } from "../shops/inside";
 import { type Piece, piecesOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 90_000 });

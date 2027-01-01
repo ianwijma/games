@@ -1,6 +1,6 @@
 /** What happened, for every page at once. */
 import type { Rgb } from "../../drive/vehicles";
-import type { Look } from "../../people/folk";
+import type { Look } from "../../people/look";
 import type { Gain } from "../../play/combo";
 import type { Sight } from "../../play/effects";
 import type { Garage } from "../../play/garage";

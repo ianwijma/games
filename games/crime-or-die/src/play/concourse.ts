@@ -6,13 +6,14 @@
 import { hash, Rng } from "../map/num";
 import { inStation, onMap } from "../map/stations";
 import type { Station, System } from "../map/types";
-import { FOLK, type Item, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
+import type { Item } from "../people/look";
 import { reactionTo, type Trouble } from "../people/temper";
 import type { Company } from "../shops/company";
 import type { Pose } from "../shops/duty";
 import type { Person } from "../shops/person";
 import type { Point } from "../shops/spots";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { APART } from "./height";
 import { THING } from "./ragdoll";
 import { roundAhead, type Stop } from "./shots";

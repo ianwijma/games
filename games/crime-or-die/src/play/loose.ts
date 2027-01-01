@@ -4,7 +4,7 @@ import type { Car, Trailer } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import type { Heft } from "../drive/heft";
 import { HITCH, type Rgb, TRAILERS } from "../drive/vehicles";
-import type { Look } from "../people/folk";
+import type { Look } from "../people/look";
 import type { Guest } from "./guest";
 
 /** Faster than this nobody gets into a car, in the traffic or beside a friend. */

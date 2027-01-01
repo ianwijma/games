@@ -6,9 +6,10 @@
 import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import { numberOfArm } from "../people/arms";
-import { CREW, type Look, lookOf } from "../people/folk";
-import type { Body } from "../traffic/flow";
-import type { Walker } from "../traffic/people";
+import { CREW, lookOf } from "../people/folk";
+import type { Look } from "../people/look";
+import type { Body } from "../traffic/body";
+import type { Walker } from "../traffic/walker";
 import { strollFrom, wayTo } from "../traffic/ways";
 import { COMES, DROPS, isTank, MENDS, OFFICER, ROLLS, STANDS_OFF, shooterFor, TANK } from "./army";
 import type { OpenCar } from "./branch";

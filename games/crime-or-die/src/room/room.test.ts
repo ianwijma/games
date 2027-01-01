@@ -10,7 +10,7 @@ import type { City } from "../map/types";
 import { FULL } from "../people/health";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
-import { Body } from "../traffic/flow";
+import { Body } from "../traffic/body";
 import { Rides } from "../traffic/rides";
 import type { SavedCar } from "./saved";
 import { type Page, TestRoom } from "./testroom";

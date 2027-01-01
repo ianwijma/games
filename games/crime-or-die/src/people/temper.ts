@@ -4,7 +4,7 @@
  * it. The police will be built on this. No screen.
  */
 import { hash, unit } from "../map/num";
-import type { Look } from "./folk";
+import type { Look } from "./look";
 
 export type Temper = "runs" | "stares" | "fights";
 export type Tool =

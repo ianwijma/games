@@ -5,11 +5,12 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { armOf, NONE, numberOfArm } from "../people/arms";
-import { FOLK, type Kind, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
+import type { Kind } from "../people/look";
 import { POOL, POOL_BURNS } from "../play/shells";
 import { testSpot } from "../play/testspot";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

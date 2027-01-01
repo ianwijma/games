@@ -3,7 +3,7 @@ import { speedOf } from "../../drive/car";
 import { DRIVES } from "../../drive/vehicles";
 import { carOf } from "../../play/guest";
 import type { Loose } from "../../play/loose";
-import type { Body } from "../../traffic/flow";
+import type { Body } from "../../traffic/body";
 import { hearFrom } from "../around";
 import { motorOf, mouthOf, type Revs, runs, voicesOf } from "../gears";
 import type { Hear } from "../mixer";

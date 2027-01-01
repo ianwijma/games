@@ -3,7 +3,8 @@
  * has one colour of its own. The ideas are in docs/crime-or-die/research/48-inside-a-full-hospital.md and
  * 49-inside-a-full-police-station.md.
  */
-import { CREW, FOLK, type Head, type Item, type Kind, type Look, lookOf } from "../people/folk";
+import { CREW, FOLK, lookOf } from "../people/folk";
+import type { Head, Item, Kind, Look } from "../people/look";
 import type { Rgb } from "./kind";
 
 const [NAVY, DARK, BLACK]: Rgb[] = [
