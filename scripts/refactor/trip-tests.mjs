@@ -47,9 +47,10 @@ const CUTS = [
   },
 ];
 /** What `tripsOn` gives. */
-const HELPERS = (
-  "paper city rides pair streetAt transitOf labels signs act stationIn rideIn under walks wayIn bothIn"
-).split(" ");
+const HELPERS =
+  "paper city rides pair streetAt transitOf labels signs act stationIn rideIn under walks wayIn bothIn".split(
+    " ",
+  );
 
 const fail = (why) => {
   throw new Error(why);
