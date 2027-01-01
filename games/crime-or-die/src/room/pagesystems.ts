@@ -128,8 +128,8 @@ export const FOLLOWS: readonly PageStep[] = [
 
 /**
  * Where everything is, for one picture: what a message told moves on from there. **The order is that of the game:** somebody who was hit a
- * moment ago slides along the street by themselves, and bumps into the traffic where it is now, and into a loose car where it was in the
- * last picture. Of the last two nobody found a reason.
+ * moment ago slides along the street by themselves, and bumps into the traffic where it is now, and into a loose car or its trailer where
+ * that was in the last picture. Of the last two nobody found a reason.
  */
 export const PICTURES: readonly PictureStep[] = [
   (page, now, _passed, known) => page.traffic.goes(now, known),

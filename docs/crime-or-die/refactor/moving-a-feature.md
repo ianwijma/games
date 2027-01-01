@@ -216,6 +216,8 @@ cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
 4. **What a page asks of your piece by itself** stands in four lists of `room/pagesystems.ts`: `FOLLOWS` (a step), `PICTURES` (a picture), `BREAKS` (after a
    break in the connection) and `NIGHTS` (after a night). In your lines `page.<piece>` becomes `page.systems.<f>`, and they stay where they are. Your line under
    `Itself` goes there too. What a break leaves alone on purpose has no line, and a test: `pagebreaks.test.ts`.
+   **Something new for your page?** A method `follows`, `forgets` or `overnight` asks for its line: `pagesystems.test.ts` names it until that is there. What a
+   picture does has another name for everybody, so nobody asks for that one. A rule of the town that is called `forgets` already is something else.
 5. **Do you keep the number of a report?** `begins` and `renumber` of `Mirror` name you then, and go on doing so: `this.systems.<f>.…`. Why, stands at `renumber`.
 
 - **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
