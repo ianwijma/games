@@ -38,12 +38,12 @@ export const OTHERS = [
     "Object.defineProperty(o, name, { configurable: true, value: list });",
     HEARD,
   ],
-  [
-    "?",
-    "play/town/aboard.ts",
-    'const unit = own && "shotAt" in own ? own : null;',
-    "asks only for `shotAt`, and that one stays in the class",
-  ],
+];
+const ABOARD = [
+  "?",
+  "play/town/aboard.ts",
+  'const unit = own && "shotAt" in own ? own : null;',
+  "asks only for `shotAt`, and that one stays in the class",
 ];
 
 /**
@@ -52,7 +52,7 @@ export const OTHERS = [
  */
 const piece = ({ seen, takes = {}, ...plan }) => ({
   ...{ from: "play/patrol.ts", of: "Patrol", self: "unit", as: "functions" },
-  ...{ through: seen, others: OTHERS },
+  ...{ through: seen, others: [...OTHERS, ABOARD] },
   stays: Object.fromEntries(seen.map((n) => [n, takes[n] ? { takes: takes[n] } : ""])),
   ...plan,
 });

@@ -6,7 +6,6 @@
 // `watches`. What only the class and other pieces call is a function that they take from each other.
 //
 // **They move in this order,** so a piece only takes from one that went before it: inside, sees, calls, goes, aims, crimes, looks, arrests.
-import { HELPERS } from "./part-others.mjs";
 import { OTHERS as PATROL } from "./part-plans-patrol.mjs";
 
 const PIECES = {
@@ -18,7 +17,15 @@ const PIECES = {
   host: { name: "Office", from: "play/police/office" },
 };
 /** Lines that `part-out.mjs` stops at for every piece. */
-const OTHERS = [...new Set([...HELPERS, ...PATROL])];
+const OTHERS = [
+  ...PATROL,
+  [
+    "?",
+    "play/police.ts",
+    "Object.assign(this, kinds);",
+    "puts each kind of police in its own field, `blocks` to `army`, when they are made: nothing that moves is called that",
+  ],
+];
 
 /**
  * `seen`: those of the names that keep their line. `takes`: what the line of such a one calls its parameters, for one that takes one of them
@@ -39,8 +46,9 @@ export const PLANS = {
  * room. How such a place is for them, such as where its doors are, is in \`floor.ts\` and \`stationfloor.ts\`. No screen.
  */`,
     names: ["stationOf", "floorOf", "inDen", "watches", "hasRoom"],
-    seen: ["watches", "hasRoom"],
-    takes: { watches: ["floor", "w", "who"], hasRoom: ["file"] },
+    // Nothing but tests calls `floorOf` from outside: they ask it where somebody is.
+    seen: ["floorOf", "watches", "hasRoom"],
+    takes: { floorOf: ["who"], watches: ["floor", "w", "who"], hasRoom: ["file"] },
     head: "  // --- In a shop or a station: see `police/premises.ts` ---",
     outside: ["DIGS"],
   }),
@@ -57,6 +65,9 @@ export const PLANS = {
     // `const eyes = this.eyes()` would ask itself.
     named: { eyes: "allEyes" },
     outside: ["BELOW"],
+    others: [
+      ["eyes", "room/wire/casino.ts", "gambling.eyes = watched;", "the cameras of a casino"],
+    ],
   }),
   "police-calls": piece({
     to: "play/police/calls.ts",

@@ -79,5 +79,6 @@ export interface Office extends Headquarters {
   forgives(who: Guest): void;
   reported(place: Place, heavy: boolean): void;
   sees(e: Eye, at: Spot, h: number, loud?: boolean, more?: number, into?: Floor | null): boolean;
+  floorOf(who: Guest): Premises | null;
   watches(floor: Premises, w: Walker, who: Guest): boolean;
 }
