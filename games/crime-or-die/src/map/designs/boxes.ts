@@ -9,7 +9,13 @@ export const deck = (x0: number, x1: number, y0: number, y1: number, part = 0): 
   part,
 });
 
-export const box = (x0: number, x1: number, y0: number, y1: number, more: Partial<Part> = {}): Part => ({
+export const box = (
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  more: Partial<Part> = {},
+): Part => ({
   x0,
   x1,
   y0,
