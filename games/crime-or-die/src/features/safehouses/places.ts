@@ -1,7 +1,7 @@
 /** The safehouses. */
+import type { PlacePart } from "../../play/placepart";
+import { byDoor } from "../../play/placewords";
 import { denDoor } from "../../shops/den";
-import type { PlacePart } from "../placepart";
-import { byDoor } from "../placewords";
 
 export const safehouses: PlacePart = {
   list: ({ dens, hero }) => ({

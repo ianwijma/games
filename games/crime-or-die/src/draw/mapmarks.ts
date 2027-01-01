@@ -24,9 +24,9 @@ import { hits } from "../features/hitlist/marks";
 import { givers, job } from "../features/jobs/marks";
 import { officers, patrols, shut, sirens, spikes } from "../features/police/marks";
 import { race, start } from "../features/races/marks";
+import { dens, waterDoors } from "../features/safehouses/marks";
 import { ships } from "../features/ships/marks";
 import { hospitals } from "./mapmarks/health";
-import { dens, waterDoors } from "./mapmarks/safehouses";
 import type { BigPart, SmallPart } from "./markpart";
 
 export const SMALL: readonly SmallPart[] = [

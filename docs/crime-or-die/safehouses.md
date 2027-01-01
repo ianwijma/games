@@ -157,8 +157,8 @@ Row 135: a hatch with a purple frame at the closest pier, with a passage to the 
 | The police | They do not come in, and lose you as always: when you were hidden long enough                                |
 | At night   | Shut, as the front door                                                                                      |
 
-- **How:** `play/waterdoor.ts` finds the spots from the map alone: dry ground with room for a hatch, close to where a boat lies. So
-  the map did not change, and old cities have them too. `draw/waterdoor.ts` draws them.
+- **How:** `features/safehouses/rules.ts` finds the spots from the map alone: dry ground with room for a hatch, close to where a boat
+  lies. So the map did not change, and old cities have them too. `draw.ts` beside it draws them.
 
 ## At night
 
@@ -176,18 +176,19 @@ Row 135: a hatch with a purple frame at the closest pier, with a passage to the 
 
 ## How it fits in
 
-| Question              | Who says so                                                                                    |
-| --------------------- | ---------------------------------------------------------------------------------------------- |
-| Which look            | Every device works it out from the city (`densOf` in `shops/den.ts`), in the order of the vote |
-| The floor             | One room like the ground floor of a mall (`Mall.den`), with a door that is the only way in     |
-| What it looks like    | The things of all shops (`draw/room.ts`), and what only a safehouse has (`draw/den.ts`)        |
-| The money of the team | The owner's device. A page asks with "spend", and what is not there is not spent               |
-| An upgrade            | The owner's device: `better` in `room/run.ts`. Until it said yes, nothing changes on a page    |
-| What one does         | `play/upgrades.ts`. Your own page counts what hurts you, and the owner's device what pays      |
-| A car of the team     | The game knows what stands where (`Head.garage`), and saves it: `features/garages/round.ts`    |
-| What the garage sells | `play/garage.ts`: what there is to do at a place, and for how much                             |
-| Which car that is     | A loose car like all others, but its `from` is a badge: `own:0` for the first place            |
-| Where it waits        | On the closest place of a parked car: `sendsOut` in `room/city.ts`                             |
-| The garage door       | Found like the chop shops, with the same rules: `play/chops.ts`                                |
-| Who stands on it      | The owner's device sees that from where everybody is. No button and no message                 |
-| A reload              | You stand before the door again, and at night in the room                                      |
+| Question               | Who says so                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| Which look             | Every device works it out from the city (`densOf` in `shops/den.ts`), in the order of the vote |
+| The floor              | One room like the ground floor of a mall (`Mall.den`), with a door that is the only way in     |
+| What it looks like     | The things of all shops (`draw/room.ts`), and what only a safehouse has (`draw/den.ts`)        |
+| The money of the team  | The owner's device. A page asks with "spend", and what is not there is not spent               |
+| An upgrade             | The owner's device: `better` in `room/run.ts`. Until it said yes, nothing changes on a page    |
+| What one does          | `play/upgrades.ts`. Your own page counts what hurts you, and the owner's device what pays      |
+| A car of the team      | The game knows what stands where (`Head.garage`), and saves it: `features/garages/round.ts`    |
+| What the garage sells  | `play/garage.ts`: what there is to do at a place, and for how much                             |
+| Which car that is      | A loose car like all others, but its `from` is a badge: `own:0` for the first place            |
+| Where it waits         | On the closest place of a parked car: `sendsOut` in `room/city.ts`                             |
+| The garage door        | Found like the chop shops, with the same rules: `play/chops.ts`                                |
+| What one does in there | Coming home, NEXT DAY, the report, the door at the water: `features/safehouses/player.ts`      |
+| Who stands on it       | The owner's device sees that from where everybody is. No button and no message                 |
+| A reload               | You stand before the door again, and at night in the room                                      |

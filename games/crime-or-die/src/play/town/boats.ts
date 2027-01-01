@@ -1,6 +1,6 @@
 /**
  * What lies at the piers, from the map: where somebody can step into a boat, the closest ones and the marinas. Many ask these. A boat that
- * came loose is in `features/boats/`, who buys one in `features/dealers/`, and the hatch of a safehouse in `play/waterdoor.ts`. No screen.
+ * came loose is in `features/boats/`, who buys one in `features/dealers/`, and the hatch of a safehouse in `features/safehouses/`. No screen.
  */
 import { ashore } from "../afloat";
 import type { Kerb } from "../kerb";
