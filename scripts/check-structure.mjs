@@ -13,7 +13,8 @@
 // Red:     - a folder that takes a value from a folder it may not use, and the same for what the host loads
 //          - a circle of files that take values from each other, and a file that changes another file when it loads
 //          - who takes something, a type too, through a file under "barrels" and is in no folder that is named there
-//          - a style sheet that loads at another place than under "sheets", and two entries there that disagree about an order
+//          - a style sheet that loads at another place than under "sheets". There, two entries that disagree about an order, and a sheet of
+//            one of them between two that both have. What loads later with `import()`, and a page that is not there, it does not check
 //          - a feature folder that breaks a rule: see "A feature folder" below, and "features" in structure.json
 //          - a file under "contracts" that takes a value
 //          - an `export … from` that is not under "reexports"
@@ -573,6 +574,28 @@ export function sheetsThatDisagree(sheets) {
           "    When two pages do not agree, the bundler takes it that the order makes no difference. It may join such sheets in one file that\n" +
           "    both pages get, and then one of them looks different. Only the built site shows that.\n" +
           `    Let both load them in the same order, and put them so under "sheets" in ${RULES}.`,
+      ];
+    }),
+  );
+}
+
+/**
+ * A sheet of one entry that stands between two that another entry has as well. What both share goes in one file, when it is small enough, and
+ * this one then loads behind all of it, or before. So it moved, though both entries agree: in part Q6 that was `room.css`, with the casino.
+ */
+export function sheetsBetween(sheets) {
+  const all = Object.entries(sheets);
+  return all.flatMap(([entry, own]) =>
+    all.flatMap(([other, theirs]) => {
+      if (other === entry) return [];
+      const shared = own.map((sheet) => theirs.includes(sheet));
+      const [first, last] = [shared.indexOf(true), shared.lastIndexOf(true)];
+      const between = own.slice(first, last).filter((_, i) => !shared[first + i]);
+      if (between.length === 0) return [];
+      return [
+        `${between.join(" and ")} loads between two sheets that ${other} has too, with ${entry}.\n` +
+          "    The bundler may join all that both pages share in one file, and then this one loads behind all of that. Only the built site shows it.\n" +
+          `    What both share stands together: ${own[first]} up to ${own[last]}. Import what only ${entry} has behind that.`,
       ];
     }),
   );
@@ -1139,7 +1162,7 @@ export function judge(seen, rules, text = "") {
       problems.push(`${entry} is gone. Name the file it is now, under "sheets", or take it out.`);
     }
   }
-  problems.push(...sheetsThatDisagree(rules.sheets ?? {}));
+  problems.push(...sheetsThatDisagree(rules.sheets ?? {}), ...sheetsBetween(rules.sheets ?? {}));
   for (const inside of seen.inCircles) {
     const added = new Set(inside.filter((e) => isNew("circles", { from: e.from, to: e.to })));
     const shown = new Set();

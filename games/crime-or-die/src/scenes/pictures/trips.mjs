@@ -248,7 +248,7 @@ async function playOnTheStreet(eye) {
   await eye.shoot("city/in-a-shop");
 }
 /** Every game there is on a phone. A big screen only has those with CSS of their own for that: each one takes seconds to start. */
-async function playTheGames(eye) {
+export async function playTheGames(eye) {
   await goIn(eye, "The Embezzagio");
   await eye.shoot("city/casino");
   await playAll(eye, "city/casino", [
