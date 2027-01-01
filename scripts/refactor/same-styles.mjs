@@ -505,13 +505,63 @@ async function theRound(eye) {
   await eye.run(1);
   await sees(eye, "round, a job goes on, and its app");
   await eye.tap(".cod-phone-x");
+  await aNight(eye);
   await phone(eye);
   await eye.tap(".cod-apps button:has-text('Cheats')");
   await eye.tap(button("15 seconds left"));
   await eye.tap(".cod-phone-x");
-  await eye.until(".cod-night", { seconds: 30 });
+  await eye.until(".cod-night[data-over]", { seconds: 30 });
   await eye.run(3);
   await sees(eye, "round, it is over");
+}
+
+/** Puts who plays on the spot in the safehouse where the next day begins. Runs in the page: the game itself says where that is. */
+const standsOnNextDay = () => {
+  const { world } = window.codRoom;
+  const { hero } = world;
+  const [x0, y0] = [hero.x, hero.y];
+  for (let dx = -40; dx <= 40; dx += 0.5)
+    for (let dy = -40; dy <= 40; dy += 0.5) {
+      Object.assign(hero, { x: x0 + dx, y: y0 + dy, v: 0 });
+      if (world.waitsAtGo()) return;
+    }
+  throw new Error("There is nowhere to begin the next day");
+};
+/**
+ * The end of a day for who plays alone: the quota is there, and the phone says so. The app about the day, the night in the safehouse, and the
+ * report. Then the next day begins, with a vote of its own. What needs a friend, such as who still has to come, is in `same-sheets.mjs`.
+ */
+async function aNight(eye) {
+  await phone(eye);
+  await eye.tap(".cod-apps button:has-text('Cheats')");
+  await eye.tap(button("Bank $5,000"));
+  await eye.tap(".cod-phone-x");
+  // That of the day, and not that of a job.
+  await eye.until(".cod-buzzes > p[role='status']", { seconds: 10 });
+  await eye.run(1);
+  await sees(eye, "round, the quota is there");
+  await phone(eye);
+  await eye.tap(".cod-apps button:has-text('Today')");
+  await eye.run(1);
+  await sees(eye, "round, the quota is there, and its app");
+  await eye.tap(".cod-today button");
+  await eye.until("section[aria-label='The next day']", { seconds: 10 });
+  if ((await eye.page.locator(".cod-phone-x").count()) > 0) await eye.tap(".cod-phone-x");
+  await eye.run(1);
+  await sees(eye, "round, the night");
+  await eye.page.evaluate(() => window.codRoom.world.report());
+  await eye.until(".cod-night");
+  await eye.run(1);
+  await sees(eye, "round, the report of the day");
+  await eye.tap(`.cod-night ${button("Back")}`);
+  await eye.until(".cod-night", { gone: true });
+  await eye.page.evaluate(standsOnNextDay);
+  await eye.until(".cod-morning", { seconds: 20 });
+  await eye.run(1);
+  await sees(eye, "round, the second morning");
+  await eye.tap(".cod-home");
+  await eye.until(".cod-play");
+  await eye.run(2);
 }
 
 /**
