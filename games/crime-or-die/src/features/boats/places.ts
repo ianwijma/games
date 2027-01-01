@@ -1,6 +1,6 @@
 /** The boat of the team, and where others lie. */
-import type { PlacePart } from "../placepart";
-import { farFrom, farText } from "../placewords";
+import type { PlacePart } from "../../play/placepart";
+import { farFrom, farText } from "../../play/placewords";
 
 export const ownBoat: PlacePart<true> = {
   list: ({ ownBoat, hero }) => ({

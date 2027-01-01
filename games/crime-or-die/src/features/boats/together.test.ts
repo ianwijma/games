@@ -3,11 +3,11 @@
  * moment both have it on their page. The device of the owner says who was first, and there is only ever one of that boat.
  */
 import { beforeEach, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Loose } from "../play/loose";
-import { type Page, TestRoom } from "./testroom";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { Loose } from "../../play/loose";
+import { type Page, TestRoom } from "../../room/testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

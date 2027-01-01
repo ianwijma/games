@@ -1153,7 +1153,7 @@ export class Town {
   berthAt(marina: Marina, x: number, y: number): (Spot & { key: string }) | null {
     return berthAt(this, marina, x, y);
   }
-  /** See `boats.ts`. It is a line here because the town of the owner's device writes down whom it has to tell. */
+  /** See `features/boats/rules.ts`. It is a line here because the town of the owner's device writes down whom it has to tell. */
   moors(who: Guest, car: Loose, moor: Moor | null) {
     this.systems.boats.moors(who, car, moor);
   }
