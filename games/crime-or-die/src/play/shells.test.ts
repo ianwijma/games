@@ -9,7 +9,7 @@ import { type ArmId, numberOfArm } from "../people/arms";
 import type { Guest } from "./guest";
 import type { Nearby } from "./nearby";
 import { PATROL } from "./officer";
-import { FUSE, highAt, POOL, POOL_BURNS, type Pool, Shells, spotOf } from "./shells";
+import { FUSE, highAt, POOL, POOL_BURNS, type Pool, Shells, spotOf, wideOf } from "./shells";
 import { paperStreet, type Told } from "./testshells";
 
 const near = (n: number) => expect.closeTo(n, 6);
@@ -71,6 +71,11 @@ describe("on its way", () => {
     const highs = (shell: typeof thrown) => [0, 6, 12].map((gone) => spotOf({ ...shell, gone }).z);
     expect(highs(thrown)).toEqual([near(1.3), near(0.65 + 2.3), near(0)]);
     expect(highs(lobbed)).toEqual([near(1.3), near(0.65 + 0.8), near(0)]);
+    // Less than a metre is a way too.
+    expect(spotOf({ ...thrown, far: 0.5, gone: 0.25 }).z).toBeCloseTo(
+      highAt("molotov", 0.5, 0.5),
+      9,
+    );
     // What goes no distance at all is there already.
     expect(spotOf({ ...thrown, far: 0, gone: 0 }).z).toBeCloseTo(highAt("molotov", 1, 0), 9);
   });
@@ -262,6 +267,17 @@ describe("what stops it", () => {
     expect(army(behind)).toBeCloseTo(8.55, 6);
   });
 
+  test("a grenade stays where somebody stopped it, also when they walk on", () => {
+    const { town, walker, sends, steps, lands, heard } = start();
+    walker("w", 6, 0);
+    const shell = sends("grenade");
+    steps(30);
+    expect([shell.gone, shell.lies > 0]).toEqual([near(5.55), true]);
+    town.flow.people.walkers.length = 0;
+    lands();
+    expect(eastOf(heard("burst"))).toBeCloseTo(5.55, 6);
+  });
+
   test("in a shop nothing stops it on its way: how far it goes is worked out by who is in there", () => {
     const { walker, wall, ann, sends, lands, heard } = start();
     walker("outside", 5, 0);
@@ -320,7 +336,10 @@ describe("the helicopter of the police", () => {
   test("nothing else does, and not in a shop, of the army, or when it falls already", () => {
     expect(whats(meets("cannon", { x: 9, y: 0 }))).toEqual(["burst"]);
     expect(whats(meets("rocket", { x: 9, y: 0 }, { shop: 77 }))).toEqual(["boom"]);
-    expect(whats(meets("rocket", { x: 9, y: 0 }, { by: PATROL }))).toEqual(["burst"]);
+    // What the army sends off would stop in her.
+    const aside = ({ ann }: On) => Object.assign(ann.hero, { x: -50 });
+    const army = meets("rocket", { x: 9, y: 0 }, { by: PATROL }, aside);
+    expect([whats(army), eastOf(army)]).toEqual([["burst"], 20]);
     expect(whats(meets("rocket", { x: 9, y: 0, falls: {} }))).toEqual(["burst"]);
     // Of nobody it does, and nobody is paid for it.
     expect(meets("rocket", { x: 9, y: 0 }, { by: null }).at(-1)).toEqual(["hit", 50, null]);
@@ -353,6 +372,11 @@ describe("where it lands", () => {
     lands();
     const bang = { wrecks: 5.5, pushes: 10.5, ...BANG };
     expect(heard()).toEqual([["burst", { x: 12, y: 0, h: 2 }, bang, "ann", null, null]]);
+  });
+
+  test("who aims sees how wide it is there: what it wrecks, or the fire. Of what wrecks nothing a small ring", () => {
+    const kinds = ["rocket", "grenade", "teddy", "party", "molotov", "bullets"] as const;
+    expect(kinds.map(wideOf)).toEqual([5.5, 3.4, 6.5, 1.2, POOL, POOL]);
   });
 
   test("a grenade lies there for 1.2 seconds and a bear twice as long, each by its own clock", () => {
@@ -638,6 +662,21 @@ describe("a fire on the street", () => {
       car("two", 1, 0);
     });
     expect(two.map(([, c]) => c)).toEqual(["one", "two"]);
+  });
+
+  test("up on a bridge it only reaches what stands and drives up there", () => {
+    const reached = (h: number) =>
+      scorches(
+        ({ kerb, ann, body, car }) => {
+          kerb("tree", ann.near, "tree", 1, 0, { h });
+          kerb("parked", ann.near, "car", 1, 0, { h });
+          body("b", 1, 0, { h });
+          car("c", 1, 0, { h });
+        },
+        { h: 5 },
+      ).map(([, who]) => who);
+    expect(reached(5.5)).toEqual(["tree", "parked", "b", "c"]);
+    expect([reached(0), reached(-5)]).toEqual([[], []]);
   });
 
   test("in a shop it only throws down who came in from the street", () => {

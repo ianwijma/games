@@ -65,6 +65,8 @@ test("it lies where it came down for 0.45 seconds and does nothing there. Then i
   ];
   steps(3);
   expect([one.gone, one.rests, two.rests, later.rests]).toEqual([1, near(STEP), near(STEP), 0]);
+  // It has no clock of its own, as a grenade has: it does not bounce.
+  expect(one.lies).toBe(0);
   steps(26);
   expect(shells.all).toHaveLength(3);
   expect([one.gone, one.rests]).toEqual([1, near(27 * STEP)]);
@@ -132,10 +134,19 @@ test("news of a bang takes away what came down there, and what is on its way the
     [false, true, false],
     [false, false, true],
   ]);
+  const low = comes("rocket", { x: 10, y: -5 });
+  shells.over(11, 5, 1.1);
+  expect(shells.all.map((s) => [s === far, s === low])).toEqual([
+    [true, false],
+    [false, true],
+  ]);
+  shells.over(11, -5, 1.1);
   // Where it is by now, and not where it began.
   Object.assign(far, { far: 12, gone: 8 });
+  shells.over(16, 0, 0.5);
+  expect(shells.all.map((s) => s === far)).toEqual([true]);
   shells.over(24, 0, 0.5);
-  expect(shells.all.map((s) => s === other)).toEqual([true]);
+  expect(shells.all).toEqual([]);
 });
 
 test("a grenade that only just lies there stays when something else goes off. The one that had its time goes", () => {
