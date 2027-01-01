@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import type { Piece } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
-import { drawHoles } from "./room";
+import { drawHoles } from "./room/broken";
 import { Solids } from "./solids";
 
 const SHOP = { key: "0:1:0", x: 0, y: 0, ux: 1, uy: 0, wide: 8, deep: 6, seed: 3 } as Unit;
