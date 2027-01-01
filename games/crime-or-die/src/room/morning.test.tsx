@@ -287,6 +287,7 @@ describe("the map", () => {
     // Another width alone, and then another height alone.
     size = [600, 600];
     picture(100);
+    expect([canvas().width, canvas().height]).toEqual([900, 900]);
     size = [600, 400];
     picture(200);
     expect([canvas().width, canvas().height]).toEqual([900, 600]);
