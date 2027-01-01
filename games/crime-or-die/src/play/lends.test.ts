@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
+import { LiveCity } from "../room/city";
 import { Page } from "../room/testroom";
 import type { Pad } from "./pads";
 import { policeTown } from "./testpolice";
@@ -70,6 +71,26 @@ describe.each(TOWNS)("%s", (_, make) => {
     expect(war.mock.calls).toEqual([[w]]);
   });
 
+  test("each asks the town anew, so who takes the place of a system is asked from then on", () => {
+    const own = make();
+    const { ground, flow } = own;
+    const asks = () => [
+      ...[ground.carries(1, 2, 3), flow.people.deckAt?.(1, 2, 3), ground.floats(1, 2, 3)],
+      flow.rescue.avoids({ x: 1, y: 2 } as never),
+    ];
+    expect(asks()).toEqual([false, null, false, false]);
+    const { hoses } = own.systems.fire;
+    Object.assign(own.systems, {
+      ships: { under: () => ({ plan: { deck: 7 } }) },
+      rafts: { under: () => ({}) },
+      fire: { hoses: null },
+    });
+    Object.assign(own.police, { army: { inWar: () => true } });
+    expect(asks()).toEqual([true, 7, true, true]);
+    // But the brigade: it got its hoses when the town was made, and keeps those.
+    expect(flow.brigade.hosing).toBe(hoses);
+  });
+
   test("what the team had made better counts at once, and is gone with the team", () => {
     const { dealers, jobs } = town.systems;
     const car = town.free(vehicleOf("merrow"), [1, 2, 3], 0.5, HERE.x, HERE.y, 0);
@@ -88,4 +109,25 @@ describe.each(TOWNS)("%s", (_, make) => {
     town.shared = null;
     expect([knows(), pays(), town.shared]).toEqual([[0, 0], plain, null]);
   });
+});
+
+test("after a night, in this city or in another one, all of them are of the new town", () => {
+  const settings = { ...defaults(), ...PLAIN };
+  const live = new LiveCity(city, settings, 100);
+  for (const night of [() => live.dawn(), () => live.move(city, settings)]) {
+    const [old, was] = [live.town, live.flow];
+    vi.spyOn(old.systems.ships, "under").mockReturnValue({ plan: { deck: 7 } } as never);
+    vi.spyOn(old.systems.rafts, "under").mockReturnValue({} as never);
+    vi.spyOn(old.police.army, "inWar").mockReturnValue(true);
+    const asks = ({ ground, flow }: Pick<Town, "ground" | "flow">) => [
+      ...[ground.carries(1, 2, 3), flow.people.deckAt?.(1, 2, 3), ground.floats(1, 2, 3)],
+      flow.rescue.avoids({ x: 1, y: 2 } as never),
+    ];
+    expect(asks(old)).toEqual([true, 7, true, true]);
+    night();
+    expect([live.town === old, live.flow === was]).toEqual([false, false]);
+    expect(asks(live.town)).toEqual([false, null, false, false]);
+    expect(live.flow.brigade.hosing).toBe(live.town.systems.fire.hoses);
+    expect(live.flow.brigade.hosing).not.toBe(was.brigade.hosing);
+  }
 });
