@@ -10,7 +10,7 @@ import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import { RAISED } from "../map/viaducts";
 import type { Area } from "./areas";
-import type { Body, Service } from "./body";
+import { type Body, busId, type Service } from "./body";
 import { Flow } from "./flow";
 import type { Lane } from "./lanes";
 import { Line } from "./line";
@@ -323,6 +323,53 @@ describe("trams and buses", () => {
     expect(there()).toBe(false);
     flow.advance(now + s.round + 2, round(at));
     expect(there()).toBe(true);
+  });
+
+  test("one that comes late to a stop still stands there for four seconds", () => {
+    for (const s of some) {
+      const k = s.phases.findIndex((p, i) => {
+        const next = s.phases[i + 1];
+        return p.from === p.to && next && next.leg === p.leg && next.to - next.from > 60;
+      });
+      const [stop, next] = [s.phases[k], s.phases[k + 1]];
+      if (!stop || !next) throw new Error("It never stops");
+      // It should have left eight seconds ago, and it only just got there.
+      const now = momentOf(s, 0, next.time + 8);
+      const flow = looks(spotOf(s, 0, now) as Spot, { cars: 0, lines: true, now });
+      const late = flow.bodies.find((b) => b.service === s && b.number === 0);
+      if (!late) throw new Error("It is not here");
+      Object.assign(late, { phase: k, s: stop.to, was: stop.to, v: 0, stood: 0 });
+      let steps = 0;
+      for (; late.phase === k && steps < 100; steps++) filmOf(flow, 1);
+      // A tenth of a second each, and the last digit of their sum can go either way.
+      expect(Math.abs(steps - 40), s.kind).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("a car that made room for one comes back to its own place later", () => {
+    const s = some[0] as Service;
+    const k = s.phases.findIndex(({ from, to }) => to - from > 120);
+    const begins = s.phases[k]?.time as number;
+    const now = momentOf(s, 0, begins + ((s.phases[k + 1]?.time ?? s.round) - begins) * 0.5);
+    const at = spotOf(s, 0, now) as Spot;
+    const flow = new Flow(city, services);
+    Object.assign(flow, { cars: 90, walkers: 0, hour: 12 });
+    // Until in a moment somebody else drives it.
+    flow.keepAway([[busId(s.id, 0), now + 0.05]]);
+    flow.advance(now, round(at));
+    expect(flow.bodies.some((b) => b.service === s && b.number === 0)).toBe(false);
+    const car = flow.bodies.find((b) => b.id >= 0);
+    if (!car) throw new Error("No car here");
+    const line = new Line([at.x - 30, at.x + 30], [at.y, at.y]);
+    Object.assign(car, { pieces: [{ line, start: 0, skip: 0 }], crossings: [] });
+    Object.assign(car, { s: 30, was: 30, v: 0, top: 0 });
+    filmOf(flow, 5);
+    expect(flow.bodies.some((b) => b.service === s && b.number === 0)).toBe(true);
+    expect(flow.bodies).not.toContain(car);
+    // Somebody looks away and back.
+    flow.advance(flow.now + 0.1, round({ x: 5e4, y: 5e4 }));
+    flow.advance(flow.now + 0.1, round(at));
+    expect(flow.bodies.map((b) => b.id)).toContain(car.id);
   });
 
   test("one at a time when there is no time for more in this picture", () => {
