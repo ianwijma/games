@@ -267,14 +267,15 @@ describe("officers in a station", () => {
   test("are pushed away from a wall they stand against (feedback 366)", () => {
     const plan = { walls: [across(A + 20.8)] };
     const [s, p, q] = row([20.9, 20.8], plan) as [Inside, Worker, Worker];
-    s.room.grid.cells.fill(0);
     for (const { duty } of [p, q]) duty.hold = 9;
+    const { grid } = s.room;
+    // The floor calls this the wall too.
+    expect(grid.isOpen(q.a, q.b)).toBe(false);
     noTime(s);
     expect(q.a).toBeCloseTo(A + 20.74, 9);
     // The same for a customer, by who plays at the other side of it.
     const t = paperShop({ guests: 1, ...plan });
     const [c] = who.guests(t) as [Person];
-    t.room.grid.cells.fill(0);
     put(c, A + 20.8, B);
     t.push({ a: A + 21.12, b: B }, 0);
     expect(c.a).toBeCloseTo(A + 20.73, 9);

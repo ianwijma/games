@@ -295,6 +295,8 @@ describe("in a police station", () => {
         world.town.police.accuse(world, 3);
         world.town.police.tick();
         s.alert({ a, b }, true);
+        const far = (p: Point) => Math.hypot(p.a - a, p.b - b);
+        const begun = new Map(s.people.map((p) => [p, far(p)]));
         for (let t = 0; t < 10; t += STEP) {
           put(hero, s, { a, b });
           Object.assign(hero, { v: 0, down: 0 });
@@ -308,10 +310,10 @@ describe("in a police station", () => {
           }
         }
         // And they do get there: standing still is no way to stay out of a wall.
-        const near = s.people.filter(
-          (p) => (p.duty?.hunts ?? 0) > 0 && Math.hypot(p.a - a, p.b - b) < 7,
-        );
-        expect(near.length, `${name}, ${a}, ${b}`).toBeGreaterThan(5);
+        const hunts = s.people.filter((p) => (p.duty?.hunts ?? 0) > 0 && p.down <= 0);
+        const came = hunts.filter((p) => (begun.get(p) ?? 0) > 9 && far(p) < 7);
+        expect(came.length, `${name}, ${a}, ${b}`).toBeGreaterThan(3);
+        expect(hunts.filter((p) => far(p) > 12).length, `${name}, ${a}, ${b}`).toBeLessThan(3);
       }
       expect(steps).toBeGreaterThan(5000);
       expect(walls, name).toEqual([]);

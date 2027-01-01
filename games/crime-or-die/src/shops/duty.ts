@@ -54,7 +54,8 @@ export interface Moment extends Stand {
   /** Which stop they are at or on their way to. */
   stop: number;
 }
-export type FindWay = (from: Point, to: Point) => Point[];
+/** `clear`: whether no wall stands between two spots, for who can stand right beside one. Without it the closest floor counts. */
+export type FindWay = (from: Point, to: Point, clear?: (p: Point, q: Point) => boolean) => Point[];
 
 interface Leg {
   /** Seconds into the round: when they leave for this stop, when they get there, and when they go on. */

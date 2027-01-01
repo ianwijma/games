@@ -73,9 +73,9 @@ export class Walk {
   }
 
   /** The way on foot from one spot to another. */
-  readonly way: FindWay = (from, to) => {
+  readonly way: FindWay = (from, to, clear) => {
     const { across, down } = this;
-    const [start, goal] = [this.enter(from), this.enter(to)];
+    const [start, goal] = [this.enter(from, clear), this.enter(to, clear)];
     const [s, g] = [start.cell, goal.cell];
     const came = new Int32Array(across * down).fill(-1);
     came[s] = s;
@@ -104,27 +104,34 @@ export class Walk {
       if (n === s) break;
     }
     cells.reverse();
-    // The first and the last are where they really are.
+    // The first and the last are where they really are. Right beside the post of a door they may have to go to its middle first.
     const chain: Cell[] = [
       this.onPlan(from),
-      ...cells.slice(start.inside ? 1 : 0, goal.inside ? -1 : undefined),
+      ...cells.slice(start.inside && !clear ? 1 : 0, goal.inside && !clear ? -1 : undefined),
       this.onPlan(to),
     ];
+    const last = chain.length - 1;
+    const spot = (k: number): Point => {
+      const [line, column] = chain[k] as Cell;
+      return k === 0 ? from : k === last ? to : spotOf(this.plan, this.site, line, column);
+    };
     const known = new Set([s, g]);
+    const goes = (k: number, next: number) =>
+      this.clear(chain[k] as Cell, chain[next] as Cell, known) &&
+      (!clear || clear(spot(k), spot(next)));
     const out: Point[] = [from];
-    for (let k = 0; k < chain.length - 1; ) {
+    for (let k = 0; k < last; ) {
       // Straight to the furthest one they can walk to.
-      let next = chain.length - 1;
-      while (next > k + 1 && !this.clear(chain[k] as Cell, chain[next] as Cell, known)) next--;
-      const [line, column] = chain[next] as Cell;
-      out.push(next === chain.length - 1 ? to : spotOf(this.plan, this.site, line, column));
+      let next = last;
+      while (next > k + 1 && !goes(k, next)) next--;
+      out.push(spot(next));
       k = next;
     }
     return out;
   };
 
   /** The place on the floor somebody is at, or the closest one. `inside`: they really are in it. */
-  private enter(p: Point): { cell: number; inside: boolean } {
+  private enter(p: Point, clear?: Parameters<FindWay>[2]): { cell: number; inside: boolean } {
     const [line, column] = this.cellOf(p);
     const { across, down, plan } = this;
     const c = plan[line]?.[column];
@@ -136,13 +143,18 @@ export class Walk {
     const [own, beside] = this.onPlan(p);
     // In metres: a sign of the drawing is not as wide as it is deep.
     const [deep, wide] = [this.site.deep / down, this.site.wide / across];
-    let [best, least] = [0, Number.POSITIVE_INFINITY];
+    let [best, least] = [-1, Number.POSITIVE_INFINITY];
     for (let l = 0; l < down; l++) {
       for (let k = 0; k < across; k++) {
         const far = Math.hypot((l - own) * deep, (k - beside) * wide);
-        if (far < least && this.open(l, k)) [best, least] = [l * across + k, far];
+        if (far >= least || !this.open(l, k)) continue;
+        // With a cupboard on this side, the floor behind the wall can be the closest one.
+        if (clear && !clear(p, spotOf(plan, this.site, l, k))) continue;
+        [best, least] = [l * across + k, far];
       }
     }
+    // In the wall itself nothing is clear, so then they take the closest one after all.
+    if (best < 0) return clear ? this.enter(p) : { cell: 0, inside: false };
     return { cell: best, inside: false };
   }
 

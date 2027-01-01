@@ -21,6 +21,7 @@ import { around } from "./sides";
 import type { Point } from "./spots";
 import { STATION_PLANS } from "./stationplans";
 import { onMapOf } from "./units";
+import { walled } from "./walled";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -440,6 +441,44 @@ describe("who works there", () => {
     expect(down()).toBe(0);
     const there = hit.filter((p) => p.duty?.here && p.pose !== "gone");
     expect(there.length).toBeGreaterThan(0);
+  });
+
+  it.each(KINDS)("finds a way from right against every wall, and never through one: %s", (kind) => {
+    const { room, plan, site } = oneOf(kind);
+    const { walls, halls } = room;
+    const clear = (p: Point, q: Point) => !walled(walls, p, q, true);
+    const [front] = halls?.exits ?? [];
+    if (!front) throw new Error("no door");
+    const from = { a: front.a - front.da * 1.5, b: front.b - front.db * 1.5 };
+    const floor = plan.flatMap((text, line) =>
+      [...text].flatMap((c, column) =>
+        c === FREE || DOORS.includes(c) ? [spotOf(plan, site, line, column)] : [],
+      ),
+    );
+    let tried = 0;
+    const wrong: string[] = [];
+    for (const w of walls) {
+      for (const part of [0.1, 0.5, 0.9]) {
+        const [a, b] = [w.a0 + (w.a1 - w.a0) * part, w.b0 + (w.b1 - w.b0) * part];
+        for (const p of [
+          { a, b: w.b0 - 0.05 },
+          { a, b: w.b1 + 0.05 },
+          { a: w.a0 - 0.05, b },
+          { a: w.a1 + 0.05, b },
+        ]) {
+          // Somebody can get there: there is floor on this side of it. Outside of the building there is none.
+          const beside = (q: Point) => Math.hypot(q.a - p.a, q.b - p.b) < 1 && clear(p, q);
+          if (!clear(p, p) || !floor.some(beside)) continue;
+          tried++;
+          for (const way of [halls?.way?.(p, from, clear), halls?.way?.(from, p, clear)]) {
+            const isWrong = !way || way.some((q, k) => k > 0 && !clear(way[k - 1] as Point, q));
+            if (isWrong) wrong.push(`${p.a.toFixed(2)}, ${p.b.toFixed(2)}`);
+          }
+        }
+      }
+    }
+    expect(tried).toBeGreaterThan(40);
+    expect(wrong).toEqual([]);
   });
 
   it("waits for you when you stand in the way, and then squeezes past", () => {

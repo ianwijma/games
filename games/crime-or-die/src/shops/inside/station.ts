@@ -8,7 +8,7 @@ import { GUN } from "../lawconsts";
 import { hasDuty, type Person } from "../person";
 import { ARM, isHunter, sendAfter } from "../shift";
 import type { Point } from "../spots";
-import { hasRoom } from "../walled";
+import { hasRoom, walled } from "../walled";
 import type { ThisShop } from "./shop";
 
 /** Metres from which an officer in a station sees what somebody does. */
@@ -83,7 +83,7 @@ export function calm(inside: ThisShop) {
 /** Those who go after somebody do not stand in each other. */
 export function apart(inside: ThisShop) {
   const all = inside.people.filter((p) => p.duty && p.duty.hunts > 0 && p.down <= 0);
-  const { grid } = inside.room;
+  const { grid, walls } = inside.room;
   all.forEach((p, n) => {
     for (const q of all.slice(0, n)) {
       const [da, db] = [p.a - q.a, p.b - q.b];
@@ -95,8 +95,10 @@ export function apart(inside: ThisShop) {
       const [a, b] = [p.a + ua * by, p.b + ub * by];
       // The floor knows a wall by the half metre. Beside a door that is too coarse, and they went into the post (feedback 366).
       const side = { a: a + ua * SHOULDERS, b: b + ub * SHOULDERS };
-      if (!hasRoom(inside.room.walls, p, { a, b }, side)) continue;
-      if (grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
+      if (!hasRoom(walls, p, { a, b }, side)) continue;
+      // Right against a wall they are in its half metre, and have to get out of that.
+      const leans = walled(walls, p, p, true);
+      if (leans || grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
     }
   });
 }

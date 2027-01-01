@@ -85,8 +85,9 @@ export class Shift {
     private readonly tender = false,
   ) {}
   private way(from: Point, to: Point): Point[] {
-    return this.room.halls?.way?.(from, to) ?? [to];
+    return this.room.halls?.way?.(from, to, this.clear) ?? [to];
   }
+  private readonly clear = (p: Point, q: Point) => !walled(this.room.walls, p, q, true);
 
   /** Before the people of this floor do their step. */
   begin(now: number, hour: number, people: readonly Person[]) {
@@ -171,8 +172,7 @@ export class Shift {
     let next = ahead();
     // Pushed aside by another one, the corner they were going to can lie behind a wall. Then they look for a way from here, and when there
     // is none they stand there: nobody goes through it (feedback 366). Who is in a wall already may get out.
-    const { walls } = this.room;
-    const shut = () => walled(walls, p, next, true) && !walled(walls, p, p, true);
+    const shut = () => !this.clear(p, next) && this.clear(p, p);
     let stands = shut();
     if (stands && duty.again < AGAIN - SOON) {
       p.path = this.way(p, hero);
