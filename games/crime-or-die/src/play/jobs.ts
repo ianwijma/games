@@ -21,21 +21,39 @@ import type { Town } from "./town";
 import { raised } from "./upgrades";
 
 /**
+ * The name of every job. Written out, and not taken from `LIST`: many only want the name, and that list loads all of them. The compiler holds
+ * the two against each other.
+ */
+export type JobId =
+  | "slow-money"
+  | "snow-day"
+  | "reality-check"
+  | "compact-cars"
+  | "ship-happens"
+  | "swing-shift";
+/** The compiler says here which job has a name and no line: as a name that is missing in `{}`. */
+const together = <List extends readonly JobDef[]>(
+  list: List,
+  _missing: Record<Exclude<JobId, List[number]["id"]>, never>,
+): List => list;
+/**
  * Every job, a line for each. **A new one goes at the end:** its place travels, and which cards a day has is a throw over this order. How to
  * make one is at the top of `jobcard.ts`.
  *
  * Not a light list with the cards and another one with who begins them, as the casino games have: whoever shows a card loads the town, and
  * so all of this, anyway.
  */
-const LIST = [
-  SLOW_MONEY,
-  SNOW_DAY,
-  REALITY_CHECK,
-  COMPACT_CARS,
-  SHIP_HAPPENS,
-  SWING_SHIFT,
-] as const satisfies readonly JobDef[];
-export type JobId = (typeof LIST)[number]["id"];
+const LIST = together(
+  [
+    SLOW_MONEY,
+    SNOW_DAY,
+    REALITY_CHECK,
+    COMPACT_CARS,
+    SHIP_HAPPENS,
+    SWING_SHIFT,
+  ] as const satisfies readonly (JobDef & { id: JobId })[],
+  {},
+);
 export const JOB_IDS: readonly JobId[] = LIST.map((def) => def.id);
 /** One thing of each of them, by its name. */
 const eachOf = <T>(what: (def: JobDef) => T) =>
