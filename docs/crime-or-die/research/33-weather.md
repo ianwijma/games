@@ -41,7 +41,7 @@ Cost is an estimate (I): **S** = extra sums in a shader we already run. **M** = 
 
 ## 0. What we have now
 
-Our camera, from `draw/view.ts` and `draw/shaders.ts` (M):
+Our camera, from `draw/view.ts` and `draw/shaders/` (M):
 
 - The lens is 0.645 at the default lean of 45%. Camera height `E` = view height / 2 / 0.645.
 - Walking view of 55 m (file 32): `E` = 43 m. Driving view of 150 m: `E` = 116 m. The game's own heights are not decided.

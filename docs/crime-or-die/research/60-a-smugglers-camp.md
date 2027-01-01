@@ -224,7 +224,7 @@ light on the ground do the work.
 | **Skipper**                        | 1        | Beard, yellow boots         | Hammock on the beach               | Sails the boat in                    | Pistol                       | Fireworks            |
 
 - **Together, first version:** 7 pistols, 4 shotguns, 3 rifles, 2 bats, 2 knives, a sniper rifle and a rocket launcher. 20.
-- **These seven can be in the hands of somebody who does not play already** (M, `BRAWLS` in `traffic/temper.ts`). The rifle, the
+- **These seven can be in the hands of somebody who does not play already** (M, `BRAWLS` in `people/temper.ts`). The rifle, the
   sniper rifle and the rocket are only for the army so far. Fists too, but who smuggles with those?
 - **New for people who do not play** (M): revolver, SMG, bottle, grenade, flamethrower, minigun, grenade launcher and fireworks. So
   "all kinds" can grow, two at a time.
@@ -521,5 +521,5 @@ Nobody decided on any of these.
 
 **Sizes.** R18 [Australian guideline for marinas, AS 3962, 2001](https://webstore.ansi.org/standards/sai/39622001), read in a copy, and there is a newer one of 2020 · R19 [Newquay slipway](https://historicengland.org.uk/listing/the-list/list-entry/1312227), [Southend](https://www.southendtimeline.co.uk/4/southend-timeline-southend-lifeboats-history-of-southend-on-sea.html), [boathouses in Hobart](https://heritage.tas.gov.au/Documents/Cornelian%20Bay%20Boathouses%20Guidelines.pdf) · R20 [Lookout towers](https://en.wikipedia.org/wiki/Observation_tower) · R21 [Steliko lookout](https://en.wikipedia.org/wiki/Steliko_Lookout) · R22 [Lantern in the museum of Rye](https://www.ryenews.org.uk/culture/a-history-of-rye-through-museum-objects-4) · R23 [Fire safety of a festival camp](https://quaggapedia.afrikaburn.com/index.php?title=FIRE%2C_FIRE_SAFETY)
 
-**Our own.** `play/guards.ts`, `features/ships/rules-crew.ts`, `traffic/temper.ts`, `shops/kinds.ts`, `shops/plan.ts`, `drive/vehicles.ts` and `draw/props*.ts`, and the pages [army](../army.md),
+**Our own.** `play/guards.ts`, `features/ships/rules-crew.ts`, `people/temper.ts`, `shops/kinds.ts`, `shops/plan.ts`, `drive/vehicles.ts` and `draw/props*.ts`, and the pages [army](../army.md),
 [ships](../ships.md), [weapons](../weapons.md), [boats](../boats.md), [hospitals](../hospitals.md) and [jobs](../jobs.md).

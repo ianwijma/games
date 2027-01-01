@@ -24,7 +24,7 @@ S: search summary only. `[n]` is the source list at the end. Research date: 2026
 | Fact                                                                                           | Tag | Where                         |
 | ---------------------------------------------------------------------------------------------- | --- | ----------------------------- |
 | One 32 px picture, 1.9 m wide, 5 coat colours, one skin and hair colour. Shoulders: 1.43 m     | M   | `draw/sprites.ts`, `props.ts` |
-| The sheet has room for 64 pictures, and 60 are used. A sprite costs 36 bytes                   | M   | `draw/shaders.ts`, `view.ts`  |
+| The sheet has room for 64 pictures, and 60 are used. A sprite costs 36 bytes                   | M   | `draw/shaders/`, `view.ts`    |
 | Downtown gets 2.2x people, leisure coast 1.8x, industry 0.4x. Countryside and airport get none | V   | `map/things.ts`               |
 | The map only gives places. The game brings its own people (row 171)                            | V   | `decisions.md`                |
 | The player walks about 4 m/s and sprints about 7 m/s                                           | V   | `map.md`                      |
