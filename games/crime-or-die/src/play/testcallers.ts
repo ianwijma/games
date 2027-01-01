@@ -165,8 +165,11 @@ export function paperStreet(near: Unit[] = [shop(1)], inner: Inner = {}) {
       return says.pavement;
     },
     reaches: (w: Walker & { takes?: number | null }) => w.takes ?? null,
-    sends: (w: Walker, x: number, y: number, arrives: () => void) =>
-      void said.sent.push({ w, at: [x, y], arrives }),
+    sends(w: Walker, x: number, y: number, arrives: () => void) {
+      // From here on they have something to do, so nobody sends them once more.
+      w.errand = { x, y, s: 0, arrives };
+      said.sent.push({ w, at: [x, y], arrives });
+    },
   };
   const guests = [player(...OUT[0])];
   const town = {

@@ -536,9 +536,16 @@ describe("somebody goes in", () => {
   });
 
   test("and once they are in there everybody knows, in the clothes of that one", () => {
-    const { looks, said, callers, walkers } = open(5);
+    const { looks, said, callers, walkers, town } = open(5);
     const place = placeOf(ID);
     callers.opens(place.own);
+    // Who is welcomed is known already, or they would look like somebody else in there.
+    const known: number[] = [];
+    const { welcomes } = town;
+    town.welcomes = (...all) => {
+      known.push(place.comings.callers.size);
+      welcomes(...all);
+    };
     looks();
     const [sent] = said.sent;
     const door = doorOf(V.trip);
@@ -550,6 +557,7 @@ describe("somebody goes in", () => {
     expect(said.welcomed).toEqual([[ID, caller, door]]);
     expect(said.welcomed[0]?.[1].look).toBe(walkers[0]?.look);
     expect([...place.comings.callers]).toEqual([[0, caller]]);
+    expect(known).toEqual([1]);
     expect(said.came).toEqual([]);
   });
 
@@ -743,12 +751,15 @@ describe("somebody goes in", () => {
     test("goes one at a time", () => {
       const street = start(
         both((a, b) => is(a, 3, 8) && is(b, 3, 8)),
-        passer(5),
+        ...[passer(5), passer(5)],
       );
       street.looks();
       expect(slots(street)).toEqual([0]);
       street.looks();
       expect(slots(street)).toEqual([0, 1]);
+      // Each of them goes in once.
+      expect(street.said.sent.map(({ w }) => w)).toEqual(street.walkers);
+      expect(street.said.sent[1]?.w).toBe(street.walkers[1]);
     });
 
     test("and looks at the next one when it is nothing with the first", () => {
@@ -880,10 +891,14 @@ describe("somebody comes out of a shop that nobody looks into", () => {
       street.at(V.until + 9);
       return street;
     };
-    const plays = start();
-    Object.assign(plays.guests[0] as Guest, { shop: ID });
-    plays.looks(3);
-    expect(plays.said.joined).toHaveLength(1);
+    // Whichever of them it is.
+    for (const n of [0, 1]) {
+      const plays = start();
+      plays.guests.push(player(5, 6));
+      Object.assign(plays.guests[n] as Guest, { shop: ID });
+      plays.looks(4);
+      expect(plays.said.joined, `player ${n}`).toHaveLength(1);
+    }
     const all = start();
     all.looks(3);
     expect(all.said.joined).toHaveLength(2);
