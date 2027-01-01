@@ -87,7 +87,7 @@ describe("cars that take the ferry", () => {
       expect(s).toBeDefined();
       ship = s?.n ?? 0;
       const brings = deck(ship).length;
-      seen.waits = Math.max(seen.waits, town.passengers.counts.waits[e]);
+      seen.waits = Math.max(seen.waits, town.systems.ferrycars.counts.waits[e]);
       let last = 99;
       while (lies()?.n === ship) {
         run(0.5);
@@ -165,11 +165,11 @@ describe("cars that take the ferry", () => {
     put(n, at[0], at[1] + 1.7);
     run(0.2);
     const people = new Map(deck(n).map(({ car }) => [car, car.aboard.length]));
-    for (const car of people.keys()) expect(town.passengers.keeps(car)).toBe(true);
+    for (const car of people.keys()) expect(town.systems.ferrycars.keeps(car)).toBe(true);
     // Whoever is off because somebody hit them does not go with the ferry any more: see `drivers.ts`.
     const drives = vi.spyOn(town.drivers, "has").mockReturnValue(true);
     try {
-      for (const car of people.keys()) expect(town.passengers.keeps(car)).toBe(false);
+      for (const car of people.keys()) expect(town.systems.ferrycars.keeps(car)).toBe(false);
     } finally {
       drives.mockRestore();
     }
@@ -178,7 +178,7 @@ describe("cars that take the ferry", () => {
     const { car } = hero;
     if (!car) throw new Error("They got into nothing");
     expect(car.aboard.length).toBeLessThan(people.get(car) ?? 0);
-    expect(town.passengers.keeps(car)).toBe(false);
+    expect(town.systems.ferrycars.keeps(car)).toBe(false);
     // Whoever drove it stands on the deck beside it, and not in the sea.
     const { ferries, people: folk } = flow;
     const own = folk.walkers.filter((w) => w.low > 1);
@@ -222,7 +222,7 @@ describe("cars that take the ferry", () => {
   test("without traffic there are none", () => {
     const { run, lies, deck, town } = begin("b", 0, 10, 0);
     run(30);
-    expect(town.passengers.counts.waits).toEqual([0, 0]);
+    expect(town.systems.ferrycars.counts.waits).toEqual([0, 0]);
     expect(deck(lies()?.n ?? 0)).toEqual([]);
   });
 });

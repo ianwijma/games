@@ -162,7 +162,7 @@ export function sea(about: Sea = {}) {
     Object.assign(world, { was: { x, y }, stood: null });
   };
   put(...spot);
-  const game: FerryCars = town.passengers;
+  const game: FerryCars = town.systems.ferrycars;
   /** The game goes on for so long. `each`: after every step. */
   const run = (seconds: number, each?: () => void) => {
     for (let t = 0; t < seconds - 1e-6; t += STEP) {

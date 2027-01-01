@@ -428,7 +428,7 @@ test("one after the other, and not off a ferry or a boat unless it burns", () =>
   expect(letOut).toHaveBeenCalledTimes(1);
   for (const says of [
     () => vi.spyOn(town.ships, "has").mockReturnValue(true),
-    () => vi.spyOn(town.passengers, "keeps").mockReturnValue(true),
+    () => vi.spyOn(town.systems.ferrycars, "keeps").mockReturnValue(true),
   ]) {
     letOut.mockClear();
     const has = says();

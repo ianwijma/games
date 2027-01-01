@@ -366,10 +366,6 @@ export class Town {
   get shells(): Systems["shells"] {
     return this.systems.shells;
   }
-  /** Cars of the game that go with the ferry. */
-  get passengers(): Systems["ferrycars"] {
-    return this.systems.ferrycars;
-  }
 
   // --- Who is here: see `town/guests.ts` ---
 
