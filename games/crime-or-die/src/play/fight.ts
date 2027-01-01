@@ -3,38 +3,20 @@
  * on whom or what. What that does to the town is in `town.ts`, the weapons themselves are in `people/arms.ts`, and the
  * way of a bullet is in `shots.ts`. No screen.
  */
-import { inBox, STEP, turnTo } from "../drive/car";
+import { STEP, inBox, turnTo } from "../drive/car";
 import { hash, unit } from "../map/num";
-import {
-  ARMS,
-  ARMS_INSIDE,
-  type Arm,
-  type ArmId,
-  armOf,
-  type Carry,
-  comesDown,
-  FLOORS,
-  type Gear,
-  type Gun,
-  inOrder,
-  isThrown,
-  mostFor,
-  NONE,
-  numberOfArm,
-  START,
-  takesBullets,
-} from "../people/arms";
+import { ARMS, ARMS_INSIDE, FLOORS, NONE, START, armOf, comesDown, inOrder, isThrown, mostFor, numberOfArm, takesBullets, type Arm, type ArmId, type Carry, type Gear, type Gun } from "../people/arms";
 import type { Friend } from "../people/health";
 import type { Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import type { Piece } from "../shops/pieces";
 import type { Walker } from "../traffic/walker";
 import { BROAD } from "./airborne";
-import { CANNON, isTank, paddingOf, trains } from "./army";
+import { CANNON, isTank, paddingOf } from "./army";
 import { boxesOf } from "./boxes";
 import { give, never, put, refill, wear } from "./fight/bullets";
 import { CLOSE_BY, LINGERS, MOST_TRACES } from "./fight/numbers";
-import { groupOf, nextOf, type Only, pickOf } from "./groups";
+import { groupOf, nextOf, pickOf, type Only } from "./groups";
 import { carOf } from "./guest";
 import { APART } from "./height";
 import type { End } from "./lives";
@@ -42,12 +24,13 @@ import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb } from "./nearby";
 import { Part } from "./part";
-import { type Line, lineThrough } from "./seats";
-import { fuseOf, SPEED } from "./shells";
+import { lineThrough, type Line } from "./seats";
+import { SPEED, fuseOf } from "./shells";
 import { endOf, outOf, roundAhead, type Stop } from "./shots";
 import type { Shove } from "./shove";
 import { further, isAtStreet, leaves, wayOf } from "./ways";
 import type { Wish, World } from "./world";
+import { mans, shooting, winding } from "./fight/trigger";
 
 /**
  * How another player has to be for a blow to land on them. "inside" and "gown" are on their feet in a building, and
@@ -66,10 +49,6 @@ interface Somebody {
 }
 /** How far to each side somebody looks for who to hit, in radians, when they do not aim. */
 const AHEAD = 1.5;
-/** Seconds a tap still counts that came before the gun was ready again. */
-const LATE = 0.35;
-/** How fast a player turns the turret of a tank, in radians per second, and seconds that a tap waits for that. */
-const [TURRET, LAYS] = [2.4, 1.6];
 
 /**
  * In a car: which gun comes out by itself, the first of these that they have bullets for. Everything with a `gun` that somebody can carry is
@@ -121,17 +100,17 @@ export class Fight extends Part {
     const { looks, arm } = this;
     return looks.until > this.me.now ? { dir: looks.dir, reach: arm.reach } : null;
   }
-  private look(dir: number, seconds: number) {
+  look(dir: number, seconds: number) {
     this.looks = { dir, until: Math.max(this.looks.until, this.me.now + seconds) };
   }
   /** How many metres away the mouse points. Without a mouse there is no end to it. */
-  private points = Number.POSITIVE_INFINITY;
+  points = Number.POSITIVE_INFINITY;
   /** The last bullets that anybody shot here. */
   readonly traces: Trace[] = [];
   /** Goes up when they pull the trigger and nothing comes out. */
   clicks = 0;
   /** Seconds before they can hit again. */
-  private rests = 0;
+  rests = 0;
   /** Seconds that the barrels of a minigun turn already: see `Arm.spins`. */
   spun = 0;
   private rolled = 0;
@@ -294,7 +273,7 @@ export class Fight extends Part {
     }
     const { tank } = this;
     if (tank) {
-      this.mans(tank, wish);
+      mans(this, tank, wish);
       return;
     }
     const wanted = wish.aim ?? null;
@@ -306,8 +285,8 @@ export class Fight extends Part {
     this.points = wish.exact && wish.far !== undefined ? wish.far : Number.POSITIVE_INFINITY;
     // One thumb cannot do both: whoever drives does not shoot with the handbrake on (row 151).
     const busy = hero.car !== null && wish.hand;
-    if (thrown) this.winding(busy ? { ...wish, fire: false, off: true } : wish, aim);
-    else this.shooting(wish, aim, busy);
+    if (thrown) winding(this, busy ? { ...wish, fire: false, off: true } : wish, aim);
+    else shooting(this, wish, aim, busy);
     if (this.aims !== null) this.look(this.aims, LINGERS);
     const { blow } = this;
     // They turn on while they hit or shoot, and it goes where they aim when it lands (feedback 142).
@@ -328,108 +307,15 @@ export class Fight extends Part {
   }
 
   /** A tap that came a bit too soon after the last shot: seconds that it still counts, and which way it was. */
-  private late = { left: 0, aim: null as number | null };
-  /** Hits or shoots as long as they hold the button, and once for every tap (feedback 177). */
-  private shooting(wish: Wish, aim: number | null, busy: boolean) {
-    const { late } = this;
-    const { spins = 0 } = this.arm;
-    // After a tap the barrels turn just long enough for one bullet.
-    late.left = wish.tap ? Math.max(LATE, spins + STEP * 3) : Math.max(0, late.left - STEP);
-    if (wish.tap) late.aim = aim;
-    const wants = (wish.fire || late.left > 0) && !busy;
-    this.spun = Math.max(0, Math.min(spins, this.spun + (wants ? STEP : -STEP * 1.5)));
-    if (!wants || this.rests > 0) return;
-    // Without anything in it, it clicks at once.
-    if (this.left !== 0 && this.spun < spins) return;
-    this.begin(aim ?? (wish.fire ? null : late.aim) ?? this.facing());
-    late.left = 0;
-  }
+  late = { left: 0, aim: null as number | null };
 
-  /**
-   * They drive a tank (feedback 230): its turret turns to where they aim, slower than anybody on foot does, and the cannon fires
-   * where the barrel points. A tap waits for that. Without aiming the turret stays as it is, and a shell goes straight on.
-   */
-  private mans(tank: Loose, wish: Wish) {
-    const wanted = wish.aim ?? null;
-    const aim = wanted !== null && !wish.exact ? this.helped(wanted) : wanted;
-    if (wish.tap) this.late = { left: LAYS, aim };
-    else this.late.left = Math.max(0, this.late.left - STEP);
-    const { late } = this;
-    const to = aim ?? (late.left > 0 ? late.aim : null);
-    const dir = trains(tank, to, TURRET * STEP);
-    this.points = Number.POSITIVE_INFINITY;
-    if (to !== null) {
-      this.aims = dir;
-      this.look(dir, LINGERS);
-    }
-    const there = to === null || Math.abs(turnTo(dir, to)) < 0.05;
-    if ((wish.fire || late.left > 0) && !wish.hand && there && this.rests === 0) {
-      this.begin(dir);
-      late.left = 0;
-    }
-    const { blow } = this;
-    if (!blow) return;
-    if (!blow.landed) {
-      blow.landed = true;
-      this.send(blow);
-    }
-    blow.t += STEP;
-    if (blow.t >= this.arm.every) this.blow = null;
-  }
+  // --- The button: see `fight/trigger.ts` ---
+
 
   /** What they hold back to throw it (feedback 176): which way it goes, and how many metres. */
   winds: { dir: number; far: number } | null = null;
   /** They let go of the button, but their arm is not ready yet. */
-  private lets = false;
-  /** Something to throw goes when they let go of the button. Until then they aim, and can still change their mind. */
-  private winding(wish: Wish, aim: number | null) {
-    if (wish.off) {
-      [this.winds, this.lets] = [null, false];
-      return;
-    }
-    if (wish.fire && this.left === 0) {
-      if (this.rests === 0) this.begin(0);
-      return;
-    }
-    if (wish.fire) {
-      const dir = aim ?? this.facing();
-      this.winds = { dir, far: this.throwsTo(wish, dir) };
-      this.lets = false;
-    } else this.lets ||= this.winds !== null;
-    const { winds } = this;
-    if (!winds) return;
-    [this.aims, this.points] = [winds.dir, winds.far];
-    if (!this.lets || this.rests > 0) return;
-    this.begin(winds.dir, winds.far);
-    [this.winds, this.lets] = [null, false];
-  }
-  /** How far it goes: to the mouse, as far as the thumb is out, or else to whoever is in front of them. */
-  private throwsTo(wish: Wish, dir: number): number {
-    const { reach } = this.arm;
-    const { exact, far = reach, out = null } = wish;
-    if (exact) return far;
-    if (out !== null) return CLOSE_BY + (reach - CLOSE_BY) * out;
-    const [best] = this.targets(reach)
-      .filter((t) => Math.abs(turnTo(dir, t.to)) < 0.3 && t.far > CLOSE_BY)
-      .sort((a, b) => a.far - b.far);
-    return best?.far ?? reach * 0.6;
-  }
-
-  private begin(dir: number, far?: number) {
-    const { arm } = this;
-    if (this.left === 0) {
-      this.clicks++;
-      this.rests = 0.35;
-      return;
-    }
-    const { left } = this;
-    if (left !== null && !this.endless) this.put(this.armed, left - 1);
-    this.blows = (this.blows + 1) & 255;
-    // One hand after the other.
-    const side = this.blows % 2 === 1 ? 1 : -1;
-    this.blow = { t: 0, dir, side, landed: false, ...(far !== undefined && { far }) };
-    this.rests = arm.every;
-  }
+  lets = false;
 
   /** The other players that something can land on. Never who sits in the same car: that counts as one (row 99). */
   private get mates(): Friend[] {
@@ -520,7 +406,7 @@ export class Fight extends Part {
     if (shop === me.inside) shop.panic(shop.toRoom(x, y), "blow", me.foeIn(shop), "runs");
   }
   /** Everybody who stands on this floor, and how far away and which way that is. */
-  private targets(reach: number): { far: number; to: number }[] {
+  targets(reach: number): { far: number; to: number }[] {
     const { hero } = this.me;
     const { flying } = this.me.town.systems.helicopters;
     // Whoever aims at the helicopter with a thumb gets some help too.
@@ -535,7 +421,7 @@ export class Fight extends Part {
     });
   }
   /** Which way a blow goes when they do not aim: at who stands closest in front of them, or straight on. */
-  private facing(): number {
+  facing(): number {
     const { hero } = this.me;
     const { gun, reach } = this.arm;
     const ahead = Math.atan2(hero.dy, hero.dx);
@@ -548,7 +434,7 @@ export class Fight extends Part {
     return best?.to ?? ahead;
   }
   /** Bends to whoever is closest to where they aim, when that is only a little off. */
-  private helped(aim: number): number {
+  helped(aim: number): number {
     const { reach, wide } = this.arm;
     const off = (t: { to: number }) => Math.abs(turnTo(aim, t.to));
     const [best] = this.targets(reach)
@@ -714,7 +600,7 @@ export class Fight extends Part {
   }
 
   /** A rocket or a bottle leaves their hands. */
-  private send({ dir, far: points }: { dir: number; far?: number }) {
+  send({ dir, far: points }: { dir: number; far?: number }) {
     const { me, armed, arm } = this;
     const { x, y, h } = me.hero;
     const { far, out, panes } = this.sight(dir, points);
