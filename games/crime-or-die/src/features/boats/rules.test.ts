@@ -1,6 +1,6 @@
 /**
  * Loose boats, on the town alone: a wreck that goes down, one that lies still in the wind, who tied which one up, and one that sails and runs
- * into things. The sea is made by hand: see `testsea.ts`. How a boat moves by itself is in `drive/boat.test.ts` and `play/afloat.test.ts`:
+ * into things. The sea is made by hand: see `play/town/testsea.ts`. How a boat moves by itself is in `drive/boat.test.ts` and `play/afloat.test.ts`:
  * here the same is done to a copy, and the town has to come to the same.
  */
 import { expect, test, vi } from "vitest";

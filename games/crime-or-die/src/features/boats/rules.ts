@@ -1,7 +1,7 @@
 /**
  * Every loose boat: one step of one that sails, one that lies still in the wind, a wreck that goes down, and who tied which one up. And what the
- * sea hears of all boats before each step. How a boat moves by itself is in `drive/boat.ts` and `afloat.ts`. Where somebody can step into one
- * that still lies at its pier: `town/boats.ts`. No screen.
+ * sea hears of all boats before each step. How a boat moves by itself is in `drive/boat.ts` and `play/afloat.ts`. Where somebody can step into
+ * one that still lies at its pier: `play/town/boats.ts`. No screen.
  */
 import {
   type Boost,

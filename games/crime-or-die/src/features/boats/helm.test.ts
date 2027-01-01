@@ -1,6 +1,6 @@
 /**
  * At the wheel of a boat: in which order the town is asked in one step, and two players with a boat each. All the rest of it stands in
- * `wheel.test.ts`, "at the wheel of a boat". How one sails: `town/boats.test.ts`.
+ * `wheel.test.ts`. How one sails: `rules.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { HANDS_OFF } from "../../drive/car";

@@ -1,6 +1,6 @@
 /**
  * How they jump from boat to boat. The boats lie on a street, so everything stands exactly where a test wants it. Real boats at sea:
- * `decks.test.ts`.
+ * `play/decks.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";

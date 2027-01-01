@@ -956,7 +956,7 @@ export class World extends Indoors implements Guest {
     return this.deck.pullsOpen();
   }
 
-  // --- From boat to boat: see `world/mooring.ts` ---
+  // --- From boat to boat: see `features/boats/player.ts` ---
 
   alongside(): { label: string; get: () => Loose } | null {
     return this.hopping.alongside();
@@ -1036,7 +1036,7 @@ export class World extends Indoors implements Guest {
     return sinking(this);
   }
 
-  // --- Tied up, and at anchor: see `world/mooring.ts` ---
+  // --- Tied up, and at anchor: see `features/boats/player.ts` ---
 
   get ownBoat(): { x: number; y: number; name: string } | null {
     return this.mooring.ownBoat;

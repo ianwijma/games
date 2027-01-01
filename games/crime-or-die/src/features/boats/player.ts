@@ -1,6 +1,6 @@
 /**
  * What somebody does with a boat: at its wheel, tying it up and dropping its anchor (row 479), and jumping over to the wheel of the one right
- * beside it. How one sails is a rule of the town: see `boats.ts`. No screen.
+ * beside it. How one sails is a rule of the town: see `rules.ts`. No screen.
  */
 import { type Box, HANDS_OFF, inBox, speedOf } from "../../drive/car";
 import { ROPE } from "../../drive/drift";
