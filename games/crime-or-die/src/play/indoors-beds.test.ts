@@ -7,8 +7,7 @@ import { levelsOf, roomOf } from "../shops/floors";
 import type { Point, Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { inUnit } from "../shops/units";
-import { type Way, mid, must, ward, lies, indoorCity } from "./testindoors";
-
+import { indoorCity, lies, mid, must, type Way, ward } from "./testindoors";
 
 vi.setConfig({ testTimeout: 60_000 });
 

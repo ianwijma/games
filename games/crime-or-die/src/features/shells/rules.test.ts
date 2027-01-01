@@ -11,7 +11,7 @@ import type { Guest } from "../../play/guest";
 import { PATROL } from "../../play/officer";
 import type { Told } from "../../play/testshells";
 import { spotOf } from "./rules";
-import { near, EAST, start, type On } from "./testthrown";
+import { EAST, near, type On, start } from "./testthrown";
 
 const whats = (all: readonly Told[]) => all.map(([what]) => what);
 /** How far to the east the first of these was. */

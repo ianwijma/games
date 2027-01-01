@@ -10,8 +10,7 @@ import { type Bang, BOOM } from "../bang";
 import type { Guest } from "../guest";
 import type { Loose } from "../loose";
 import { CHAIN } from "./rubble";
-import { AT, TURNS, BANG, near6, MERROW, SHIP, away, guest, blastTown } from "./testblasts";
-
+import { AT, away, BANG, blastTown, guest, MERROW, near6, SHIP, TURNS } from "./testblasts";
 
 vi.setConfig({ testTimeout: 60_000 });
 

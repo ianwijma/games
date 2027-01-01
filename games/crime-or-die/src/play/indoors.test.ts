@@ -14,8 +14,7 @@ import type { Inside } from "../shops/inside";
 import { LIFT } from "../shops/mall";
 import type { Unit } from "../shops/unit";
 import { inUnit, unitsOf } from "../shops/units";
-import { type Way, must, payAt, indoorCity } from "./testindoors";
-
+import { indoorCity, must, payAt, type Way } from "./testindoors";
 
 vi.setConfig({ testTimeout: 60_000 });
 

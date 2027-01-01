@@ -10,9 +10,8 @@ import { stuffKey } from "../shops/pieces";
 import { inUnit } from "../shops/units";
 import { isWeapon } from "./findable";
 import { noGarage } from "./garage";
+import { indoorCity, lies, mid, must, payAt } from "./testindoors";
 import { noShared } from "./upgrades";
-import { mid, must, payAt, lies, indoorCity } from "./testindoors";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

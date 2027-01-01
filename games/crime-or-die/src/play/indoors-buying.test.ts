@@ -12,9 +12,8 @@ import type { Unit } from "../shops/unit";
 import { OWN } from "../shops/wear";
 import { LASTS, MOST } from "./drink";
 import { noGarage, PLACES } from "./garage";
+import { indoorCity, lies, mid, must, payAt, type Way, ward } from "./testindoors";
 import { noOwn, noShared } from "./upgrades";
-import { type Way, mid, must, payAt, ward, lies, indoorCity } from "./testindoors";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

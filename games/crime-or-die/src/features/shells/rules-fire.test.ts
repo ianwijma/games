@@ -2,8 +2,7 @@
 import { describe, expect, test } from "vitest";
 import type { Pool } from "../../play/flying";
 import type { Guest } from "../../play/guest";
-import { near, start, type On } from "./testthrown";
-
+import { near, type On, start } from "./testthrown";
 
 describe("a fire on the street", () => {
   test("burns on ten times a second, in the order in which they came, and the last of it still finds something", () => {

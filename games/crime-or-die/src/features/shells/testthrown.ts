@@ -7,7 +7,6 @@ import type { Nearby } from "../../play/nearby";
 import { paperStreet } from "../../play/testshells";
 import { Shells } from "./rules";
 
-
 export const near = (n: number) => expect.closeTo(n, 6);
 export const EAST = { x: 0, y: 0, h: 0, dir: 0 };
 

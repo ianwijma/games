@@ -9,8 +9,21 @@ import { CARGO, TRAMCAR, vehicleOf } from "../../drive/vehicles";
 import { bangOf } from "../bang";
 import type { Guest } from "../guest";
 import type { Loose } from "../loose";
-import { AT, TURNS, BANG, near6, MERROW, TANK, VAN, BIKE, BOAT, SHIP, away, guest, blastTown } from "./testblasts";
-
+import {
+  AT,
+  away,
+  BANG,
+  BIKE,
+  BOAT,
+  blastTown,
+  guest,
+  MERROW,
+  near6,
+  SHIP,
+  TANK,
+  TURNS,
+  VAN,
+} from "./testblasts";
 
 vi.setConfig({ testTimeout: 60_000 });
 
