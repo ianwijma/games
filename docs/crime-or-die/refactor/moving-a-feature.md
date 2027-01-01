@@ -6,6 +6,9 @@ and that folder say something different, the folder is right.
 Read first: [AGENTS.md](../../../games/crime-or-die/AGENTS.md) of the game, above all "A feature folder", "The guard" and "Traps". What a list wants is
 in the comment at its top.
 
+**A program that this page names with `81f9eb061:` in front has done its work and is gone.** Git has it, to look at or to copy:
+`git show 81f9eb061:scripts/refactor/<name>`.
+
 | Word        | What it means here                                                                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | hub         | A file that nearly every change meets, such as `town.ts`: see "The hub files" in `AGENTS.md`                                                            |
@@ -30,7 +33,7 @@ does. And a diff in which files move and code changes cannot be read.
 
 - **A step can be empty.** Does every hub reach your feature through a list already, and does a test see every line? Then that pull request is not there. Say so
   in the next one. Hiding in bins is like that: a `Part` in `world.ts`, and its lines in `play/actions.ts`.
-- **The example of a small feature is `features/bins/`,** only `player.ts` and `actions.ts`, with `scripts/refactor/feature-bins.mjs`. It is a part of a player
+- **The example of a small feature is `features/bins/`,** only `player.ts` and `actions.ts`, with `81f9eb061:scripts/refactor/feature-bins.mjs`. It is a part of a player
   with a state of its own, and two buttons. Its field in `world.ts`, `binned` and its calls in a step stay there, and only the import changes. It has no
   `types.ts` and no `icons.tsx`: nobody else names a type of it, and its pictures are those of other buttons too.
 - **The example of one that nobody sees on the screen is `features/callers/`:** `rules.ts` with a step, `host.ts` with a report, and `page.ts` with what a page sends and
@@ -71,7 +74,7 @@ part. Six of them came out smaller than the plan had them:
 `Mirror` replaces of those, its drawer inside a file of others (`drawHits` was in the one of the jobs), and its words on a screen of others.
 
 ```sh
-node scripts/refactor/feature-<f>.mjs && node scripts/check-structure.mjs   # copy feature-races.mjs for it
+node scripts/refactor/feature-<f>.mjs && node scripts/check-structure.mjs   # copy feature-fire.mjs for it
 git restore . && git clean -fd games                                       # only with nothing else in your worktree
 ```
 
@@ -90,7 +93,7 @@ Who takes a **value** from you is one of these. A type is never a problem: it go
 **`people/arms.ts` is a list,** so a feature takes no value from it. On the owner's device its `host.ts` asks the player: `hasGun` of `Visitor`, as in `features/hitlist/host.ts`. Who plays has no such getter on a page.
 
 **Such a small file needs no step 2, and a drawer in a file of others needs no file of its own in step 2,** only its name in the list, as `till: HOLDUPS`. The run of
-step 3 takes both out by name, and then the proof sees them too: `moves` in `feature-holdups.mjs`, for `play/tills.ts` and `drawTill`. What was private and both need now goes under `exports`. The small file takes the place of your old one in
+step 3 takes both out by name, and then the proof sees them too: `moves` in `81f9eb061:scripts/refactor/feature-holdups.mjs`, for `play/tills.ts` and `drawTill`. What was private and both need now goes under `exports`. The small file takes the place of your old one in
 `typeCircles`, when it is in that circle. **Not so for a piece of the board:** a test finds those with a glob, so it gets a file of its own in step 2, and that one moves whole.
 
 ## Step 1: tests
@@ -268,7 +271,7 @@ best proof there is. The getter and the names in the tests go last, in a commit 
 the code. With the getter left there all six test files pass as they were: the reviewer tried it. A town that a test makes up gets both names:
 `{ races, systems: { races } }`.
 
-**Do a hundred places ask it, as `town.ships`?** Then a program gives them the new name: `scripts/refactor/ships-names.mjs` did 127. It asks TypeScript what stands before the dot, so only a town counts. Take the getter
+**Do a hundred places ask it, as `town.ships`?** Then a program gives them the new name: `81f9eb061:scripts/refactor/ships-names.mjs` did 127. It asks TypeScript what stands before the dot, so only a town counts. Take the getter
 away after it, and the compiler names who takes it apart, as `const { ships } = town`. It does not see a town that a test makes up behind `as never`: only running that test does.
 
 **And test who asks your list, not only what is in it.** Both findings of the review of the ships' drawing were that: with the question to the list taken out of `draw/rounds.ts` a ship far away was gone, and all was green.
@@ -494,9 +497,9 @@ night is one in `NIGHTS`. Do not make another way.
 - **Is it a guest in the round, or is it the round?** Put all of it in the folder once, with the program, and count who the guard names: for the day 30 imports in 22 files. Then what it is stays in the core, and only what somebody sees and does
   of it is the feature. That is no smaller answer.
 - **A screen in a folder takes no value from `room/`,** and a screen nearly always asks a small question, as `madeIt(run)`. What others may ask goes to a file of its own in `play/`, a contract: types, questions, and the numbers that those are made
-  of. What only the core asks stays where it was. `play/run.ts` is the example, and `scripts/refactor/day-contract.mjs` cut it.
+  of. What only the core asks stays where it was. `play/run.ts` is the example, and `81f9eb061:scripts/refactor/day-contract.mjs` cut it.
 - **Who takes a whole file, as `import * as days`, stops the program.** Give it the names first, by hand, in a commit of its own.
-- **Cut the screens before they move, by a program too:** `day-screens.mjs`. One file for each layer, and then the folder is only whole files.
+- **Cut the screens before they move, by a program too:** `81f9eb061:scripts/refactor/day-screens.mjs`. One file for each layer, and then the folder is only whole files.
 - **A hook that the whole board asks stays in `room/`,** as `buzz.tsx` and `jobcall.tsx`. Its card goes along. Its type stands where both can see it.
 - **What the app and a notice both say** is a second file of `app`, `app-words.ts`: `hud` may use that one, and not the other way round.
 - **Your line in `boardparts.ts` can need a row of its own** for good, between two comments: the formatter sorts `../features/…` to the front, and then your sheets load before those of others. `node scripts/check-structure.mjs` says where they went.
@@ -515,7 +518,7 @@ night is one in `NIGHTS`. Do not make another way.
 
 ## Step 3: into the folder
 
-Copy `scripts/refactor/feature-races.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:
+Copy `scripts/refactor/feature-fire.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:
 
 ```sh
 git commit …                                             # the plan
@@ -535,8 +538,8 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 - **The tests that you wrote in step 1 belong in the plan too.** The guard and the proof are green when you forget one, and then it stays behind in its old folder.
 - **A test of another feature can take your class.** The trial run names it. Give it a fake before the run, and look that one test outside both folders still walks through the two real ones:
   `indoors.test.ts` does that for the hotels and the burglary.
-- **A test file about two features is cut before the run,** or the proof does not hold. `scripts/refactor/ships-tests.mjs` takes one `describe` out, word for word, with the helpers and the imports that it uses. For
-  another feature only `CUTS` at its top changes. Or take `scripts/refactor/cut-by-subject.mjs`, that Q7 cut the big test files with: its `about` is one text, with the signs of the comment in it.
+- **A test file about two features is cut before the run,** or the proof does not hold. `scripts/refactor/cut-by-subject.mjs` takes tests out, word for word, with the helpers and the imports that they use. Its `about`
+  is one text, with the signs of the comment in it.
 - **Look before the run whether a test takes a type of another feature, or a test of somebody else one of yours.** Often it does not need it: the list that it pushes into checks it already.
 - **Two names in one statement of `exports` are one line in the plan,** or the proof expects the word twice.
 - **After the run, search the comments for bare names of files too,** as `docs.ts` without a folder. The run only lists those with one.
@@ -812,7 +815,7 @@ For the army (X15) and the police (X13). The helicopters were the first, and the
 The rotor (X14) was the first one with a line in `sound/parts.ts`:
 
 - **First it gets a file of its own, `sound/hums/<f>.ts` or `sound/ears/<f>.ts`.** Most stand in a file with others, and share a table of distances such as `REACH`. Its own number goes along.
-  One that shares nothing in there can go in step 3 at once: `moves` of your plan takes it out by name, as `feature-day.mjs` does.
+  One that shares nothing in there can go in step 3 at once: `moves` of your plan takes it out by name, as `81f9eb061:scripts/refactor/feature-day.mjs` did.
 - **Read both lists of `sound/parts.ts` for one that is yours.** What you hear of a day was `bells` in the file of the sky, so no search for the day found it.
 - **It keeps its name,** `rotor`, because a list of sounds takes functions and a feature can have more than one. Its place stays: only the import changes.
 - **The loop itself stays in `sound/motors.ts`,** and its name in `sound/bank.ts`. That is a recording and no rule.
@@ -842,7 +845,7 @@ export const OIL = { street: drawOil } satisfies Drawer;
   the drops fly twice as fast.
 - **What it remembers from one picture to the next** is of one view, and a drawer is there once for all of them. So it goes in `viewstate.ts` and into `Street`, as `spray`.
 - **Does `life.ts` take something of the file that it stands in, as of `draw/law.ts`?** Then it does need a file of its own in step 2: with the type `Drawer` in there those files are in a circle, and
-  the guard is red. A program cuts it, with a proof: `scripts/refactor/law-colours.mjs`. Colours that it shares go to a small file, such as `draw/lawcolours.ts`.
+  the guard is red. A program cuts it, with a proof: `81f9eb061:scripts/refactor/law-colours.mjs`. Colours that it shares go to a small file, such as `draw/lawcolours.ts`.
 - **The rooms are the first line.** They say how high the floor is, for all that comes in there after them.
 - **What takes long comes after the traffic.** In `enliven` the traffic goes on for so many milliseconds of a picture, so `park` stands behind it. In a test the clock
   stands still, and there that order makes no difference.

@@ -1,31 +1,27 @@
-# The codemods of the refactor of Crime or Die
+# Moving code in Crime or Die, and seeing that nothing changed
 
-Three big moves of imports, written as programs. Each reads the code as a tree with TypeScript, makes its move, and can prove that
-nothing else changed. They were tried in part U0; parts U7, U8 and U1 run them for real, in that order.
+The refactor of this game is done. What is left here is for the next change: programs that move or cut code and prove it, and programs that
+compare two versions of the game.
 
-| Part | Codemod               | What it does                                                                    | Writes    |
-| ---- | --------------------- | ------------------------------------------------------------------------------- | --------- |
-| U7   | `people-down.mjs`     | Weapons, health and people to `people/`. Two groups of types to where they fit  | 151 files |
-| U8   | `past-the-barrel.mjs` | Nobody in `src/` takes things through `map/index.ts` any more                   | 431 files |
-| U1   | `out-of-town.mjs`     | What others take from `play/town.ts` goes to six small files, `JobSight` to one | 143 files |
+| You want to                                                | Take                                        |
+| ---------------------------------------------------------- | ------------------------------------------- |
+| Move files, or some of their code, to another file         | A plan of your own: copy `feature-fire.mjs` |
+| Cut a section out of a big class                           | `part-out.mjs`                              |
+| Cut a big test file                                        | `cut-by-subject.mjs`                        |
+| See which lines no test guards                             | `plant.mjs`                                 |
+| Compare two versions of the game                           | One of the nine `same-*.mjs`                |
+| See how fast full shops and a full street are, old and new | `full-shop.mjs`, `full-street.mjs`          |
+| Load each file of `map/` alone                             | `map-alone.mjs`                             |
 
-The four lanes of part U9, types to small files, use the same move and the same proof. How a plan is written is at the top of
-`shared/plan.mjs`, and what is new for them under "What part U9 added". **`shared/` has one owner while they run: lane b.** The `BASE`
-of their proof is the commit right before the run, so with the codemod and all that was made by hand in it.
+Each reads the code as a tree with TypeScript, and says at its top how it works. How a plan is written is at the top of `shared/plan.mjs`.
 
-- **Lane b, `types-of-shops.mjs`:** the types of `shops/` go to nine new small files and two that are there, and with them the four
-  values that they need. It writes 161 files.
-
-Part N1 has a program of its own, **`wire-parts.mjs`**. It cuts `room/wire.ts` in parts with the same move and proof, but `wire.ts` hands
-every part on, so whoever takes something from there does not change. Its top says how to run a step and what it proves.
-
-The other scripts in this folder belong to parts that are done. Each says at its top what it did. **A program for one single move goes
-away when the move is in,** with its test: git keeps it. The first was `shop-kinds.mjs` of part F2, in `a0e3a38a` (#355). Who has to take a
-`switch` apart finds an example in `hear-table.mjs` of part N2, in `677a6e90` (#411).
+**A program for one single move goes away when the move is in,** with its test. Git keeps it: those that were here until the
+end of the refactor are in `81f9eb061`, such as `git show 81f9eb061:scripts/refactor/feature-races.mjs`. Who has to take a `switch` apart finds an example in
+`hear-table.mjs`, in `677a6e90` (#411).
 
 ## Move an action to the folder of its feature
 
-**`same-actions.mjs` of part F5 stays until all features have moved.** It plays the scenes on both sides, and compares after every step what
+**`same-actions.mjs`** plays the scenes on both sides, and compares after every step what
 each player can do, and every question that the list asks for that: in its order, and as often as it is asked.
 
 ```sh
@@ -38,7 +34,7 @@ NODE_OPTIONS=--max-old-space-size=5000 node --max-semi-space-size=64 scripts/ref
 
 ## Move a mark of the maps to the folder of its feature
 
-**`same-marks.mjs` of part F6 stays until all features have moved too.** It has the small and the big map open for every player while the scenes
+**`same-marks.mjs`** has the small and the big map open for every player while the scenes
 play, and compares every mark: its place, colour, name and order, and what each map asked for it. How to run it is the same as above.
 
 ```sh
@@ -50,7 +46,7 @@ node --max-semi-space-size=64 scripts/refactor/same-marks.mjs --base <the base> 
 
 ## Move an app or a part of the screen of a room to the folder of its feature
 
-**`same-screens.mjs` of part F6 stays until all features have moved too.** Every player of a scene has the whole `Board` on a page without a
+**`same-screens.mjs`:** every player of a scene has the whole `Board` on a page without a
 browser. It compares the HTML: in nine moments of a round, with every app open, and with the talk about a job and the report over it.
 
 ```sh
@@ -72,7 +68,7 @@ The guard says that the order of the sheets is another one. Whether anybody can 
 
 ### `same-sheets.mjs`
 
-**It is of part X03 and stays until all features have moved too.** It takes all sheets of both sides in the order of `structure.json`, draws the
+It takes all sheets of both sides in the order of `structure.json`, draws the
 lines, messages and screens of a room in a browser without a screen, and compares the style of every element as the browser worked it out.
 
 ```sh
@@ -91,7 +87,7 @@ node scripts/refactor/same-sheets.mjs --base <commit> --of features/day/hud-nigh
 
 ### `same-styles.mjs`
 
-**It is of part Q6 and stays until the last sheet has moved.** It opens two finished builds in a browser, goes through the page of the map maker
+It opens two finished builds in a browser, goes through the page of the map maker
 with every casino game, a round in a room with a job in it, and the casino of a room with a controller. It compares the computed style of every element at
 every stop, with its words: at four widths and on a phone, and twice more with everything lit up as if a mouse were on it, without and with a controller.
 
@@ -114,9 +110,9 @@ node scripts/refactor/same-styles.mjs --build --base <the base> --out <a folder>
 
 ## Change code of the map
 
-**`same-cities.mjs` of part Q2 stays until the end of the refactor.** The code of a city does not eat everything, so a change that should
-change nothing is not proven by `map.test.ts` alone. This makes 141 cities on both sides and compares every field, also of the whole city
-with what `map/quays.ts` adds to it afterwards. The programs that cut the nine big files are done: #533, #534, #536, #549 and #550.
+**`same-cities.mjs`.** The code of a city does not eat everything, so a change that should change nothing is not proven by `map.test.ts`
+alone. This makes 141 cities on both sides and compares every field, also of the whole city with what `map/quays.ts` adds to it afterwards.
+How nine big files were cut: #533, #534, #536, #549 and #550.
 
 ```sh
 node scripts/refactor/same-cities.mjs --base <the base>            # 5 minutes. Has to end with "The same:"
@@ -131,7 +127,7 @@ taskset -c 3 node scripts/refactor/same-cities.mjs --base <the base> --time 8
 
 ## Move a part of the message to the folder of its feature
 
-**`same-bytes.mjs` of part N1 stays until all features have moved too.** It plays the scenes once, on the code of now, and gives everything that
+**`same-bytes.mjs`** plays the scenes once, on the code of now, and gives everything that
 goes between a page and the owner's device to two whole wires: that of now, and that of another commit. It compares what each of them packs and
 reads: messages, also when not everything fits, what a page says, also damaged, and where everybody is.
 
@@ -145,9 +141,9 @@ node --max-semi-space-size=64 scripts/refactor/same-bytes.mjs --base origin/deve
 - **See for yourself that it still finds a mistake,** with `--plant`: how, stands at its top.
 - **It does not see** who fills a message in and who takes it in, so not `near` and `hear` of a part. The scenes do.
 
-## Move the police, the helicopter or the army
+## Change the police, the helicopter or the army
 
-**`same-police.mjs` of part F4 stays until parts X13, X14 and X15 are in.** It plays made-up evenings in a real town on both sides, at every
+**`same-police.mjs`** plays made-up evenings in a real town on both sides, at every
 strength and every heat with one to four players, and compares after every look of the police: all that they know, every car, boat and
 officer, everybody on the street, their dice, and what they asked the town. At its end it says how often each thing was there, so look
 whether yours was.
@@ -166,13 +162,14 @@ taskset -c 9 node --max-semi-space-size=64 scripts/refactor/same-police.mjs --ba
 
 ## Cut a big test file
 
-**`cut-by-subject.mjs` of part Q7.** It puts the tests of one file into more files, word for word, with what each of them uses. What more
-than one uses goes to a shared file. A list for each pull request stands in `cuts/`. What the words in it mean is at the top of the program.
+**`cut-by-subject.mjs`** puts the tests of one file into more files, word for word, with what each of them uses. What more than one uses goes
+to a shared file. You give it a list: what the words in it mean is at the top of the program. An example:
+`git show 81f9eb061:scripts/refactor/cuts/q7-1.mjs`.
 
 ```sh
-node scripts/refactor/cut-by-subject.mjs scripts/refactor/cuts/q7-1.mjs                     # the cut. A commit of its own
-node_modules/.bin/biome check --write <the files that it names>                             # a commit of its own
-node scripts/refactor/cut-by-subject.mjs scripts/refactor/cuts/q7-1.mjs --verify <commit>   # against the commit before the cut
+node scripts/refactor/cut-by-subject.mjs <your list>                     # the cut. A commit of its own
+node_modules/.bin/biome check --write <the files that it names>          # a commit of its own
+node scripts/refactor/cut-by-subject.mjs <your list> --verify <commit>   # against the commit before the cut
 ```
 
 - **Name a test by the first words of its title,** or a row of them by the first and the last one: what somebody adds in between goes along.
@@ -192,7 +189,7 @@ node scripts/refactor/cut-by-subject.mjs scripts/refactor/cuts/q7-1.mjs --verify
 
 ## Change who fights
 
-**`same-fight.mjs` of part X19 stays until part X24 (health) is in.** Thirty who play shoot, throw, burn and hit each other in one street, with
+**`same-fight.mjs`:** thirty who play shoot, throw, burn and hit each other in one street, with
 people, cars and the helicopter around them. It compares both sides after every step: what each of them holds, aims at and sees, everybody on
 the street, every car, what flies and what burns, and what the town was asked. At the end it counts how often each of those happened: what is not
 in that list was not compared.
@@ -208,8 +205,8 @@ taskset -c 9 node scripts/refactor/same-fight.mjs --base <the base> --speed
 
 ## Cut a section out of the player
 
-For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`part-out.mjs` and `plant.mjs` have one owner: part H9.**
-How they work is at the top of each.
+With `part-out.mjs`. It cut `play/world.ts`, `play/indoors.ts` and nine more like that. How it works is at its top. **The plans in the
+`part-plans-*.mjs` are done:** they stay because the program and its test load them, and as examples. Yours is one more in there.
 
 ```sh
 node --max-semi-space-size=64 scripts/refactor/plant.mjs play/world.ts <names> --scenes none --tests src/play/<file>   # what does nobody guard?
@@ -303,97 +300,45 @@ And for `plant.mjs`:
   own.
 - **Give it a limit on a machine that others use too:** `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 <command>`.
 
-## The commits to take
+## Move files with a plan
 
-They are on `t3/crime-or-die-refactor-u0-three-codemods`, the branch of draft #303. **That branch stays until U1 is merged.**
-
-| Part | Before the run                                                     | After the run, in this order |
-| ---- | ------------------------------------------------------------------ | ---------------------------- |
-| U7   | `8f95c4fc`, the codemods. Then the newest of the branch, this page | `93d02fa6`, then `f0c3a001`  |
-| U8   | Nothing: develop has them, with U7                                 | `3b36e3fa`                   |
-| U1   | Nothing                                                            | `0fafff2c`                   |
-
-What the ones after the run are. When one does not fit any more, make its edits again by hand, as a commit of its own:
-
-| Commit     | What                                                                                                                   |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `93d02fa6` | Paths in `docs/crime-or-die/`, the folders and rows in `AGENTS.md` of the game, five lines of `structure.json`         |
-| `f0c3a001` | The formatter, on one table in `docs/crime-or-die/map-generator.md`                                                    |
-| `3b36e3fa` | The guard gets a rule: nobody but `map/` and `cli/` takes things through `map/index.ts`, tests too. And in `AGENTS.md` |
-| `0fafff2c` | The circle goes out of `AGENTS.md` of the game, and all lines under `circles` out of `structure.json`                  |
-
-The results themselves are on the branch as well, to look at: `2b0b9fcf`, `c70557b5` and `9fe86c03`. Never take those: run the
-codemod.
-
-## Run one
-
-From the root of the repository, in a clean worktree.
+From the root of the repository, in a clean worktree. For a feature that goes into its folder,
+[the guide](../../docs/crime-or-die/refactor/moving-a-feature.md) says what comes before and after.
 
 ```sh
 git fetch origin && git switch -c <a name with refactor in it> origin/develop && npm ci
-git cherry-pick <before the run>                     # only U7
+git add scripts/refactor/<yours>.mjs && git commit  # your plan, a copy of feature-fire.mjs
 
 BASE=$(git rev-parse HEAD)
-node scripts/refactor/<codemod>.mjs --dry            # 5 s. Every file, and what would happen to it
-node scripts/refactor/<codemod>.mjs                  # 5 s. Makes the move. A second time it says "wrote 0 files"
-node scripts/refactor/<codemod>.mjs --verify $BASE   # 12 s. Has to begin with "The same:"
-node scripts/refactor/map-alone.mjs                  # 3 s. Only U8
-git add -A games && git commit                       # the result, and nothing else
+node scripts/refactor/<yours>.mjs --dry            # Every file, and what would happen to it
+node scripts/refactor/<yours>.mjs                  # Makes the move. A second time it says "wrote 0 files"
+node scripts/refactor/<yours>.mjs --verify $BASE   # Has to begin with "The same:"
+git add -A games && git commit                     # the result, and nothing else
 
-git cherry-pick <after the run>
-npm run lint                                         # 2 s. No errors. Then the formatter has nothing to do
-npx tsc --noEmit -p games/crime-or-die               # 25 s
-npm run check                                        # 10 s. The guard, with the counts below
+npm run lint                                       # No errors. Then the formatter has nothing to do
+npx tsc --noEmit -p games/crime-or-die
+npm run check                                      # The guard too
 ```
 
-Then the lock on your own machine, 2.5 minutes:
+Then the lock on your own machine, 3 minutes. Give it 12 GB of memory: with a limit of 6 it is stopped halfway.
 
 ```sh
 git worktree add --detach /tmp/base $BASE && (cd /tmp/base && npm ci)
 node scripts/scenes-compare.mjs --base /tmp/base --films /tmp/films --strict
 ```
 
-The counts of the guard should be:
-
-|                      | Before          | After U7        | After U8        | After U1 |
-| -------------------- | --------------- | --------------- | --------------- | -------- |
-| Values the wrong way | 7               | 1               | 1               | 1        |
-| Types the wrong way  | 8               | 0               | 0               | 0        |
-| Circles of values    | 1 with 31 files | 1 with 31 files | 1 with 31 files | **0**    |
-
-The one that stays is `keepCity`, which `designer/worker.ts` takes from `room/levels.ts`. It goes with part Q6.
-
 - **`$BASE` is always the commit right before the program ran.** And `--verify` is about the commit of the program: after the formatter
   it can be red, because then a line is cut in another place.
-- **U7 lists every file that still names an old path.** The pages in `docs/crime-or-die/research/` and the plan stay as they are: they
-  say how it was then.
-- **Edits in comments are in the codemods themselves,** under `edits`, each with the statement, the old text, the new text and why.
-  There are six. The proof expects exactly those, so no statement is skipped.
+- **The run lists every file that still names an old path.** Change those by hand. In a document under `docs/crime-or-die/`,
+  `scripts/docs-names.test.mjs` is red for one that you forget. It does not look at `refactor/` and `worlds/`.
+- **Edits in comments are in the plan,** under `edits`, each with the statement, the old text, the new text and why. The proof expects
+  exactly those, so no statement is skipped.
+- **Nothing else should merge from the run until the merge.** A new file that names an old place makes develop red.
 
-## How long develop has to stand still
+**Develop moved?** Do not merge it into a finished run, and solve no conflict by hand. Start again from the first line: a run takes
+seconds.
 
-Nothing else merges **from the run until the merge**: about 15 minutes when nothing is wrong, of which 10 are CI. Longer when the
-review takes longer. It is the same for all three. What would go wrong otherwise:
-
-| Part | What another merge breaks                                                                                  |
-| ---- | ---------------------------------------------------------------------------------------------------------- |
-| U7   | A new file that names `play/arms`. The types are red on develop. Also a conflict in any import line nearby |
-| U8   | A new file that goes through the barrel. The guard is red on develop                                       |
-| U1   | A new file that takes `Loose` from `./town`. The types are red on develop                                  |
-
-## When develop moved
-
-This is about the three codemods above. For a feature that moves into its folder,
-[the guide](../../docs/crime-or-die/refactor/moving-a-feature.md) says what to do before and after the pull request is open.
-
-Do not merge develop into a finished run, and solve no conflict by hand. Start again with "Run one", from the first line: a run takes
-five seconds. This was tried three times: the codemods were written on `a6af94e5`, and ran on `41621113`, `be17b163` and `a3112cb7`
-without one edit. On the last one the commits to take fitted too.
-
-When a merge of develop went without conflicts, running the codemod again is enough: it also puts right what came later and still
-names an old place. Then `--verify` compares with that newer develop.
-
-### What makes one too old
+### What makes a plan too old
 
 It stops and says why before it writes anything, when
 
@@ -404,8 +349,8 @@ It stops and says why before it writes anything, when
 - a path to something that moves is in no import: a glob with it in there, a mock whose path waits under a name, `require`, or a path
   that is worked out. `shared/hidden.mjs` knows them all
 
-It does **not** see a file that is read by its place on the disk, such as `join(import.meta.dirname, "../play")`. U7 lists those when
-they name the whole path.
+It does **not** see a file that is read by its place on the disk, such as `join(import.meta.dirname, "../play")`. The run lists those
+when they name the whole path.
 
 ## What part U9 added
 
@@ -452,8 +397,8 @@ small and by hand:** only the six wholes of `casino/` in `scenes/door.ts` are in
 
 ## What part X0 added
 
-For a feature that goes into its folder with all of its layers and tests in one run. **`feature-races.mjs` is the example to copy,** so that one stays
-until the last feature has moved:
+For a feature that goes into its folder with all of its layers and tests in one run. **`feature-fire.mjs` is the example to copy,** with
+`files`, `beside` and `moves`. Started today it writes 0 files, because fire has moved:
 
 | New                                                          | What it still refuses                                                                                    |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
@@ -480,15 +425,6 @@ until the last feature has moved:
   test that counts the files it finds, or uses their names or their order. The tool goes on there when it finds each at both places. Today
   no test does that.
 
-## Run ahead
-
-U8 and U1 can be made on top of a U7 that is not merged yet, as pull requests on top of each other. **The order does not matter:** all
-three in any order give the same code, letter by letter, and each also runs alone. It is not safe when
-
-- the pull request below changes in review. Then run the ones above it again from its new commit, and prove them against that
-- anything else merges in between
-- the pull request does not have the one below as its base. Then the lock and `--verify` compare with the wrong commit
-
 ## What the proof looks at
 
 `shared/proof.mjs` reads both sides and shares only the plan with the move:
@@ -514,7 +450,7 @@ and each test:
 - **Loud files run in the same order, and all of them still do.** Loud is a style sheet, and what touches something outside while it
   loads, such as `self` or React. The others only make their own things, so nobody can see when they run.
 
-`map-alone.mjs` belongs to U8, and does not reason but looks. It really loads each file of `map/` alone, and compares everything at
+`map-alone.mjs` does not reason but looks. It really loads each file of `map/` alone, and compares everything at
 its top, also what is private, with a world in which all of `map/` was loaded.
 
 **What none of them sees:** that a file changes a thing of another file while it loads. The guard sees that: "Files changed on load"
@@ -547,5 +483,4 @@ DICE=42 node --test scripts/refactor/codemods.test.mjs   # other games for the l
 - The same for the move itself: 4,500 small games and a move in each, all made by dice. Most moves are refused. Of the others Node
   plays the game before and after, and whenever it is another game, the proof has to be red.
 
-`npm run check` runs every `*.test.mjs` under `scripts/`, so these too, for as long as they are here. That is until the last cut, as every
-move can use `shared/` for its own `--verify`.
+`npm run check` runs every `*.test.mjs` under `scripts/`, so these too.

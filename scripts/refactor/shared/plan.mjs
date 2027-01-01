@@ -10,7 +10,7 @@
 //   edits   what no move can do in a comment, `{ file, in, was, is, why }`: in the statement that declares `in`, or in the
 //           comment above the imports (`"top"`), this one text becomes that one. Code cannot change like this
 //   handsOn whether every file that something leaves hands that on under its old name. Then who takes the whole of it finds the same.
-//           Only for a program that proves that itself, as `wire-parts.mjs` does
+//           Only for a program that proves that itself. Nobody does today: `81f9eb061:scripts/refactor/wire-parts.mjs` in git did
 //
 // The proof expects exactly these exports and edits, and nothing else. Their `file` is where the thing is after the run.
 import ts from "typescript";
