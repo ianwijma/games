@@ -13,11 +13,12 @@ import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import type { Spot } from "./cargo";
+import type { Spot } from "./between";
 import type { Guest } from "./guest";
 import { NO_SIGHT } from "./jobconsts";
 import type { JobCrew } from "./jobdef";
-import { DEFS, dealOf, type JobId } from "./jobs";
+import { DEFS, dealOf } from "./joblist";
+import type { JobId } from "./jobsight";
 import { testSpot } from "./testspot";
 import { World } from "./world";
 

@@ -26,8 +26,9 @@ import { drawDealers } from "./dealers";
 import { drawEffects } from "./effects";
 import { drawBites, drawFronts } from "./fronts";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
+import { drawHits } from "./hitlist";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";
-import { drawGivers, drawHits, drawJob, drawWanted } from "./jobs";
+import { drawGivers, drawJob } from "./jobs";
 import { drawChopper, drawLasers, drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
@@ -36,6 +37,7 @@ import { drawOthers } from "./others";
 import type { Drawer, Drawing, Street } from "./part";
 import { drawRafts, drawStumps, holesIn } from "./piers";
 import { drawOil, drawOilFire } from "./spill";
+import { drawWanted } from "./wanted";
 import { drawWaterDoors } from "./waterdoor";
 
 const oil = ({ life, world, view, clock }: Street) => {

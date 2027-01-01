@@ -9,24 +9,19 @@ import { GIVERS } from "./givers";
 import {
   A_DAY,
   AGAIN_PAYS,
-  ASKED,
-  ASKS,
   cardsOf,
   DEFS,
   dealOf,
-  ENDS,
   goalOf,
   JOB_IDS,
   JOBS,
-  type JobId,
   jobsOf,
-  LASTS,
   listOf,
-  NO_JOBS,
   shutOf,
   stepSays,
-} from "./jobs";
-import type { JobStep } from "./jobsight";
+} from "./joblist";
+import { ASKS, ENDS, LASTS } from "./jobs";
+import { ASKED, type JobId, type JobStep, NO_JOBS } from "./jobsight";
 
 const holds = pinsIn(new URL("./jobcards.json", import.meta.url));
 /** Those with pins. */

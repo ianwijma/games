@@ -57,14 +57,14 @@ import { Care } from "./indoors/care";
 import { type Before, doorTo } from "./indoors/doors";
 import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
-import { canRead, comeHome, goesInto, offers, reads, talks, waitsAtGo } from "./indoors/home";
+import { canRead, comeHome, goesInto, reads, waitsAtGo } from "./indoors/home";
 import { Lifts } from "./indoors/lifts";
 import { Playing } from "./indoors/playing";
 import { Rooms } from "./indoors/rooms";
 import { Selling } from "./indoors/selling";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
-import type { JobId } from "./jobs";
+import type { JobId } from "./jobsight";
 import { noLaw } from "./law";
 import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
@@ -74,6 +74,7 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, noOwn, type OwnSteps } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { offers, talks } from "./world/chores";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];

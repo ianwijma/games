@@ -2,7 +2,10 @@
  * The job of the group, as one of them has it in their hands: what they see of it, a sack on their back, and what the button does. The jobs
  * themselves: `jobs.ts`. No screen.
  */
+import { isAtBoard } from "../../shops/den";
+import { type Giver, TALKS } from "../givers";
 import { carOf } from "../guest";
+import type { Indoors } from "../indoors";
 import type { JobSight } from "../jobsight";
 import { Part } from "../part";
 import type { Wish } from "../world";
@@ -36,4 +39,21 @@ export class Chores extends Part {
     this.me.town.jobDoes(this.me, can);
     return true;
   }
+}
+/** Who has a job for them here, or that table (row 402). */
+export function offers(me: Indoors): Giver | "board" | null {
+  const { inside, hero } = me;
+  if (!me.talk || hero.down > 0 || carOf(hero)) return null;
+  if (inside) {
+    const at = inside.toRoom(hero.x, hero.y);
+    return me.safe && isAtBoard(inside.unit, at) ? "board" : null;
+  }
+  if (me.aboard || me.hall || hero.swims) return null;
+  const far = (g: Giver) => Math.hypot(g.x - hero.x, g.y - hero.y);
+  return me.town.givers.find((g) => far(g) < TALKS) ?? null;
+}
+export function talks(me: Indoors): boolean {
+  const at = offers(me);
+  if (at) me.talk?.(at === "board" ? at : at.id);
+  return at !== null;
 }

@@ -7,7 +7,7 @@ import { homesOf } from "../room/homes";
 import { Flow } from "../traffic/flow";
 import { GIVERS, type Giver, giversOf } from "./givers";
 import { Ground } from "./ground";
-import { JOB_IDS, jobsOf } from "./jobs";
+import { JOB_IDS, jobsOf } from "./joblist";
 
 vi.setConfig({ testTimeout: 120_000 });
 const NONE = { done: [], rests: null };

@@ -9,20 +9,8 @@ import { useBeat } from "../designer/beat";
 import { GIVERS } from "../play/givers";
 import type { Goal } from "../play/goal";
 import { TWO_STARS } from "../play/jobconsts";
-import {
-  A_DAY,
-  type Asked,
-  dealOf,
-  goalOf,
-  JOBS,
-  type JobBoard,
-  type JobId,
-  type JobNow,
-  listOf,
-  shutOf,
-  stepSays,
-} from "../play/jobs";
-import type { JobSight, JobStep } from "../play/jobsight";
+import { A_DAY, dealOf, goalOf, JOBS, listOf, shutOf, stepSays } from "../play/joblist";
+import type { Asked, JobBoard, JobId, JobNow, JobSight, JobStep } from "../play/jobsight";
 import { farText } from "../play/placewords";
 import { raised } from "../play/upgrades";
 import { mixer } from "../sound/mixer";

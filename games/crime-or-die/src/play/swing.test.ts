@@ -10,6 +10,7 @@ import type { City } from "../map/types";
 import { homesOf } from "../room/homes";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
+import { between } from "./between";
 import {
   besideBox,
   CLUES,
@@ -21,7 +22,6 @@ import {
   WIDE,
   yardsOf,
 } from "./boxyards";
-import { between } from "./cargo";
 import type { JobSight } from "./jobsight";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";

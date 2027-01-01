@@ -4,7 +4,7 @@
  */
 import { GameError } from "@games/game";
 import { describe, expect, test, vi } from "vitest";
-import { type JobId, type JobNow, NO_JOBS } from "../play/jobs";
+import { type JobId, type JobNow, NO_JOBS } from "../play/jobsight";
 import { tidyConfig } from "./config";
 import { quotaOf } from "./run";
 import { about, TestDay } from "./testday";

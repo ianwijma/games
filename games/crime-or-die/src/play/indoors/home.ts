@@ -1,9 +1,7 @@
 /** In a safehouse: how they come home, and what they do before the things in there. And who has a job for them. No screen. */
-import { arrivesAt, isAtBoard, isAtControl, isAtGo } from "../../shops/den";
+import { arrivesAt, isAtControl, isAtGo } from "../../shops/den";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
-import { type Giver, TALKS } from "../givers";
-import { carOf } from "../guest";
 import type { Indoors } from "../indoors";
 
 /**
@@ -38,21 +36,4 @@ export function reads(me: Indoors): boolean {
   const can = canRead(me);
   if (can) me.report?.();
   return can;
-}
-/** Who has a job for them here, or that table (row 402). */
-export function offers(me: Indoors): Giver | "board" | null {
-  const { inside, hero } = me;
-  if (!me.talk || hero.down > 0 || carOf(hero)) return null;
-  if (inside) {
-    const at = inside.toRoom(hero.x, hero.y);
-    return me.safe && isAtBoard(inside.unit, at) ? "board" : null;
-  }
-  if (me.aboard || me.hall || hero.swims) return null;
-  const far = (g: Giver) => Math.hypot(g.x - hero.x, g.y - hero.y);
-  return me.town.givers.find((g) => far(g) < TALKS) ?? null;
-}
-export function talks(me: Indoors): boolean {
-  const at = offers(me);
-  if (at) me.talk?.(at === "board" ? at : at.id);
-  return at !== null;
 }

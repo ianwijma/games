@@ -32,7 +32,7 @@ import { ALLEY_FOLK, CREW, FOLK, YARD_FOLK } from "../people/folk";
 import type { Head, Item, Kind } from "../people/look";
 import { DEALS, PLACES, STOCK } from "../play/garage";
 import { KINDS as HITS, type Hit, saysOf, TEXTS } from "../play/hitlist";
-import { JOB_IDS } from "../play/jobs";
+import { JOB_IDS } from "../play/joblist";
 import { DOES } from "../play/jobsight";
 import { ENDS } from "../play/lives";
 import { OUTSIDE } from "../play/shells";

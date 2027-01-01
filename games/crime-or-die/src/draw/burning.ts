@@ -2,7 +2,7 @@
  * A building on fire, for who is on the street (feedback 266), and the hoses of who puts it out (feedback 267). What burns in
  * there is up to `play/spread.ts`, and where they go to `play/hoses.ts`.
  */
-import type { Spot } from "../play/cargo";
+import type { Spot } from "../play/between";
 import type { HoseLine } from "../play/hoses";
 import type { Pool } from "../play/shells";
 import type { Flow } from "../traffic/flow";

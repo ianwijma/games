@@ -1,7 +1,7 @@
 /** What a line at the top of the screen in a room is, and what it gets. Only types: the list of them is in `lines.ts`. */
 import type { PlayerId } from "@games/game";
 import type { ComponentType } from "react";
-import type { JobBoard } from "../play/jobs";
+import type { JobBoard } from "../play/jobsight";
 import type { Wants } from "./oddjobs";
 import type { RoomPage } from "./page";
 

@@ -3,7 +3,8 @@
  * to the town: `play/jobs.ts`.
  */
 import { GameError } from "@games/game";
-import { ASKED, JOB_IDS, type JobId, NO_JOBS } from "../../play/jobs";
+import { JOB_IDS } from "../../play/joblist";
+import { ASKED, type JobId, NO_JOBS } from "../../play/jobsight";
 import type { Acts } from "../act";
 import { isBag } from "../checks";
 import { todayOf } from "../homes";

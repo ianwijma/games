@@ -1,5 +1,6 @@
 /** Jobs for the whole group on the screen of a room: where one sends them next, and what somebody has to say about theirs. */
-import { cardsOf, type JobId, NO_JOBS } from "../../play/jobs";
+import { cardsOf } from "../../play/joblist";
+import { type JobId, NO_JOBS } from "../../play/jobsight";
 import type { BoardPart } from "../boardpart";
 import { tomorrow } from "../cities";
 import type { Head } from "../head";

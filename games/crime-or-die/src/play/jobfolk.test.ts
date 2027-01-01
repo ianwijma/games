@@ -9,8 +9,8 @@ import { defaults } from "../map/settings";
 import { isAtBoard } from "../shops/den";
 import type { Unit } from "../shops/unit";
 import { type Giver, giversOf, TALKS, type Today } from "./givers";
-import { JOB_IDS, type JobId } from "./jobs";
-import type { JobSight } from "./jobsight";
+import { JOB_IDS } from "./joblist";
+import type { JobId, JobSight } from "./jobsight";
 import { PLAIN, testSpot } from "./testspot";
 import { asked, sameStreet } from "./teststreet";
 

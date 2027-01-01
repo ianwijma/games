@@ -4,7 +4,8 @@
  */
 import { ZONES } from "../map/settings";
 import type { City } from "../map/types";
-import { type JobBoard, jobsOf } from "../play/jobs";
+import { jobsOf } from "../play/joblist";
+import type { JobBoard } from "../play/jobsight";
 import type { Strength } from "../play/law";
 import type { Run } from "./run";
 
