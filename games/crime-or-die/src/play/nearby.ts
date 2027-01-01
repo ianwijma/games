@@ -5,37 +5,38 @@
  */
 import type { Box } from "../drive/car";
 import type { FenceKind } from "../drive/fencekind";
-import { DEAR, mooredBy, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { DEAR, TRUCKS, mooredBy, type Vehicle, vehicleOf } from "../drive/vehicles";
 import { baysOf, isOffBeach } from "../map/beaches";
 import { DESIGNS } from "../map/designs";
 import type { Finder, House } from "../map/finder";
-import { bulkOf, FENCE, type Flotsam, flotsamOf } from "../map/flotsam";
+import { FENCE, bulkOf, flotsamOf, type Flotsam } from "../map/flotsam";
 import { berthDice, mooringsOf } from "../map/moorings";
 import { hashText } from "../map/num";
 import { isBuiltOver } from "../map/quays";
-import { measure, THINGS, type Totals, thingsOnBlock } from "../map/things";
-import { type City, SPOT, SPOT_STRIDE } from "../map/types";
+import { THINGS, measure, thingsOnBlock, type Totals } from "../map/things";
+import { SPOT, SPOT_STRIDE, type City } from "../map/types";
 import type { Cart } from "../shops/carts";
 import { shopId } from "../shops/company";
 import { densOf } from "../shops/den";
 import { doorsOf, levelsOf, roomOf } from "../shops/floors";
 import { isOutOfPlace, mayBeOutOfPlace } from "../shops/fronts";
-import { type Garage, type Garages, garagesOf } from "../shops/garages";
+import { garagesOf, type Garage, type Garages } from "../shops/garages";
 import { doorOf } from "../shops/layout";
-import { floorIn, frontKey, homeOf, minus, type Piece, piecesOf } from "../shops/pieces";
+import { floorIn, frontKey, homeOf, minus, piecesOf, type Piece } from "../shops/pieces";
 import type { Room } from "../shops/room";
 import type { Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
 import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
-import { FENCES, type Fences, fencesOf, panelKey } from "../traffic/fences";
+import { FENCES, fencesOf, panelKey, type Fences } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { BODY_OF } from "../traffic/planes";
 import { AFLOAT } from "./afloat";
-import { type Bite, biteOf, blocksOf, holeOf } from "./bites";
+import type { Bite, blocksOf } from "./bites";
 import { APART, EARTH_RAMP, type Ramp } from "./height";
 import type { Kerb, Panel, ParkedLook, Wall } from "./kerb";
-import { CLOSE, idOf, STILL, STRIP } from "./nearby/close";
+import { CLOSE, STILL, STRIP, idOf } from "./nearby/close";
+import { bitesNear, blocksOnce, without } from "./nearby/bites";
 
 /** By the setting that counts them on the street, and by their name on a place of their own. */
 const MADE: Record<string, string> = {
@@ -213,7 +214,7 @@ export class Stands {
   floating: readonly Wall[] = [];
   /** What has a place of its own, by the square of 60 metres it stands in. */
   readonly spots: Map<string, readonly Kerb[]>;
-  private readonly city: City;
+  readonly city: City;
   private readonly totals: Totals;
   /** By the name of the building: see `idOf`. */
   private readonly walls = new Map<string, Wall[]>();
@@ -483,7 +484,7 @@ export class Stands {
       const [long, wide] = [(p.x1 - p.x0) * h.width, (p.y1 - p.y0) * h.depth];
       return [{ x, y, dir, vx: 0, vy: 0, spin: 0, long, wide, mass: 0 }];
     });
-    const solid = this.bitten.has(home) ? this.without(h, made) : made;
+    const solid = this.bitten.has(home) ? without(this, h, made) : made;
     const own = this.opened.has(home) ? this.hollow(h, solid) : solid;
     this.walls.set(home, own);
     return own;
@@ -491,49 +492,18 @@ export class Stands {
 
   // --- Bites out of buildings that nobody can walk into: see `bites.ts` ---
 
-  private readonly bitten = new Map<string, Set<string>>();
-  private readonly blocks = new Map<string, ReturnType<typeof blocksOf>>();
-  /** The parts of a building that touch the ground. */
+  readonly bitten = new Map<string, Set<string>>();
+  readonly blocks = new Map<string, ReturnType<typeof blocksOf>>();
+
+  // --- Bites out of buildings that nobody can walk into: see `nearby/bites.ts` ---
+
   blocksOf(h: House): ReturnType<typeof blocksOf> {
-    let own = this.blocks.get(idOf(h));
-    if (!own) {
-      own = blocksOf(this.city, h);
-      this.blocks.set(idOf(h), own);
-    }
-    return own;
+    return blocksOnce(this, h);
   }
-  /** Its walls without the bites. */
-  private without(h: House, solid: readonly Box[]): Box[] {
-    const blocks = this.blocksOf(h);
-    const names = [...(this.bitten.get(idOf(h)) ?? [])];
-    const holes = names.flatMap((name) => holeOf(blocks, name) ?? []);
-    const whole = solid.map(({ x, y, long, wide }): Rect => {
-      const [dx, dy] = [x - h.x, y - h.y];
-      const [a, b] = [dx * h.ux + dy * h.uy, dy * h.ux - dx * h.uy];
-      return { a0: a - long / 2, a1: a + long / 2, b0: b - wide / 2, b1: b + wide / 2 };
-    });
-    const dir = Math.atan2(h.uy, h.ux);
-    return minus(whole, holes).map(({ a0, a1, b0, b1 }): Box => {
-      const [a, b] = [(a0 + a1) / 2, (b0 + b1) / 2];
-      const at = { x: h.x + a * h.ux - b * h.uy, y: h.y + a * h.uy + b * h.ux };
-      return { ...at, dir, long: a1 - a0, wide: b1 - b0, ...STILL };
-    });
-  }
-  private readonly shown = new Map<string, Bite | null>();
-  /** The bites within so many metres, the closest first: for who shows them. */
   bitesNear(x: number, y: number, reach: number): Bite[] {
-    if (this.bitten.size === 0) return [];
-    const out: Bite[] = [];
-    for (const h of this.flow.finder.housesIn(x - reach, y - reach, x + reach, y + reach)) {
-      for (const name of this.bitten.get(idOf(h)) ?? []) {
-        if (!this.shown.has(name)) this.shown.set(name, biteOf(h, this.blocksOf(h), name));
-        const bite = this.shown.get(name);
-        if (bite) out.push(bite);
-      }
-    }
-    const far = (b: Bite) => Math.hypot(b.x - x, b.y - y);
-    return out.sort((a, b) => far(a) - far(b));
+    return bitesNear(this, x, y, reach);
   }
+  readonly shown = new Map<string, Bite | null>();
   /** The shops of a building with a door on the street. */
   unitsOf(h: House): Unit[] {
     let units = this.units.get(h);
