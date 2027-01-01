@@ -113,7 +113,7 @@ function fallsOut(
   w.low = floorBeside(town, x, y, car.h);
   // An officer still counts as one in this moment.
   w.duty = duty;
-  town.dolls.because(w, "shot");
+  town.systems.ragdolls.because(w, "shot");
   const [vx, vy] = [car.vx * 0.6 - s * k * 2.4 + px * 1.6, car.vy * 0.6 + c * k * 2.4 + py * 1.6];
   town.runDown(w, vx, vy, by, true);
   w.duty = false;

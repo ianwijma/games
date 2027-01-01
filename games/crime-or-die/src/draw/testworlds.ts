@@ -322,7 +322,7 @@ function shop(s: Studio): Picture {
     const pane = stands.roomIn(u.unit).pieces.find((p) => p.outer && p.pane);
     if (pane) stands.take(pane.key, u.unit.x, u.unit.y);
   }
-  town.fronts = true;
+  town.systems.drivein.fronts = true;
   const plain = round.filter((h) => stands.unitsOf(h).length === 0 && !stands.garages.of(h));
   for (const h of plain) {
     const front = [h.x + (h.uy * h.depth) / 2, h.y - (h.ux * h.depth) / 2] as const;

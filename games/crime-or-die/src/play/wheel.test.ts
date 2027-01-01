@@ -287,7 +287,7 @@ describe("driving through a shop", () => {
     const hole = { people: [other, at], toMap: (a: number, b: number) => [a, b] };
     const inThere = vi.spyOn(me, "hole", "get").mockReturnValue(hole as never);
     const brawl = vi.spyOn(town, "brawl").mockImplementation(nothing);
-    const because = vi.spyOn(town.dolls, "because").mockImplementation(nothing);
+    const because = vi.spyOn(town.systems.ragdolls, "because").mockImplementation(nothing);
     return { ...own, me, hero, car, hole, at, inThere, brawl, because };
   };
   /** How many of them it hits. */

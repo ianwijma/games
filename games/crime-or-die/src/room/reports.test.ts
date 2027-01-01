@@ -668,7 +668,9 @@ describe("what comes of a report", () => {
       // To the south, with its nose right at the front of all three.
       const y = SEA.y - 5 - own.long / 2 - 0.3;
       const goes = () => Object.assign(own, { x: SEA.x, y, dir: Math.PI / 2, vx: 0, vy: 20, h: 0 });
-      Object.assign(m, { breaks: "walls", fronts: true });
+      m.breaks = "walls";
+      const { drivein } = m.systems;
+      drivein.fronts = true;
       const room = { door: 90, half: 1 };
       vi.spyOn(m.stands, "roomIn").mockReturnValue({ room, pieces: [pane] } as never);
       vi.spyOn(m.stands, "blocksOf").mockReturnValue([block]);
@@ -676,11 +678,11 @@ describe("what comes of a report", () => {
       const fence = { key: "fence:26", x: SEA.x, y: SEA.y - 5.2, dir: 0, long: 9, wide: 0.3, kind };
       const still = { vx: 0, vy: 0, spin: 0, mass: 0 };
       goes();
-      m.ram(own, { ...none, panels: [{ ...fence, ...still }] } as never, me, () => {});
+      drivein.ram(own, { ...none, panels: [{ ...fence, ...still }] } as never, me, () => {});
       goes();
-      m.breakIn(own, { ...none, doors: [unit] } as never, me);
+      drivein.breakIn(own, { ...none, doors: [unit] } as never, me);
       goes();
-      m.breakIn(own, { ...none, houses: [house] } as never, me);
+      drivein.breakIn(own, { ...none, houses: [house] } as never, me);
     });
     const { y } = car(1);
     expect(r).toEqual([

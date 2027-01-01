@@ -58,7 +58,7 @@ export function tears(
   by: Guest | null,
 ) {
   town.shards.blast(x, y, shop, size, by);
-  town.wrecks(x, y, h, shop, size, by);
+  town.systems.drivein.wrecks(x, y, h, shop, size, by);
 }
 
 // --- Fire and water ---
@@ -211,7 +211,7 @@ export function burst(
   // On a bridge over it the street does not notice.
   const low = Math.abs(h) <= APART;
   if (low) town.shards.blast(x, y, 0, pushes, by, car !== null);
-  town.wrecks(x, y, h, 0, pushes, by);
+  town.systems.drivein.wrecks(x, y, h, 0, pushes, by);
   if (low) town.shards.lights(x, y, h, wrecks, by);
   town.flow.people.alarm(x, y, Math.max(LOUD, pushes * 2.4), PANIC);
   town.police.crime(by, "blast", x, y);

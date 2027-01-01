@@ -32,6 +32,7 @@ import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { CasinosOnPage } from "../features/casino/page";
 import { DocksOnPage } from "../features/docks/page";
+import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
@@ -39,6 +40,7 @@ import { JobsOnPage } from "../features/jobs/page";
 import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
 import { RaftsOnPage } from "../features/rafts/page";
+import { Ragdolls } from "../features/ragdolls/rules";
 import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
@@ -104,6 +106,8 @@ export const PAGE_CLASSES: {
   casinos: CasinosOnPage,
   warehouses: WarehousesOnPage,
   boats: BoatsOnPage,
+  ragdolls: Ragdolls,
+  drivein: DriveIn,
   fire: FiresOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>

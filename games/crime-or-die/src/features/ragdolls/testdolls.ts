@@ -5,23 +5,23 @@
  * What stops a body, how high a ramp is and how a shop is turned are the rules of the game. Somebody who flies here flies on with the speed
  * that the test gave them: where they come down is up to the town, and not to their ragdoll.
  */
-import { parked, STEP } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import type { Friend } from "../people/health";
-import type { Company } from "../shops/company";
-import { Inside } from "../shops/inside";
-import type { Person } from "../shops/person";
-import type { Body } from "../traffic/body";
-import type { Decks } from "../traffic/decks";
-import type { Hollows } from "../traffic/hollows";
-import type { Walker } from "../traffic/walker";
-import { Dolls } from "./dolls";
-import type { Guest, Hero } from "./guest";
-import { Floors } from "./height";
-import type { Kerb, Wall } from "./kerb";
-import type { Loose } from "./loose";
-import { PART } from "./ragdoll";
-import type { Town } from "./town";
+import { parked, STEP } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import type { Friend } from "../../people/health";
+import type { Guest, Hero } from "../../play/guest";
+import { Floors } from "../../play/height";
+import type { Kerb, Wall } from "../../play/kerb";
+import { PART } from "../../play/limp";
+import type { Loose } from "../../play/loose";
+import type { Town } from "../../play/town";
+import type { Company } from "../../shops/company";
+import { Inside } from "../../shops/inside";
+import type { Person } from "../../shops/person";
+import type { Body } from "../../traffic/body";
+import type { Decks } from "../../traffic/decks";
+import type { Hollows } from "../../traffic/hollows";
+import type { Walker } from "../../traffic/walker";
+import { Ragdolls } from "./rules";
 
 type Spot = { x: number; y: number };
 /** To a centimetre. The last digits of a sine are not the same in every version of Node. */
@@ -68,7 +68,7 @@ export function paperStreet() {
       return best;
     },
   };
-  const dolls = new Dolls(town as unknown as Town);
+  const dolls = new Ragdolls(town as unknown as Town);
 
   /** Somebody who plays, with what stands round them. */
   const guest = (x: number, y: number, more: Partial<Hero> = {}) => {
@@ -142,7 +142,7 @@ export function paperStreet() {
       const [vx, vy] = "vx" in c ? [c.vx, c.vy] : [c.dx * c.v, c.dy * c.v];
       [c.x, c.y] = [c.x + vx * STEP, c.y + vy * STEP];
     }
-    dolls.step();
+    dolls.moves();
   };
   const run = (steps: number, each?: () => void) => {
     for (let k = 0; k < steps; k++) {

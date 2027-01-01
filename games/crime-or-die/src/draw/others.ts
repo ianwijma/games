@@ -102,7 +102,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     /** Up and down a bit, so it stands out. */
     const over = 2.3 + Math.sin(clock * 3) * 0.12;
     if (inShop(o.shop)) {
-      const limp = world.town.dolls.of(o);
+      const limp = world.town.systems.ragdolls.of(o);
       if (limp) drawDoll(life.inner, look, limp, false, null);
       else {
         const blanket = o.state === "bunk" ? BUNK : (o.top ?? o.colour);
@@ -122,7 +122,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
       ringOf(layer.at(o.x, o.y, 1, 0, h), o.colour, 1.42);
       continue;
     }
-    const doll = world.town.dolls.of(o);
+    const doll = world.town.systems.ragdolls.of(o);
     if (doll) drawDoll(layer, look, doll, false, null);
     else drawPerson(layer, look, { ...pose, z: h + (swims ? 0 : o.z), state, part: 0.5 });
     const hauls = o.state === "hauls" && !doll;

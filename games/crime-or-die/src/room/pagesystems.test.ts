@@ -133,6 +133,14 @@ const ON_A_PAGE: {
     // For the owner's device alone: what a boat was tied to comes loose there.
     slips: "same",
   },
+  // The bodies are of each page itself. The owner's device tells nothing of them, and hears nothing.
+  ragdolls: {
+    ...{ of: "same", because: "same", flinch: "same", moves: "same" },
+    ...{ rides: "same", blast: "same", pool: "same" },
+  },
+  // Their own car breaks what it hits on the page too, at once. What goes up is each thing that breaks: `tearDown` of `Mirror`. No
+  // explosion runs on a page, so nobody asks one for `wrecks`.
+  drivein: { over: "same", breakIn: "same", ram: "same", wrecks: "same" },
   fire: {
     ...{ light: "page", spray: "page", hosesFor: "page", hears: "page" },
     // Where that water goes is the same everywhere.
