@@ -1447,7 +1447,7 @@ export class Town {
       join(import.meta.dirname, "../../games/crime-or-die/src/play/townstep.test.ts"),
       "utf8",
     );
-    const heard = ["waves", "rampsNear", "roll", "slide"];
+    const heard = ["rampsNear", "roll", "slide"];
     for (const name of [...heard, "burn", "empties", "dirty", "tell"]) {
       const says = new RegExp(`${name} has to keep its line`);
       assert.throws(tries({ names: [name], hidden: [name] }), says);
@@ -1455,7 +1455,7 @@ export class Town {
     }
     const [, more] = /for \(const name of \[(.*)\]\) hears\(name, name\);/.exec(test);
     const all = [...test.matchAll(/hears\("(\w+)"/g), ...more.matchAll(/"(\w+)"/g)];
-    assert.equal(new Set(all.map(([, name]) => name)).size, 8, "and to nobody else");
+    assert.equal(new Set(all.map(([, name]) => name)).size, 7, "and to nobody else");
     assert.throws(tries({ hidden: ["gone"] }), /gone does not move/);
     assert.throws(tries({ takes: { gone: ["one"] } }), /gone does not move/);
   });

@@ -51,12 +51,12 @@ test("who went over the water since the last step, and of the step before nobody
   step.mockImplementation((_time, boats, _near, _rounds, steered) => {
     says.push(boats.map((b) => steered(b)));
   });
-  town.sails(two, HANDS_OFF);
+  town.systems.boats.sails(two, HANDS_OFF);
   for (let k = 0; k < 2; k++) tells();
-  town.sails(one, { ...HANDS_OFF, gas: 1 });
+  town.systems.boats.sails(one, { ...HANDS_OFF, gas: 1 });
   tells();
   // One that only lies there and goes with the wind is not one of them.
-  town.drifts(one);
+  town.systems.boats.drifts(one);
   tells();
   expect(says).toEqual([
     [false, true],

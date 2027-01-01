@@ -44,17 +44,21 @@ test("a wreck that is gone is taken away, with a splash where it was", () => {
   const wreck = boat(20, 5, { damage: 100, fuse: -2, by: OTHER, moor: TIED });
   const step = STEP / sinksFor(wreck);
   wreck.sunk = 1 - step * 1.5;
-  town.moored.set(OTHER, wreck);
-  town.goesUnder(wreck);
+  town.systems.boats.moored.set(OTHER, wreck);
+  town.systems.boats.goesUnder(wreck);
   expect(log).toEqual([]);
-  town.goesUnder(wreck);
+  town.systems.boats.goesUnder(wreck);
   expect(log).toEqual([
     ["flash", "plunge", wreck.x, wreck.y],
     ["remove", wreck],
   ]);
   expect(wreck.doused).toBe(false);
   // Whose it was and how it was held, that is not asked here.
-  expect([wreck.by, wreck.moor, town.moored.get(OTHER)]).toEqual([OTHER, TIED, wreck]);
+  expect([wreck.by, wreck.moor, town.systems.boats.moored.get(OTHER)]).toEqual([
+    OTHER,
+    TIED,
+    wreck,
+  ]);
 });
 
 test("the water puts its fire out once, and no other one", () => {
@@ -64,14 +68,14 @@ test("the water puts its fire out once, and no other one", () => {
   const left = () => burns.map((f) => f.left);
   town.systems.fire.all.push(...burns);
   wreck.sunk = UNDER - (STEP / sinksFor(wreck)) * 1.5;
-  town.goesUnder(wreck);
+  town.systems.boats.goesUnder(wreck);
   expect([wreck.doused, left()]).toEqual([false, [9, 9, 9]]);
-  town.goesUnder(wreck);
+  town.systems.boats.goesUnder(wreck);
   expect([wreck.doused, left()]).toEqual([true, [9, 0, 0]]);
   // From there on nothing changes any more.
   Object.assign(wreck, { doused: false });
   for (const f of burns) f.left = 9;
-  town.goesUnder(wreck);
+  town.systems.boats.goesUnder(wreck);
   expect([wreck.doused, left()]).toEqual([false, [9, 9, 9]]);
 });
 
@@ -341,7 +345,7 @@ test("one that is tied up stays where it is, whatever comes by", () => {
   const own = boat(50, 0, { moor: TIED, vx: 1, vy: 2, spin: 0.5, h: 7 });
   const next = boat(52, 1);
   const was = [own, next].map(moves);
-  town.drifts(own);
+  town.systems.boats.drifts(own);
   expect(moves(own)).toEqual({ ...was[0], vx: 0, vy: 0, spin: 0 });
   expect([own.h, moves(next), meets.mock.calls]).toEqual([7, was[1], []]);
 });
@@ -354,7 +358,7 @@ test("without a rope it goes with the wind behind houses, and at anchor it stays
     const same = copy(own);
     drifts(same, [7, -3], STEP, moor ?? null);
     const { x, y } = own;
-    town.drifts(own);
+    town.systems.boats.drifts(own);
     expect(windAt.mock.calls).toEqual([[x, y, LEE]]);
     expect(moves(own)).toEqual(moves(same));
     expect(own.h).toBe(-1.1);
@@ -380,7 +384,7 @@ test("then the shore, what sails its round and every raft push it, in that order
   expect(bank(ground.wet, same)).toBeGreaterThan(0);
   expect(rams(same, flow)).toBeGreaterThan(0);
   const [before, after] = [moves(same), { ...moves(same), vx: same.vx + 1 }];
-  town.drifts(own);
+  town.systems.boats.drifts(own);
   expect(seen).toEqual([
     [1, before],
     [2, after],
@@ -415,7 +419,7 @@ test("other loose boats give way like two hulls do, and one that is tied up does
     drifts(alone, [0, 0], STEP, null);
     collide(alone, copy(last), ON_WATER);
     collide(me, end, ON_WATER);
-    town.drifts(own);
+    town.systems.boats.drifts(own);
     // Whether it counted: then both are where two hulls would be.
     const counts = JSON.stringify(moves(own)) === JSON.stringify(moves(me));
     if (!counts) expect(moves(own)).toEqual(moves(alone));
@@ -442,12 +446,12 @@ test("one that hangs on a hook, and a wreck that goes down itself, push nobody",
   const [own, held, next] = [boat(50, 0, { vx: 3 }), boat(52, 1), boat(52, -1)];
   vi.spyOn(town, "isHeld").mockImplementation((c) => c === held);
   const was = [held, next].map(moves);
-  town.drifts(own);
+  town.systems.boats.drifts(own);
   expect(moves(held)).toEqual(was[0]);
   expect(moves(next)).not.toEqual(was[1]);
   Object.assign(next, was[1]);
   Object.assign(own, at(50, 0), { sunk: UNDER + 0.01 });
-  town.drifts(own);
+  town.systems.boats.drifts(own);
   expect(moves(next)).toEqual(was[1]);
 });
 
@@ -466,7 +470,7 @@ test("the boats that still lie at a pier are walls, when they are about as high"
     const wall = (o: Kerb) => ({ ...boxOfKerb(o, stands.vehicleAt(o)), mass: 0 });
     collide(me, wall(k));
     for (const c of [me, alone]) collide(c, wall(last));
-    town.drifts(own);
+    town.systems.boats.drifts(own);
     expect(kerbsNear.mock.calls).toEqual([[x, y]]);
     const counts = JSON.stringify(moves(own)) === JSON.stringify(moves(me));
     if (!counts) expect(moves(own)).toEqual(moves(alone));
@@ -490,17 +494,17 @@ test("whoever ties a boat up has that one, and only who had it lets go of it", (
   town.moors(me, first, TIED);
   town.moors(other, second, anchor);
   expect([first.moor, second.moor]).toEqual([TIED, anchor]);
-  expect([...town.moored]).toEqual([
+  expect([...town.systems.boats.moored]).toEqual([
     [me, first],
     [other, second],
   ]);
   // Somebody lets go of a boat that is not the last one they had.
   town.moors(me, second, null);
-  expect([second.moor, [...town.moored.keys()]]).toEqual([null, [me, other]]);
+  expect([second.moor, [...town.systems.boats.moored.keys()]]).toEqual([null, [me, other]]);
   town.moors(me, first, null);
-  expect([first.moor, [...town.moored.keys()]]).toEqual([null, [other]]);
+  expect([first.moor, [...town.systems.boats.moored.keys()]]).toEqual([null, [other]]);
   town.moors(other, first, anchor);
-  expect([...town.moored]).toEqual([[other, first]]);
+  expect([...town.systems.boats.moored]).toEqual([[other, first]]);
 });
 
 test("a second boat does not let go of the first, and one that two of them tied up is of both", () => {
@@ -509,13 +513,13 @@ test("a second boat does not let go of the first, and one that two of them tied 
   const [me, other] = [guest(), guest()];
   town.moors(me, first, TIED);
   town.moors(other, first, TIED);
-  expect([...town.moored]).toEqual([
+  expect([...town.systems.boats.moored]).toEqual([
     [me, first],
     [other, first],
   ]);
   town.moors(me, second, TIED);
   expect([first.moor, second.moor]).toEqual([TIED, TIED]);
-  expect([...town.moored]).toEqual([
+  expect([...town.systems.boats.moored]).toEqual([
     [me, second],
     [other, first],
   ]);
@@ -565,11 +569,11 @@ test("one step on the water, as whoever steers it wants and with its nitro", () 
     const manned = wish !== HANDS_OFF;
     sail(same, wish, { ...waters, manned, boost: boost ?? null });
     const floaters = vi.spyOn(town, "floaters");
-    town.sails(car, wish, boost);
+    town.systems.boats.sails(car, wish, boost);
     // It looks round where it is now, and not where it was.
     expect(floaters.mock.calls).toEqual([[same.x, same.y]]);
     expect(moves(car)).toEqual(moves(same));
-    expect([...town.sailed]).toEqual([car]);
+    expect([...town.systems.boats.sailed]).toEqual([car]);
     expect(log).toEqual([...(manned ? [["ploughs", car, driver]] : []), ["crash", car]]);
     expect([car.damage, driver.shake, car.by]).toEqual([0, 0, OTHER]);
   }
@@ -578,7 +582,7 @@ test("one step on the water, as whoever steers it wants and with its nitro", () 
 test("a rope does not stop one that sails, and stays on it", () => {
   const ends = [TIED, null].map((moor) => {
     const { town, car } = sailing({ moor });
-    town.sails(car, GAS);
+    town.systems.boats.sails(car, GAS);
     expect(car.moor).toBe(moor);
     return moves(car);
   });
@@ -589,7 +593,7 @@ test("a wave takes a boat along only when somebody holds the wheel", () => {
   const ends = [HANDS_OFF, { ...HANDS_OFF }].map((wish) => {
     const { town, car, sea } = sailing();
     sea.wind = [6, 9];
-    town.sails(car, wish);
+    town.systems.boats.sails(car, wish);
     return moves(car);
   });
   expect(ends[0]).not.toEqual(ends[1]);
@@ -601,31 +605,31 @@ test("nobody at the wheel and a container ship break no pier. All others do that
   vi.mocked(town.systems.rafts.ploughs).mockImplementation(() => {
     log.push(["ploughs", car.x, car.y]);
   });
-  town.sails(car, GAS);
+  town.systems.boats.sails(car, GAS);
   expect(log).toEqual([
     ["ploughs", was.x, was.y],
     ["crash", car],
   ]);
   log.length = 0;
   driverOf.mockReturnValue(null);
-  town.sails(car, GAS);
+  town.systems.boats.sails(car, GAS);
   expect(log).toEqual([["crash", car]]);
   const ship = sailing({}, "debtor");
-  ship.town.sails(ship.car, GAS);
+  ship.town.systems.boats.sails(ship.car, GAS);
   expect(ship.log).toEqual([["crash", ship.car]]);
 });
 
 test("one that goes over backwards has a dent of fourteen, and whoever is in it shouts", () => {
   const tries = (loops: number[], damage = 0) => {
     const { town, car, log } = sailing({ damage });
-    town.sails(car, GAS);
+    town.systems.boats.sails(car, GAS);
     const { float } = car;
     if (!float) throw new Error("no float");
     log.length = 0;
     // What it says before the step, and then after it.
     const says = [...loops];
     Object.defineProperty(float, "loops", { get: () => says.shift(), set() {} });
-    town.sails(car, GAS);
+    town.systems.boats.sails(car, GAS);
     const { x, y } = car;
     expect(log.filter(([name]) => name === "flash")).toEqual(
       car.damage > damage ? [["flash", "shout", x, y]] : [],
@@ -636,14 +640,14 @@ test("one that goes over backwards has a dent of fourteen, and whoever is in it 
   expect(tries([0, 1], 95)).toBe(100);
   // Its very first step.
   const { town, car, log } = sailing();
-  town.sails(car, GAS);
+  town.systems.boats.sails(car, GAS);
   expect([car.float?.loops, car.damage, log.length]).toEqual([0, 0, 2]);
   // And when it goes over in that one already.
   const first = sailing();
   const float = { ...car.float, loops: 1 };
   let asked = 0;
   Object.defineProperty(first.car, "float", { get: () => (asked++ > 0 ? float : undefined) });
-  first.town.sails(first.car, GAS);
+  first.town.systems.boats.sails(first.car, GAS);
   expect(first.car.damage).toBe(14);
 });
 
@@ -653,7 +657,7 @@ test("a boat on its round that feels a bump comes off it, unless it is much bigg
     const floaters = vi.spyOn(town, "floaters").mockReturnValue(boats);
     const same = copy(car);
     sail(same, HANDS_OFF, { ...waters, manned: false });
-    town.sails(car, HANDS_OFF);
+    town.systems.boats.sails(car, HANDS_OFF);
     expect(floaters.mock.calls).toEqual([[same.x, same.y]]);
     // What it runs into there does not move it yet.
     expect(moves(car)).toEqual(moves(same));
@@ -689,7 +693,7 @@ test("the hardest of the shore, of what sails there and of every raft is what co
     const o = sailing();
     o.hits(...rafts);
     prepare(o);
-    o.town.sails(o.car, GAS);
+    o.town.systems.boats.sails(o.car, GAS);
     const { calls } = vi.mocked(o.driver.bumped).mock;
     expect(calls.length).toBeLessThan(2);
     return calls[0]?.[0] ?? 0;
@@ -716,7 +720,7 @@ test("a hard one hurts the boat and shakes who steers it, and above seven someth
     const { town, car, driver, hits, log } = sailing(more);
     hits(hard);
     driver.shake = shake;
-    town.sails(car, GAS);
+    town.systems.boats.sails(car, GAS);
     const { x, y } = car;
     const glass = log.filter(([name]) => name === "flash");
     expect(glass).toEqual(hard > 7 ? [["flash", "glass", x, y]] : []);
@@ -735,7 +739,7 @@ test("a ship that hits something can lose its load. And what others hit does not
   hits(4, 9);
   const dents: number[] = [];
   listens(driver, "bumped", () => dents.push(car.damage));
-  town.sails(car, GAS);
+  town.systems.boats.sails(car, GAS);
   expect(log).toEqual([
     ["meets", 4],
     ["meets", 9],
@@ -749,7 +753,7 @@ test("a ship that hits something can lose its load. And what others hit does not
   expect([dents, car.damage]).toEqual([[0], near6(harm(6.3, MASS, 0))]);
   hits(1.9);
   log.length = 0;
-  town.sails(car, GAS);
+  town.systems.boats.sails(car, GAS);
   expect(log).toEqual([
     ["meets", 1.9],
     ["crash", car],
@@ -760,7 +764,7 @@ test("whoever is thrown off by the crash feels nothing of the bump after it", ()
   const { town, car, driver, driverOf, hits, log, listens } = sailing();
   hits(12);
   listens(town, "crash", () => driverOf.mockReturnValue(null));
-  town.sails(car, GAS);
+  town.systems.boats.sails(car, GAS);
   expect(log.map(([name]) => name)).toEqual(["ploughs", "meets", "crash", "flash"]);
   expect([driver.shake, car.damage]).toEqual([0, near6(harm(8.4, MASS, 0))]);
 });
@@ -768,11 +772,11 @@ test("whoever is thrown off by the crash feels nothing of the bump after it", ()
 test("back on the water after a jump it shakes, by how hard that was", () => {
   const tries = (slam: number, shake = 0, driven = true) => {
     const { town, car, driver, driverOf } = sailing();
-    town.sails(car, GAS);
+    town.systems.boats.sails(car, GAS);
     if (!driven) driverOf.mockReturnValue(null);
     driver.shake = shake;
     Object.defineProperty(car.float, "slam", { get: () => slam, set() {} });
-    town.sails(car, GAS);
+    town.systems.boats.sails(car, GAS);
     return driver.shake;
   };
   expect([1, 1.01, 4, 7].map((slam) => tries(slam))).toEqual([

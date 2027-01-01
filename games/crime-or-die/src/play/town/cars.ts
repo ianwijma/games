@@ -71,7 +71,8 @@ export function free(
 /** It is never tidied up, also when nobody is around: a part of a job, or somebody paid for it or is looking for it. */
 export function stays(town: Town, car: Loose): boolean {
   if (town.systems.jobs.keeps(car) || town.systems.ferrycars.keeps(car)) return true;
-  if (car.moor && car.damage < 100 && [...town.moored.values()].includes(car)) return true;
+  if (car.moor && car.damage < 100 && [...town.systems.boats.moored.values()].includes(car))
+    return true;
   const { from } = car;
   return car.damage < 100 && (placeOf(from) >= 0 || whichOf(from) >= 0 || aimed(from) >= 0);
 }

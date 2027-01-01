@@ -11,7 +11,7 @@
 import { HELPERS } from "./part-others.mjs";
 
 /** `hears` in `play/townstep.test.ts` replaces these by a name that only runs there. So they keep their line, also what is private today. */
-const HEARD = ["waves", "rampsNear", "roll", "slide", "burn", "empties", "dirty", "tell"];
+const HEARD = ["rampsNear", "roll", "slide", "burn", "empties", "dirty", "tell"];
 /**
  * One test writes down which methods of `Mirror` itself the constructor of the town calls, by its prototype. A section of the town changes
  * none of those, and what the constructor calls keeps its line.
