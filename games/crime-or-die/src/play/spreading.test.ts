@@ -509,7 +509,11 @@ describe("what stands beside a flame", () => {
       ...["tear A glass 2,0.1 at 2,0.08", "gone A glass 2,0.1 at 2,0.08"],
     ]);
     expect(spots("A 1_3", 2.88, 7, 60)).toEqual([
-      ...["gone A ash 2.9,6 at 2.88,6", "tear A stuff 2.9,6 at 2.88,6", "gone A stuff 2.9,6 at 2.88,6"],
+      ...[
+        "gone A ash 2.9,6 at 2.88,6",
+        "tear A stuff 2.9,6 at 2.88,6",
+        "gone A stuff 2.9,6 at 2.88,6",
+      ],
       ...["tear front of A at 4,7.93", "gone front of A at 4,7.93"],
       ...["tear A wall 4,7.9 at 4,7.93", "gone A wall 4,7.9 at 4,7.93"],
     ]);
