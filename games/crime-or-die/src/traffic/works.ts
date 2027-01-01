@@ -9,7 +9,7 @@ import { hash, unit } from "../map/num";
 import { holds, type Poly, polyAt } from "../map/poly";
 import { diceOf } from "../map/spotdice";
 import { type City, PATH, SPOT, SPOT_STRIDE, type SpotName } from "../map/types";
-import type { Hook, Machine, MachineName } from "./atwork";
+import type { CrewMember, CrewName, Hauler, Hook, Machine, MachineName } from "./atwork";
 import { type Haul, type HaulStop, haulOf, spotAt } from "./hauls";
 import type { Hollows } from "./hollows";
 import {
@@ -26,43 +26,6 @@ import {
   turnBy,
 } from "./hooks";
 
-export type CrewName =
-  | "lasher"
-  | "docker"
-  | "checker"
-  | "foreman"
-  | "welder"
-  | "builder"
-  | "sweeper"
-  | "guard";
-export interface CrewMember {
-  id: number;
-  who: CrewName;
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  floor: number;
-  /** Only there by day. */
-  day: boolean;
-}
-
-/** One vehicle that goes round, at one moment. */
-export interface Hauler {
-  id: string;
-  vehicle: string;
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  v: number;
-  dice: number;
-  /** What it pulls: where that is, and the dice of the box on it. */
-  trailer: { x: number; y: number; dx: number; dy: number; load: number | null } | null;
-  /** What it carries itself: a pallet on the forks. */
-  load: boolean;
-  h: number;
-}
 const CELL = 120;
 /** Metres that who works in a yard can be from the middle of it. */
 const STRAY = 30;

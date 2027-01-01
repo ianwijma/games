@@ -1,6 +1,7 @@
 /** Who sits in a boat, and who leans out of a car or a boat to shoot. */
 import { isBoat } from "../drive/vehicles";
-import { CREW, type Look, lookOf } from "../people/folk";
+import { CREW, lookOf } from "../people/folk";
+import type { Look } from "../people/look";
 import { carOf } from "../play/guest";
 import { windowOf } from "../play/shots";
 import { isShip } from "../play/vessel";

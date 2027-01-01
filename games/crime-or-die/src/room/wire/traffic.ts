@@ -1,5 +1,5 @@
 /** What drives by itself, and the buses that somebody drove off with. */
-import type { Body } from "../../traffic/flow";
+import type { Body } from "../../traffic/body";
 import type { Around } from "../around";
 import type { Host, WirePart } from "../part";
 import type { Visitor } from "../visitor";

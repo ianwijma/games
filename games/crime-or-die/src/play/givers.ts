@@ -5,7 +5,8 @@
 import { diceOf } from "../map/code";
 import { hash, hashText } from "../map/num";
 import type { City } from "../map/types";
-import { FOLK, type Kind, type Look, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
+import type { Kind, Look } from "../people/look";
 import { bankDoor, banksOf } from "../shops/bank";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { Unit } from "../shops/unit";

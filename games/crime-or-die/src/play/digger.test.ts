@@ -4,7 +4,7 @@ import { STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
-import { Body } from "../traffic/flow";
+import { Body } from "../traffic/body";
 import { APART } from "./height";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";

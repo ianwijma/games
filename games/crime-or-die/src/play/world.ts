@@ -20,7 +20,7 @@ import type { Unit } from "../shops/unit";
 import type { Vehicles } from "../traffic/departures";
 import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { Hideout } from "./bins";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";

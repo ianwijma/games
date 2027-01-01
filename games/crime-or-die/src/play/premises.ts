@@ -1,5 +1,5 @@
 /** Where officers go in after somebody, and its doors. */
-import type { Indoors } from "../traffic/people";
+import type { Indoors } from "../traffic/walker";
 
 export interface Spot {
   x: number;

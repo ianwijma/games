@@ -11,7 +11,7 @@
  * `room/lists.json`.
  */
 import type { Rgb } from "../drive/vehicles";
-import type { Head, Item } from "../people/folk";
+import type { Head, Item } from "../people/look";
 import type { JobStep } from "./jobsight";
 
 export interface JobCard {

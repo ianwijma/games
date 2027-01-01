@@ -41,3 +41,41 @@ export interface Hook {
   /** The dice of what it carries, or null. */
   load: number | null;
 }
+
+export type CrewName =
+  | "lasher"
+  | "docker"
+  | "checker"
+  | "foreman"
+  | "welder"
+  | "builder"
+  | "sweeper"
+  | "guard";
+export interface CrewMember {
+  id: number;
+  who: CrewName;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  floor: number;
+  /** Only there by day. */
+  day: boolean;
+}
+
+/** One vehicle that goes round, at one moment. */
+export interface Hauler {
+  id: string;
+  vehicle: string;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  v: number;
+  dice: number;
+  /** What it pulls: where that is, and the dice of the box on it. */
+  trailer: { x: number; y: number; dx: number; dy: number; load: number | null } | null;
+  /** What it carries itself: a pallet on the forks. */
+  load: boolean;
+  h: number;
+}
