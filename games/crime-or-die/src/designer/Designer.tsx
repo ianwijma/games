@@ -17,6 +17,7 @@ import { PRESETS, type Preset } from "../map/presets";
 import { MAP_SETTINGS, type Settings, type Value } from "../map/settings";
 import { LOOK_SETTINGS } from "../map/settings/look";
 import { BUILDING_STRIDE, type City, type Label, type Step } from "../map/types";
+import type { FromLobby } from "../room/lobbymaker";
 import { type Check, type Score, scoreMap } from "../score/score";
 import { type Picked, StopBoard, stopAt } from "./board";
 import { Buildings } from "./buildings";
@@ -142,17 +143,6 @@ export function Designer() {
   return <div className="cod-designer">{link && <Studio link={link} />}</div>;
 }
 
-/** What the page does when it lies over a lobby (row 294). It has no address of its own there. */
-export interface FromLobby {
-  /** The name of the world. */
-  name: string;
-  /** The preset its map is made from. Null: a map of your own. */
-  preset: string | null;
-  /** Takes the settings on the screen for that world. */
-  onUse(settings: Settings): void;
-  /** Leaves everything as it was. */
-  onBack(): void;
-}
 /** In a lobby you only look at the map from above. So of the looks only what helps with that is left. */
 const FROM_ABOVE = new Set([
   "show-names",

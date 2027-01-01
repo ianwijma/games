@@ -4,7 +4,6 @@
  * map. Every device makes it itself, in the background, and draws the last one until the next is there.
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import type { FromLobby } from "../designer/Designer";
 import { warningFor } from "../designer/weight";
 import type { FromWorker, Job } from "../designer/worker";
 import { BigMap } from "../draw/bigmap";
@@ -15,6 +14,7 @@ import { withQuays } from "../map/quays";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CUSTOM, chosenFor, settingsOf } from "./config";
+import type { FromLobby } from "./lobbymaker";
 import type { LobbyPart } from "./Settings";
 
 /** Wait until the typing in a setting stops for so long, ms. */

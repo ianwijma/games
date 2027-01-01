@@ -1,14 +1,14 @@
 // Part Q6 of the refactor of Crime or Die: the map maker goes to a folder of its own, `maker/`, and `designer/` is only the screen of the
 // game. Whole files, in one run. How to run it, and what to look at after: README.md in this folder.
 //
-// Four things are of both, so they go to where both may take them:
+// Three things are of both, so they go to where both may take them:
 //
 // - `legs`: the steps of a trip, that the phone shows too. What the planner is stays with the map maker
 // - `weight`: how big a map gets. It is only about settings, so it goes to `level/`
 // - `worker`: it makes the city, also for who plays. It takes `keepCity` from `room/`, so it goes there
-// - `FromLobby`: what the page gets when it lies over a lobby. The lobby says that, so the type goes to `room/`
 //
-// By hand, in the commits after it: `structure.json`, `package.json`, `cli/`, the paths in comments and the documents.
+// By hand before it: the type `FromLobby` to `room/lobbymaker.ts`. A file that somebody loads with `import()` cannot give something away
+// here. By hand, in the commits after it: `structure.json`, `package.json`, `cli/`, the paths in comments and the documents.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { planOf } from "./shared/plan.mjs";
@@ -37,13 +37,6 @@ export const PLAN = planOf({
         ...["clock", "metres", "css", "WORDS", "STATIONS", "TIGHT", "THERE"],
         ...["Gap", "OnFoot", "OnBoard", "Legs"],
       ],
-    },
-    {
-      from: "src/designer/Designer",
-      to: "src/room/lobbymaker",
-      about:
-        "What the map maker gets when it lies over a lobby. Only a type: the lobby says what it is, and the map maker takes it.",
-      names: ["FromLobby"],
     },
   ],
 });
