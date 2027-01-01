@@ -10,7 +10,7 @@ import { FLEET, vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
-import { ARMS, armOf } from "../people/arms";
+import { ARMS, type ArmId, armOf } from "../people/arms";
 import { FOLK, lookOf } from "../people/folk";
 import type { Kind } from "../people/look";
 import type { Tool } from "../people/temper";
@@ -20,8 +20,9 @@ import { sameStreet } from "../play/teststreet";
 import type { World } from "../play/world";
 import { FINDS } from "../shops/finds";
 import type { Flow } from "../traffic/flow";
+import { LOOKS } from "./armlooks";
 import { drawAim, drawFinds, drawFlame, drawGun, drawPools, drawShells, drawShots } from "./arms";
-import { type Blow, figure } from "./folk";
+import { type Blow, figure, gunner } from "./folk";
 import type { Layers } from "./layers";
 import type { Life } from "./life";
 import { drawLean } from "./seats";
@@ -107,6 +108,32 @@ test("in the hands of who plays, before a blow and during it", () => {
     }),
   );
   holds("in their hands", drawn);
+});
+
+test("what they have on their back for it is there however they hold it", () => {
+  const shows = (id: ArmId) => {
+    const { solids, boxes } = page();
+    gunner(solids.at(5, 3, 0.8, 0.6, 1), look, id, null);
+    return boxes();
+  };
+  const ways = new Set<string>();
+  for (const { id } of ARMS) {
+    const own = LOOKS[id];
+    if (!own) continue;
+    const [was, before] = [own.worn, shows(id)];
+    try {
+      own.worn = (o) => {
+        was?.(o);
+        o.box([-0.5, -0.3], [-0.1, 0.1], [0.8, 1.2], [1, 2, 3]);
+      };
+      const more = shows(id).filter((box) => !before.includes(box));
+      expect(more, `${id}, ${own.held}`).toHaveLength(1);
+    } finally {
+      own.worn = was;
+    }
+    ways.add(own.held);
+  }
+  expect([...ways].sort()).toEqual(["hip", "long", "short", "shoulder", "throws"]);
 });
 
 test("in the hands of who does not play", () => {
