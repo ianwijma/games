@@ -7,7 +7,6 @@ import { civicDoor } from "../shops/civic";
 import { denDoor } from "../shops/den";
 import type { Unit } from "../shops/unit";
 
-
 export type Rgb = readonly [number, number, number];
 /** Written out, so another colour is another number here. */
 export const [BUYER, HOME, SAIL, FOAM]: readonly Rgb[] = [
@@ -64,8 +63,16 @@ function unitAt(door: (u: Unit) => [number, number], name: string, dx: number, d
   const [ox, oy] = door(own as unknown as Unit);
   return { ...own, x: ME.x + dx - ox, y: ME.y + dy - oy };
 }
-export const pad = (what: string, name: string, dx: number, dy = 0) => ({ what, name, ...at(dx, dy) });
-export const walker = (name: string, state: string, dx: number) => ({ kind: { name }, state, ...at(dx) });
+export const pad = (what: string, name: string, dx: number, dy = 0) => ({
+  what,
+  name,
+  ...at(dx, dy),
+});
+export const walker = (name: string, state: string, dx: number) => ({
+  kind: { name },
+  state,
+  ...at(dx),
+});
 export const other = (id: string, state: string, dx: number) => ({
   ...{ id, name: `Friend ${id}`, colour: [10, 20, 30], state },
   ...at(dx),
@@ -166,96 +173,98 @@ export function leadsOf({
 
 /** What lies there, new for each test file: call it once, at the top. */
 export function marked() {
-const CITY = {
-  islands: [
-    {
-      ...{ shore: [-9000, -9000, 9000, 9000], labels: [], transit: { lines: [], stops: [] } },
-      // One that you can go into, one that you cannot, and something else.
-      places: [place("hospital", 3, 7), place("hospital", 4, 130), place("stadium", 3, 5)],
-    },
-  ],
-};
-
-/** Of everything there is something close by and something far away. The small map shows 115 metres to the left and the right. */
-function worldOf(
-  more: Partial<Record<string, unknown>> = {},
-  {
-    flying = null,
-    ships = { all: [] },
-    closed = [],
-    strips = [],
-    systems = {},
-    bags = [],
-    ...town
-  }: Partial<Record<string, object | null>> = {},
-): World {
-  const { hero, ...rest } = more;
-  const own = {
-    hero: { ...ME, dx: 0, dy: 1, car: null, rides: null, swims: false, ...(hero as object) },
-    focus: () => ME,
-    law: { heat: 0, circle: { ...at(10), r: 200 } },
-    ...{ job: null, race: null, nextMark: null, ownBoat: null, loose: [], friends: [] },
-    ...{ banks: [], dens: [], hospitals: [], landings: [], ownCars: [], givers: [], hits: [] },
-    ...{ wanted: [], dealers: { all: [] } },
-    flow: {
-      ...{ city: CITY, time: 7, bodies: [], people: { walkers: [] } },
-      rounds: { ships: () => [] },
-      finder: { areaAt: () => ({ name: "Mint Row" }) },
-    },
-    town: {
-      ...{ marinas: [], waterDoors: [] },
-      sea: { wind: [3, 4] },
-      systems: {
-        ...{ races: { course: null }, helicopters: { flying }, ships, finds: { marks: bags } },
-        desk: { closed, strips },
-        ...systems,
+  const CITY = {
+    islands: [
+      {
+        ...{ shore: [-9000, -9000, 9000, 9000], labels: [], transit: { lines: [], stops: [] } },
+        // One that you can go into, one that you cannot, and something else.
+        places: [place("hospital", 3, 7), place("hospital", 4, 130), place("stadium", 3, 5)],
       },
-      ...{ numbered: () => null, hasSiren: () => false, crewed: () => false },
-      ...town,
-    },
+    ],
   };
-  return { ...own, ...rest } as unknown as World;
-}
-const BAGS = [
-  { id: 4, much: 1500, ...at(0, -40) },
-  { id: 5, much: 20, ...at(0, -900) },
-];
 
-/** One of everything, all close by and each at its own number of metres. So the order of every two neighbours shows. */
-const oneOfAll = (more: Partial<Record<string, unknown>> = {}) =>
-  worldOf(
+  /** Of everything there is something close by and something far away. The small map shows 115 metres to the left and the right. */
+  function worldOf(
+    more: Partial<Record<string, unknown>> = {},
     {
-      dealers: { all: [pad("press", "Press", 2), pad("chop", "Chop", 4), pad("dock", "Dock", 6)] },
-      ...{ banks: [unitAt(bankDoor, "Bank", 8)], ownCars: [{ name: "Your car", ...at(10) }] },
-      ...{ landings: [{ to: "Cove", ...at(14) }], givers: [{ name: "Ann", ...at(16) }] },
-      ...{ hits: [hit("A shop", 18)], ownBoat: { name: "bobber", ...at(22) } },
-      ...{ dens: [unitAt(denDoor, "Den", 24)], hospitals: [unitAt(civicDoor, "The Ward", 56)] },
-      ...{ wanted: [{ name: "merrow", ...at(60) }], friends: [other("a", "drive", 54)] },
-      ...{ race: { mine: true, phase: "on", foes: [6] }, nextMark: at(46) },
-      loose: [
-        { vehicle: vehicle("merrow"), damage: 0, ...at(30) },
-        { vehicle: vehicle("army-carrier"), damage: 0, crew: true, ...at(32) },
-      ],
+      flying = null,
+      ships = { all: [] },
+      closed = [],
+      strips = [],
+      systems = {},
+      bags = [],
+      ...town
+    }: Partial<Record<string, object | null>> = {},
+  ): World {
+    const { hero, ...rest } = more;
+    const own = {
+      hero: { ...ME, dx: 0, dy: 1, car: null, rides: null, swims: false, ...(hero as object) },
+      focus: () => ME,
+      law: { heat: 0, circle: { ...at(10), r: 200 } },
+      ...{ job: null, race: null, nextMark: null, ownBoat: null, loose: [], friends: [] },
+      ...{ banks: [], dens: [], hospitals: [], landings: [], ownCars: [], givers: [], hits: [] },
+      ...{ wanted: [], dealers: { all: [] } },
       flow: {
-        ...worldOf().flow,
-        bodies: [{ vehicle: vehicle("patrol"), stop: 1, ...at(34) }],
-        people: { walkers: [walker("officer", "work", 38)] },
+        ...{ city: CITY, time: 7, bodies: [], people: { walkers: [] } },
+        rounds: { ships: () => [] },
+        finder: { areaAt: () => ({ name: "Mint Row" }) },
       },
-      ...more,
-    },
-    {
-      marinas: [{ name: "Marina", boats: [1], ...at(12) }],
-      bags: [{ ...BAGS[0], ...at(28) }],
-      ...{ waterDoors: [{ unit: { title: { name: "Den" } }, ...at(26) }], closed: [at(42)] },
-      ...{ strips: [{ out: true, ...at(40) }], flying: { army: false, ...at(36) } },
-      ...{ systems: { races: { course: { start: at(20) } } }, numbered: () => at(44) },
-      ...{ ships: { all: [{ car: at(62) }] } },
-      hasSiren: (c: { vehicle: { name: string } }) => c.vehicle.name === "merrow",
-      crewed: (c: { crew?: boolean }) => c.crew === true,
-    },
-  );
-const paper = new Paper();
-/** Every picture that the browser still has to make, by its number. */
-const frames = new Map<number, FrameRequestCallback>();
-return { CITY, worldOf, BAGS, oneOfAll, paper, frames };
+      town: {
+        ...{ marinas: [], waterDoors: [] },
+        sea: { wind: [3, 4] },
+        systems: {
+          ...{ races: { course: null }, helicopters: { flying }, ships, finds: { marks: bags } },
+          desk: { closed, strips },
+          ...systems,
+        },
+        ...{ numbered: () => null, hasSiren: () => false, crewed: () => false },
+        ...town,
+      },
+    };
+    return { ...own, ...rest } as unknown as World;
+  }
+  const BAGS = [
+    { id: 4, much: 1500, ...at(0, -40) },
+    { id: 5, much: 20, ...at(0, -900) },
+  ];
+
+  /** One of everything, all close by and each at its own number of metres. So the order of every two neighbours shows. */
+  const oneOfAll = (more: Partial<Record<string, unknown>> = {}) =>
+    worldOf(
+      {
+        dealers: {
+          all: [pad("press", "Press", 2), pad("chop", "Chop", 4), pad("dock", "Dock", 6)],
+        },
+        ...{ banks: [unitAt(bankDoor, "Bank", 8)], ownCars: [{ name: "Your car", ...at(10) }] },
+        ...{ landings: [{ to: "Cove", ...at(14) }], givers: [{ name: "Ann", ...at(16) }] },
+        ...{ hits: [hit("A shop", 18)], ownBoat: { name: "bobber", ...at(22) } },
+        ...{ dens: [unitAt(denDoor, "Den", 24)], hospitals: [unitAt(civicDoor, "The Ward", 56)] },
+        ...{ wanted: [{ name: "merrow", ...at(60) }], friends: [other("a", "drive", 54)] },
+        ...{ race: { mine: true, phase: "on", foes: [6] }, nextMark: at(46) },
+        loose: [
+          { vehicle: vehicle("merrow"), damage: 0, ...at(30) },
+          { vehicle: vehicle("army-carrier"), damage: 0, crew: true, ...at(32) },
+        ],
+        flow: {
+          ...worldOf().flow,
+          bodies: [{ vehicle: vehicle("patrol"), stop: 1, ...at(34) }],
+          people: { walkers: [walker("officer", "work", 38)] },
+        },
+        ...more,
+      },
+      {
+        marinas: [{ name: "Marina", boats: [1], ...at(12) }],
+        bags: [{ ...BAGS[0], ...at(28) }],
+        ...{ waterDoors: [{ unit: { title: { name: "Den" } }, ...at(26) }], closed: [at(42)] },
+        ...{ strips: [{ out: true, ...at(40) }], flying: { army: false, ...at(36) } },
+        ...{ systems: { races: { course: { start: at(20) } } }, numbered: () => at(44) },
+        ...{ ships: { all: [{ car: at(62) }] } },
+        hasSiren: (c: { vehicle: { name: string } }) => c.vehicle.name === "merrow",
+        crewed: (c: { crew?: boolean }) => c.crew === true,
+      },
+    );
+  const paper = new Paper();
+  /** Every picture that the browser still has to make, by its number. */
+  const frames = new Map<number, FrameRequestCallback>();
+  return { CITY, worldOf, BAGS, oneOfAll, paper, frames };
 }

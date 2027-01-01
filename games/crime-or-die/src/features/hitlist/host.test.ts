@@ -24,9 +24,8 @@ import { LiveCity } from "../../room/city";
 import type { Visitor } from "../../room/visitor";
 import { unitsOf } from "../../shops/units";
 import PINS from "./host.json";
+import { diceOf, hitOf, must, throws } from "./testhits";
 import { type Hit, type HitKind, KINDS } from "./types";
-import { must, diceOf, throws, hitOf } from "./testhits";
-
 
 const SETTINGS = { ...defaults(), ...PLAIN };
 let known: City | null = null;

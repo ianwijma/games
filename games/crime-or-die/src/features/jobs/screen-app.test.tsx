@@ -14,9 +14,8 @@ import { JobCallCard, NextPlace } from "./app-next";
 import { OddJobs } from "./app-oddjobs";
 import { JobTalk } from "./hud-line";
 import { JOBS } from "./rules-list";
+import { boardOf, type Deck, deck, NO_CALL, name, nowOf, pageOf, sightOf, wait } from "./testdeck";
 import { type JobBoard, type JobNow, NO_JOBS } from "./types";
-import { wait, name, nowOf, sightOf, boardOf, pageOf, type Deck, NO_CALL, deck } from "./testdeck";
-
 
 let box: HTMLElement;
 let root: Root;

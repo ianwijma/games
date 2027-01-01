@@ -9,8 +9,39 @@ import type { Squares } from "../draw/squares";
 import type { World } from "../play/world";
 import { CityMap } from "./citymap";
 import type { Leads } from "./navigate";
-import { type Rgb, BUYER, HOME, SAIL, FOAM, VAULT, SACK, TODO, AIM, WAY, SHUT, HELP, LINE, BUOY, RIVAL, WHITE, HULL, PRICE, ME, at, pad, other, vehicle, drives, askedOf, PLACES, WATER, hit, THINGS, leadsOf, marked } from "./testmarks";
-
+import {
+  AIM,
+  askedOf,
+  at,
+  BUOY,
+  BUYER,
+  drives,
+  FOAM,
+  HELP,
+  HOME,
+  HULL,
+  hit,
+  LINE,
+  leadsOf,
+  ME,
+  marked,
+  other,
+  PLACES,
+  PRICE,
+  pad,
+  type Rgb,
+  RIVAL,
+  SACK,
+  SAIL,
+  SHUT,
+  THINGS,
+  TODO,
+  VAULT,
+  vehicle,
+  WATER,
+  WAY,
+  WHITE,
+} from "./testmarks";
 
 const { CITY, worldOf, BAGS, oneOfAll, paper, frames } = marked();
 

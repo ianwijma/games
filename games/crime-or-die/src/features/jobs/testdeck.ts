@@ -2,7 +2,7 @@
 import { act } from "react";
 import { vi } from "vitest";
 import type { RoomPage } from "../../room/page";
-import { JobTalk } from "./hud-line";
+import type { JobTalk } from "./hud-line";
 import { NO_SIGHT } from "./rules-consts";
 import { type JobBoard, type JobId, type JobNow, type JobSight, NO_JOBS } from "./types";
 
@@ -14,7 +14,11 @@ export const nowOf = (more: Partial<JobNow> = {}): JobNow => ({
   ...{ total: 14, enough: 8, brought: 0, lost: 0, got: 0, safe: 2480, pay: 4340, each: 0 },
   ...more,
 });
-export const sightOf = (more: Partial<JobSight> = {}): JobSight => ({ ...NO_SIGHT, marks: [], ...more });
+export const sightOf = (more: Partial<JobSight> = {}): JobSight => ({
+  ...NO_SIGHT,
+  marks: [],
+  ...more,
+});
 export const boardOf = (more: Partial<JobBoard> = {}): JobBoard => ({ ...NO_JOBS, ...more });
 const PENNY = { id: "slow-money", name: "Penny Loafer", where: "by a bank", x: 310, y: 420 };
 export const pageOf = (job: JobSight | null = null) => {
@@ -26,15 +30,15 @@ export const NO_CALL = { goes: false, rings: false, read: () => {} };
 
 /** What somebody can ask for there, new for each test file: call it once, at the top. */
 export function deck() {
-const plays = vi.fn();
+  const plays = vi.fn();
 
-const wants = vi.fn();
-const lead = vi.fn();
-const deckOf = (more: Partial<Deck> = {}) => ({
-  ...{ jobs: NO_JOBS, cards: ["slow-money"] as JobId[], run: null, me: "me" },
-  ...{ here: ["me", "bo"], name, wants },
-  ...more,
-});
-const close = vi.fn();
-return { plays, wants, lead, deckOf, close };
+  const wants = vi.fn();
+  const lead = vi.fn();
+  const deckOf = (more: Partial<Deck> = {}) => ({
+    ...{ jobs: NO_JOBS, cards: ["slow-money"] as JobId[], run: null, me: "me" },
+    ...{ here: ["me", "bo"], name, wants },
+    ...more,
+  });
+  const close = vi.fn();
+  return { plays, wants, lead, deckOf, close };
 }

@@ -15,8 +15,8 @@ import { OddJobs } from "./app-oddjobs";
 import { JobLine, JobTalk } from "./hud-line";
 import { JOBS } from "./rules-list";
 import pins from "./screen.json";
+import { boardOf, type Deck, deck, NO_CALL, name, nowOf, pageOf, sightOf, wait } from "./testdeck";
 import { type JobId, type JobNow, type JobSight, type JobStep, NO_JOBS } from "./types";
-import { wait, name, nowOf, sightOf, boardOf, pageOf, type Deck, NO_CALL, deck } from "./testdeck";
 
 /** Whether it still says what was stored under that name. */
 const holds = (what: string, now: unknown) => {

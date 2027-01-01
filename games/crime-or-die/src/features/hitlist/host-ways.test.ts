@@ -13,9 +13,8 @@ import type { Visitor } from "../../room/visitor";
 import { sortOf } from "../../shops/sorts";
 import { unitsOf } from "../../shops/units";
 import { paysOf, timeFor } from "./rules";
+import { diceOf, hitOf, must, throws } from "./testhits";
 import type { Hit } from "./types";
-import { must, diceOf, throws, hitOf } from "./testhits";
-
 
 const SETTINGS = { ...defaults(), ...PLAIN };
 let known: City | null = null;

@@ -14,8 +14,38 @@ import { Paper } from "../draw/testpaper";
 import type { World } from "../play/world";
 import { Minimap } from "./minimap";
 import type { Leads } from "./navigate";
-import { type Rgb, BUYER, HOME, SAIL, FOAM, VAULT, SACK, TODO, AIM, WAY, LAW, ARMY, SPIKES, SHUT, HELP, LINE, BUOY, RIVAL, ME, at, walker, other, vehicle, drives, askedOf, PLACES, WATER, THINGS, leadsOf, marked } from "./testmarks";
-
+import {
+  AIM,
+  ARMY,
+  askedOf,
+  at,
+  BUOY,
+  BUYER,
+  drives,
+  FOAM,
+  HELP,
+  HOME,
+  LAW,
+  LINE,
+  leadsOf,
+  ME,
+  marked,
+  other,
+  PLACES,
+  type Rgb,
+  RIVAL,
+  SACK,
+  SAIL,
+  SHUT,
+  SPIKES,
+  THINGS,
+  TODO,
+  VAULT,
+  vehicle,
+  WATER,
+  WAY,
+  walker,
+} from "./testmarks";
 
 const { worldOf, BAGS, oneOfAll, paper, frames } = marked();
 
