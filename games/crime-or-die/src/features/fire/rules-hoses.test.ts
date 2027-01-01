@@ -14,7 +14,6 @@ import pins from "./rules-hoses.json";
 import type { Flame } from "./rules-spread";
 import { type PaperHoses, paperHoses } from "./testhoses";
 
-
 /** What one of them has to do: a hose knows more than anybody else may see. */
 interface Team {
   run: Run;

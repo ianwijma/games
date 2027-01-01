@@ -3,8 +3,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../../drive/vehicles";
 import { Body } from "../../traffic/body";
-import { ticks, gate } from "./testferryturn";
-
+import { gate, ticks } from "./testferryturn";
 
 describe("off the road, into the lanes", () => {
   const kindly = (more: object) =>

@@ -12,8 +12,19 @@ import type { Piece } from "../../shops/pieces";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
 import { Glass } from "./rules";
-import { TURNS, piece, pane, FRONT, LEFT, RIGHT, BACK, near6, AIR, INTO, paneTown } from "./testpanes";
-
+import {
+  AIR,
+  BACK,
+  FRONT,
+  INTO,
+  LEFT,
+  near6,
+  pane,
+  paneTown,
+  piece,
+  RIGHT,
+  TURNS,
+} from "./testpanes";
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -11,8 +11,7 @@ import { pinsIn } from "../../map/testpins";
 import { CRAFT, LIES } from "../../traffic/ferries";
 import { codeOf } from "../../traffic/testfilm";
 import { aboardOf, lineOf, ROADLESS, type Sea, sea } from "./testferrycars";
-import { type Place, ticks, AWAY, gate } from "./testferryturn";
-
+import { AWAY, gate, type Place, ticks } from "./testferryturn";
 
 const holds = pinsIn(new URL("./rules.json", import.meta.url));
 

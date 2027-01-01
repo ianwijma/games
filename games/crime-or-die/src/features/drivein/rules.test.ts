@@ -8,8 +8,20 @@ import { harm } from "../../drive/car";
 import type { House } from "../../map/finder";
 import type { Wall } from "../../play/kerb";
 import { onMapOf } from "../../shops/units";
-import { STILL, TURNS, NOW, piece, PANE, GLASS, DOOR, WALL, put, close, near6, frontTown } from "./testfronts";
-
+import {
+  close,
+  DOOR,
+  frontTown,
+  GLASS,
+  NOW,
+  near6,
+  PANE,
+  piece,
+  put,
+  STILL,
+  TURNS,
+  WALL,
+} from "./testfronts";
 
 vi.setConfig({ testTimeout: 60_000 });
 

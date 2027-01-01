@@ -65,116 +65,116 @@ export const INTO = 3.2;
 
 /** A town for one test file: call it once, at the top. `start` puts it back for each test. */
 export function paneTown() {
-const city = makeCity({ ...defaults(), ...PLAIN });
-const HERE = testSpot(city);
-/** One for all tests: with a new one for each, the spies on them keep more alive than there is room for. */
-const TOWN = policeTown(city, HERE);
+  const city = makeCity({ ...defaults(), ...PLAIN });
+  const HERE = testSpot(city);
+  /** One for all tests: with a new one for each, the spies on them keep more alive than there is room for. */
+  const TOWN = policeTown(city, HERE);
 
-/** Nobody around, and a town that writes down what it is asked. It is as new every time. */
-function start(turn = 0.6) {
-  vi.restoreAllMocks();
-  const { town, flow } = TOWN;
-  const { stands, systems } = town;
-  const { spread } = systems.fire;
-  town.now = NOW;
-  town.friendlyFire = true;
-  town.guests.length = 0;
-  town.brawls.clear();
-  stands.taken.clear();
-  flow.people.walkers.length = 0;
-  const [ux, uy] = [Math.cos(turn), Math.sin(turn)];
-  const units: Unit[] = [];
-  const rooms = new Map<Unit, { room: Room; pieces: Piece[] }>();
-  const dens = new Set<number>();
-  const idOf = (u: Unit) => shopId(hashText(u.key));
-  /** In the measures of a shop: a spot, and a way. */
-  const wayIn = (x: number, y: number, u: Pick<Unit, "ux" | "uy"> = { ux, uy }) =>
-    [x * u.ux + y * u.uy, y * u.ux - x * u.uy] as const;
-  const spotIn = (u: Unit, x: number, y: number) => wayIn(x - u.x, y - u.y, u);
+  /** Nobody around, and a town that writes down what it is asked. It is as new every time. */
+  function start(turn = 0.6) {
+    vi.restoreAllMocks();
+    const { town, flow } = TOWN;
+    const { stands, systems } = town;
+    const { spread } = systems.fire;
+    town.now = NOW;
+    town.friendlyFire = true;
+    town.guests.length = 0;
+    town.brawls.clear();
+    stands.taken.clear();
+    flow.people.walkers.length = 0;
+    const [ux, uy] = [Math.cos(turn), Math.sin(turn)];
+    const units: Unit[] = [];
+    const rooms = new Map<Unit, { room: Room; pieces: Piece[] }>();
+    const dens = new Set<number>();
+    const idOf = (u: Unit) => shopId(hashText(u.key));
+    /** In the measures of a shop: a spot, and a way. */
+    const wayIn = (x: number, y: number, u: Pick<Unit, "ux" | "uy"> = { ux, uy }) =>
+      [x * u.ux + y * u.uy, y * u.ux - x * u.uy] as const;
+    const spotIn = (u: Unit, x: number, y: number) => wayIn(x - u.x, y - u.y, u);
 
-  const log: string[] = [];
-  const gone: [key: string, x: number, y: number][] = [];
-  const take = vi.spyOn(stands, "take").mockImplementation((key, x, y) => {
-    log.push(`take ${key}`);
-    stands.taken.add(key);
-    gone.push([key, x, y]);
-  });
-  const torn = vi.spyOn(town, "tearDown").mockImplementation((key) => {
-    log.push(`tear ${key}`);
-    stands.taken.add(key);
-  });
-  const rubble = vi.spyOn(town, "rubble").mockImplementation(() => {});
-  const cut = vi.spyOn(town, "cut").mockImplementation(() => {});
-  const punch = vi.spyOn(town, "punch").mockImplementation((w) => {
-    // Who falls can go off the list, and that skips nobody.
-    flow.people.walkers.splice(flow.people.walkers.indexOf(w), 1);
-    return true;
-  });
-  const catches = vi.spyOn(spread, "catches").mockImplementation(() => {});
-  const light = vi.spyOn(spread, "light").mockImplementation(() => {});
-  const burnsIn = vi.spyOn(spread, "burnsIn").mockReturnValue(false);
-
-  vi.spyOn(stands, "roomIn").mockImplementation((u) => rooms.get(u) as never);
-  vi.spyOn(stands, "isDen").mockImplementation((id) => dens.has(id));
-  // As in the game: what has something within reach, and of a mall only the floor with the doors. And of a shop its number, on any floor.
-  const within = (x: number, y: number, reach: number) =>
-    units.filter((u) => {
-      const [a, b] = spotIn(u, x, y);
-      return Math.hypot(Math.max(0, -a, a - u.wide), Math.max(0, -b, b - u.deep)) < reach;
+    const log: string[] = [];
+    const gone: [key: string, x: number, y: number][] = [];
+    const take = vi.spyOn(stands, "take").mockImplementation((key, x, y) => {
+      log.push(`take ${key}`);
+      stands.taken.add(key);
+      gone.push([key, x, y]);
     });
-  vi.spyOn(stands, "unitsNear").mockImplementation((x, y, reach) =>
-    within(x, y, reach).filter((u) => !u.mall?.level),
-  );
-  vi.spyOn(stands, "unitOf").mockImplementation(
-    (id, x, y) => within(x, y, 2).find((u) => idOf(u) === id) ?? null,
-  );
+    const torn = vi.spyOn(town, "tearDown").mockImplementation((key) => {
+      log.push(`tear ${key}`);
+      stands.taken.add(key);
+    });
+    const rubble = vi.spyOn(town, "rubble").mockImplementation(() => {});
+    const cut = vi.spyOn(town, "cut").mockImplementation(() => {});
+    const punch = vi.spyOn(town, "punch").mockImplementation((w) => {
+      // Who falls can go off the list, and that skips nobody.
+      flow.people.walkers.splice(flow.people.walkers.indexOf(w), 1);
+      return true;
+    });
+    const catches = vi.spyOn(spread, "catches").mockImplementation(() => {});
+    const light = vi.spyOn(spread, "light").mockImplementation(() => {});
+    const burnsIn = vi.spyOn(spread, "burnsIn").mockReturnValue(false);
 
-  const shop = (key: string, making: Making = {}): Unit => {
-    const { pieces = [pane(`${key}:f`, FRONT)], along = 0, wide = 10, deep = 12 } = making;
-    const { at = { x: HERE.x + along * ux, y: HERE.y + along * uy }, level } = making;
-    const way = making.turn ?? turn;
-    const u = {
-      ...{ key, ...at, ux: Math.cos(way), uy: Math.sin(way), wide, deep, house: { key } },
-      ...(level !== undefined && { mall: { level } }),
-    } as unknown as Unit;
-    rooms.set(u, { room: { wide, deep } as Room, pieces });
-    units.push(u);
-    if (making.den) dens.add(idOf(u));
-    return u;
-  };
-  const glass = new Glass(town);
-  const me = { name: "me" } as unknown as Guest;
-  /** Whose page knows who is in all of these shops. They are far away themselves. */
-  const places = new Map<number, Company>();
-  const empty = (id: number) => ({ id, people: [] }) as unknown as Company;
-  const looksOn = { shop: 0, knows: (id: number) => places.get(id) ?? empty(id) };
-  town.guests.push(looksOn as unknown as Guest);
-  /** Who is in that shop. */
-  const lives = (u: Unit, ...people: Body[]) => {
-    const all = people.map((p) => ({ down: 0, ...p }));
-    places.set(idOf(u), { id: idOf(u), people: all } as unknown as Company);
-  };
-  /** Something explodes at a spot in the measures of that shop, on the street. */
-  const bang = (u: Unit, a: number, b: number, size = 8, by: Guest | null = me, car = false) => {
-    const [x, y] = onMapOf(u, a, b);
-    glass.blast(x, y, 0, size, by, car);
-  };
-  /** The same, in that shop itself. */
-  const inside = (u: Unit, a: number, b: number, size = 8) => {
-    const [x, y] = onMapOf(u, a, b);
-    glass.blast(x, y, idOf(u), size, me);
-  };
-  /** What breaks from now on, and how it flies, in metres a second in the measures of that shop. */
-  const flown = (u: Unit) =>
-    torn.mock.calls
-      .splice(0)
-      .map(([key, x, y, vx, vy]) => ({ key, at: spotIn(u, x, y), way: wayIn(vx, vy, u) }));
-  return {
-    ...{ town, flow, stands, glass, me, units, log, gone, idOf, spotIn, wayIn },
-    ...{ take, torn, rubble, cut, punch, catches, light, burnsIn },
-    ...{ shop, lives, bang, inside, flown },
-  };
-}
-type Start = ReturnType<typeof start>;
-return { city, TOWN, start };
+    vi.spyOn(stands, "roomIn").mockImplementation((u) => rooms.get(u) as never);
+    vi.spyOn(stands, "isDen").mockImplementation((id) => dens.has(id));
+    // As in the game: what has something within reach, and of a mall only the floor with the doors. And of a shop its number, on any floor.
+    const within = (x: number, y: number, reach: number) =>
+      units.filter((u) => {
+        const [a, b] = spotIn(u, x, y);
+        return Math.hypot(Math.max(0, -a, a - u.wide), Math.max(0, -b, b - u.deep)) < reach;
+      });
+    vi.spyOn(stands, "unitsNear").mockImplementation((x, y, reach) =>
+      within(x, y, reach).filter((u) => !u.mall?.level),
+    );
+    vi.spyOn(stands, "unitOf").mockImplementation(
+      (id, x, y) => within(x, y, 2).find((u) => idOf(u) === id) ?? null,
+    );
+
+    const shop = (key: string, making: Making = {}): Unit => {
+      const { pieces = [pane(`${key}:f`, FRONT)], along = 0, wide = 10, deep = 12 } = making;
+      const { at = { x: HERE.x + along * ux, y: HERE.y + along * uy }, level } = making;
+      const way = making.turn ?? turn;
+      const u = {
+        ...{ key, ...at, ux: Math.cos(way), uy: Math.sin(way), wide, deep, house: { key } },
+        ...(level !== undefined && { mall: { level } }),
+      } as unknown as Unit;
+      rooms.set(u, { room: { wide, deep } as Room, pieces });
+      units.push(u);
+      if (making.den) dens.add(idOf(u));
+      return u;
+    };
+    const glass = new Glass(town);
+    const me = { name: "me" } as unknown as Guest;
+    /** Whose page knows who is in all of these shops. They are far away themselves. */
+    const places = new Map<number, Company>();
+    const empty = (id: number) => ({ id, people: [] }) as unknown as Company;
+    const looksOn = { shop: 0, knows: (id: number) => places.get(id) ?? empty(id) };
+    town.guests.push(looksOn as unknown as Guest);
+    /** Who is in that shop. */
+    const lives = (u: Unit, ...people: Body[]) => {
+      const all = people.map((p) => ({ down: 0, ...p }));
+      places.set(idOf(u), { id: idOf(u), people: all } as unknown as Company);
+    };
+    /** Something explodes at a spot in the measures of that shop, on the street. */
+    const bang = (u: Unit, a: number, b: number, size = 8, by: Guest | null = me, car = false) => {
+      const [x, y] = onMapOf(u, a, b);
+      glass.blast(x, y, 0, size, by, car);
+    };
+    /** The same, in that shop itself. */
+    const inside = (u: Unit, a: number, b: number, size = 8) => {
+      const [x, y] = onMapOf(u, a, b);
+      glass.blast(x, y, idOf(u), size, me);
+    };
+    /** What breaks from now on, and how it flies, in metres a second in the measures of that shop. */
+    const flown = (u: Unit) =>
+      torn.mock.calls
+        .splice(0)
+        .map(([key, x, y, vx, vy]) => ({ key, at: spotIn(u, x, y), way: wayIn(vx, vy, u) }));
+    return {
+      ...{ town, flow, stands, glass, me, units, log, gone, idOf, spotIn, wayIn },
+      ...{ take, torn, rubble, cut, punch, catches, light, burnsIn },
+      ...{ shop, lives, bang, inside, flown },
+    };
+  }
+  type Start = ReturnType<typeof start>;
+  return { city, TOWN, start };
 }

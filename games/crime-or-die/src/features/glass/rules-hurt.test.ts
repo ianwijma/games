@@ -5,8 +5,21 @@ import type { Guest } from "../../play/guest";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
 import type { Walker } from "../../traffic/walker";
-import { NOW, TURNS, piece, pane, FRONT, LEFT, RIGHT, BACK, type Body, near6, AIR, INTO, paneTown } from "./testpanes";
-
+import {
+  AIR,
+  BACK,
+  type Body,
+  FRONT,
+  INTO,
+  LEFT,
+  NOW,
+  near6,
+  pane,
+  paneTown,
+  piece,
+  RIGHT,
+  TURNS,
+} from "./testpanes";
 
 vi.setConfig({ testTimeout: 60_000 });
 

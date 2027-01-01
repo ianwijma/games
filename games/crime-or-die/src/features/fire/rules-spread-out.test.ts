@@ -5,7 +5,6 @@ import type { Unit } from "../../shops/unit";
 import pins from "./rules-spread.json";
 import { type PaperFire, paperFire, someone } from "./testfire";
 
-
 let p: PaperFire;
 let units: PaperFire["units"];
 const me = someone("me");

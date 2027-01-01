@@ -10,7 +10,6 @@ import { MOST_AWAKE } from "./rules";
 import { BOX } from "./rules-body";
 import { cm, paperStreet } from "./testdolls";
 
-
 const pinned = pinsIn(new URL("./rules.json", import.meta.url));
 type Street = ReturnType<typeof paperStreet>;
 

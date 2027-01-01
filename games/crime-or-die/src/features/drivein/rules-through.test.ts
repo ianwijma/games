@@ -8,8 +8,7 @@ import type { Panel } from "../../play/kerb";
 import type { Loose } from "../../play/loose";
 import { SORTS } from "../../shops/pieces";
 import { onMapOf } from "../../shops/units";
-import { RED, STILL, TURNS, NOW, type Front, put, close, near6, frontTown } from "./testfronts";
-
+import { close, type Front, frontTown, NOW, near6, put, RED, STILL, TURNS } from "./testfronts";
 
 vi.setConfig({ testTimeout: 60_000 });
 

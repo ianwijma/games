@@ -10,8 +10,7 @@ import { Body } from "../../traffic/body";
 import { CRAFT, LIES } from "../../traffic/ferries";
 import { Walker } from "../../traffic/walker";
 import { aboardOf, lineOf, type Sea, sea } from "./testferrycars";
-import { type Place, ticks, AWAY, gate } from "./testferryturn";
-
+import { AWAY, gate, type Place, ticks } from "./testferryturn";
 
 /** A ship that lies at the first landing and leaves in so many seconds, with the cars that were on it already. */
 function lying(left: number, more: Sea = {}) {

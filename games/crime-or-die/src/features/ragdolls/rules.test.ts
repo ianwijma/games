@@ -13,7 +13,6 @@ import type { Loose } from "../../play/loose";
 import { type Cause, MOST_AWAKE } from "./rules";
 import { paperStreet } from "./testdolls";
 
-
 const pinned = pinsIn(new URL("./rules.json", import.meta.url));
 type Street = ReturnType<typeof paperStreet>;
 const SECOND = [1, 8, 20, 40, 60] as const;
