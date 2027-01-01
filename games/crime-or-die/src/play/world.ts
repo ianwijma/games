@@ -56,7 +56,6 @@ import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import { Town } from "./town";
 import { showsFrom } from "./upgrades";
-import { isShip, lookoutOf } from "./vessel";
 import type { Wish } from "./wish";
 import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
 import {
@@ -74,6 +73,7 @@ import { Climbing } from "./world/climbing";
 import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
 import { Finding } from "./world/finding";
+import { focus } from "./world/focus";
 import { Harm } from "./world/harm";
 import { boards, leave, usesKey } from "./world/onekey";
 import { along, swayed, towards } from "./world/pace";
@@ -561,18 +561,9 @@ export class World extends Indoors implements Guest {
     return this.away ? null : this.garages.at(x, y);
   }
 
-  /** Where the camera has to look: at who plays, or at the hook of the crane they work. */
+  /** Where the camera has to look: at who plays, or at the hook of the crane they work. See `world/focus.ts`. */
   focus(): { x: number; y: number; vx: number; vy: number } {
-    const { hero, machines } = this;
-    const { run } = machines;
-    if (run) {
-      const [x, y] = machines.spot();
-      return { x, y, vx: run.vx, vy: run.vy };
-    }
-    const { x, y, dx, dy, v } = hero;
-    const car = carOf(hero);
-    if (car && isShip(car)) return lookoutOf(car);
-    return car ? { x, y, vx: car.vx, vy: car.vy } : { x, y, vx: dx * v, vy: dy * v };
+    return focus(this);
   }
 
   // --- Climbing: see `world/climbing.ts` ---
