@@ -10,6 +10,7 @@ import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES, LATE } from "../people/arms";
 import { STRENGTHS } from "../play/law";
+import { quotaOf } from "../play/quota";
 import { DAYS } from "../play/systems";
 import type { Day } from "../play/theday";
 import { BREAKS } from "../shops/pieces";
@@ -40,7 +41,6 @@ import {
   travelled,
 } from "./roundparts";
 import * as days from "./run";
-import { quotaOf } from "./run";
 import { paint, readWorld, type SavedWorld, type Took } from "./saved";
 import { Standers } from "./standers";
 import { TELLS } from "./tells";

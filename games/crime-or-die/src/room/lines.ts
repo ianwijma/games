@@ -7,8 +7,8 @@
  */
 import { RACES } from "../features/races/hud";
 import { HitLine } from "./hitlist";
+import { JobLine } from "./jobhud";
 import type { LinePart } from "./linepart";
-import { JobLine } from "./oddjobs";
 
 export const LINES: readonly LinePart[] = [
   { id: "job", Line: JobLine },

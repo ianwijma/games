@@ -1,12 +1,13 @@
 /** Jobs for the whole group on the screen of a room: where one sends them next, and what somebody has to say about theirs. */
 import { cardsOf } from "../../play/joblist";
 import { type JobId, NO_JOBS } from "../../play/jobsight";
+import { quotaOf } from "../../play/quota";
 import type { BoardPart } from "../boardpart";
 import { tomorrow } from "../cities";
 import type { Head } from "../head";
-import { JobCallCard } from "../jobcall";
-import { JobTalk, toDo } from "../oddjobs";
-import { quotaOf } from "../run";
+import { toDo } from "../jobcards";
+import { JobTalk } from "../jobhud";
+import { JobCallCard } from "../jobnext";
 
 /** What they see where a job begins. At night that is about tomorrow, once it is known in which city they wake up. */
 function talkOf(at: JobId | "board", head: Head) {

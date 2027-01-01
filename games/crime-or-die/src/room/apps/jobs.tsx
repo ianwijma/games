@@ -3,7 +3,7 @@ import { APP_ICONS } from "../../designer/phone";
 import { cardsOf } from "../../play/joblist";
 import { NO_JOBS } from "../../play/jobsight";
 import type { RoomApp } from "../apppart";
-import { OddJobs } from "../oddjobs";
+import { OddJobs } from "../jobapp";
 // Only until the run of `jobs-screen.mjs` is in: the app brought this along, and with it the order of loading stays what it was.
 import "../../sound/mixer";
 import "../oddjobs.css";

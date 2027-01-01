@@ -1,5 +1,6 @@
 /** The rules of the days and the quota, without a city. */
 import { describe, expect, test } from "vitest";
+import { LENGTHS, quotaOf } from "../play/quota";
 import { noOwn } from "../play/upgrades";
 import {
   bank,
@@ -11,13 +12,11 @@ import {
   GOES,
   highlights,
   isWaiting,
-  LENGTHS,
   type Member,
   newRun,
   noTally,
   PATIENCE,
   pick,
-  quotaOf,
   type Row,
   type Run,
   readRun,

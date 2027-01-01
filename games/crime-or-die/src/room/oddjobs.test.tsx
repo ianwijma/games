@@ -20,7 +20,9 @@ import {
 } from "../play/jobsight";
 import { mixer } from "../sound/mixer";
 import type { BoardNow } from "./boardpart";
-import { JobLine, JobTalk, OddJobs, toDo } from "./oddjobs";
+import { OddJobs } from "./jobapp";
+import { toDo } from "./jobcards";
+import { JobLine, JobTalk } from "./jobhud";
 import pins from "./oddjobs.json";
 import type { RoomPage } from "./page";
 import { newRun, type Run } from "./run";

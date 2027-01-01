@@ -98,3 +98,5 @@ export const NO_JOBS: JobBoard = { now: null, done: [], won: [], rests: null };
 /** What somebody wants with a job. - go: not wait for the rest. alone: begin without anybody else, only to try it. */
 export const ASKED = ["join", "leave", "go", "alone"] as const;
 export type Asked = (typeof ASKED)[number];
+
+export type Wants = (id: JobId, what: Asked) => void;
