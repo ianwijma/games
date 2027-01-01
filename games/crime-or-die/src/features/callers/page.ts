@@ -3,12 +3,12 @@
  * owner's device who comes in and where everybody ran out.
  */
 import { lookFrom } from "../../people/dressed";
-import { Callers } from "../../play/callers";
 import type { Guest } from "../../play/guest";
+import type { Happenings } from "../../room/happening";
+import type { PageTown } from "../../room/pagetown";
 import { HASTES, type Leaver } from "../../shops/comings";
 import type { Inside } from "../../shops/inside";
-import type { Happenings } from "../happening";
-import type { PageTown } from "../pagetown";
+import { Callers } from "./rules";
 
 export class CallersOnPage extends Callers {
   declare protected readonly town: PageTown;
