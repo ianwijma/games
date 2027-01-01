@@ -503,8 +503,9 @@ The rotor (X14) was the first one with a line in `sound/parts.ts`:
 - **First it gets a file of its own, `sound/hums/<f>.ts` or `sound/ears/<f>.ts`.** Most stand in a file with others, and share a table of distances such as `REACH`. Its own number goes along.
 - **It keeps its name,** `rotor`, because a list of sounds takes functions and a feature can have more than one. Its place stays: only the import changes.
 - **The loop itself stays in `sound/motors.ts`,** and its name in `sound/bank.ts`. That is a recording and no rule.
-- **`sound/order.test.ts` has the order,** in a real city. What it does not have is from how far something is heard, and what of it changes. A test on paper needs no more than
-  `{ world, here, all }`, and takes a millisecond.
+- **`sound/order.test.ts` has the order,** in a real city. What it does not have is from how far something is heard, and what of it changes. A test of a `Hum` on paper needs no more than
+  `{ world, here, all }`, and takes a millisecond. An `Ear` has no `all`: it needs `world`, `first` and `out`, and often `here` or `dice`. What is only heard when it changes is made with `changes` of
+  `sound/ears/say.ts`.
 
 ## Your drawer
 

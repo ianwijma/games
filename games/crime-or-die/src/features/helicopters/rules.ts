@@ -44,11 +44,7 @@ const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
  * of police, and only they have it, as `police.chopper`. A page has a class of its own of this one, that knows what it heard.
  */
 export class Helicopters {
-  /**
-   * Nothing of it runs by itself: the police fly it, and everybody else calls it by name. So it has no line in the lists of
-   * `play/systems.ts`. Only a type: there is no such field.
-   */
-  declare readonly step?: never;
+  // Nothing of it runs by itself: the police fly it, and everybody else calls it by name. So it has no line in the lists of `play/systems.ts`.
   constructor(protected readonly town: Town) {}
 
   /** The one over the town, when there is one. */

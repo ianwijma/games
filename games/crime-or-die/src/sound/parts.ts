@@ -8,6 +8,8 @@
  * - `HUMS`: what goes on, such as an engine. `Hums.listen` walks it twenty times a second, and then hands everything to the
  *   loudspeaker. Its parts are in `hums/`.
  *
+ * A feature has its own in `sound.ts` of its folder.
+ *
  * `order.test.ts` guards that order, with a number of its own for every throw. A new part that throws goes at the end, or all behind it
  * get another number.
  *
