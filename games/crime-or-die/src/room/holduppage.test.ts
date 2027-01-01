@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { withQuays } from "../map/quays";
 import type { NewsNow } from "./boardpart";
-import { till } from "./boardparts/crime";
+import { till } from "./boardparts/holdups";
 import { HERE, pierCity, quiet } from "./testnear";
 import { Page } from "./testroom";
 import { packNear } from "./wire";
