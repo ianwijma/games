@@ -426,9 +426,12 @@ test("one after the other, and not off a ferry or a boat unless it burns", () =>
   expect(letOut).not.toHaveBeenCalled();
   hidden(town).empties(waits);
   expect(letOut).toHaveBeenCalledTimes(1);
-  for (const place of [town.ships, town.passengers]) {
+  for (const says of [
+    () => vi.spyOn(town.ships, "has").mockReturnValue(true),
+    () => vi.spyOn(town.passengers, "keeps").mockReturnValue(true),
+  ]) {
     letOut.mockClear();
-    const has = vi.spyOn(place, "has").mockReturnValue(true);
+    const has = says();
     const car = make("merrow", 2, { next: 0 });
     hidden(town).empties(car);
     expect(letOut).not.toHaveBeenCalled();

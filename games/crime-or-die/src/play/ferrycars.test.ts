@@ -165,11 +165,11 @@ describe("cars that take the ferry", () => {
     put(n, at[0], at[1] + 1.7);
     run(0.2);
     const people = new Map(deck(n).map(({ car }) => [car, car.aboard.length]));
-    for (const car of people.keys()) expect(town.passengers.has(car)).toBe(true);
+    for (const car of people.keys()) expect(town.passengers.keeps(car)).toBe(true);
     // Whoever is off because somebody hit them does not go with the ferry any more: see `drivers.ts`.
     const drives = vi.spyOn(town.drivers, "has").mockReturnValue(true);
     try {
-      for (const car of people.keys()) expect(town.passengers.has(car)).toBe(false);
+      for (const car of people.keys()) expect(town.passengers.keeps(car)).toBe(false);
     } finally {
       drives.mockRestore();
     }
@@ -178,7 +178,7 @@ describe("cars that take the ferry", () => {
     const { car } = hero;
     if (!car) throw new Error("They got into nothing");
     expect(car.aboard.length).toBeLessThan(people.get(car) ?? 0);
-    expect(town.passengers.has(car)).toBe(false);
+    expect(town.passengers.keeps(car)).toBe(false);
     // Whoever drove it stands on the deck beside it, and not in the sea.
     const { ferries, people: folk } = flow;
     const own = folk.walkers.filter((w) => w.low > 1);
