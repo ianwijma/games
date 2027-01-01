@@ -31,7 +31,6 @@ import type { Walker } from "../traffic/walker";
 import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import { Burglaries } from "./burglary";
 import { Casinos, type Sits } from "./casinos";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
@@ -270,7 +269,6 @@ export class Town {
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
-  readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
@@ -524,18 +522,6 @@ export class Town {
     for (const p of gate) {
       stands.take(p.key, ...onMapOf(unit, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2));
     }
-  }
-
-  // --- In a hotel: see `burglary.ts` ---
-
-  /** They broke this door open. */
-  opensRoom(by: Guest, floor: Unit, number: number, kicked: boolean) {
-    this.burglaries.opens(by, floor, number, kicked);
-  }
-  /** They went through this room. */
-  searchesRoom(by: Guest, floor: Unit, number: number) {
-    const haul = this.burglaries.searches(by, floor, number);
-    if (haul) by.hauled?.(haul);
   }
 
   // --- In a casino: see `casinos.ts` ---

@@ -9,7 +9,9 @@
  * `hear`: in handcuffs nobody gets in or out of a car.
  */
 import { BANKS } from "../features/banks/host";
+import { BURGLARY } from "../features/burglary/host";
 import { CALLERS } from "../features/callers/host";
+import { HOLDUPS } from "../features/holdups/host";
 import { RACES } from "../features/races/host";
 import type { Handlers, Hears } from "./handler";
 import { BOATS } from "./hear/boats";
@@ -19,7 +21,6 @@ import { CRIME } from "./hear/crime";
 import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";
 import { HELICOPTERS } from "./hear/helicopters";
-import { HOLDUPS } from "./hear/holdups";
 import { LIFE } from "./hear/life";
 import { MONEY } from "./hear/money";
 import { POLICE } from "./hear/police";
@@ -41,6 +42,7 @@ const LIST = [
   CRIME,
   CALLERS,
   HOLDUPS,
+  BURGLARY,
   POLICE,
   CASINO,
   LIFE,

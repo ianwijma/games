@@ -69,6 +69,7 @@ const ON_A_PAGE: {
     // For the owner's device alone: a page calls none of these.
     ...{ begins: "same", ends: "same", isBusy: "same", wasShut: "same" },
   },
+  burglaries: { opens: "page", searches: "page" },
   helicopters: {
     ...{ flying: "page", hit: "page", hears: "page", flies: "page" },
     // Only its own gun calls that, and on a page none flies by itself.

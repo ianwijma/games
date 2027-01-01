@@ -8,6 +8,7 @@ import { type Box, type Help, STEP, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { Hideout } from "../features/bins/player";
 import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
+import { Robbing } from "../features/holdups/player";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import type { System } from "../map/types";
@@ -74,7 +75,6 @@ import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
-import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
@@ -557,7 +557,7 @@ export class World extends Indoors implements Guest {
     return waitsForStart(this);
   }
 
-  // --- A hold-up: see `world/robbing.ts` ---
+  // --- A hold-up: see `features/holdups/player.ts` ---
 
   get holdup(): Robbing["holdup"] {
     return this.robbery.holdup;

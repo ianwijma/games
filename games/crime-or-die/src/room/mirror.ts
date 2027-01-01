@@ -982,12 +982,6 @@ export class Mirror extends Town {
   override liftGate(_by: Guest | null, unit: Unit) {
     this.send(["gate", shopId(hashText(unit.key))]);
   }
-  override opensRoom(_by: Guest, floor: Unit, number: number, kicked: boolean) {
-    this.send(["door", shopId(hashText(floor.key)), number, kicked]);
-  }
-  override searchesRoom(_by: Guest, floor: Unit, number: number) {
-    this.send(["search", shopId(hashText(floor.key)), number]);
-  }
 
   // --- In a casino: see `mirror/casino.ts` ---
 

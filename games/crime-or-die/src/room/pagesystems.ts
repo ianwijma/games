@@ -28,13 +28,14 @@
  */
 import { STEP } from "../drive/car";
 import { BanksOnPage } from "../features/banks/page";
+import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { DocksOnPage } from "../features/docks/page";
+import { HoldupsOnPage } from "../features/holdups/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { HelicoptersOnPage } from "./mirror/helicopter";
-import { HoldupsOnPage } from "./mirror/holdups";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -55,6 +56,7 @@ export interface PageSystems extends Systems {
   readonly callers: CallersOnPage;
   readonly banks: BanksOnPage;
   readonly holdups: HoldupsOnPage;
+  readonly burglaries: BurglariesOnPage;
   readonly helicopters: HelicoptersOnPage;
 }
 /**
@@ -76,6 +78,7 @@ export const PAGE_CLASSES: {
   callers: CallersOnPage,
   banks: BanksOnPage,
   holdups: HoldupsOnPage,
+  burglaries: BurglariesOnPage,
   helicopters: HelicoptersOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>

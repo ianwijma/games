@@ -182,8 +182,8 @@ describe("what somebody does goes as a number", () => {
     mirror.liftGate(page.me, shop);
     mirror.systems.holdups.holdsUp(page.me, shop, 3);
     mirror.systems.holdups.letsTillGo(page.me, 0.456);
-    mirror.opensRoom(page.me, shop, 412, true);
-    mirror.searchesRoom(page.me, shop, 412);
+    mirror.systems.burglaries.opens(page.me, shop, 412, true);
+    mirror.systems.burglaries.searches(page.me, shop, 412);
     mirror.mend(lorry);
     mirror.deals(2, { what: "buy", stock: 5 });
     expect(says().r).toEqual([

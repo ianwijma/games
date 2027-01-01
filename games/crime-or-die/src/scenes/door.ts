@@ -11,8 +11,11 @@ import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { Burgling } from "../features/burglary/player";
+import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Docks } from "../features/docks/rules";
+import { Robbing } from "../features/holdups/player";
 import { Races } from "../features/races/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
@@ -20,7 +23,6 @@ import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
 import { Blocks } from "../play/blocks";
-import { Burglaries } from "../play/burglary";
 import { Casinos } from "../play/casinos";
 import { Helicopters } from "../play/chopper";
 import { Combos } from "../play/combo";
@@ -73,7 +75,6 @@ import { Mooring } from "../play/world/mooring";
 import { Nitro } from "../play/world/nitro";
 import { OnDeck } from "../play/world/ondeck";
 import { Payouts } from "../play/world/payouts";
-import { Robbing } from "../play/world/robbing";
 import { Special } from "../play/world/special";
 import { Transit } from "../play/world/transit";
 import { Visits } from "../play/world/visits";
@@ -166,6 +167,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
   town: {
     ...{ "systems.drivers": "drivers", "systems.shells": "shells", "systems.races": "races" },
     "systems.callers": "callers",
+    "systems.burglaries": "burglaries",
     // What only a page has of it was a field of the page itself.
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
     ...{ "systems.docks.cranes": "cranes", "systems.docks.doubts": "doubts" },
@@ -206,7 +208,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "holes.hole": "hole", "holes.broken": "broken", "holes.smelled": "smelled" },
     ...{ "holes.aimed": "aimed", "holes.glance": "glance" },
     ...{ "rooms.keys": "keys", "rooms.rented": "rented", "rooms.kick": "kick" },
-    ...{ "rooms.breaking": "breaking", "rooms.haul": "haul" },
+    ...{ "burgling.breaking": "breaking", "burgling.haul": "haul" },
     ...{ "lifts.hoist": "hoist", "lifts.lifting": "lifting" },
     ...{ "welcome.refused": "refused", "welcome.because": "because" },
     ...{ "plays.seat": "seat", "plays.flung": "flung" },
@@ -265,6 +267,7 @@ const WITHOUT: Fields = [
   [Welcome, "me"],
   [Playing, "me"],
   [Care, "me"],
+  [Burgling, "me"],
   [Selling, "me"],
   [Buying, "me"],
   // The same for all patrol cars together: it holds nothing but the police, so nothing is hidden here. The cars themselves are in `units`.
@@ -904,10 +907,10 @@ export { dealersOf, placesOf } from "../casino/seats";
 export * as slots from "../casino/slots";
 export type { TableView } from "../casino/table";
 export * as wheel from "../casino/wheel";
+export { searchSpot } from "../features/burglary/rules";
 export { HELP_TIME, HOSPITAL } from "../people/health";
-export { searchSpot } from "../play/burglary";
-export { hasTill, isShut } from "../play/holdups";
 export { JOB_IDS, type JobId } from "../play/jobs";
+export { hasTill, isShut } from "../play/tills";
 export { game, type Scratch } from "../room/game";
 export type { Action, Head } from "../room/head";
 export { todayOf } from "../room/homes";

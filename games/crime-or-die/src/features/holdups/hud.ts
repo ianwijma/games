@@ -1,6 +1,6 @@
 /** What the screen of a room says when somebody emptied a till: everybody hears of it. */
 import { moneyText } from "../../designer/moneytext";
-import type { BoardPart } from "../boardpart";
+import type { BoardPart } from "../../room/boardpart";
 
 /** The till of a shop. */
 export const till: BoardPart = {

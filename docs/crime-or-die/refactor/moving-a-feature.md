@@ -59,15 +59,19 @@ git restore . && git clean -fd games                                       # onl
 
 Who takes a **value** from you is one of these. A type is never a problem: it goes to `types.ts`.
 
-| Who takes it                                                                        | What you do                                                              |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                           |
-| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                        |
-| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Move it there in step 2 |
-| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                           |
-| `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                           |
-| Weapons, vehicles                                                                   | Part F7 makes a list for it. Not there yet? Then it stays where it is    |
-| `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"       |
+| Who takes it                                                                        | What you do                                                                             |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                                          |
+| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                                       |
+| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Step 3 takes it out by name, see below |
+| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                          |
+| `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                                          |
+| Weapons, vehicles                                                                   | Part F7 makes a list for it. Not there yet? Then it stays where it is                   |
+| `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"                      |
+
+**Such a small file needs no step 2, and a drawer in a file of others needs no file of its own in step 2,** only its name in the list, as `till: HOLDUPS`. The run of
+step 3 takes both out by name, and then the proof sees them too: `moves` in `feature-holdups.mjs`, for `play/tills.ts` and `drawTill`. What was private and both need now goes under `exports`. The small file takes the place of your old one in
+`typeCircles`, when it is in that circle. **Not so for a piece of the board:** a test finds those with a glob, so it gets a file of its own in step 2, and that one moves whole.
 
 ## Step 1: tests
 
