@@ -13,6 +13,7 @@ import { KNOWN } from "../shops/lawconsts";
 import { lightAt } from "../sky/day";
 import type { Walker } from "../traffic/walker";
 import { isTank } from "./army";
+import { between, type Spot } from "./between";
 import type { Branch, OpenCar, OwnCar } from "./branch";
 import { Floor } from "./floor";
 import { placeOf } from "./garage";
@@ -63,8 +64,10 @@ import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { Patrol, type Place } from "./patrol";
 import { TICK } from "./patroltick";
+import type { Call, Job, Office, Sought } from "./police/office";
+import { follow, spots } from "./police/trail";
 import type { PatrolName, PoliceCar } from "./policecar";
-import type { Crumb, Eye, File } from "./policefile";
+import type { Eye, File } from "./policefile";
 import type { Premises } from "./premises";
 import { boxAhead } from "./shots";
 import type { Shot } from "./shove";
@@ -73,34 +76,8 @@ import { planOf } from "./stationplan";
 import { walkAt } from "./stationwalk";
 import type { Town } from "./town";
 
-type Spot = { x: number; y: number };
 /** Spots of a station that they find out about in one look. */
 const DIGS = 500;
-/** Somebody on the street who wants to call. */
-interface Call extends Place {
-  w: Walker;
-  about: Guest;
-  heavy: boolean;
-  since: number;
-  /** Seconds they are on the phone already, and how long it takes. */
-  t: number;
-  long: number;
-  /** They ran out of a shop: as soon as they stop running they call, also when they are not on the pavement yet. */
-  ran?: true;
-}
-/** Where a call was about, and how many cars still have to go there. */
-interface Job {
-  place: Place;
-  left: number;
-  next: number;
-}
-/** Who held up a shop, and where. They were told what that one looks like, or will be at `at`. */
-interface Sought extends Place {
-  at: number;
-  told: boolean;
-  until: number;
-}
-
 /** Seconds until somebody calls for the same player again. */
 const QUIET = 6;
 /** The most seconds that somebody waits for a quiet moment to call, and among how many of those who saw it they are. */
@@ -111,10 +88,10 @@ const [JOINS, HEARS] = [130, 220];
 const WALKS_TO = 58;
 /** Two calls about spots this close to each other are one. */
 const SAME = 70;
-/** Seconds from heat 3 to the first spikes on somebody's way, and that somebody who aimed still has their turn. */
-const [FIRST_STRIP, TURN] = [8, 0.5];
-/** Metres from one piece of a trail to the next, and how many are kept. */
-const [PIECE, PIECES] = [2.5, 70];
+/** Seconds from heat 3 to the first spikes on somebody's way. */
+const FIRST_STRIP = 8;
+/** Seconds that somebody who aimed still has their turn. */
+const TURN = 0.5;
 /** Whoever goes this many metres below the street cannot be seen from there. */
 const BELOW = 1.2;
 /** The most players in the back of one car. */
@@ -124,7 +101,6 @@ const SEATS = 2;
  * and how badly they want them then.
  */
 const HELD = { calls: 3, lasts: 60, far: 90, heat: 2 } as const;
-const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Who never calls: they see nothing, or are made of stone. */
 const NOT_THEM = new Set(["cane", "statue"]);
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
@@ -136,7 +112,7 @@ interface Lists {
   nextCar(heat: number, own: (name: string) => number): PatrolName;
 }
 
-export class Police implements Headquarters {
+export class Police implements Office {
   /** The only kind that is called by its name in here. All of them are fields, and `TownPolice` has their types. */
   declare readonly army: Soldiers;
   /** Hidden from a fingerprint, because nothing of this ever changes: the lists, and who of the kinds answers what the town asks in every step. */
@@ -149,12 +125,24 @@ export class Police implements Headquarters {
   /** Every car with its officers, and who walks a beat. In the order in which they came. */
   readonly units: Patrol[] = [];
   readonly files = new Map<Guest, File>();
-  private readonly calls: Call[] = [];
-  private readonly jobs: Job[] = [];
+  readonly calls: Call[] = [];
+  readonly jobs: Job[] = [];
   /** Cars they still look for, and until when. The same for how somebody looks. */
-  private readonly known = new Map<Loose, number>();
-  private readonly faces = new Map<Guest, number>();
-  private thrown = 0;
+  readonly known = new Map<Loose, number>();
+  readonly faces = new Map<Guest, number>();
+  /** Who held up a shop lately. */
+  readonly sought = new Map<Guest, Sought>();
+  /** Who did something in a station, by which door they left it, and when somebody comes out after them. */
+  readonly raids = new Map<Guest, { door: Spot; at: number } | null>();
+  /** Stations and shops that they can go into, the safehouses, where they cannot, and where there is a police station: all worked out once. */
+  readonly stops = new Map<number, StationFloor>();
+  readonly floors = new Map<number, Floor>();
+  denIds: ReadonlySet<number> | null = null;
+  private stations: (Spot & { island: number })[] | null = null;
+  /** When they last found out a bit more about a station. */
+  dug = Number.NEGATIVE_INFINITY;
+  /** How many times they threw their dice: see `dice`. */
+  thrown = 0;
 
   constructor(
     readonly town: Town,
@@ -176,29 +164,29 @@ export class Police implements Headquarters {
     return this.#lists.listed(name);
   }
   /** Something the police, the FBI or the army drive. */
-  private isTheirs(vehicle: string | undefined): boolean {
+  isTheirs(vehicle: string | undefined): boolean {
     return this.listed(vehicle) !== undefined;
   }
   /** All kinds of police, one after the other in the order of the list. */
-  private each(does: (branch: Branch) => void) {
+  each(does: (branch: Branch) => void) {
     for (const kind of this.#kinds) does(kind);
   }
   /** What the first of them says that has an answer. */
-  private first<Answer>(asks: (branch: Branch) => Answer | null | undefined): Answer | null {
+  first<Answer>(asks: (branch: Branch) => Answer | null | undefined): Answer | null {
     for (const kind of this.#kinds) {
       const says = asks(kind);
       if (says) return says;
     }
     return null;
   }
-  private get force(): Force | null {
+  get force(): Force | null {
     return this.strength === "off" ? null : FORCES[this.strength];
   }
   dice(): number {
     return unit(hash(this.thrown++, 41, 7, 503));
   }
   /** How the police are there: see `Beat`. */
-  private beat({ x, y }: Spot): Beat {
+  beat({ x, y }: Spot): Beat {
     return beatOf(this.town.flow.finder.zoneAt(x, y));
   }
 
@@ -273,7 +261,7 @@ export class Police implements Headquarters {
     if (file.heat > before) Object.assign(file, { more: 0, angry: 0, lasts: 0 });
     if (file.heat >= ARMY && before < ARMY) this.army.begins(file, force.wait);
     if (file.heat >= WAR && before < WAR) file.strip = this.now + FIRST_STRIP;
-    this.spots(file);
+    spots(file);
   }
   /** Somebody hits an officer, shoots at their car or rams it. Nobody has to see that. `car`: which one it was. */
   provoked(by: Guest | null, car: Loose | null = null) {
@@ -424,14 +412,7 @@ export class Police implements Headquarters {
   hides(who: Guest): boolean {
     return who.binned === true && this.files.get(who)?.bin !== "found";
   }
-  private sees(
-    e: Eye,
-    at: Spot,
-    h: number,
-    loud = false,
-    more = 1,
-    into: Floor | null = null,
-  ): boolean {
+  sees(e: Eye, at: Spot, h: number, loud = false, more = 1, into: Floor | null = null): boolean {
     const [dx, dy] = [at.x - e.x, at.y - e.y];
     const far = Math.hypot(dx, dy);
     if (far > e.sight.far * more || Math.abs(e.h - h) > 6) return false;
@@ -466,8 +447,6 @@ export class Police implements Headquarters {
 
   // --- In a shop or a station: see `floor.ts` and `stationfloor.ts` ---
 
-  private readonly stops = new Map<number, StationFloor>();
-  private dug = Number.NEGATIVE_INFINITY;
   /** A station, once it is known where you can walk there. That takes a moment, so it goes a bit at a time. */
   private stationOf(id: number): StationFloor | null {
     const { flow } = this.town;
@@ -489,7 +468,6 @@ export class Police implements Headquarters {
     }
     return plan.ready && plan.exits.length > 0 ? own : null;
   }
-  private readonly floors = new Map<number, Floor>();
   /**
    * The shop or the station somebody is in, when officers can follow them there. Not into a safehouse, up an escalator or at their
    * own place.
@@ -508,7 +486,6 @@ export class Police implements Headquarters {
     }
     return own;
   }
-  private denIds: ReadonlySet<number> | null = null;
   /** Whether somebody is in a safehouse. */
   private inDen({ shop }: Guest): boolean {
     const { city } = this.town.flow;
@@ -528,41 +505,6 @@ export class Police implements Headquarters {
     if (!inside) return false;
     const there = this.units.reduce((sum, u) => sum + u.inShop(inside.id).length, 0);
     return there < forHeat(GO_IN, heat);
-  }
-
-  /** They see somebody now. */
-  private spots(file: File) {
-    const { hero, shop } = file.who;
-    // Out of the shop they were in, or into it before their eyes.
-    if (shop === 0) file.inside = null;
-    const car = carOf(hero);
-    const [vx, vy] = car ? [car.vx, car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
-    Object.assign(file, { seen: true, hidden: 0, circle: null, car, looks: file.looks || !car });
-    file.last = { x: hero.x, y: hero.y, h: hero.h, vx, vy };
-    const end = file.crumbs[file.crumbs.length - 1];
-    if (end && between(end, hero) < PIECE) return;
-    file.crumbs.push({ x: hero.x, y: hero.y, n: file.made++ });
-    if (file.crumbs.length > PIECES) file.crumbs.shift();
-  }
-  /**
-   * The next spot on the way somebody went, for who cannot see them now. `own` remembers which piece that is. Null: there
-   * is no trail here, or this was its end.
-   */
-  follow({ crumbs }: File, at: Spot, own: { crumb: number }, reach = 1.6): Spot | null {
-    let i = crumbs.findIndex((c) => c.n === own.crumb);
-    if (i < 0) {
-      let least = 40;
-      crumbs.forEach((c, k) => {
-        const far = between(c, at);
-        // Rather a later one: that is further on their way.
-        if (far <= least) [i, least] = [k, far];
-      });
-    }
-    if (i < 0) return null;
-    while (i < crumbs.length - 1 && between(crumbs[i] as Crumb, at) < reach) i++;
-    const next = crumbs[i] as Crumb;
-    own.crumb = next.n;
-    return i === crumbs.length - 1 && between(next, at) < reach ? null : next;
   }
 
   // --- Somebody calls ---
@@ -637,8 +579,6 @@ export class Police implements Headquarters {
     const next = this.now + this.force.wait * this.beat({ x, y }).wait;
     this.jobs.push({ place: { x, y }, left, next });
   }
-  /** Who held up a shop lately. */
-  private readonly sought = new Map<Guest, Sought>();
   /**
    * Somebody points a gun at who works in a shop with its door there. That one calls, and tells what they look like. Only who
    * is still around when the police come is wanted for it (row 324).
@@ -751,7 +691,7 @@ export class Police implements Headquarters {
     const seen = this.first((b) => b.sees?.(who)) || within(knows) || inThere();
     if (seen && file.heat >= ALL_OUT) this.pays(file);
     if (seen) {
-      this.spots(file);
+      spots(file);
       if (floor) file.inside = floor;
       return;
     }
@@ -972,8 +912,6 @@ export class Police implements Headquarters {
     this.units.push(unit);
     return unit;
   }
-  /** Who did something in a station, by which door they left it, and when somebody comes out after them. */
-  private readonly raids = new Map<Guest, { door: Spot; at: number } | null>();
   /** An officer in a station saw what they did in there (row 322). */
   raided(who: Guest, heat: number) {
     this.accuse(who, heat);
@@ -1032,7 +970,10 @@ export class Police implements Headquarters {
   alone(at: Spot, far: number): boolean {
     return (this.town.closest(at.x, at.y)?.far ?? Number.POSITIVE_INFINITY) > far;
   }
-  private stations: (Spot & { island: number })[] | null = null;
+  /** The next spot on the way somebody went: see `police/trail.ts`. */
+  follow(file: File, at: Spot, own: { crumb: number }, reach?: number): Spot | null {
+    return follow(file, at, own, reach);
+  }
   /** The closest station. */
   stationNear(at: Spot): Spot | null {
     this.stations ??= this.town.flow.city.islands.flatMap(({ places }, island) =>

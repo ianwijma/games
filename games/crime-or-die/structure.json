@@ -395,6 +395,7 @@
       "play/patrol/shooting.ts",
       "play/patrols.ts",
       "play/police.ts",
+      "play/police/*",
       "play/scuffles.ts",
       "play/security.ts",
       "play/shards.ts",
