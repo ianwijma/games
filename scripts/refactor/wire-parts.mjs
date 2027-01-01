@@ -17,7 +17,8 @@
 //   2. The lines that hand on are exactly those that the plan makes: all that moved and was exported, each name once, a type as a
 //      type, no other name, and never `export *`. Their text is what the program writes, so there is no comment at them.
 //   3. Without those lines, and with everybody else as the shared move writes them, it is a move by the shared proof (`proof.mjs`):
-//      every statement word for word, and every name in it means the same thing.
+//      every statement word for word, and every name in it means the same thing. Who takes the whole of `wire.ts` is not looked at
+//      here, when the plan says that there may be one (`handsOn`): for those 1 and 4 are enough.
 //   4. What TypeScript says that `wire.ts` exports: the same names, each made where the plan says, and as a value or a type as before.
 //   5. The order of loading (`order.mjs`), of the files as they really are, so with `wire.ts` handing on: its parts run before it now.
 //      No file reads a value of one that did not run yet, nothing in a new file is read above the line that makes it, and there is no
@@ -43,12 +44,36 @@ import { byName, move } from "./shared/move.mjs";
 import { atLoad, compareOrder, loadingOf, orderFrom } from "./shared/order.mjs";
 import { isExported, planOf } from "./shared/plan.mjs";
 import { compareCode } from "./shared/proof.mjs";
-import { codeOf, isTypeOnly, isWay, namesOf, specifierOf } from "./shared/tree.mjs";
+import { codeOf, isTypeOnly, isWay, namesOf, specifierOf, targetIn } from "./shared/tree.mjs";
 
-const WIRE = "src/room/wire";
+/** The door of the scenes hands its part on too, so part X7 cut that one with this as well. In that step `WIRE` is the door. */
+const DOOR = "src/scenes/door";
+const WIRE = process.argv[2] === "shape" ? DOOR : "src/room/wire";
 const WIDTH = 100;
 
 export const STEPS = {
+  shape: {
+    direct: [],
+    plan: planOf({
+      name: "X7, what is in a fingerprint and what is not",
+      // `cli/speed-step.ts` and a test take the whole of the door.
+      handsOn: true,
+      moves: [
+        {
+          from: DOOR,
+          to: "src/scenes/shape",
+          about:
+            "What is in the fingerprint of a town and what is not, and what of it had another name. These are the rules of the lock: README.md.\n *\n * It is a part of the door, so the scenes of a pull request are held against a base with the rules of that base. And everybody but the door\n * takes them from `door.ts`: see `doorfiles.mjs`.",
+          names: [
+            ...["Moves", "MOVED", "Kind", "Fields", "WITHOUT", "UNORDERED", "fieldsFor", "MAP"],
+            ...["Any", "THINGS", "withoutIn", "OUT", "saysLane", "KEEPS_NOTHING", "keepsNothing"],
+            ...["SHAPE", "newsIn", "linesWith", "arePiersWhole", "aboutPiers", "busyYards"],
+            ...["madeBy", "workedOut", "circlesIn"],
+          ],
+        },
+      ],
+    }),
+  },
   leaf: {
     // These two are loaded by `wire.ts`, so as long as they take their types from there it is a circle.
     direct: ["src/room/part", "src/room/parts"],
@@ -335,12 +360,13 @@ function lineOf({ to, names }) {
     : `${start}\n${each.map((one) => `  ${one},\n`).join("")}${end}`;
 }
 
-/** Those lines in `wire.ts`: below its imports, by the name of the file, with those of an earlier step. */
+/** Those lines in `wire.ts`: below its imports, by the name of the file, with those of an earlier step. Not between its code further down. */
 function withLines(text, lines) {
   let now = text;
   for (const line of lines) {
     const tree = ts.createSourceFile("wire.ts", now, ts.ScriptTarget.ES2022, true);
-    const ways = tree.statements.filter(isWay);
+    const code = tree.statements.findIndex((node) => !isWay(node));
+    const ways = tree.statements.slice(0, code < 0 ? undefined : code).filter(isWay);
     const own = ways.filter(ts.isExportDeclaration);
     const next = own.find(
       (one) => byName(one.moduleSpecifier.text, specifierOf(WIRE, line.to)) > 0,
@@ -480,7 +506,22 @@ export function compare(before, now, step) {
   const alone = copyOf(move(before, plan).files);
   for (const name of touched) alone.set(name, now.get(name));
   alone.set(WIRE, { ...wire, text });
-  const { wrong: others, count } = compareCode(before, alone, plan);
+  // Without those lines, who takes the whole of it would miss what moved. Its text is the same, see above, and below it finds the same names.
+  const isWhole = (file) =>
+    !touched.has(file) &&
+    treeOf(before.get(file)).statements.some(
+      (node) =>
+        ts.isImportDeclaration(node) &&
+        node.importClause?.namedBindings?.kind === ts.SyntaxKind.NamespaceImport &&
+        targetIn(before, file, node.moduleSpecifier.text) === WIRE,
+    );
+  const wholes = plan.handsOn ? [...before.keys()].filter(isOurs).filter(isWhole) : [];
+  const less = (files) => {
+    const others = copyOf(files);
+    for (const file of wholes) others.delete(file);
+    return others;
+  };
+  const { wrong: others, count } = compareCode(less(before), less(alone), plan);
   wrong.push(...others);
 
   // What everybody can take.
@@ -543,13 +584,38 @@ function loudParts(was, is, now, plan) {
   return { parts, wrong };
 }
 
+/**
+ * When all that `wire.ts` was loud for went to one part, that part has to run exactly where `wire.ts` did among the loud files, whichever
+ * file is first. Gives that part, and what is wrong.
+ */
+function heirOf(was, is, plan) {
+  const [heir, ...others] = goalsOf(plan);
+  const why = was.loud.get(WIRE);
+  const isOne = others.length === 0 && !!why && !is.loud.has(WIRE);
+  if (!isOne || !is.loud.get(heir)?.every((one) => why.includes(one))) return { wrong: [] };
+  const isLoud = (file) => file.endsWith(".css") || was.loud.has(file) || is.loud.has(file);
+  const wrong = [];
+  for (const first of was.loads.keys()) {
+    if (!isOurs(first)) continue;
+    const old = orderFrom(first, was.loads).map((file) => (file === WIRE ? heir : file));
+    const now = orderFrom(first, is.loads).filter((file) => file !== WIRE);
+    if (old.filter(isLoud).join() !== now.filter(isLoud).join())
+      wrong.push(`With ${first} first ${heir} does not run where ${WIRE} did`);
+  }
+  return { heir, wrong };
+}
+
 /** The order in which files run, of both sides. */
 export function compareLoading(before, now, { plan }) {
   const [a, b] = [loadingOf(before), loadingOf(now, true)];
   const { parts, wrong } = loudParts(a, b, now, plan);
-  // `wire.ts` stays loud in the old side, so its own place among the loud files is still compared.
-  const loud = new Map([...b.loud].filter(([file]) => !parts.has(file)));
-  const order = compareOrder(a, { ...b, loud }, plan);
+  const { heir, wrong: misplaced } = heirOf(a, b, plan);
+  wrong.push(...misplaced);
+  // `wire.ts` stays loud in the old side, so its own place among the loud files is still compared. Not when it has an heir: that was looked
+  // at just now.
+  const loud = new Map([...b.loud].filter(([file]) => !parts.has(file) && file !== heir));
+  const old = new Map([...a.loud].filter(([file]) => !heir || file !== WIRE));
+  const order = compareOrder({ ...a, loud: old }, { ...b, loud }, plan);
   const [was, is] = order.circles;
   wrong.push(...order.wrong);
   if (is.length > was.length || is.flat().length > was.flat().length)

@@ -265,6 +265,27 @@ describe("what does something outside while it loads", () => {
     const files = add(add(cutLoud, "parts", parts), "kinds", kinds);
     assert.match(wrongIn(files), /kinds first src\/room\/wire\/near runs, and .* does not/);
   });
+  test("all of it may go to one part, when that runs where the old file did", () => {
+    const sheet = 'import "./night.css";\n';
+    const text = GAME["src/room/wire.ts"].replace(
+      "\nexport interface",
+      `${sheet}\nexport interface`,
+    );
+    const files = add(before, "wire", `${text}export const CODE = btoa("1");\n`);
+    const code = { from: "src/room/wire", to: "src/room/wire/code", about: "A code." };
+    const plan = planOf({ name: "code", moves: [{ ...code, names: ["CODE"] }] });
+    const own = { direct: [], plan };
+    const good = cut(files, own);
+    assert.deepEqual(compareLoading(files, good, own).wrong, []);
+    // The sheet after it, and not before it as it was.
+    const wire = textOf(good, "wire");
+    const late = add(good, "wire", `${wire.replace(sheet, "")}${sheet}`);
+    const wrong = compareLoading(files, late, own).wrong.join("\n");
+    assert.match(wrong, /page first src\/room\/wire\/code does not run where src\/room\/wire did/);
+    // And when it does more than that file did.
+    const more = add(good, "wire/code", `${textOf(good, "wire/code")}self.code = CODE;\n`);
+    assert.match(compareLoading(files, more, own).wrong.join("\n"), /code does something outside/);
+  });
   test("not when it is a call that runs then: two of them would turn round", () => {
     // `SECOND` goes to a part, and a part runs before the old file. Both were in there, so the old file was loud for the same thing.
     const calls = 'export const FIRST = btoa("1");\nexport const SECOND = btoa("2");\n';

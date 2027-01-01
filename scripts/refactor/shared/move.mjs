@@ -277,9 +277,10 @@ export function move(files, plan) {
           const isType =
             element.isTypeOnly || (word === "import" ? node.importClause : node).isTypeOnly;
           const as = element.name.text;
-          const need = used?.find((one) => one.as === as);
+          // What it hands on is no use of its own: that stays a value, also when its code only has the type of it.
+          const need = word === "import" ? used?.find((one) => one.as === as) : undefined;
           // What a file only needed for the code that leaves it goes out.
-          if (used && word === "import" && !need) return [];
+          if (word === "import" && used && !need) return [];
           const at = homeOf(file, via, name, element);
           // It came to this file itself.
           if (comes && word === "import" && at.place === home) return [];

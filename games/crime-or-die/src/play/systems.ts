@@ -79,7 +79,7 @@ export interface System {
  *
  * A town makes each of them once, after everything that it has itself. Then a class only keeps the town, and reads nothing of it yet: so
  * nobody can see in which order they are made. It takes only the type of `Town` from its file. State that comes here needs a line in
- * `MOVED` of `scenes/door.ts`.
+ * `MOVED` of `scenes/shape.ts`.
  *
  * To stand here does nothing by itself: what it does needs its line in a list below. A test is red when one is missing. And a page needs
  * its line in `PAGE_CLASSES`: without that nothing compiles.

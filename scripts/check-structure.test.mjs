@@ -677,6 +677,7 @@ const ofFeatures = (more) => () => {
     "designer/wheelsigns.tsx": 'import { race } from "../features/races/icons";',
     "scenes/door.ts":
       'import { Races } from "../features/races/rules";\nexport { ringOf } from "../features/races/rules-ring";',
+    "scenes/shape.ts": 'import { Races } from "../features/races/rules";',
   };
   // Whoever adds a list or a contract to structure.json does not have to come here: it takes all that it may.
   for (const [list, layers] of Object.entries(features.lists)) {

@@ -6,7 +6,9 @@ same fingerprints.
 
 | File                               | What                                                                  |
 | ---------------------------------- | --------------------------------------------------------------------- |
-| `door.ts`                          | The only file that imports the game                                   |
+| `door.ts`                          | Where the scenes take everything of the game from                     |
+| `shape.ts`                         | Its other half: what is in a fingerprint, and what is not             |
+| `doorfiles.mjs`                    | That these two are the door. No other file here imports the game      |
 | `kit.ts`                           | `Scene`, `Stage` (what a scene can do), `play`, `twice`               |
 | `ifs.ts`                           | What the game would answer if something were so too, one at a time    |
 | `round.ts`                         | `Round`: the whole game round the room of a scene, with its days      |
@@ -85,9 +87,9 @@ round.loads(); // into a save and out of it again, with the head
 
 ## Keep the door
 
-- **Code moves:** change the path in `door.ts`. The name stays, and no scene changes. The base has its own door, with
+- **Code moves:** change the path in `door.ts` or `shape.ts`. The name stays, and no scene changes. The base has its own door, with
   the old path and the same name.
-- **State moves to another object:** say so in `MOVED`, with where it is now and where it was, such as
+- **State moves to another object:** say so in `MOVED` in `shape.ts`, with where it is now and where it was, such as
   `{ "systems.races": "races" }`. Then the fingerprint, and everything in it that knows this state, has it under its old name.
   It can come out of a map by its key and out of a list by its number. After the merge that line stays: the next pull request
   compares with this one.
@@ -111,12 +113,14 @@ round.loads(); // into a save and out of it again, with the head
   one pull request it is red: the door of the base lacks that function, so the scene cannot be compared any more.
 - **A pull request that moves code should not change a scene.** When it must, its text says why.
 - Never take a name off the door while a scene, or the kit, uses it.
+- **Nobody but the door takes something from `shape.ts`.** And a third file that imports the game gets its name in `doorfiles.mjs` first:
+  without that the base would play with the one of the pull request.
 
 ## What is in a fingerprint
 
 **Everything that the town, the players and the pages hold,** also private fields and what somebody adds later. `snap.ts`
 walks through all of it. So nobody has to think of a field, but what is left out has a name: `WITHOUT`, `MAP` and `THINGS` in
-`door.ts`. In this order, so the first difference is close to the cause:
+`shape.ts`. In this order, so the first difference is close to the cause:
 
 | Part      | What                                                                                                                    |
 | --------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -247,8 +251,8 @@ it may go in. `fromLines` reads the file of a film.
 `scripts/scenes-compare.mjs` does it, in the job `the same as its base` of `crime-or-die.yml`. Its first lines say how to run it on
 your own machine. When it runs and when it is red: [docs/testing.md](../../../../docs/testing.md).
 
-- **The base plays the scenes of the pull request through its own door:** its own `door.ts`, and everything else in this
-  folder from the pull request. A base without a door gets the one of the pull request, and the log says so.
+- **The base plays the scenes of the pull request through its own door:** its own `door.ts` and `shape.ts`, and everything else in this
+  folder from the pull request. Always both: with the `shape.ts` of the pull request, what that leaves out would be gone on both sides. A base without a door gets the one of the pull request, and the log says so.
 - **Each side plays in two fresh processes** that share the scenes (`--part 1/2`), both with the same version of Node.
 - **The base plays from the first scene to the last, the pull request from the last to the first.** When A sets something that B
   reads, B differs. `--twice` and `twice()` can miss that: in one process B runs after A both times.
@@ -273,13 +277,15 @@ your own machine. When it runs and when it is red: [docs/testing.md](../../../..
 
 A pull request brings its own scenes, kit and script. So it could change what "the same" means, and the job cannot judge that. It
 says **`THE LOCK ITSELF CHANGED`** as the first thing, with the files: the workflow, `scripts/scenes-compare*`, and all in this
-folder but the scenes in the four lists. So `door.ts` and every `index.ts` count too.
+folder but the scenes in the four lists. So `door.ts`, `shape.ts` and every `index.ts` count too. And in the lists everything that is no `.ts` and
+no `.md`: an import of `./chase` takes a `chase.mjs` before `chase.ts`. So does a scene with another file beside it that goes by the same name.
 
 **Then a green job is not enough. Whoever reviews it reads the changes in those files by hand,** and is told so.
 
-Nearly every move changes a path in `door.ts`. For that there is only a quiet line: **`door.ts: only import paths changed`**. It
+Nearly every move changes a path in one of those first two. For that there is only a quiet line: **`door.ts: only import paths changed`**. It
 says that when all `import … from` and `export … from` together still give exactly the same names, and nothing else in the file
 changed. A new name, `WITHOUT`, `MOVED`, `UNORDERED`, code, or a comment: that is the lock.
 
-**`scene changed: road/crash`** is a quiet line too, one for every file with scenes that was there and changed. A scene plays the same
-on both sides, so when it does less than before, nothing differs. So whoever reviews it looks at those by hand as well.
+**`scene changed: road/crash`** stands right under that warning, or at the top when there is none: one for every file with scenes that was there
+and changed. A scene plays the same on both sides, so when it does less than before, nothing differs. So whoever reviews it looks at those by
+hand as well.

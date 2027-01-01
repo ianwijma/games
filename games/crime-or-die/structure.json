@@ -228,7 +228,8 @@
       "designer/hudparts.ts": ["hud"],
       "designer/ownapps.tsx": ["app"],
       "room/apps.tsx": ["app"],
-      "scenes/door.ts": "*"
+      "scenes/door.ts": "*",
+      "scenes/shape.ts": "*"
     }
   },
   "contracts": {
