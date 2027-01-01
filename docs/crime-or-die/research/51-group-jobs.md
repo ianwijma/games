@@ -24,7 +24,7 @@ our own code and docs. I = my own idea or first guess. All jobs, names, seconds 
 | What is there                                                     | File                                                             | What a job can do with it                       |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------- |
 | A patrol car with two officers who drive, get out, run and shoot  | `play/patrol.ts`, `play/chase.ts`, `traffic/ways.ts`             | Guards, and rivals who chase you in a car       |
-| People who fight back, some with a gun                            | `traffic/temper.ts`                                              | How well a guard aims, and how much a hit costs |
+| People who fight back, some with a gun                            | `people/temper.ts`                                               | How well a guard aims, and how much a hit costs |
 | Guards at the gates of the harbour                                | `traffic/works.ts`                                               | They stand there already, and do nothing        |
 | Somebody who calls the police, and who saw what                   | `rules-calls.ts` and `rules-eyes.ts` in `features/police/`       | The alarm of a job                              |
 | A closed bridge and spike strips                                  | `features/police/rules-blocks.ts`                                | Toll Free, and a harder way home                |
@@ -36,7 +36,7 @@ our own code and docs. I = my own idea or first guess. All jobs, names, seconds 
 | Trailers: box, container, tank, cars, low loader, logs, livestock | `drive/vehicles.ts`, `drive/car.ts`                              | Heavy loads                                     |
 | Fuel trucks with a very big bang, and the fire brigade            | `drive/vehicles.ts`, `traffic/brigade.ts`                        | Fuelish Behaviour                               |
 | The Leapfrog, a truck with a ramp you can jump off                | `drive/vehicles.ts`, `play/town.ts`                              | Mind the Ramp                                   |
-| Car parks you drive into, up to the roof                          | `play/garages.ts`, `draw/garage.ts`                              | The pattern for a warehouse you drive into      |
+| Car parks you drive into, up to the roof                          | `shops/garages.ts`, `draw/garage.ts`                             | The pattern for a warehouse you drive into      |
 | Storm channels, where patrol cars do not see you                  | `traffic/hollows.ts`                                             | A way for a slow load                           |
 | Highways on legs with a height above the road                     | `traffic/overpasses.ts`                                          | A load that is too high                         |
 | Banks with a vault, a second way out, and tellers                 | `shops/bank.ts`, `shops/bankplans.ts`                            | Interest Free. The vault stays shut now         |
@@ -386,7 +386,7 @@ you have heat 2, as always.
 **Scales.** Guards and sacks by the table in section 3. On hard the first wave comes 10 seconds earlier.
 
 **The most important choice: build the warehouse like a car park, not like a shop.** A shop is a room that every page plays by itself.
-There two friends would shoot at two different guards. A car park building (`play/garages.ts`) is a part of the street: cars drive
+There two friends would shoot at two different guards. A car park building (`shops/garages.ts`) is a part of the street: cars drive
 in, and everybody sees the same. So guards, bullets, sacks and the van all work there from the first day.
 
 **Missing.** A hall you drive into with a roof that goes away (medium). A guard, a sack, a van that holds sacks (Slow Money gives
@@ -704,11 +704,11 @@ A job is a list of steps. Every step has a place, a thing to do, and what makes 
 | C. A guard who shoots                     | 1, 2, 3, 4, 8, 19                            | The officers of `play/patrol.ts`        | Medium | Slow Money    |
 | D. A thing you carry, that can lose value | 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14          | The bags of `features/finds/`           | Medium | Slow Money    |
 | E. A vehicle that holds those things      | 2, 3, 5, 6, 7, 8, 11, 14                     | `Loose` in `play/world.ts`              | Small  | Slow Money    |
-| F. Hold a button: a door, a lock, a hose  | 1, 2, 3, 5, 11, 12, 18                       | Helping a friend up, `play/health.ts`   | Small  | Slow Money    |
+| F. Hold a button: a door, a lock, a hose  | 1, 2, 3, 5, 11, 12, 18                       | Helping a friend up, `people/health.ts` | Small  | Slow Money    |
 | G. An alarm that slowly fills             | 2, 3, 4, 5, 6, 8, 11, 12, 13, 14, 15, 16, 19 | The caller in `features/police/`        | Small  | Snow Day      |
 | H. Waves with a rest                      | 1, 2                                         | How patrol cars leave, `play/patrol.ts` | Small  | Snow Day      |
 | I. Rivals in cars                         | 2, 9, 18                                     | `play/chase.ts`                         | Small  | Snow Day      |
-| J. A hall you drive into                  | 2                                            | `play/garages.ts`                       | Medium | Snow Day      |
+| J. A hall you drive into                  | 2                                            | `shops/garages.ts`                      | Medium | Snow Day      |
 | K. Another clue on every phone            | 1, 4, 15, 17                                 | `near` in `room/wire.ts`                | Small  | Swing Shift   |
 | L. A load that stays on a truck           | 4, 9, 10, 12                                 | `carry` in `features/docks/player.ts`   | Medium | Swing Shift   |
 | M. Boats you steer                        | 1                                            | `drive/car.ts`, `traffic/rounds.ts`     | Large  | Boats         |

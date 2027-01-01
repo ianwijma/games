@@ -120,7 +120,7 @@ On the phone in the game: Settings.
 
 - **A new sound:** one more entry in one of the lists. The tests check by themselves that it does not tick, and that a loop has no
   seam and no hiss. It is also in "Every sound" right away.
-- **Something that should be heard:** `mess.noise(what, x, y)` where it happens, and what that sounds like in `ears/noises.ts`.
+- **Something that should be heard:** `mess.noise(what, x, y)` where it happens, and what that sounds like in `sound/ears/noises.ts`.
 - **A new tune:** one more station in `songs.ts`. A test counts the steps of every bar.
 - **All of them together** are less than 30 MB of memory, and a desktop makes them in about a second. What goes on for seconds is only made when
   somebody hears it.

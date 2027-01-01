@@ -286,7 +286,7 @@ Walk away or go down during step 4: you still have it all. The whole bag moves a
 5. Heat while you are inside: the lamps at the windows go red, the tellers duck. You can leave, not bank.
 
 **With several players:** in the bank you see the notes fly and "+$1,840" above that head, in the colour of the player.
-Everywhere else one line says who brought how much. That line is being built already (`room/today.tsx`, M). Two or more
+Everywhere else one line says who brought how much. That line is being built already (`features/day/hud-notices.ts`, M). Two or more
 can bank at the same window at once. When the quota is full, a bell rings for everybody.
 
 **At night.** A quota day runs from 08:00 to 23:00, one minute an hour (`room/run.ts`, M). **So keep every bank open

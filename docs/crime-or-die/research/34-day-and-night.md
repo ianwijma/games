@@ -27,16 +27,16 @@ How the light changes over a day, as smoothly as possible. Research date: 2026-1
 
 ## What we have now
 
-| Fact                                                                                           | Tag  | Where                             |
-| ---------------------------------------------------------------------------------------------- | ---- | --------------------------------- |
-| `lightAt` has 9 moments with one colour and one darkness, and straight lines in between        | V    | `draw/art.ts`                     |
-| A shadow is dark violet laid over the ground at 42%, also at midnight                          | V    | `uShade` in `draw/view.ts`        |
-| The sun is fixed: 0.55 right, 0.65 down per metre. That is about 50 degrees high               | V, M | `uSun` in `draw/view.ts`          |
-| Shadow length is squeezed: `70z / (70 + z)`. A 100 m tower gives 35 m                          | V, M | `SHADOW_VERTEX`                   |
-| Wall light and hill light use a fixed sun too                                                  | V    | `BUILDING_VERTEX`, `fillLand`     |
-| All lamps fade in together (`uGlow`). Windows already go on one at a time (`uLit`)             | V    | `draw/view.ts`, `draw/shaders.ts` |
-| A day is 15 minutes, last call at 2 minutes left, night is a shop screen                       | V    | rows 16, 25, 84                   |
-| The clock in the mockup counts down (2:41) and shows no hour. **So the hour may run unevenly** | V, I | `mockups/town-r2-landscape.webp`  |
+| Fact                                                                                           | Tag  | Where                            |
+| ---------------------------------------------------------------------------------------------- | ---- | -------------------------------- |
+| `lightAt` has 9 moments with one colour and one darkness, and straight lines in between        | V    | `draw/art.ts`                    |
+| A shadow is dark violet laid over the ground at 42%, also at midnight                          | V    | `uShade` in `draw/view.ts`       |
+| The sun is fixed: 0.55 right, 0.65 down per metre. That is about 50 degrees high               | V, M | `uSun` in `draw/view.ts`         |
+| Shadow length is squeezed: `70z / (70 + z)`. A 100 m tower gives 35 m                          | V, M | `SHADOW_VERTEX`                  |
+| Wall light and hill light use a fixed sun too                                                  | V    | `BUILDING_VERTEX`, `fillLand`    |
+| All lamps fade in together (`uGlow`). Windows already go on one at a time (`uLit`)             | V    | `draw/view.ts`, `draw/shaders/`  |
+| A day is 15 minutes, last call at 2 minutes left, night is a shop screen                       | V    | rows 16, 25, 84                  |
+| The clock in the mockup counts down (2:41) and shows no hour. **So the hour may run unevenly** | V, I | `mockups/town-r2-landscape.webp` |
 
 ## 1. How games do it
 
