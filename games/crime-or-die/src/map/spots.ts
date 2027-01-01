@@ -4,7 +4,8 @@
  *
  * **A new one goes in the group where it belongs, with the next free number of the whole list.** That is one more than the highest here:
  * `lists.test.ts` says which when you take another, and names both when two branches took the same. Then whoever merges last takes the
- * next. A spot is a byte, so 255 is the last one: 67 were left when this was written.
+ * next, and stores the codes of their own islands again, because the number is in there: `map.test.ts` says how. A spot is a byte, so
+ * 255 is the last one: 67 were left when this was written.
  */
 export const SPOT_GROUPS = {
   street: {
