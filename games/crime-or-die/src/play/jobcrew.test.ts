@@ -7,7 +7,8 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { CashVan } from "./cashvan";
 import type { Guest } from "./guest";
 import { TICK } from "./jobconsts";
-import { type JobId, type JobNow, Jobs, type Running } from "./jobs";
+import type { Running } from "./jobdef";
+import { type JobId, type JobNow, Jobs } from "./jobs";
 import type { JobSight } from "./jobsight";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
@@ -249,6 +250,25 @@ describe("while it goes on", () => {
     );
     expect(town.earn).toHaveBeenCalledTimes(6);
   });
+  test("who left gets nothing more, and the others share that", () => {
+    const { jobs, town, all, now } = goesOn(3);
+    Object.assign(now, { pay: 2200, total: 7 });
+    jobs.pays();
+    jobs.leave(all[1]);
+    jobs.pays();
+    expect(town.earn.mock.calls.map(([who, much]) => [who.id, much])).toEqual([
+      ...[
+        ["p0", 104],
+        ["p1", 104],
+        ["p2", 104],
+      ],
+      ...[
+        ["p0", 157],
+        ["p2", 157],
+      ],
+    ]);
+    expect(now.each).toBe(261);
+  });
   test("somebody alone with one piece gets all of it", () => {
     const { jobs, now } = goesOn(1);
     Object.assign(now, { pay: 1000, total: 1 });
@@ -319,6 +339,22 @@ describe("somebody leaves", () => {
     jobs.leave(all[1]);
     expect([now.phase, run.end.mock.calls.length]).toEqual(["over", 1]);
   });
+  test("who goes out of the city while it still waits is not in it", () => {
+    const { jobs, all, town } = paper(4);
+    for (const who of all.slice(0, 3)) jobs.join(who, ID as JobId);
+    town.guests.splice(1, 1);
+    looks(jobs);
+    expect([jobs.now?.phase, jobs.now?.crew]).toEqual(["asks", ["p0", "p2"]]);
+    expect(jobs.members).toEqual([all[0], all[2]]);
+  });
+  test("the day ends while it still waits: nobody asks any more, and it does not count", () => {
+    const { jobs, all } = paper(3);
+    jobs.join(all[0], ID as JobId);
+    jobs.join(all[1], ID as JobId);
+    jobs.fresh = false;
+    jobs.stop();
+    expect([jobs.now, jobs.fresh, jobs.done, jobs.rests]).toEqual([null, true, [], null]);
+  });
   test("without a job nothing happens", () => {
     const { jobs, all } = paper();
     jobs.fresh = false;
@@ -348,7 +384,8 @@ describe("the end", () => {
     looks(jobs);
     expect([jobs.now, jobs.members, jobs.fresh]).toEqual([null, [], true]);
   });
-  test("fourteen minutes is all there is, and twenty for the ship", () => {
+  // The ship has twenty: see `hijack.test.ts`.
+  test("fourteen minutes is all there is", () => {
     const { jobs, now, town } = goesOn();
     expect(now.until).toBe(100 + 840);
     town.now = 939.9;

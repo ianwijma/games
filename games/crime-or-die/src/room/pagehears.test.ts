@@ -522,6 +522,18 @@ describe("a loose car", () => {
     expect(own.mirror.loose).toHaveLength(3);
   });
 
+  test("of two that were called the same, the last one that they took gets the number", () => {
+    const own = open();
+    const [before, last] = [own.pulls(LORRY, "thing:9"), own.pulls(LORRY, "thing:9")];
+    first(own, near(40, 4), { was: hashText("thing:9") });
+    expect(own.numbered(7)).toBe(last);
+    expect([own.knows(before).id, own.knows(last).id]).toEqual([0, 7]);
+    // The next one with that name is the other.
+    own.hears(102, { cars: [car(8, { look: carLook({ was: hashText("thing:9") }) })] });
+    expect(own.numbered(8)).toBe(before);
+    expect(own.mirror.loose).toEqual([before, last]);
+  });
+
   test("that came from nothing is none of those that they took", () => {
     const own = open();
     const mine = own.pulls(LORRY, "");
@@ -1241,7 +1253,8 @@ describe("after a night", () => {
     Object.assign(own.me.hero, { car: null, rides: null });
     own.mirror.dawn();
     own.mirror.step();
-    own.hears(101);
-    expect(own.says().r).toEqual([]);
+    // The town goes on counting after a night. One that began again would make them forget what waits here, and hide it.
+    own.hears(101, { ack: 1 });
+    expect(own.says()).toMatchObject({ n: 2, r: [] });
   });
 });
