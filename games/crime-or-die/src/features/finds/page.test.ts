@@ -1,13 +1,13 @@
 /**
  * What lies on the street as the page of a player has it: what somebody does with a bag goes up as a report, and what is to be seen of that
- * at once. Which news brings a bag back is in `pagepieces.test.ts`, and two players in a real city are in `bags.test.ts`.
+ * at once. Which news brings a bag back is in `room/pagepieces.test.ts`, and two players in a real city are in `bags.test.ts`.
  */
 import { expect, test } from "vitest";
-import { withQuays } from "../map/quays";
-import type { Drop } from "../play/drop";
-import { HERE, near, pierCity, quiet } from "./testnear";
-import { Page } from "./testroom";
-import { packNear } from "./wire";
+import { withQuays } from "../../map/quays";
+import type { Drop } from "../../play/drop";
+import { HERE, near, pierCity, quiet } from "../../room/testnear";
+import { Page } from "../../room/testroom";
+import { packNear } from "../../room/wire";
 
 const city = withQuays(pierCity(HERE.x + 20, HERE.y));
 const bag = (id: number) => ({ id, what: "cash" as const, ...near(id, 1), h: 0 });

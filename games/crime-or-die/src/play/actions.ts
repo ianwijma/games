@@ -11,12 +11,12 @@ import { climbsUp, jumpsOver, moors, stepsOff, walksOn } from "../features/boats
 import { coughs, plays } from "../features/casino/actions";
 import { sells } from "../features/dealers/actions";
 import { climbsDown, worksCrane } from "../features/docks/actions";
+import { drops, picksUp, robs } from "../features/finds/actions";
 import { lifts, putsDown, talks, works } from "../features/jobs/actions";
 import { races } from "../features/races/actions";
 import { pullsOpen } from "../features/ships/actions";
 import { loads, opensGate } from "../features/warehouses/actions";
 import type { ActionOf, ActionPart, HoldPart, Look, Place } from "./actionpart";
-import { drops, picksUp, robs } from "./actions/bags";
 import { reads } from "./actions/day";
 import { dropsTrailer, getsIn, getsOut, takesWheel, wears } from "./actions/driving";
 import { helps } from "./actions/health";

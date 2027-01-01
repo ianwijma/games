@@ -9,7 +9,7 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import { ARMS, armOf, mostFor, numberOfArm, START } from "../people/arms";
-import { isWeapon } from "../play/supplies";
+import { isWeapon } from "../play/findable";
 import { PLAIN, testSpot } from "../play/testspot";
 import { World } from "../play/world";
 import { Flow } from "../traffic/flow";

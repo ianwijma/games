@@ -1,5 +1,5 @@
 /** What somebody can do with a bag of cash. */
-import type { ActionPart } from "../actionpart";
+import type { ActionPart } from "../../play/actionpart";
 
 export const picksUp: ActionPart<"bag"> = (me) => {
   if (!me.bagHere()) return null;

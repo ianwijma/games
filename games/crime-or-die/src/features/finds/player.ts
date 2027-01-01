@@ -1,13 +1,13 @@
 /**
  * The bag with cash: picking one up, putting down all they have on them, and taking what a friend who is down has. Where bags lie:
- * `supplies.ts`. No screen.
+ * `rules.ts`. No screen.
  */
 import { inBox } from "../../drive/car";
 import type { Friend } from "../../people/health";
-import type { Drop } from "../drop";
-import { carOf } from "../guest";
-import { BODY } from "../shove";
-import type { World } from "../world";
+import type { Drop } from "../../play/drop";
+import { carOf } from "../../play/guest";
+import { BODY } from "../../play/shove";
+import type { World } from "../../play/world";
 
 /** The bag beside them that they could pick up. */
 export function bagHere(me: World): Drop | null {

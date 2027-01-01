@@ -10,6 +10,7 @@ import { Hideout } from "../features/bins/player";
 import { Hopping, Mooring } from "../features/boats/player";
 import { closestDealer, saleHere, sell, visitDealer } from "../features/dealers/player";
 import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
+import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "../features/finds/player";
 import { Robbing } from "../features/holdups/player";
 import { Chores } from "../features/jobs/player";
 import type { JobSight } from "../features/jobs/types";
@@ -54,7 +55,6 @@ import type { Board, Choice } from "./travelsign";
 import { showsFrom } from "./upgrades";
 import { isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
-import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
 import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
 import {
   beside,
@@ -423,7 +423,7 @@ export class World extends Indoors implements Guest {
     return this.harm.giveUp();
   }
 
-  // --- The bag with cash: see `world/bag.ts` ---
+  // --- The bag with cash: see `features/finds/player.ts` ---
 
   bagHere(): Drop | null {
     return bagHere(this);

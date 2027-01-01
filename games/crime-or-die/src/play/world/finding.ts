@@ -1,11 +1,11 @@
 /**
- * What they pick up: whether they have a use for it, and what that was last, for who shows it. Money comes by itself: see `earned`. What
- * lies where: `supplies.ts`. No screen.
+ * What they get: whether they have a use for it, and what that was last, for who shows it. From the street, out of a shop or a machine, so
+ * it is no part of `features/finds/`, that says what lies where. Money comes by itself: see `earned`. No screen.
  */
 import { FULL } from "../../people/health";
 import type { Find } from "../../shops/finds";
+import { isWeapon } from "../findable";
 import { Part } from "../part";
-import { FIRST_AID, isWeapon } from "../supplies";
 
 export class Finding extends Part {
   /** What they picked up last, and how often that happened: for who shows it. */
@@ -27,3 +27,5 @@ export class Finding extends Part {
     return true;
   }
 }
+/** How much better the green box makes you. */
+export const FIRST_AID = 40;

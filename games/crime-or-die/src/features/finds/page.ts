@@ -1,9 +1,9 @@
 /** What lies about on a page: things to pick up, and bags with cash. What somebody does with a bag goes up as a report. */
 import type { Drop } from "../../play/drop";
 import type { Guest } from "../../play/guest";
-import { Finds } from "../../play/supplies";
-import type { PageTown } from "../pagetown";
-import type { Near } from "../wire/near";
+import type { PageTown } from "../../room/pagetown";
+import type { Near } from "../../room/wire/near";
+import { Finds } from "./rules";
 
 /** Where something is here that the message saw on the deck of a ship: see `Hearing` in `room/part.ts`. */
 interface Places {

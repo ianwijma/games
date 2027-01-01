@@ -1,40 +1,16 @@
 /**
  * What lies on the street to pick up (row 68): health, armour, bullets, guns and a crate with cash, which are yours when you
  * walk over them. And the bags with cash of who plays (row 342), which you only take when you choose to. The town says where
- * it lies and who has it. No screen.
+ * it lies and who has it. How often each thing lies there: `play/findable.ts`. No screen.
  */
-import { diceOf } from "../map/code";
-import { hash, unit } from "../map/num";
-import { ARMS, type ArmId, inOrder } from "../people/arms";
-import { type Find, isFound } from "../shops/finds";
-import type { BagMark, Drop } from "./drop";
-import type { Guest } from "./guest";
-import type { Town } from "./town";
+import { diceOf } from "../../map/code";
+import { hash, unit } from "../../map/num";
+import type { BagMark, Drop } from "../../play/drop";
+import { isWeapon, OFTEN } from "../../play/findable";
+import type { Guest } from "../../play/guest";
+import type { Town } from "../../play/town";
+import type { Find } from "../../shops/finds";
 
-/** All the others are not something you hold. */
-export type Weapon = Extract<Find, ArmId>;
-export const isWeapon = (what: string): what is Weapon =>
-  ARMS.some((a) => a.id === what && a.gun !== undefined);
-
-/**
- * In which order the dice walk along the weapons. Another order puts other things on the street, everywhere. One that is not named here
- * comes behind these.
- */
-const ORDER = inOrder([
-  ...(["pistol", "molotov", "grenade", "shotgun", "smg", "fireworks"] as const),
-  ...(["flamer", "rocket", "launcher", "minigun", "revolver", "rifle", "sniper"] as const),
-]);
-/** How often each of them lies somewhere, compared with the others. Of a weapon its own file says that: `found`. */
-export const OFTEN: readonly [Find, number][] = [
-  ["bullets", 28],
-  ["health", 24],
-  ["crate", 15],
-  ["armour", 11],
-  // Of a boom bear it is never.
-  ...ORDER.flatMap((a): [Find, number][] =>
-    isFound(a) && a.found.often > 0 ? [[a.id, a.found.often]] : [],
-  ),
-];
 /** Metres of one part of the city, and in how many of those something lies. */
 const [PART, SHARE] = [80, 0.5];
 /** Something lies there from this close on, in metres, and is put away beyond the second one. */
@@ -47,8 +23,6 @@ const AGAIN = 180;
 const GRASP = 1.3;
 /** To a bag it is a bit more: they bend down for it. And how far behind the town can be on that. */
 const [BENDS, BEHIND] = [1.8, 2.5];
-/** How much better the green box makes you. */
-export const FIRST_AID = 40;
 /** The most of what somebody dropped that stays. After that the one with the least in it goes. */
 export const MOST_DROPPED = 40;
 

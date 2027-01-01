@@ -1,15 +1,15 @@
 /**
  * What lies on the street and the bags with cash, on paper: a town with nothing in it but players and a pavement, so somebody can stand
- * exactly where it just counts. What is paid goes through the real `earn`. What the dice choose is in `weapons.test.ts`, and two players
- * with a bag in a real city are in `room/bags.test.ts`.
+ * exactly where it just counts. What is paid goes through the real `earn`. What the dice choose is in `play/weapons.test.ts`, and two
+ * players with a bag in a real city are in `bags.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import type { Find } from "../shops/finds";
-import type { Drop } from "./drop";
-import type { Guest, Hero } from "./guest";
-import { Finds, MOST_DROPPED } from "./supplies";
-import type { Town } from "./town";
-import { earn } from "./town/guests";
+import type { Drop } from "../../play/drop";
+import type { Guest, Hero } from "../../play/guest";
+import type { Town } from "../../play/town";
+import { earn } from "../../play/town/guests";
+import type { Find } from "../../shops/finds";
+import { Finds, MOST_DROPPED } from "./rules";
 
 type Spot = { x: number; y: number };
 /** No street anywhere: the pavement is where the dice said, and then nothing lies there. */

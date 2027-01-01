@@ -177,7 +177,7 @@ fingerprint has to be the same.
 | Police, hoses | Shops as floors to walk on, safehouses, police stations, the ends of bridges                      |
 | Fire          | What can burn in a shop, and what is next to what                                                 |
 | Traffic       | Zones, rings of pavement, the ways of trams and buses, carts, stops, roads to work out ahead      |
-| Supplies      | What lies in a part of the city, before anybody took it                                           |
+| Finds         | What lies in a part of the city, before anybody took it                                           |
 | Stations      | Which spot is where, and the way to every exit. How far they are with it, and all of it, is in it |
 | Jobs of today | The streets and the coffee shops, to pick a place from                                            |
 
