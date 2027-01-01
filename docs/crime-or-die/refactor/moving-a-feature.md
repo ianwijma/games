@@ -230,32 +230,36 @@ What goes with it, and which test tells you:
 **State that only a page has.** The docks (X12) were the first with that: what they heard of the cranes of the others, and what was on their own hook a step ago. It is a
 field of the class of the page, and nothing else. `features/docks/page.ts` is the example:
 
-| What                                | How                                                                                                                                  |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Its first value                     | Never out of the page: that has nothing of its own yet when a system is made. `new Map()`, `0` or `null`                             |
-| What moves by itself in a step      | `follows()`, and a line in `FOLLOWS`                                                                                                 |
-| What a break or a night throws away | `forgets()` and `overnight()`, by those names, and a line in `BREAKS` and `NIGHTS`. `pagesystems.test.ts` is red when one is missing |
-| What it puts on its spot            | A method with a name of its own, and a line in `PICTURES`. **No test says that this one is missing,** so look at it yourself         |
-| What goes up with every message     | A method that gives it, called by name in `controls` of `Mirror`: see step 2                                                         |
-| The fingerprint                     | In `MOVED.town`: `"systems.docks.had": "had"`, one for each field. And the name of the piece out of the list in `scenes.test.ts`     |
-| The names in `ON_A_PAGE`            | `page` for each of those methods but `follows`                                                                                       |
-| Who looks at the piece in a test    | `pagebreaks.test.ts` does, as `mirror.hooks`. That becomes `mirror.systems.docks`. Nothing else changes there                        |
+| What                                | How                                                                                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Its first value                     | Never out of the page: that has nothing of its own yet when a system is made. `new Map()`, `0` or `null`                                                                       |
+| What moves by itself in a step      | `follows()`, and a line in `FOLLOWS`                                                                                                                                           |
+| What a break or a night throws away | `forgets()` and `overnight()`, by those names, and a line in `BREAKS` and `NIGHTS`. `pagesystems.test.ts` is red when one is missing                                           |
+| What it puts on its spot            | A method with a name of its own, and a line in `PICTURES`. `pagesystems.test.ts` has those lines by name: one that a move loses is red. **A new method without a line is not** |
+| What goes up with every message     | A method that gives it, called by name in `controls` of `Mirror`: see step 2                                                                                                   |
+| The fingerprint                     | In `MOVED.town`: `"systems.docks.had": "had"`, one for each field. And the name of the piece out of the list in `scenes.test.ts`                                               |
+| The names in `ON_A_PAGE`            | `page` for each of those methods but `follows`                                                                                                                                 |
+| Who looks at the piece in a test    | `pagebreaks.test.ts` does, as `mirror.hooks`. That becomes `mirror.systems.docks`. Nothing else changes there                                                                  |
 
 - **It asks the page, and never takes its map of cars.** That map says much more, and who has it can write in it. `PageTown` has these, and they are enough for the cranes, and for
   the decks of ships too (X07):
 
-  | Question                  | Answer                                                                                                                        |
-  | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-  | `numberOf(car)`           | Its number in the town, or 0 as long as only this page knows of it                                                            |
-  | `numbered(id)`            | The other way round. Every town has it                                                                                        |
-  | `refTo(car)`              | Its name in a report                                                                                                          |
-  | `goesAlone(car, seconds)` | Nobody holds it any more: it moves by itself here for so long, and then slides to where the town has it. For what they let go |
+  | Question        | Answer                                                             |
+  | --------------- | ------------------------------------------------------------------ |
+  | `numberOf(car)` | Its number in the town, or 0 as long as only this page knows of it |
+  | `numbered(id)`  | The other way round. Every town has it                             |
+  | `refTo(car)`    | Its name in a report                                               |
+
+  And it can do one thing for you: `releases(car, seconds)`. Nobody holds that car any more: it moves by itself here for so long, and then slides to where the town has it.
 
 - **Where something is between two messages:** `Track`, `mix`, `mixTurn` and `curve` stand in `play/track.ts`, because a `page.ts` takes its values as `play` does.
 - **You need another question?** Add it to `PageTown` and to `Mirror`, with a name that says what it asks, and not who asks it.
 - **The rules of the town can be very few.** The docks have two methods, and a page replaces neither. A class without a line in any list of `systems.ts` does not compile, because it shares no
   word with `System`. `declare readonly step?: never` in it says that this is meant. It is only a type: there is no such field.
-  Of a system that keeps nothing but its town the fingerprint says nothing (`keepsNothing` in `scenes/door.ts`), until somebody gives it a field.
+  Then the fingerprint has an empty `docks: {}` that the base has not. Your class goes under `KEEPS_NOTHING` in `scenes/door.ts`, with the reason: where is what it
+  knows? From then on nobody sees a `#private` field of it.
+- **What a break forgets is not the same for all.** The oil (X08) has no `forgets` and no line: it counts from the last message about each patch, and ends by itself after 9 seconds.
+- **The rafts (X11) only forget `floats`** after a break, so where the town has them. The rafts themselves stay where they are until there is news.
 - **What lends something to a part keeps its shape.** `Machines` of a player holds a `yard`, and that is in the fingerprint with all that is in it. `MOVED` cannot put back what is gone. So
   the yard stayed, and only who makes it moved: `new Machines(yardOf(this))`.
 
@@ -268,7 +272,7 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
    break in the connection) and `NIGHTS` (after a night). In your lines `page.<piece>` becomes `page.systems.<f>`, and they stay where they are. Your line under
    `Itself` goes there too. What a break leaves alone on purpose has no line, and a test: `pagebreaks.test.ts`.
    **Something new for your page?** A method `follows`, `forgets` or `overnight` asks for its line: `pagesystems.test.ts` names it until that is there. What a
-   picture does has another name for everybody, so nobody asks for that one. A rule of the town that is called `forgets` already is something else.
+   picture does has another name for everybody, so nobody asks for a new one. Those that are there are pinned. A rule of the town that is called `forgets` already is something else.
 5. **Do you keep the number of a report?** `begins` and `renumber` of `Mirror` name you then, and go on doing so: `this.systems.<f>.…`. Why, stands at `renumber`.
 
 - **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.

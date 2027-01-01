@@ -101,7 +101,7 @@ export class DocksOnPage extends Docks {
   follows() {
     const holds = this.town.me?.machines.holds ?? null;
     // They let it go. It falls here at once, and in the town a moment later.
-    if (this.had && this.had !== holds) this.town.goesAlone(this.had, FALLS);
+    if (this.had && this.had !== holds) this.town.releases(this.had, FALLS);
     this.had = holds;
   }
 }

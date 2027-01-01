@@ -517,7 +517,7 @@ export class Mirror extends Town {
     f.own = this.shownAt + seconds;
   }
   /** The same for a feature, that knows the car and not what is known of it: see `pagetown.ts`. */
-  goesAlone(car: Loose, seconds: number) {
+  releases(car: Loose, seconds: number) {
     const f = this.cars.get(car);
     if (!f) return;
     f.held = false;

@@ -26,7 +26,7 @@ export type PageTown = Town & {
    * Nobody holds it any more: from now on it moves by itself here for so many seconds, and then it slides to where the owner's device has
    * it. Nothing happens when this page does not know it any more.
    */
-  goesAlone(car: Loose, seconds: number): void;
+  releases(car: Loose, seconds: number): void;
   /** The number of the last report about money. News from before the town had that one is old. */
   paid: number;
   /** How strong the police are in this world: there are none on a page that could say so. */
