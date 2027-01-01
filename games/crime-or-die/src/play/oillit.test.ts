@@ -83,8 +83,8 @@ describe("a burning bottle", () => {
     });
     const light = vi.spyOn(oil, "light").mockReturnValue(false);
     vi.spyOn(town, "closest").mockReturnValue(null);
-    vi.spyOn(town.spread, "light").mockImplementation((() => {}) as never);
-    vi.spyOn(town.spread, "catches").mockImplementation((() => {}) as never);
+    vi.spyOn(town.systems.fire.spread, "light").mockImplementation((() => {}) as never);
+    vi.spyOn(town.systems.fire.spread, "catches").mockImplementation((() => {}) as never);
     const { shells } = town.systems;
     shells.launch(me, numberOfArm("molotov"), { ...HERE, h, dir: WAY }, 12, me.near, shop);
     for (let k = 0; k < 400 && shells.all.length > 0; k++) shells.step();

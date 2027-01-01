@@ -44,7 +44,7 @@ function under(me: Viewed, f: Frame, floor: number, much: number) {
       gl.disable(gl.BLEND);
       if (lit) {
         me.live.alive.mess = me.play.mess;
-        me.live.alive.dolls = me.play.town.dolls;
+        me.live.alive.dolls = me.play.town.systems.ragdolls;
         drawBelow(me.live.alive, me.others, me.play, me.moment);
         me.refill(me.live.inner, inner.out.done(), SOLID_BYTES);
         me.refill(me.live.tipped.inner, inner.tips.done(), TILTED_BYTES);

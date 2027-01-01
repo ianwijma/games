@@ -78,7 +78,7 @@ test("bodies, fires and what lies on deck go along with the ship (feedback 341)"
   const seen = flow.people.walkers.find((w) => w.state === "lie");
   const rest = flow.people.walkers.map((w) => `${w.kind.name} ${w.state}`);
   if (!seen) throw new Error(`Nobody sees him: ${rest}`);
-  const doll = () => me(0).town.dolls.of(seen);
+  const doll = () => me(0).town.systems.ragdolls.of(seen);
   expect(doll()?.asleep).toBe(true);
   // A bottle broke beside him, and he dropped something.
   const [fx, fy] = ship.toMap(...(ship.toShip(hero.x, hero.y) as [number, number]));

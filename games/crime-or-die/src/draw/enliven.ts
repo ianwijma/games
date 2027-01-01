@@ -43,7 +43,7 @@ export function enliven(me: Viewed, view: Bounds, floor: number): boolean {
   setBreeze(me.sky.weather.swell ?? me.sky.weather.wind);
   alive.calm = look.lightning !== true || !me.flashes;
   alive.gone = me.play?.taken ?? null;
-  alive.dolls = me.play?.town.dolls ?? null;
+  alive.dolls = me.play?.town.systems.ragdolls ?? null;
   alive.strays = me.play?.town.strays ?? null;
   alive.mess = me.play?.mess ?? null;
   alive.shop = me.play?.inside ?? me.play?.hole ?? null;

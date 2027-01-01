@@ -15,8 +15,8 @@ import type { Company } from "../../shops/company";
 import { Inside } from "../../shops/inside";
 import type { Foe } from "../../shops/person";
 import type { Deal, Pad } from "../dealers";
-import { SHOP_FLOOR } from "../dolls";
 import type { Guest } from "../guest";
+import { SHOP_FLOOR } from "../limp";
 import type { Loose } from "../loose";
 import type { Shove } from "../shove";
 import { PLAIN, testSpot } from "../testspot";
@@ -431,7 +431,7 @@ test("glass hits them as part of an explosion, and who goes down of it lies ther
 function shown() {
   const all = start();
   const { town } = all;
-  const { mess, dolls } = town;
+  const { mess, systems } = town;
   const floors: number[] = [];
   const quiet = () => {};
   const splash = vi.spyOn(town, "splash").mockImplementation(quiet);
@@ -439,7 +439,7 @@ function shown() {
   const gotUp = vi.spyOn(mess, "gotUp").mockImplementation(quiet);
   const rests = vi.spyOn(mess, "rests").mockImplementation(() => void floors.push(mess.floor));
   const winces = vi.spyOn(mess, "flinch").mockImplementation(quiet);
-  const flinch = vi.spyOn(dolls, "flinch").mockImplementation(quiet);
+  const flinch = vi.spyOn(systems.ragdolls, "flinch").mockImplementation(quiet);
   mess.floor = 3;
   const calls = () =>
     Object.fromEntries(

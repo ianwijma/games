@@ -273,7 +273,7 @@ describe("a fingerprint", () => {
     expect([...fieldsOf(before, look(on))]).toEqual([]);
     // Neither the save nor a message has any of these, or not all of it.
     const hidden: [field: string, of: object | undefined][] = [
-      ["town.fires.0.left", town.fires[0]],
+      ["town.fires.0.left", town.systems.fire.all[0]],
       ["town.things.cars.0.idle", town.loose[0]],
       ["town.things.walkers.3.rests", town.flow.people.walkers[3]],
       ["sees.p0.things.cars.0.spin", on.me(0).town.loose[0]],

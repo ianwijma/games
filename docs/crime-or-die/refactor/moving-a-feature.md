@@ -51,9 +51,20 @@ does. And a diff in which files move and code changes cannot be read.
 | #441           | The last method on the town, that only a scene still used                                                       |
 | #444           | The run, its proof, and what came after it by hand                                                              |
 
-## Before you begin: ask the guard what is in your way
+## Before you begin: is it a feature, and what is in your way?
 
-Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names everybody who takes a value from you.
+**Ask first whether it is a feature at all.** Who makes it, and who asks it? What everybody asks, or what another feature takes values from, is the floor that features stand on. That is no failure of your
+part. Five of them came out smaller than the plan had them, or will:
+
+| Part            | A feature, with a folder                                  | The floor, that stays                                                                 |
+| --------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| People in shops | Nothing: `features/callers/` takes values from them       | All of it. `shops/inside.ts` was cut by subject, and there is no folder               |
+| Driving in      | Who makes a hole, and who draws it                        | What is left of the building with a hole in it: fire, blows and hold-ups ask that too |
+| Warehouses      | The big door, and supplies that go on a truck             | The building. The jobs and the drawing ask it                                         |
+| Glass           | Who breaks shop windows, and what comes in through them   | How anything breaks and what that pays, blood, bits and poles                         |
+| The day         | What somebody sees and does of it: morning, night, report | The days of a round themselves: 22 files ask what a day is                            |
+
+**Then ask the guard.** Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names everybody who takes a value from you.
 
 **The guard only sees imports.** So look for these yourself, by the names of your feature: methods of `Town` and `World` that are about it, what
 `Mirror` replaces of those, its drawer inside a file of others (`drawHits` was in the one of the jobs), and its words on a screen of others.
@@ -74,6 +85,8 @@ Who takes a **value** from you is one of these. A type is never a problem: it go
 | `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                                          |
 | A weapon that you only name, such as `isWeapon` or `"rocket"`                       | It stays where it is. Weapons are `people/arms.ts` and `people/arms/`, by part F7       |
 | `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"                      |
+
+**`people/arms.ts` is a list,** so a feature takes no value from it. On the owner's device its `host.ts` asks the player: `hasGun` of `Visitor`, as in `features/hitlist/host.ts`. Who plays has no such getter on a page.
 
 **Such a small file needs no step 2, and a drawer in a file of others needs no file of its own in step 2,** only its name in the list, as `till: HOLDUPS`. The run of
 step 3 takes both out by name, and then the proof sees them too: `moves` in `feature-holdups.mjs`, for `play/tills.ts` and `drawTill`. What was private and both need now goes under `exports`. The small file takes the place of your old one in
@@ -100,24 +113,31 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
   it just counts. They found what the scenes missed: of a sample of 32 mistakes the scenes missed 12.
 - **Make up the map, and nothing else.** `features/ferrycars/testferrycars.ts` has two shores with a road each, and on it the traffic, the town and the player of the game. Then no fake can be easier than
   the game, and a minute of it takes a second. A road needs a point every few metres, and three ways from one end to the other, or the traffic does not find it.
+- **The real `LiveCity` is cheap too,** over the city `PLAIN`: four seconds for the first one in a file, and about 0.15 for each after it. `features/hitlist/host.test.ts` does that.
 - **Write that test first, and plant against it alone.** For hiding in bins the full run took 22 seconds so, with 112 of 119 seen. Against the old test, that
   makes a town each time, it had no end after 11 minutes: without `--fast` everything that it misses gets a process of its own. So ask the old test only
   about what the new one missed.
 - **A small thing in a slow file gets a test on paper of its own,** and not the stored pictures. `draw/loose.test.ts` has how a container floats: 29 of 29 in a second. Against the pictures the planter had no end,
-  and no picture had a container in the water at all.
+  and no picture had a container in the water at all. The drawers of driving in against `frames.test.ts`: no end after five minutes. Plant such a few lines by hand.
 - **Look first at what a page does by itself, and at what it answers.** A report that goes missing is seen nearly always, that hardly ever.
 - **Pins:** let the test print the values, and put them in the `.json` with `Write`. Never `PINS=write`, and never again after this step.
 - **A code of all numbers only holds for the first ten seconds of traffic.** The last digit of a sine and of a power differs per version of Node: GitHub has 24, and a pin made with 22 was red there. That grows
   until a car brakes a tick later. So pin what happens in words, and try it before the push: `npx -y --package=node@24 -- node ../../node_modules/vitest/vitest.mjs run <the test>`. And never begin a
   story exactly on a tick, nor with two things that are exactly as far away: then that digit decides at once.
+- **A rounded number can stand on the edge,** and then that digit decides too. So shake it: change the last digit of every sine, power and root in the test, the same question always the same answer, and run it some
+  twenty times. For the ragdolls one pin turned over, a hand against a car at exactly 1.995 metres, and three versions of Node had not shown it.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
   mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
 - **Two small things that stop a test:** `away` and `shop` of `World` are getters, so a test that gives its own answer says `vi.spyOn(me, "shop", "get")`. And when the lint takes a helper that is called
   `after` for a hook of the test, call it `later`.
 - The pilot used the planter of #400 before its repairs, for most of it. What it lists now can be longer.
 
-**What the planter does not think of.** Reviewers planted mistakes by hand after the planter was done, 89 in the pilot and a dozen or more in each feature after it. These went through. **The most common
-one by far: the town on paper was easier than the game.**
+**Two of everything.** Ask of every test, before you open: is there a second one in it? A second player, officer, car, bag, vote, call, day or town. In one evening seven reviews found that hole, with tests that saw nine
+of ten of the planter: the first hold-up that is not due yet stops the second, two people share one body, the grip of the police on your friend shows on your own screen, two fire engines at one fire have one clock. Go
+through the code loop by loop: with one thing in a list `continue`, `return` and `break` are the same. The police asked itself that for its third file and found eight loops, before a reviewer did.
+
+**What the planter does not think of.** Reviewers planted mistakes by hand after the planter was done, 89 in the pilot and a dozen or more in each feature after it. These went through. **The other common
+one: the town on paper was easier than the game.**
 
 | It stayed green because                                              | So in your test                                                       |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -139,10 +159,15 @@ one by far: the town on paper was easier than the game.**
 | Whoever plays stood in the way of a shot, and was hit first          | Let them step aside before something is fired at somebody else        |
 | Every throw of the dice gave the same                                | Give two different ones, and ask for what comes of both, in order     |
 | The clock on paper never moved                                       | Let it jump a few seconds: what had to happen in between?             |
+| On paper a list stayed the same one for ever                         | Make a new one each tick, as the game does with `people.walkers`      |
+| The others took the dice first, and then the one it looked at missed | Throw that one first, and ask whether the two really touched          |
+| A spy gave its answer for everybody, or never said for whom          | Answer only for the one who is meant, and store who was asked         |
+| It gave new hands at the wheel at every look                         | Keep what the game keeps: a car that is stuck backs out after a while |
 | It looked at a list only before something changed                    | Look before, and again right after                                    |
 
-**A cut of a file into pieces makes the last three:** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
-those by hand before you cut. For the people in shops nine of 15 such mistakes went through tests that saw 1,094 of the 1,128 of the planter.
+**A cut of a file into pieces makes the last two, the one about the clock, and "every throw of the dice gave the same":** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
+those by hand before you cut. For the people in shops nine of 15 such mistakes went through tests that saw 1,094 of the 1,128 of the planter. **Then plant the same ones against the code after the cut:** each has to be
+red in exactly one piece. That is the best proof of a cut there is, and #638 (a patrol of the police) has it at the top of its text.
 
 ## Step 2: through the lists
 
@@ -223,7 +248,17 @@ the code. With the getter left there all six test files pass as they were: the r
 away after it, and the compiler names who takes it apart, as `const { ships } = town`. It does not see a town that a test makes up behind `as never`: only running that test does.
 
 **And test who asks your list, not only what is in it.** Both findings of the review of the ships' drawing were that: with the question to the list taken out of `draw/rounds.ts` a ship far away was gone, and all was green.
-The same for who asks your system from outside, such as a burning bottle that flies off a deck: `play/oillit.test.ts`.
+The same for who asks your system from outside, such as a burning bottle that flies off a deck: `play/oillit.test.ts`. **And when you change a call in another feature, plant in that line too:** Snow Day could stop opening
+the big door of the warehouse, and its own test stayed green.
+
+**How a field and a few functions become a system,** so that the tests of before pass without an edit:
+
+- **A field that leaves `Town`** can have a getter and a setter there for one commit, as a method has one line that hands on.
+- **Functions become a class:** change only their first lines, and let the formatter indent them in the next commit. With `git show -w` that is a few lines to read.
+- **Until the run a new system in `play/` stands in the circle of types,** when what it was cut out of did. It gets a line in `typeCircles` of `structure.json`, and that goes out by hand after the run.
+- **Is the class of a page the same one?** Then it needs only its line in `PAGE_CLASSES`, and none in `PageSystems`.
+- **Is it called in the middle of a method of `Town`?** Then it gets no line in a list with an order, such as `BEFORE` or `TICKS`, and its method another name than `step`. The ragdolls have `moves`, between the blood and the dogs in `dirty`. Write at the class why.
+- **It is made together with the others, and reads nothing of the town yet.** What a constructor worked out before, such as a seed, is asked for the first time that somebody needs it.
 
 - **A feature without a class needs none.** The rules of the garage are only functions, and what it keeps is in the head of the round. Then `rules.ts` has those
   functions as they are, without a line in `SYSTEM_CLASSES`, and there is no class for a page either. Do not make one only for the table above. `page.ts` is there when
@@ -366,7 +401,7 @@ night is one in `NIGHTS`. Do not make another way.
 - **`Day` grows.** Who needs more than it has adds it to `play/theday.ts`, and to `dayOf` in `room/game.ts`: the only reason to edit that file.
 - **`HEIRS` is walked after every night,** in the same city and in another one. `isSame` says which of the two it is.
 - **`LineNow` grows too,** the same way: see `room/linepart.ts`.
-- Still by name: `supplies.home` of snow and cash bags (X33), in `renew` and `begins` of `room/city.ts`.
+- Still by name: `supplies.home` of the finds and cash bags (X33), in `renew` and `begins` of `room/city.ts`.
 
 **The round.** `room/game.ts` and `room/page.ts` know no feature by name, and you edit neither. `newfeature.test.ts` is red when one of them calls a part by its name.
 **One exception:** when `Day` grows, `dayOf` in `room/game.ts` has to fill in what is new. That is about the day, and not about you. What a feature has there:
@@ -386,7 +421,8 @@ night is one in `NIGHTS`. Do not make another way.
 - **For that it is `{ … } satisfies RoundPart<"farm">`,** and no type before the `=`. The lists refuse the other way.
 - **Your half of a line in `TELLS` or `SHOWS`** is a function in your `page.ts`, at the same place in the list, and the other half stays. An example is `opensBanks`: the wallet stood in that
   line too, and is of the day.
-- **Only `says`, and nothing to show?** Then there is no picture in it, and the file is `hud.ts`: `features/banks/hud.ts`. `boardparts.test.ts` looks at both endings.
+- **Only `says`, and nothing to show?** Then there is no picture in it, and the file is `hud.ts`: `features/banks/hud.ts`. So it is when what it shows stands in `hud-line.tsx`: `features/hitlist/hud.ts`, and
+  that one loads `hud.css`. `boardparts.test.ts` looks at both endings.
 - **It does not say that you forgot the news.** A part that changes its field and emits nothing is green, and then only the owner sees it. A test asks for that event.
 - **`KEEPS` and `DOES` are two orders,** and not the same one. The first is that of the fields in every save. The second is who throws the dice first, and pays
   first. Leave your lines where they are. `roundparts.test.ts` has both.
@@ -401,8 +437,8 @@ night is one in `NIGHTS`. Do not make another way.
 
 **From the jobs, a big one:**
 
-- **Names that are taken in a system:** `begin`, `step`, `tick`, `has`, `wishOf`, `today` and `inherits` are what the town calls. A private method with such a name gets another one.
-  The compiler says so.
+- **Names that are taken in a system:** `begin`, `step`, `tick`, `has`, `wishOf`, `today` and `inherits` are what the town calls. A private method with such a name gets another one,
+  and a private field too: the ragdolls counted their steps in `tick`, and that is `steps` now. The compiler says so. In `MOVED` first the system gets its old name, `"systems.ragdolls": "dolls"`, and then the field, with a `!`: `"systems.ragdolls.steps": "dolls!.tick"`.
 - **Small things that others ask of your files** go out first, with a program that only has `moves`: then the proof says that nothing else changed. Code that
   moves may not need something of the file that it leaves.
 - **Two screens in one file, with one sheet?** First its entry loads the sheet itself. Then the run cuts the code, and the order of the sheets is still the same.
@@ -418,6 +454,14 @@ night is one in `NIGHTS`. Do not make another way.
   that in milliseconds: the real `LiveCity` of `room/testday.ts`, with a room of paper behind one door.
 - **A player on paper:** `Object.create(Indoors.prototype)` with only the fields that your part looks at. Then every getter is that of the game.
 - **A sheet of your own `hud.tsx` loads behind `designer.css`,** before all that `hudparts.ts` takes from `designer/`. So look whether a rule in it has to win from one that comes later now.
+
+**From the fire (X18), of which others ask half:**
+
+- **A file that is only half yours can move and give in one run.** `room/wire/fire.ts` stands under `files` with its new name, for what stays, and under `moves` with the names that
+  are yours.
+- **A type of yours in somebody else's file, that is the only one there with an import?** Then the run stops: "No imports left below the comment". Put it next to your class first, by hand.
+- **Something that has to happen between two things that are no system** stays a call by name in `Town.step`, with the reason in a comment. In `BEFORE` or `AFTER` it would change places.
+- **Look who shares a list.** No test saw it when two towns had one list of burning trees: make two towns, and light something in one.
 
 ## Step 3: into the folder
 
@@ -443,6 +487,10 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
   `indoors.test.ts` does that for the hotels and the burglary.
 - **A test file about two features is cut before the run,** or the proof does not hold. `scripts/refactor/ships-tests.mjs` takes one `describe` out, word for word, with the helpers and the imports that it uses. For
   another feature only `CUTS` at its top changes.
+- **A file that moves whole cannot also get code by `moves`:** the run stops with "Too old: … is gone". Do two files become one
+  `player.ts`? Put them together by hand in step 2, letter by letter, in a commit of its own. Then the run only moves whole files.
+- **It cannot take something out of a file without imports that still uses it** ("has no imports to add to"). Make that small file by hand in step 2, as `play/limp.ts` of the ragdolls.
+- **Does the run take a file away from the one that loaded its sheet?** Then the proof says "Not the same". Let both halves load the sheet for the run, and take the line that is too much out in the commit after it.
 - **With the formatter the tree of the run is another one than without it.** Say in the text of the pull request which of the two you give, or a reviewer who makes the run again finds a difference.
 
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
@@ -457,15 +505,15 @@ node_modules/.bin/biome check --diagnostic-level=error .
 
 **The proof compares the code and what is under `beside`. Look at the rest yourself:**
 
-| What                                                          | What the tool does                                                                      | What you do                                                                                     |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Another file that changed: a pin, `vitest.config.ts`, a page  | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT` | Read it. In the commit of the run there should be none                                          |
-| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                             | Take it out of that sheet first, in a pull request of its own                                   |
-| A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                | Change them. **Nothing turns red without it:** the test only loses its process of its own       |
-| A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                          | Change them                                                                                     |
-| The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                 | Read it again: it can tell of what is gone                                                      |
-| A glob in a test that would find your file no more            | The run stops, and names the test                                                       | Let that test look at both places, in a commit before the run. Only for a file that moves whole |
-| A file of which everything goes to `types.ts` by `moves`      | An empty file stays behind                                                              | Delete it, in the commit after the run                                                          |
+| What                                                          | What the tool does                                                                                              | What you do                                                                                     |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Another file that changed: a pin, `vitest.config.ts`, a page  | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT`                         | Read it. In the commit of the run there should be none                                          |
+| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                                                     | Take it out of that sheet first, in a pull request of its own                                   |
+| A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                                        | Change them. **Nothing turns red without it:** the test only loses its process of its own       |
+| A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                                                  | Change them                                                                                     |
+| The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                                         | Read it again: it can tell of what is gone                                                      |
+| A glob in a test that would find your file no more            | The run stops, and names the test                                                                               | Let that test look at both places, in a commit before the run. Only for a file that moves whole |
+| A file of which everything goes to `types.ts` by `moves`      | An empty file stays behind. With a comment above its imports the run stops: "No imports left below the comment" | Delete it, in the commit after the run. When it stops: move that file whole                     |
 
 **Develop moved before you open?** Do not merge it into the run. Make the branch again on the new develop. The same for `part-out.mjs`: it only looked at the tests of the
 develop that it ran on.
@@ -479,10 +527,13 @@ node scripts/refactor/feature-<f>.mjs --verify HEAD~1    # now, and not after th
 git cherry-pick <by hand> <the guide>                    # what came after the run, from the old branch
 ```
 
+**With more features at once develop moves faster than a proof.** The casino house made its run four times. So keep the commits before and after it apart, and do this in a second checkout while the long proof plays in the
+first: then it is three minutes each time. A conflict that `git merge-tree` names before it can be gone once the run is made again.
+
 **Develop moved while it is open?** Then one merge commit is enough, and no new run: the proof of the run stays true for its own commit. In each list both lines stay, in the order of the game. A
 pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs. So it goes for a folder on top of another pull request, as soon as that one is in: `git rev-parse HEAD^{tree}` before and after says that no file changed. **Run the
 types and the lint after every merge,** also after one without a conflict. The types see an import of a name that moved. An import that nobody uses any more is an error of the lint only in the lists that
-`biome.json` names, and in all other files a warning: so for the files that you changed, read the warnings too.
+`biome.json` names, and in all other files a warning: so for the files that you changed, read the warnings too. Biome shows the first 20 and stops: ask it about one file at a time.
 
 **The order of the imports changes with the folder,** because `../features/…` sorts before `./…`. With a style sheet behind it that is another order of sheets, and then the
 proof is red. So before the run that import gets a row of its own at its new place, between two empty lines with a comment, and the sheets get their new order in `structure.json`. After the
@@ -515,6 +566,14 @@ diff -r <the one folder> <the other> && echo the same
 | Sounds and the screen | A test that writes down what the mixer is told, and the HTML of every state: `hud.test.tsx` |
 
 **For the bytes, name scenes in which yours is there, and plant one mistake with `--plant`.** In a scene with nobody on the street it found none in how people look.
+
+**What `--base` wants is not the same everywhere:** `same-bytes.mjs` and `same-sheets.mjs` want a commit, and `same-screens.mjs`, `same-marks.mjs`, `same-actions.mjs`, `same-styles.mjs`, `same-police.mjs`, `same-cities.mjs` and `full-shop.mjs` a checkout.
+
+**A sheet: was yours on the screen at all?** `same-styles.mjs` only compares what a walk of it has on the screen. Until #628 nobody cheated in one, so "the same" said nothing about the sheet of who stares at you in a casino. After a run ask `grep -rl 'cod-<yours>' <out>/head | wc -l`. With 0, let the game say that it is so: `whoStares` in that file gives the player an answer, and the real page draws it. Then change one pixel in the built sheet, and
+see it red.
+
+**The speed, on a machine with others on it:** one run of old and then one of new says nothing. The police got +20% that way, and the old one differed 16% from itself. Let three play the same evening in turns, old, old once more
+and new, in the bundle and on one core with `taskset -c 9`, as `same-police.mjs --speed` does from #638 on. After 95 turns it was -2.0%, and old against old 0.4%. Give both numbers.
 
 **The long evening and the bots play two processes of 3 GB side by side,** so behind a limit of 6 GB the kernel stops them halfway. Behind a pipe, as `| tail`, that even ends with 0. Play them
 one at a time, and only believe a line that says `the same`:
@@ -553,6 +612,8 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 - **The run stops and writes nothing?** Then it says why, such as a glob that would find one file less. When every feature will meet it, repair the tool
   with a test, in a commit before your run. The pilot had to do that more than once.
 - **`part-out.mjs` ends with 1 when it stops, and says why.** That can stand below a long list of "No harm": so look at the exit code, and not at the first lines.
+- **A class in no circle of types that you cut with it,** as a shop with its people: give what comes out of it a narrow type (`host`), with only what the pieces ask, and make visible what that names before the run. A constant or a small
+  question that both sides need goes to a small file first. And who moves a test looks in `part-others.mjs` and the `part-plans-….mjs` too: an old path in there stopped the program on develop.
 - **You compare old and new with `serialize` of Node?** Equal values can become other bytes, as a 1 that was worked out. Compare the values with `assert.deepStrictEqual`.
 - **A table that is joined from lists has no compiler against a name in two of them.** When you cut the list of things in a room, of vehicles or of the colours of buildings, give the new list a line in
   `draw/listed.test.ts`: it asks that each name is there exactly once.
@@ -571,7 +632,7 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 
 | Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                |
 | ---------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                    |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `features/fire/rules-spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                |
 | **Helicopter** (X14)         | State that only a page has, and no town of its own | Done. It has two classes in one `rules.ts`: see "A kind of police". `BROAD`, how wide one is for a bullet, went to `play/airborne.ts`, because bullets and rockets both ask it. `LIGHT` stayed: only its own drawer takes it                              |
 | **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers |
 
@@ -678,8 +739,8 @@ Which line is for whom:
 | `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                             |
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `pierholes.ts`: `viewground.ts` paints the holes |
 
-**`draw/room/holes.ts`, with `drawHoles`, goes along with `fronts` as a whole file:** nobody else takes it, and it has those three from `room/broken.ts`. It draws windows that are out too, so ask X20 (glass) first. The
-`drawHoles` of `features/ships/draw-wreck.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
+**`drawHoles` went along with `fronts` as a whole file (X23):** `features/drivein/draw-holes.ts`. It has those three from `room/broken.ts`, and draws windows that are out too. The `drawHoles` of
+`features/ships/draw-wreck.ts` is another one: ships that smoke.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
 the hook of who works one is in `me`, with whoever plays.

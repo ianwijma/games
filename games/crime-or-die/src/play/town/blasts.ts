@@ -58,7 +58,7 @@ export function tears(
   by: Guest | null,
 ) {
   town.shards.blast(x, y, shop, size, by);
-  town.wrecks(x, y, h, shop, size, by);
+  town.systems.drivein.wrecks(x, y, h, shop, size, by);
 }
 
 // --- Fire and water ---
@@ -75,7 +75,7 @@ export function burn(town: Town, car: Loose) {
   if (car.fuse < -1) return;
   if (isBoat(car)) town.systems.oil.light(car.x, car.y, car.long / 2, car.by);
   // In a shop it does not burn alone.
-  town.spread.light(car.x, car.y, car.h, 0, car.long / 2 + 0.7, 0.2 * STEP, car.by);
+  town.systems.fire.spread.light(car.x, car.y, car.h, 0, car.long / 2 + 0.7, 0.2 * STEP, car.by);
   car.fuse -= STEP;
   if (car.damage >= 100 && car.fuse > 2.5) car.fuse = 2.5;
   if (car.fuse > 0) return;
@@ -97,7 +97,7 @@ function explode(town: Town, car: Loose) {
   const tank = car.trailer?.kind === "tank";
   car.damage = 100;
   car.fuse = -2;
-  town.kindle(null, car);
+  town.systems.fire.kindle(null, car);
   const { x, y } = car.trailer && tank ? car.trailer : car;
   if (tank) car.trailer = null;
   town.burst({ x, y, h: car.h }, bang, car.by, car);
@@ -133,7 +133,7 @@ export function burst(
     if (far > pushes) continue;
     if (k.what === "car") town.unpark(k);
     else if (k.what === "tree") {
-      if (far < wrecks * 1.3) town.kindle(k, null);
+      if (far < wrecks * 1.3) town.systems.fire.kindle(k, null);
     } else if (k.what === "loose") {
       town.stands.take(k.key, k.x, k.y);
       if (k.pole) town.show({ kind: "topple", x: k.x, y: k.y, h: k.h, vx: nx, vy: ny });
@@ -211,7 +211,7 @@ export function burst(
   // On a bridge over it the street does not notice.
   const low = Math.abs(h) <= APART;
   if (low) town.shards.blast(x, y, 0, pushes, by, car !== null);
-  town.wrecks(x, y, h, 0, pushes, by);
+  town.systems.drivein.wrecks(x, y, h, 0, pushes, by);
   if (low) town.shards.lights(x, y, h, wrecks, by);
   town.flow.people.alarm(x, y, Math.max(LOUD, pushes * 2.4), PANIC);
   town.police.crime(by, "blast", x, y);

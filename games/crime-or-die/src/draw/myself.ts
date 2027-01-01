@@ -101,7 +101,7 @@ export function drawMyself(life: Life, world: World, clock: number) {
   const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch };
   const own: Pose = { ...pose, z, clock, state: hero.swims ? "swim" : state, ...hands };
   const how = part === null ? own : { ...own, state: "climb" as const, part };
-  const doll = world.town.dolls.of(hero);
+  const doll = world.town.systems.ragdolls.of(hero);
   if (doll) {
     const dizzy = doll.asleep && world.vitals.condition === "up" ? clock : null;
     drawDoll(life.layer(flow, doll.x, doll.y, doll.floor.z), look, doll, false, dizzy);

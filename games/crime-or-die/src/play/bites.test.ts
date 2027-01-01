@@ -27,7 +27,7 @@ function begin(x: number, y: number) {
   const me = new World(flow, x, y, parkedIn);
   me.town.police.strength = "off";
   // In the game this is off for now (row 373).
-  me.town.fronts = fronts;
+  me.town.systems.drivein.fronts = fronts;
   Object.assign(me.hero, { x, y });
   let now = 100;
   const run = (seconds: number, wish: Partial<Wish> = {}, each?: () => void) => {
@@ -106,7 +106,8 @@ describe("a car against a house", () => {
   });
 
   test("for now it is off in the game: a house holds a car and an explosion, and the car pays for it", () => {
-    fronts = new World(new Flow(city, rides.street()), 0, 0, parkedIn).town.fronts;
+    const { town: fresh } = new World(new Flow(city, rides.street()), 0, 0, parkedIn);
+    fronts = fresh.systems.drivein.fronts;
     expect(fronts).toBe(false);
     const { bites, deepest, car } = drives(LOW, 17);
     expect(bites).toEqual([]);

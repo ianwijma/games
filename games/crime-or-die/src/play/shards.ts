@@ -207,7 +207,8 @@ export class Shards {
    * Fire right before a shop goes in through a hole in its front. `most`: how likely that is when there is nothing in between.
    */
   lights(x: number, y: number, h: number, reach: number, by: Guest | null, most = LIGHTS) {
-    const { stands, spread } = this.town;
+    const { stands, systems } = this.town;
+    const { spread } = systems.fire;
     for (const u of stands.unitsNear(x, y, reach)) {
       if (stands.isDen(idOf(u)) || (most < LIGHTS && spread.burnsIn(u.house))) continue;
       const at = inUnit(u, x, y);

@@ -30,7 +30,6 @@ import { homeOf } from "../shops/pieces";
 import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import type { Body } from "../traffic/body";
-import type { Jet } from "../traffic/brigade";
 import type { Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
 import { happened } from "./happenings";
@@ -775,9 +774,6 @@ export class Mirror extends Town {
     this.mess.ignite(w, 0.6);
     this.send(["torch", w.id, dx, dy]);
   }
-  override light(tree: Kerb) {
-    if (this.once(tree.key)) this.send(["light", tree.key]);
-  }
   private kindled = Number.NEGATIVE_INFINITY;
   override kindles(x: number, y: number) {
     // A flamethrower does that ten times a second.
@@ -834,11 +830,6 @@ export class Mirror extends Town {
     const price = super.unloads(car, pad);
     if (price !== null) this.paid = this.send(["sell"]);
     return price;
-  }
-  /** The hoses of the fire brigade, on the floor this player looks at. */
-  lines: Near["hoses"] = [];
-  override hosesFor(): Near["hoses"] {
-    return this.lines;
   }
   /** Only the town says who has flat tyres. */
   override spikes() {}
@@ -911,9 +902,6 @@ export class Mirror extends Town {
   }
   override dress(...[top, hair, legs]: Parameters<Town["dress"]>) {
     this.send(["look", top, hair, legs]);
-  }
-  override spray(car: Loose): Jet {
-    return this.jetOf(car);
   }
   /** The money itself comes from the owner's device. Here it only flies up. */
   override earn(_who: Guest | null, much: number, x: number, y: number) {

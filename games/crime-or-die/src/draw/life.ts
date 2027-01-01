@@ -5,7 +5,7 @@ import { heightAt } from "../map/terrain";
 import { type City, SPOT, SPOT_STRIDE, type Terrain } from "../map/types";
 import { toolOf } from "../people/temper";
 import type { Bite } from "../play/bites";
-import type { Dolls } from "../play/dolls";
+import type { Limps } from "../play/limp";
 import type { Mess } from "../play/mess";
 import { ofArmy } from "../play/policecars";
 import type { Sea } from "../play/sea";
@@ -122,7 +122,7 @@ export class Life implements Layers {
   /** Whoever looks does not want flashes. */
   calm = false;
   /** Who is a ragdoll now. */
-  dolls: Dolls | null = null;
+  dolls: Limps | null = null;
   /** Dogs that ran away from whoever walked them. */
   strays: Strays | null = null;
   /** What crashes and blows leave behind, for who flinches now. */

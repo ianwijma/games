@@ -215,7 +215,7 @@ describe("a molotov", () => {
     const own = { h: 0, left: 5, by: null, shop: 0, wide: POOL };
     town.shells.pools.push({ x: HERE.x + 10, y: HERE.y, ...own });
     const engine = town.free(vehicleOf("fire-engine"), [200, 40, 40], 0.4, HERE.x, HERE.y, 0);
-    for (let k = 0; k < 70; k++) town.spray(engine);
+    for (let k = 0; k < 70; k++) town.systems.fire.spray(engine);
     expect(town.shells.pools[0]?.left).toBeLessThan(0);
   });
 });
@@ -260,9 +260,11 @@ describe("the flamethrower", () => {
     room.run(0.3);
     use(0, "flamer", 0.4);
     room.run(0.3);
-    const burns = room.live.town.fires.some((f) => f.tree?.key === tree.key);
+    const burns = room.live.town.systems.fire.all.some((f) => f.tree?.key === tree.key);
     expect(burns).toBe(true);
-    expect(at(1).town.fires.length + at(0).town.fires.length).toBeGreaterThan(0);
+    expect(at(1).town.systems.fire.all.length + at(0).town.systems.fire.all.length).toBeGreaterThan(
+      0,
+    );
   });
 });
 

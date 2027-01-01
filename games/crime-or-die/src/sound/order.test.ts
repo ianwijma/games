@@ -404,7 +404,7 @@ test("a street with traffic and police", () => {
   const bus = drives("bus", null, -14, 0.5, {}, 0.3);
   Object.assign(patrol, on.at(20));
   town.police.chopper.flying = { ...flying, army: true, falls: true };
-  town.fires.push({ ...on.at(7), h: 0, since: 0, tree: null, car: null } as never);
+  town.systems.fire.all.push({ ...on.at(7), h: 0, since: 0, tree: null, car: null } as never);
   look(4);
   look(0.2);
   look(2);
@@ -421,9 +421,9 @@ test("a street with traffic and police", () => {
   flow.bodies.length = 0;
   town.police.chopper.flying = null;
   on.burns(5, 3);
-  town.fires.length = 0;
+  town.systems.fire.all.length = 0;
   fix(
-    town,
+    town.systems.fire,
     "hosesFor",
     () =>
       [
@@ -687,7 +687,7 @@ test("everything that goes on, in one picture", () => {
     ...{ falls: true, army: false, gun: "off", gx: 0, gy: 0 },
   };
   on.burns(5, 3);
-  fix(town, "hosesFor", () => [{ line: [at(20), at(12)], spray: at(10) }] as never);
+  fix(town.systems.fire, "hosesFor", () => [{ line: [at(20), at(12)], spray: at(10) }] as never);
   me.fight.armed = numberOfArm("flamer");
   me.fight.blow = { t: 0, dir: 0, side: 1, landed: false };
   Object.assign(car("debtor", 70), { damage: 60, fuse: 20 });

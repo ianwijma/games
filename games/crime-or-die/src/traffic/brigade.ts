@@ -1,8 +1,8 @@
 /**
  * The fire brigade. When something burns, an engine drives there over the road like the ambulance does, but not at once: a
  * fire has some time to grow first (feedback 222). It stops close by, two firefighters get out, and it sprays one fire after
- * the other until they are out. Then they get in again and drive off. A whole building can burn too: see `play/spread.ts`. Into
- * that they go themselves, with a hose each: see `play/hoses.ts`.
+ * the other until they are out. Then they get in again and drive off. A whole building can burn too: see
+ * `features/fire/rules-spread.ts`. Into that they go themselves, with a hose each: see `rules-hoses.ts` there.
  */
 import type { House } from "../map/finder";
 import { hash } from "../map/num";
@@ -58,7 +58,7 @@ export interface Run {
   /** None of them can go on. Then another engine has to come. */
   spent: boolean;
 }
-/** Firefighters who go into a building. Whoever keeps the town knows the way in there: see `play/hoses.ts`. */
+/** Firefighters who go into a building. Whoever keeps the town knows the way in there: see `features/fire/rules-hoses.ts`. */
 export interface Hosing {
   /** One step for who got out of this engine. False: nobody of them can do anything any more. */
   works(run: Run): boolean;

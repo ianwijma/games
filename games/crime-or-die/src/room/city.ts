@@ -468,7 +468,7 @@ export class LiveCity {
       town.begin();
       for (const { hero, pose } of all) {
         if (pose?.sprays && hero.car?.vehicle.name === "fire-engine") {
-          const jet = town.spray(hero.car);
+          const jet = town.systems.fire.spray(hero.car);
           if (k === 0) this.jets.push(jet);
         }
       }

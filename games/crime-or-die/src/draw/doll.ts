@@ -1,6 +1,6 @@
 /** Somebody limp, drawn from the points of their ragdoll: every limb is a bar between two of them. */
 import type { Look } from "../people/look";
-import { type Doll, PART } from "../play/ragdoll";
+import { type LimpBody, PART } from "../play/limp";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const BLACK: Colour = [32, 28, 38];
@@ -32,7 +32,7 @@ const LEGS = [
 ] as const;
 
 /** `stars`: they lie there, and get up again by themselves. */
-export function drawDoll(s: Solids, l: Look, d: Doll, plain: boolean, stars: number | null) {
+export function drawDoll(s: Solids, l: Look, d: LimpBody, plain: boolean, stars: number | null) {
   const { p, x, y } = d;
   const o = s.at(x, y, 1, 0, 0);
   const at = (i: number): Point => [
