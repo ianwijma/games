@@ -8,9 +8,9 @@ import { CREW, lookOf } from "../people/folk";
 import { aheadOf } from "../traffic/ways";
 import type { Branch } from "./branch";
 import { carOf } from "./guest";
+import type { Headquarters } from "./headquarters";
 import { type Force, WAR } from "./law";
 import { Patrol } from "./patrol";
-import type { Police } from "./police";
 import type { File } from "./policefile";
 
 type Spot = { x: number; y: number };
@@ -74,7 +74,7 @@ export class Blocks implements Branch {
   private made = 0;
   private next = 0;
 
-  constructor(private readonly police: Police) {}
+  constructor(private readonly police: Headquarters) {}
 
   tick(wanted: readonly File[], force: Force) {
     const war = wanted.filter((f) => f.heat >= WAR);

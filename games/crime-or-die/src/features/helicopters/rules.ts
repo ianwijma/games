@@ -8,9 +8,9 @@ import { inBox, speedOf } from "../../drive/car";
 import { isSoldier } from "../../play/army";
 import type { Branch } from "../../play/branch";
 import { carOf, type Guest } from "../../play/guest";
+import type { Headquarters } from "../../play/headquarters";
 import { AIR, ARMY } from "../../play/law";
 import type { Loose } from "../../play/loose";
-import type { Police } from "../../play/police";
 import type { File } from "../../play/policefile";
 import type { Town } from "../../play/town";
 import { DENTS, Gunship, HURTS, TOUCH } from "./rules-gun";
@@ -99,7 +99,12 @@ export class Chopper implements Branch {
   private wanted = false;
   private gunship: Gunship;
 
-  constructor(private readonly police: Police) {
+  constructor(
+    private readonly police: Pick<
+      Headquarters,
+      "town" | "now" | "dice" | "alone" | "hides" | "recognises" | "provoked" | "enraged"
+    >,
+  ) {
     this.gunship = new Gunship(police);
   }
 

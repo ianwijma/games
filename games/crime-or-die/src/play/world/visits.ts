@@ -1,6 +1,6 @@
 /**
  * Straight to a place, to try it: which one is the closest, and being put there. Onto a container ship: see `features/ships/player.ts`, and
- * to who buys stolen things: `selling.ts`. The list of places: `places.ts`. No screen.
+ * to who buys stolen things: `features/dealers/player.ts`. The list of places: `places.ts`. No screen.
  */
 import { vehicleOf } from "../../drive/vehicles";
 import type { System } from "../../map/types";

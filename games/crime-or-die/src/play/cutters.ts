@@ -10,12 +10,12 @@ import { hullsBy } from "./afloat";
 import { shooterFor } from "./army";
 import type { Branch, OwnCar } from "./branch";
 import { carOf, type Guest } from "./guest";
+import type { Headquarters } from "./headquarters";
 import { AIR, ARMY, CREEPS, FROM_WINDOW, forHeat, SHAKY, type Sight, WAR } from "./law";
 import { shooterOf } from "./lives";
 import type { Loose } from "./loose";
 import { PATROL } from "./officer";
 import { TICK } from "./patroltick";
-import type { Police } from "./police";
 import type { File } from "./policefile";
 import { Sailing } from "./sailing";
 import { windowOf } from "./shots";
@@ -79,7 +79,7 @@ export class Cutter implements OwnCar {
   private backs = 0;
 
   constructor(
-    private readonly police: Police,
+    private readonly police: Headquarters,
     readonly car: Loose,
     public file: File | null,
   ) {}
@@ -264,7 +264,7 @@ export class Cutters implements Branch {
   private readonly next = new Map<Guest, number>();
   private sailing: Sailing | null = null;
 
-  constructor(private readonly police: Police) {}
+  constructor(private readonly police: Headquarters) {}
 
   unitOf(car: Loose): Cutter | null {
     return this.all.find((u) => u.car === car) ?? null;

@@ -15,7 +15,7 @@ import type { Loose } from "../../play/loose";
 import { fellIn } from "../../play/sinking";
 import type { Town } from "../../play/town";
 import { curve, mix, mixTurn, type Sample, Track } from "../../play/track";
-import { wishOf } from "../../play/wanted";
+import { wishOf } from "../../play/wished";
 import { isNewer } from "../wire";
 import type { NearCar } from "../wire/near";
 import type { AnyPage } from "./piece";

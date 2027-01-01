@@ -1,6 +1,7 @@
 /**
- * The numbers of a patrol that more than one piece of it asks: how fast they drive and run, how long they look, and when they give up. Each is
- * a first guess, to be tuned by playing.
+ * How fast a patrol drives and runs, how long they look, and when they give up. More than one piece asks `FAST`, `SPRINT`, `TIRED`, `JOG` and
+ * `NEVER`. The others are here because they stand in one line with each other: only one piece asks each of them. Each is a first guess, to be
+ * tuned by playing.
  */
 
 /** Metres per second: after somebody at heat 1, 2 and 3, on the way to a call, looking around, and to the station. */

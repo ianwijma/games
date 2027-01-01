@@ -3,14 +3,14 @@
  * who closes a bridge and who begins a beat puts one in there. What one of them does is in `patrol.ts`. No screen.
  */
 import type { Branch } from "./branch";
+import type { Headquarters } from "./headquarters";
 import { FROM_CAR, ON_FOOT } from "./law";
 import type { Loose } from "./loose";
 import type { Patrol } from "./patrol";
-import type { Police } from "./police";
 import type { Eye } from "./policefile";
 
 export class Patrols implements Branch {
-  constructor(private readonly police: Police) {}
+  constructor(private readonly police: Pick<Headquarters, "units">) {}
 
   /** Who is gone goes out of the row, and who comes in the middle of it has their first turn in the next look. */
   tick() {

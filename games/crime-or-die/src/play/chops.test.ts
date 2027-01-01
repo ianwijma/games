@@ -8,9 +8,9 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { entrancesOf } from "../shops/entrances";
 import { Flow } from "../traffic/flow";
-import type { Pad } from "./dealers";
 import { badgeOf } from "./garage";
 import { homesOf } from "./homes";
+import type { Pad } from "./pads";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });

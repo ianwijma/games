@@ -10,29 +10,31 @@
  * their heat from there.
  */
 import { carrier, tank } from "../features/army/rules";
-import type { PoliceCar, Side } from "./policecar";
+import type { PatrolName, PoliceCar, Side } from "./policecar";
 import { agents } from "./policecars/agents";
 import { boat } from "./policecars/boat";
 import { patrol } from "./policecars/patrol";
 import { riot } from "./policecars/riot";
 import { van } from "./policecars/van";
 
-const LIST = [
-  // Each on a line of its own, so two that come at the same time do not change the same one.
-  tank,
-  carrier,
-  riot,
-  van,
-  agents,
-  patrol,
-  boat,
-] as const;
-
-type Listed = (typeof LIST)[number];
-/** Those that come over the road with their crew in it. */
-export type PatrolName = Extract<Listed, { crew: unknown }>["name"];
-
-export const POLICE_CARS: readonly PoliceCar[] = LIST;
+/** The compiler says here which car has a name and no line: as a name that is missing in `{}`. A line without a name does not fit `PoliceCar`. */
+const together = <List extends readonly PoliceCar[]>(
+  list: List,
+  _missing: Record<Exclude<PatrolName, List[number]["name"]>, never>,
+): List => list;
+export const POLICE_CARS: readonly PoliceCar[] = together(
+  [
+    // Each on a line of its own, so two that come at the same time do not change the same one.
+    tank,
+    carrier,
+    riot,
+    van,
+    agents,
+    patrol,
+    boat,
+  ] as const,
+  {},
+);
 const BY_NAME: ReadonlyMap<string | undefined, PoliceCar> = new Map(
   POLICE_CARS.map((c) => [c.name, c]),
 );

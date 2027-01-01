@@ -5,9 +5,9 @@
 import { expect, test } from "vitest";
 import { CANNON } from "../../play/army";
 import type { Guest } from "../../play/guest";
+import type { Headquarters } from "../../play/headquarters";
 import type { Loose } from "../../play/loose";
 import { TICK } from "../../play/patroltick";
-import type { Police } from "../../play/police";
 import { HOLDS, RELOADS, Turret } from "./rules-turret";
 
 type Spot = { x: number; y: number };
@@ -26,7 +26,7 @@ function tank({ dir = 0, h = 0, throws = 0.5 } = {}) {
     },
     town: { bombards: (...all: unknown[]) => void fired.push(all) },
   };
-  const turret = new Turret(police as unknown as Police);
+  const turret = new Turret(police as unknown as Headquarters);
   const car = { x: 500, y: 300, h, dir } as Loose;
   /** So many looks. The clock goes first, as in the game. */
   const looks = (many: number, who: Guest | null, goal: Spot | null, last?: Spot | null) => {

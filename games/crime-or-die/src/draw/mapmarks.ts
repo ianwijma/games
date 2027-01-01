@@ -15,6 +15,7 @@
 import { army } from "../features/army/marks";
 import { banks } from "../features/banks/marks";
 import { marinas, ownBoat } from "../features/boats/marks";
+import { chops, docks, wanted, yards } from "../features/dealers/marks";
 import { landings } from "../features/ferrycars/marks";
 import { helicopter } from "../features/helicopters/marks";
 import { hits } from "../features/hitlist/marks";
@@ -22,7 +23,6 @@ import { givers, job } from "../features/jobs/marks";
 import { race, start } from "../features/races/marks";
 import { ships } from "../features/ships/marks";
 import { bags } from "./mapmarks/bags";
-import { chops, docks, wanted, yards } from "./mapmarks/dealers";
 import { ownCars } from "./mapmarks/garages";
 import { hospitals } from "./mapmarks/health";
 import { officers, patrols, shut, sirens, spikes } from "./mapmarks/police";

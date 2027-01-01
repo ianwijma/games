@@ -8,8 +8,8 @@ import { HELPERS } from "./part-others.mjs";
 
 /** A test of a page listens to fields and lists by name, and to no method of a patrol: a page has no patrols. */
 const HEARD = "listens to fields of a page and to its lists, and to no method of a patrol";
-/** Lines that `part-out.mjs` stops at for every piece. */
-const OTHERS = [
+/** Lines that `part-out.mjs` stops at for every piece. Those of the police meet them too. */
+export const OTHERS = [
   ...HELPERS,
   [
     "?",
@@ -38,12 +38,12 @@ const OTHERS = [
     "Object.defineProperty(o, name, { configurable: true, value: list });",
     HEARD,
   ],
-  [
-    "?",
-    "play/town/aboard.ts",
-    'const unit = own && "shotAt" in own ? own : null;',
-    "asks only for `shotAt`, and that one stays in the class",
-  ],
+];
+const ABOARD = [
+  "?",
+  "play/town/aboard.ts",
+  'const unit = own && "shotAt" in own ? own : null;',
+  "asks only for `shotAt`, and that one stays in the class",
 ];
 
 /**
@@ -52,7 +52,7 @@ const OTHERS = [
  */
 const piece = ({ seen, takes = {}, ...plan }) => ({
   ...{ from: "play/patrol.ts", of: "Patrol", self: "unit", as: "functions" },
-  ...{ through: seen, others: OTHERS },
+  ...{ through: seen, others: [...OTHERS, ABOARD] },
   stays: Object.fromEntries(seen.map((n) => [n, takes[n] ? { takes: takes[n] } : ""])),
   ...plan,
 });
