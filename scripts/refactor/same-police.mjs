@@ -501,7 +501,12 @@ function compares(base, head) {
   return true;
 }
 
-const middle = (list) => [...list].sort((p, q) => p - q)[Math.floor(list.length / 2)];
+const sum = (list) => list.reduce((all, v) => all + v, 0);
+/** What is busy beside this only makes a turn slower, and never faster. So of every turn the fastest quarter of its times counts. */
+const fastest = (list) => {
+  const best = [...list].sort((p, q) => p - q).slice(0, Math.ceil(list.length / 4));
+  return sum(best) / best.length;
+};
 /**
  * What is measured, in microseconds: one look of the police, one step of the helicopter, and one step of the whole town with both in it. In
  * that last one the town also asks for every car whether it is theirs.
@@ -509,10 +514,13 @@ const middle = (list) => [...list].sort((p, q) => p - q)[Math.floor(list.length 
 const MEASURED = ["tick", "fly", "step"];
 /** Seconds of an evening, and looks of the police in one turn of a process: about a tenth of a second of work. */
 const [LASTS, TURN] = [25, 10];
+/** Which evenings, and how many times each of them. */
+const [SEEDS, TIMES] = [[0, 1], 16];
 /** In a process of its own: it plays on for one turn every time somebody asks, and says how long that took. */
 function takesTurns(side) {
   // The first one warms it up.
-  const evenings = [0, 0, 1, 2, 3].map((seed) => () => measured(side, seed));
+  const all = [0, ...Array.from({ length: TIMES }, () => SEEDS).flat()];
+  const evenings = all.map((seed) => () => measured(side, seed));
   let now = evenings.shift()();
   process.on("message", () => {
     let turn = now.next();
@@ -527,7 +535,7 @@ function takesTurns(side) {
 /**
  * Two versions in one process disturb each other, so each has its own. They play the same evenings, one turn each and then the next one, so a
  * moment in which this machine is busy hits all of them. The old one plays twice: what that differs from itself says what a difference is
- * worth. Of all turns the middle one counts.
+ * worth. More than 1%: then this says nothing.
  */
 async function speed() {
   const sides = { was: values.base, again: values.base, is: HEAD };
@@ -553,17 +561,21 @@ async function speed() {
     if (n * TURN >= LASTS * 10) for (const name of names) took[name].push(turn[name]);
   }
   for (const name of names) all[name].kill();
-  console.log(`${took.was.length} turns of ${TURN} looks each`);
+  const own = took.was.length / TIMES;
+  if (!Number.isInteger(own)) throw new Error(`${took.was.length} turns are no ${TIMES} times`);
+  console.log(`${own} turns of ${TURN} looks each, ${TIMES} times each of them`);
   for (const [k, what] of MEASURED.entries()) {
-    const [was, again, is] = names.map((name) => took[name].map((turn) => turn[k]));
-    const more = (list) => list.map((v, n) => (v / was[n] - 1) * 100).sort((p, q) => p - q);
-    const says = (list) => {
-      const at = (part) => `${list[Math.floor(list.length * part)].toFixed(1)}%`;
-      return `${at(0.5)} (half of the turns: ${at(0.25)} to ${at(0.75)})`;
-    };
-    console.log(`${what}: ${middle(was).toFixed(1)} µs was, ${middle(is).toFixed(1)} is`);
-    console.log(`  new against old: ${says(more(is))}`);
-    console.log(`  old against old: ${says(more(again))}`);
+    /** Every turn once, with its own work in it: the fastest quarter of the times that it was played. */
+    const [was, again, is] = names.map((name) => {
+      const turns = Array.from({ length: own }, (_, n) =>
+        took[name].filter((_, at) => at % own === n).map((turn) => turn[k]),
+      );
+      return sum(turns.map(fastest)) / own;
+    });
+    const more = (than) => `${((than / was - 1) * 100).toFixed(1)}%`;
+    console.log(`${what}: ${was.toFixed(1)} µs was, ${is.toFixed(1)} is`);
+    console.log(`  new against old: ${more(is)}`);
+    console.log(`  old against old: ${more(again)}`);
   }
 }
 /** An evening at heat 5 and 6 with four players, where only the time of the police counts. It stops after every turn. */
@@ -594,7 +606,8 @@ function* measured(side, seed) {
     fly += process.hrtime.bigint() - from;
   };
   const steps = TURN * LOOK;
-  for (let k = 0; k < LASTS * 60; k++) {
+  // One step more, or the last turn would not say how long it took.
+  for (let k = 0; k <= LASTS * 60; k++) {
     if (k > 0 && k % steps === 0) {
       yield [Number(tick) / TURN, Number(fly) / steps, Number(step) / steps].map((ns) => ns / 1000);
       [tick, fly, step] = [0n, 0n, 0n];
