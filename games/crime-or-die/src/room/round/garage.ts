@@ -1,19 +1,10 @@
 /**
  * The cars of the team in a round: who does something with one, which ones are wrecks now, where they were left, and where they are in the
- * evening and in the morning. The rules of a garage: `play/garage.ts`. Where a car stands in the city: `sendsOut` in `city.ts`.
+ * evening and in the morning. The rules of a garage: `play/garagerules.ts`. Where a car stands in the city: `sendsOut` in `city.ts`.
  */
 import { type Rgb, vehicleOf } from "../../drive/vehicles";
-import {
-  costOf,
-  dealt,
-  evening,
-  left,
-  lost,
-  morning,
-  noGarage,
-  readGarage,
-  STOCK,
-} from "../../play/garage";
+import { costOf, noGarage, STOCK } from "../../play/garage";
+import { dealt, evening, left, lost, morning, readGarage } from "../../play/garagerules";
 import { isDay } from "../../play/run";
 import type { RoundPart } from "../roundpart";
 import { pays } from "../run";

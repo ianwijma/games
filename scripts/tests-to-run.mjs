@@ -81,8 +81,8 @@ const isMeta = (node, name) =>
 const isText = (node) => node && ts.isStringLiteralLike(node);
 
 /**
- * What one file uses, as it is written there: `runs` is loaded, of `reads` the text counts, `globs` are patterns. `blind` says
- * why it cannot be followed.
+ * What one file uses, as it is written there: `runs` is loaded, of `reads` the text counts, `globs` are patterns: what each
+ * `finds`, and what it does `not` take of that. `blind` says why it cannot be followed.
  */
 export function usesOf(name, text) {
   const uses = { runs: [], reads: [], globs: [], blind: [] };
@@ -124,9 +124,13 @@ export function usesOf(name, text) {
           !options ||
           (ts.isObjectLiteralExpression(options) &&
             options.properties.every((one) => one.name && !/base/.test(one.name.getText())));
-        if (isPlain && all.every((one) => isText(one) && /^!|^\.\.?\//.test(one.text)))
-          uses.globs.push(...all.map((one) => one.text).filter((one) => !one.startsWith("!")));
-        else uses.blind.push("an import.meta.glob that is worked out");
+        if (isPlain && all.every((one) => isText(one) && /^!?\.\.?\//.test(one.text))) {
+          const [finds, not] = [[], []];
+          for (const { text } of all)
+            if (text.startsWith("!")) not.push(text.slice(1));
+            else finds.push(text);
+          uses.globs.push({ finds, not });
+        } else uses.blind.push("an import.meta.glob that is worked out");
       }
     }
     // `new URL("./a.json", import.meta.url)`, for a worker or a file.
@@ -189,10 +193,13 @@ export function graphOf(files, gone = [], looks = LOOKS) {
         for (const one of found) add(by, one, from);
       }
     }
-    for (const glob of uses.globs) {
-      const pattern = path.posix.join(path.posix.dirname(from), glob);
+    for (const { finds, not } of uses.globs) {
+      const fits = (one, globs) =>
+        globs.some((to) =>
+          path.posix.matchesGlob(one, path.posix.join(path.posix.dirname(from), to)),
+        );
       for (const one of known) {
-        if (one === from || !path.posix.matchesGlob(one, pattern)) continue;
+        if (one === from || !fits(one, finds) || fits(one, not)) continue;
         add(runBy, one, from);
         add(readBy, one, from);
       }

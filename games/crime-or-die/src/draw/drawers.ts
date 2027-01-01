@@ -33,7 +33,8 @@ import { RAFTS, STUMPS } from "../features/rafts/draw";
 import { drawPools, drawShells, drawShots } from "./arms";
 import { drawEffects } from "./effects";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
-import { drawKept, drawRooms, drawWayOut } from "./indoors";
+import { drawRooms, drawWayOut } from "./indoors";
+import { GARAGE } from "./kept";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
@@ -58,7 +59,7 @@ const inHall = (draw: (at: Drawing) => void) => (at: Drawing) => {
 /** The names are only for the test that has this order written out. */
 export const NAMED = {
   rooms: { street: drawRooms, peek: drawRooms },
-  kept: { street: drawKept },
+  kept: GARAGE,
   wayOut: { street: drawWayOut },
   fronts: { street: drawFronts },
   bites: { street: drawBites },
