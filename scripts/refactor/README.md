@@ -87,14 +87,17 @@ node scripts/refactor/same-sheets.mjs --base <commit> --swap room/line.css,room/
 
 ### `same-styles.mjs`
 
-**It is of part Q6.** It opens two finished builds in a browser, goes through the page of the map maker and a round in a room, and compares
-the computed style of every element at every stop: at four widths and on a phone, and once more with everything lit up as if a mouse were on it.
+**It is of part Q6 and stays until the last sheet has moved.** It opens two finished builds in a browser, goes through the page of the map maker
+with every casino game, and a round in a room with a job in it, and compares the computed style of every element at every stop, with its words: at four
+widths and on a phone, and once more with everything lit up as if a mouse were on it.
 
 ```sh
-node scripts/refactor/same-styles.mjs --base <the base> --out <a folder> maker      # or room, player. 5 to 10 minutes for all three
+node scripts/refactor/same-styles.mjs --build --base <the base> --out <a folder>      # 20 minutes. Behind it: maker, room, player or pictures
 ```
 
-- **Both sides need a build of their own,** made as `.github/workflows/crime-or-die-pictures.yml` does it.
+- **Only the built site shows this.** In part Q6 every rule was right in the source and a room looked different. The two pages loaded their sheets in another
+  order, and then the bundler joined them in one file for both. The guard is red when two pages disagree, and this sees what else can happen there.
+- `--build` builds both sides. Without it each has to have a build already, as `.github/workflows/crime-or-die-pictures.yml` makes it.
 - It ends with "The same: every element, in every look", or says which element got which value. It also says how much CSS a player loads.
 - **A rule for something that no stop has on the screen is not proven by this.** It says which classes of the map maker those are. What is drawn on a
   canvas is for the pictures.
