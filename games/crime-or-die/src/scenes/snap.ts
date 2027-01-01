@@ -148,7 +148,8 @@ export class Snap {
     const isGone = this.hidden.get(at)?.has(name) || this.shape.without(at)?.has(name);
     const also = this.shape.also(at);
     if (put === undefined && (isGone || (also && name in also))) return null;
-    const thing = put ?? this.held(at, name)?.value;
+    // Not `??`: a rule can put a null there, and what stood there before is hidden then.
+    const thing = put === undefined ? this.held(at, name)?.value : put;
     if (typeof thing !== "object" || thing === null || !hasFields(thing)) return null;
     const isElsewhere = this.names.has(thing) || this.met.has(thing);
     return isElsewhere || this.shape.named(thing) !== undefined ? null : thing;

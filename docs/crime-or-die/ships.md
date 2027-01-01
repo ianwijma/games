@@ -117,13 +117,20 @@ You can walk about on three more, wherever they are: at their pier, on their rou
 - **A ship that is lost:** `play/shipwreck.ts` has the numbers, and `play/spills.ts` how one leaks, burns and explodes, and its containers
   that float. Only the owner's device decides. How far a wreck is goes in `Loose.sunk`, as for every boat, and every page counts that by
   itself.
-- **The oil is a feature of its own,** `town.systems.oil` in `play/oil.ts`: the patches, how fire goes from one to the next, and what that
-  does to boats, people, piers and whoever plays. What both have to know of one patch is in `play/slick.ts`. Who asks whom:
+- **The oil is a feature of its own,** `features/oil/`, with `town.systems.oil` as its rules: the patches, how fire goes from one to the
+  next, and what that does to boats, people, piers and whoever plays. What both have to know of one patch is in `play/slick.ts`. Who asks
+  whom:
 
-  | Who asks         | What                                                                                        |
-  | ---------------- | ------------------------------------------------------------------------------------------- |
-  | The ship the oil | `spill` when it leaks or breaks, `light` at a blast, and `all`: what burns against its hull |
-  | The oil the ship | `roasts`: what the fires on its deck do to who stands there. Nothing else                   |
+  | Who asks         | What                                                                                                         |
+  | ---------------- | ------------------------------------------------------------------------------------------------------------ |
+  | The ship the oil | `spill` when it leaks or breaks, `light` at a blast, and `all`: what burns against its hull                  |
+  | The oil the ship | `town.ships.under`: on whose deck somebody stands. `roasts` of `Spills`: what the fires on that deck do then |
+  | The oil          | The value `isShip` of `play/vessel.ts`: oil does not burn a container ship as it does a boat                 |
+
+  **For part X07, when the ships move:** `isShip` and `bobs` stay in `play/`, in a small file. More than 50 lines ask the first, and
+  `play/depths.ts`, `play/town/rolling.ts` and `draw/loose.ts` the second. And the sea of paper in `features/oil/testoil.ts` makes a real
+  `Spills` and a real `Vessel`. Once those are in the folder of the ships, a test of one feature uses another one, and the guard is red: so
+  solve that before the run.
 
   One step is three lines in `BEFORE` of `play/systems.ts`, in this order: the oil spreads and its fire runs, the ships leak and explode, and
   then it burns what lies in it.

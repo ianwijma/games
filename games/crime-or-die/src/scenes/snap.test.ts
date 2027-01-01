@@ -333,8 +333,15 @@ describe("what moved in the code", () => {
       for (const spills of [undefined, null, 0, "a", [1], [], new Map(), new Set(), () => 1]) {
         expect(() => seen({ all, spills }, into)).toThrow(says);
       }
-      // It moved away itself.
+      // It moved away itself. Also when another rule put something else at its place: what is hidden is no place to go to.
       expect(() => seen(parted(), { spills: "old", ...into })).toThrow(says);
+      for (const put of [null, 0, "a", [1]]) {
+        const moved = { spills: "old", put: "spills", ...into };
+        expect(() => seen({ ...parted(), put }, moved)).toThrow(says);
+      }
+      expect(() => seen({ c: { n: 1 }, e: null }, { e: "c", c: "c!.c" })).toThrow(
+        "MOVED puts c at c!.c, but c is no thing that is written out there",
+      );
       const now = parted();
       const root = (v: object) => (o: object) => (o === now ? v : undefined) as never;
       const shapes: Partial<Shape>[] = [
