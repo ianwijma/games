@@ -797,7 +797,7 @@ export class Mirror extends Town {
   /** Whether they are still in the car that they drove after the last step. */
   leftWheel() {
     const car = this.me?.hero.car ?? null;
-    if (this.wheel && this.wheel !== car) this.left(this.wheel);
+    if (this.wheel && this.wheel !== car) this.gotOut(this.wheel);
     this.wheel = car;
   }
   /** The same for the seat beside somebody who drives. */
@@ -822,7 +822,7 @@ export class Mirror extends Town {
     }
   }
   /** They are not in this car any more: from here on the owner's device lets it roll out. */
-  private left(car: Loose) {
+  private gotOut(car: Loose) {
     this.leave(car);
     // What it runs into without a driver is for the owner's device to say.
     car.wild = false;
