@@ -50,8 +50,7 @@ const COLOURS = [
 ];
 const HELPERS = ["roll", "by", "goods", "table", "chair", "steam"];
 
-const shown = (file, names, why) =>
-  names.map((name) => ({ file: `${FILE}/${file}`, name, why }));
+const shown = (file, names, why) => names.map((name) => ({ file: `${FILE}/${file}`, name, why }));
 const part = (file, about, names) => ({ from: FILE, to: `${FILE}/${file}`, about, names });
 
 const PLAN = {
@@ -61,11 +60,9 @@ const PLAN = {
       ...COLOURS,
       ...HELPERS,
     ]),
-    part(
-      "shelves",
-      "What goods lie, hang and stand on: shelves, racks, cases and piles.",
-      ["SHELVES"],
-    ),
+    part("shelves", "What goods lie, hang and stand on: shelves, racks, cases and piles.", [
+      "SHELVES",
+    ]),
     part("food", "What you find where there is something to eat or to drink.", ["FOOD"]),
     part(
       "service",

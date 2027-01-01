@@ -52,7 +52,14 @@ export function goods(
     );
   }
 }
-export const table = (o: Solids, l: number, d: number, z: number, c: Colour, legs: Colour = DARK) => {
+export const table = (
+  o: Solids,
+  l: number,
+  d: number,
+  z: number,
+  c: Colour,
+  legs: Colour = DARK,
+) => {
   o.box([-l, l], [-d, d], [z - 0.08, z], c);
   o.box([-l + 0.1, l - 0.1], [-d + 0.1, d - 0.1], [0, z - 0.08], legs);
 };
