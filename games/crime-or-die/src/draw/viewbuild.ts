@@ -41,24 +41,21 @@ import { railwaySolids } from "./railway";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
-  FIELD_FRAGMENT,
-  FIELD_VERTEX,
-  GLOW_FRAGMENT,
-  GLOW_VERTEX,
-  GROUND_FRAGMENT,
-  GROUND_VERTEX,
-  ROAD_FRAGMENT,
-  ROAD_VERTEX,
   SHADOW_FRAGMENT,
   SHADOW_VERTEX,
+} from "./shaders/building";
+import { FIELD_FRAGMENT, FIELD_VERTEX } from "./shaders/field";
+import {
+  GLOW_FRAGMENT,
+  GLOW_VERTEX,
   SIGNS_FRAGMENT,
   SIGNS_VERTEX,
-  SOLID_FRAGMENT,
-  SOLID_SHADOW_VERTEX,
-  SOLID_VERTEX,
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
-} from "./shaders";
+} from "./shaders/flat";
+import { GROUND_FRAGMENT, GROUND_VERTEX } from "./shaders/ground";
+import { ROAD_FRAGMENT, ROAD_VERTEX } from "./shaders/road";
+import { SOLID_FRAGMENT, SOLID_SHADOW_VERTEX, SOLID_VERTEX } from "./shaders/solid";
 import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 import { type Solids, solidTiles } from "./solids";

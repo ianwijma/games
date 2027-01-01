@@ -13,10 +13,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { tillOf } from "../features/holdups/rules";
 import { asSent, pinsIn } from "../map/testpins";
 import { numberOfArm } from "../people/arms";
 import { TANK } from "../play/army";
-import { tillOf } from "../play/holdups";
 import { endOf } from "../play/lives";
 import type { Loose } from "../play/loose";
 import { SHIP } from "../play/vessel";
@@ -50,9 +50,10 @@ afterEach(() => {
  */
 const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.systems.races, "asks=asksRace"],
+  [({ town }) => town.systems.burglaries, "opens=opensRoom searches=searchesRoom"],
   [
     ({ town }) => town,
-    "suspects caught respray cough jobDoes moors liftGate loadsUp opensRoom searchesRoom jumped board " +
+    "suspects caught respray cough jobDoes moors liftGate loadsUp jumped board " +
       "rideAlong meet catchUp harms boards unboxes shove batter runDown knockDown smash trample splinter tearDown " +
       "uncouple unloads sell mend unknown punch dent shootsInto hitAir flash launch tally torch light kindles leaveBag",
   ],

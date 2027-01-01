@@ -4,10 +4,10 @@ import { makeCity } from "../map/generate";
 import { holder, type PolySet, polyAt } from "../map/poly";
 import { defaults } from "../map/settings";
 import { type Island, PARK, PATH } from "../map/types";
-import { LOT_SURFACE, PARK_SURFACE, SURFACE } from "./art";
 import { FRINGE, fringeTiles, mouthTiles, PATCHES } from "./fringes";
 import type { Tile } from "./gl";
 import { NO_ZONE, POINT } from "./ground";
+import { LOT_SURFACE, PARK_SURFACE, SURFACE } from "./surfaces";
 
 const city = makeCity(defaults());
 const wild = city.islands.find((i) => i.far?.parts.includes("nature")) as Island;

@@ -1,4 +1,4 @@
-/** How each kind of list that a view draws lies on the graphics card. `place` is the `location` in `shaders.ts`. */
+/** How each kind of list that a view draws lies on the graphics card. `place` is the `location` in `shaders/`. */
 import type { Field } from "./gl";
 
 export const GROUND_FIELDS: Field[] = [

@@ -1,0 +1,71 @@
+{
+  "in the rooms of a hotel: motel": [
+    "gun 55 pistol, ring 50, bag 330, mattress 20, empty 0, ring 40, gun 35 bullets, ring 45",
+    "empty 0, suitcase 30, gun 30 revolver, ring 45, ring 55, suitcase 40, suitcase 15, empty 0",
+    "suitcase 70, suitcase 55, ring 25, ring 40, suitcase 70, bag 330, ring 15, bag 240",
+    "mattress 55, suitcase 50, suitcase 70, empty 0, gun 30 bullets, mattress 25, empty 0, bag 240",
+    "mattress 30, mattress 60, bag 300, empty 0, mattress 40, mattress 30, ring 20, suitcase 30"
+  ],
+  "in the rooms of a hotel: budget": [
+    "gun 75 pistol, ring 65, bag 420, mattress 30, empty 0, ring 55, gun 45 bullets, ring 60",
+    "empty 0, suitcase 45, gun 45 revolver, ring 60, ring 75, suitcase 55, suitcase 30, empty 0",
+    "suitcase 90, suitcase 70, ring 35, ring 55, suitcase 90, bag 450, ring 25, bag 330",
+    "mattress 75, suitcase 70, suitcase 90, empty 0, gun 45 bullets, mattress 35, empty 0, bag 330",
+    "mattress 40, mattress 80, bag 390, empty 0, mattress 55, mattress 40, ring 30, suitcase 45"
+  ],
+  "in the rooms of a hotel: resort": [
+    "gun 135 pistol, ring 120, bag 780, mattress 60, empty 0, ring 100, gun 85 bullets, ring 105",
+    "empty 0, suitcase 85, gun 85 revolver, ring 110, ring 135, suitcase 100, suitcase 55, empty 0",
+    "suitcase 160, suitcase 125, ring 70, ring 100, suitcase 160, bag 810, ring 50, bag 600",
+    "mattress 130, suitcase 125, suitcase 155, empty 0, gun 80 bullets, mattress 65, empty 0, bag 600",
+    "mattress 80, mattress 145, bag 690, empty 0, mattress 100, mattress 75, ring 60, suitcase 85"
+  ],
+  "in the rooms of a hotel: grand": [
+    "gun 200 pistol, ring 180, bag 1170, mattress 90, empty 0, ring 155, gun 135 bullets, ring 160",
+    "empty 0, suitcase 130, gun 130 revolver, ring 170, ring 205, suitcase 155, suitcase 85, empty 0",
+    "suitcase 240, suitcase 190, ring 105, ring 155, suitcase 240, bag 1200, ring 85, bag 930",
+    "mattress 200, suitcase 185, suitcase 235, empty 0, gun 125 bullets, mattress 105, empty 0, bag 900",
+    "mattress 120, mattress 215, bag 1050, empty 0, mattress 150, mattress 115, ring 95, suitcase 130"
+  ],
+  "in the rooms of a hotel: pods": [
+    "gun 15 pistol, ring 15, bag 90, mattress 5, empty 0, ring 10, gun 10 bullets, ring 15",
+    "empty 0, suitcase 10, gun 10 revolver, ring 15, ring 15, suitcase 10, suitcase 5, empty 0",
+    "suitcase 20, suitcase 15, ring 10, ring 10, suitcase 20, bag 90, ring 5, bag 60",
+    "mattress 15, suitcase 15, suitcase 20, empty 0, gun 10 bullets, mattress 5, empty 0, bag 60",
+    "mattress 10, mattress 20, bag 90, empty 0, mattress 10, mattress 10, ring 5, suitcase 10"
+  ],
+  "the next day in a motel": [
+    "suitcase 30, empty 0, gun 20 pistol, ring 35, empty 0, mattress 50, empty 0, gun 55 grenade",
+    "mattress 20, suitcase 20, mattress 30, suitcase 20, mattress 60, ring 20, suitcase 50, suitcase 45",
+    "suitcase 35, suitcase 45, empty 0, gun 65 pistol, suitcase 30, empty 0, mattress 20, suitcase 15",
+    "mattress 50, mattress 65, ring 30, suitcase 65, bag 270, mattress 35, empty 0, mattress 25",
+    "suitcase 55, ring 35, mattress 30, ring 20, suitcase 30, mattress 65, suitcase 50, suitcase 55"
+  ],
+  "what it says": [
+    "Nothing but a towel",
+    "Nothing but a towel. Somebody calls the police!",
+    "Nothing but a towel",
+    "Nothing but a towel. Somebody calls the police!",
+    "$0 out of a suitcase",
+    "$0 out of a suitcase. Somebody calls the police!",
+    "$1,250 out of a suitcase",
+    "$1,250 out of a suitcase. Somebody calls the police!",
+    "$0 from under the mattress",
+    "$0 from under the mattress. Somebody calls the police!",
+    "$1,250 from under the mattress",
+    "$1,250 from under the mattress. Somebody calls the police!",
+    "A ring, worth $0",
+    "A ring, worth $0. Somebody calls the police!",
+    "A ring, worth $1,250",
+    "A ring, worth $1,250. Somebody calls the police!",
+    "It was under the pillow",
+    "It was under the pillow. Somebody calls the police!",
+    "$1,250 for a gun you cannot carry",
+    "$1,250 for a gun you cannot carry. Somebody calls the police!",
+    "$0 in a bag. That is somebody's problem now",
+    "$0 in a bag. That is somebody's problem now. Somebody calls the police!",
+    "$1,250 in a bag. That is somebody's problem now",
+    "$1,250 in a bag. That is somebody's problem now. Somebody calls the police!"
+  ],
+  "after how many rooms somebody hears this one": [2, 3, 3, 3, 1, 1, 3, 3, 1, 2, 2, 2, 1, 4, 4, 1]
+}
