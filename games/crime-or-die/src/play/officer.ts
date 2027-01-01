@@ -1,4 +1,7 @@
-/** One officer of a patrol, or a soldier: what there is to know about them, on the street and in the car. And who drives one of their cars, for a town that wants to know who did it. No screen. */
+/**
+ * One officer of a patrol, or a soldier: what there is to know about them, on the street and in the car. And who drives one of their cars, for
+ * a town that wants to know who did it. No screen.
+ */
 import type { Look } from "../people/look";
 import type { Walker } from "../traffic/walker";
 import type { Guest, Hero } from "./guest";

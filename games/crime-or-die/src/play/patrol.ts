@@ -2,6 +2,10 @@
  * One patrol car with its officers. It comes over the road like an ambulance does. Close by it leaves the traffic and is
  * a loose car that they drive themselves. They get out and run after somebody, get in again, look around, and take who they
  * have to the station. Who they go after says `police.ts`. No screen and no dice of its own.
+ *
+ * Here is what it remembers, its orders, how it comes and goes, and who sits in the back. Each look the rest of it is done by a piece in
+ * `patrol/`: `onfoot.ts`, `inside.ts` (a shop or a station), `shooting.ts` and `driving.ts`. They are functions that get the patrol first, and
+ * what another piece or the army calls has a line in this class: call that, as `unit.follows(…)`. What one officer is: `officer.ts`.
  */
 import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";

@@ -1,4 +1,7 @@
-/** The numbers of a patrol that more than one piece of it asks: how fast they drive and run, how long they look, and when they give up. Each is a first guess, to be tuned by playing. */
+/**
+ * The numbers of a patrol that more than one piece of it asks: how fast they drive and run, how long they look, and when they give up. Each is
+ * a first guess, to be tuned by playing.
+ */
 
 /** Metres per second: after somebody at heat 1, 2 and 3, on the way to a call, looking around, and to the station. */
 export const FAST = { chase: [23, 27, 31], call: 17, look: 8, haul: 17, leave: 10 } as const;
