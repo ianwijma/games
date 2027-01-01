@@ -131,7 +131,7 @@ export class Flow {
 
   constructor(
     readonly city: City,
-    private readonly services: Service[] = [],
+    readonly services: Service[] = [],
   ) {
     this.roads = new Roads(city);
     this.finder = finderOf(city);
