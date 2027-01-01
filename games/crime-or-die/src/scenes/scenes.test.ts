@@ -287,7 +287,7 @@ describe("a fingerprint", () => {
       ["guests.p0.idle", on.guest(0)],
       ["host.ticks", live],
       ["players.p0.fight.rests", on.me(0).fight],
-      // It moved to a system of the page, and has its old name: see `MOVED` in `door.ts`.
+      // It moved to a system of the page, and has its old name: see `MOVED` in `shape.ts`.
       ["sees.p0.doubts", on.page(0).mirror.systems.docks],
       ["pages.p0.played", on.page(0)],
     ];

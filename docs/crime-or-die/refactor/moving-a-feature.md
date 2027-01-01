@@ -315,7 +315,7 @@ What goes with it, and which test tells you:
 
 | You move                                          | You also change                                                                                                                                                                                                              |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| State, to `town.systems.<f>`                      | A line in `MOVED` of `scenes/door.ts`. One inside another is fine: `"systems.races.race": "race"`. A `Part` that keeps its field in `world.ts` needs none                                                                    |
+| State, to `town.systems.<f>`                      | A line in `MOVED` of `scenes/shape.ts`. One inside another is fine: `"systems.races.race": "race"`. A `Part` that keeps its field in `world.ts` needs none                                                                    |
 | A public method of the rules                      | A word in `ON_A_PAGE` of `pagesystems.test.ts`: `page` when a page replaces it, else `same`                                                                                                                                  |
 | A method that a report calls                      | In `hear.test.ts` it keeps the name of the pins: `asks=asksRace`. **No pin changes**                                                                                                                                         |
 | Something that a scene pretends, as `town.raceOf` | First a function in the door, in a pull request before this one. Then the scene uses it, then the code moves                                                                                                                 |
@@ -328,7 +328,7 @@ What goes with it, and which test tells you:
 Two more, from the burglary:
 
 - **A class in `play/indoors/` of which only half is yours** is cut in two. Your half is a `Part` of its own, a field of `Indoors` beside the others, as `burgling`. It needs `[<the class>, "me"]` under `WITHOUT` in
-  `scenes/door.ts`, and its state under `MOVED.player`. The getters on `Indoors` that the big button and the hint ask stay there.
+  `scenes/shape.ts`, and its state under `MOVED.player`. The getters on `Indoors` that the big button and the hint ask stay there.
 - **A rule whose answer `Town` only hands on,** as `by.hauled?.(…)`, tells it itself, at the same moment. Then it gives nothing back, and the class of a page can replace it.
 
 **The page of a player:**
@@ -370,7 +370,7 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **You need another question?** Add it to `PageTown` and to `Mirror`, with a name that says what it asks, and not who asks it.
 - **The rules of the town can be very few.** The docks have two methods, and a page replaces neither. The banks have one that does nothing, and a page replaces it. Such a class has no line in
   any other list of `systems.ts`, and needs nothing for that: `SYSTEM_CLASSES` asks for `System & object`. Keep the `& object`, or TypeScript refuses a class that shares no name with `System`.
-- **It keeps nothing either?** Then the fingerprint has an empty `docks: {}` that the base has not. Your class goes under `KEEPS_NOTHING` in `scenes/door.ts`, with the reason: where is what it
+- **It keeps nothing either?** Then the fingerprint has an empty `docks: {}` that the base has not. Your class goes under `KEEPS_NOTHING` in `scenes/shape.ts`, with the reason: where is what it
   knows? From then on nobody sees a `#private` field of it. The banks keep one field, so they have a line in `MOVED` and need none there.
 - **It keeps only something that `WITHOUT` left out of the town already,** as the doors at the water of the safehouses (X25)? Then `WITHOUT` names it at your class, and that goes under
   `KEEPS_NOTHING` too. Any other field of it is still in the fingerprint.
@@ -507,7 +507,7 @@ night is one in `NIGHTS`. Do not make another way.
 
 - **A scene that names a field of the town** gets a function for it in the door, in the pull request with the tests. Then nothing stays behind on `Town`.
 - **Neither the compiler nor the program sees a name in a text,** as `"town.bags"` in a test, nor a town that a test makes up. Search for the name between quotes.
-- **What a constructor worked out is a field in the fingerprint.** As a getter it is gone there: give it back with `also` in `scenes/door.ts`.
+- **What a constructor worked out is a field in the fingerprint.** As a getter it is gone there: give it back with `also` in `scenes/shape.ts`.
 - **A list takes one file of a layer.** Has a feature more parts of a player, one of `World` and one of `Indoors`? They go together in one `player.ts`, by hand, in this step.
 - **A class that one player holds, and that hubs name as a type:** let `player.ts` make it, and give the field a type of its own there, as `Travelling`. `world.ts` and `indoors.ts` may take both.
 - **A hub that needs one function of an app** gets it as a field of `AppPart` that may be missing, as `says`. An app that needs the list of places may not ask `places.ts`: `PlaceList` hands over `where`.
@@ -710,7 +710,7 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 - **A test about the edge of a tick** asks right before it and right after it. Exactly on the tick it is a matter of rounding.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
 - **You say that something has no test?** Search for the name of the function in all tests, and not for a file with its name. The wheel of a boat (X10) was tested in `wheel.test.ts`, with that of a car, and got the same tests twice.
-- **`UNORDERED` of `scenes/door.ts` asks where a field is shown.** State that `MOVED` puts back in the town keeps its word in the line of `Town`. A line for your own class does nothing there, and then the scenes are red by the order of a set.
+- **`UNORDERED` of `scenes/shape.ts` asks where a field is shown.** State that `MOVED` puts back in the town keeps its word in the line of `Town`. A line for your own class does nothing there, and then the scenes are red by the order of a set.
 - **A private method of the town that `townstep.test.ts` listens to, as `waves`,** stands by name in `scripts/refactor/part-plans-town.mjs` and `part-out.test.mjs` too. Only `npm run check` sees that.
 - **Do not repair what you see.** An old bug is an issue on GitHub.
 
@@ -774,7 +774,7 @@ For the army (X15) and the police (X13). The helicopters were the first, and the
 
 - **Why two:** a page has police too, and nobody runs them there. A branch has no class for a page, and a system has. And what is in `police` has to stay there: `MOVED`
   cannot put it back.
-- **The system of the host keeps nothing,** so it is under `KEEPS_NOTHING` in `scenes/door.ts`, as the docks.
+- **The system of the host keeps nothing,** so it is under `KEEPS_NOTHING` in `scenes/shape.ts`, as the docks.
 - **Its rules never read a getter that a page replaces,** not even to look: `pagesystems.test.ts` is red. So `hit` takes `town.police.chopper.flying`, and not its own `flying`. A question
   that has to work on both, such as whether a bullet meets it, stands with who asks it.
 - **No value comes from `play/policecars.ts`:** that is a list. For what gets through the armour of a car there is `town.wears(car, much)`.

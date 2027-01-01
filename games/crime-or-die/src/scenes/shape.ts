@@ -1,7 +1,10 @@
-/** What is in the fingerprint of a town and what is not, and what of it had another name. These are the rules of the lock: README.md.
+/**
+ * What is in the fingerprint of a town and what is not, and what of it had another name. These are the rules of the lock: README.md.
  *
  * It is a part of the door, so the scenes of a pull request are held against a base with the rules of that base. And everybody but the door
- * takes them from `door.ts`: see `doorfiles.mjs`. */
+ * takes them from `door.ts`: see `doorfiles.mjs`.
+ */
+// biome-ignore-all lint/complexity/useLiteralKeys: only by `o["name"]` TypeScript lets us look at a private field, and checks its name.
 import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";

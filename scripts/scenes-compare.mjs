@@ -353,7 +353,7 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
     }
   }
   if (head?.unused.length > 0) {
-    const text = `MOVED in the door has rules that found nothing:\n  ${head.unused.join("\n  ")}`;
+    const text = `MOVED in shape.ts has rules that found nothing:\n  ${head.unused.join("\n  ")}`;
     wrong.push(["The door", text]);
   }
 

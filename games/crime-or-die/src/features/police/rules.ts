@@ -78,7 +78,7 @@ export class Police implements Office {
   declare readonly army: Soldiers;
   /**
    * The lists, and who of the kinds answers what the town asks in every step. Nothing of this ever changes, and each kind is a field too. So a
-   * fingerprint leaves these five out by name: see `WITHOUT` in `scenes/door.ts`.
+   * fingerprint leaves these five out by name: see `WITHOUT` in `scenes/shape.ts`.
    */
   private readonly lists: Lists;
   private readonly kinds: readonly Branch[];

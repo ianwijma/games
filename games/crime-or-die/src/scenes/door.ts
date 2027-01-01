@@ -1,6 +1,7 @@
 /**
- * The only file of the scenes that imports the game. The scenes of a pull request are played on that pull request and on its
- * base, each through its own door. So when code moves, only the paths in here change, and never a name.
+ * Where the scenes take everything of the game from. The scenes of a pull request are played on that pull request and on its
+ * base, each through its own door. So when code moves, only the paths in here change, and never a name. What is in a fingerprint is the other
+ * half of the door, `shape.ts`. No other file in this folder imports the game: see `doorfiles.mjs`.
  *
  * Every list of scenes has its own part at the end, so that two who add to it do not meet. The rules: README.md.
  */

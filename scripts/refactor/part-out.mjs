@@ -54,7 +54,7 @@
 //     is nearly always a function that only reads them. `Partial<Record<keyof World, unknown>>` it does see
 //   - what changed outside of `games/` and `packages/`: `--verify` does not stop at that
 //
-// After the move: the formatter on the two files, as a commit of its own. The lines in `MOVED` and `WITHOUT` in `scenes/door.ts` are
+// After the move: the formatter on the two files, as a commit of its own. The lines in `MOVED` and `WITHOUT` in `scenes/shape.ts` are
 // written by hand: the first for every field of the section, the second for its `me`.
 //
 // It reads the code as a tree. A member moves as its own piece of text, with the comment above it. In there `this.hero` becomes
