@@ -1,6 +1,7 @@
 /**
  * The clock of the city on a player's page. Messages come in unevenly, but the picture has to move evenly.
  * So the page shows the city a bit late: late enough that the next message is nearly always there already.
+ * Where something is between two of them: `play/track.ts`.
  */
 
 /** Seconds the picture is behind the owner's device: two messages, and a bit for one that is slow. */

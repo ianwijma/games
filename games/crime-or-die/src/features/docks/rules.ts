@@ -1,7 +1,8 @@
 /**
  * What the town has to do with somebody who works a crane or drives a forklift: what a hook finds at a spot, and what the owner's device
- * believes of it. How a hook moves is in `machines.ts`: that is theirs alone. What comes off a pile and what is below something that falls
- * is of the town itself: `unstack` and `crush` in `town/lifting.ts`. No screen.
+ * believes of it. How a hook moves is in `player.ts`: that is theirs alone. What comes off a pile and what is below something that falls
+ * is of the town itself: `unstack` and `crush` in `play/town/lifting.ts`. The cranes as they work by themselves: `traffic/works.ts`. No
+ * screen.
  */
 import { inBox } from "../../drive/car";
 import { vehicleOf } from "../../drive/vehicles";
@@ -24,7 +25,7 @@ const touches = (top: number, h: number) => h < top + 0.8;
 
 export class Docks {
   /**
-   * Nothing of it runs by itself: everybody calls it by name, so it has no line in the lists of `systems.ts`. Without a word that it shares
+   * Nothing of it runs by itself: everybody calls it by name, so it has no line in the lists of `play/systems.ts`. Without a word that it shares
    * with `System` the compiler takes it for something else. Only a type: there is no such field.
    */
   declare readonly step?: never;
