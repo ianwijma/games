@@ -18,7 +18,7 @@ import { THINGS, type ThingKind } from "../map/things";
 import type { SpotName } from "../map/types";
 import { kindFor, lookOf } from "../people/folk";
 import type { Look } from "../people/look";
-import { figure } from "./folk";
+import { figure } from "./folk/figure";
 import {
   BEACON,
   BOXES,

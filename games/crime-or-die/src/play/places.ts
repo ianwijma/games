@@ -8,12 +8,12 @@
  * of its folder.
  */
 import { banks } from "../features/banks/places";
+import { ferries } from "../features/ferrycars/places";
 import type { Spot } from "./goal";
 import type { PlaceGroup, PlacePart } from "./placepart";
 import { otherBags, ownBags } from "./places/bags";
 import { boats, ownBoat } from "./places/boats";
 import { buyers, wantedCars } from "./places/dealers";
-import { ferries } from "./places/ferrycars";
 import { friends } from "./places/friends";
 import { ownCars } from "./places/garages";
 import { hospitals } from "./places/health";

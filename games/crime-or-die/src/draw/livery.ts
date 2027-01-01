@@ -1,5 +1,5 @@
 /** What tells the police and the FBI apart from everybody else, on whatever they drive or sail: their lights and their letters. */
-import { FBI_YELLOW } from "./folk";
+import { FBI_YELLOW } from "./folk/parts";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const FRAME: Colour = [48, 44, 58];

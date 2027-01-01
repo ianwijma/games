@@ -7,10 +7,15 @@
  * goes along with the ship. So anybody can hit, rob or steal one at any moment, and then it is not one of these any more.
  * Only close to who plays: a ferry that nobody sees sails empty. No screen.
  */
-import { colourOf, trafficIn } from "../drive/vehicles";
-import { hash, hashText, unit } from "../map/num";
-import { within } from "../traffic/areas";
-import type { Body } from "../traffic/body";
+import { colourOf, trafficIn } from "../../drive/vehicles";
+import { hash, hashText, unit } from "../../map/num";
+import { LANES } from "../../play/decks";
+import type { Loose } from "../../play/loose";
+import { ridersOf } from "../../play/riders";
+import { isSinking } from "../../play/sinking";
+import type { Town } from "../../play/town";
+import { within } from "../../traffic/areas";
+import type { Body } from "../../traffic/body";
 import {
   CRAFT,
   type Ferries,
@@ -20,15 +25,10 @@ import {
   onMapFrom,
   RAMP,
   type Sailing,
-} from "../traffic/ferries";
-import { type Gateway, gatewayOf, placeOf, SLOTS, type Slot } from "../traffic/ferrylanes";
-import type { Flow } from "../traffic/flow";
-import type { Walker } from "../traffic/walker";
-import { LANES } from "./decks";
-import type { Loose } from "./loose";
-import { ridersOf } from "./riders";
-import { isSinking } from "./sinking";
-import type { Town } from "./town";
+} from "../../traffic/ferries";
+import type { Flow } from "../../traffic/flow";
+import type { Walker } from "../../traffic/walker";
+import { type Gateway, gatewayOf, placeOf, SLOTS, type Slot } from "./rules-lanes";
 
 /** Metres from somebody who plays to a landing and to a ship, where these cars are there. And where a ship is empty again. */
 const [LANDS, SAILS, GONE] = [190, 280, 340] as const;
