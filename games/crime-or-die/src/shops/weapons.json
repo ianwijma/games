@@ -1,0 +1,183 @@
+{
+  "for sale": {
+    "guns": [
+      "pistol: Pistol for 400",
+      "shotgun: Shotgun for 900",
+      "smg: SMG for 1200",
+      "molotov: 3 molotovs for 90",
+      "grenade: 3 grenades for 150",
+      "flamer: Flamethrower for 1800",
+      "rocket: Rocket launcher for 3500",
+      "bullets: Box of bullets for 60",
+      "fireworks: Fireworks for 600",
+      "launcher: Grenade launcher for 2800",
+      "minigun: Minigun for 6500",
+      "revolver: Revolver for 700",
+      "rifle: Assault rifle for 2200",
+      "sniper: Sniper rifle for 3000"
+    ],
+    "den Overkill": [
+      "bullets: Bullets for all you have for 60",
+      "fireworks: Fireworks for 600",
+      "flamer: Flamethrower for 1800",
+      "rifle: Assault rifle for 2200",
+      "launcher: Grenade launcher for 2800",
+      "sniper: Sniper rifle for 3000",
+      "rocket: Rocket launcher for 3500",
+      "minigun: Minigun for 6500"
+    ],
+    "station Armoury": [
+      "pistol: Pistol",
+      "shotgun: Shotgun",
+      "smg: Submachine gun",
+      "bullets: Bullets"
+    ],
+    "station Evidence": [
+      "grenade: Grenades",
+      "molotov: Molotovs",
+      "flamer: Flamethrower",
+      "fireworks: Confiscated fireworks",
+      "bullets: Bullets"
+    ],
+    "station Strong room": [
+      "pistol: Pistol",
+      "shotgun: Shotgun",
+      "molotov: Molotovs",
+      "bullets: Bullets"
+    ],
+    "station Special unit": ["smg: Submachine gun", "grenade: Grenades", "bullets: Bullets"],
+    "prison Armoury": ["shotgun: Shotgun", "smg: Submachine gun", "bullets: Bullets"],
+    "prison Property store": ["pistol: Pistol", "bullets: Bullets"]
+  },
+  "words": {
+    "pistol": [
+      "gun Shoots far. 48 bullets",
+      "gun +48 bullets. You have 1",
+      "gun +48 bullets. You have 192",
+      "gun You carry 240, and no more fit (idle)"
+    ],
+    "smg": [
+      "gun Keeps on shooting. 90 bullets",
+      "gun +90 bullets. You have 1",
+      "gun +90 bullets. You have 360",
+      "gun You carry 450, and no more fit (idle)"
+    ],
+    "shotgun": [
+      "gun Strong, but only close by. 16 shells",
+      "gun +16 shells. You have 1",
+      "gun +16 shells. You have 64",
+      "gun You carry 80, and no more fit (idle)"
+    ],
+    "molotov": [
+      "gun The ground burns where it lands",
+      "gun +3 bottles. You have 1",
+      "gun +3 bottles. You have 9",
+      "gun You carry 12, and no more fit (idle)"
+    ],
+    "rocket": [
+      "gun Blows up what it hits. 2 rockets",
+      "gun +2 rockets. You have 1",
+      "gun +2 rockets. You have 6",
+      "gun You carry 8, and no more fit (idle)"
+    ],
+    "flamer": [
+      "gun Burns all before you. 100 fuel",
+      "gun +100 fuel. You have 1",
+      "gun +100 fuel. You have 200",
+      "gun You carry 300, and no more fit (idle)"
+    ],
+    "grenade": [
+      "gun Throw it, and run",
+      "gun +3 grenades. You have 1",
+      "gun +3 grenades. You have 9",
+      "gun You carry 12, and no more fit (idle)"
+    ],
+    "minigun": [
+      "gun Hold it: it needs a moment. No running. 300 bullets",
+      "gun +300 bullets. You have 1",
+      "gun +300 bullets. You have 900",
+      "gun You carry 1200, and no more fit (idle)"
+    ],
+    "launcher": [
+      "gun Six grenades, as fast as you can. 6 grenades",
+      "gun +6 grenades. You have 1",
+      "gun +6 grenades. You have 18",
+      "gun You carry 24, and no more fit (idle)"
+    ],
+    "fireworks": [
+      "gun Pretty, and it burns. 10 fireworks",
+      "gun +10 fireworks. You have 1",
+      "gun +10 fireworks. You have 30",
+      "gun You carry 40, and no more fit (idle)"
+    ],
+    "revolver": [
+      "gun Slow, but one is enough. 48 bullets",
+      "gun +48 bullets. You have 1",
+      "gun +48 bullets. You have 192",
+      "gun You carry 240, and no more fit (idle)"
+    ],
+    "rifle": [
+      "gun Keeps on shooting, and far. 60 bullets",
+      "gun +60 bullets. You have 1",
+      "gun +60 bullets. You have 300",
+      "gun You carry 360, and no more fit (idle)"
+    ],
+    "sniper": [
+      "gun Further than you can see. Slow. 10 bullets",
+      "gun +10 bullets. You have 1",
+      "gun +10 bullets. You have 40",
+      "gun You carry 50, and no more fit (idle)"
+    ],
+    "teddy": [
+      "gun Throw it, and run far",
+      "gun +1 bears. You have 1",
+      "gun +1 bears. You have 2",
+      "gun You carry 3, and no more fit (idle)"
+    ]
+  },
+  "bullets": "Bullets for your pistol, SMG, shotgun, revolver, rifle and sniper",
+  "bullets for one": [
+    "Bullets for your pistol",
+    "Bullets for your SMG",
+    "Bullets for your shotgun",
+    "Bullets for your revolver",
+    "Bullets for your rifle",
+    "Bullets for your sniper"
+  ],
+  "the gun shop": {
+    "before": [
+      "Pistol 400",
+      "Shotgun 900",
+      "SMG 1200",
+      "3 molotovs 90",
+      "3 grenades 150",
+      "Flamethrower 1800",
+      "Rocket launcher 3500",
+      "Box of bullets 60",
+      "Vest 350",
+      "Fireworks 600",
+      "Grenade launcher 2800",
+      "Minigun 6500",
+      "Revolver 700",
+      "Assault rifle 2200",
+      "Sniper rifle 3000"
+    ],
+    "after": [
+      "Pistol 400 theirs",
+      "Shotgun 900 theirs",
+      "SMG 1200 theirs",
+      "3 molotovs 90",
+      "3 grenades 150",
+      "Can of fuel 80",
+      "2 rockets 400",
+      "Box of bullets 60",
+      "Vest 350",
+      "10 fireworks 120",
+      "6 for the launcher 320",
+      "300 for the minigun 250",
+      "Revolver 700 theirs",
+      "Assault rifle 2200 theirs",
+      "Sniper rifle 3000 theirs"
+    ]
+  }
+}

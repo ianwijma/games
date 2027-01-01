@@ -1,0 +1,99 @@
+/**
+ * Every weapon at a till: who sells it, for how much and under which name, what the button says to who does not have it, has some or is
+ * full, and what somebody gets who has it already. The gun shop itself is in `kinds.json` too, with all its other things.
+ */
+import { expect, test } from "vitest";
+import { parkedIn } from "../drive/parked";
+import { finderOf } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import { pinsIn } from "../map/testpins";
+import { ARMS, armOf, mostFor, numberOfArm, START } from "../people/arms";
+import { isWeapon } from "../play/supplies";
+import { PLAIN, testSpot } from "../play/testspot";
+import { World } from "../play/world";
+import { Flow } from "../traffic/flow";
+import { densOf } from "./den";
+import { FINDS } from "./finds";
+import { roomOf } from "./floors";
+import type { Goods } from "./kind";
+import { SHOP_KINDS } from "./kinds";
+import { PRISON_KIT } from "./prisonkit";
+import { STATION } from "./stationkit";
+import type { Unit } from "./unit";
+import { unitsOf } from "./units";
+import { type Buyer, doesFor } from "./uses";
+
+const holds = pinsIn(new URL("./weapons.json", import.meta.url));
+const city = makeCity({ ...defaults(), ...PLAIN });
+const plain: Buyer = {
+  ...{ health: 100, armour: 0, gear: START, carry: "normal", car: null, shoes: false },
+};
+const isGun = (g: Goods) => isWeapon(g.does) || g.does === "bullets";
+const inWords = (goods: readonly Goods[]) =>
+  goods.filter(isGun).map((g) => `${g.does}: ${g.name}${g.price ? ` for ${g.price}` : ""}`);
+
+test("who has weapons, and what they ask for them", () => {
+  const [den] = densOf(city);
+  const tills = roomOf(den as Unit).tills.map((t) => t.of as Unit);
+  const all: [string, readonly Goods[]][] = [
+    ...SHOP_KINDS.map((k): [string, readonly Goods[]] => [k.id, k.goods]),
+    ...tills.map((u): [string, readonly Goods[]] => [`den ${u.title?.name}`, u.kind.goods]),
+    ...[STATION, PRISON_KIT].flatMap((kit, n) =>
+      Object.entries(kit.racks).map(([name, rack]): [string, readonly Goods[]] => [
+        `${n ? "prison" : "station"} ${name}`,
+        rack.goods,
+      ]),
+    ),
+  ];
+  const sold = all.map(([who, goods]) => [who, inWords(goods)] as const);
+  holds("for sale", Object.fromEntries(sold.filter(([, goods]) => goods.length > 0)));
+});
+
+test("what the button says: without it, with a few, with one box less than fits, and full", () => {
+  const says = (does: Goods["does"], has: number | null, number: number) => {
+    const gear = START.map((n, k) => (k === number && has !== null ? has : n));
+    const use = doesFor({ does, price: 1 }, { ...plain, gear });
+    return `${use?.icon} ${use?.text}${use?.idle ? " (idle)" : ""}`;
+  };
+  const words = FINDS.filter(isWeapon).map((id) => {
+    const number = numberOfArm(id);
+    const most = mostFor(number, "normal");
+    const box = armOf(number).gun?.box ?? 0;
+    // A boom bear is no goods, and nobody can ask for one. But it has its words.
+    const does = id as Goods["does"];
+    return [id, [null, 1, most - box, most].map((has) => says(does, has, number))];
+  });
+  holds("words", Object.fromEntries(words));
+  // And a box of bullets names every gun that takes them, in a row of its own.
+  const gear = ARMS.map((a) => (a.gun ? 1 : 0));
+  holds("bullets", doesFor({ does: "bullets", price: 60 }, { ...plain, gear })?.text);
+  const each = ARMS.flatMap((a, n) => {
+    const own = START.map((has, k) => (k === n ? 1 : has));
+    const use = doesFor({ does: "bullets", price: 60 }, { ...plain, gear: own });
+    return a.gun && !use?.idle ? [use?.text] : [];
+  });
+  holds("bullets for one", each);
+});
+
+test("who has all of them already gets what goes in, or nothing", () => {
+  const flow = new Flow(city);
+  Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
+  const { x, y } = testSpot(city);
+  const me = new World(flow, x, y, parkedIn);
+  const guns = [...finderOf(city).everyHouse()]
+    .flatMap((h) => unitsOf(city, h))
+    .find((u) => u.kind.id === "guns" && !u.mall);
+  me.goesInto(guns as Unit);
+  const [till] = roomOf(guns as Unit).tills;
+  const { inside } = me;
+  if (!till || !inside) throw new Error("Nobody sells guns here");
+  const [a, b] = inside.toMap(till.pay.a, till.pay.b);
+  Object.assign(me.hero, { x: a, y: b });
+  const goods = () => me.offer()?.goods.map((g) => `${g.name} ${g.price}${g.theirs ? " theirs" : ""}`);
+  const before = goods();
+  me.fight.wear(ARMS.map(() => 1));
+  const after = goods();
+  expect(before?.length).toBe(after?.length);
+  holds("the gun shop", { before, after });
+});
