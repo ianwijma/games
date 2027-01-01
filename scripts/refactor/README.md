@@ -61,6 +61,22 @@ node --max-semi-space-size=64 scripts/refactor/same-screens.mjs --base <the base
 - **It does not see** the maps, the feedback form, the order of the style sheets (the guard does), and what a button does: that is in
   `room/board.test.tsx`.
 
+## Cut a style sheet of a room, or load it at another place
+
+**`same-styles.mjs` of part X03 stays until all features have moved too.** The guard says that the order of the sheets is another one. This says
+whether anybody can see it: it takes all sheets of both sides in their order, draws the lines, messages and screens of a room in a browser
+without a screen, and compares the style of every element as the browser worked it out.
+
+```sh
+node scripts/refactor/same-styles.mjs --base <commit>                                         # half a minute. It needs no checkout
+node scripts/refactor/same-styles.mjs --base <commit> --swap room/line.css,room/jobhud.css    # does it still find a mistake?
+```
+
+- **It only sees what is in `SCENES`,** and that is all with a line at the top, the phone with the jobs on it, and the talk about one. Yours is
+  another screen? Add it there.
+- It names every rule of a new sheet that met nothing. Each of those needs a scene, or a reason.
+- Is the browser of Playwright not there? `--chrome <path>` takes another one.
+
 ## Change code of the map
 
 **`same-cities.mjs` of part Q2 stays until the end of the refactor.** The code of a city does not eat everything, so a change that should
