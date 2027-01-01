@@ -3,13 +3,14 @@ import { shooterFor } from "../play/army";
 import { outOf, trace } from "../play/shots";
 import type { World } from "../play/world";
 import type { Layers } from "./layers";
+import type { Drawer, Drawing } from "./part";
 import { PATTERN } from "./solids";
 
 /**
  * The red line of a sharpshooter who aims (feedback 232): it says that a shot comes, and where from. It stops at the first wall,
  * and at whoever stands in it.
  */
-export function drawLasers(life: Layers, world: World, clock: number) {
+function drawLasers(life: Layers, world: World, clock: number) {
   const { flow, hero, shop } = world;
   const { far } = shooterFor("sharpshooter");
   for (const w of flow.people.walkers) {
@@ -38,3 +39,7 @@ export function drawLasers(life: Layers, world: World, clock: number) {
     o.box([0, stop], [-wide, wide], [1.86, 1.9], [255, 52, 40], PATTERN.light);
   }
 }
+
+export const ARMY = {
+  street: ({ life, world, clock }: Drawing) => drawLasers(life, world, clock),
+} satisfies Drawer;
