@@ -114,7 +114,7 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 | `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Only packages, as `react` | `designer/wheelsigns.tsx`                                                   |
 | `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says                                      |
 | `wire.ts`            | What a page hears of it: a `WirePart`, see `room/part.ts`  | As `room`, without screen | All three lists of `room/parts.ts`                                          |
-| `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                                                          |
+| `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`. What it keeps beside the town: `room/cityparts.ts`      |
 | `round.ts`           | What it keeps in the save of a round, and its actions      | As `room`, without screen | `room/roundparts.ts`, `room/acts.ts`                                        |
 | `page.ts`            | What a page sends instead of doing it, and its events      | As `play`                 | `room/pagesystems.ts` in place of `rules`, `room/happenings.ts`             |
 | `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`, or of a boat `draw/hulls.ts`                             |

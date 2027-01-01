@@ -7,7 +7,7 @@
  */
 import { JOBS } from "../features/jobs/hud";
 import { RACES } from "../features/races/hud";
-import { HitLine } from "./hitlist";
+import { HITS } from "./boardparts/hits";
 import type { LinePart } from "./linepart";
 
-export const LINES: readonly LinePart[] = [JOBS, RACES, { id: "hit list", Line: HitLine }];
+export const LINES: readonly LinePart[] = [JOBS, RACES, HITS];
