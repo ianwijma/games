@@ -16,13 +16,15 @@
   ],
   "hours": "753d523adbd5",
   "next": "4fadc3274552",
-  "number": "26d10909fd29",
+  "number": "1b3aa1bc3537",
+  "lorries": "707f545c2cc6",
+  "highway": "96b298d3153a",
   "ways": "35 1d3da71d25cc",
   "board": "08ed9d956dea",
-  "ends": "8df9bff1d230",
+  "ends": "f7997160d437",
   "behind": "55c5b748cb98",
-  "siren": "30c75ce605fe",
-  "detour": "1d8d2668556f",
-  "turn off": "8e9b932faa14",
-  "joins": "21ae44bfdfc5"
+  "siren": "020e7e0735d1",
+  "detour": "80d2cd2b1a2c",
+  "turn off": "2b90e834d0d4",
+  "joins": "e958a57d022a"
 }

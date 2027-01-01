@@ -104,12 +104,46 @@ describe("which cars there are", () => {
     const aside = [round({ x: downtown.x + 45, y: downtown.y })];
     const more = filmOf(flow, 70, aside);
     const many = flow.bodies.length;
-    for (const b of flow.bodies.filter((_, k) => k % 5 === 0)) b.still = 46;
+    // Forty-five seconds is just enough to be stuck for good.
+    for (const [k, b] of flow.bodies.entries()) if (k % 5 < 2) b.still = k % 5 ? 46 : 43;
     const stuck = filmOf(flow, 6, aside);
     flow.cars = 8;
     const less = filmOf(flow, 60, [round(downtown)]);
     expect(flow.bodies.length).toBeLessThan(many);
     holds("number", codeOf([more, stuck, less]));
+  });
+
+  test("no lorry downtown, and nobody in a lane that is too short", () => {
+    const own = [7, 9, 12].flatMap((hour) =>
+      ROADS.map(([name, at]) => {
+        const { bodies } = looks(at, { cars: 400, hour, far: 260 });
+        const long = Math.max(0, ...bodies.map((b) => b.vehicle?.long ?? 0));
+        const short = Math.min(...bodies.map((b) => b.pieces[0]?.line.long ?? 0));
+        return [name, bodies.length, long, short, codeOf(bodies.map((b) => [b.id, b.long, b.s]))];
+      }),
+    );
+    holds("lorries", codeOf(own));
+  });
+
+  test("they come and go out of sight on a highway too", () => {
+    const at = ROADS.find(([name]) => name === "highway")?.[1] as Spot;
+    const flow = looks(at, { cars: 5, far: 170 });
+    flow.cars = 200;
+    const view = [round({ x: at.x + 40, y: at.y }, 130)];
+    const film = filmOf(flow, 50, view).map((all) => codeOf(all));
+    holds("highway", codeOf([film, flow.bodies.map(carOf)]));
+  });
+
+  test("whoever drove off with it: it is not there when somebody comes back, and later it is", () => {
+    const flow = looks(downtown, { cars: 90 });
+    const taken = flow.bodies.map((b) => b.id);
+    for (const b of [...flow.bodies]) flow.take(b);
+    const there = (now: number) => {
+      flow.advance(now, round(downtown));
+      return flow.bodies.filter((b) => taken.includes(b.id)).length;
+    };
+    expect([there(160), there(249)]).toEqual([0, 0]);
+    expect(there(251.5)).toBeGreaterThan(0);
   });
 
   test("a place stays empty after somebody took its car, for two and a half minutes", () => {
@@ -196,8 +230,10 @@ describe("trams and buses", () => {
       const at = spotOf(s, 0, now);
       if (!at) return null;
       const flow = looks(at, { cars: 0, lines: true, now });
+      // A tram at the end of its line lets go of the junctions that it does not come to any more.
+      const leave = vi.spyOn(flow.junctions, "leave");
       const film = filmOf(flow, 130);
-      return [s.kind, film];
+      return [s.kind, film, leave.mock.calls.map(([, c]) => c.from)];
     });
     expect(own.filter((one) => one !== null).length).toBeGreaterThan(3);
     holds("ends", codeOf(own));
@@ -242,7 +278,10 @@ describe("cars with a way of their own", () => {
     const flow = looks(downtown, { cars: 0, far: 120 });
     const lanes = flow
       .lanesNear()
-      .filter((l) => l.line.long > 80 && flow.roads.turns(l).length > 0);
+      // Not longer, or a car at its beginning has no next piece of its way yet, and no junction.
+      .filter(({ line }) => line.long > 80 && line.long < 125)
+      .filter((l) => flow.roads.turns(l).length > 0);
+    expect(lanes.length).toBeGreaterThan(4);
     lanes.sort((a, b) => a.id - b.id);
     return { flow, lanes };
   };
@@ -278,6 +317,7 @@ describe("cars with a way of their own", () => {
     const { flow, lanes } = empty();
     const [lane, other] = lanes as [Lane, Lane];
     const own: unknown[] = [];
+    const leave = vi.spyOn(flow.junctions, "leave");
     for (const at of [20, 44, 46, 48, 50, 55, 70]) {
       const b = flow.joins(car("merrow"), lane, 22, null);
       const way = loop(lane, at);
@@ -285,14 +325,25 @@ describe("cars with a way of their own", () => {
       own.push(start, carOf(b), flow.detour(b, other, at, way, 30));
       // Once more, from the middle of its way.
       b.s = (start ?? 30) + 1;
-      own.push(flow.detour(b, lane, 75, way, 78), carOf(b));
+      own.push(flow.detour(b, lane, 75, way, 78), carOf(b), leave.mock.calls.length);
+      // And again once it is back in its lane, that it now came into halfway.
+      const back = flow.joins(car("merrow"), lane, 10, null);
+      const first = flow.detour(back, lane, 36, loop(lane, 36), 40) as number;
+      back.s = first + loop(lane, 36).long + 1;
+      own.push(flow.detour(back, lane, 41 + at, way, 2), carOf(back));
+      const off = flow.joins(car("merrow"), lane, 10, null);
+      flow.detour(off, lane, 36, loop(lane, 36), 40);
+      own.push(flow.turnOff(off, lane, 20 + at, way), carOf(off));
     }
+    expect(leave).toHaveBeenCalled();
     holds("detour", codeOf(own));
   });
 
   test("off its lane for good, also from a lane that it only comes to", () => {
     const { flow, lanes } = empty();
     const own: unknown[] = [];
+    const leave = vi.spyOn(flow.junctions, "leave");
+    leave.mockImplementation((_, c) => void own.push(["leaves", c.from]));
     for (const lane of lanes.slice(0, 4)) {
       const next = flow.roads.turns(lane)[0]?.next as Lane;
       for (const at of [30, 46, 47.2, 48, 60]) {
