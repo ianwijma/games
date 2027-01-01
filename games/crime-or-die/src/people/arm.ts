@@ -2,11 +2,23 @@
  * What one weapon is, for the rules, the shops and the words on the screen. Only types, and it knows none of them: the list is in `arms.ts`.
  * All numbers are a first guess, to be tuned by playing: docs/crime-or-die/weapons.md.
  *
- * **A new weapon** is a file in `arms/`, and a line at the end of the list. Then the compiler asks for its picture on the button, in
- * `designer/hit.tsx`. **Nobody asks yet for what it looks like** (`draw/arms.ts`) and what it sounds like (`sound/ears/shots.ts`).
+ * **A new weapon** is a file in `arms/`, and a line at the end of the list. Then the compiler asks for an entry in each of these:
+ *
+ * 1. What it looks like and how it is held: `LOOKS` in `draw/armlooks.ts`.
+ * 2. Its picture on the button: `designer/hit.tsx`.
+ * 3. What it sounds like: `sound/ears/shots.ts`, when it shoots bullets, or when it has a new word for what flies.
+ * 4. Only with such a new word: how that looks on its way, `FLIES` in `draw/arms.ts`.
+ *
+ * And the pins want to know it: `room/lists.json` and `room/bigguns.test.ts`, because its number on the network means something from then on,
+ * `shops/kinds.json`, and `weapons.test.ts` of `play`, `shops`, `draw`, `sound` and `designer`. How to store those again:
+ * `map/testpins.ts`. Of the older weapons no line may change, but for its slice of the wheel, the gun shop, and what lies on the street.
+ *
+ * What does nothing else than these can say, such as another way to hit, is code in `play/fight.ts` or `play/shells.ts`.
  *
  * - **Only numbers, words and types in those files.** Every step and every picture asks them, and so does a page that draws no weapon.
  * - **What there is nothing of is written out as `null`.** So nobody forgets that a weapon can lie on the street or stand in a shop.
+ * - **A field that it may go without stands on its own, and never in `...{ }`.** In there the compiler says nothing of a typing mistake:
+ *   `swing: true` would just be gone.
  */
 
 /** The slices of the weapon wheel: see `play/groups.ts`. */
@@ -64,7 +76,10 @@ interface Shoots extends Loaded {
   shot: "bullets" | "flame";
   flies?: never;
 }
-/** What flies has a word of its own for that: who sees it fly does not know what it came out of. */
+/**
+ * What flies has a word of its own for that: who sees it fly does not know what it came out of. So no two weapons have the same one, or the
+ * last of them would say how both fly. And it is never `bullets` or `flame`. `arms.test.ts` is red then.
+ */
 interface Sends extends Loaded {
   shot: string;
   flies: Flight;
