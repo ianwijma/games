@@ -3,7 +3,7 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
+import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import { isHall } from "../shops/company";
@@ -16,11 +16,45 @@ import type { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import { ALL_OUT, ALL_ROUND, ARM, ARMY, BARE, CREEPS, CRIMES, FACE, FORCES, HIDES, HOLD, IN_STATION, LASTS, MOST_HEAT, NEXT, ONCE, PAYS, RUNS, SLIPS, TEAM, UNSEEN, WAR, WINDOW, WORN, WORSE, beatOf, crowdOf, forHeat, type Beat, type Crime, type Force, type Strength } from "./law";
+import {
+  ALL_OUT,
+  ALL_ROUND,
+  ARM,
+  ARMY,
+  BARE,
+  type Beat,
+  beatOf,
+  CREEPS,
+  CRIMES,
+  type Crime,
+  crowdOf,
+  FACE,
+  FORCES,
+  type Force,
+  forHeat,
+  HIDES,
+  HOLD,
+  IN_STATION,
+  LASTS,
+  MOST_HEAT,
+  NEXT,
+  ONCE,
+  PAYS,
+  RUNS,
+  SLIPS,
+  type Strength,
+  TEAM,
+  UNSEEN,
+  WAR,
+  WINDOW,
+  WORN,
+  WORSE,
+} from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { Patrol, type Place } from "./patrol";
 import { TICK } from "./patroltick";
+import { heldUp, phones, ranOut, reported, seeks, witness } from "./police/calls";
 import { allEyes, bareIn, clear, hides, recognises, sees, spies } from "./police/eyes";
 import type { Call, Job, Office, Sought } from "./police/office";
 import { floorOf, hasRoom, inDen, watches } from "./police/premises";
@@ -31,7 +65,7 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
-import { heldUp, phones, ranOut, reported, seeks, witness } from "./police/calls";
+
 /** Metres from where a patrol car that drives by joins in, for somebody they chase and for a call. */
 const [JOINS, HEARS] = [130, 220];
 /** Metres from which two officers on foot go after somebody, or to where it bangs. */
