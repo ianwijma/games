@@ -74,7 +74,8 @@ test.each(CASES)("%s is the same element in the next picture", (_, part, name, f
   const is = draws(part, next, "bo");
   expect(is).toBe(was);
   expect([...(is?.querySelectorAll("*") ?? [])]).toEqual(inside);
-  for (const [k, el] of [...(is?.querySelectorAll("*") ?? [])].entries()) expect(el).toBe(inside[k]);
+  for (const [k, el] of [...(is?.querySelectorAll("*") ?? [])].entries())
+    expect(el).toBe(inside[k]);
 });
 
 test("whoever wakes up once more opens their eyes once more", () => {

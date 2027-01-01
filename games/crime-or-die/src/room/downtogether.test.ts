@@ -129,28 +129,29 @@ const ROUNDS = [
   { round: "without days", inRound: false },
   { round: "in a round with days", inRound: true },
 ];
-test.each(ROUNDS)("$round, who is down leaves while a friend helps them: they come back as they were", ({
-  inRound,
-}) => {
-  const { room, me, inTown, put, helps, leaves, comesBack, bags, how } = open(3);
-  const cash = inRound ? 0 : 200;
-  me(1).hurt(200);
-  put(0, 10.8);
-  room.run(0.5);
-  helps([0], HELP_TIME * 0.7);
-  leaves(1, inRound);
-  helps([0], 0.6);
-  expect([me(0).patient(), me(0).tending, bags()]).toEqual([null, null, []]);
-  comesBack(1);
-  expect([how(1), inTown(1).money, inTown(1).helped]).toEqual(["down", cash, 0]);
-  expect(inTown(1).stats.lives).toBe(0);
-  // The help of before does not count any more.
-  helps([0], HELP_TIME * 0.7);
-  expect(how(1)).toBe("down");
-  helps([0], HELP_TIME * 0.3 + 0.5);
-  expect([how(1), inTown(1).money, me(1).score, bags()]).toEqual(["up", cash, cash, []]);
-  expect(inTown(0).money).toBe(100);
-});
+test.each(ROUNDS)(
+  "$round, who is down leaves while a friend helps them: they come back as they were",
+  ({ inRound }) => {
+    const { room, me, inTown, put, helps, leaves, comesBack, bags, how } = open(3);
+    const cash = inRound ? 0 : 200;
+    me(1).hurt(200);
+    put(0, 10.8);
+    room.run(0.5);
+    helps([0], HELP_TIME * 0.7);
+    leaves(1, inRound);
+    helps([0], 0.6);
+    expect([me(0).patient(), me(0).tending, bags()]).toEqual([null, null, []]);
+    comesBack(1);
+    expect([how(1), inTown(1).money, inTown(1).helped]).toEqual(["down", cash, 0]);
+    expect(inTown(1).stats.lives).toBe(0);
+    // The help of before does not count any more.
+    helps([0], HELP_TIME * 0.7);
+    expect(how(1)).toBe("down");
+    helps([0], HELP_TIME * 0.3 + 0.5);
+    expect([how(1), inTown(1).money, me(1).score, bags()]).toEqual(["up", cash, cash, []]);
+    expect(inTown(0).money).toBe(100);
+  },
+);
 
 test("two who help at the very same moment: both count, and who lay there gets up once", () => {
   const { room, me, inTown, put, helps, how } = open(3);
@@ -235,7 +236,10 @@ test("who woke up in a gown leaves in that bed: it is free again, and that life 
   room.run(HOSPITAL + 0.6);
   const { shop, bed } = must("bed", me(1).inBed);
   expect(me(1).gown).toBe("gown");
-  const house = must("hospital", me(0).hospitals.find((u) => u.house === shop.unit.house));
+  const house = must(
+    "hospital",
+    me(0).hospitals.find((u) => u.house === shop.unit.house),
+  );
   /** All beds that the owner can wake up in now: another one each time, by the clock. */
   const beds = () => {
     const all = new Set<string>();
@@ -260,52 +264,53 @@ test("who woke up in a gown leaves in that bed: it is free again, and that life 
   expect([inTown(1).money, inTown(1).stats.lives, bags()]).toEqual([0, 1, [200]]);
 });
 
-test.each(
-  ROUNDS,
-)("$round, who is patched up leaves: it is paid once, and their bed is free for a friend", ({ inRound }) => {
-  const { room, me, inTown, leaves, comesBack } = open(2);
-  const house = must("hospital", me(0).hospitals[0]?.mall);
-  const ward = must(
-    "ward",
-    levelsOf(house).find((u) => roomOf(u).halls?.care?.beds.some((b) => b.mends)),
-  );
-  const at = must(
-    "bed",
-    roomOf(ward).halls?.care?.beds.find((b) => b.mends),
-  );
-  const [x, y] = onMapOf(ward, at.outs[0].a, at.outs[0].b);
-  /** Beside that bed, as far from being whole. */
-  const comes = (n: number) => {
-    me(n).goesInto(ward);
-    Object.assign(me(n).hero, { x, y, v: 0 });
-    me(n).vitals.health = 20;
+test.each(ROUNDS)(
+  "$round, who is patched up leaves: it is paid once, and their bed is free for a friend",
+  ({ inRound }) => {
+    const { room, me, inTown, leaves, comesBack } = open(2);
+    const house = must("hospital", me(0).hospitals[0]?.mall);
+    const ward = must(
+      "ward",
+      levelsOf(house).find((u) => roomOf(u).halls?.care?.beds.some((b) => b.mends)),
+    );
+    const at = must(
+      "bed",
+      roomOf(ward).halls?.care?.beds.find((b) => b.mends),
+    );
+    const [x, y] = onMapOf(ward, at.outs[0].a, at.outs[0].b);
+    /** Beside that bed, as far from being whole. */
+    const comes = (n: number) => {
+      me(n).goesInto(ward);
+      Object.assign(me(n).hero, { x, y, v: 0 });
+      me(n).vitals.health = 20;
+      room.run(0.3);
+      expect(me(n).buy(0)).toBe(true);
+      room.run(0.5);
+      return must("bed", me(n).inBed).bed;
+    };
+    inTown(1).money = 500;
+    inTown(0).money = 500;
     room.run(0.3);
-    expect(me(n).buy(0)).toBe(true);
+    const theirs = comes(1);
+    const others = comes(0);
+    expect(others).not.toEqual(theirs);
+    me(0).getOutOfBed();
+    room.run(1.5);
+    const left = me(1).vitals.health;
+    expect(left).toBeGreaterThan(30);
+    expect(left).toBeLessThan(FULL);
+    expect(inTown(1).money).toBe(500 - PATCH_PRICE);
+    leaves(1, inRound);
     room.run(0.5);
-    return must("bed", me(n).inBed).bed;
-  };
-  inTown(1).money = 500;
-  inTown(0).money = 500;
-  room.run(0.3);
-  const theirs = comes(1);
-  const others = comes(0);
-  expect(others).not.toEqual(theirs);
-  me(0).getOutOfBed();
-  room.run(1.5);
-  const left = me(1).vitals.health;
-  expect(left).toBeGreaterThan(30);
-  expect(left).toBeLessThan(FULL);
-  expect(inTown(1).money).toBe(500 - PATCH_PRICE);
-  leaves(1, inRound);
-  room.run(0.5);
-  expect(comes(0)).toEqual(theirs);
-  expect(inTown(0).money).toBe(500 - 2 * PATCH_PRICE);
-  comesBack(1);
-  expect(inTown(1).money).toBe(inRound ? 0 : 500 - PATCH_PRICE);
-  expect([me(1).inBed, me(1).gown]).toEqual([null, null]);
-  expect(me(1).vitals.health).toBeCloseTo(left, -1);
-  expect(me(1).vitals.health).toBeLessThan(FULL);
-});
+    expect(comes(0)).toEqual(theirs);
+    expect(inTown(0).money).toBe(500 - 2 * PATCH_PRICE);
+    comesBack(1);
+    expect(inTown(1).money).toBe(inRound ? 0 : 500 - PATCH_PRICE);
+    expect([me(1).inBed, me(1).gown]).toEqual([null, null]);
+    expect(me(1).vitals.health).toBeCloseTo(left, -1);
+    expect(me(1).vitals.health).toBeLessThan(FULL);
+  },
+);
 
 test("a new day makes everybody healthy, on both sides: who is down, who is hurt and who left", () => {
   const { room, me, inTown, leaves, comesBack, bags, how } = open(4);
