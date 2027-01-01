@@ -10,7 +10,7 @@ export const round = (count: number, r: number, from = 0): Stool[] =>
     const t = (k / count) * Math.PI * 2 + from;
     return [Math.cos(t) * r, Math.sin(t) * r, -Math.cos(t), -Math.sin(t)];
   });
-/** Five on the round side of half a table, as `half` in `draw/gamethings.ts`. They look at the dealer. */
+/** Five on the round side of half a table, as `half` in `draw/games/blackjack.ts`. They look at the dealer. */
 export const HALF: readonly Stool[] = Array.from({ length: 5 }, (_, k): Stool => {
   const t = Math.PI * (0.14 + k * 0.18);
   const [along, off] = [-Math.cos(t) * 1.02, -Math.sin(t) * 0.86 - 0.02];

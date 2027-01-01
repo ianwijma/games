@@ -23,10 +23,8 @@ import {
   TANKS,
   WAR_ZONE,
 } from "./army";
-import { Beats } from "./beats";
-import { Blocks } from "./blocks";
-import { Chopper } from "./chopper";
-import { type Cutter, Cutters, PULLS } from "./cutters";
+import type { Branch, OpenCar, OwnCar } from "./branch";
+import { BRANCHES, type Branches, branchesOf, having } from "./branches";
 import { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
@@ -57,11 +55,9 @@ import {
   IN_STATION,
   LASTS,
   MOST_HEAT,
-  ON_FOOT,
   ONCE,
   PAYS,
   RUNS,
-  type Sight,
   SLIPS,
   type Strength,
   TEAM,
@@ -77,6 +73,7 @@ import type { Loose } from "./loose";
 import { Patrol, type Place } from "./patrol";
 import { TICK } from "./patroltick";
 import { nextCar, type PatrolName, policeCar } from "./policecars";
+import type { Crumb, Eye, File } from "./policefile";
 import type { Premises } from "./premises";
 import { boxAhead } from "./shots";
 import type { Shot } from "./shove";
@@ -88,55 +85,6 @@ import type { Town } from "./town";
 type Spot = { x: number; y: number };
 /** Spots of a station that they find out about in one look. */
 const DIGS = 500;
-/** A piece of the way somebody went, and its number. */
-interface Crumb extends Spot {
-  n: number;
-}
-/** What the police know about one player. */
-export interface File {
-  readonly who: Guest;
-  heat: number;
-  /** What else they did that is as bad as the heat they have. */
-  more: number;
-  /** How many of their cars and officers it cost since this heat, and seconds they last at heat 5. */
-  angry: number;
-  lasts: number;
-  seen: boolean;
-  /** Seconds that nobody saw them. */
-  hidden: number;
-  /** Where they were seen last, and how fast they went there. */
-  last: Spot & { h: number; vx: number; vy: number };
-  /** The shop or the station they were in a moment ago, as a number, and the one that the police saw them go into. */
-  shop: number;
-  inside: Premises | null;
-  /** They saw them go into the one they are in now, and are not on their way there yet. */
-  went: boolean;
-  /** They shot out of the shop they are in: until then who is on the street sees them through the window (feedback 344). */
-  bare: number;
-  /** They sit in a big bin. `found`: somebody of the police saw them climb in, so that hides nothing (decision 565). */
-  bin: "out" | "hides" | "found";
-  circle: (Spot & { r: number }) | null;
-  grip: number;
-  crumbs: Crumb[];
-  made: number;
-  /** The car they were seen in last, and whether they were seen on foot, so they know how they look. */
-  car: Loose | null;
-  looks: boolean;
-  /** When the next patrol car can leave for them. */
-  next: number;
-  /** How many tanks came for them in this war, and when the next one can. */
-  tanks: number;
-  tank: number;
-  /** When spikes can lie on their way again, when they can be rammed again, and who is about to do that. */
-  strip: number;
-  ram: number;
-  rammer: Patrol | null;
-  /** Who aims at them, on foot or out of a car, and until when that counts. */
-  guns: Map<Walker | Loose, number>;
-  /** When they did each thing last, and until when nobody calls for them again. */
-  did: Map<Crime, number>;
-  quiet: number;
-}
 /** Somebody on the street who wants to call. */
 interface Call extends Place {
   w: Walker;
@@ -160,12 +108,6 @@ interface Sought extends Place {
   at: number;
   told: boolean;
   until: number;
-}
-/** Somebody of the police who can see something. */
-interface Eye extends Spot {
-  h: number;
-  dir: number;
-  sight: Sight;
 }
 
 /** Seconds between two patrol cars for the same player, and until somebody calls for the same one again. */
@@ -197,16 +139,15 @@ const NOT_THEM = new Set(["cane", "statue"]);
 /** Something the police, the FBI or the army drive. */
 const isTheirs = (vehicle: string | undefined): boolean => policeCar(vehicle) !== undefined;
 
-export class Police {
+/** With a field for each kind of police in `branches.ts`: `police.blocks`, `police.chopper`. */
+const WithBranches = class {} as unknown as new () => Branches;
+/** Who of them has an answer to what the town asks in every step. */
+const [FLY, HAVE, OWN] = [having("fly"), having("has"), having("unitOf")];
+
+export class Police extends WithBranches {
   strength: Strength = "off";
+  /** Every car with its officers, and who walks a beat. In the order in which they came. */
   readonly units: Patrol[] = [];
-  /** Closed bridges and spikes on the road. */
-  readonly blocks = new Blocks(this);
-  readonly chopper = new Chopper(this);
-  /** Their boats. */
-  readonly cutters = new Cutters(this);
-  /** Two by two, on foot. */
-  readonly beats = new Beats(this);
   private readonly files = new Map<Guest, File>();
   private readonly calls: Call[] = [];
   private readonly jobs: Job[] = [];
@@ -215,10 +156,25 @@ export class Police {
   private readonly faces = new Map<Guest, number>();
   private thrown = 0;
 
-  constructor(readonly town: Town) {}
+  constructor(readonly town: Town) {
+    super();
+    Object.assign(this, branchesOf(this));
+  }
 
   get now(): number {
     return this.town.now;
+  }
+  /** All kinds of police, one after the other in the order of the list. */
+  private each(does: (branch: Branch) => void) {
+    for (const name of BRANCHES) does(this[name]);
+  }
+  /** What the first of them says that has an answer. */
+  private first<Answer>(asks: (branch: Branch) => Answer | null | undefined): Answer | null {
+    for (const name of BRANCHES) {
+      const says = asks(this[name]);
+      if (says) return says;
+    }
+    return null;
   }
   private get force(): Force | null {
     return this.strength === "off" ? null : FORCES[this.strength];
@@ -432,18 +388,8 @@ export class Police {
 
   /** Everybody of the police who can see something, also who only drives by. */
   private eyes(): Eye[] {
-    const out: Eye[] = this.cutters.eyes();
-    for (const u of this.units) {
-      if (u.car && u.manned) {
-        const { x, y, h, dir, arm = 0 } = u.car;
-        // The crew of a tank looks where its turret points.
-        out.push({ x, y, h, dir: dir + arm, sight: FROM_CAR });
-      }
-      for (const w of u.inShop(0)) {
-        const dir = Math.atan2(w.dy, w.dx);
-        out.push({ x: w.x, y: w.y, h: w.low, dir, sight: ON_FOOT });
-      }
-    }
+    const out: Eye[] = [];
+    this.each((b) => out.push(...(b.eyes?.() ?? [])));
     for (const b of this.town.flow.bodies) {
       if (!isTheirs(b.vehicle?.name)) continue;
       out.push({ x: b.x, y: b.y, h: b.h, dir: Math.atan2(b.dy, b.dx), sight: FROM_CAR });
@@ -727,13 +673,7 @@ export class Police {
     for (const who of guests) this.holds(this.fileOf(who));
     this.follows();
     this.sends(force);
-    this.blocks.tick([...this.files.values()], force);
-    this.beats.tick();
-    for (const u of [...this.units]) {
-      u.tick();
-      if (u.gone) this.units.splice(this.units.indexOf(u), 1);
-    }
-    this.cutters.tick([...this.files.values()]);
+    this.each((b) => b.tick?.([...this.files.values()], force));
     for (const [car, until] of this.known) {
       if (until < this.now || !town.loose.includes(car)) this.known.delete(car);
     }
@@ -745,17 +685,8 @@ export class Police {
   /** Nobody is wanted any more, and whoever is on the street goes home. */
   private rest() {
     if (this.files.size === 0 && this.units.length === 0) return;
-    this.blocks.rest();
-    this.chopper.rest();
-    this.cutters.rest();
-    for (const u of this.units) {
-      for (const who of u.prisoners.splice(0)) who.freed?.();
-      u.leaveCar();
-      u.dismiss();
-      if (u.car) u.car.by = null;
-    }
+    this.each((b) => b.rest?.());
     for (const c of this.calls) if (c.w.state === "call") this.town.flow.people.hangUp(c.w);
-    this.units.length = 0;
     this.calls.length = 0;
     this.jobs.length = 0;
     this.known.clear();
@@ -804,7 +735,7 @@ export class Police {
       this.units.some((u) => u.inShop(floor.id).some((w) => this.watches(floor, w, who)));
     // Who changed cars or clothes where nobody saw it is only somebody on the street, until they come close.
     const knows = this.recognises(who) ? Infinity : ALL_ROUND;
-    const seen = this.chopper.sees(who) || within(knows) || inThere();
+    const seen = this.first((b) => b.sees?.(who)) || within(knows) || inThere();
     if (seen && file.heat >= ALL_OUT) this.pays(file);
     if (seen) {
       this.spots(file);
@@ -840,7 +771,8 @@ export class Police {
   }
   /** Every step of the town: the helicopter flies on. */
   fly(dt: number) {
-    if (this.strength !== "off") this.chopper.tick([...this.files.values()], dt);
+    if (this.strength === "off") return;
+    for (const name of FLY) (this[name] as Branch).fly?.([...this.files.values()], dt);
   }
   /** Seconds that somebody has to stay out of sight. Whoever leaves a station with a train is rid of them sooner. */
   private patience({ who, heat }: File): number {
@@ -879,7 +811,8 @@ export class Police {
     const car = carOf(hero);
     const level = (w: Walker) => Math.abs(w.low - hero.h) < 1.5;
     const officers = this.units.flatMap((u) => u.inShop(who.shop)).filter(level);
-    if (this.cutters.holds(who)) file.grip += TICK / PULLS;
+    const long = this.first((b) => b.grips?.(who));
+    if (long) file.grip += TICK / long;
     else if (car) {
       // The hatch of a tank does not open from the outside for them.
       const by = !isTank(car) && officers.some((w) => inBox(car, w.x, w.y, WINDOW));
@@ -896,7 +829,7 @@ export class Police {
   }
   private arrests(file: File) {
     const { who } = file;
-    const afloat = this.cutters.holds(who);
+    const afloat = this.first((b) => b.grips?.(who));
     this.clears(file);
     // Out of the water they go straight to the cell: nobody can stop a boat on the way.
     if (afloat) {
@@ -1112,7 +1045,8 @@ export class Police {
 
   /** Whether an officer drives this car or steers this boat now, so nobody else moves it or gets in. */
   has(car: Loose): boolean {
-    return this.units.some((u) => u.car === car && u.manned) || this.cutters.of(car) !== null;
+    for (const name of HAVE) if ((this[name] as Branch).has?.(car)) return true;
+    return false;
   }
   /** What the officer at the wheel does. */
   wishOf(car: Loose): Steering {
@@ -1122,8 +1056,12 @@ export class Police {
   owns(car: Loose): boolean {
     return this.unitOf(car) !== null;
   }
-  unitOf(car: Loose): Patrol | Cutter | null {
-    return this.units.find((u) => u.car === car) ?? this.cutters.of(car);
+  unitOf(car: Loose): OwnCar | OpenCar | null {
+    for (const name of OWN) {
+      const unit = (this[name] as Branch).unitOf?.(car);
+      if (unit) return unit;
+    }
+    return null;
   }
   /** Whether nobody who plays is within so many metres. */
   alone(at: Spot, far: number): boolean {

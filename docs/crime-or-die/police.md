@@ -269,6 +269,7 @@ A world that was saved before there were police has them at normal.
 | `play/police.ts`     | Who saw what, who calls, heat, the search, the arrest, and how many patrol cars come |
 | `play/patrol.ts`     | One patrol car with its two officers: driving, running, shooting, standing guard     |
 | `play/policecars.ts` | What they drive, in the order in which it comes. A file for each: `play/policecars/` |
+| `play/branches.ts`   | The kinds of police, in the order of their turns. What one can do: `play/branch.ts`  |
 | `play/blocks.ts`     | Which bridge is closed, and where spikes lie                                         |
 | `play/chopper.ts`    | The helicopter and its light                                                         |
 | `play/cutters.ts`    | Their boats: when they come, how they steer, who they hold on to and shoot at        |
