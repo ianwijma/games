@@ -6,44 +6,14 @@
 import { describe, expect, test, vi } from "vitest";
 import { type Car, parked } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import type { House } from "../map/finder";
-import type { DenStyle } from "../shops/buildingsites";
-import { denFloor } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
+import { BOATS, BOTH, HALL } from "./testdens";
 import { when } from "./testwhen";
 import type { WaterDoor } from "./waterdoor";
 import { World } from "./world";
 
-interface Site {
-  index: number;
-  style: DenStyle;
-  flip: boolean;
-  x: number;
-  y: number;
-  ux: number;
-  uy: number;
-}
-function den({ index, style, flip, x, y, ux, uy }: Site): Unit {
-  const house: House = { island: 0, index, width: 40, depth: 26, height: 9, x, y, ux, uy };
-  const title = { name: `The ${style}`, slogan: "Made of paper.", sign: "PAPER" };
-  const own = { house, zone: "downtown", levels: 1, seed: 77 + index, title } as const;
-  const [unit] = denFloor({ ...own, den: { style, x, y, flip } });
-  if (!unit) throw new Error("no safehouse");
-  return unit;
-}
-const HALL = den({ index: 4, style: "hall", flip: false, x: 100, y: 200, ux: 0.6, uy: -0.8 });
-const BOATS = den({
-  index: 9,
-  style: "boathouse",
-  flip: true,
-  x: 700,
-  y: -90,
-  ux: -0.28,
-  uy: 0.96,
-});
-const BOTH = [HALL, BOATS] as const;
 /** The whole width of one: in the second one everything lies so far from the other side. */
 const WIDE = 38;
 const across = (unit: Unit, a: number) => (unit === BOATS ? WIDE - a : a);
