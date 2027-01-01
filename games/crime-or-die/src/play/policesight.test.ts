@@ -423,6 +423,8 @@ describe("at whom they shoot", () => {
     expect(aims([[5, {}, { heat: WAR - 1 }], [9]])).toBe(1);
     expect(aims([[5, {}, { seen: false }], [9]])).toBe(1);
     expect(aims([[5]], { clear: false })).toBe(-1);
+    // Of two who are as close the last one.
+    expect(aims([[9], [-9]])).toBe(1);
   });
   test("nobody who is gone, lies there, or sits in their car", () => {
     for (const is of [{ gone: true }, { helpless: true }] as Partial<Player>[]) {

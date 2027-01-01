@@ -54,6 +54,10 @@ describe("what somebody does before their eyes", () => {
     const at = (x: number) => wanted("blow", ({ officer }) => void officer(15, 0), {}, 15 + x);
     expect([at(31.9), at(32.1)]).toEqual([1, 0]);
   });
+  test("one of them who sees it is enough, whoever that is", () => {
+    const both = (own: Looks) => [own.officer(20), own.officer(21, 0, WEST)];
+    expect(wanted("blow", (own) => void both(own))).toBe(1);
+  });
   test("not in a world without police, nor of who is one of them or sits in their car, and of nobody they want nobody", () => {
     expect(wanted("shots", undefined, { police: true })).toBe(0);
     expect(
@@ -117,6 +121,16 @@ describe("one thing, or more", () => {
     expect(does(...four)).toEqual([2, 0]);
     expect(does(["shots", 0], ["blow", 3], ["wreck", 3], ["jacking", 3])).toEqual([2, 0]);
   });
+  test("what nobody saw does not make the next one the same burst", () => {
+    const own = start();
+    const who = own.player();
+    own.police.accuse(who, 2);
+    own.police.crime(who, "shots", HERE.x, HERE.y);
+    own.officer(20, 0, WEST);
+    own.town.now += 1;
+    own.police.crime(who, "shots", HERE.x, HERE.y);
+    expect(own.police.fileOf(who).more).toBe(1);
+  });
   test("when they forgave it in between it counts again at once", () => {
     const own = start();
     const who = own.player();
@@ -178,6 +192,19 @@ describe("how badly they want somebody", () => {
       expect(own.file.heat).toBe(more < 2 ? 1 : 2);
     }
     expect(own.file.next).toBeCloseTo(own.town.now + FORCES.normal.wait / 2, 9);
+  });
+  test("the part of the city is that of where they are, and for a call that of where it happened", () => {
+    const own = start();
+    Reflect.deleteProperty(own.police, "beat");
+    const asked = vi.spyOn(own.flow.finder, "zoneAt").mockReturnValue("suburbs");
+    const who = own.player();
+    own.police.fileOf(who).last.x += 500;
+    own.police.accuse(who, 1);
+    own.police.crime(who, "blow", HERE.x + 300, HERE.y);
+    expect(asked.mock.calls).toEqual([
+      [HERE.x, HERE.y],
+      [HERE.x + 300, HERE.y],
+    ]);
   });
   test("at heat 3 and more the same thing once more does not make it worse", () => {
     const own = at(WAR);
@@ -277,6 +304,14 @@ describe("how badly they want somebody", () => {
     own.police.forgets(car);
     own.police.forgetsLooks(own.who);
     expect([own.file.car, own.file.looks]).toEqual([null, false]);
+  });
+  test("another colour counts for everybody who sat in it", () => {
+    const own = start();
+    const car = own.car("merrow", 0);
+    const files = [own.player(), own.player(1)].map((who) => own.police.fileOf(who));
+    for (const file of files) file.car = car;
+    own.police.forgets(car);
+    expect(files.map((file) => file.car)).toEqual([null, null]);
   });
 });
 
@@ -424,6 +459,8 @@ describe("who calls them", () => {
     expect(hears(40, "shots", { foot: true, place: null, file: {} })).toBe(false);
     expect(hears(40, "shots", undefined, false)).toBe(false);
     const own = start();
+    // Whatever stands in this city.
+    vi.spyOn(own.town.stands, "wallsOf").mockReturnValue([]);
     const units = [-50, 40].map((x) => own.unit(own.someone(x, 0, { dx: Math.sign(x) })));
     for (const u of units) u.foot = true;
     own.police.crime(own.player(), "shots", HERE.x, HERE.y);
@@ -458,6 +495,16 @@ describe("on the phone", () => {
     own.look(2);
     expect(own.told.mock.calls).toEqual([[expect.objectContaining(PLACE), true]]);
     expect([own.open(), own.w.state === "call"]).toEqual([0, false]);
+  });
+  test("two calls that are done in the same look are both heard in it", () => {
+    const own = start();
+    const told = vi.spyOn(own.police, "reported");
+    for (const x of [0, 5]) {
+      const w = own.someone(9 + x, 0, { state: "stand" }, "driver");
+      own.police.ranOut(own.player(x), w, HERE.x + x, HERE.y);
+    }
+    for (let k = 0; k < 40 && told.mock.calls.length === 0; k++) own.look();
+    expect(told).toHaveBeenCalledTimes(2);
   });
   test("they begin as soon as they are calm: who ran out of a shop also before they are on the pavement", () => {
     const begins = (state: Walker["state"], ran: boolean, is: Partial<Walker> = {}) => {
@@ -608,6 +655,17 @@ describe("after a hold-up", () => {
     };
     expect([late(595), late(602)]).toEqual([2, 0]);
   });
+  test("the second one does not wait for the first, whose turn is later", () => {
+    const own = start();
+    const [first, second] = [own.player(), own.player(1)];
+    for (const who of [first, second]) own.police.heldUp(who, HERE.x, HERE.y);
+    own.town.now += 2;
+    own.police.heldUp(first, HERE.x, HERE.y);
+    own.town.now += 1.1;
+    own.officer(20, 0, WEST);
+    own.look();
+    expect([first, second].map((who) => own.police.fileOf(who).heat)).toEqual([0, 2]);
+  });
   test("and only when one of them sees that one", () => {
     const own = start();
     const who = own.player();
@@ -664,6 +722,15 @@ describe("out of a station", () => {
     ]);
     own.look(20);
     expect(own.police.units).toHaveLength(1);
+  });
+  test("two who leave a station together each get their own officers, in the same look", () => {
+    const own = start();
+    const both = [0, 4].map((x) => own.player(x, 0, { shop: SHOP, away: true }));
+    for (const who of both) own.police.raided(who, 2);
+    for (const who of both) Object.assign(who, { shop: 0, away: false });
+    for (let k = 0; k < 30 && own.police.units.length === 0; k++) own.look();
+    const after = own.police.units.map((u) => both.findIndex((who) => who === u.file?.who));
+    expect(after).toEqual([0, 1]);
   });
   test("nobody, when what they did was seen on the street, or when there is no pavement there", () => {
     const own = start();
