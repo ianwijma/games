@@ -1058,7 +1058,7 @@ Owns: `features/<dir>/` (new), and its own lines in the hubs and the lists. Noth
 
 Done when: No hub file names it, but for one line in each list. Every scene is the same.
 
-Each one waits for W1, X0, F5, F6 and F7, and for what the table adds. **The first six (X16, X04, X02, X01, X12 and X26) do not wait for F7:** on 1 January 2027 that part added a made-up weapon for real, and none of the 12 files that it needed is theirs.
+Each one waits for W1, X0, F5, F6 and F7, and for what the table adds. **The first six (X16, X04, X02, X01, X12 and X26) do not wait for F7:** on 1 January 2027 that part added a made-up weapon for real, and none of the 12 files that it needed is theirs. They do meet it: burglary takes the type `Find` and names weapons, hold-ups ask `isWeapon`, and `play/fight.ts` calls the phone callers and asks about bins and docks. So F7 keeps those names as they are, and who has to change `fight.ts` asks the lead first.
 
 | Part | Folder      | Name                      | Also waits for | Note    |
 | ---- | ----------- | ------------------------- | -------------- | ------- |
@@ -1125,7 +1125,12 @@ Waits for: X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X13, X14,
 
 Owns: The four hub files
 
-Done when: No feature is named in a hub file, but for one line in each list. Two places do not count: `take` in `room/city.ts`, where the host takes in what a player did, and `controls` in `room/mirror.ts`, where a page reports it. There seven features have one call each, at a place that has a reason (counted by X12).
+Done when: No feature is named in a hub file, but for one line in each list. Two places do not count, because each call there has a reason to stand where it stands (counted by X12):
+
+- **`take` in `room/city.ts`,** where the host takes in what a player did: phone callers (`callers.loud`), bins (`v.binned`), police (`police.forgives`), fire (`mess.ignite`) and docks (`lifts`).
+- **`controls` in `room/mirror.ts`,** where a page reports it: ferry cars (`at`) and docks (`k`).
+
+The rest in there is the core itself: how somebody stands (the pose, with `burns`, `sprays` and `helmet`), and whether a shot goes out of a shop.
 
 ### Stage 7 · The quiet giants
 

@@ -379,8 +379,8 @@ export const OIL = { street: drawOil } satisfies Drawer;
 - **The rooms are the first line.** They say how high the floor is, for all that comes in there after them.
 - **What takes long comes after the traffic.** In `enliven` the traffic goes on for so many milliseconds of a picture, so `park` stands behind it. In a test the clock
   stands still, and there that order makes no difference.
-- **The order has its names written out** in `frames.test.ts`. A move changes nothing there. A new drawer is a word more, and something of it in the world `everything`
-  or `quay`, and in `metro` for a `below`: in one picture with both of its neighbours.
+- **The order has its names written out** in `frames.test.ts`. A move changes nothing there. A new drawer is a word more, and something of it in the world `everything`,
+  `quay` or `den`, in `metro` for a `below`, and in the view `peek` for a `peek`. With each of its two neighbours it is in one picture, which may be another one for each.
 
 Which line is for whom:
 
