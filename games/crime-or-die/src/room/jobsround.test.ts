@@ -5,9 +5,9 @@
 import { GameError } from "@games/game";
 import { describe, expect, test, vi } from "vitest";
 import { type JobId, type JobNow, NO_JOBS } from "../play/jobsight";
+import { quotaOf } from "../play/quota";
 import { tidyConfig } from "./config";
 import { todayOf } from "./round/jobs";
-import { quotaOf } from "./run";
 import { about, HOMES, TestDay, twoHomes } from "./testday";
 
 const ID: JobId = "compact-cars";

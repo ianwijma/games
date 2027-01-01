@@ -12,6 +12,15 @@ import { toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import { CARRIES, type Carry } from "../people/arms";
 import { STRENGTHS, type Strength } from "../play/law";
+import {
+  DIFFICULTIES,
+  type Difficulty,
+  type Growth,
+  LENGTHS,
+  type Length,
+  PERCENT,
+  quotaOf,
+} from "../play/quota";
 import { BREAKS, type Breaks } from "../shops/pieces";
 import {
   type Config,
@@ -24,15 +33,6 @@ import {
   settingsOf,
 } from "./config";
 import type { SavedLobby } from "./game";
-import {
-  DIFFICULTIES,
-  type Difficulty,
-  type Growth,
-  LENGTHS,
-  type Length,
-  PERCENT,
-  quotaOf,
-} from "./run";
 
 const ABOUT: Record<Mode, string> = {
   roam: "No clock and nothing you have to do. Make a mess of the town.",
