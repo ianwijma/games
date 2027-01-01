@@ -966,13 +966,13 @@ const ofFeatures = (more) => () => {
     });
 
     test("is there for every other file, also when its own folder takes something of it", () => {
-      for (const [list, by, layer] of [
-        ["draw/drawers.ts", "hud.tsx", "draw"],
-        ["room/parts.ts", "host.ts", "wire"],
+      for (const [by, layer] of [
+        ["hud.tsx", "draw"],
+        ["host.ts", "wire"],
       ]) {
         const line = { [`features/races/${by}`]: `import { RACES } from "./${layer}";` };
         const says = new RegExp(`races/${layer}\\.ts is in no list`);
-        const found = problems({ [list]: "" }, line);
+        const found = problems(empty(layer), line);
         isRed(found, says);
         assert.doesNotMatch(found[0], /calls it/);
       }
@@ -1005,7 +1005,7 @@ const ofFeatures = (more) => () => {
       isIn(problems(none, drawers), sound);
       // The door of the scenes takes everything, and is no list of the game.
       const door = { "scenes/door.ts": 'import { RACES } from "../features/races/draw";' };
-      isRed(problems({ "draw/drawers.ts": "" }, door), /races\/draw\.ts is in no list/);
+      isRed(problems(empty("draw"), door), /races\/draw\.ts is in no list/);
     });
   });
 
