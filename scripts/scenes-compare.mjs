@@ -36,15 +36,17 @@ const NODE = ["--max-semi-space-size=64", "src/scenes/play.mjs"];
  */
 const PARTS = 2;
 
-/** `compare.ts` of the scenes. By way of TypeScript, because not every Node reads that by itself: the one of Ubuntu does not. */
-export async function loadKit() {
+/** A file of the scenes that imports nothing, as JavaScript. By way of TypeScript, because not every Node reads that by itself: the one of Ubuntu does not. */
+export async function toScript(name) {
   const { default: ts } = await import("typescript");
   const { ESNext } = ts.ModuleKind;
   const compilerOptions = { module: ESNext, target: ts.ScriptTarget.ESNext };
-  const source = readFileSync(join(ROOT, SCENES, "compare.ts"), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions });
-  return import(`data:text/javascript,${encodeURIComponent(outputText)}`);
+  const source = readFileSync(join(ROOT, SCENES, name), "utf8");
+  return ts.transpileModule(source, { compilerOptions }).outputText;
 }
+/** `compare.ts` of the scenes. */
+export const loadKit = async () =>
+  import(`data:text/javascript,${encodeURIComponent(await toScript("compare.ts"))}`);
 
 const git = (at, ...args) =>
   execFileSync("git", ["-C", at, ...args], { encoding: "utf8", maxBuffer: 1e8 });
