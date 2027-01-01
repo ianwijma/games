@@ -12,7 +12,7 @@ import {
   type Frame,
   frameAt,
   GOOD,
-  gapOf,
+  gapSquared,
   HIGH,
   type Room,
   STRIP,
@@ -33,12 +33,12 @@ const BIG = 2_000_000;
 /** The cosine of a bend it easily takes, 80 degrees, and of the sharpest one, 110. That one has to save so many seconds more. */
 const [SHARP, SHARPEST, BENT] = [0.17, -0.34, 45] as const;
 
-/** Concrete with lanes to wait in, a hall for who comes on foot, and an arm along both sides of the ship. */
 /**
  * Metres to the right for who drives to the sea: the lane off the ship, the three to wait in, and those on the ship they lead to. The last
  * one is always free of cars of the game. `line`: metres from the shore where they stop.
  */
 export const QUEUE = { off: -4.2, at: [1.2, 4.7, 8.2], to: [-3.3, 0, 3.3], line: 15 } as const;
+/** Concrete with lanes to wait in, a hall for who comes on foot, and an arm along both sides of the ship. */
 function ferryLanding(h: Builder) {
   // On along the right and off along the left, as on any road.
   const r = h.right;
@@ -115,15 +115,15 @@ const TIGHT = 20;
 const spotsOn = (way: readonly Point[]): Point[] =>
   way.slice(1).flatMap(([x, y], k): Point[] => {
     const [px, py] = way[k] as Point;
-    const steps = Math.max(1, Math.round(Math.sqrt(gapOf(px, py, x, y)) / TIGHT));
+    const steps = Math.max(1, Math.round(Math.sqrt(gapSquared(px, py, x, y)) / TIGHT));
     return Array.from({ length: steps }, (_, s): Point => {
       return [px + ((x - px) * s) / steps, py + ((y - py) * s) / steps];
     });
   });
 /** Whether two ways come so close to each other that ships could touch. */
-function isCrossed(a: readonly Point[], b: readonly Point[]): boolean {
+export function isCrossed(a: readonly Point[], b: readonly Point[]): boolean {
   const others = spotsOn(b);
-  return spotsOn(a).some(([x, y]) => others.some(([p, q]) => gapOf(x, y, p, q) < LANE * LANE));
+  return spotsOn(a).some(([x, y]) => others.some(([p, q]) => gapSquared(x, y, p, q) < LANE * LANE));
 }
 /**
  * Whether a ship gets too close to the land somewhere. It takes its bends wide, so there it is on the inside of the way: about where
@@ -169,7 +169,7 @@ export function ferriesFor(
       if (p.deep > (LANDING.strip ?? STRIP) || p.drop > HIGH || p.sand > 3) continue;
       const [x, y] = p.at(0);
       const isClose = (o: { x: number; y: number }, far: number) =>
-        gapOf(o.x, o.y, x, y) < far * far;
+        gapSquared(o.x, o.y, x, y) < far * far;
       if (shores.some((s) => s.island === n && isClose(s, NEXT))) continue;
       if (quays.some((q) => isClose(q, OFF_QUAY)) || piers.some((q) => isClose(q, OFF_PIER))) {
         continue;
@@ -189,12 +189,12 @@ export function ferriesFor(
       const i = (s.i + (k % 2 === 0 ? k : -k - 1) + count) % count;
       const [x, y] = pieceOf(coast.island, i).at(0);
       const good = GOOD.includes(coast.island.shoreKind[i] as number);
-      if (!good || gapOf(x, y, s.x, s.y) > SHIFTS * SHIFTS) continue;
+      if (!good || gapSquared(x, y, s.x, s.y) > SHIFTS * SHIFTS) continue;
       const own = frameAt(coast, i, LANDING);
       const road = own && coast.behind(own, 0, LANDING.strip)?.road;
       if (!own || !road) continue;
       const [gx, gy] = spotIn(own, 0, -road);
-      const isAtOne = ([jx, jy]: Point) => gapOf(jx, jy, gx, gy) < CROSSING * CROSSING;
+      const isAtOne = ([jx, jy]: Point) => gapSquared(jx, jy, gx, gy) < CROSSING * CROSSING;
       if (!crossings(s.island).some(isAtOne)) f = own;
     }
     frames.set(s, f);
@@ -236,12 +236,12 @@ export function ferriesFor(
     const dock: Shore = { island: n, i: far.dock, x, y, ox: p.ox, oy: p.oy };
     const known = lines.flatMap((l) => l.landings);
     const free = shores.filter((s) =>
-      known.every((l) => gapOf(l.x, l.y, s.x, s.y) > APART_LINES * APART_LINES),
+      known.every((l) => gapSquared(l.x, l.y, s.x, s.y) > APART_LINES * APART_LINES),
     );
     // Nobody can drive there, so it is about how long the whole trip takes: close to town, and not far over the water.
     const worth = ({ to, from, long }: Route) => {
       const s = to.island === n ? from : to;
-      const drive = Math.sqrt(gapOf(hub.x, hub.y, s.x, s.y)) * 1.35;
+      const drive = Math.sqrt(gapSquared(hub.x, hub.y, s.x, s.y)) * 1.35;
       return -long / SAILS - (drive / DRIVES) * DRIVE_COUNTS;
     };
     const routes = routesOf(city, [dock, ...free], quays, dock).map((r) => ({

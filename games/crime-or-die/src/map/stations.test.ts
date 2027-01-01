@@ -4,7 +4,7 @@ import { makeCity } from "./generate";
 import { holds, polyAt } from "./poly";
 import { defaults, type Settings } from "./settings";
 import { inStation, onMap, PLATFORM, stationAt, TRAIN } from "./stations";
-import { OFF_CROSSING, STOP_LONG } from "./transit";
+import { OFF_CROSSING, STOP_LONG } from "./transit/drive";
 import {
   RAIL_STRIDE,
   STATION_PLANS,

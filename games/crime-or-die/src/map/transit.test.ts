@@ -10,7 +10,7 @@ import { Ways } from "./network";
 import { centroid, holds } from "./poly";
 import { type Settings, ZONES } from "./settings";
 import { bigOnes, small, withSettings } from "./testing/testmap";
-import { STOP_LONG } from "./transit";
+import { STOP_LONG } from "./transit/drive";
 import { type City, type Island, PART_STRIDE, ROAD, type TransitStop } from "./types";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.

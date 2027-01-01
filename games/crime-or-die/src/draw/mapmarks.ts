@@ -12,10 +12,10 @@
  *
  * `marks.ts` is something else: what stands round a player in the city.
  */
+import { banks } from "../features/banks/marks";
 import { race, start } from "../features/races/marks";
 import { army } from "./mapmarks/army";
 import { bags } from "./mapmarks/bags";
-import { banks } from "./mapmarks/banks";
 import { marinas, ownBoat } from "./mapmarks/boats";
 import { chops, docks, wanted, yards } from "./mapmarks/dealers";
 import { landings } from "./mapmarks/ferrycars";
