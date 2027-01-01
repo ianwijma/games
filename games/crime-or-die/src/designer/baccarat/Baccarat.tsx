@@ -48,6 +48,7 @@ import { Hint, useKnows } from "../dice/Hint";
 import { loudNow } from "../loud";
 import { Party } from "../party";
 import { ANSWERS } from "../roulette/useTaps";
+import { YOURS } from "../winwords";
 import { BOX, boxAt, cardAt, HAND, layOf, nameAt as namePlace, pilesOf, totalAt } from "./lay";
 import { NAMES, sceneryOf } from "./look";
 import { NEWS, type News, newsNow, newsText } from "./news";
@@ -61,6 +62,8 @@ type Table = BaccaratView & View;
 type Hud = BendHud<Table>;
 type Play = BendPlay<Table>;
 const NOTHING = () => () => {};
+/** That is not right, and it is what it always said. It should be `gained`, as at every other table: #507. */
+const WON = () => YOURS;
 /** Milliseconds that a reason stays there why something did not happen. */
 const SAYS = 2200;
 /** So long the owner's device has to answer before the card lies down again. */
@@ -509,7 +512,7 @@ export function Baccarat(props: CasinoProps & { table: Table }) {
         {/* As high in every phase, or the table would jump. */}
         {row.length === 0 && <span className="cod-bac-rest" />}
       </div>
-      <Party table={seen} />
+      <Party table={seen} says={WON} />
     </div>
   );
 }

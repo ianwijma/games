@@ -82,19 +82,6 @@ export const [AIR, ALL_OUT] = [4, 5];
 export const WORSE: Readonly<Record<number, number>> = { 3: 3, 4: 5, 5: 8 };
 /** Seconds that they see somebody at heat 5 or more, and what that pays. */
 export const [LASTS, PAYS] = [10, 150];
-/** What gets through the armour of what they drive, of a blow, a bullet or an explosion. A ship hardly feels any of it. */
-export const ARMOUR: Readonly<Record<string, number>> = {
-  "patrol-fbi": 0.8,
-  "patrol-van": 0.5,
-  "patrol-riot": 0.35,
-  "patrol-boat": 0.8,
-  "army-carrier": 0.25,
-  // A bullet is of no use against a tank.
-  "army-tank": 0.03,
-  debtor: 0.01,
-};
-/** The same for an explosion, where that is not as much. Five rockets for a tank, or three shells of another one. */
-export const STEEL: Readonly<Record<string, number>> = { "army-tank": 0.16 };
 /** What belongs to this heat, of numbers that go up with it. */
 export const forHeat = (of: readonly number[], heat: number): number =>
   of[Math.max(0, Math.min(of.length, heat) - 1)] as number;

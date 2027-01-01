@@ -63,7 +63,6 @@ export function trains(car: Pick<Loose, "dir" | "arm">, to: number | null, most:
   car.arm = turnTo(0, arm + Math.max(-most, Math.min(most, off)));
   return dir + car.arm;
 }
-export const ofArmy = (name: string | undefined): boolean => name?.startsWith("army-") ?? false;
 /** Which part of a blow or a bullet gets through what this kind of person wears. An explosion or a car does not care. */
 export const paddingOf = (kind: string): number => (isSoldier(kind) ? 0.5 : 1);
 /** Metres from somebody where a carrier stops and everybody gets out, and how far they come after them from there. */

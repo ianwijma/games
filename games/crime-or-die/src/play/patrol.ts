@@ -11,18 +11,7 @@ import type { Look } from "../people/look";
 import type { Body } from "../traffic/body";
 import type { Walker } from "../traffic/walker";
 import { strollFrom, wayTo } from "../traffic/ways";
-import {
-  COMES,
-  DROPS,
-  isTank,
-  MENDS,
-  OFFICER,
-  ofArmy,
-  ROLLS,
-  STANDS_OFF,
-  shooterFor,
-  TANK,
-} from "./army";
+import { COMES, DROPS, isTank, MENDS, OFFICER, ROLLS, STANDS_OFF, shooterFor, TANK } from "./army";
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
 import { takenBy } from "./drivers";
 import { carOf, type Guest, type Hero } from "./guest";
@@ -33,6 +22,8 @@ import type { Loose } from "./loose";
 import { boxOfKerb, type Nearby, pushOut } from "./nearby";
 import { TICK } from "./patroltick";
 import type { File, Police } from "./police";
+import type { Side } from "./policecar";
+import { ofArmy, type PatrolName, policeCar, sideOf } from "./policecars";
 import type { Premises, Spot } from "./premises";
 import { windowOf } from "./shots";
 import { BODY } from "./shove";
@@ -82,6 +73,11 @@ const [THERE, HURRY] = [24, 6];
 /** Seconds they need after somebody freed who sat in the back. */
 const DAZED = 4;
 const ROCKET = numberOfArm("rocket");
+/** Who sits beside the driver, and shoots out of the window. In a carrier of the army that is always one with a rifle. */
+const BESIDE = { police: "officer", fbi: "agent", army: "soldier" } as const satisfies Record<
+  Side,
+  string
+>;
 
 /** Whoever drives a patrol car, for a town that wants to know who did it: nobody who plays. */
 export const PATROL: Guest = {
@@ -140,10 +136,6 @@ interface Officer {
   task: Walker | null;
   mends: number;
 }
-/** Everything that the police drive, the FBI (feedback 249) and the army. */
-export type PatrolName =
-  | ("patrol" | "patrol-van" | "patrol-riot" | "patrol-fbi")
-  | ("army-carrier" | "army-tank");
 /** Somewhere to look around, because somebody called. */
 export interface Place {
   x: number;
@@ -249,7 +241,7 @@ export class Patrol {
   }
   /** A riot truck: it goes on ramming, without waiting for its turn. */
   get riot(): boolean {
-    return this.car?.vehicle.name === "patrol-riot";
+    return policeCar(this.car?.vehicle.name)?.rams === true;
   }
   /** Lights on: they are on their way to something. The army has none. */
   get siren(): boolean {
@@ -795,7 +787,7 @@ export class Patrol {
   private leansOut(car: Loose) {
     const { police } = this;
     if (police.now < this.shot || this.officers.filter((o) => !o.w).length < 2) return;
-    const kind = this.army ? "soldier" : this.name === "patrol" ? "officer" : "agent";
+    const kind = BESIDE[sideOf(car.vehicle.name) as Side];
     const gun = shooterFor(kind);
     const target = police.targetFor(car, null, Math.max(FROM_WINDOW, gun.far));
     if (!target) return;
