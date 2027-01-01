@@ -133,6 +133,12 @@ describe("the wind", () => {
     pinned("to one side", goes("2:5", [4, 3]));
     pinned("to the other side", goes("2:7", [4, 3]));
   });
+  test("turns each the other way than it takes it aside, half of them to the left", () => {
+    const all = Array.from({ length: 40 }, (_, k) => goes(`3:${k}`, [4, 0])[1] as Raft);
+    for (const { y, dir } of all) expect(Math.sign(dir)).toBe(-Math.sign(y));
+    const left = all.filter((r) => r.y > 0).length;
+    expect([left > 10, left < 30]).toEqual([true, true]);
+  });
   test("turns it less when it hardly blows", () => pinned("a breeze", goes("2:5", [1, -1])));
   test("has to stop it first when it was going somewhere", () => {
     pinned("it was going", goes("2:5", [-6, 2], { vx: 2, vy: 1, spin: 0.3 }));
@@ -243,6 +249,36 @@ describe("a boat", () => {
     const { hard, raft } = hits(boat({ vy: 0 }));
     expect(hard).toBe(0);
     expect((raft as Raft).y).toBeGreaterThan(1.5);
+  });
+  test("against its end pushes it along, also when it lies still", () => {
+    const end = (vx: number) => hits(boat({ x: -1.9, y: 1.5, dir: 0, vy: 0, vx }));
+    const [sails, lies] = [end(3), end(0)];
+    expect(sails.hard).toBeCloseTo(3, 8);
+    expect([(sails.raft as Raft).vx > 0.5, (sails.raft as Raft).vy]).toEqual([true, 0]);
+    // They lay ten centimetres in each other, and share that by their weight.
+    const x = 6 + (0.1 * 3000) / (3000 + 160 * 36);
+    expect([lies.hard, lies.raft]).toEqual([0, { x: close(x), y: 1.5, dir: 0, ...still }]);
+    expect(sails.raft).toMatchObject({ x: close(x), y: 1.5 });
+  });
+  test("does the same to it anywhere on the map", () => {
+    const at = (x: number, y: number) => {
+      const { raft } = row();
+      raft.place({ x: 6 + x, y: 1.5 + y, dir: 0 });
+      const b = boat({ x: 6 + x, y: y - 1.8 });
+      // Asked first: after the blow they do not touch any more.
+      expect(leansOn(b, raft)).toBe(true);
+      const hard = raft.meets(b);
+      const { vx, vy, spin } = raft;
+      const all = [hard, raft.x - x, raft.y - y, vx, vy, spin, b.y - y];
+      return all.map((v) => Math.round(v * 1e6) / 1e6 + 0);
+    };
+    const here = at(0, 0);
+    for (const [x, y] of [
+      [3000, 2000],
+      [-900, 4000],
+    ] as const) {
+      expect(at(x, y)).toEqual(here);
+    }
   });
   test("beside it, or far away, does nothing at all", () => {
     const own = { x: 6, y: 1.5, dir: 0, ...still };
@@ -468,6 +504,20 @@ describe("one step", () => {
       [5, 11],
       [4, 10],
     ]);
+  });
+
+  test("another one far down the map, or right below it, is a shore only when it is close", () => {
+    const shores = (down: number, y: number) => {
+      const { rafts, own } = three(0);
+      own.forEach((raft, k) => {
+        raft.place({ x: 700, y: y + k * down, dir: 0 });
+      });
+      const bank = vi.spyOn(own[0] as Raft, "bank").mockReturnValue();
+      const wet = () => true;
+      for (let n = 0; n < 6; n++) rafts.step(wet, () => [0, 0], []);
+      return bank.mock.calls[0]?.[0] !== wet;
+    };
+    expect([shores(6.2, 800), shores(6.3, 800), shores(6.3, -3.1)]).toEqual([true, false, false]);
   });
 
   test("another one is a shore too, but not for itself", () => {

@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from "vitest";
 import { pinsIn } from "../map/testpins";
-import { along, deck, paperPier } from "../play/testrafts";
+import { along, CORNER, deck, paperPier, SLANT, X0, Y0 } from "../play/testrafts";
 import type { World } from "../play/world";
 import { NAMED } from "./drawers";
 import type { Life } from "./life";
@@ -80,7 +80,50 @@ describe("a part that floats", () => {
   });
 });
 
+/** The same corner, but along the map: to the east, or to the south. */
+const turned = (south: boolean) =>
+  paperPier(
+    CORNER.map(([name, { x, y, tag }]) => {
+      const own = x.map((_, k): [number, number] => {
+        const [a, b] = across([x[k] ?? 0, y[k] ?? 0]);
+        return south ? [50 - b, 50 + a] : [50 + a, 50 + b];
+      });
+      return [name, { x: own.map(([v]) => v), y: own.map(([, v]) => v), tag }] as const;
+    }),
+  );
+/** What `along` does, the other way round. */
+const across = ([x, y]: [number, number]): [number, number] => {
+  const [c, s, ex, ey] = [Math.cos(SLANT), Math.sin(SLANT), x - X0, y - Y0];
+  return [ex * c + ey * s, ey * c - ex * s];
+};
+
+test("a pier that runs straight along the map looks like one at a slant", () => {
+  /** Without the spots: those are somewhere else. */
+  const boxes = (all: readonly string[]) => all.filter((l) => !l.startsWith("at"));
+  const floating = (pier: Pier) => {
+    pier.rafts.launch(pier.all);
+    return boxes(drawn("rafts", pier));
+  };
+  const broken = (pier: Pier) => boxes(drawn("stumps", breaks(pier, 3, 4)));
+  for (const south of [false, true]) {
+    expect(floating(turned(south))).toEqual(floating(paperPier()));
+    expect(broken(turned(south))).toEqual(broken(paperPier()));
+  }
+});
+
 describe("where a piece is gone", () => {
+  test("ragged ends never stick out of the hole, also of a narrow pier beside another one", () => {
+    const decks = [50, 51].map((y, k) => [`1:${k}`, deck(50, y, 59, y + 1, true)] as const);
+    const all = starts(drawn("stumps", breaks(paperPier(decks), 1)), "box").slice(0, -3);
+    const ends = all.map((l) => l.split(" ").slice(1, 3));
+    const isIn = (range: string | undefined, half: number) => {
+      const [from = Number.NaN, to = Number.NaN] = (range ?? "").split(",").map(Number);
+      return from < to && from >= -half && to <= half;
+    };
+    expect(ends.length).toBeGreaterThan(6);
+    for (const [a, b] of ends)
+      expect([a, b, isIn(a, 1.5), isIn(b, 0.5)]).toEqual([a, b, true, true]);
+  });
   test("two posts stand, what is whole beside it has ragged ends, and three boards float", () => {
     const pier = breaks(paperPier(), 1);
     pinned("one is gone", drawn("stumps", pier));
