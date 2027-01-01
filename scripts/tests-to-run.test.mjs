@@ -99,6 +99,17 @@ describe("which tests run", () => {
     }
   });
 
+  test("a glob does not see what it leaves out, nor what that one uses", () => {
+    const files = {
+      "src/a.test.ts": 'import.meta.glob(["./**/*.ts", "!./**/*.test.ts"], { query: "?raw" });',
+      "src/deep/b.test.ts": 'import "../../cli/new";',
+      "src/deep/c.ts": "",
+      "cli/new.ts": "export {};",
+    };
+    assert.equal(runs(files, { "cli/new.ts": "old" }), "src/deep/b.test.ts");
+    assert.equal(runs(files, { "src/deep/c.ts": "old" }), "src/a.test.ts");
+  });
+
   test("whoever looks at the text of a file, when only a comment in it changed", () => {
     const files = {
       "src/a.test.ts": 'import.meta.glob("./n*.ts", { query: "?raw" });',
