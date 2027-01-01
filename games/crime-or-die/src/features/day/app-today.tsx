@@ -1,12 +1,12 @@
 /** The day while it goes on, in the app on the phone. What comes up about it by itself is in `daynotices.ts`. */
 import type { PlayerId } from "@games/game";
 import { useEffect, useState } from "react";
-import { clockOf, countdown } from "../designer/clock";
-import { moneyText } from "../designer/moneytext";
-import { dayNow, EVENING, madeIt, type Run } from "../play/run";
-import { blowText, windText } from "../sky/wind";
-import { whoFirst } from "./daywords";
-import type { RoomPage } from "./page";
+import { clockOf, countdown } from "../../designer/clock";
+import { moneyText } from "../../designer/moneytext";
+import { dayNow, EVENING, madeIt, type Run } from "../../play/run";
+import type { RoomPage } from "../../room/page";
+import { blowText, windText } from "../../sky/wind";
+import { whoFirst } from "./app-words";
 
 /** What the phone says about the day. Whoever wants to end it early says so here (rows 113 and 128). */
 export function Today({

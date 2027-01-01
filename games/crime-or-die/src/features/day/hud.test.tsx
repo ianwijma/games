@@ -6,13 +6,13 @@
 import * as shell from "@games/react";
 import type { ComponentType } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { testCity } from "../level/testcity";
-import { PATIENCE } from "../play/run";
-import type { World } from "../play/world";
-import type { BoardNow, BoardPart } from "./boardpart";
-import { message, morning, nightLine, notices, report, saves } from "./boardparts/day";
-import type { RoomPage } from "./page";
-import { colour, nameOf, onScreen, people, rowOf, runOf } from "./testdayscreen";
+import { testCity } from "../../level/testcity";
+import { PATIENCE } from "../../play/run";
+import type { World } from "../../play/world";
+import type { BoardNow, BoardPart } from "../../room/boardpart";
+import type { RoomPage } from "../../room/page";
+import { message, morning, nightLine, notices, report, saves } from "./hud";
+import { colour, nameOf, onScreen, people, rowOf, runOf } from "./testscreen";
 
 const screen = onScreen();
 const { draws, wait, texts, press } = screen;

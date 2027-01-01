@@ -2,13 +2,13 @@
  * The day and its quota on the screen of a room, from the morning until the report at night. This file loads the two style sheets of those
  * screens, in this order, and no other one does.
  */
-import "../morning.css";
-import "../night.css";
-import type { BoardNow, BoardPart } from "../boardpart";
-import { BuzzCard } from "../buzzcard";
-import { useNotices } from "../daynotices";
-import { Morning } from "../morning";
-import { KeepsDay, Night, NightLine } from "../night";
+import "./hud-morning.css";
+import "./hud-night.css";
+import type { BoardNow, BoardPart } from "../../room/boardpart";
+import { BuzzCard } from "./hud-message";
+import { Morning } from "./hud-morning";
+import { KeepsDay, Night, NightLine } from "./hud-night";
+import { useNotices } from "./hud-notices";
 
 /** The message on their phone: the quota is there, or a friend wants to end the day. */
 export const message: BoardPart = {

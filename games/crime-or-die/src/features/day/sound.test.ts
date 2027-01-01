@@ -4,8 +4,8 @@
  */
 import { describe, expect, test } from "vitest";
 import type { DayNow } from "../../play/daynow";
-import type { Hearing } from "../part";
-import { bells } from "./sky";
+import type { Hearing } from "../../sound/part";
+import { bells } from "./sound";
 
 /** Somebody who listens: gives what they hear of each moment. */
 function somebody() {

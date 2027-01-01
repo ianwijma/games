@@ -6,11 +6,11 @@
 import * as shell from "@games/react";
 import { act } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { PATIENCE, type Report } from "../play/run";
-import { KeepsDay, Night, NightLine } from "./night";
-import pins from "./night.json";
-import type { RoomPage } from "./page";
-import { colour, onScreen, people, rowOf, runOf } from "./testdayscreen";
+import { PATIENCE, type Report } from "../../play/run";
+import type { RoomPage } from "../../room/page";
+import { KeepsDay, Night, NightLine } from "./hud-night";
+import pins from "./hud-night.json";
+import { colour, onScreen, people, rowOf, runOf } from "./testscreen";
 
 const screen = onScreen();
 const { draws, wait, texts, button, press } = screen;

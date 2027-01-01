@@ -1,12 +1,12 @@
 /** What everybody has to know at a moment of the day, one line at a time. What else happens in the city stands at the same place. */
 import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";
-import { clockOf } from "../designer/clock";
-import { moneyText } from "../designer/moneytext";
-import { EVENING, isWaiting, LAST_CALL, type Run } from "../play/run";
-import type { Notice, Says } from "./boardpart";
-import { whoFirst } from "./daywords";
-import type { RoomPage } from "./page";
+import { clockOf } from "../../designer/clock";
+import { moneyText } from "../../designer/moneytext";
+import { EVENING, isWaiting, LAST_CALL, type Run } from "../../play/run";
+import type { Notice, Says } from "../../room/boardpart";
+import type { RoomPage } from "../../room/page";
+import { whoFirst } from "./app-words";
 
 /** Milliseconds between two looks at the clock, and seconds until it says again that everybody sees their cash. */
 const [LOOK, QUIET] = [400, 60];

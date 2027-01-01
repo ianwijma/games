@@ -2,9 +2,9 @@
 import { GameError } from "@games/game";
 import { homesOf } from "../../play/homes";
 import { canForce } from "../../play/run";
-import type { Acts } from "../act";
-import { tomorrow } from "../cities";
-import { pick, say } from "../run";
+import type { Acts } from "../../room/act";
+import { tomorrow } from "../../room/cities";
+import { pick, say } from "../../room/run";
 
 export const DAY_ACTS = {
   ready: {

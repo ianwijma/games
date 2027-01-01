@@ -1,7 +1,7 @@
 /** Today, on the phone: the day and its quota. Only in a game that has those. */
 import { APP_ICONS } from "../../designer/phone";
-import type { RoomApp } from "../apppart";
-import { Today } from "../today";
+import type { RoomApp } from "../../room/apppart";
+import { Today } from "./app-today";
 
 export const today: RoomApp = {
   ...{ id: "today", name: "Today", colour: "#ffc76a", icon: APP_ICONS.today },

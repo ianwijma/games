@@ -1,6 +1,6 @@
 /** The message about the day, on the phone that is still in their pocket (feedback 278). When it comes: `buzz.tsx`. What it says: `card.ts`. */
-import { APP_ICONS } from "../designer/phone";
-import type { Buzz } from "./card";
+import { APP_ICONS } from "../../designer/phone";
+import type { Buzz } from "../../room/card";
 
 export function BuzzCard({
   buzz: { card, read },

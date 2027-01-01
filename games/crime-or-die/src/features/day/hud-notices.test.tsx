@@ -4,12 +4,12 @@
  * something that happened: `notices.test.tsx`.
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import type { Run } from "../play/run";
-import type { Says } from "./boardpart";
-import { useNotices } from "./daynotices";
-import type { RoomPage } from "./page";
-import { nameOf, onScreen, runOf } from "./testdayscreen";
-import type { TownEvent } from "./wire";
+import type { Run } from "../../play/run";
+import type { Says } from "../../room/boardpart";
+import type { RoomPage } from "../../room/page";
+import type { TownEvent } from "../../room/wire";
+import { useNotices } from "./hud-notices";
+import { nameOf, onScreen, runOf } from "./testscreen";
 
 const screen = onScreen();
 const { draws, wait } = screen;

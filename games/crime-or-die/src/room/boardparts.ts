@@ -25,7 +25,7 @@ import type { BoardPart, Says } from "./boardpart";
 
 // The sheets of the day load behind those of the hit list and the jobs, and before that of a boat race. So it has a row of its own.
 
-import { message, morning, nightLine, notices, report, saves } from "./boardparts/day";
+import { message, morning, nightLine, notices, report, saves } from "../features/day/hud";
 
 // And what loads behind it.
 
