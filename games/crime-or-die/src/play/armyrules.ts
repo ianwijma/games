@@ -18,6 +18,7 @@ import {
   NEXT_SQUAD,
   NEXT_TANK,
   ROLLS,
+  SQUAD,
   STANDS_OFF,
   TANK,
   TANKS,
@@ -31,10 +32,29 @@ import type { Loose } from "./loose";
 import type { Officer, Patrol } from "./patrol";
 import { TICK } from "./patroltick";
 import type { Police } from "./police";
+import type { PoliceCar } from "./policecar";
 import type { File } from "./policefile";
 import type { Spot } from "./premises";
 import { type Gun, Turret } from "./turret";
 
+/** The tank. It has a clock of its own, one at a time and not without end: see `rollsOut`. */
+export const tank = {
+  name: TANK,
+  side: "army",
+  // A bullet is of no use against a tank.
+  armour: 0.03,
+  // Five rockets, or three shells of another tank.
+  blast: 0.16,
+  crew: ["soldier", "soldier"],
+} as const satisfies PoliceCar;
+/** The armoured carrier, with its squad (feedback 232). From heat 6 on nothing else is sent: see `mobilises`. */
+export const carrier = {
+  name: CARRIER,
+  side: "army",
+  armour: 0.25,
+  crew: SQUAD,
+  many: (heat) => (heat >= ARMY ? Number.POSITIVE_INFINITY : 0),
+} as const satisfies PoliceCar;
 const OURS: ReadonlySet<string | undefined> = new Set([TANK, CARRIER]);
 /** Something that the army drives, by its name. The same as `ofArmy` of the list of all police cars, which a feature may not ask. */
 export const isOurs = (name: string | undefined): boolean => OURS.has(name);

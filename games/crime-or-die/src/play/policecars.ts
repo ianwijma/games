@@ -8,13 +8,12 @@
  * Numbers and types only, so the rules, the drawing and the sound can all ask it. `law.ts` never takes anything from here: these take
  * their heat from there.
  */
+import { carrier, tank } from "./armyrules";
 import type { PoliceCar, Side } from "./policecar";
 import { agents } from "./policecars/agents";
 import { boat } from "./policecars/boat";
-import { carrier } from "./policecars/carrier";
 import { patrol } from "./policecars/patrol";
 import { riot } from "./policecars/riot";
-import { tank } from "./policecars/tank";
 import { van } from "./policecars/van";
 
 const LIST = [
