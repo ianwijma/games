@@ -3,11 +3,11 @@ import { createRealtimeTable } from "@games/realtime/testing";
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { fromQuery } from "../map/link";
+import { homesOf } from "../play/homes";
 import { hourAt } from "./clock";
 import { tidyConfig } from "./config";
 import { game } from "./game";
 import type { Action, Gone } from "./head";
-import { homesOf } from "./homes";
 import { type Handle, idOf, must, open, pose, says, type Table, tracked } from "./testtable";
 import { parseControls, type Report, readNear, readSeats } from "./wire";
 

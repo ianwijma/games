@@ -7,13 +7,13 @@ import type { FeedbackApi } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import type { AppPart, Hands } from "../designer/apppart";
 import type { Wants } from "../features/jobs/types";
+import type { Run } from "../play/run";
 import type { Buzz } from "./buzz";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./head";
 import type { JobCall } from "./jobcall";
 import type { useUnread } from "./news";
 import type { RoomPage } from "./page";
-import type { Run } from "./run";
 import type { Controls, Snapshot, TownEvent } from "./wire";
 
 export type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;

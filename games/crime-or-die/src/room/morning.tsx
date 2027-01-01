@@ -12,12 +12,12 @@ import { moneyText } from "../designer/moneytext";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
 import { ZONE_LABELS } from "../map/settings";
+import { homesOf } from "../play/homes";
 import { farText } from "../play/placewords";
+import { type Run, VOTE } from "../play/run";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
-import { homesOf } from "./homes";
 import type { RoomPage } from "./page";
-import { type Run, VOTE } from "./run";
 
 /** Pixels from a safehouse to a finger that still means it, and milliseconds between two pictures. */
 const [FINGER, IDLE] = [44, 100];

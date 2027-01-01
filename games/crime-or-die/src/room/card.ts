@@ -1,5 +1,5 @@
 /** What the phone has to say about the day by itself, and what they can answer (feedback 278). No screen: see `buzz.tsx`. */
-import { isWaiting, madeIt, type Run } from "./run";
+import { isWaiting, madeIt, type Run } from "../play/run";
 
 /** What a button on it does: they want the day to end, they take that back, or they only put the card away. */
 export type Answer = "yes" | "back" | "away";

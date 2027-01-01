@@ -14,6 +14,7 @@ import { fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
+import type { Run } from "../play/run";
 import { MODELS, NOTHING_WANTED } from "../play/wanted";
 import { seedOf } from "./cities";
 import { LiveCity } from "./city";
@@ -21,7 +22,7 @@ import { game, lobbyOf } from "./game";
 import type { Gone, Head } from "./head";
 import { LEVEL_PIECE, openOld, putOld } from "./levels";
 import oldsave from "./oldsave.json";
-import { newRun, type Run } from "./run";
+import { newRun } from "./run";
 import { DULL, HOMES, TestDay, twoHomes } from "./testday";
 import { NEUTRAL } from "./wire";
 

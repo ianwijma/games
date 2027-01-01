@@ -5,9 +5,9 @@
 import type { PlayerId } from "@games/game";
 import { useCallback, useEffect, useState } from "react";
 import { APP_ICONS } from "../designer/phone";
+import type { Run } from "../play/run";
 import { type Card, cardOf } from "./card";
 import type { RoomPage } from "./page";
-import type { Run } from "./run";
 import "./buzz.css";
 
 /** Milliseconds between two looks, until the one about who was at the bank is gone, and that a card stays without an answer. */
