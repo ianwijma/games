@@ -5,23 +5,9 @@
  *
  * Everything lies in flat arrays and a step makes nothing new, so a phone never has to clean up after it.
  */
+import { CAR, type LimpBody, PART, WALL } from "./limp";
 
-/** The points, by their number. `L` is the side of `b` above zero, as in `draw/folk/figure.ts`. */
-export const PART = {
-  head: 0,
-  shoulderL: 1,
-  shoulderR: 2,
-  elbowL: 3,
-  elbowR: 4,
-  handL: 5,
-  handR: 6,
-  hipL: 7,
-  hipR: 8,
-  kneeL: 9,
-  kneeR: 10,
-  footL: 11,
-  footR: 12,
-} as const;
+/** How many points there are: see `PART`. */
 export const PARTS = 13;
 /** The four that make the trunk. */
 const TRUNK = [PART.shoulderL, PART.shoulderR, PART.hipL, PART.hipR] as const;
@@ -119,8 +105,6 @@ const [STILL, QUIET] = [0.28, 0.3];
 /** Numbers per box in `Doll.boxes`: middle, direction, half sizes, bottom, top, speed, and what it is. */
 export const BOX = 11;
 export const MOST_BOXES = 10;
-/** What a box is. The front of a car is lower than the rest, so it takes somebody by the legs. */
-export const [WALL, THING, CAR] = [0, 1, 2];
 /** Metres round a car where somebody who lies flat still counts as under it. */
 const UNDER = 0.3;
 
@@ -159,7 +143,7 @@ export type Mode =
   /** Back on their feet. */
   | "rise";
 
-export class Doll {
+export class Doll implements LimpBody {
   /** Where every point is, and where it was one small step ago. Heights count from the street. */
   readonly p = new Float64Array(PARTS * 3);
   private readonly o = new Float64Array(PARTS * 3);

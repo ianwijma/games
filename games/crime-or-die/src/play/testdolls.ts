@@ -19,8 +19,8 @@ import { Dolls } from "./dolls";
 import type { Guest, Hero } from "./guest";
 import { Floors } from "./height";
 import type { Kerb, Wall } from "./kerb";
+import { PART } from "./limp";
 import type { Loose } from "./loose";
-import { PART } from "./ragdoll";
 import type { Town } from "./town";
 
 type Spot = { x: number; y: number };

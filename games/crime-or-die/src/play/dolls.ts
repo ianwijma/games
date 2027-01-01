@@ -10,7 +10,8 @@ import { inBox, STEP, speedOf } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { type Company, isHall } from "../shops/company";
 import { carOf, type Guest } from "./guest";
-import { BOX, CAR, Doll, FLINCHES, MOST_BOXES, PART, PARTS, RISE, WALL } from "./ragdoll";
+import { CAR, type Limps, PART, SHOP_FLOOR, WALL } from "./limp";
+import { BOX, Doll, FLINCHES, MOST_BOXES, PARTS, RISE } from "./ragdoll";
 import { solidsNear, solidsOf } from "./solid";
 import type { Town } from "./town";
 import type { Rider } from "./vessel";
@@ -35,8 +36,6 @@ const [LANDS, SMACKS] = [2.4, 3.2];
 const [SPOTS, WALLS] = [0.11, 0.3];
 /** How a friend is when they are on their feet. "inside" is that in a shop, and "station" on a platform. */
 const UPRIGHT = new Set(["stand", "walk", "run", "inside", "station"]);
-/** How high the floor of a shop is drawn. */
-export const SHOP_FLOOR = 0.05;
 
 /** Where somebody is, as everybody agrees on. */
 interface Spot {
@@ -78,7 +77,7 @@ export interface Limp {
   ty: number;
 }
 
-export class Dolls {
+export class Dolls implements Limps {
   readonly all = new Map<object, Limp>();
   private readonly spare: Doll[] = [];
   private readonly causes = new Map<object, { cause: Cause; at: number }>();
