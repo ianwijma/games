@@ -5,7 +5,7 @@
  */
 import type { Raise } from "./airport";
 import type { Extras } from "./extras";
-import { Plot } from "./landmarks";
+import { Plot } from "./landmarks/plot";
 import type { Wish } from "./malls";
 import { cos, type Rng, sin, TAU } from "./num";
 import type { Poly } from "./poly";
