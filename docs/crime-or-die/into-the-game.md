@@ -48,6 +48,7 @@ So the work is split.
 | `play/ground.ts`      | What lies under a spot: road, grass, sand or water                                                  |
 | `play/town.ts`        | Everything loose or alive that belongs to nobody. Knows a list of guests, no screen, no keys        |
 | `play/world.ts`       | One character in a town: walk, climb, swim, fall, drive, get in and out                             |
+| `play/wish.ts`        | What they want in one step: how they steer, walk and aim, and which keys they hold                   |
 | `play/indoors.ts`     | Shops, malls, hotels and food carts for one character                                               |
 | `people/health.ts`    | Health and armour, what hurts how much, and being down                                              |
 | `people/arms.ts`      | Every weapon as data: how fast, how far, and what it does                                           |

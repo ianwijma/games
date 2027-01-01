@@ -1,8 +1,8 @@
 /**
- * Somebody who plays, in the town: what makes them, what the town and the screen may ask of them, the order of a step in `move`, and what
- * the one key does first in `use`. What they do in it is in `world/`, one file for each thing. A name that many use, or that a test makes up,
- * stays here as one line that hands it on: see `part.ts`. Who else wants something of a part asks the part: `me.deck.carried()`. Everything
- * that is not theirs alone is in `town.ts`, and the shops they go into in `indoors.ts`. No screen and no dice of its own.
+ * Somebody who plays, in the town: what makes them, what the town and the screen may ask of them, and the order of a step in `move`. What they
+ * do in it is in `world/`, one file for each thing. A name that many use, or that a test makes up, stays here as one line that hands it on: see
+ * `part.ts`. Who else wants something of a part asks the part: `me.deck.carried()`. Everything that is not theirs alone is in `town.ts`, and
+ * the shops they go into in `indoors.ts`. No screen and no dice of its own.
  */
 import { type Box, type Help, STEP } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
@@ -75,6 +75,7 @@ import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
+import { boards, leave, usesKey } from "./world/onekey";
 import { along, swayed, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Special } from "./world/special";
@@ -688,52 +689,22 @@ export class World extends Indoors implements Guest {
     return drop(this);
   }
 
-  // --- What the one key does first ---
+  // --- What the one key does first: see `world/onekey.ts` ---
 
-  /**
-   * What stands at their stop, when they want that more than what they can get into. On a platform they always do. But a car
-   * right beside them comes before a bus that stands a few steps away.
-   */
   boards(): Choice | null {
-    const [first] = this.choices();
-    const door = first?.bus ? this.within() : null;
-    return first && (!door || door.line) ? first : null;
+    return boards(this);
   }
-
-  /**
-   * Out of what they are in. Otherwise what they want most here (row 340): the bag beside them, the tram or the train at
-   * their platform, the car next to them, or a crane.
-   */
   use(): boolean {
-    if (this.held) return false;
-    if (this.hideout.climbsOut()) return true;
-    // On a low deck they get with a key of its own: this one is for its wheel.
-    const climbs = this.ladder()?.low === false && this.climbAboard();
-    if (this.getUpFromTable() || this.usesWaterDoor() || climbs) return true;
-    if (this.pullsOpen() || this.jumpsOver()) return true;
-    if (this.leave() || this.pickUp()) return true;
-    // Down again goes with another key.
-    if ((this.job?.can !== "put" && this.handles()) || this.openGate()) return true;
-    if (this.loadsUp()) return true;
-    if (this.reads() || this.talks()) return true;
-    const line = this.boards();
-    line?.act();
-    if (line !== null || this.getIn() || this.workCrane() || this.play()) return true;
-    return this.hideout.climbsIn();
+    return usesKey(this);
+  }
+  leave(): boolean {
+    return leave(this);
   }
   get barrel() {
     return this.fight.barrel;
   }
   get self(): this {
     return this;
-  }
-  /** Out of the car they sit in, or down from the crane. */
-  leave(): boolean {
-    const { hero, machines } = this;
-    if (this.held) return false;
-    if (!machines.run) return carOf(hero) !== null && this.getOut();
-    machines.stop();
-    return true;
   }
 
   // --- Who buys what they stole: see `features/dealers/player.ts`. And supplies out of a yard: `features/warehouses/player.ts` ---

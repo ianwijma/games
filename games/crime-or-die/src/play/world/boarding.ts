@@ -1,6 +1,6 @@
 /**
  * Getting in and out: what they could get into from where they stand, the wheel of it, and where they come out. What the one key does
- * first when there is more than one thing for it: `use` in `world.ts`. No screen.
+ * first when there is more than one thing for it: `onekey.ts`. No screen.
  */
 import { type Box, inBox, speedOf } from "../../drive/car";
 import { isBoat, isCargo, ON_ROUND, TRAMCAR, vehicleOf } from "../../drive/vehicles";
