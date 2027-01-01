@@ -8,6 +8,8 @@
 import type { Quit } from "../designer/phone";
 import { hitList } from "../features/hitlist/app";
 import { oddJobs } from "../features/jobs/app";
+// The cards of two apps, the hit list and the cars that somebody wants. Behind the sheets of those features, and before all others.
+import "./wanted.css";
 import type { Props, RoomApp } from "./apppart";
 import { chat } from "./apps/chat";
 import { today } from "./apps/day";

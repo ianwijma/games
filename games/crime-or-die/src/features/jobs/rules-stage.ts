@@ -73,7 +73,7 @@ export function beforeDealer(
   what: "chop" | "press",
   least: number,
 ): Spot | null {
-  const all = town.dealers.all
+  const all = town.systems.dealers.all
     .filter((p) => p.what === what)
     .sort((a, b) => between(a, from) - between(b, from));
   const pad = all.find((p) => between(p, from) > least) ?? all[0];

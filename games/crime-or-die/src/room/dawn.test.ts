@@ -108,9 +108,9 @@ describe("another day", () => {
 
   test("a buyer pays a bit more again for what they had enough of", () => {
     const room = open(1);
-    const { sold } = room.live.town.dealers;
+    const { sold } = room.live.town.systems.dealers;
     sold.set("merrow", 3).set("goliard", 1);
     room.dawn();
-    expect([...room.live.town.dealers.sold]).toEqual([["merrow", 2]]);
+    expect([...room.live.town.systems.dealers.sold]).toEqual([["merrow", 2]]);
   });
 });

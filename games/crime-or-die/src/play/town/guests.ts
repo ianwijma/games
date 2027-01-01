@@ -95,7 +95,7 @@ export function putOut(town: Town, car: Loose) {
 }
 /** On a hook, or in the hands of a buyer. */
 export function isHeld(town: Town, c: Loose): boolean {
-  return town.dealers.has(c) || town.guests.some((g) => g.holds(c));
+  return town.systems.dealers.holds(c) || town.guests.some((g) => g.holds(c));
 }
 /** Money for who did it. When there is only one, it was them. `found`: somebody else earned it before. */
 export function earn(

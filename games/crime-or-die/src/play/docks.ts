@@ -2,7 +2,9 @@
  * Where somebody buys boats that were stolen: a mat of light on the water, beside a pier with many boats. Whoever sells there
  * steps off onto that pier. Where they are follows from the map alone, so every device knows the same ones. No screen.
  */
+import { ashore } from "./afloat";
 import type { Kerb } from "./kerb";
+import type { Town } from "./town";
 import type { Shore } from "./waterdoor";
 
 export interface Dock {
@@ -72,4 +74,21 @@ export function docksOf({ moored, wet, blocked, berth, foot }: Waters): Dock[] {
     }
   }
   return out.map(({ island: _, ...dock }) => dock);
+}
+
+/** Those of this town. */
+export function docksIn(town: Town): Dock[] {
+  const { ground, stands, flow } = town;
+  // Not where a crane or a ship is at work.
+  const blocked = (x: number, y: number) => !flow.works.isClear(x, y, 6);
+  // A boat of the most usual size, along the pier.
+  const boat = { long: 7, wide: 2.4, vx: 0, vy: 0, spin: 0, mass: 1 };
+  return docksOf({
+    ...{ moored: stands.moored, wet: ground.wet, blocked },
+    berth: (k) => town.berth(k),
+    foot: (x, y, dir) => {
+      const at = ashore({ x, y, dir, ...boat }, ground, () => true);
+      return at.dry ? { x: at.x, y: at.y } : null;
+    },
+  });
 }

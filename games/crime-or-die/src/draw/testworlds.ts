@@ -193,7 +193,7 @@ function job(s: Studio): Picture {
   const { me, town } = set;
   s.run(1);
   const car = parking(set, pad);
-  town.dealers.cubes.push({ x: x + 6, y, colour: RED, turn: 0.3 });
+  town.systems.dealers.cubes.push({ x: x + 6, y, colour: RED, turn: 0.3 });
   town.mess.splash(x + 2, y + 2, 3, 0);
   const wanted = car("merrow", 0, 6, 0, { from: "wanted:1" });
   car("tamsin", -5, 6, 0, { from: "aimed" });
@@ -748,7 +748,7 @@ function everything(s: Studio, city: City): Picture {
   s.pretend(town, "waterDoors", [{ ...door, x: x - 4, y: y + 4 }]);
   s.pretend(town.systems.races, "course", { ...course, start: { x: x + 9, y: y + 9 } });
   town.mess.splash(x + 2, y + 2, 3, 0);
-  town.dealers.cubes.push({ x: x + 6, y, colour: RED, turn: 0.3 });
+  town.systems.dealers.cubes.push({ x: x + 6, y, colour: RED, turn: 0.3 });
   car("merrow", 0, 6, 0, { from: "wanted:1" });
   car("army-tank", 13, 3, 3, { locks: true, arm: 0.3 });
   const burns = { x: x + 4, y: y + 5, h: 0, high: 2, size: 2, since: town.now, left: 9, water: 9 };
@@ -843,7 +843,7 @@ function pressed(s: Studio): Picture {
   const set = s.play(pad.x + 4, pad.y + 4, NOBODY);
   s.run(0.3);
   const car = parking(set, pad)("merrow", 0, 0);
-  set.town.dealers.deals.push({ pad, car, t: 2.5, gap: 2 });
+  set.town.systems.dealers.deals.push({ pad, car, t: 2.5, gap: 2 });
   return s.shoot(8);
 }
 /** A ferry that somebody took, with one ramp down and one halfway. */

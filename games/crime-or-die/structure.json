@@ -382,6 +382,7 @@
       "play/cutters.ts",
       "play/dealers.ts",
       "play/depths.ts",
+      "play/docks.ts",
       "play/drivers.ts",
       "play/fight.ts",
       "play/floor.ts",

@@ -22,6 +22,7 @@ import { SHIPS } from "../features/ships/host";
 import { WAREHOUSES } from "../features/warehouses/host";
 import type { Handlers, Hears } from "./handler";
 import { BREAKING } from "./hear/breaking";
+import { DEALERS } from "./hear/dealers";
 import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";
 import { LIFE } from "./hear/life";
@@ -43,6 +44,7 @@ const LIST = [
   FIRES,
   HELICOPTERS,
   MONEY,
+  DEALERS,
   BANKS,
   JOBS,
   WAREHOUSES,

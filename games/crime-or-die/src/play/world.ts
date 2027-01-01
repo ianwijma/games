@@ -76,7 +76,7 @@ import { Helping } from "./world/helping";
 import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
-import { saleHere, sell } from "./world/selling";
+import { closestDealer, saleHere, sell, visitDealer } from "./world/selling";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
@@ -85,12 +85,10 @@ import {
   airportSpot,
   boatAt,
   boatsHere,
-  closestDealer,
   marinaAt,
   marinasHere,
   visitAirport,
   visitBoat,
-  visitDealer,
   visitHighway,
   visitMarina,
   visitPavement,
@@ -246,7 +244,7 @@ export class World extends Indoors implements Guest {
     return this.town.stands.garages;
   }
   get dealers() {
-    return this.town.dealers;
+    return this.town.systems.dealers;
   }
   get now(): number {
     return this.town.now;

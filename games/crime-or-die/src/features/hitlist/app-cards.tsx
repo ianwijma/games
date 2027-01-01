@@ -1,7 +1,7 @@
 /**
  * Their own three jobs of today on the phone (row 50): three cards. The line at the top, for who is in the middle of one, is in
- * `hud-line.tsx`, and the rules are in `rules.ts`. The cards look like those of the cars that somebody wants, so that app loads the style
- * sheet of them: `room/wanted.css`. What is different here is in `app.css`.
+ * `hud-line.tsx`, and the rules are in `rules.ts`. The cards look like those of the cars that somebody wants: the style
+ * sheet of both is `room/wanted.css`, and `room/apps.tsx` loads it. What is different here is in `app.css`.
  */
 import type { ReactElement } from "react";
 import { useBeat } from "../../designer/beat";

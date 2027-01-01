@@ -545,8 +545,9 @@ describe("the small map", () => {
     ["a car", "car"],
     ["a boat", "boat"],
     ["a job of the group", "job"],
+    ["a boat, in a job of the group", "boat job"],
   ])("one of everything, each in its place in the order: in %s", (_, what) => {
-    const [boat, busy] = [what === "boat", what === "job"];
+    const [boat, busy] = [what.includes("boat"), what.includes("job")];
     const job = busy ? { marks: [["goal", ME.x + 48, ME.y]] } : null;
     const world = oneOfAll({ job, hero: { car: drives(0, boat ? "boat" : "car") } });
     shows(world, { leads: leadsOf({ guide: at(50), own: at(52) }) });

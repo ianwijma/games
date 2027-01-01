@@ -247,7 +247,7 @@ describe("the days and the quota", () => {
     // What they bought stays, also in the new town.
     expect(must(live.guests.get(ann)).ups).toEqual(noOwn());
     expect(must(live.guests.get(bo)).ups).toEqual({ ...noOwn(), vest: 1 });
-    expect(live.town.dealers.better).toBe(1);
+    expect(live.town.systems.dealers.better).toBe(1);
     // The pages hear that nothing is gone any more.
     const cache = must(t.sessions[1]).area?.get() as Gone;
     expect(cache.whole).toBe(true);

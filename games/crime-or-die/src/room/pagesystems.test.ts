@@ -152,6 +152,15 @@ const ON_A_PAGE: {
   // For the owner's device alone: no explosion runs on a page, a bottle only flies there, and its fires do not go on. A window that somebody
   // breaks by hand or with a car is `cracks`, and goes up by `tearDown` of `Mirror`.
   glass: { blast: "same", lights: "same", litBy: "same", throughWindow: "same" },
+  dealers: {
+    ...{ sell: "page", unloads: "page" },
+    // Who is where, and what they pay, a page works out by itself from the same map and the same list.
+    ...{ at: "same", on: "same", offer: "same", loadOf: "same", wish: "same" },
+    // What is sold goes on here as in the town, and a night throws it away.
+    ...{ start: "same", goesOn: "same", holds: "same", overnight: "same" },
+    // A page has no town of yesterday.
+    inherits: "same",
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
@@ -163,7 +172,7 @@ const replacedIn = (name: keyof Systems): string[] => {
 
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
-    ...["trade", "leftWheel", "leftSeat", "docks.follows", "rollsOn", "shells.follows"],
+    ...["dealers.follows", "leftWheel", "leftSeat", "docks.follows", "rollsOn", "shells.follows"],
     ...["rafts.follows", "oil.follows", "depths.follows", "ships.drags([], bags)"],
     ...["dirty", "fades"],
   ]);
