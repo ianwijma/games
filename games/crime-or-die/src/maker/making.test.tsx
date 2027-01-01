@@ -57,10 +57,13 @@ describe("a link opens", () => {
     await opens(linkOf({}, { code: "AAAAAA" }));
     await page.made();
     expect(message()).toContain(`AAAAAA became ${page.view.city?.code}`);
-    // That stays until they have read it.
+    // That stays until they have read it, and goes before any other word.
     await page.waits(10_000);
+    await page.types("#cod-spot", "nowhere");
+    await page.presses("Go");
+    expect(message()).toContain("AAAAAA became");
     await page.presses("OK", ".cod-message");
-    expect(message()).toBeNull();
+    expect(message()).toContain("Type a spot");
   });
   test("of an older map maker: a word about it, for seven seconds", async () => {
     await opens(linkOf({}, { generator: GENERATOR_VERSION - 1 }));
