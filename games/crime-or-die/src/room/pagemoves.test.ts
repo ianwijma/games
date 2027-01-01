@@ -644,4 +644,35 @@ describe("a loose car", () => {
     shows(101.45);
     expect(send).toHaveBeenCalledTimes(3);
   });
+
+  test("a push that waited still goes there when they sit in that car themselves by then", () => {
+    const { mirror, me, shows, knows, c } = rolls();
+    const send = vi.spyOn(mirror, "send");
+    mirror.now = 50;
+    knows(c).pushed = 49.95;
+    Object.assign(knows(c).give, { dvx: 1, dvy: 2, dspin: 3, hard: 4 });
+    shows(101.1);
+    expect(send).not.toHaveBeenCalled();
+    me.hero.car = c;
+    mirror.now = 50.1;
+    shows(101.2);
+    expect(send.mock.calls).toEqual([[["ram", "c:7", 1, 2, 3, 4]]]);
+  });
+
+  test("every car has a push of its own", () => {
+    const own = open();
+    // From the first picture on: a car begins without any push, also when others had one before.
+    const send = vi.spyOn(own.mirror, "send");
+    own.hears(101, { cars: [7, 8].map((id) => car(id, { look: carLook({ was: id }) })) });
+    own.shows(101);
+    const [seven, eight] = [7, 8].map((id) => own.knows(own.numbered(id)).give);
+    // As `meet` does: it adds to what is there.
+    must(seven).dvx += 1;
+    must(seven).hard = 4;
+    must(eight).dvy += 2;
+    must(eight).hard = 5;
+    own.mirror.now = 50;
+    own.shows(101.05);
+    expect(send.mock.calls).toEqual([[["ram", "c:7", 1, 0, 0, 4]], [["ram", "c:8", 0, 2, 0, 5]]]);
+  });
 });

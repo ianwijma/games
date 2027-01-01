@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { type Big, bigOf, takingsOf } from "../casino/moments";
 import type { TableView } from "../casino/table";
 import type { Takings } from "../casino/takings";
-import { dollars } from "./casinoparts";
+import type { Says } from "./panel";
 
 /** How many device pixels of the panel one of these pixels is. Big ones, as the city has. */
 const PIXEL = 3;
@@ -85,18 +85,8 @@ interface Win {
   says: string;
   big: Big;
 }
-/** The same words as below the game: what they won on top of their bet. */
-function saysOf(table: TableView, { won, bet }: Takings): string {
-  // A thing in their pocket is no money yet.
-  if (table.game === "claw") {
-    return table.got.some(([, sold]) => sold === false) ? "Yours!" : `+${dollars(won)}`;
-  }
-  if ("got" in table && table.got !== null && !table.sold) return "Yours!";
-  const plays = ["cans", "brakes", "bonk"].includes(table.game);
-  return `+${dollars(plays ? won : won - bet)}`;
-}
 /** Looks at the table, and says so when there is something to celebrate. */
-function useWin(table: TableView | null): Win | null {
+function useWin<V extends TableView>(table: V | null, says: Says<V>): Win | null {
   const [win, setWin] = useState<Win | null>(null);
   const was = useRef<{ game: string; own: Takings } | null>(null);
   useEffect(() => {
@@ -109,14 +99,15 @@ function useWin(table: TableView | null): Win | null {
     if (own.won === 0 || (!fresh && old.own.won > 0)) return;
     const big = bigOf(own);
     if (big === 0) return;
-    const says = saysOf(table, own);
-    setWin((w) => ({ n: (w?.n ?? 0) + 1, says, big }));
-  }, [table]);
+    const said = says(table, own);
+    setWin((w) => ({ n: (w?.n ?? 0) + 1, says: said, big }));
+  }, [table, says]);
   return win;
 }
 
-export function Party({ table }: { table: TableView | null }) {
-  const win = useWin(table);
+/** `says`: what stands between the coins. It has to be given: what is right for most games is wrong for the next one. See `winwords.ts`. */
+export function Party<V extends TableView>({ table, says }: { table: V | null; says: Says<V> }) {
+  const win = useWin(table, says);
   const [over, setOver] = useState(0);
   const picture = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
