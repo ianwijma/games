@@ -30,7 +30,8 @@ const box = (x0: number, x1: number, y0: number, y1: number, more: Partial<Part>
 const roof = (x0: number, x1: number, y0: number, y1: number, up: number, skin = 1): Part =>
   box(x0, x1, y0, y1, { z0: 1, up, skin });
 
-export const DESIGNS: Design[] = [
+/** What stands in the zones, one zone after the other. */
+const USUAL: readonly Design[] = [
   // Downtown
   {
     name: "tower",
@@ -436,8 +437,8 @@ export const DESIGNS: Design[] = [
   },
 ];
 
-// The places a player looks for. All of them have a flat roof, for the sign on it.
-DESIGNS.push(
+/** The places a player looks for. All of them have a flat roof, for the sign on it. */
+const SIGNED: readonly Design[] = [
   {
     name: "bank",
     zones: {},
@@ -498,10 +499,10 @@ DESIGNS.push(
     zones: {},
     parts: [box(0, 1, 0.04, 1, { shop: true }), box(0.2, 0.8, 0, 0.06, { cap: 5, up: 2, skin: 2 })],
   },
-);
+];
 
-// The airport and the landmarks put these up themselves, so they are in no zone.
-DESIGNS.push(
+/** The airport and the landmarks put these up themselves, so they are in no zone. */
+const PUT_UP: readonly Design[] = [
   {
     name: "mall",
     zones: {},
@@ -583,13 +584,12 @@ DESIGNS.push(
       roof(0.48, 0.52, 0.48, 0.52, 9, 2),
     ],
   },
-);
+];
 
 /** A row of shops in one design: a door and windows on the street. */
 const shop = { shop: true };
-// A busier city: neon downtown, big stores with a car park, and shops made for one thing. New ones go at
-// the end, because a building remembers its design by its number.
-DESIGNS.push(
+/** A busier city: neon downtown, big stores with a car park, and shops made for one thing. */
+const BUSIER: readonly Design[] = [
   {
     name: "crown-tower",
     zones: { downtown: 9 },
@@ -932,7 +932,7 @@ DESIGNS.push(
     most: 1,
     parts: [box(0, 1, 0.04, 0.8, { up: 1, ...shop }), box(0.62, 0.94, 0.8, 1, { cap: 3, skin: 1 })],
   },
-);
+];
 
 /** Houses against each other, each with its own gable to the street. */
 const rowOf = (count: number, ridge: number, shift: number): Part[] =>
@@ -943,8 +943,8 @@ const rowOf = (count: number, ridge: number, shift: number): Part[] =>
       turned: true,
     }),
   );
-// What the themes at the end of `themes.ts` are known for.
-DESIGNS.push(
+/** What the themes at the end of `themes.ts` are known for. */
+const KNOWN_FOR: readonly Design[] = [
   {
     name: "lantern-block",
     zones: {},
@@ -1010,10 +1010,10 @@ DESIGNS.push(
       box(0.72, 0.98, 0.2, 1),
     ],
   },
-);
+];
 
-// Schools and hospitals with a block of their own: see `campus.ts`.
-DESIGNS.push(
+/** Schools and hospitals with a block of their own: see `campus.ts`. */
+const CAMPUS: readonly Design[] = [
   {
     name: "school-comb",
     zones: {},
@@ -1080,27 +1080,24 @@ DESIGNS.push(
       box(0.4, 0.6, 0.12, 0.3, { cap: 5, skin: 4 }),
     ],
   },
-);
+];
 
-// The mansions of the rich island, and what stands in their gardens.
-DESIGNS.push(...MANSIONS);
-
-// The prison of the rough island: its yard is a hole in the middle. As in `shops/prisonplans.ts`.
-DESIGNS.push({
-  name: "prison",
-  zones: {},
-  parts: [
-    box(0, 1, 0, 0.28),
-    box(0, 0.3, 0.28, 0.574),
-    box(0.7, 1, 0.28, 0.574),
-    box(0, 1, 0.574, 1),
-    // Glass over the day rooms of both wings.
-    box(0.08, 0.18, 0.3, 0.7, { up: 1.4, skin: 4 }),
-    box(0.82, 0.92, 0.3, 0.7, { up: 1.4, skin: 4 }),
-  ],
-});
-// And what stands round it: the lodge in the wall, the wall itself, and a tower with a room of glass on every corner.
-DESIGNS.push(
+/** The prison of the rough island: its yard is a hole in the middle. As in `shops/prisonplans.ts`. */
+const PRISON: readonly Design[] = [
+  {
+    name: "prison",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 0.28),
+      box(0, 0.3, 0.28, 0.574),
+      box(0.7, 1, 0.28, 0.574),
+      box(0, 1, 0.574, 1),
+      // Glass over the day rooms of both wings.
+      box(0.08, 0.18, 0.3, 0.7, { up: 1.4, skin: 4 }),
+      box(0.82, 0.92, 0.3, 0.7, { up: 1.4, skin: 4 }),
+    ],
+  },
+  // And what stands round it: the lodge in the wall, the wall itself, and a tower with a room of glass on every corner.
   { name: "prison-gate", zones: {}, parts: [box(0, 1, 0, 1), box(0.34, 0.66, 0, 0.5, { up: 2 })] },
   { name: "prison-wall", zones: {}, parts: [box(0, 1, 0, 1)] },
   {
@@ -1109,7 +1106,23 @@ DESIGNS.push(
     // As wide as its place all the way down, so there is no gap beside the wall. The room of glass sticks out.
     parts: [box(0, 1, 0, 1, { z1: 0.72 }), box(-0.1, 1.1, -0.1, 1.1, { z0: 0.72, skin: 4 })],
   },
-);
+];
+
+/**
+ * All of them. **A building remembers its design by its place in here,** so the order never changes, and a new one goes behind the last:
+ * in a list of its own at the end, not in one of these.
+ */
+export const DESIGNS: Design[] = [
+  ...USUAL,
+  ...SIGNED,
+  ...PUT_UP,
+  ...BUSIER,
+  ...KNOWN_FOR,
+  ...CAMPUS,
+  // The mansions of the rich island, and what stands in their gardens.
+  ...MANSIONS,
+  ...PRISON,
+];
 
 export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
 
