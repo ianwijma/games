@@ -54,7 +54,7 @@ does. And a diff in which files move and code changes cannot be read.
 ## Before you begin: is it a feature, and what is in your way?
 
 **Ask first whether it is a feature at all.** Who makes it, and who asks it? What everybody asks, or what another feature takes values from, is the floor that features stand on. That is no failure of your
-part. Five of them came out smaller than the plan had them:
+part. Five of them came out smaller than the plan had them, or will:
 
 | Part            | A feature, with a folder                                  | The floor, that stays                                                                 |
 | --------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -83,8 +83,10 @@ Who takes a **value** from you is one of these. A type is never a problem: it go
 | Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Step 3 takes it out by name, see below                                                     |
 | `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                                                                              |
 | `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                                                                                              |
-| A weapon that you only name, such as `isWeapon` or `"rocket"`                       | It stays where it is. Weapons are `people/arms.ts` and `people/arms/`, by part F7. That is a list, so ask the player: `hasGun` of `Visitor` |
+| A weapon that you only name, such as `isWeapon` or `"rocket"`                       | It stays where it is. Weapons are `people/arms.ts` and `people/arms/`, by part F7       |
 | `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"                                                                          |
+
+**`people/arms.ts` is a list,** so a feature takes no value from it. On the owner's device its `host.ts` asks the player: `hasGun` of `Visitor`, as in `features/hitlist/host.ts`. Who plays has no such getter on a page.
 
 **Such a small file needs no step 2, and a drawer in a file of others needs no file of its own in step 2,** only its name in the list, as `till: HOLDUPS`. The run of
 step 3 takes both out by name, and then the proof sees them too: `moves` in `feature-holdups.mjs`, for `play/tills.ts` and `drawTill`. What was private and both need now goes under `exports`. The small file takes the place of your old one in
@@ -123,7 +125,7 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
   until a car brakes a tick later. So pin what happens in words, and try it before the push: `npx -y --package=node@24 -- node ../../node_modules/vitest/vitest.mjs run <the test>`. And never begin a
   story exactly on a tick, nor with two things that are exactly as far away: then that digit decides at once.
 - **A rounded number can stand on the edge,** and then that digit decides too. So shake it: change the last digit of every sine, power and root in the test, the same question always the same answer, and run it some
-  twenty times. For the ragdolls one pin of a hundred turned over, a hand against a car at exactly 1.995 metres, and three versions of Node had not shown it.
+  twenty times. For the ragdolls one pin turned over, a hand against a car at exactly 1.995 metres, and three versions of Node had not shown it.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
   mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
 - **Two small things that stop a test:** `away` and `shop` of `World` are getters, so a test that gives its own answer says `vi.spyOn(me, "shop", "get")`. And when the lint takes a helper that is called
@@ -163,7 +165,7 @@ one: the town on paper was easier than the game.**
 | It gave new hands at the wheel at every look                         | Keep what the game keeps: a car that is stuck backs out after a while |
 | It looked at a list only before something changed                    | Look before, and again right after                                    |
 
-**A cut of a file into pieces makes the last one, and those about the dice and the clock:** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
+**A cut of a file into pieces makes the last two, the one about the clock, and "every throw of the dice gave the same":** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
 those by hand before you cut. For the people in shops nine of 15 such mistakes went through tests that saw 1,094 of the 1,128 of the planter. **Then plant the same ones against the code after the cut:** each has to be
 red in exactly one piece. That is the best proof of a cut there is, and #638 (a patrol of the police) has it at the top of its text.
 
@@ -255,7 +257,7 @@ the big door of the warehouse, and its own test stayed green.
 - **Functions become a class:** change only their first lines, and let the formatter indent them in the next commit. With `git show -w` that is a few lines to read.
 - **Until the run a new system in `play/` stands in the circle of types,** when what it was cut out of did. It gets a line in `typeCircles` of `structure.json`, and that goes out by hand after the run.
 - **Is the class of a page the same one?** Then it needs only its line in `PAGE_CLASSES`, and none in `PageSystems`.
-- **Is it called in the middle of a method of `Town`?** Then it gets no line in a list, and its method another name than `step`. The ragdolls have `moves`, between the blood and the dogs in `dirty`. Write at the class why.
+- **Is it called in the middle of a method of `Town`?** Then it gets no line in a list with an order, such as `BEFORE` or `TICKS`, and its method another name than `step`. The ragdolls have `moves`, between the blood and the dogs in `dirty`. Write at the class why.
 - **It is made together with the others, and reads nothing of the town yet.** What a constructor worked out before, such as a seed, is asked for the first time that somebody needs it.
 
 - **A feature without a class needs none.** The rules of the garage are only functions, and what it keeps is in the head of the round. Then `rules.ts` has those
@@ -477,9 +479,9 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
   `indoors.test.ts` does that for the hotels and the burglary.
 - **A test file about two features is cut before the run,** or the proof does not hold. `scripts/refactor/ships-tests.mjs` takes one `describe` out, word for word, with the helpers and the imports that it uses. For
   another feature only `CUTS` at its top changes.
-- **A file that moves whole cannot also get code by `moves`,** and a file cannot be emptied by it: the run stops with "Too old: … is gone" or "No imports left below the comment". Do two files become one
+- **A file that moves whole cannot also get code by `moves`:** the run stops with "Too old: … is gone". Do two files become one
   `player.ts`? Put them together by hand in step 2, letter by letter, in a commit of its own. Then the run only moves whole files.
-- **It cannot take something out of a file without imports** ("has no imports to add to"). Make that small file by hand in step 2, as `play/limp.ts` of the ragdolls.
+- **It cannot take something out of a file without imports that still uses it** ("has no imports to add to"). Make that small file by hand in step 2, as `play/limp.ts` of the ragdolls.
 - **Does the run take a file away from the one that loaded its sheet?** Then the proof says "Not the same". Let both halves load the sheet for the run, and take the line that is too much out in the commit after it.
 - **With the formatter the tree of the run is another one than without it.** Say in the text of the pull request which of the two you give, or a reviewer who makes the run again finds a difference.
 
@@ -503,7 +505,7 @@ node_modules/.bin/biome check --diagnostic-level=error .
 | A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                          | Change them                                                                                     |
 | The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                 | Read it again: it can tell of what is gone                                                      |
 | A glob in a test that would find your file no more            | The run stops, and names the test                                                       | Let that test look at both places, in a commit before the run. Only for a file that moves whole |
-| A file of which everything goes to `types.ts` by `moves`      | An empty file stays behind                                                              | Delete it, in the commit after the run                                                          |
+| A file of which everything goes to `types.ts` by `moves`      | An empty file stays behind. With a comment above its imports the run stops: "No imports left below the comment" | Delete it, in the commit after the run. When it stops: move that file whole |
 
 **Develop moved before you open?** Do not merge it into the run. Make the branch again on the new develop. The same for `part-out.mjs`: it only looked at the tests of the
 develop that it ran on.
@@ -557,14 +559,13 @@ diff -r <the one folder> <the other> && echo the same
 
 **For the bytes, name scenes in which yours is there, and plant one mistake with `--plant`.** In a scene with nobody on the street it found none in how people look.
 
-**What `--base` wants is not the same everywhere:** `same-bytes.mjs` and `same-sheets.mjs` want a commit, and `same-screens.mjs`, `same-marks.mjs`, `same-styles.mjs` and `same-police.mjs` a checkout.
+**What `--base` wants is not the same everywhere:** `same-bytes.mjs` and `same-sheets.mjs` want a commit, and `same-screens.mjs`, `same-marks.mjs`, `same-actions.mjs`, `same-styles.mjs`, `same-police.mjs`, `same-cities.mjs` and `full-shop.mjs` a checkout.
 
-**A sheet: was yours on the screen at all?** `same-styles.mjs` only compares what a walk of it has on the screen, and nobody cheats or takes a job there. The sheet of who stares at you in a casino was in none of them, so "the same" said nothing
-about it. After a run ask `grep -rl 'cod-<yours>' <out>/head | wc -l`. With 0, let the game say that it is so: `whoStares` in that file gives the player an answer, and the real page draws it. Then change one pixel in the built sheet, and
+**A sheet: was yours on the screen at all?** `same-styles.mjs` only compares what a walk of it has on the screen. Until #628 nobody cheated in one, so "the same" said nothing about the sheet of who stares at you in a casino. After a run ask `grep -rl 'cod-<yours>' <out>/head | wc -l`. With 0, let the game say that it is so: `whoStares` in that file gives the player an answer, and the real page draws it. Then change one pixel in the built sheet, and
 see it red.
 
 **The speed, on a machine with others on it:** one run of old and then one of new says nothing. The police got +20% that way, and the old one differed 16% from itself. Let three play the same evening in turns, old, old once more
-and new, in the bundle and on one core, as `same-police.mjs --speed`. After 95 turns it was -2.0%, and old against old 0.4%. Give both numbers.
+and new, in the bundle and on one core with `taskset -c 9`, as `same-police.mjs --speed` does from #638 on. After 95 turns it was -2.0%, and old against old 0.4%. Give both numbers.
 
 **The long evening and the bots play two processes of 3 GB side by side,** so behind a limit of 6 GB the kernel stops them halfway. Behind a pipe, as `| tail`, that even ends with 0. Play them
 one at a time, and only believe a line that says `the same`:
