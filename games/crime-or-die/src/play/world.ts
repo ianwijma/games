@@ -423,7 +423,7 @@ export class World extends Indoors implements Guest {
     return this.harm.giveUp();
   }
 
-  // --- The bag with cash: see `world/bag.ts` ---
+  // --- The bag with cash: see `features/finds/player.ts` ---
 
   bagHere(): Drop | null {
     return bagHere(this);

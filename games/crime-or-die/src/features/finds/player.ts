@@ -1,6 +1,6 @@
 /**
  * The bag with cash: picking one up, putting down all they have on them, and taking what a friend who is down has. Where bags lie:
- * `supplies.ts`. No screen.
+ * `rules.ts`. No screen.
  */
 import { inBox } from "../../drive/car";
 import type { Friend } from "../../people/health";

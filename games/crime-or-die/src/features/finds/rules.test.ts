@@ -1,7 +1,7 @@
 /**
  * What lies on the street and the bags with cash, on paper: a town with nothing in it but players and a pavement, so somebody can stand
- * exactly where it just counts. What is paid goes through the real `earn`. What the dice choose is in `weapons.test.ts`, and two players
- * with a bag in a real city are in `room/bags.test.ts`.
+ * exactly where it just counts. What is paid goes through the real `earn`. What the dice choose is in `play/weapons.test.ts`, and two
+ * players with a bag in a real city are in `bags.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import type { Drop } from "../../play/drop";

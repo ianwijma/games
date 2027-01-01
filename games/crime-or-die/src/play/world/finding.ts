@@ -1,6 +1,6 @@
 /**
- * What they pick up: whether they have a use for it, and what that was last, for who shows it. Money comes by itself: see `earned`. What
- * lies where: `supplies.ts`. No screen.
+ * What they get: whether they have a use for it, and what that was last, for who shows it. From the street, out of a shop or a machine, so
+ * it is no part of `features/finds/`, that says what lies where. Money comes by itself: see `earned`. No screen.
  */
 import { FULL } from "../../people/health";
 import type { Find } from "../../shops/finds";

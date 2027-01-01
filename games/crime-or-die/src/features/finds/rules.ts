@@ -1,7 +1,7 @@
 /**
  * What lies on the street to pick up (row 68): health, armour, bullets, guns and a crate with cash, which are yours when you
  * walk over them. And the bags with cash of who plays (row 342), which you only take when you choose to. The town says where
- * it lies and who has it. No screen.
+ * it lies and who has it. How often each thing lies there: `play/findable.ts`. No screen.
  */
 import { diceOf } from "../../map/code";
 import { hash, unit } from "../../map/num";

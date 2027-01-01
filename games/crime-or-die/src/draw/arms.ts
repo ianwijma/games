@@ -1,4 +1,4 @@
-/** Guns, what comes out of them, fire on the street, and what lies there to pick up. */
+/** What comes out of guns, and fire on the street. One gun: `gun.ts`. What lies there to pick up: `features/finds/draw.ts`. */
 import { ARMS, type ArmId, armOf, comesDown, type Flying, numberOfArm } from "../people/arms";
 import { FLASH, MUZZLE } from "../play/fight";
 import { carOf } from "../play/guest";

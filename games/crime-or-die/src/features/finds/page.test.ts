@@ -1,6 +1,6 @@
 /**
  * What lies on the street as the page of a player has it: what somebody does with a bag goes up as a report, and what is to be seen of that
- * at once. Which news brings a bag back is in `pagepieces.test.ts`, and two players in a real city are in `bags.test.ts`.
+ * at once. Which news brings a bag back is in `room/pagepieces.test.ts`, and two players in a real city are in `bags.test.ts`.
  */
 import { expect, test } from "vitest";
 import { withQuays } from "../../map/quays";
