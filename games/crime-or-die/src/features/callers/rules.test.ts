@@ -4,11 +4,11 @@
  * a real street, with the pages of two players: `room/panic.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { hash, unit } from "../map/num";
-import { FOLK } from "../people/folk";
-import { Inside } from "../shops/inside";
-import { lookAt } from "../shops/visits";
-import type { Guest } from "./guest";
+import { hash, unit } from "../../map/num";
+import { FOLK } from "../../people/folk";
+import type { Guest } from "../../play/guest";
+import { Inside } from "../../shops/inside";
+import { lookAt } from "../../shops/visits";
 import {
   dueIn,
   idOf,

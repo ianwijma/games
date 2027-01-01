@@ -5,19 +5,19 @@
  *
  * The shops themselves are real, so who is in there by the clock is what the game says.
  */
-import { hashText } from "../map/num";
-import type { Look } from "../people/look";
-import type { Caller, Leaver } from "../shops/comings";
-import { shopId } from "../shops/company";
-import type { ShopKind } from "../shops/kind";
-import type { Room } from "../shops/room";
-import type { Stand } from "../shops/spots";
-import type { Unit } from "../shops/unit";
-import { busyAt, lookAt, nextAt, PLACES, type Visit, visitAt } from "../shops/visits";
-import type { Walker } from "../traffic/walker";
-import { Callers } from "./callers";
-import type { Guest } from "./guest";
-import type { Town } from "./town";
+import { hashText } from "../../map/num";
+import type { Look } from "../../people/look";
+import type { Guest } from "../../play/guest";
+import type { Town } from "../../play/town";
+import type { Caller, Leaver } from "../../shops/comings";
+import { shopId } from "../../shops/company";
+import type { ShopKind } from "../../shops/kind";
+import type { Room } from "../../shops/room";
+import type { Stand } from "../../shops/spots";
+import type { Unit } from "../../shops/unit";
+import { busyAt, lookAt, nextAt, PLACES, type Visit, visitAt } from "../../shops/visits";
+import type { Walker } from "../../traffic/walker";
+import { Callers } from "./rules";
 
 type Spot = { x: number; y: number };
 
