@@ -270,8 +270,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
   `town.systems` a page can have a class of its own that does the same. What a page does by itself, in a step, in a picture, after a
   break and after a night, are lists: `room/pagesystems.ts`.
-- **What a page holds of one feature is a piece in `room/mirror/`.** It never takes `Mirror`, but the type `ThisPage` of
-  `room/mirror/piece.ts`.
+- **What a page holds of one feature is a piece in `room/mirror/`,** and so are its seats, its ramming and what it says. A piece never
+  takes `Mirror`, but `ThisPage` or another type of `room/mirror/piece.ts`.
 - **A message has three orders, and they are not the same:** that of its bytes, that in which the host looks round a player, and
   that in which a page takes it in. All three are in `room/parts.ts`, with why. Never sort one.
 - **A round has two orders,** and both are in `room/roundparts.ts`: that of the fields in the head, so in every save that people have, and

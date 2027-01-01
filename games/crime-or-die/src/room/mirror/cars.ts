@@ -20,6 +20,8 @@ import { isNewer } from "../wire";
 import type { NearCar } from "../wire/near";
 import type { AnyPage } from "./piece";
 
+/** Seconds something the player touched moves by itself. */
+export const OWN = 0.45;
 /** Seconds to slide into the other version. */
 const BLEND = 0.4;
 /** Seconds a car they hit may wait for word from the owner's device. */
@@ -83,7 +85,7 @@ export function followed(shownAt: number, own: number): Followed {
 }
 
 /** The page, as its cars need it. */
-type CarPage = AnyPage & {
+export type CarPage = AnyPage & {
   readonly cars: Map<Loose, Followed>;
   readonly byId: Map<number, Loose>;
   /** One as the town makes it, that nothing is known of yet. */
