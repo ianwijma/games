@@ -1,7 +1,8 @@
 /** Boat races (row 471): the lap, the start, the boats of the game, the finish, and what it pays. */
 import { describe, expect, test, vi } from "vitest";
 import { STEP, speedOf } from "../../drive/car";
-import { DRIVES, vehicleOf } from "../../drive/vehicles";
+import { vehicleOf } from "../../drive/vehicles";
+import { DRIVES } from "../../drive/vehicles/drives";
 import { makeCity } from "../../map/generate";
 import { withQuays } from "../../map/quays";
 import { defaults } from "../../map/settings";

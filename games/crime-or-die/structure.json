@@ -265,6 +265,9 @@
       "draw/view.ts": ["CityView"],
       "draw/viewstate.ts": ["Camera", "Stats"]
     },
+    "drive/vehicles.ts": {
+      "drive/vehicles/kind.ts": ["HITCH", "Rgb", "TRAILERS", "TrailerName", "Vehicle"]
+    },
     "level/index.ts": {
       "level/error.ts": ["LevelError", "Trouble"],
       "level/level.ts": [

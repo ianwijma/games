@@ -2,7 +2,9 @@
 import { expect, test } from "vitest";
 import { afloat, sails } from "../drive/boat";
 import { type Boost, drive, HANDS_OFF, parked, STEP, speedOf } from "../drive/car";
-import { DRIVES, FLEET, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { FLEET, vehicleOf } from "../drive/vehicles";
+import { DRIVES } from "../drive/vehicles/drives";
+import type { Vehicle } from "../drive/vehicles/kind";
 import { paddle } from "./afloat";
 import { WILD } from "./tuning";
 import { SHIP } from "./vessel";

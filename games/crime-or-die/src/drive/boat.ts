@@ -5,7 +5,8 @@
  * Where the numbers come from: docs/crime-or-die/research/52-boats-that-move.md. Always the same steps, no screen, no dice.
  */
 import { type Boost, type Car, type Steering, turnTo } from "./car";
-import { DRIVES, type Vehicle } from "./vehicles";
+import { DRIVES } from "./vehicles/drives";
+import type { Vehicle } from "./vehicles/kind";
 
 const [G, WATER] = [9.81, 1025] as const;
 const { abs, atan2, cos, exp, hypot, max, min, PI, sign, sin, sqrt } = Math;
