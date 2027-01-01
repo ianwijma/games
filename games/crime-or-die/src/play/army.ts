@@ -1,10 +1,10 @@
 /**
- * The army, that comes at heat 6 (feedback 228 to 235): who is in a squad, and how each of them shoots. An armoured carrier brings
- * six soldiers and stops a bit away from you. How they drive, walk and take cover is in `patrol.ts`, the same as for the police.
- * Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
+ * What half of the game asks about the army, that comes at heat 6 (feedback 228 to 235): who is a soldier, how each of them shoots and what
+ * they wear, and what a tank is, also that of a player. What the army itself does is in `features/army/`, and how a squad drives and walks in
+ * `patrol.ts`, the same as for the police. Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
  */
 import { turnTo } from "../drive/car";
-import type { ArmId } from "../people/arms";
+import { type ArmId, numberOfArm } from "../people/arms";
 import { GUN } from "../shops/lawconsts";
 import type { Loose } from "./loose";
 
@@ -46,16 +46,11 @@ const SOLDIERS: Readonly<Record<string, Shooter>> = {
 };
 export const shooterFor = (kind: string): Shooter => SOLDIERS[kind] ?? OFFICER;
 export const isSoldier = (kind: string): boolean => kind in SOLDIERS;
-
-/** Who sits in a carrier (feedback 232). The first one drives. */
-export const SQUAD = [
-  ...(["soldier", "sharpshooter", "warmedic"] as const),
-  ...(["soldier", "soldier", "soldier"] as const),
-] as const;
-export const CARRIER = "army-carrier";
 export const TANK = "army-tank";
 export const isTank = (car: { vehicle: { name: string } } | null | undefined): boolean =>
   car?.vehicle.name === TANK;
+/** What a tank fires, as a number of the list of weapons: that of the army, and that of who plays. A feature may not ask that list. */
+export const CANNON = numberOfArm("cannon");
 /** Turns the turret of a tank, at most so many radians, to a direction on the map. Says where the barrel points then. */
 export function trains(car: Pick<Loose, "dir" | "arm">, to: number | null, most: number): number {
   const { dir, arm = 0 } = car;
@@ -67,17 +62,3 @@ export function trains(car: Pick<Loose, "dir" | "arm">, to: number | null, most:
 export const paddingOf = (kind: string): number => (isSoldier(kind) ? 0.5 : 1);
 /** Metres from somebody where a carrier stops and everybody gets out, and how far they come after them from there. */
 export const [DROPS, COMES] = [24, 90] as const;
-/** Seconds between two carriers for the same player. */
-export const NEXT_SQUAD = 16;
-/**
- * Tanks come one at a time, and not without end (feedback 230): so many in one war, by how strong the police are. Seconds until
- * the first one, and from when one is gone to the next.
- */
-export const TANKS = { low: 2, normal: 3, high: 4 } as const;
-export const [FIRST_TANK, NEXT_TANK] = [25, 40] as const;
-/** Metres from somebody where a tank stops, and how fast it drives. */
-export const [STANDS_OFF, ROLLS] = [27, 13] as const;
-/** A medic: metres from which they come for somebody, and seconds until that one stands again. */
-export const [CALLED, MENDS] = [50, 4] as const;
-/** Metres round somebody the army is after where no ambulance comes (feedback 234). */
-export const WAR_ZONE = 120;

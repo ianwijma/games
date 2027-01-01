@@ -531,6 +531,40 @@ describe("the army", () => {
     look(45);
     expect(inARow(came.map(({ name }) => name))).toBe("1 army-carrier, 2 army-tank");
   });
+
+  test("when both can come in the same look the tank goes before the carrier", () => {
+    const { me, police, came, look } = sending("normal");
+    police.accuse(me, 6);
+    Object.assign(police.fileOf(me), { next: 0, tank: 0 });
+    look(TICK);
+    expect(came.map(({ name }) => name)).toEqual(["army-tank", "army-carrier"]);
+  });
+
+  test("the tanks that came for one player do not count for another one", () => {
+    const own = sending("normal");
+    const { me, police, came, look } = own;
+    const other = friend(own, 5);
+    for (const who of [me, other]) {
+      police.accuse(who, 6);
+      Object.assign(police.fileOf(who), { next: Number.POSITIVE_INFINITY, tank: 0 });
+    }
+    police.fileOf(me).tanks = 3;
+    look(1);
+    expect(came.map(({ name }) => name)).toEqual(["army-tank"]);
+    expect([me, other].map((who) => police.fileOf(who).tanks)).toEqual([3, 1]);
+    expect(police.units.map((u) => u.file?.who === other)).toEqual([true]);
+  });
+
+  test("and who it is after has their turn before who they want less, in the same look", () => {
+    const own = sending("normal");
+    const { me, police, came, look } = own;
+    const other = friend(own, 5);
+    police.accuse(me, 1);
+    police.accuse(other, 6);
+    for (const who of [me, other]) police.fileOf(who).next = 0;
+    look(TICK);
+    expect(came.map(({ name }) => name)).toEqual(["army-carrier", "patrol"]);
+  });
 });
 
 describe("a look of the police", () => {

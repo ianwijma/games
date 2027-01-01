@@ -1,11 +1,12 @@
 // Whether every element of the two pages of Crime or Die still looks the same to the browser: the page of the map maker, and a room. For part
 // Q6 of the refactor, that gives the map maker a folder and a style sheet of its own.
 //
-//   node scripts/refactor/same-styles.mjs --base <folder> --out <folder> [names]
+//   node scripts/refactor/same-styles.mjs --build --base <folder> --out <folder> [names]
 //
-//   --base   Another checkout, with a build of its own. Both are built as the step `Build both sides` does it in
-//            .github/workflows/crime-or-die-pictures.yml
-//   --out    Where what was found goes, for each side: a file for every stop
+//   --base   Another checkout, with its own install: how it was. `git worktree add --detach <folder> origin/develop`, and `npm ci` in there
+//   --build  Builds the site on both sides first, as a preview. Without it both have to have a build, made like the step `Build both sides`
+//            in .github/workflows/crime-or-die-pictures.yml
+//   --out    Where what was found goes, for each side: a file for every stop. Half a GB: throw it away after
 //   names    Only walks that begin with one of these
 //
 // It goes through both builds with the browser and the clock of `scenes/pictures/`: see the README there. At every stop it takes each element
@@ -13,10 +14,13 @@
 //
 // - at four widths, because the sheets change at 1330, 1000 and 560 pixels. A phone has only its own
 // - once more with everything lit up: as if the mouse, a finger and the keyboard were on every element at the same time
+// - lit up like that and with a controller, which has a sheet of its own in a room
+// - once more for who asks their device for less movement
 //
-// So it sees a rule that is gone, and one that wins where it did not. It does not see what is drawn on a canvas, which the pictures do, nor
+// What it cannot ask the browser for is the inside of a `<progress>`. So it sees a rule that is gone, and one that wins where it did not. It does not see what is drawn on a canvas, which the pictures do, nor
 // an element that no stop has on the screen: `STOPS` at the end says what those are, and the last lines of the output which classes of the
 // sheets were never there.
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -26,17 +30,27 @@ import { parseArgs } from "node:util";
 const ROOT = resolve(import.meta.dirname, "../..");
 const GAME = join(ROOT, "games/crime-or-die");
 const { shootAll } = await import(pathToFileURL(join(GAME, "src/scenes/pictures/shoot.mjs")).href);
+const { playTheGames, TRIPS } = await import(
+  pathToFileURL(join(GAME, "src/scenes/pictures/trips.mjs")).href
+);
 const { values, positionals: names } = parseArgs({
   allowPositionals: true,
-  options: { base: { type: "string" }, out: { type: "string" } },
+  options: {
+    ...{ base: { type: "string" }, out: { type: "string" } },
+    build: { type: "boolean", default: false },
+  },
 });
 if (!values.base || !values.out) throw new Error("Say --base <a built checkout> --out <folder>");
 
 const WIDTHS = [1400, 1280, 900, 500];
 
 /** Runs in the page. Every element with what the browser makes of it, each look only once. */
-const looks = (lit) => {
-  const STATES = /:(hover|active|focus-visible)\b/g;
+const looks = ({ lit = false, pad = false } = {}) => {
+  const STATES = /:(hover|active|focus-visible|focus)(?![\w-])/g;
+  // The sheet of a controller goes by this alone: see `uses` in `designer/pads.ts`.
+  const page = document.documentElement;
+  const had = page.hasAttribute("data-pad");
+  if (pad) page.toggleAttribute("data-pad", true);
   const changed = [];
   const visit = (rules) => {
     for (const rule of rules) {
@@ -79,12 +93,21 @@ const looks = (lit) => {
   const walk = (el, deep) => {
     if (el === plain || /^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(el.tagName)) return;
     const name = `${" ".repeat(deep)}${el.tagName.toLowerCase()}${[...el.classList].map((c) => `.${c}`).join("")}`;
-    all.push([name, styleOf(el), styleOf(el, "::before"), styleOf(el, "::after")]);
+    const behind = el.matches("dialog, [popover]") ? styleOf(el, "::backdrop") : -1;
+    all.push([name, styleOf(el), styleOf(el, "::before"), styleOf(el, "::after"), behind]);
     // And what it says. React makes up an id for who asks, and that follows from where in the page it was asked.
     const words = [...el.childNodes].map((one) => (one.nodeType === 3 ? one.data : "|")).join("");
-    const about = [...el.attributes].map((one) => `${one.name}=${one.value}`).sort();
+    // With how many pixels a canvas was drawn follows its size a picture later. How big it is, is in its style.
+    const drawn = (one) => el.tagName === "CANVAS" && /^(width|height)$/.test(one.name);
+    const about = [...el.attributes]
+      .filter((one) => !drawn(one))
+      .map((one) => `${one.name}=${one.value}`)
+      .sort();
     const field = "value" in el ? `${el.value} ${el.checked ?? ""}` : "";
-    says.push([words, field, ...about].join(" ").replace(/_r_\w+_|«\w+»/g, "an id"));
+    // Where the camera is and how much was drawn are of this very moment, and that follows from when the window got another size.
+    const live = el.matches("#cod-spot, .cod-facts dd");
+    const own = live ? ["a number", ...about] : [words, field, ...about];
+    says.push(own.join(" ").replace(/_r_\w+_|«\w+»/g, "an id"));
     // A list of hundreds of the same buttons is about its first ones.
     const many = el.children.length > 60 ? [...el.children].slice(0, 12) : el.children;
     for (const child of many) walk(child, deep + 1);
@@ -92,6 +115,7 @@ const looks = (lit) => {
   walk(document.body, 0);
   plain.remove();
   for (const [rule, text] of changed) rule.selectorText = text;
+  page.toggleAttribute("data-pad", had);
   return { all, says, known: [...known.keys()] };
 };
 /** Which sheets the page has, and how much is in them. */
@@ -102,22 +126,34 @@ const sheets = () =>
   });
 
 /** One stop of a walk. */
-async function sees(eye, name) {
-  const widths = eye.isPhone ? [null] : WIDTHS;
+async function sees(eye, name, { hurry = false } = {}) {
+  // `hurry`: a worker is busy, and answers in real time. So one look, and no time passes.
+  const widths = eye.isPhone || hurry ? [null] : WIDTHS;
   const size = eye.page.viewportSize();
   // Off the page, or something else lights up below it at every width.
   if (!eye.isPhone) await eye.page.mouse.move(-1, -1);
   for (const width of widths) {
     if (width) {
       await eye.page.setViewportSize({ width, height: size.height });
-      await eye.rest();
+      // A table in the casino takes its new size with the next pictures.
+      await eye.run(0.3);
     }
     // What lights up is in no rule for a width of its own.
     for (const lit of width === null || width === size.width ? [false, true] : [false]) {
-      const found = await eye.page.evaluate(looks, lit);
+      const found = await eye.page.evaluate(looks, { lit });
       const file = `${eye.screen}/${name}${width ? ` ${width} wide` : ""}${lit ? ", lit" : ""}.json`;
       eye.keep(file, JSON.stringify(found));
     }
+  }
+  // And for who asks their device for less movement.
+  if (!hurry) {
+    // And with a controller: then every button that somebody is at has a ring.
+    const pad = await eye.page.evaluate(looks, { lit: true, pad: true });
+    eye.keep(`${eye.screen}/${name}, lit, with a controller.json`, JSON.stringify(pad));
+    await eye.page.emulateMedia({ reducedMotion: "reduce" });
+    const still = await eye.page.evaluate(looks, {});
+    eye.keep(`${eye.screen}/${name}, still.json`, JSON.stringify(still));
+    await eye.page.emulateMedia({ reducedMotion: null });
   }
   if (!eye.isPhone) await eye.page.setViewportSize(size);
   await eye.rest();
@@ -254,7 +290,7 @@ async function theMapMaker(eye) {
   // Before the worker has said anything. There is no score yet either.
   const score = () => document.querySelector(".cod-right .cod-group h3 button").click();
   await eye.page.evaluate(score);
-  await sees(eye, "maker, it is being made");
+  await sees(eye, "maker, it is being made", { hurry: true });
   await eye.page.evaluate(score);
   await eye.rest();
   await made(eye);
@@ -445,6 +481,30 @@ async function theRound(eye) {
   await eye.tap(".cod-places button >> nth=0");
   await eye.run(1);
   await sees(eye, "round, on the street");
+  // To somebody who has a job for them: in the list of places that is a name, and behind it what it is. In a test version one can do it alone.
+  await phone(eye);
+  await eye.tap(".cod-apps button:has-text('Cheats')");
+  await eye.tap(button("Teleport"));
+  await eye.until("input[aria-label='Search a place']");
+  await eye.tap(".cod-places button:has(b:text-matches('^[^:]+: '))");
+  await eye.run(1);
+  await eye.page.evaluate(() => {
+    const { world } = window.codRoom;
+    const who = world.offers();
+    if (who === null) throw new Error("Nobody has a job here");
+    world.talk(who.id ?? who);
+  });
+  await eye.until("button[data-quiet]");
+  await sees(eye, "round, somebody has a job for them");
+  await eye.tap(button("Alone, as a test"));
+  await eye.until(".cod-job", { seconds: 10 });
+  await eye.run(1);
+  await sees(eye, "round, a job goes on");
+  await phone(eye);
+  await eye.tap(".cod-apps button:has-text('Odd Jobs')");
+  await eye.run(1);
+  await sees(eye, "round, a job goes on, and its app");
+  await eye.tap(".cod-phone-x");
   await phone(eye);
   await eye.tap(".cod-apps button:has-text('Cheats')");
   await eye.tap(button("15 seconds left"));
@@ -454,10 +514,78 @@ async function theRound(eye) {
   await sees(eye, "round, it is over");
 }
 
+/** A controller that is not there. The game reads it as any other. `down`: what is pressed on it, by number. Null: it is pulled out. */
+const controller = (down) => {
+  const buttons = Array.from({ length: 17 }, (_, n) => ({
+    pressed: n === down,
+    value: n === down ? 1 : 0,
+  }));
+  const pad = { id: "Xbox", index: 0, connected: true, mapping: "standard", axes: [0, 0, 0, 0] };
+  const all = down === null ? [] : [{ ...pad, buttons }];
+  Object.defineProperty(navigator, "getGamepads", { value: () => all, configurable: true });
+  window.dispatchEvent(new Event("gamepadconnected"));
+};
+/** Down on its cross: that walks over the buttons of a screen. Only for this look, because a tap or a key puts it aside. */
+async function seesWithOne(eye, name) {
+  for (const down of [13, -1]) {
+    await eye.page.evaluate(controller, down);
+    await eye.run(0.2, 20);
+  }
+  if (!(await eye.page.locator("html[data-pad]").count())) throw new Error("No controller is on");
+  await sees(eye, `table, ${name}, a controller`);
+  await eye.page.evaluate(controller, null);
+  await eye.run(0.2, 20);
+}
+/** With a controller in a room: two apps, and the games of the casino and the arcade. The page of the map maker has no sheet for one. */
+async function atATable(eye) {
+  await eye.go("/crime-or-die/");
+  await eye.type("#games-name", "Robin");
+  await eye.tap(button("Create a room"));
+  await eye.until(".cod-lobby-map");
+  await eye.tap(".cod-lobby-modes label:has-text('Quota')");
+  await eye.run(1);
+  await eye.tap(".sticky-bar button:text('Start')");
+  await eye.until(".cod-morning", { seconds: 60 });
+  await eye.run(1);
+  await eye.tap(".cod-home");
+  await eye.until(".cod-play");
+  await eye.run(1);
+  await phone(eye);
+  for (const app of ["Radio", "Settings"]) {
+    await eye.tap(`.cod-apps button:has-text('${app}')`);
+    await eye.run(0.5);
+    await seesWithOne(eye, app);
+    await eye.tap(".cod-phone-bar button >> nth=0");
+    await eye.run(0.5);
+  }
+  await eye.tap(".cod-phone-x");
+  // The trip of the pictures asks the page of the map maker who plays. A room has that somewhere else.
+  await eye.page.evaluate(() => {
+    window.cityView = {
+      get play() {
+        return window.codRoom.world;
+      },
+    };
+  });
+  eye.shoot = (name) => seesWithOne(eye, name.replaceAll("/", ", "));
+  await playTheGames(eye);
+}
+
 const STOPS = [
   { name: "maker", go: theMapMaker },
   { name: "room", go: theRoom },
   { name: "player", go: aPlayer },
+  { name: "table", go: atATable },
+  // And where the pictures are taken: every casino game, a shop and a car, on the page of the map maker.
+  ...TRIPS.filter(({ name }) => name === "city").map(({ go }) => ({
+    name: "pictures",
+    async go(eye) {
+      const { shoot } = eye;
+      eye.shoot = (name) => sees(eye, name.replaceAll("/", ", "));
+      await go(eye);
+      eye.shoot = shoot;
+    },
+  })),
 ];
 
 // --- Both sides, and what is not the same ---
@@ -506,6 +634,20 @@ const sides = [
 const stopped = [];
 mkdirSync(values.out, { recursive: true });
 for (const [side, root] of sides) {
+  if (values.build) {
+    console.log(`${side} | builds the site, a minute or two`);
+    // As a preview: with the page of the map maker and the cheats. Nobody listens at that address, the relay runs in the page.
+    const how = {
+      // Vite made the level file above, and says in here that this is no build for real.
+      NODE_ENV: undefined,
+      NEXT_PUBLIC_SITE_VERSION: "pr-0-pictures",
+      NEXT_PUBLIC_RELAY_URL: "ws://pictures.localhost/ws",
+      NEXT_TELEMETRY_DISABLED: "1",
+    };
+    execFileSync("npm", ["run", "build", "-w", "@games/web"], {
+      ...{ cwd: root, env: { ...process.env, ...how }, stdio: ["ignore", "ignore", "inherit"] },
+    });
+  }
   if (!existsSync(join(root, "apps/web/out"))) throw new Error(`There is no build in ${root}`);
   // What an older run left there would count as a stop.
   rmSync(join(values.out, side), { recursive: true, force: true });
@@ -552,7 +694,7 @@ for (const file of new Set([...before, ...after])) {
       const came = [...now].filter((one) => !old.has(one));
       // The browser gives properties that a sheet made up itself in another order on every page.
       if (gone.length + came.length === 0) return;
-      const where = name.trim() + ["", "::before", "::after"][part];
+      const where = name.trim() + ["", "::before", "::after", "::backdrop"][part];
       say(`${where}  was ${gone.join("; ") || "usual"}  is ${came.join("; ") || "usual"}`, file);
     });
   });

@@ -253,7 +253,7 @@ describe("the order of a step", () => {
       return { z: 2, gx: 0, gy: 0 };
     });
     vi.spyOn(town, "flames", "get").mockReturnValue([]);
-    vi.spyOn(town.rafts, "under").mockImplementation(() => {
+    vi.spyOn(town.systems.rafts, "under").mockImplementation(() => {
       notes("stands")();
       return null;
     });
@@ -295,7 +295,7 @@ describe("the order of a step", () => {
     const { me, town, done, notes } = start();
     vi.spyOn(town, "begin").mockImplementation(notes("town begins"));
     vi.spyOn(town, "step").mockImplementation(notes("town goes on"));
-    vi.spyOn(me.visits, "getsAboard").mockImplementation(notes("sent to a ship"));
+    vi.spyOn(me.deck, "getsAboard").mockImplementation(notes("sent to a ship"));
     vi.spyOn(me, "drives").mockImplementation(notes("in the other boat"));
     vi.spyOn(town, "driverOf").mockReturnValue(null);
     vi.spyOn(me, "alongside").mockReturnValue({ label: "", get: () => ({ damage: 0 }) as Loose });

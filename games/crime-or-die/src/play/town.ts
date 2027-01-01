@@ -32,7 +32,6 @@ import { Blows } from "./blows";
 import type { Sits } from "./casinos";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
-import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import type { Dock } from "./docks";
@@ -54,15 +53,12 @@ import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { type Nearby, Stands } from "./nearby";
 import { Police } from "./police";
-import { type Pose, type Raft, Rafts } from "./rafts";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
 import type { Pool } from "./shells";
-import { Ships } from "./ships";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
-import { Spills } from "./spills";
 import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { Supplies } from "./supplies";
@@ -152,7 +148,6 @@ import {
   scald,
   spray,
   torch,
-  unboxes,
 } from "./town/fire";
 import {
   around,
@@ -182,18 +177,7 @@ import {
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, patrolCar, spikes } from "./town/lawmen";
 import { crush, unstack } from "./town/lifting";
-import {
-  comesOff,
-  goesAdrift,
-  hangsLoose,
-  isAfloat,
-  isSturdy,
-  ploughs,
-  type Spot,
-  slips,
-  splinter,
-  trample,
-} from "./town/piers";
+import { isAfloat, type Spot, slips, trample } from "./town/piers";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
 import {
   fells,
@@ -257,8 +241,6 @@ export class Town {
   readonly police = new Police(this);
   /** What takes part in a step and is no field of its own any more. */
   readonly systems: Systems;
-  /** The sailors of the container ships. */
-  readonly crews = new Crews(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -277,12 +259,6 @@ export class Town {
   breaks: Breaks = "walls";
   /** Whether houses and offices break too. They have no inside, so for now they do not (row 373). */
   fronts = false;
-  /** The container ships close to somebody, with everything on their deck. */
-  readonly ships = new Ships(this);
-  /** Parts of piers that float around. */
-  readonly rafts = new Rafts();
-  /** How a container ship is lost. */
-  readonly spills = new Spills(this);
   /** Cars that fell in the water. */
   readonly depths = new Depths(this);
   /** Loose cars by what they were before. */
@@ -301,11 +277,11 @@ export class Town {
     this.ground = new Ground(flow);
     this.sea = new Sea(flow.city);
     this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
-    this.ground.floats = (x, y, h) => this.rafts.under(x, y, h) !== null;
+    this.ground.floats = (x, y, h) => this.systems.rafts.under(x, y, h) !== null;
     this.mess.isSea = (x, y) => this.ground.at(x, y).water;
     this.stands.onPier = (key, gone) => {
       if (!this.ground.planks.tell(key, gone)) return;
-      if (!gone) this.rafts.back(key);
+      if (!gone) this.systems.rafts.back(key);
       // Where somebody can stand is another place now.
       this.ground.forget();
       this.berths.clear();
@@ -319,7 +295,7 @@ export class Town {
     );
     this.supplies = new Supplies(this);
     this.systems = this.makesSystems();
-    flow.rescue.avoids = (w) => this.police.inWar(w);
+    flow.rescue.avoids = (w) => this.police.army.inWar(w);
     flow.people.glide = (w, dt) => {
       const { indoors } = w;
       if (!indoors) return glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
@@ -356,6 +332,16 @@ export class Town {
   /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
   get shells(): Systems["shells"] {
     return this.systems.shells;
+  }
+  /** The ships and every other deck that carries somebody, their crew, and how one is lost. By their old names, until everybody asks the system. */
+  get ships(): Systems["ships"] {
+    return this.systems.ships;
+  }
+  get crews(): Systems["ships"]["crews"] {
+    return this.systems.ships.crews;
+  }
+  get spills(): Systems["ships"]["spills"] {
+    return this.systems.ships.spills;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -471,15 +457,6 @@ export class Town {
   /** They want this step of an upgrade. False: nobody else keeps count of that, so it is theirs right away. */
   betters(_id: UpId, _step: number): boolean {
     return false;
-  }
-
-  // --- The jobs for the whole group, by their old names: only for scenes and tests, until those ask `systems.jobs` too (part X03) ---
-
-  get jobs() {
-    return this.systems.jobs;
-  }
-  get givers() {
-    return this.systems.jobs.givers;
   }
 
   // --- In a warehouse ---
@@ -1155,9 +1132,6 @@ export class Town {
   kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
     return kindles(this, x, y, h, shop, by);
   }
-  unboxes(by: Guest, box: Loose) {
-    return unboxes(this, by, box);
-  }
   kindle(tree: Kerb | null, car: Loose | null) {
     return kindle(this, tree, car);
   }
@@ -1211,39 +1185,18 @@ export class Town {
   throwsDown(x: number, y: number, shop: number, reach: number, by: Guest | null) {
     return throwsDown(this, x, y, shop, reach, by);
   }
-  /** What of a pier stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
-  sturdy: readonly Spot[] | null = null;
 
-  // --- Piers (row 469): see `town/piers.ts` ---
+  // --- Out at sea, and a food cart: see `town/piers.ts` ---
 
-  isSturdy(p: Plank): boolean {
-    return isSturdy(this, p);
-  }
-  splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
-    return splinter(this, p, vx, vy, by);
-  }
-  hangsLoose(p: Plank) {
-    return hangsLoose(this, p);
-  }
   isAfloat(on: Floating): boolean {
     return isAfloat(this, on);
   }
   slips(car: Loose) {
     return slips(this, car);
   }
-  comesOff(key: string) {
-    return comesOff(this, key);
-  }
-  goesAdrift() {
-    return goesAdrift(this);
-  }
-  ploughs(car: Loose, driver: Guest) {
-    return ploughs(this, car, driver);
-  }
   trample(cart: Cart, vx: number, vy: number, by: Guest | null = null) {
     return trample(this, cart, vx, vy, by);
   }
-  readonly rafted: { raft: Raft; was: Pose }[] = [];
 
   // --- Fire in a building: see `spread.ts` ---
 

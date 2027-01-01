@@ -1,13 +1,9 @@
-/** Pieces of a pier that float, and oil on the sea. They share a byte, so they are one stretch. */
-import type { Raft } from "../../play/rafts";
-import type { Around } from "../around";
+/**
+ * The bytes of two features: parts of a pier that float, and oil on the sea. One byte says which of the two there are, so they stay together
+ * in here. What a player hears of each, and what their page does with it, goes with its own feature: `RAFTS` and `OIL`.
+ */
 import type { Reader, Writer } from "../bytes";
-import type { Host, WirePart } from "../part";
-import type { Visitor } from "../visitor";
-import type { Near, NearOil, NearRaft, NearReader, NearWriter } from "./near";
-
-/** Metres in which they hear of parts of piers that float, the most of them, and in every how many messages. */
-const [ADRIFT, MOST_ADRIFT, SLOWLY] = [260, 12, 4] as const;
+import type { Near, NearOil, NearRaft, NearReader, NearWriter, Packs } from "./near";
 
 /** The pieces of a raft by the pier they come from: which rows and columns of that, one bit for each. */
 function packPlanks(w: Writer, keys: readonly string[]) {
@@ -99,42 +95,4 @@ function readAfloat(r: NearReader, near: Pick<Near, "rafts" | "oil">) {
         return { id, x: ox, y: oy, wide, old, lit: lit === 0 ? -1 : (lit - 1) / 10, burns };
       });
 }
-/** The parts of piers that float round a player, the closest first. Null: they do not have to hear of those now. */
-function raftsFor({ town }: Host, v: Visitor, around: Around): NearRaft[] | null {
-  const { all, stamps } = town.rafts;
-  const { adrift } = v;
-  if (++adrift.quiet < SLOWLY && adrift.stamps === stamps) return null;
-  v.adrift = { quiet: 0, stamps };
-  const far = (r: Raft) => Math.hypot(r.x - around.x, r.y - around.y) - r.far;
-  return all
-    .filter((r) => far(r) < ADRIFT)
-    .sort((a, b) => far(a) - far(b))
-    .slice(0, MOST_ADRIFT)
-    .map((r, i) => {
-      const { id, stamp, dir, vx, vy, spin } = r;
-      const tells = around.looks("rafts", i, stamp);
-      const look = tells ? { stamp, keys: [...r.planks.keys()] } : null;
-      return { id, x: r.x, y: r.y, dir, vx, vy, spin, look };
-    });
-}
-/** Every patch counts on by itself on their page, so only what is new about it has to go there. */
-function oilFor({ town }: Host, around: Around): NearOil[] {
-  const oil: NearOil[] = [];
-  for (const p of town.systems.oil.all) {
-    if (Math.hypot(p.x - around.x, p.y - around.y) > ADRIFT) continue;
-    if (around.looks("oil", oil.length, p.stamp)) oil.push(p);
-  }
-  return oil;
-}
-export const AFLOAT: WirePart<"rafts" | "oil"> = {
-  near(host, v, near, around) {
-    near.rafts = raftsFor(host, v, around);
-    near.oil = oilFor(host, around);
-  },
-  pack: packAfloat,
-  read: readAfloat,
-  hear({ jetties, systems }, { rafts, oil }) {
-    jetties.hears(rafts);
-    systems.oil.hears(oil);
-  },
-};
+export const AFLOAT: Packs<"rafts" | "oil"> = { pack: packAfloat, read: readAfloat };

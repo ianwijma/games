@@ -177,7 +177,7 @@ describe("a boat and a pier", () => {
       const { town, planks, run, hit } = start(name, holds);
       hit(kmh / 3.6);
       run(0.45);
-      return planks.holes.size - town.rafts.floated.size;
+      return planks.holes.size - town.systems.rafts.floated.size;
     };
     // A small one bumps against a jetty, until it goes fast.
     expect(breaks("bobber", 10, 15)).toBe(0);
@@ -205,7 +205,7 @@ describe("a boat and a pier", () => {
     car.x += 400;
     run(20);
     // Every piece of what came loose is still there, and somewhere else than it was.
-    const { all, floated } = town.rafts;
+    const { all, floated } = town.systems.rafts;
     expect(floated.size).toBeGreaterThan(0);
     expect(all.reduce((n, r) => n + r.planks.size, 0)).toBe(floated.size);
     for (const raft of all) {
@@ -231,7 +231,7 @@ describe("a boat and a pier", () => {
     car.x += 400;
     run(0.2);
     expect(hero.swims).toBe(false);
-    town.splinter(p, 0, 0, null);
+    town.systems.rafts.splinter(p, 0, 0, null);
     run(0.2);
     expect(hero.swims).toBe(true);
     town.stands.bringBack(p.key, p.x, p.y);
@@ -245,7 +245,7 @@ describe("a boat and a pier", () => {
     for (const { x, y } of [...town.waterDoors, ...feet]) {
       const p = planks.at(x, y);
       if (!p) continue;
-      for (const o of p.joins) town.splinter(o, 0, 0, null);
+      for (const o of p.joins) town.systems.rafts.splinter(o, 0, 0, null);
       for (let k = 0; k < 60 * 9; k++) town.step();
       expect(town.ground.wet(x, y)).toBe(false);
     }

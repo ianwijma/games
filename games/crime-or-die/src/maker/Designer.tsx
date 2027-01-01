@@ -6,12 +6,14 @@
  *
  * These are the two ways in: a page of its own, and over a lobby. What the page does is in `studio.tsx`.
  */
+// Before all others, as in a room: see `maker.css`.
+import "../designer/designer.css";
 import { useEffect, useState } from "react";
 import { type FromLink, fromQuery, GENERATOR_VERSION } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { FromLobby } from "../room/lobbymaker";
 import { Studio } from "./studio";
-import "../designer/designer.css";
+import "./maker.css";
 
 /** The settings come from the address, which only exists in the browser. */
 export function Designer() {

@@ -113,7 +113,7 @@ them side by side.
 | --------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Casino games                | Rules: one definition, a line in `casino/games.ts` and `makers.ts`. The rest: by name  | The same for the screen, the sound and the furniture |
 | Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts` | The same                                             |
-| Jobs for the group          | One file, a line in `play/joblist.ts`, and a picture in `room/`                        | The same                                             |
+| Jobs for the group          | In `features/jobs/`: a `rules-….ts`, a line in `rules-list.ts`, and a picture          | The same                                             |
 | Police units and their cars | One file and one line, in `play/branches.ts` or `play/policecars.ts`                   | The same                                             |
 | Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                       | The same                                             |
 | Phone apps                  | One file and one line, in `room/apps.tsx` or `designer/ownapps.tsx`                    | The same                                             |
@@ -137,7 +137,7 @@ more in there gives all later vehicles another number. Nothing of that changes i
 | `room/page.ts`, `room/game.ts`          | Each feature goes through the lists. The clock, day and controls stay   | 4     |
 | `designer/play.tsx`, `designer/top.tsx` | Files per part of the screen, in the HUD list                           | 4     |
 | `draw/play.ts`, `draw/view.ts`          | Lists: `draw/drawers.ts`, and `draw/passes.ts` for the steps of a frame | 4     |
-| `designer/designer.css`                 | Ten slices that one index file loads in today's order                   | 4     |
+| `designer/designer.css`                 | Ten slices behind one index file. The map maker has four of its own     | 4, 7  |
 
 ## The stages
 

@@ -2,7 +2,7 @@
  * A sea of paper, for the tests of oil that burns: boats, people and piers that lie where the test puts them, and that write down what
  * fire does to them. There is no city and nothing moves by itself, so something can lie just in the flames, or just beside them.
  *
- * Piers, rafts and ships are those of the game. Its lists give what the game gives: also what is too far away, as the town only looks up
+ * Piers, rafts and decks are those of the game. What a ship does when it burns is a feature of its own. The lists here give what the game gives: also what is too far away, as the town only looks up
  * what is about there.
  */
 import { parked, STEP } from "../../drive/car";
@@ -11,8 +11,7 @@ import type { City } from "../../map/types";
 import type { Guest } from "../../play/guest";
 import type { Kerb } from "../../play/kerb";
 import type { Loose } from "../../play/loose";
-import { Rafts } from "../../play/rafts";
-import { Spills } from "../../play/spills";
+import { SYSTEM_CLASSES } from "../../play/systems";
 import type { Town } from "../../play/town";
 import { Vessel } from "../../play/vessel";
 import { type Plank, Planks } from "../../traffic/planks";
@@ -53,7 +52,6 @@ export function paperSea(
       return [`9:${k}`, poly] as const;
     }),
   );
-  const rafts = new Rafts();
 
   const free = (vehicle: Vehicle, x: number, y: number, dir: number): Loose => {
     const own = { id: 1 + loose.length, colour: [200, 60, 50], dice: 0.4, h: -1.1, driven: false };
@@ -63,22 +61,24 @@ export function paperSea(
     return car as unknown as Loose;
   };
   const town = {
-    ...{ now: 100, loose, rafts, flow: { time: 7, people: { walkers }, rounds: {} } },
+    ...{ now: 100, loose, flow: { time: 7, people: { walkers }, rounds: {} } },
     ground: { wet, planks },
     stands: {
       taken,
       kerbsNear: (x: number, y: number) => kerbs.filter((k) => between(k, { x, y }) < BLOCK),
       vehicleAt: (k: Kerb) => vehicleOf(k.name ?? "bobber"),
     },
-    ships: {
-      // The same two questions as the real one asks.
-      under: (x: number, y: number, h: number) =>
-        h < 0.2 ? null : (vessels.find((v) => v.carries(h) && v.holds(x, y)) ?? null),
-      of: (car: Loose) => vessels.find((v) => v.car === car) ?? null,
+    systems: {
+      ships: {
+        // The same two questions as the real one asks.
+        under: (x: number, y: number, h: number) =>
+          h < 0.2 ? null : (vessels.find((v) => v.carries(h) && v.holds(x, y)) ?? null),
+        /** What the fires on a deck cost somebody is up to the ships. Here that is where they stand, in metres of that one. */
+        spills: { roasts: (ship: Vessel, x: number, y: number) => ship.toShip(x, y)[0] },
+      },
     },
     // Nobody has anything on a hook here.
     isHeld: () => false,
-    isSturdy: (p: Plank) => sturdy.has(p.key),
     offRound(r: Rounder) {
       told.push(["offRound", r.id]);
       sails.splice(sails.indexOf(r), 1);
@@ -97,6 +97,10 @@ export function paperSea(
     torch(w: Walker, dx: number, dy: number, by: Guest | null) {
       told.push(["torch", w.id, dx, dy, by]);
     },
+  };
+  // Those of the game, out of the list: a feature takes nothing from another one. Only what breaks and what holds is up to the test.
+  const rafts = Object.assign(new SYSTEM_CLASSES.rafts(town as unknown as Town), {
+    isSturdy: (p: Plank) => sturdy.has(p.key),
     splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
       told.push(["splinter", p.key, vx, vy, by]);
       const raft = taken.has(p.key) ? rafts.all.find((r) => r.planks.has(p.key)) : undefined;
@@ -105,7 +109,7 @@ export function paperSea(
         if (raft.planks.size === 0) rafts.all.splice(rafts.all.indexOf(raft), 1);
       } else taken.add(p.key);
     },
-  };
+  });
   Object.assign(town.flow.rounds, {
     at: (now: number, x0: number, y0: number, x1: number, y1: number) => {
       if (now !== town.flow.time) throw new Error("That is another clock");
@@ -114,14 +118,13 @@ export function paperSea(
       return sails.filter(isAbout);
     },
   });
-  const [spills, oil] = [new Spills(town as unknown as Town), new Oil(town as unknown as Town)];
-  Object.assign(town, { spills, systems: { oil } });
+  const oil = new Oil(town as unknown as Town);
+  Object.assign(town.systems, { oil, rafts });
 
-  /** One step of all that the oil does, in the order of the game: see `BEFORE` in `play/systems.ts`. */
+  /** One step of all that the oil does, in the order of the game: see `BEFORE` in `play/systems.ts`. The ships leak and burn in between. */
   const step = () => {
     town.now += STEP;
     oil.step(STEP);
-    spills.step();
     oil.burns();
   };
   return {
@@ -141,11 +144,6 @@ export function paperSea(
       const vessel = new Vessel(car);
       vessels.push(vessel);
       return { car, vessel };
-    },
-    /** A ship burns from now on. */
-    catches(car: Loose) {
-      Object.assign(car, { damage: 90, fuse: 25 });
-      spills.begin();
     },
     round(id: string, boat: Rounder["boat"], x: number, y: number, dir = 0) {
       const r = { id, x, y, dx: Math.cos(dir), dy: Math.sin(dir), v: 0, dice: 0.4, boat };

@@ -9,6 +9,8 @@
  */
 import { banks } from "../features/banks/places";
 import { ferries } from "../features/ferrycars/places";
+import { hotels } from "../features/hotels/places";
+import { givers } from "../features/jobs/places";
 import type { Spot } from "./goal";
 import type { PlaceGroup, PlacePart } from "./placepart";
 import { otherBags, ownBags } from "./places/bags";
@@ -18,8 +20,6 @@ import { friends } from "./places/friends";
 import { ownCars } from "./places/garages";
 import { hospitals } from "./places/health";
 import { hitList } from "./places/hitlist";
-import { hotels } from "./places/hotels";
-import { givers } from "./places/jobs";
 import { malls } from "./places/malls";
 import { stations } from "./places/police";
 import { prison } from "./places/prison";

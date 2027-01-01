@@ -169,7 +169,7 @@ describe("what they stand on is known after every step", () => {
     const ship = { ...lies(HERE.x + 3, HERE.y - 2, DIR), car };
     const raft = lies(HERE.x - 1, HERE.y + 4, 0.7);
     const under = vi.spyOn(town.ships, "under").mockReturnValue(ship as unknown as Vessel);
-    const rafts = vi.spyOn(town.rafts, "under").mockReturnValue(raft as never);
+    const rafts = vi.spyOn(town.systems.rafts, "under").mockReturnValue(raft as never);
     return { ...own, ship, raft, under, rafts };
   };
   /** Exactly that, at that place, with that car. */
@@ -667,7 +667,7 @@ test("the container beside their boat, that they can pull open", () => {
   const { me, town } = start();
   const box = {} as Loose;
   const beside = vi.spyOn(town.spills, "beside").mockReturnValue(null);
-  const opens = vi.spyOn(town, "unboxes").mockImplementation(() => {});
+  const opens = vi.spyOn(town.systems.ships, "opens").mockImplementation(() => {});
   expect([me.floating(), me.pullsOpen()]).toEqual([null, false]);
   expect(opens).not.toHaveBeenCalled();
   beside.mockReturnValue(box);

@@ -7,7 +7,7 @@ import { ARMS, armOf, mostFor, NONE, numberOfArm } from "../people/arms";
 import { FOLK, lookOf } from "../people/folk";
 import type { Kind } from "../people/look";
 import { GROUPS } from "../play/groups";
-import { CLOSE } from "../play/nearby";
+import { CLOSE } from "../play/nearby/close";
 import { trace } from "../play/shots";
 import { testSpot } from "../play/testspot";
 import { type Page, TestRoom } from "./testroom";

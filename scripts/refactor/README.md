@@ -77,7 +77,7 @@ lines, messages and screens of a room in a browser without a screen, and compare
 
 ```sh
 node scripts/refactor/same-sheets.mjs --base <commit>
-node scripts/refactor/same-sheets.mjs --base <commit> --swap room/line.css,room/jobhud.css    # does it still find a mistake?
+node scripts/refactor/same-sheets.mjs --base <commit> --swap room/line.css,features/jobs/hud.css    # does it still find a mistake?
 ```
 
 - **It only sees what is in `SCENES`,** and that is all with a line at the top, the phone with the jobs on it, and the talk about one. Yours is
@@ -87,14 +87,18 @@ node scripts/refactor/same-sheets.mjs --base <commit> --swap room/line.css,room/
 
 ### `same-styles.mjs`
 
-**It is of part Q6.** It opens two finished builds in a browser, goes through the page of the map maker and a round in a room, and compares
-the computed style of every element at every stop: at four widths and on a phone, and once more with everything lit up as if a mouse were on it.
+**It is of part Q6 and stays until the last sheet has moved.** It opens two finished builds in a browser, goes through the page of the map maker
+with every casino game, a round in a room with a job in it, and the casino of a room with a controller. It compares the computed style of every element at
+every stop, with its words: at four widths and on a phone, and twice more with everything lit up as if a mouse were on it, without and with a controller.
 
 ```sh
-node scripts/refactor/same-styles.mjs --base <the base> --out <a folder> maker      # or room, player. 5 to 10 minutes for all three
+node scripts/refactor/same-styles.mjs --build --base <the base> --out <a folder>   # 20 minutes. Behind it: maker, room, player, table or pictures
 ```
 
-- **Both sides need a build of their own,** made as `.github/workflows/crime-or-die-pictures.yml` does it.
+- **Only the built site shows this.** In part Q6 every rule was right in the source and a room looked different. The two pages loaded their sheets in another
+  order, and then the bundler joined them in one file for both. Later they agreed, and two sheets of a room stood between shared ones: those were joined,
+  and the two came behind all of them. The guard is red for both, and this sees what else can happen there.
+- `--build` builds both sides. Without it each has to have a build already, as `.github/workflows/crime-or-die-pictures.yml` makes it.
 - It ends with "The same: every element, in every look", or says which element got which value. It also says how much CSS a player loads.
 - **A rule for something that no stop has on the screen is not proven by this.** It says which classes of the map maker those are. What is drawn on a
   canvas is for the pictures.
@@ -188,6 +192,8 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
     Nobody calls one from outside: one more `town.dice()` shifts the row of dice for all.
 - **The people and the cars, for part Q3:** `part-plans-traffic.mjs`. What runs for each of them in every step stays in the class. How long
   one second of a full city takes, of an old and a new version: `full-street.mjs`, at its top is how.
+- **What stands in the city, for part Q5:** `part-plans-nearby.mjs`, with two sections of `Stands`. A constant that the class and what moved
+  both need goes to a small file first, with the move of `shared/`: otherwise the two files take values from each other.
 - **A guest's page, for part N3:** `part-plans-mirror.mjs`. `room/mirror.ts` is in no circle of types, so what comes out of it may not know
   `Mirror`. With `host` in a plan the functions get another type, `ThisPage`, that says by name what they take. With `base` a part extends
   another class than `Part`. Whatever that type asks has to be visible in the class before the move.

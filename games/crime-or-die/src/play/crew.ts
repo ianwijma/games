@@ -4,7 +4,7 @@
  * dead: on that ship no new ones come. When it burns everybody jumps off, over the closest side.
  *
  * They are people in the crowd, so every page sees them, and whatever hurts somebody on the street hurts them too. Only the owner's
- * device moves them. The ship of a job has guards of its own: see `hijack.ts`. No screen.
+ * device moves them. The ship of a job has guards of its own: see `rules-hijack.ts` of the jobs. No screen.
  */
 import { hash, hashText, unit } from "../map/num";
 import { CREW } from "../people/folk";
@@ -118,7 +118,7 @@ export class Crews {
   /** Once in every step of the traffic. */
   tick() {
     const { town, ships } = this;
-    for (const ship of town.ships.all) {
+    for (const ship of town.systems.ships.all) {
       const car = ship.car as Loose;
       if (!isShip(car) || ships.has(car) || isDoomed(car)) continue;
       const minds = { calm: true, told: true };

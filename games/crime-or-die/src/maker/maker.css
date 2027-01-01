@@ -1,0 +1,21 @@
+/*
+ * The map maker's page. Who only plays never loads this: a room gets it when somebody opens the map maker over the lobby, and then it stays.
+ * It comes behind all others, and `designer/designer.css` before all others, as in a room. **What both pages load stands together, in the same
+ * order, and what only one of them has comes behind it:** the bundler puts what they share in one file, and gives that to both.
+ * The order counts in here too: a later rule wins from an earlier one that is as strong.
+ */
+
+/* Its bar, menus and pop-ups, the settings, the score, a building. */
+@import "./sheet/page.css";
+
+/* Following a vehicle, and planning a trip. */
+@import "./sheet/trips.css";
+
+/* The board of a stop, and what lies on the map: names, buttons and status. */
+@import "./sheet/map.css";
+
+/* All of the above on a narrow screen and a phone, and with less movement. */
+@import "./sheet/narrow.css";
+
+/* What looks different here than in a room, for who plays in the map. */
+@import "./sheet/play.css";

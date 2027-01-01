@@ -12,17 +12,7 @@ import { densOf } from "../shops/den";
 import { KNOWN } from "../shops/lawconsts";
 import { lightAt } from "../sky/day";
 import type { Walker } from "../traffic/walker";
-import {
-  CALLED,
-  FIRST_TANK,
-  isSoldier,
-  isTank,
-  NEXT_SQUAD,
-  NEXT_TANK,
-  TANK,
-  TANKS,
-  WAR_ZONE,
-} from "./army";
+import { isTank } from "./army";
 import type { Branch, OpenCar, OwnCar } from "./branch";
 import { BRANCHES, type Branches, branchesOf, having } from "./branches";
 import { Floor } from "./floor";
@@ -55,6 +45,7 @@ import {
   IN_STATION,
   LASTS,
   MOST_HEAT,
+  NEXT,
   ONCE,
   PAYS,
   RUNS,
@@ -110,8 +101,8 @@ interface Sought extends Place {
   until: number;
 }
 
-/** Seconds between two patrol cars for the same player, and until somebody calls for the same one again. */
-const [NEXT, QUIET] = [4, 6];
+/** Seconds until somebody calls for the same player again. */
+const QUIET = 6;
 /** The most seconds that somebody waits for a quiet moment to call, and among how many of those who saw it they are. */
 const [HURRY, CLOSEST] = [14, 4];
 /** Metres from where a patrol car that drives by joins in, for somebody they chase and for a call. */
@@ -148,7 +139,7 @@ export class Police extends WithBranches {
   strength: Strength = "off";
   /** Every car with its officers, and who walks a beat. In the order in which they came. */
   readonly units: Patrol[] = [];
-  private readonly files = new Map<Guest, File>();
+  readonly files = new Map<Guest, File>();
   private readonly calls: Call[] = [];
   private readonly jobs: Job[] = [];
   /** Cars they still look for, and until when. The same for how somebody looks. */
@@ -256,9 +247,7 @@ export class Police extends WithBranches {
     const worse = file.more >= again ? before + 1 : 0;
     file.heat = Math.min(MOST_HEAT, Math.max(before, heat, worse));
     if (file.heat > before) Object.assign(file, { more: 0, angry: 0, lasts: 0 });
-    if (file.heat >= ARMY && before < ARMY) {
-      Object.assign(file, { next: this.now + force.wait, tanks: 0, tank: this.now + FIRST_TANK });
-    }
+    if (file.heat >= ARMY && before < ARMY) this.army.begins(file, force.wait);
     if (file.heat >= WAR && before < WAR) file.strip = this.now + FIRST_STRIP;
     this.spots(file);
   }
@@ -880,7 +869,7 @@ export class Police extends WithBranches {
     const most = Math.min(TEAM, force.most * Math.max(1, wanted.length));
     for (const file of wanted) {
       if (file.heat >= ARMY) {
-        this.mobilises(file, force);
+        this.army.mobilises(file, force);
         continue;
       }
       const own = units.filter((u) => u.file === file && !u.post && !u.foot).length;
@@ -924,54 +913,6 @@ export class Police extends WithBranches {
       .filter((u) => this.clear(u.spot, at));
     near?.look(at);
   }
-  /** The army takes over (feedback 228): the police and the FBI leave, and carriers with soldiers come. */
-  private mobilises(file: File, force: Force) {
-    const { now, units } = this;
-    for (const u of units) if (u.file === file && !u.army && !u.post) u.done();
-    const own = units.filter((u) => u.file === file && !u.post);
-    this.rollsOut(file, own);
-    const squads = own.filter((u) => !u.tank).length;
-    if (squads >= forHeat(force.cars, file.heat) || now < file.next) return;
-    file.next = now + NEXT_SQUAD;
-    this.dispatch(file.last, this.nextFor(file))?.chase(file);
-  }
-  /** One tank at a time, and only so many of them (feedback 230). `own`: everybody who is after this one now. */
-  private rollsOut(file: File, own: readonly Patrol[]) {
-    const { now, strength } = this;
-    if (own.some((u) => u.tank && (u.body ?? u.car))) {
-      file.tank = now + NEXT_TANK;
-      return;
-    }
-    if (strength === "off" || file.tanks >= TANKS[strength] || now < file.tank) return;
-    // When there is no way for it now, it tries again in a moment.
-    file.tank = now + NEXT;
-    const unit = this.dispatch(file.last, TANK);
-    if (!unit) return;
-    file.tanks++;
-    unit.chase(file);
-  }
-  /**
-   * Whom a medic of the army helps now: whoever of them lies closest by, and nobody else is busy with. `task`: whom they were busy
-   * with already.
-   */
-  casualty(medic: Walker, task: Walker | null): Walker | null {
-    const { walkers } = this.town.flow.people;
-    const lies = (w: Walker) => w.hurt && w.state === "lie" && !w.indoors;
-    const needs = (w: Walker) => lies(w) && isSoldier(w.kind.name);
-    if (task && needs(task) && walkers.includes(task)) return task;
-    const taken = new Set(this.units.flatMap((u) => u.officers.map((o) => o.task)));
-    const [next = null] = walkers
-      .filter((w) => needs(w) && !taken.has(w) && between(w, medic) < CALLED)
-      .sort((a, b) => between(a, medic) - between(b, medic));
-    return next;
-  }
-  /** Whether somebody lies where the army fights: no ambulance goes there (feedback 234). */
-  inWar(at: Spot): boolean {
-    for (const f of this.files.values()) {
-      if (f.heat >= ARMY && between(f.who.hero, at) < WAR_ZONE) return true;
-    }
-    return false;
-  }
   /** One that is close by and has nothing better to do: of theirs, or out of the traffic. */
   private joins(to: Spot, far: number): Patrol | null {
     const [own] = this.units
@@ -990,14 +931,14 @@ export class Police extends WithBranches {
     return unit;
   }
   /** What comes next for somebody. How many of each belong to which heat is in `policecars.ts`. */
-  private nextFor(file: File): PatrolName {
+  nextFor(file: File): PatrolName {
     return nextCar(
       file.heat,
       (name) => this.units.filter((u) => u.file === file && !u.gone && u.name === name).length,
     );
   }
   /** One from out of sight. Null: there is no way there now. */
-  private dispatch({ x, y }: Spot, name: PatrolName = "patrol"): Patrol | null {
+  dispatch({ x, y }: Spot, name: PatrolName = "patrol"): Patrol | null {
     const { flow } = this.town;
     const route = flow.rescue.routeTo(x, y);
     if (!route) return null;

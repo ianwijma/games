@@ -13,7 +13,8 @@
 // Red:     - a folder that takes a value from a folder it may not use, and the same for what the host loads
 //          - a circle of files that take values from each other, and a file that changes another file when it loads
 //          - who takes something, a type too, through a file under "barrels" and is in no folder that is named there
-//          - a style sheet that loads at another place than under "sheets"
+//          - a style sheet that loads at another place than under "sheets". There, two entries that disagree about an order, and a sheet of
+//            one of them between two that both have. What loads later with `import()`, and a page that is not there, it does not check
 //          - a feature folder that breaks a rule: see "A feature folder" below, and "features" in structure.json
 //          - a file under "contracts" that takes a value
 //          - an `export … from` that is not under "reexports"
@@ -305,6 +306,8 @@ function impureIn(source, checker) {
 //   types    the same for types
 //   screen   false: nothing of what the host never loads, and no package under "screens"
 //   own      which other layers of its own folder it may use. Its own layer always, but never in a circle
+//   second   the same, but only the second files of those layers. The main one of `app` has a style sheet, and the order of those does not
+//            show who took it: the list loads the apps first anyway. So such a second file takes nothing from its main one either
 //   pure     no chance, no clock, no timers and no screen
 //   endings  when a file of it may end in something else than `.ts`
 //   taken    a list has to take something of its main file, or somebody forgot its line. "folder": or another main file of its own folder
@@ -411,10 +414,16 @@ function whyNot({ from, to, kind }, rules) {
     if (a.feature !== b.feature) {
       return "A feature never uses another feature, no type either. What both need goes to play/, room/ or draw/.";
     }
-    if (!a.layer || !b.layer || a.layer === b.layer) return undefined;
-    const { own } = layers[a.layer];
-    if (own.includes(b.layer)) return undefined;
-    return `Of its own folder \`${a.layer}\` may use: ${own.join(", ") || "nothing"}.`;
+    if (!a.layer || !b.layer) return undefined;
+    if (a.layer === b.layer) {
+      const by = Object.keys(layers).filter((one) => layers[one].second?.includes(b.layer));
+      if (a.isMain || !b.isMain || by.length === 0) return undefined;
+      return `\`${by.join("` and `")}\` may use a second file of \`${b.layer}\`, and would load the main one with it. So it takes nothing from that.`;
+    }
+    const { own, second = [] } = layers[a.layer];
+    if (own.includes(b.layer) || (second.includes(b.layer) && !b.isMain)) return undefined;
+    const more = second.map((one) => ` And a second file of \`${one}\`, such as \`${one}-cards\`.`);
+    return `Of its own folder \`${a.layer}\` may use: ${own.join(", ") || "nothing"}.${more.join("")}`;
   }
   if (b) {
     const may = lists[from];
@@ -447,10 +456,12 @@ function whyNot({ from, to, kind }, rules) {
 /** The same for a style sheet. */
 function whyNoSheet({ from, to }, rules) {
   const [a, b] = [from, to].map((file) => placeOf(file, featuresOf(rules)));
-  if ((!a && !b) || (a?.feature === b?.feature && a.layer && a.layer === b.layer)) return undefined;
+  if (!a && !b) return undefined;
+  // Not a second file: another layer may use that, and would load the sheet with it.
+  if (a?.feature === b?.feature && a.isMain && a.layer === b.layer) return undefined;
   return (
     "The style sheet of a feature is `hud.css`, and that of its app on the phone `app.css`. Only the `.tsx` of the same name loads" +
-    " that, and no other one."
+    " that, and no other one. That one loads a second sheet too, such as `hud-line.css`."
   );
 }
 
@@ -550,6 +561,54 @@ function sheetProblems(entry, was, now) {
     );
   }
   return problems;
+}
+
+/**
+ * Two entries that load the same two sheets the other way round. The bundler of the site (Turbopack) takes that for a sign that their order
+ * makes no difference. Then it may put both in one file, in the order of one of the two, and the other page gets that file as well. Whether
+ * it does hangs on how big they are, so it can begin with a change somewhere else. `sheets`: as in the rules, what each entry should load.
+ */
+export function sheetsThatDisagree(sheets) {
+  const all = Object.entries(sheets);
+  return all.flatMap(([entry, own], i) =>
+    all.slice(i + 1).flatMap(([other, theirs]) => {
+      const both = own.filter((sheet) => theirs.includes(sheet));
+      const k = both.findIndex(
+        (sheet, n) => n > 0 && theirs.indexOf(sheet) < theirs.indexOf(both[n - 1]),
+      );
+      if (k < 0) return [];
+      // The first is enough to find it: one that moved passes all others.
+      const [first, second] = [both[k - 1], both[k]];
+      return [
+        `${first} loads before ${second} with ${entry}, and behind it with ${other}.\n` +
+          "    When two pages do not agree, the bundler takes it that the order makes no difference. It may join such sheets in one file that\n" +
+          "    both pages get, and then one of them looks different. Only the built site shows that.\n" +
+          `    Let both load them in the same order, and put them so under "sheets" in ${RULES}.`,
+      ];
+    }),
+  );
+}
+
+/**
+ * A sheet of one entry that stands between two that another entry has as well. What both share goes in one file, when it is small enough, and
+ * this one then loads behind all of it, or before. So it moved, though both entries agree: in part Q6 that was `room.css`, with the casino.
+ */
+export function sheetsBetween(sheets) {
+  const all = Object.entries(sheets);
+  return all.flatMap(([entry, own]) =>
+    all.flatMap(([other, theirs]) => {
+      if (other === entry) return [];
+      const shared = own.map((sheet) => theirs.includes(sheet));
+      const [first, last] = [shared.indexOf(true), shared.lastIndexOf(true)];
+      const between = own.slice(first, last).filter((_, i) => !shared[first + i]);
+      if (between.length === 0) return [];
+      return [
+        `${entry} loads ${between.join(" and ")} between two sheets that ${other} has too.\n` +
+          "    The bundler can join all that both pages share in one file, and then this loads behind all of that. Only the built site shows it.\n" +
+          `    What both share stands together: ${own[first]} up to ${own[last]}. Import what only ${entry} has behind that.`,
+      ];
+    }),
+  );
 }
 
 // --- What a file does to another file when it loads
@@ -1113,6 +1172,7 @@ export function judge(seen, rules, text = "") {
       problems.push(`${entry} is gone. Name the file it is now, under "sheets", or take it out.`);
     }
   }
+  problems.push(...sheetsThatDisagree(rules.sheets ?? {}), ...sheetsBetween(rules.sheets ?? {}));
   for (const inside of seen.inCircles) {
     const added = new Set(inside.filter((e) => isNew("circles", { from: e.from, to: e.to })));
     const shown = new Set();

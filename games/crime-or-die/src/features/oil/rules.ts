@@ -95,12 +95,12 @@ export class Oil {
   }
   /** How much health the fire costs somebody there, a second. */
   heat({ x, y, h }: { x: number; y: number; h: number }, inBoat: boolean): number {
-    const { ships, spills } = this.town;
+    const { ships } = this.town.systems;
     const ship = ships.under(x, y, h);
     // On the deck of a yacht or a ferry it is as in any other boat.
     if (ship && !isShip(ship.car)) return this.fireAt(x, y) ? SWEATS : 0;
     // So high up only what burns on the deck itself counts.
-    if (ship) return spills.roasts(ship, x, y);
+    if (ship) return ships.spills.roasts(ship, x, y);
     // On a bridge nobody feels it.
     if (h > 1.5 || !this.fireAt(x, y)) return 0;
     return inBoat ? SWEATS : BURNS;
@@ -181,20 +181,21 @@ export class Oil {
   /** Wooden piers, whole and floating, fall apart one piece after the other. */
   private chars() {
     const { town, charred } = this;
-    const { ground, rafts, stands } = town;
+    const { ground, stands } = town;
+    const { rafts } = town.systems;
     const burns = (p: Plank, x: number, y: number, by: Guest | null) => {
       const so = (charred.get(p.key) ?? 0) + PIERS;
       charred.set(p.key, so);
       if (so < HOLDS + LONGER * unit(hash(Math.round(x), Math.round(y), 5, 318))) return;
       charred.delete(p.key);
-      town.splinter(p, 0, 0, by);
+      rafts.splinter(p, 0, 0, by);
     };
     const done = new Set<string>();
     for (const p of this.all.filter((o) => o.lit > 0.4)) {
       const far = reachOf(p);
       for (const q of ground.planks.near(p.x, p.y, far)) {
         if (done.has(q.key) || stands.taken.has(q.key) || ground.planks.isAshore(q)) continue;
-        if (!isOn(q, p.x, p.y, far * 0.7) || town.isSturdy(q)) continue;
+        if (!isOn(q, p.x, p.y, far * 0.7) || rafts.isSturdy(q)) continue;
         done.add(q.key);
         burns(q, q.x, q.y, p.by);
       }

@@ -2,7 +2,6 @@
 import { mix, mixTurn } from "../../play/track";
 import { Line } from "../../traffic/line";
 import type { Near, NearWalker } from "../wire/near";
-import { afloat } from "./decks";
 import { Shown } from "./flow";
 import { Piece } from "./piece";
 
@@ -54,7 +53,8 @@ export class StreetOnPage extends Piece {
     if (!at) return;
     const { part } = at;
     const [a, b] = [at.a, at.b].map((s) => {
-      const { x, y, dir } = afloat(page, { t: s.t, x: s.x, y: s.y, h: s.low, dir: s.dir }, now);
+      const told = { t: s.t, x: s.x, y: s.y, h: s.low, dir: s.dir };
+      const { x, y, dir } = page.systems.ships.afloat(told, now);
       return { ...s, x, y, dir };
     }) as [typeof at.a, typeof at.b];
     if (w.own > now && b.state !== "fly" && b.state !== "lie") {

@@ -3,10 +3,10 @@
  * sends for what somebody does.
  */
 import { describe, expect, test } from "vitest";
+import { DOES } from "../features/jobs/types";
 import { RACE_ASKS } from "../features/races/types";
 import { withQuays } from "../map/quays";
 import { DEALS } from "../play/garage";
-import { DOES } from "../play/jobsight";
 import { ENDS } from "../play/lives";
 import { UPS } from "../play/upgrades";
 import { HASTES } from "../shops/comings";
@@ -42,8 +42,8 @@ describe("a page that hears the same twice", () => {
   test("has everything once", () => {
     const { mirror, hears } = open(all);
     const things = () => {
-      const { loose, rafts, systems } = mirror;
-      const planks = rafts.all.map((r) => [r.id, r.stamp, [...r.planks.keys()]]);
+      const { loose, systems } = mirror;
+      const planks = systems.rafts.all.map((r) => [r.id, r.stamp, [...r.planks.keys()]]);
       return { loose: loose.map((c) => c.vehicle.name), planks, oil: systems.oil.all.length };
     };
     const once = { loose: ["goliard"], planks: [[5, 9, PIECES]], oil: 1 };

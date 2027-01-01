@@ -1,4 +1,4 @@
-/** What the compiler says about the table of what somebody can ask of a round. What each act does: `actsround.test.ts`, `jobsround.test.ts`. */
+/** What the compiler says about the table of what somebody can ask of a round. What each act does: `actsround.test.ts`, and that of a feature. */
 import { GameError } from "@games/game";
 import { expect, test, vi } from "vitest";
 import type { Act, Acts } from "./act";

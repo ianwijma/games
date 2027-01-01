@@ -1,12 +1,12 @@
 /** What happened, for every page at once. */
 import type { Rgb } from "../../drive/vehicles";
 import type { Haul } from "../../features/burglary/types";
+import type { JobBoard } from "../../features/jobs/types";
 import type { Dressed } from "../../people/dressed";
 import type { Gain } from "../../play/combo";
 import type { Sight } from "../../play/effects";
 import type { Garage } from "../../play/garage";
 import type { Hit, HitList, What } from "../../play/hitlist";
-import type { JobBoard } from "../../play/jobsight";
 import type { End, Past, Stats } from "../../play/lives";
 import type { Muzzle } from "../../play/muzzle";
 import type { Shove } from "../../play/shove";

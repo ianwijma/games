@@ -5,6 +5,7 @@
 import { GameError } from "@games/game";
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { todayOf } from "../features/jobs/round";
 import { testCity } from "../level/testcity";
 import { STOCK } from "../play/garage";
 import { quotaOf } from "../play/quota";
@@ -13,7 +14,6 @@ import { noOwn, noShared } from "../play/upgrades";
 import { NOTHING_WANTED } from "../play/wanted";
 import { seedOf } from "./cities";
 import { hourAt, TICK } from "./clock";
-import { todayOf } from "./round/jobs";
 import { about, DULL, HOMES, kindsOf, TestDay, twoHomes } from "./testday";
 import { NEUTRAL, readSeats, type TownEvent } from "./wire";
 

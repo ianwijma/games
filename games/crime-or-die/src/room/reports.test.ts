@@ -123,9 +123,9 @@ const ROWS: Row[] = [
     when: ({ ann, own }) => Object.assign(ann.hero, { car: own(1) }),
   },
   {
-    does: (m, { car, me }) => m.unboxes(me, car(1)),
+    does: (m, { car, me }) => m.systems.ships.opens(me, car(1)),
     sends: ["unbox", "c:1"],
-    town: ["unboxes", "ann", "c:1"],
+    town: ["systems.ships.opens", "ann", "c:1"],
     when: ({ ann, own }) => Object.assign(ann.hero, { car: own(3) }),
   },
   {
@@ -207,9 +207,9 @@ const ROWS: Row[] = [
     town: ["tearDown", "fence:26", 3004, 2001, 3, 4, "boards", "ann"],
   },
   {
-    does: (m, { me }) => m.splinter({ key: "pier:0:0:0:0" } as Plank, 3, 4, me),
+    does: (m, { me }) => m.systems.rafts.splinter({ key: "pier:0:0:0:0" } as Plank, 3, 4, me),
     sends: ["panel", "pier:0:0:0:0", 3, 4],
-    town: ["splinter", "pier:0:0:0:0", 3, 4, "ann"],
+    town: ["systems.rafts.splinter", "pier:0:0:0:0", 3, 4, "ann"],
     when: ({ ann, own }) => {
       Object.assign(ann.hero, { car: own(3) });
       Object.assign(own(3), near(30, 5));
@@ -374,6 +374,21 @@ describe("a report", () => {
     inner(live).hear(ann, must(r[0]));
     const calls: unknown[][] = spy.mock.calls;
     expect(calls.map((call) => call.map((v) => named(both, v)))).toEqual([args]);
+  });
+
+  test("a container that they pull at over and over goes up once in two seconds, each of them", () => {
+    const { mirror, me, car } = open();
+    const send = vi.spyOn(mirror, "send");
+    const pulls = (n: number, later = 0) => {
+      mirror.now += later;
+      mirror.systems.ships.opens(me, car(n));
+    };
+    pulls(1);
+    pulls(1, 1.9);
+    pulls(4);
+    expect(send.mock.calls).toEqual([[["unbox", "c:1"]], [["unbox", "c:4"]]]);
+    pulls(1, 0.2);
+    expect(send).toHaveBeenCalledTimes(3);
   });
 
   test("none is forgotten here", () => {

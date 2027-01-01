@@ -7,6 +7,7 @@
  */
 import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
+import { NO_SIGHT } from "../features/jobs/rules-consts";
 import type { Settings } from "../map/settings";
 import { type City, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/types";
 import { ARMS, numberOfArm } from "../people/arms";
@@ -15,7 +16,6 @@ import type { Look } from "../people/look";
 import { bitesAt } from "../play/bites";
 import type { Effect } from "../play/effects";
 import { noGarage } from "../play/garage";
-import { NO_SIGHT } from "../play/jobconsts";
 import type { Loose } from "../play/loose";
 import { Patrol } from "../play/patrol";
 import { testShore } from "../play/testshore";
@@ -434,7 +434,7 @@ function pier(s: Studio): Picture {
   own.tell(found.key, true);
   s.run(0.3);
   const loose = own.loosenedBy(found)[0] ?? [];
-  town.rafts.launch(loose);
+  town.systems.rafts.launch(loose);
   for (const p of loose) own.tell(p.key, true);
   town.systems.oil.spill(found.x + 5, found.y, 3).lit = 1;
   return s.shoot();

@@ -13,7 +13,7 @@ import { numberOf } from "../map/settings";
 import { RIDES } from "./enliven";
 import type { Frame, Pass } from "./frame";
 import type { Bounds } from "./gl";
-import { holeMesh, holesIn } from "./piers";
+import { holeMesh, holesIn } from "./pierholes";
 import type { Viewed } from "./viewstate";
 import { wakesOf } from "./water";
 

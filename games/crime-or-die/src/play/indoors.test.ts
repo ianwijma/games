@@ -218,7 +218,7 @@ describe("a room of a hotel", () => {
     const { a, b, da, db } = LOCK.before;
     const inside = goes(FLOOR, { a: a + da * 0.3, b: b + db * 0.3 });
     const pushes = (seconds: number, way = 1) => {
-      for (let t = 0; t < seconds; t += STEP) me.force(inside, da * way, db * way);
+      for (let t = 0; t < seconds; t += STEP) me.rooms.force(inside, da * way, db * way);
     };
     pushes(0.7);
     pushes(STEP / 2, -1);
@@ -229,7 +229,7 @@ describe("a room of a hotel", () => {
     expect(inside.isOpen(LOCK)).toBe(true);
     expect(opens.mock.calls).toEqual([[me.self, inside.unit, LOCK.number, true]]);
     expect(me.shake).toBe(0.35);
-    expect(me.kick, "the next door begins at nothing").toBeLessThan(0.1);
+    expect(me.rooms.kick, "the next door begins at nothing").toBeLessThan(0.1);
   });
 
   test("they pick the lock in 5 seconds and search the room in 3, and begin again when they let go", () => {

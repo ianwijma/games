@@ -17,10 +17,13 @@
  * in the view `peek` when it has a `peek`. With each of its two neighbours it has to be in one picture, which may be another one for each:
  * `frames.test.ts` is red without it, because then nobody would see that they change places. What a drawer is and gets: `part.ts`.
  */
+import { ARMY } from "../features/army/draw";
 import { HELICOPTERS } from "../features/helicopters/draw";
 import { HOLDUPS } from "../features/holdups/draw";
+import { drawGivers, drawJob } from "../features/jobs/draw";
 import { OIL } from "../features/oil/draw";
 import { RACES } from "../features/races/draw";
+import { RAFTS, STUMPS } from "../features/rafts/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
 import { drawJets, drawTreeFires } from "./brigade";
 import { drawHoses } from "./burning";
@@ -30,22 +33,15 @@ import { drawBites, drawFronts } from "./fronts";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawHits } from "./hitlist";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";
-import { drawGivers, drawJob } from "./jobs";
-import { drawLasers, drawStrip } from "./law";
+import { drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
 import { drawOthers } from "./others";
-import type { Drawer, Drawing, Street } from "./part";
-import { drawRafts, drawStumps, holesIn } from "./piers";
+import type { Drawer, Drawing } from "./part";
 import { drawWanted } from "./wanted";
 import { drawWaterDoors } from "./waterdoor";
 
-const stumps = ({ life, world, view, clock }: Street) => {
-  const { ground, rafts } = world.town;
-  const { torn } = ground;
-  if (torn) drawStumps(life, torn, holesIn(torn, view), clock, rafts.floated);
-};
 const mess = ({ life, world, clock }: Drawing) =>
   drawMess(life, world.flow, world.mess, clock, world.hero.h);
 const effects = ({ life, world }: Drawing) => drawEffects(life, world);
@@ -73,8 +69,8 @@ export const NAMED = {
     },
   },
   oil: OIL,
-  stumps: { street: stumps },
-  rafts: { street: ({ life, world, view }) => drawRafts(life, world.town.rafts, view) },
+  stumps: STUMPS,
+  rafts: RAFTS,
   mess: { street: mess, below: mess },
   dealers: { street: ({ life, world, clock }) => drawDealers(life, world, clock) },
   waterDoors: { street: ({ life, world, clock }) => drawWaterDoors(life, world, clock) },
@@ -105,7 +101,7 @@ export const NAMED = {
       for (const o of world.town.strips) drawStrip(life, o, clock);
     },
   },
-  lasers: { street: ({ life, world, clock }) => drawLasers(life, world, clock) },
+  lasers: ARMY,
   chopper: HELICOPTERS,
   shells: { street: shells, below: inHall(shells) },
   shots: { street: shots, below: inHall(shots) },

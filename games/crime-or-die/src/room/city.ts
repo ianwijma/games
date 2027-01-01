@@ -10,6 +10,7 @@
 import { STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft } from "../drive/heft";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
+import type { JobId } from "../features/jobs/types";
 import type { House } from "../map/finder";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
@@ -21,7 +22,6 @@ import { AFLOAT } from "../play/afloat";
 import { feels } from "../play/feels";
 import { badgeOf, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { carOf } from "../play/guest";
-import type { JobId } from "../play/jobsight";
 import type { Strength } from "../play/law";
 import { noStats } from "../play/lives";
 import type { Loose } from "../play/loose";

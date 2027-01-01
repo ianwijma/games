@@ -92,6 +92,30 @@ const ON_A_PAGE: {
   },
   // They only move on the owner's device. A page knows of none, so there it says no about every car.
   ferrycars: { keeps: "same" },
+  ships: {
+    ...{ opens: "page", deckOf: "page", afloat: "page" },
+    // Where everything is on them, and how somebody gets on one: that is for who plays there.
+    ...{ begin: "same", of: "same", under: "same", now: "same", ladder: "same", drags: "same" },
+    ...{ ferryUnder: "same", onFerry: "same", atWheel: "same", stolenOne: "same" },
+    ...{ downs: "same", rampsOf: "same" },
+    // What comes off its round does so here too, at once. Who steers it then only the owner's device says.
+    ...{ offLine: "same", sailsOn: "same", letGo: "same" },
+    // For the owner's device alone. A bump is written down on a page too, and nobody asks for it there.
+    ...{ wake: "same", has: "same", wishOf: "same", courseOf: "same", bumped: "same" },
+    bumpOf: "same",
+  },
+  rafts: {
+    // A piece that breaks is seen at once, and goes up. What comes loose by that, or falls apart in two, the owner's device says.
+    ...{ splinter: "page", hangsLoose: "page", comesOff: "page" },
+    ...{ hears: "page", forgets: "page" },
+    // Their own boat breaks a pier on the page, and asks there what holds: each piece it breaks is a `splinter`.
+    ...{ ploughs: "same", isSturdy: "same" },
+    // Which of them is where: of those that the page knows of.
+    ...{ of: "same", under: "same", plankAt: "same", near: "same" },
+    // `comes` is for the news. The others make and move them in the town, and `back` is for a pier that is whole again.
+    ...{ comes: "same", drop: "same", back: "same" },
+    ...{ launch: "same", loses: "same", drift: "same" },
+  },
   casinos: {
     ...{ sit: "page", stand: "page", ask: "page", throws: "page", cough: "page" },
     ...{ view: "page", watched: "page", barred: "page", hears: "page" },
@@ -112,7 +136,7 @@ const replacedIn = (name: keyof Systems): string[] => {
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
     ...["trade", "leftWheel", "leftSeat", "docks.follows", "rollsOn", "shells.follows"],
-    ...["jetties.floatOn", "oil.follows", "depths.follows", "ships.drags([], bags)"],
+    ...["rafts.follows", "oil.follows", "depths.follows", "ships.drags([], bags)"],
     ...["dirty", "fades"],
   ]);
 });
@@ -127,7 +151,7 @@ test("a picture, a break and a night of a page go in the order of the game", () 
     ...["helicopters.flies(passed)", "docks.swings(now)"],
   ]);
   expect(called(BREAKS)).toEqual([
-    ...["traffic.forgets", "street.forgets", "docks.forgets", "jetties.forgets"],
+    ...["traffic.forgets", "street.forgets", "docks.forgets", "rafts.forgets"],
   ]);
   expect(called(NIGHTS)).toEqual([
     ...["docks.overnight", "fires.splice(0)", "effects.splice(0)", "shells.overnight"],
@@ -158,6 +182,7 @@ test("every system and every piece of a page has its line in the lists, and no l
     expect(withoutLine(name, own, SYSTEM_CLASSES[name].prototype)).toEqual([]);
   }
   const pieces = Object.entries(atSea().mirror).filter(([, v]) => v instanceof Piece);
+  // Each feature that gets its folder takes its piece away, so this number only goes down.
   expect(pieces.length).toBeGreaterThan(2);
   for (const [name, piece] of pieces) expect(withoutLine(name, piece)).toEqual([]);
 });
@@ -179,7 +204,7 @@ test("whoever forgets that line is called by name here", () => {
     "finds.overnight: 0 lines and not 1",
   ]);
   // A line that stayed behind, and a word that the rules had first.
-  expect(withoutLine("jetties", {})).toEqual(["jetties.forgets: 1 lines and not 0"]);
+  expect(withoutLine("traffic", {})).toEqual(["traffic.forgets: 1 lines and not 0"]);
   expect(withoutLine("police", { forgets() {} }, { forgets() {} })).toEqual([]);
 });
 

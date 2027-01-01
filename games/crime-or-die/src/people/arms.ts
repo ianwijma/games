@@ -111,7 +111,6 @@ export const inOrder = (first: readonly ArmId[]): readonly Arm[] => [
   ...first.map((id) => armOf(numberOfArm(id))),
   ...ARMS.filter((a) => !first.includes(a.id)),
 ];
-export const CANNON = numberOfArm("cannon");
 const pocketOf = ({ id, gun }: Arm): ArmId => gun?.eats ?? id;
 const SHARED: readonly (readonly number[])[] = ARMS.map((a) =>
   ARMS.flatMap((b, n) => (pocketOf(a) === pocketOf(b) ? [n] : [])),

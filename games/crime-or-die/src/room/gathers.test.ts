@@ -10,7 +10,6 @@ import { vehicleOf } from "../drive/vehicles";
 import type { Rig } from "../features/docks/types";
 import type { Flying } from "../features/helicopters/types";
 import { hashText } from "../map/num";
-import type { Raft } from "../play/rafts";
 import type { Pool } from "../play/shells";
 import { SHIP } from "../play/vessel";
 import { drives, floats, openSea, pose, SEA, type Sea, stands, walks } from "./testsea";
@@ -192,7 +191,7 @@ describe("from which distance", () => {
     expect(raft.far).toBeGreaterThan(2);
     const floatsAt = (dx: number, dy: number) => {
       raft.place({ ...at(dx, dy), dir: 0 });
-      ann.adrift = { quiet: 3, stamps: town.rafts.stamps };
+      ann.adrift = { quiet: 3, stamps: town.systems.rafts.stamps };
       return must(room.hears().rafts).length;
     };
     const [closer, further] = [260 + raft.far - 0.1, 260 + raft.far + 0.1];
@@ -295,7 +294,7 @@ describe("the most of each, and those are the closest", () => {
     // A long one, whose side is closer than those of all others.
     const long = floats(room, 60);
     long.place({ ...at(50, 0), dir: 0 });
-    const others = east(13, 3).map((spot): Raft => {
+    const others = east(13, 3).map((spot): ReturnType<typeof floats> => {
       const raft = floats(room);
       raft.place({ ...spot, x: spot.x + 40, dir: 0 });
       return raft;
@@ -304,7 +303,7 @@ describe("the most of each, and those are the closest", () => {
     const { rafts } = room.hears();
     const close = [...others].reverse().slice(0, 11);
     expect(idsOf(must(rafts))).toEqual([long.id, ...idsOf(close)]);
-    expect(live.town.rafts.all).toHaveLength(14);
+    expect(live.town.systems.rafts.all).toHaveLength(14);
   });
 
   test("40 flames, 12 columns of smoke and 18 flames on the outside", () => {
@@ -867,9 +866,9 @@ describe("what they heard of before", () => {
   test("a raft and oil are not forgotten either, when this message is about them", () => {
     const room = openSea();
     const { ann, live } = room;
-    const { rafts, systems } = live.town;
+    const { rafts, oil } = live.town.systems;
     floats(room);
-    systems.oil.spill(SEA.x, SEA.y, 5);
+    oil.spill(SEA.x, SEA.y, 5);
     const names = () => [-100_001, -200_001].map((key) => ann.told.get(key)?.times);
     const hears = (quiet: number) => {
       for (let k = 0; ann.told.size < 601; k++) ann.told.set(5000 + k, { times: 1, at: 0 });
