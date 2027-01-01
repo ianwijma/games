@@ -17,7 +17,7 @@ import {
   WATER,
   WATER_STRIDE,
 } from "../map/types";
-import { ZONE_COLOURS } from "./art";
+import { ZONE_COLOURS } from "./surfaces";
 
 type PolySet = Island["blocks"];
 

@@ -3,10 +3,10 @@ import { type BeachKind, baysOf, duneFrom } from "../map/beaches";
 import { FENCE, type Flotsam } from "../map/flotsam";
 import { pieceOf } from "../map/shore";
 import type { City, Island } from "../map/types";
-import { SURFACE } from "./art";
 import { Packer } from "./gl";
 import { NO_ZONE, PROMENADE } from "./ground";
 import { type Colour, PATTERN, type Solids } from "./solids";
+import { SURFACE } from "./surfaces";
 
 const WOOD: Colour = [128, 104, 82];
 const GREY: Colour = [150, 141, 129];

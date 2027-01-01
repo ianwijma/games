@@ -5,10 +5,10 @@
 import { hash, hashText, unit } from "../map/num";
 import type { Rafts } from "../play/rafts";
 import { cornersOf, isOn, type Plank, type Planks, RIM } from "../traffic/planks";
-import { SURFACE } from "./art";
 import type { Bounds, Packer } from "./gl";
 import type { Life } from "./life";
 import { type Colour, PATTERN } from "./solids";
+import { SURFACE } from "./surfaces";
 
 const NO_ZONE = 255;
 /** Metres outside of the screen that one still counts. */

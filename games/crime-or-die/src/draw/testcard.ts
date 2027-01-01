@@ -15,24 +15,21 @@ import { boundsIn } from "./gl";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
-  FIELD_FRAGMENT,
-  FIELD_VERTEX,
-  GLOW_FRAGMENT,
-  GLOW_VERTEX,
-  GROUND_FRAGMENT,
-  GROUND_VERTEX,
-  ROAD_FRAGMENT,
-  ROAD_VERTEX,
   SHADOW_FRAGMENT,
   SHADOW_VERTEX,
+} from "./shaders/building";
+import { FIELD_FRAGMENT, FIELD_VERTEX } from "./shaders/field";
+import {
+  GLOW_FRAGMENT,
+  GLOW_VERTEX,
   SIGNS_FRAGMENT,
   SIGNS_VERTEX,
-  SOLID_FRAGMENT,
-  SOLID_SHADOW_VERTEX,
-  SOLID_VERTEX,
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
-} from "./shaders";
+} from "./shaders/flat";
+import { GROUND_FRAGMENT, GROUND_VERTEX } from "./shaders/ground";
+import { ROAD_FRAGMENT, ROAD_VERTEX } from "./shaders/road";
+import { SOLID_FRAGMENT, SOLID_SHADOW_VERTEX, SOLID_VERTEX } from "./shaders/solid";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 
 /** What the shaders are called in the code, by their text. One that is not in here is "a shader without a name", and a pin is red. */
