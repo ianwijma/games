@@ -14,6 +14,7 @@ import type { Town } from "../play/town";
 import type { Wanted } from "../play/wanted";
 import { TICK } from "./clock";
 import { about, TestDay } from "./testday";
+import { open } from "./testreports";
 import { type Page, TestRoom } from "./testroom";
 import { NEUTRAL, type Report, type TownEvent } from "./wire";
 
@@ -292,6 +293,42 @@ test("the better deal of the team is for every one of them, and the money for wh
   // A fifth more of 840 and of 80. Nothing of it goes to the bank by itself.
   expect([money(), day.run.wallet]).toEqual([[1010, 100], wallet]);
   expect(day.seats.map((id) => day.guest(id).tally.earned)).toEqual([1010, 100]);
+});
+
+describe("what a page says of it", () => {
+  /** A page with two cars on it that somebody could sell, and every report it sends with its number. */
+  const page = () => {
+    const both = open();
+    const send = vi.spyOn(both.mirror, "send");
+    const sent = () =>
+      send.mock.calls.map(([r], k) => [r[0], send.mock.results[k]?.value as number] as const);
+    return { ...both, sent };
+  };
+
+  test("a load goes up once, and the next one again. Nothing was on it: then it says nothing", () => {
+    const { mirror, car, sent } = page();
+    const [one, two] = [Object.assign(car(1), { load: 3 }), Object.assign(car(4), { load: 1 })];
+    expect([mirror.unloads(one, SHED), one.load]).toEqual([240, 0]);
+    const [[, first] = []] = sent();
+    expect([sent().map(([kind]) => kind), mirror.paid]).toEqual([["sell"], first]);
+    // There is nothing left, and this one does not buy it.
+    expect([mirror.unloads(one, SHED), mirror.unloads(two, PRESS), two.load]).toEqual([
+      ...[null, null, 1],
+    ]);
+    expect([sent().length, mirror.paid]).toEqual([1, first]);
+    expect(mirror.unloads(two, SHED)).toBe(80);
+    // News of their money from before the last of them is old.
+    expect([sent().length, mirror.paid]).toEqual([2, sent()[1]?.[1]]);
+    expect(mirror.paid).toBeGreaterThan(first ?? Number.NaN);
+  });
+
+  test("a car goes up once, and the second one on that mat not", () => {
+    const { mirror, car, sent } = page();
+    expect([mirror.sell(car(1), PRESS), mirror.sell(car(4), PRESS)]).toEqual([90, null]);
+    expect([sent().map(([kind]) => kind), mirror.paid]).toEqual([["sell"], sent()[0]?.[1]]);
+    expect(mirror.sell(car(4), { ...PRESS })).toBeTypeOf("number");
+    expect([sent().length, mirror.paid]).toEqual([2, sent()[1]?.[1]]);
+  });
 });
 
 describe("on two pages, through the real wire", () => {
