@@ -11,13 +11,12 @@
  */
 import type { PlayerId } from "@games/game";
 import type { ComponentType } from "react";
-import type { JobId } from "../play/jobsight";
+import type { JobId, Wants } from "../play/jobsight";
 import type { World } from "../play/world";
 import type { Props } from "./apppart";
 import type { Buzz } from "./buzz";
 import type { Action, Head } from "./head";
 import type { JobCall } from "./jobcall";
-import type { Wants } from "./oddjobs";
 import type { RoomPage } from "./page";
 import type { Run } from "./run";
 import type { TownEvent } from "./wire/events";
@@ -74,6 +73,8 @@ export interface BoardNow {
   begins: (place: number) => void;
   /** How much of the city of tomorrow is there, from 0 to 1. Null: all of it, or it is the same one. */
   making: number | null;
+  /** They wake up in another city tomorrow. By day nobody knows that yet, and then it is false. */
+  elsewhere: boolean;
 }
 
 /** A line that comes up on the screen by itself, and goes again after a few seconds. The next one takes its place. */

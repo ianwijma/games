@@ -5,7 +5,9 @@
  * The boats of the game do sail here, in a simple way: `drives` does what the hands at their wheel want.
  */
 import { parked, STEP, speedOf } from "../../drive/car";
-import { DRIVES, type Vehicle, vehicleOf } from "../../drive/vehicles";
+import { vehicleOf } from "../../drive/vehicles";
+import { DRIVES } from "../../drive/vehicles/drives";
+import type { Vehicle } from "../../drive/vehicles/kind";
 import type { Guest } from "../../play/guest";
 import type { Kerb } from "../../play/kerb";
 import type { Loose } from "../../play/loose";

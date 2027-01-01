@@ -1,23 +1,24 @@
 /**
- * The cars that take the ferry, on a sea of paper: see `testferrycars.ts`. First whole stories, with in `ferrywait.json` what happened and
- * a code of every number in every tick. Then each rule by itself, right before and right behind the point where it begins to count. What
- * has to be true of them in a real city is in `ferrycars.test.ts`.
+ * The cars that take the ferry, on a sea of paper: see `testferrycars.ts`. First whole stories, with in `rules.json` what happened and a
+ * code of every number in every tick. Then each rule by itself, right before and right behind the point where it begins to count. What
+ * has to be true of them in a real city is in `crossing.test.ts`.
  */
 // biome-ignore-all lint/complexity/useLiteralKeys: what is private there, and this is how TypeScript lets a test in.
 import { describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import type { ZoneName } from "../map/settings";
-import { pinsIn } from "../map/testpins";
-import { CREW, lookOf } from "../people/folk";
-import { saveOf } from "../room/saving";
-import { Body } from "../traffic/body";
-import { CRAFT, LIES } from "../traffic/ferries";
-import { codeOf } from "../traffic/testfilm";
-import { Walker } from "../traffic/walker";
-import type { Loose } from "./loose";
+import { vehicleOf } from "../../drive/vehicles";
+import type { ZoneName } from "../../map/settings";
+import { pinsIn } from "../../map/testpins";
+import { CREW, lookOf } from "../../people/folk";
+import { LANES } from "../../play/decks";
+import type { Loose } from "../../play/loose";
+import { saveOf } from "../../room/saving";
+import { Body } from "../../traffic/body";
+import { CRAFT, LIES } from "../../traffic/ferries";
+import { codeOf } from "../../traffic/testfilm";
+import { Walker } from "../../traffic/walker";
 import { aboardOf, lineOf, ROADLESS, type Sea, sea } from "./testferrycars";
 
-const holds = pinsIn(new URL("./ferrywait.json", import.meta.url));
+const holds = pinsIn(new URL("./rules.json", import.meta.url));
 type Place = ReturnType<typeof sea>;
 
 /** Who waits in which lane and row (`!`: it drives on), who drives off (`<`: into the traffic), and where those on each ship get off. */
@@ -1126,7 +1127,7 @@ function somebody(place: Place, a: number, b: number, low: number = CRAFT.deck):
   return made;
 }
 describe("who was thrown out of their car on deck", () => {
-  const [EDGE, SIDE] = [CRAFT.long / 2 - 0.8, 5.05];
+  const [EDGE, SIDE] = [CRAFT.long / 2 - 0.8, LANES.half];
   /** After one tick, with the ship at sea or at a landing. */
   const tickOf = (
     at: "sea" | 0 | 1,
@@ -1175,9 +1176,9 @@ describe("who was thrown out of their car on deck", () => {
     const { spot } = kept[0] as (typeof kept)[number];
     expect(spot).toEqual([expect.closeTo(EDGE, 6), expect.closeTo(2, 6)]);
     expect(kept[1]?.spot).toEqual([expect.closeTo(-EDGE, 6), expect.closeTo(2, 6)]);
-    expect(kept[2]?.spot[0]).toBeCloseTo(3, 6);
-    expect(Math.abs(kept[2]?.spot[1] ?? 0)).toBeCloseTo(Math.abs(kept[3]?.spot[1] ?? 9), 6);
-    expect(Math.sign(kept[3]?.spot[1] ?? 0)).toBe(-1);
+    // On both sides as far as the railing of the car deck, and not a metre less.
+    expect(kept[2]?.spot).toEqual([expect.closeTo(3, 6), expect.closeTo(SIDE, 6)]);
+    expect(kept[3]?.spot).toEqual([expect.closeTo(3, 6), expect.closeTo(-SIDE, 6)]);
     for (const state of ["fly", "lie"] as const) {
       const o = tickOf("sea", [EDGE + 0.7, 2], { state });
       expect([o.isSame, o.w.state, o.w.left]).toEqual([true, state, 5]);

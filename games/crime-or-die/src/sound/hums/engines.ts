@@ -1,6 +1,6 @@
 /** What drives and sails: engines, wheels, tyres, and the tram. */
 import { speedOf } from "../../drive/car";
-import { DRIVES } from "../../drive/vehicles";
+import { DRIVES } from "../../drive/vehicles/drives";
 import { carOf } from "../../play/guest";
 import type { Loose } from "../../play/loose";
 import type { Body } from "../../traffic/body";

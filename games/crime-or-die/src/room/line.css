@@ -1,0 +1,115 @@
+/*
+ * A line at the top of the screen of a room: what somebody has to do now. The jobs of the group, a boat race, the next day and their own
+ * list all look like this. What only one of them has is in the sheet of that one.
+ */
+/* How far from the top the lines in the middle begin: below the cash, the map and the clock. */
+.cod-room .cod-map {
+  --cod-lines: 122px;
+  --cod-note: 6px;
+}
+/* What everybody has to know for a moment comes below the line, not over it. */
+.cod-room .cod-map:has(.cod-job) {
+  --cod-note: 96px;
+}
+.cod-room .cod-map:has(.cod-job button) {
+  --cod-note: 126px;
+}
+/* On a narrow screen the car or the money of the team is on the left there, and where to go on the right. */
+@media (max-width: 700px) {
+  .cod-room .cod-map:has(.cod-hud-line, .cod-going) {
+    --cod-lines: 178px;
+  }
+}
+/* One line at the top while they play: what to do now. */
+.cod-room .cod-job {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines));
+  left: 50%;
+  z-index: 10;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 7px 14px 9px;
+  border: 2px solid #8a6f2c;
+  border-radius: 12px;
+  background: rgb(24 18 36 / 0.92);
+  pointer-events: none;
+  translate: -50% 0;
+}
+.cod-room .cod-job p {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  text-align: center;
+}
+.cod-job strong {
+  color: #ffd65c;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.cod-job span {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-job[data-kind="asks"] > div {
+  display: flex;
+  gap: 8px;
+}
+/* What to press first is gold, and what only takes it back is not. */
+.cod-designer .cod-job button:not(:disabled, [data-quiet]) {
+  border-color: #ffe39a;
+  color: #2a1c04;
+  background: #f0b03c;
+}
+.cod-designer.cod-room .cod-job button {
+  min-width: 96px;
+  min-height: 46px;
+  padding-inline: 18px;
+  font-size: 16px;
+  font-weight: 800;
+  pointer-events: auto;
+}
+/* The same for what is only on their own list. With a job of the group above it, it stands below that. */
+.cod-room .cod-errand {
+  border-color: #a4524a;
+}
+.cod-errand strong {
+  color: #ffb1a6;
+}
+.cod-errand[data-hurry] span {
+  color: #ff8b7c;
+  font-weight: 800;
+}
+.cod-room .cod-job ~ .cod-errand {
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 100px);
+}
+.cod-room .cod-map:has(.cod-job ~ .cod-errand) {
+  --cod-note: 168px;
+}
+/* With what somebody knows of a container in the line above it, that one is higher. */
+.cod-room .cod-job:has(.cod-job-clues) ~ .cod-errand {
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 174px);
+}
+.cod-room .cod-map:has(.cod-job .cod-job-clues):has(.cod-job ~ .cod-errand) {
+  --cod-note: 240px;
+}
+/* The phone is out: then this would be in the way, and only the question of somebody else stays. */
+.cod-map:has(.cod-phone-back) .cod-job:not([data-stays]) {
+  display: none;
+}
+.cod-map:has(.cod-phone-back) .cod-job[data-stays] {
+  top: auto;
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
+/* A phone on its side has more room beside the cash than below it. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .cod-room .cod-map:has(.cod-job, .cod-job button) {
+    --cod-note: 6px;
+  }
+  .cod-room .cod-job {
+    top: max(8px, env(safe-area-inset-top));
+    max-width: 42vw;
+  }
+}

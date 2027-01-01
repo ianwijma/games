@@ -61,9 +61,33 @@ node --max-semi-space-size=64 scripts/refactor/same-screens.mjs --base <the base
 - **It does not see** the maps, the feedback form, the order of the style sheets (the guard does), and what a button does: that is in
   `room/board.test.tsx`.
 
-## Move a style sheet, or a part of one
+## Cut a style sheet, or load it at another place
 
-**`same-styles.mjs` of part Q6** opens two finished builds in a browser, goes through the page of the map maker and a round in a room, and compares
+The guard says that the order of the sheets is another one. Whether anybody can see it, two programs say. **Which one:**
+
+- **`same-sheets.mjs` while you work,** for a sheet of the lines, the messages or the phone in a room. It draws single screens, also some that hardly
+  ever come up, such as a job that failed. It needs no build and no checkout, and takes half a minute.
+- **`same-styles.mjs` before the pull request,** and for every other sheet, the map maker too. It walks through the real pages, with the sheets as the
+  build loads them.
+
+### `same-sheets.mjs`
+
+**It is of part X03 and stays until all features have moved too.** It takes all sheets of both sides in the order of `structure.json`, draws the
+lines, messages and screens of a room in a browser without a screen, and compares the style of every element as the browser worked it out.
+
+```sh
+node scripts/refactor/same-sheets.mjs --base <commit>
+node scripts/refactor/same-sheets.mjs --base <commit> --swap room/line.css,room/jobhud.css    # does it still find a mistake?
+```
+
+- **It only sees what is in `SCENES`,** and that is all with a line at the top, the phone with the jobs on it, and the talk about one. Yours is
+  another screen? Add it there.
+- It names every rule of a new sheet that met nothing. Each of those needs a scene, or a reason.
+- Is the browser of Playwright not there? `--chrome <path>` takes another one.
+
+### `same-styles.mjs`
+
+**It is of part Q6.** It opens two finished builds in a browser, goes through the page of the map maker and a round in a room, and compares
 the computed style of every element at every stop: at four widths and on a phone, and once more with everything lit up as if a mouse were on it.
 
 ```sh

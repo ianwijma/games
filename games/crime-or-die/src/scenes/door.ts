@@ -15,6 +15,7 @@ import { Burgling } from "../features/burglary/player";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Docks } from "../features/docks/rules";
+import { FerryCars } from "../features/ferrycars/rules";
 import { Helicopters } from "../features/helicopters/rules";
 import { Robbing } from "../features/holdups/player";
 import { Oil } from "../features/oil/rules";
@@ -32,7 +33,6 @@ import { Cutters } from "../play/cutters";
 import { Dealers } from "../play/dealers";
 import { Dolls } from "../play/dolls";
 import { feels as feelsOf } from "../play/feels";
-import { FerryCars } from "../play/ferrycars";
 import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
 import { Floors } from "../play/height";
@@ -664,6 +664,8 @@ export function asksJob(live: LiveCity, who: string, id: JobId): string | null {
 export const jobIn = (town: Town) => town.systems.jobs.now;
 /** The people in the city who have a job for the group today, and did not give it out yet. */
 export const whoHasJobs = (town: Town) => town.systems.jobs.givers;
+/** All of the jobs of a town: also which cars are a part of one, and which of those nobody else can have. */
+export const jobsOf = (town: Town): Jobs => town.systems.jobs;
 /** The warehouse closest to a spot, and how its big door, its chain and the place for a van lie. */
 export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: Depot } {
   const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
@@ -680,6 +682,7 @@ export { fencesOf } from "../traffic/fences";
 
 // --- On the water (`water/`) ---
 
+export { onLanding } from "../features/ferrycars/rules-lanes";
 export { courseOf } from "../features/races/rules-course";
 export type { Course, RaceSight } from "../features/races/types";
 export { baysOf } from "../map/beaches";
@@ -690,7 +693,6 @@ export { fromShore, testShore } from "../play/testshore";
 export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
 export type { Machine } from "../traffic/atwork";
 export { CRAFT, LIES, onMapFrom } from "../traffic/ferries";
-export { onLanding } from "../traffic/ferrylanes";
 export type { Plank } from "../traffic/planks";
 
 /**

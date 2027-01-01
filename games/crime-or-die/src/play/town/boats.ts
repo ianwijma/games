@@ -12,7 +12,8 @@ import {
   type Steering,
 } from "../../drive/car";
 import { drifts, LEE, type Moor } from "../../drive/drift";
-import { DRIVES, isBoat, ON_ROUND, vehicleOf } from "../../drive/vehicles";
+import { isBoat, ON_ROUND, vehicleOf } from "../../drive/vehicles";
+import { DRIVES } from "../../drive/vehicles/drives";
 import type { House } from "../../map/finder";
 import { denDoor, densOf } from "../../shops/den";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "../afloat";

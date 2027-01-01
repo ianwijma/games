@@ -4,7 +4,7 @@
  */
 import type { Clue } from "./boxyards";
 
-/** What the screen says to do now: see `room/oddjobs.tsx`. */
+/** What the screen says to do now: see `room/jobcards.tsx`. */
 export type JobStep =
   | ("find" | "stop" | "open" | "load" | "bring" | "fetch" | "drive" | "gate")
   | ("camera" | "film" | "act" | "solo" | "studio" | "yard" | "press")
@@ -98,3 +98,5 @@ export const NO_JOBS: JobBoard = { now: null, done: [], won: [], rests: null };
 /** What somebody wants with a job. - go: not wait for the rest. alone: begin without anybody else, only to try it. */
 export const ASKED = ["join", "leave", "go", "alone"] as const;
 export type Asked = (typeof ASKED)[number];
+
+export type Wants = (id: JobId, what: Asked) => void;

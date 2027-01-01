@@ -10,6 +10,7 @@ import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES, LATE } from "../people/arms";
 import { STRENGTHS } from "../play/law";
+import { quotaOf } from "../play/quota";
 import { DAYS } from "../play/systems";
 import type { Day } from "../play/theday";
 import { BREAKS } from "../shops/pieces";
@@ -209,11 +210,11 @@ function travel(head: Head, scratch: Scratch, ctx: Tick) {
 }
 /** What the town hears of this day. `many`: how many players are in the city already. */
 function dayOf({ run }: Head, many: number, { random }: Tick): Day {
-  const first = (crew: number) => days.quotaOf(1, crew, tidyConfig({}));
+  const first = (crew: number) => quotaOf(1, crew, tidyConfig({}));
   return {
     ...{ nr: run?.day ?? null, quota: run?.quota ?? null },
     asks: run?.quota ?? first(Math.max(1, many)),
-    alone: run ? days.quotaOf(run.day, 1, run.rules) : first(1),
+    alone: run ? quotaOf(run.day, 1, run.rules) : first(1),
     isOn: days.isDay(run),
     first,
     throws: (sides) => random.int(sides),

@@ -1,6 +1,6 @@
 /** The score of the map: rule by rule, with a way to the spots where it could be better. */
 import { useState } from "react";
-import type { Check, Score } from "../score/score";
+import type { Check, Score } from "../score/common";
 
 /** One rule with weak spots, and which of those you look at. */
 export interface Tour {

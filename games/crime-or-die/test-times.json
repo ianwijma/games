@@ -32,7 +32,7 @@
   "src/traffic/planes.test.ts": 37,
   "src/map/landings.test.ts": 35,
   "src/casino/pusher.test.ts": 34,
-  "src/play/ferrycars.test.ts": 34,
+  "src/features/ferrycars/crossing.test.ts": 34,
   "src/play/stationwalk.test.ts": 34,
   "src/room/temper.test.ts": 34,
   "src/map/farislands.test.ts": 33,

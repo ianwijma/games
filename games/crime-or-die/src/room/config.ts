@@ -8,8 +8,9 @@ import { PRESETS, type Preset } from "../map/presets";
 import { defaults, type Settings } from "../map/settings";
 import { CARRIES, type Carry } from "../people/arms";
 import { STRENGTHS, type Strength } from "../play/law";
+import { DIFFICULTIES, GROWTHS, LENGTHS, type Rules } from "../play/quota";
 import { BREAKS, type Breaks } from "../shops/pieces";
-import { clockFor, DIFFICULTIES, GROWTHS, LENGTHS, type Rules } from "./run";
+import { clockFor } from "./run";
 
 /**
  * roam: the city, and nothing you have to do. quota: a run of days, each with an amount the team has to bring to
