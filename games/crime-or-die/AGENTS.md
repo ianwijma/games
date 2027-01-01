@@ -182,6 +182,9 @@ Cut already, so your edit there is one line or none: `room/wire.ts`, `designer/p
 **The sections of `Town` go to `play/town/`,** as functions that get the `town` first. The method stays in the class as one line, and
 everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its state is a field of `Town`.
 
+**`shops/inside.ts` is the same, in `shops/inside/`.** Those functions get a `ThisShop`, from `shops/inside/shop.ts`, and never the type
+`Inside`: that would be a circle. Does a piece need more of the shop? Then a name goes in there.
+
 ## Tests
 
 A test stands beside its file. From `games/crime-or-die`, one file, with two workers:

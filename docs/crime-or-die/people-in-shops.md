@@ -90,6 +90,19 @@ Where they run to:
 
 ## How it is built
 
+- `shops/inside.ts`: the class `Inside`, one for every shop that somebody is in or close to. Who is in there, one step of all of them, and
+  how you get through between them. Its other subjects are functions in `shops/inside/`:
+
+| File          | What                                                                             |
+| ------------- | -------------------------------------------------------------------------------- |
+| `violence.ts` | Who goes down, lies there and gets up again, who hears it, and who ran out       |
+| `holdup.ts`   | Who works at a till, and their hands in the air                                  |
+| `station.ts`  | Officers who go after you, hold on to you or shoot                               |
+| `guards.ts`   | The guards of a hospital                                                         |
+| `breaks.ts`   | What is broken, burned or open to the street, and what still stands              |
+| `where.ts`    | Where somebody is: at a till, a rack or a door, in a lift, in a hole in the wall |
+| `shop.ts`     | What all of these may ask of the shop                                            |
+
 - `shops/visits.ts`: who is there now, out of the clock of the game and the number of the shop. So every page has the same
   people without a word over the wire.
 - `shops/comings.ts`: the doors, coming in and leaving, and where everybody goes when something happens.

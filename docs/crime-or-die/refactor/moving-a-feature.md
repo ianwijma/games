@@ -659,7 +659,7 @@ Which line is for whom:
 
 | Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too        |
 | ---------------------- | -------------- | ---------------------------------------------------------------------------- |
-| `rooms`                | X22 shoppers   | `room.ts`                                                                    |
+| `rooms`                | Nobody: stays  | `drawRooms` draws the whole room, and says how high the floor is             |
 | `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                      |
 | `wayOut`, `waterDoors` | X25 safehouses |                                                                              |
 | `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                 |
