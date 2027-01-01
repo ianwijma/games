@@ -3,7 +3,7 @@ import { circle, type Extras, type Point } from "./extras";
 import { cos, type Rng, sin, TAU } from "./num";
 import { centroid, holds, type Poly } from "./poly";
 import { PATH, SPOT, type SpotName } from "./types";
-import type { Yard } from "./yards";
+import type { Yard } from "./yards/yard";
 
 /** The highest spot of an island: a paved lookout with an observatory or a radio mast. */
 export function layPeak(out: Extras, land: Poly, [px, py]: Point, rng: Rng) {

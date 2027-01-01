@@ -2,7 +2,8 @@
  * Where an airport lies, which of the plans it follows and how big it is. The bigger the island, the
  * longer the runway. `airground.ts` fills it.
  */
-import { AIR_PLANS, type AirPlan, type AirPlanName, type Spot } from "./airplans";
+import { AIR_PLANS, type AirPlanName } from "./airplans";
+import type { AirPlan, Spot } from "./airplans/kinds";
 import { bendy, type Point, polyOf } from "./extras";
 import { atan2, clamp, cos, type Rng, sin, TAU, turn } from "./num";
 import type { Site } from "./onplan";

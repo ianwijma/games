@@ -1,0 +1,166 @@
+// Part Q2 of the refactor of Crime or Die: the big files of `map/` go out in parts, one step for each. Whole statements only, with the move
+// and the proof of `shared/`.
+//
+//   node scripts/refactor/map-parts.mjs <step>                 makes the move. A second time it writes nothing
+//   node scripts/refactor/map-parts.mjs <step> --dry           only says what it would do
+//   node scripts/refactor/map-parts.mjs <step> --verify <ref>  proves that since that commit the code only moved: see `shared/run.mjs`
+//                                                              `--also <file>`: what else changed, and is read by hand
+//
+// The proof says that the code is the same. That the cities are is for `same-cities.mjs`.
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { planOf } from "./shared/plan.mjs";
+import { run } from "./shared/run.mjs";
+
+/** What was private, and another file needs it now. */
+const shown = (file, names, why) => names.map((name) => ({ file, name, why }));
+
+const HARBOUR = "src/map/harbour";
+const YARDS = "src/map/yards";
+const LANDMARKS = "src/map/landmarks";
+const AIR = "src/map/airplans";
+/** One plan of an airport, in a file of its own. */
+const airport = (file, about, names) => ({ from: AIR, to: `${AIR}/${file}`, about, names });
+
+export const STEPS = {
+  airplans: {
+    name: "Q2, the plans of the airports",
+    moves: [
+      // The types went to `airplans/kinds.ts` by hand before this: the shared move cannot give a file its first import.
+      airport("airfield", "A grass airfield for small planes.", ["AIRFIELD"]),
+      airport("strip", "One runway with a curved terminal, and the same again for a small town.", [
+        "STEP",
+        "ring",
+        "steps",
+        "STRIP_ROAD",
+        "STRIP",
+        "SHORT_STRIP",
+      ]),
+      airport("crossed", "Two runways that cross.", ["CROSSED"]),
+      airport("sea", "An airport with its runway in the sea.", ["SEA"]),
+      airport("hub", "The big hub, and an even bigger one on the same ground.", ["HUB", "BIG_HUB"]),
+    ],
+    exports: [
+      ...["airfield AIRFIELD", "strip STRIP", "strip SHORT_STRIP", "crossed CROSSED"],
+      ...["sea SEA", "hub HUB", "hub BIG_HUB"],
+    ].flatMap((one) => {
+      const [file, name] = one.split(" ");
+      return shown(`${AIR}/${file}`, [name], "It was private, and the list of all plans stays.");
+    }),
+    edits: [
+      {
+        file: AIR,
+        in: "top",
+        was: "six plans, drawn by hand after 80 real ones. Only numbers, no code.",
+        is: "seven plans in `airplans/`, drawn by hand after 80 real ones. Only numbers, no code.",
+        why: "Where they went. There were seven already.",
+      },
+    ],
+  },
+  harbour: {
+    name: "Q2, the harbour",
+    moves: [
+      {
+        from: HARBOUR,
+        to: `${HARBOUR}/berth`,
+        about: "One straight quay with the land behind it, and how things are put there.",
+        names: ["Way", "EDGE", "SIDE", "Berth"],
+      },
+      {
+        from: HARBOUR,
+        to: `${HARBOUR}/quayside`,
+        about:
+          "What more than one kind of terminal has: light, a gate, a train and ships at the quay.",
+        names: ["masts", "gates", "railway", "moor"],
+      },
+      {
+        from: HARBOUR,
+        to: `${HARBOUR}/cargo`,
+        about:
+          "The terminals for goods, one function for each. `TERMINALS` in `map/harbour.ts` says which comes where.",
+        names: ["containers", "stack", "oldPiers", "sheds", "bulk", "oil", "newCars"],
+      },
+      {
+        from: HARBOUR,
+        to: `${HARBOUR}/ships`,
+        about:
+          "The terminals that are about the ships themselves: where they fish from, where they are built and where they end, and the white ones.",
+        names: ["fish", "shipyard", "scrapyard", "cruise"],
+      },
+    ],
+    exports: [
+      ...shown(`${HARBOUR}/berth`, ["Berth"], "It was private, and every terminal stands on one."),
+      ...shown(
+        `${HARBOUR}/quayside`,
+        ["masts", "gates", "railway", "moor"],
+        "It was private, and the terminals are in other files now.",
+      ),
+      ...shown(
+        `${HARBOUR}/cargo`,
+        ["containers", "oldPiers", "sheds", "bulk", "oil", "newCars"],
+        "It was private, and the list of terminals stays.",
+      ),
+      ...shown(
+        `${HARBOUR}/ships`,
+        ["fish", "shipyard", "scrapyard", "cruise"],
+        "It was private, and the list of terminals stays.",
+      ),
+    ],
+  },
+  yards: {
+    name: "Q2, the yards",
+    moves: [
+      {
+        from: YARDS,
+        to: `${YARDS}/yard`,
+        about:
+          "One lot, and how things are put on it: for what stands round a building, and for a lot without one.",
+        names: ["Walls", "Area", "Yard", "containers"],
+      },
+      {
+        from: YARDS,
+        to: `${YARDS}/open`,
+        about: "What a lot without a building is used for.",
+        names: [
+          ...["Use", "USES", "fillLot", "scrap", "areaOf", "carPark", "buildingSite", "square"],
+          ...["market", "junkyard", "playground", "streetCourt", "tennis", "allotments"],
+          ...["containerYard", "filling", "cropField"],
+        ],
+      },
+    ],
+    exports: shown(
+      `${YARDS}/yard`,
+      ["Area", "containers"],
+      "It was private. Lots with and without a building both use it.",
+    ),
+    edits: [
+      {
+        file: YARDS,
+        in: "top",
+        was: "crops on the land. And what an open lot is used for.",
+        is: "crops on the land. What an open lot is used for is in `yards/open.ts`.",
+        why: "Where it went.",
+      },
+    ],
+  },
+  landmarks: {
+    name: "Q2, the plot of a landmark",
+    moves: [
+      {
+        from: LANDMARKS,
+        to: `${LANDMARKS}/plot`,
+        about:
+          "One whole block with the directions of its longest side, and how things are put on it. For landmarks, malls, schools and hospitals.",
+        names: ["Plot"],
+      },
+    ],
+  },
+};
+
+const [, , name] = process.argv;
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (!STEPS[name]) throw new Error(`Which one? There is: ${Object.keys(STEPS).join(", ")}`);
+  // `run` reads what stands behind it.
+  process.argv.splice(2, 1);
+  await run(planOf(STEPS[name]));
+}
