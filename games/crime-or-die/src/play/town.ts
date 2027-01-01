@@ -1076,12 +1076,6 @@ export class Town {
   get waterDoors(): readonly WaterDoor[] {
     return this.systems.safehouses.waterDoors;
   }
-  get byWater(): readonly WaterDoor[] | null {
-    return this.systems.safehouses.byWater;
-  }
-  set byWater(doors: readonly WaterDoor[] | null) {
-    this.systems.safehouses.byWater = doors;
-  }
   mooringNear(x: number, y: number): Kerb | undefined {
     return mooringNear(this, x, y);
   }

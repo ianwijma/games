@@ -89,7 +89,8 @@ export function start(decks: readonly (readonly [string, Poly])[] = JETTY) {
   const moored: Kerb[] = [];
   Object.assign(stands, { moored });
   const kerbsNear = vi.spyOn(stands, "kerbsNear").mockImplementation(() => [...kerbs]);
-  Object.assign(town, { now: 50, byWater: null, havens: null });
+  Object.assign(town, { now: 50, havens: null });
+  Object.assign(town.systems.safehouses, { byWater: null });
   rafts.sturdy = null;
   town.berths.clear();
   town.systems.boats.moored.clear();

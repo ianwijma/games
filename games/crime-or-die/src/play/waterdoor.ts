@@ -84,7 +84,7 @@ export function waterDoorsOf(doors: readonly (readonly [Unit, Spot])[], shore: S
  */
 export class Safehouses {
   /** Looked for at the first question, and then they stay where they are: also when something of a pier breaks after that. */
-  byWater: readonly WaterDoor[] | null = null;
+  private byWater: readonly WaterDoor[] | null = null;
   constructor(private readonly town: Town) {}
 
   /** The hatches by the water that go to a safehouse. */

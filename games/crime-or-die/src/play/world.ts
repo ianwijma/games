@@ -77,6 +77,7 @@ import { Helping } from "./world/helping";
 import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
+import { usesWaterDoor, waterDoor } from "./world/safehouse";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
@@ -96,7 +97,6 @@ import {
 } from "./world/visits";
 import { Waking } from "./world/waking";
 import { around, walk } from "./world/walking";
-import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
 
 export { boxesOf } from "./boxes";
@@ -677,7 +677,7 @@ export class World extends Indoors implements Guest {
     return visitStop(this, system);
   }
 
-  // --- The door of a safehouse at the water: see `world/waterdoor.ts` ---
+  // --- The door of a safehouse at the water: see `world/safehouse.ts` ---
 
   waterDoor(): WaterDoor | null {
     return waterDoor(this);

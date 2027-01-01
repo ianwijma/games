@@ -141,7 +141,7 @@ function byDen() {
   const corner = { x: hatch.x + 0.95, y: hatch.y + 0.95 };
   /** Whether the hatch still is there, with what stands around now. */
   const isFree = () => {
-    Object.assign(town, { byWater: null });
+    Object.assign(town.systems.safehouses, { byWater: null });
     const door = town.waterDoors.find((d) => d.unit === unit);
     if (!door) throw new Error("no hatch at all");
     return Math.hypot(door.x - hatch.x, door.y - hatch.y) < 0.001;
