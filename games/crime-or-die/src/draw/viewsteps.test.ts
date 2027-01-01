@@ -3,9 +3,11 @@
  * `viewlife.test.ts` look at finished pictures. Many a mistake is not in those: a shop that is made again ten times a second, a patch that
  * is never thrown away, a camera that comes up too late.
  *
+ * They take long, so the first five stories are here and all after those in `viewsteps-more.test.ts`. A new one at the end goes there by itself.
+ *
  * Code that only moved gives the same. When a change is meant, store them again as `map/testpins.ts` says, and read the difference:
- * `PINS=write npx vitest run src/draw/viewsteps.test.ts`. Storing never takes a name away. So when a story goes or gets another name, make
- * `viewsteps.json` an empty `{}` first.
+ * `PINS=write npx vitest run src/draw/viewsteps`, that takes both files. Storing never takes a name away. So when a story goes or gets another
+ * name, make `viewsteps.json` an empty `{}` first.
  */
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
@@ -37,7 +39,8 @@ afterEach(() => {
 });
 
 describe("a view, picture by picture", () => {
-  test.each(Object.keys(STORIES) as (keyof typeof STORIES)[])("%s", (name) => {
+  const names = Object.keys(STORIES) as (keyof typeof STORIES)[];
+  test.each(names.slice(0, 5))("%s", (name) => {
     studio = new Studio(city);
     holds(name, STORIES[name](studio, city));
   });

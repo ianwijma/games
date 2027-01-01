@@ -10,7 +10,7 @@ import { numberOfArm } from "../../people/arms";
 import { FULL, HOSPITAL, PATCH_PRICE, PATCH_TIME } from "../../people/health";
 import { PLAIN, testSpot } from "../../play/testspot";
 import { type Wish, World } from "../../play/world";
-import { poseOf } from "../../room/mirror";
+import { poseOf } from "../../room/mirror/pose";
 import { civicDoor } from "../../shops/civic";
 import { HOSPITAL_PLANS } from "../../shops/hospitalplans";
 import type { Inside } from "../../shops/inside";

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { giveHeft } from "../drive/heft";
 import { withQuays } from "../map/quays";
 import type { World } from "../play/world";
-import { poseOf } from "./mirror";
+import { poseOf } from "./mirror/pose";
 import { car, carLook, HERE, pierCity, quiet } from "./testnear";
 import { Page } from "./testroom";
 import { packNear } from "./wire";
@@ -134,6 +134,9 @@ describe("what they drive", () => {
       ...{ ...wheels, braking: true, burst: true, dim: false, arm: null, damage: 40 },
       trailer: { x: 31, y: 32, dir: -71.681 },
     });
+    // An arm that points straight ahead is one all the same.
+    own.arm = 0;
+    expect(must(says().w).arm).toBe(0);
     // On its wheels that is nothing to tell, and on its side it is.
     giveHeft(own);
     expect(must(says().w).tilt).toBeNull();
@@ -161,6 +164,9 @@ test("on a ferry it says of which moment that is: of who walks there, and of the
   ships.clock = null;
   expect(says().at).toBe(77);
   expect(under.mock.calls.at(-1)?.[0]).toBe(hero);
+  // A clock that stands at 0 is a clock.
+  ships.clock = 0;
+  expect(says().at).toBe(0);
   ships.clock = 66.5;
   hero.car = must(mirror.numbered(8));
   expect(says().at).toBe(66.5);

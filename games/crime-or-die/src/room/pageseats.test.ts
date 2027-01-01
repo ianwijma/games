@@ -3,6 +3,7 @@
  * the town agrees, and what comes of that, is in `pagehears.test.ts`. There are always two cars here, so that the other one can be taken for it.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { deckOf } from "../drive/boatseats";
 import { FLEET } from "../drive/vehicles";
 import { withQuays } from "../map/quays";
 import { SWIMS } from "../play/effects";
@@ -147,7 +148,7 @@ test("a town that begins again from nothing knows of no seat, whatever they said
 });
 
 describe("who gets in", () => {
-  const BOATS = ["bobber", "cab"].map((name, k) =>
+  const BOATS = ["splashback", "cab"].map((name, k) =>
     car(7 + k, {
       ...near(-30, 40 * k),
       look: carLook({
@@ -174,7 +175,27 @@ describe("who gets in", () => {
     expect(other).toMatchObject(was);
   });
 
-  test("off a boat they jump in the water, at once: everybody, and who steered it swims off", () => {
+  test("the passengers on the deck jump too, each over their own side, and nobody is left there", () => {
+    const { numbered, drives, jumps, flash } = start();
+    jumps.mockRestore();
+    const boat = numbered(7);
+    const deck = deckOf(boat.vehicle);
+    expect(deck.length).toBeGreaterThan(1);
+    boat.mates = 2;
+    drives(boat);
+    const all = flash.mock.calls.map(([, x, y]) => `${x} ${y}`);
+    // First those two, and then who steered it.
+    expect([all.length, new Set(all).size, boat.mates]).toEqual([3, 3, 0]);
+    expect(flash.mock.calls.at(-1)?.[3]).toBe(SWIMS + boat.dice);
+    // And not off the other one.
+    const next = start();
+    next.jumps.mockRestore();
+    next.numbered(7).mates = 2;
+    next.drives(next.numbered(8));
+    expect([next.flash.mock.calls, next.numbered(7).mates]).toEqual([[], 2]);
+  });
+
+  test("who steered a boat swims off at once, and whoever is on deck is asked to jump", () => {
     const { numbered, drives, jumps, flash } = start();
     const boat = numbered(7);
     expect(boat.driven).toBe(true);

@@ -1134,7 +1134,7 @@ Owns: The four hub files
 Done when: No feature is named in a hub file, but for one line in each list. Two places do not count, because each call there has a reason to stand where it stands (counted by X12):
 
 - **`take` in `room/city.ts`,** where the host takes in what a player did: phone callers (`callers.loud`), bins (`v.binned`), police (`police.forgives`), fire (`mess.ignite`) and docks (`lifts`).
-- **`controls` in `room/mirror.ts`,** where a page reports it: ferry cars (`at`) and docks (`k`).
+- **`controls` in `room/mirror/saying.ts`,** where a page reports it: ferry cars (`at`) and docks (`k`).
 
 The rest in there is the core itself: how somebody stands (the pose, with `burns`, `sprays` and `helmet`), and whether a shot goes out of a shop.
 
