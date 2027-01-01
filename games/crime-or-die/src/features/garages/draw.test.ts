@@ -3,13 +3,13 @@
  * all. It goes through the list of the drawers, so it stays as it is when that code moves.
  */
 import { expect, test } from "vitest";
-import { type Rgb, vehicleOf } from "../drive/vehicles";
-import type { Garage, Owned } from "../play/garage";
-import { BAYS } from "../shops/den";
-import { NAMED } from "./drawers";
-import type { Street } from "./part";
-import { Calls } from "./testcalls";
-import { drawVehicle } from "./vehicles";
+import { NAMED } from "../../draw/drawers";
+import type { Street } from "../../draw/part";
+import { Calls } from "../../draw/testcalls";
+import { drawVehicle } from "../../draw/vehicles";
+import { type Rgb, vehicleOf } from "../../drive/vehicles";
+import type { Garage, Owned } from "../../play/garage";
+import { BAYS } from "../../shops/den";
 
 const [RED, BLUE]: [Rgb, Rgb] = [
   [200, 30, 30],

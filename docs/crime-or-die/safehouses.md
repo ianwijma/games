@@ -137,7 +137,7 @@ repair, and work at once in one that is out in the city.
 - **A burst** pulls twice as hard, and goes 28% faster than the car can by itself. The button "Nitro" on a phone, Shift or F on
   a keyboard. It always runs until it is empty. The brake ends it.
 - **It fills up by itself** in 18 seconds. The blue bar under your speed says how far it is.
-- **Everybody sees the flames.** How it works: `play/tuning.ts`, and `burns` and `fades` in `play/world.ts`.
+- **Everybody sees the flames.** How it works: `features/garages/player.ts`. What each step costs and does: `play/tuning.ts`.
 
 **Selling what you stole:** every safehouse has a garage door on the street, with a purple mat (row 398). It pays what a chop
 shop pays, and takes trucks as well. It is in the front of the safehouse. When that has no room it is round the corner, and
@@ -184,7 +184,8 @@ Row 135: a hatch with a purple frame at the closest pier, with a passage to the 
 | The money of the team | The owner's device. A page asks with "spend", and what is not there is not spent               |
 | An upgrade            | The owner's device: `better` in `room/run.ts`. Until it said yes, nothing changes on a page    |
 | What one does         | `play/upgrades.ts`. Your own page counts what hurts you, and the owner's device what pays      |
-| A car of the team     | The game knows what stands where (`Head.garage`, rules in `play/garage.ts`), and saves it      |
+| A car of the team     | The game knows what stands where (`Head.garage`), and saves it: `features/garages/round.ts`    |
+| What the garage sells | `play/garage.ts`: what there is to do at a place, and for how much                             |
 | Which car that is     | A loose car like all others, but its `from` is a badge: `own:0` for the first place            |
 | Where it waits        | On the closest place of a parked car: `sendsOut` in `room/city.ts`                             |
 | The garage door       | Found like the chop shops, with the same rules: `play/chops.ts`                                |

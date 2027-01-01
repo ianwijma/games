@@ -1,4 +1,4 @@
-/** Safehouses on a page without a town, as that of the map maker. The cars in there: `kept.test.ts`. */
+/** Safehouses on a page without a town, as that of the map maker. The cars in there: `features/garages/draw.test.ts`. */
 import { expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";

@@ -1,12 +1,12 @@
 /**
  * The cars of the team in a round (rows 400 and 401): who can do something with one and when, who pays, what everybody hears of it, and
- * where they are in the evening and in the morning. What a deal is, without a round: `play/garage.test.ts`.
+ * where they are in the evening and in the morning. What a deal is, without a round: `rules.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { badgeOf, type Deal, type Garage, noGarage, type Owned, STOCK } from "../play/garage";
-import { travelled } from "./roundparts";
-import { about, kindsOf, TestDay } from "./testday";
+import { type Rgb, vehicleOf } from "../../drive/vehicles";
+import { badgeOf, type Deal, type Garage, noGarage, type Owned, STOCK } from "../../play/garage";
+import { travelled } from "../../room/roundparts";
+import { about, kindsOf, TestDay } from "../../room/testday";
 
 const VAN = STOCK.findIndex((s) => s.name === "packhorse");
 const GREY: Rgb = [9, 9, 9];

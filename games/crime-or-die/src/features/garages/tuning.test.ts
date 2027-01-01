@@ -1,14 +1,12 @@
 /** Nitro and tyres for a car of the team (rows 71, 104 and 135). */
 import { describe, expect, test, vi } from "vitest";
-import { driveOf, speedOf, turnTo } from "../drive/car";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Strip } from "./blocks";
-import { badgeOf } from "./garage";
-import { readTune } from "./garagerules";
-import { FILLS, Tank } from "./nitrotank";
-import { policeTown } from "./testpolice";
-import { PLAIN as PLAIN_CITY, testSpot } from "./testspot";
+import { driveOf, speedOf, turnTo } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { Strip } from "../../play/blocks";
+import { badgeOf } from "../../play/garage";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN as PLAIN_CITY, testSpot } from "../../play/testspot";
 import {
   BOOST,
   burstOf,
@@ -20,7 +18,9 @@ import {
   STEPS,
   saysOfPart,
   type Tune,
-} from "./tuning";
+} from "../../play/tuning";
+import { readTune } from "./rules";
+import { FILLS, Tank } from "./rules-tank";
 
 vi.setConfig({ testTimeout: 60_000 });
 

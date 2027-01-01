@@ -1,13 +1,13 @@
 /**
  * The nitro in what they drive: whether there is any, letting go of it, what it does in a step, and how that wears off. What a tank is:
- * `nitrotank.ts`. What a step of it costs: `tuning.ts`. No screen.
+ * `rules-tank.ts`. What a step of it costs: `play/tuning.ts`. No screen.
  */
 import { driveOf, STEP, speedOf } from "../../drive/car";
-import type { Loose } from "../loose";
-import { Tank } from "../nitrotank";
-import { Part } from "../part";
-import { BOOST, WILD } from "../tuning";
-import type { Wish } from "../world";
+import type { Loose } from "../../play/loose";
+import { Part } from "../../play/part";
+import { BOOST, WILD } from "../../play/tuning";
+import type { Wish } from "../../play/world";
+import { Tank } from "./rules-tank";
 
 /** What a car loses every second of what the nitro gave it, once that is gone. */
 const FADES = 5;
