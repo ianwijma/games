@@ -6,7 +6,7 @@
 // It draws single screens and needs no build. `same-styles.mjs` walks through the real pages: see README.md.
 //
 //   --base   The commit to compare with. It needs no checkout.
-//   --swap   Two sheets of the new side that change places, to see that this can be red: `room/line.css,room/jobhud.css`
+//   --swap   Two sheets of the new side that change places, to see that this can be red: `room/line.css,features/jobs/hud.css`
 //   --chrome A browser that is there already, when the one of Playwright is not
 //
 // The guard only says that the order of the sheets is another one. This says whether anybody can see that. It takes the sheets of both sides
@@ -63,14 +63,14 @@ const server = await createServer({
   ssr: { external: ["react", "react-dom"] },
 });
 const load = (file) => server.ssrLoadModule(`/src/${file}`);
-const { JobLine, JobTalk } = await load("room/jobhud.tsx");
-const { OddJobs } = await load("room/jobapp.tsx");
-const { JobCallCard } = await load("room/jobnext.tsx");
+const { JobLine, JobTalk } = await load("features/jobs/hud-line.tsx");
+const { OddJobs } = await load("features/jobs/app-oddjobs.tsx");
+const { JobCallCard } = await load("features/jobs/app-next.tsx");
 const { HitLine, YourHits } = await load("room/hitlist.tsx");
 const { NightLine } = await load("room/night.tsx");
 const { BuzzCard } = await load("room/buzz.tsx");
 const { RACES } = await load("features/races/hud.tsx");
-const { NO_SIGHT } = await load("play/jobconsts.ts");
+const { NO_SIGHT } = await load("features/jobs/rules-consts.ts");
 
 const never = () => {};
 const name = (id) => (id === "me" ? "You" : id);

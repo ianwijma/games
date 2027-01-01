@@ -247,7 +247,8 @@ Reality Check is 12 scenes for everybody, and 7 are enough. Swing Shift, with co
 All of it stands in `features/jobs/`, and what is not in there says so.
 
 - **A new job, step by step, is at the top of `rules-def.ts`:** one file, with a class that says it is `Running` and below it its
-  card, who has it and how it begins, as in `rules-cashvan.ts`. Then a line at the end of `LIST` in `rules-list.ts`, and its picture.
+  card, who has it and how it begins, as in `rules-cashvan.ts`. Then its name in `JobId` of `types.ts`, a line at the end of `LIST` in
+  `rules-list.ts`, and its picture.
 - `rules.ts` has everything that is the same for every job: the crew, the clock, who is paid. `rules-list.ts` has which ones a day has
   and what each pays.
 - `rules-stage.ts` has where a job begins and ends: a car that waits on the place of a parked one, and the closest shop of a kind.
