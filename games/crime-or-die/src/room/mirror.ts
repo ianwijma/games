@@ -31,7 +31,6 @@ import { UPS } from "../play/upgrades";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { type Company, shopId } from "../shops/company";
-import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
