@@ -84,7 +84,13 @@ describe("a city with its harbours", () => {
       quays: codeFor(quaysOf(city)),
       piers: codeFor(piersOf(city)),
       ferries: codeFor(ferriesOf(city)),
-    }).toEqual({ quays: 903772189, piers: 3723751063, ferries: 503346542 });
+      // And the whole city with what they put on its islands. Its code leaves the airfields out.
+      whole: codeOf(city),
+      airfields: codeFor(city.islands.map((i) => i.airfields)),
+    }).toEqual({
+      ...{ quays: 903772189, piers: 3723751063, ferries: 503346542 },
+      ...{ whole: "3EC32U", airfields: 1837438679 },
+    });
   });
 
   test("two ferries keep 110 metres between their ways at sea", () => {
