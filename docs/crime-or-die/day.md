@@ -34,7 +34,7 @@ its rows in [decisions.md](decisions.md).
 
 ## A day
 
-All of it is in `room/run.ts`, without a screen and with tests.
+All of it is without a screen and with tests: how a day goes on is in `room/run.ts`, and what others may ask of it in `play/run.ts`.
 
 | What          | How it works                                                                                               | Rows     |
 | ------------- | ---------------------------------------------------------------------------------------------------------- | -------- |
@@ -95,7 +95,7 @@ part of town, and how far the closest bank and chop shop are. Drawn first, and t
 | Whoever is late | Begins at the safehouse of today (row 56)                         | Picks one                                        |
 | After a reload  | The day goes on where it was                                      | You are where you were                           |
 
-- **On the line** a safehouse is only a number: every device finds the same ones in the same order (`room/homes.ts`).
+- **On the line** a safehouse is only a number: every device finds the same ones in the same order (`play/homes.ts`).
 - **Before the first day** the vote waits for a device that still makes the city, at most a minute.
 - **What you can do in a safehouse** is in [a page of its own](safehouses.md).
 

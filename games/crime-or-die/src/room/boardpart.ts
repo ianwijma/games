@@ -12,13 +12,13 @@
 import type { PlayerId } from "@games/game";
 import type { ComponentType } from "react";
 import type { JobId, Wants } from "../features/jobs/types";
+import type { Run } from "../play/run";
 import type { World } from "../play/world";
 import type { Props } from "./apppart";
 import type { Buzz } from "./buzz";
 import type { Action, Head } from "./head";
 import type { JobCall } from "./jobcall";
 import type { RoomPage } from "./page";
-import type { Run } from "./run";
 import type { TownEvent } from "./wire/events";
 
 export interface BoardNow {

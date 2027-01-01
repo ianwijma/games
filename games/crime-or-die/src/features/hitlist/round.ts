@@ -2,10 +2,10 @@
  * What everybody has on their own list in a round (row 50): another one every morning, and what became of each job. The rules of such a
  * list: `rules.ts`. Where the jobs are: `host.ts`.
  */
+import { isDay } from "../../play/run";
 import { isBag, text } from "../../room/checks";
 import { NEW_LIST } from "../../room/clock";
 import type { RoundPart } from "../../room/roundpart";
-import { isDay } from "../../room/run";
 import { isDone, lookAt, readHits } from "./rules";
 
 /** Every so many ticks it looks at the lists, and how many of those looks later also at which shops burned. */

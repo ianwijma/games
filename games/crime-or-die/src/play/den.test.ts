@@ -8,7 +8,6 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { ARMS, mostFor } from "../people/arms";
 import { FULL } from "../people/health";
-import { homesOf } from "../room/homes";
 import { DENS } from "../shops/buildingsites";
 import {
   across,
@@ -32,6 +31,7 @@ import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { actionsOf, wanted } from "./actions";
 import { chopsOf, garageOnRight } from "./chops";
+import { homesOf } from "./homes";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });

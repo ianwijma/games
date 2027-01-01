@@ -24,6 +24,7 @@ import { rowOf, sees } from "../draw/others";
 import type { JobId, Wants } from "../features/jobs/types";
 import { fromQuery } from "../map/link";
 import { heightAt } from "../map/terrain";
+import { dayNow } from "../play/run";
 import { mixer } from "../sound/mixer";
 import type { Props } from "./apppart";
 import { quitOf, ROOM_APPS } from "./apps";
@@ -37,7 +38,6 @@ import { useJobCall } from "./jobcall";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { useUnread } from "./news";
 import { COLOURS, RoomPage } from "./page";
-import { dayNow } from "./today";
 import { NEUTRAL } from "./wire";
 
 // These load sheets that come behind those of the others, so they stand below them. First what every line at the top looks like, and then
