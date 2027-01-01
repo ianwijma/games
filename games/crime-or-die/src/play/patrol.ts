@@ -3,7 +3,7 @@
  * a loose car that they drive themselves. They get out and run after somebody, get in again, look around, and take who they
  * have to the station. Who they go after says `police.ts`. No screen and no dice of its own.
  */
-import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
+import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import type { Gun } from "../features/army/types";
 import type { Look } from "../people/look";
@@ -16,17 +16,18 @@ import { noHands, type Way } from "./chase";
 import type { Guest } from "./guest";
 import { FREES, RIDE } from "./law";
 import type { Loose } from "./loose";
-import { OUTSIDE, PATROL, PUFF, recruit, type Officer } from "./officer";
+import { type Officer, OUTSIDE, PATROL, PUFF, recruit } from "./officer";
 import { drives, follows, strolls, taken } from "./patrol/driving";
 import { enters, indoors, steps } from "./patrol/inside";
 import { AWAY, FAST, LOOKS, NEVER } from "./patrol/numbers";
+import { breathes, goes, returns, sprints, walks } from "./patrol/onfoot";
 import { leansOut, shoots } from "./patrol/shooting";
 import type { Police } from "./police";
-import { ofArmy, policeCar, type PatrolName } from "./policecars";
+import { ofArmy, type PatrolName, policeCar } from "./policecars";
 import type { File } from "./policefile";
 import type { Premises, Spot } from "./premises";
 import { BODY } from "./shove";
-import { breathes, goes, returns, sprints, walks } from "./patrol/onfoot";
+
 /** How far away, in metres, the pavement can be that an officer belongs to when they get out: the first that has one. */
 const NEARBY = [60, 250, 900] as const;
 /** Metres to the station that count as there, and seconds in which the officers have to be back in the car. */
