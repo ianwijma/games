@@ -52,6 +52,7 @@ export function detour(
   flow.extend(b);
   return start;
 }
+
 /** The same, but it does not come back: at the end of that way something else happens to it. */
 export function turnOff(flow: Flow, b: Body, lane: Lane, at: number, way: Line): number | null {
   // It can still be before the junction where it comes into that lane.
@@ -67,6 +68,7 @@ export function turnOff(flow: Flow, b: Body, lane: Lane, at: number, way: Line):
   b.crossings = b.crossings.filter((c) => c.from < start);
   return start;
 }
+
 /** A car that stood somewhere joins the traffic: over a way of its own, `s` metres along it, and then into a lane at `back`. */
 export function joins(
   flow: Flow,
