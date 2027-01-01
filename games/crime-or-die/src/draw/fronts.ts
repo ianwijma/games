@@ -1,7 +1,7 @@
 /** What is broken in the front of a building, for who is on the street: of a shop, and of a house without one. */
 import { cutOf, drawBite } from "./bites";
 import type { Street } from "./part";
-import { drawHoles } from "./room/broken";
+import { drawHoles } from "./room/holes";
 import { MOST_BITES } from "./shaders/building";
 
 /** Metres from which those are seen. */
