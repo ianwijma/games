@@ -3,13 +3,29 @@
  * to the town: `play/jobs.ts`.
  */
 import { GameError } from "@games/game";
-import { JOB_IDS } from "../../play/joblist";
-import { ASKED, type JobId, NO_JOBS } from "../../play/jobsight";
+import type { City } from "../../map/types";
+import { JOB_IDS, jobsOf } from "../../play/joblist";
+import { ASKED, type JobBoard, type JobId, NO_JOBS } from "../../play/jobsight";
+import type { Strength } from "../../play/law";
 import type { Acts } from "../act";
 import { isBag } from "../checks";
-import { todayOf } from "../homes";
+import { homesOf, type Spot } from "../homes";
 import type { RoundPart } from "../roundpart";
-import { isDay } from "../run";
+import { isDay, type Run } from "../run";
+
+/** What decides about the jobs of today: see `Head`. */
+interface Now {
+  run: Pick<Run, "day" | "place"> | null;
+  jobs: Pick<JobBoard, "done" | "rests">;
+  police: Strength;
+}
+/** The jobs of today, and where the people who have one like to be around: the same on every device. */
+export function todayOf(city: City, { run, jobs, police }: Now) {
+  const homes = homesOf(city);
+  const home = homes[run?.place ?? 0] ?? (homes[0] as Spot);
+  const day = run?.day ?? null;
+  return { day, home, ...jobsOf(city.code, day, police !== "off", jobs) };
+}
 
 export const JOBS = {
   name: "jobs",
@@ -25,16 +41,16 @@ export const JOBS = {
   hears: (_own, { jobs }) => jobs,
   /** Which jobs there are today, and where those who have one like to be. */
   tells(town, _own, head) {
-    town.today = todayOf(town.flow.city, head);
+    town.systems.jobs.cards = todayOf(town.flow.city, head);
   },
 
   opens({ done }, { town }) {
-    town.jobs.done = [...done];
+    town.systems.jobs.done = [...done];
   },
   /** It says so whenever anything about it changed. Its clock is that of the city: the pages know no other. */
   steps(head, ctx) {
     const { town, time } = ctx.world;
-    const { jobs } = town;
+    const { jobs } = town.systems;
     if (!isDay(head.run)) jobs.stop();
     const { now, done, won, rests } = jobs;
     if (!jobs.fresh && rests === head.jobs.rests) return;
@@ -57,7 +73,7 @@ export const JOB_ACTS = {
       return id && what ? { id, what } : null;
     },
     does(head, asks, { id, what }, { world: city }) {
-      const { jobs } = city.town;
+      const { jobs } = city.town.systems;
       const who = city.guests.get(asks);
       if (!who || !isDay(head.run)) throw new GameError("Not now");
       if (what === "leave") return jobs.leave(who);

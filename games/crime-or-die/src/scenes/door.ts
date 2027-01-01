@@ -175,9 +175,10 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.banks.open": "tellers",
     "systems.holdups": "holdups",
     ...{ "systems.jobs": "jobs", "systems.jobs.cards": "today", "systems.jobs.asking": "asking" },
+    ...{ "systems.jobs.job": "job", "systems.jobs.barred": "locked" },
     // The pieces of a page, in `room/mirror/`.
     ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
-    ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
+    ...{ "chopper.air": "air", "chopper.told": "told" },
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
@@ -913,7 +914,7 @@ export type { JobId } from "../play/jobsight";
 export { hasTill, isShut } from "../play/tills";
 export { game, type Scratch } from "../room/game";
 export type { Action, Head } from "../room/head";
-export { todayOf } from "../room/homes";
+export { todayOf } from "../room/round/jobs";
 export { tellsPage } from "../room/tells";
 export { bankDoor, banksOf } from "../shops/bank";
 export { across, denDoor, densOf } from "../shops/den";
