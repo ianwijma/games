@@ -1,14 +1,14 @@
 /** Who buys boats: where they are, that you can sail there and step off, and what they pay. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP, speedOf } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { Flow } from "../traffic/flow";
-import type { Pad } from "./dealers";
-import { type Wish, World } from "./world";
+import { HANDS_OFF, STEP, speedOf } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Pad } from "../../play/pads";
+import { type Wish, World } from "../../play/world";
+import { Flow } from "../../traffic/flow";
 
 vi.setConfig({ testTimeout: 90_000 });
 const cities: City[] = ["dusk-4821", "a", "b"].map((seed) => makeCity({ ...defaults(), seed }));

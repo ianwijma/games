@@ -3,13 +3,14 @@
  * cards is `room/wanted.css`, because the hit list wears it too: `room/apps.tsx` loads it.
  */
 import { useEffect, useState } from "react";
-import { Picture } from "../designer/carpicture";
-import { moneyText } from "../designer/moneytext";
-import type { Goal } from "../play/goal";
-import { farText } from "../play/placewords";
-import { raised } from "../play/upgrades";
-import { labelOf, type Wanted, type WantedCar } from "../play/wanted";
-import type { RoomPage } from "./page";
+import { Picture } from "../../designer/carpicture";
+import { moneyText } from "../../designer/moneytext";
+import type { Goal } from "../../play/goal";
+import { labelOf } from "../../play/models";
+import { farText } from "../../play/placewords";
+import { raised } from "../../play/upgrades";
+import type { RoomPage } from "../../room/page";
+import type { Wanted, WantedCar } from "./types";
 
 export function WantedCars({
   wanted,

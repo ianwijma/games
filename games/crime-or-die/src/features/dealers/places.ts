@@ -1,9 +1,9 @@
 /** The cars that somebody wants today, and who buys stolen things. */
-import type { Dealer } from "../dealers";
-import type { PlacePart } from "../placepart";
-import { farFrom } from "../placewords";
-import { labelOf } from "../wanted";
-import type { World } from "../world";
+import { labelOf } from "../../play/models";
+import type { Dealer } from "../../play/pads";
+import type { PlacePart } from "../../play/placepart";
+import { farFrom } from "../../play/placewords";
+import type { World } from "../../play/world";
 
 export const wantedCars: PlacePart<World["wanted"][number]> = {
   list: ({ wanted, hero }) => ({

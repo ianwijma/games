@@ -1,5 +1,5 @@
 /** What the owner's device does when somebody sells the car they sit in, or what is on it. */
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
 
 export const DEALERS = {
   sell(host, v) {

@@ -1,7 +1,8 @@
 /** Who buys stolen things, on a page: what somebody sells there is sold at once, and goes up as a report. */
-import { Dealers, type Pad } from "../../play/dealers";
 import type { Loose } from "../../play/loose";
-import type { PageTown } from "../pagetown";
+import type { Pad } from "../../play/pads";
+import type { PageTown } from "../../room/pagetown";
+import { Dealers } from "./rules";
 
 export class DealersOnPage extends Dealers {
   declare protected readonly town: PageTown;

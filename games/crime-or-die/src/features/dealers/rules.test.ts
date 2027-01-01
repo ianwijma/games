@@ -1,12 +1,14 @@
 /**
  * What a buyer pays for a car, a boat and a load, why they do not want it, and what they do with it after that, second by second. The mats
- * are on paper: `testdealers.ts`. Where they are in a city: `mats.test.ts`, and in a real harbour: `dealers.test.ts`.
+ * are on paper: `testdealers.ts`. Where they are in a city: `mats.test.ts`, and in a real harbour: `harbour.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import type { Dealers, Pad } from "./dealers";
-import type { Loose } from "./loose";
+import type { Loose } from "../../play/loose";
+import type { Pad } from "../../play/pads";
+import { wishOf } from "../../play/wished";
+import type { Dealers } from "./rules";
 import { carOn, crane, DX, DY, dealersAt, padOf } from "./testdealers";
-import { type WantedCar, wishOf } from "./wanted";
+import type { WantedCar } from "./types";
 
 const near = (n: number) => expect.closeTo(n, 6);
 const wants = (name: string, price: number, sold = false): WantedCar => ({

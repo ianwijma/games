@@ -2,15 +2,16 @@
  * Who buys stolen things, on paper, for their tests: a harbour of which a test says what stands in it, and the cars and boats of the game.
  * Only the map is made up. Where a mat may lie, what they pay and what they do with a car is that of the game.
  */
-import { vehicleOf } from "../drive/vehicles";
-import { testCity } from "../level/testcity";
-import { type City, PATH, SPOT, SPOT_STRIDE } from "../map/types";
-import type { Hook, Machine } from "../traffic/atwork";
-import type { Works } from "../traffic/works";
-import { Dealers, type Pad } from "./dealers";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-import type { Town } from "./town";
+import { vehicleOf } from "../../drive/vehicles";
+import { testCity } from "../../level/testcity";
+import { type City, PATH, SPOT, SPOT_STRIDE } from "../../map/types";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Pad } from "../../play/pads";
+import type { Town } from "../../play/town";
+import type { Hook, Machine } from "../../traffic/atwork";
+import type { Works } from "../../traffic/works";
+import { Dealers } from "./rules";
 
 /** Every mat on paper lies at a slant, so nobody can take the one direction for the other. */
 export const [DX, DY] = [0.6, -0.8];

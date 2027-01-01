@@ -4,12 +4,13 @@
  * `dealers.all` has the yards of the harbour first, then the chop shops, and then the piers. These three stand behind each other in the same
  * order in `BIG`.
  */
-import type { Pad } from "../../play/dealers";
-import { AROUND, labelOf } from "../../play/wanted";
+import type { Pin } from "../../draw/bigmap";
+import type { MarkPart } from "../../draw/markpart";
+import { CHOP, type Mark, PRICE } from "../../draw/minimap";
+import { labelOf } from "../../play/models";
+import type { Pad } from "../../play/pads";
+import { AROUND } from "../../play/wished";
 import type { World } from "../../play/world";
-import type { Pin } from "../bigmap";
-import type { MarkPart } from "../markpart";
-import { CHOP, type Mark, PRICE } from "../minimap";
 
 const buyers = (world: World, kind: Mark["kind"], which: (what: Pad["what"]) => boolean): Pin[] =>
   world.dealers.all

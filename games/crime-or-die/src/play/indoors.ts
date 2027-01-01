@@ -10,6 +10,7 @@ import { Burgling } from "../features/burglary/player";
 import type { Break, Haul } from "../features/burglary/types";
 import { Playing } from "../features/casino/player";
 import type { Watched } from "../features/casino/types";
+import type { WantedCar } from "../features/dealers/types";
 import { cracks } from "../features/glass/player";
 import type { Hit } from "../features/hitlist/types";
 import { Rooms } from "../features/hotels/player";
@@ -73,7 +74,6 @@ import type { Whereabouts } from "./signpost";
 import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, noOwn, type OwnSteps } from "./upgrades";
-import type { WantedCar } from "./wanted";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];

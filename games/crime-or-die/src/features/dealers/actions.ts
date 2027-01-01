@@ -1,6 +1,6 @@
 /** Selling what they stole. */
-import type { ActionPart } from "../actionpart";
-import { dollars } from "../dollars";
+import type { ActionPart } from "../../play/actionpart";
+import { dollars } from "../../play/dollars";
 
 export const sells: ActionPart<"sell"> = (me) => {
   const sale = me.sale();

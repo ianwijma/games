@@ -2,10 +2,10 @@
  * Where somebody buys boats that were stolen: a mat of light on the water, beside a pier with many boats. Whoever sells there
  * steps off onto that pier. Where they are follows from the map alone, so every device knows the same ones. No screen.
  */
-import { ashore } from "./afloat";
-import type { Kerb } from "./kerb";
-import type { Town } from "./town";
-import type { Shore } from "./waterdoor";
+import { ashore } from "../../play/afloat";
+import type { Kerb } from "../../play/kerb";
+import type { Town } from "../../play/town";
+import type { Shore } from "../../play/waterdoor";
 
 export interface Dock {
   x: number;

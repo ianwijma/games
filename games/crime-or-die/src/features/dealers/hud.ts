@@ -1,7 +1,7 @@
 /** What the screen of a room says when somebody sold a car that was wanted: everybody hears of it. */
 import { moneyText } from "../../designer/moneytext";
-import { labelOf } from "../../play/wanted";
-import type { BoardPart } from "../boardpart";
+import { labelOf } from "../../play/models";
+import type { BoardPart } from "../../room/boardpart";
 
 /** A car of the list of today. */
 export const wish: BoardPart = {

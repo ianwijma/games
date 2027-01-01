@@ -2,16 +2,17 @@
  * The mats of who buys stolen things, the doors of the chop shops, the press, and the cubes it made. And a ring round a car that a buyer wants
  * today.
  */
-import { type Front, WALL } from "../play/chops";
-import { CLOSE, COVERS, type Deal, type Dealer, MAT, type Pad } from "../play/dealers";
-import { whichOf } from "../play/wanted";
-import type { World } from "../play/world";
-import type { Life } from "./life";
-import { PRICE } from "./minimap";
-import type { Drawer } from "./part";
-import { ring } from "./ring";
-import { dotsOf } from "./signs";
-import { type Colour, PATTERN, type Solids } from "./solids";
+import type { Life } from "../../draw/life";
+import { PRICE } from "../../draw/minimap";
+import type { Drawer } from "../../draw/part";
+import { ring } from "../../draw/ring";
+import { dotsOf } from "../../draw/signs";
+import { type Colour, PATTERN, type Solids } from "../../draw/solids";
+import { type Front, WALL } from "../../play/chops";
+import { CLOSE, type Dealer, MAT, type Pad } from "../../play/pads";
+import { whichOf } from "../../play/wished";
+import type { World } from "../../play/world";
+import { COVERS, type Deal } from "./rules";
 
 interface Look {
   word: string;
@@ -253,7 +254,3 @@ export const DEALERS = {
 export const WANTED = {
   street: ({ life, world, clock }) => drawWanted(life, world, clock),
 } satisfies Drawer;
-
-/** While the press closes, the car in it is not drawn any more. */
-export const isCube = (world: World, car: unknown): boolean =>
-  world.dealers.deals.some((d) => d.car === car && d.pad.what === "press" && d.t > CLOSE * 0.75);

@@ -1,12 +1,12 @@
 /** Selling what they drive and what is on it: what the button says, and what happens then. */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Pad } from "./dealers";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
+import { STEP } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { Pad } from "../../play/pads";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

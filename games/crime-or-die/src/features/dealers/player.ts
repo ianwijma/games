@@ -1,11 +1,11 @@
 /**
  * Who buys the car or the boat that they sit in, and what is on it. And straight to the closest one of a kind, to try it. What they pay:
- * `dealers.ts`. No screen.
+ * `rules.ts`. No screen.
  */
 import { speedOf } from "../../drive/car";
 import { isBoat } from "../../drive/vehicles";
-import type { Dealer, Pad } from "../dealers";
-import type { World } from "../world";
+import type { Dealer, Pad } from "../../play/pads";
+import type { World } from "../../play/world";
 
 /** Who would buy the car they sit in, on whose mat they stand still: the price, or why not. */
 export function saleHere(

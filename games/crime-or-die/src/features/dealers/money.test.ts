@@ -1,22 +1,22 @@
 /**
  * Whoever sells something is paid once, and nobody else is: two cars on two mats and two on one, a passenger, whoever leaves right after it,
  * a car that two want, one that was sold today already, and one that burns or goes under while the buyer has it. The owner's device is that
- * of the game, over a tiny city, and only the mats are put there by the test. What they pay for what: `play/offers.test.ts`.
+ * of the game, over a tiny city, and only the mats are put there by the test. What they pay for what: `rules.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Loose } from "../play/loose";
-import { carOn, padOf } from "../play/testdealers";
-import { PLAIN, testSpot } from "../play/testspot";
-import type { Town } from "../play/town";
-import type { Wanted } from "../play/wanted";
-import { TICK } from "./clock";
-import { about, TestDay } from "./testday";
-import { open } from "./testreports";
-import { type Page, TestRoom } from "./testroom";
-import { NEUTRAL, type Report, type TownEvent } from "./wire";
+import { type Rgb, vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { Loose } from "../../play/loose";
+import { PLAIN, testSpot } from "../../play/testspot";
+import type { Town } from "../../play/town";
+import { TICK } from "../../room/clock";
+import { about, TestDay } from "../../room/testday";
+import { open } from "../../room/testreports";
+import { type Page, TestRoom } from "../../room/testroom";
+import { NEUTRAL, type Report, type TownEvent } from "../../room/wire";
+import { carOn, padOf } from "./testdealers";
+import type { Wanted } from "./types";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

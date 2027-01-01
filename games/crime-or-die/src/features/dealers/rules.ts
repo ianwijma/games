@@ -1,40 +1,24 @@
 /**
  * Who buys what you stole. All over the city there are chop shops, for cars and vans. The harbour pays more: a crane
  * that puts cars on a ship, a press that turns any wreck into a cube, and a shed that takes lorries and machines with
- * all that is on them. Each has a mat on the ground you drive on to. At a pier somebody buys boats, with a mat on the water.
- * No screen in here. The prices are a first try.
+ * all that is on them. Each has a mat on the ground you drive on to: `play/pads.ts`. At a pier somebody buys boats, with a
+ * mat on the water: `rules-docks.ts`. No screen in here. The prices are a first try.
  */
-import { STEP } from "../drive/car";
-import { isBoat, type Vehicle } from "../drive/vehicles";
-import { holds, polyAt } from "../map/poly";
-import { PATH, SPOT, SPOT_STRIDE } from "../map/types";
-import type { Machine } from "../traffic/atwork";
-import { chopsOf, type Front } from "./chops";
-import { docksIn, ON_WATER } from "./docks";
-import { placeOf } from "./garage";
-import type { Loose } from "./loose";
-import type { Town } from "./town";
-import { raised } from "./upgrades";
-import { NOTHING_WANTED, paysFor, sellsOne, type Wanted, wishFor } from "./wanted";
+import { STEP } from "../../drive/car";
+import { isBoat, type Vehicle } from "../../drive/vehicles";
+import { holds, polyAt } from "../../map/poly";
+import { PATH, SPOT, SPOT_STRIDE } from "../../map/types";
+import { chopsOf, type Front } from "../../play/chops";
+import { placeOf } from "../../play/garage";
+import type { Loose } from "../../play/loose";
+import { CUBE, type Dealer, MAT, type Pad } from "../../play/pads";
+import type { Town } from "../../play/town";
+import { raised } from "../../play/upgrades";
+import type { Machine } from "../../traffic/atwork";
+import { docksIn, ON_WATER } from "./rules-docks";
+import { NOTHING_WANTED, paysFor, sellsOne, wishFor } from "./rules-wanted";
+import type { Wanted } from "./types";
 
-export type Dealer = "export" | "press" | "loads" | "chop" | "dock";
-export interface Pad {
-  what: Dealer;
-  name: string;
-  slogan: string;
-  x: number;
-  y: number;
-  /** Which way the sea or the shed lies. */
-  dx: number;
-  dy: number;
-  /** The crane that does the work. */
-  crane: Machine | null;
-  /** What a chop shop looks like, and metres from the middle of its mat to the wall. */
-  front?: Front;
-  wall?: number;
-  /** One on the water: where they stand on the pier. */
-  foot?: { x: number; y: number };
-}
 /** Something that is being taken away now. */
 export interface Deal {
   pad: Pad;
@@ -61,8 +45,6 @@ const CHOPS: Record<Front, Title> = {
 const [APART, MOST] = [420, 3];
 /** Metres from the middle of a crane to its mat, and from the middle of a shed. */
 const [BEHIND, BESIDE] = [-19.5, 21];
-/** How far from its middle a mat still counts, in metres. */
-export const MAT = 3.4;
 
 /** Metres of the longest boat that fits below their cover. */
 const HIDES = 20;
@@ -92,8 +74,7 @@ const [NEARBY, DOOR] = [0.7, 8.5];
 /** Seconds of each part of the crane's work: down to the car, up, out to sea, down, and back. */
 const [HOOKS, LIFTS, SEA, ABOARD] = [2.5, 5.5, 10, 13];
 const [HIGH, SHIP, ROOF] = [19, 24, 7];
-/** The press closes, and the cube comes out. The shed swallows a lorry. */
-export const [CLOSE, CUBE] = [2.6, 4.2];
+/** The shed swallows a lorry, and a chop shop a car. */
 const [SWALLOW, INDOORS] = [5, 3.2];
 /** A cover goes over a boat, and a while later it is gone. */
 export const [COVERS, GONE] = [2.4, 1.8];
@@ -104,9 +85,9 @@ export class Dealers {
   readonly deals: Deal[] = [];
   /** How many of each vehicle they sold already. */
   readonly sold = new Map<string, number>();
-  /** What they are looking for today: see `wanted.ts`. Whoever runs or shows the world says so. */
+  /** What they are looking for today: see `rules-wanted.ts`. Whoever runs or shows the world says so. */
   wanted: Wanted = NOTHING_WANTED;
-  /** How many times the team made a better deal with them: see `upgrades.ts`. */
+  /** How many times the team made a better deal with them: see `play/upgrades.ts`. */
   better = 0;
   /** Cubes that lie beside a press, with their colour. */
   readonly cubes: { x: number; y: number; colour: Loose["colour"]; turn: number }[] = [];

@@ -1,15 +1,16 @@
 /**
  * The cars that somebody wants in a round (row 135): when there is a new list, where the cars on it are hidden, and what everybody hears
- * of it. What is on a list and what it pays, without a round: `play/wanted.test.ts`.
+ * of it. What is on a list and what it pays, without a round: `rules-wanted.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import type { Rgb } from "../drive/vehicles";
-import type { Loose } from "../play/loose";
-import { readWanted, sellsOne, type Wanted } from "../play/wanted";
-import type { LiveCity } from "./city";
-import { tellsPage } from "./tells";
-import { about, TestDay } from "./testday";
-import { Page } from "./testroom";
+import type { Rgb } from "../../drive/vehicles";
+import type { Loose } from "../../play/loose";
+import type { LiveCity } from "../../room/city";
+import { tellsPage } from "../../room/tells";
+import { about, TestDay } from "../../room/testday";
+import { Page } from "../../room/testroom";
+import { readWanted, sellsOne } from "./rules-wanted";
+import type { Wanted } from "./types";
 
 type Hides = LiveCity["hides"];
 const spotOf = (n: number) => ({

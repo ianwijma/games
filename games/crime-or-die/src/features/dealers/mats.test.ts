@@ -1,10 +1,10 @@
 /**
  * Where a mat of who buys stolen things can lie in a harbour: how far from its crane or its shed, with room before it, off the rails, and
  * far from the next one of its kind. The harbour is on paper, with everything right before or right behind where it begins to count:
- * `testdealers.ts`. With chop shops in the same city: `chopmats.test.ts`. In real cities: `dealers.test.ts` and `docks.test.ts`.
+ * `testdealers.ts`. With chop shops in the same city: `chopmats.test.ts`. In real cities: `harbour.test.ts` and `piers.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import type { Pad } from "./dealers";
+import type { Pad } from "../../play/pads";
 import { crane, DX, DY, dealersOn, island, quayAt } from "./testdealers";
 
 const near = (n: number) => expect.closeTo(n, 3);

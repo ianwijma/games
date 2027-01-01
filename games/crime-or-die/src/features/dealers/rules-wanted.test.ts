@@ -1,19 +1,10 @@
 /** The cars that somebody wants today: which ones, what they pay, and that each of them pays only once (row 135). */
 import { describe, expect, test } from "vitest";
-import { Rng } from "../map/num";
-import {
-  MODELS,
-  NOTHING_WANTED,
-  paysFor,
-  picksOf,
-  readWanted,
-  sellsOne,
-  type Wanted,
-  type WantedCar,
-  whichOf,
-  wishFor,
-  wishOf,
-} from "./wanted";
+import { Rng } from "../../map/num";
+import { MODELS } from "../../play/models";
+import { whichOf, wishOf } from "../../play/wished";
+import { NOTHING_WANTED, paysFor, picksOf, readWanted, sellsOne, wishFor } from "./rules-wanted";
+import type { Wanted, WantedCar } from "./types";
 
 const dice = (seed: number) => {
   const rng = new Rng(seed, 1);

@@ -1,12 +1,13 @@
 /**
  * The cars that somebody wants in a round: another list every morning, and another car when one of them is a wreck (row 135). What is on a
- * list and what it pays: `play/wanted.ts`. Where a car is hidden in the city: `hides` in `city.ts`.
+ * list and what it pays: `rules-wanted.ts`. Where a car is hidden in the city: `hides` in `room/city.ts`.
  */
 import { drivable } from "../../map/farislands";
 import { isDay } from "../../play/run";
-import { NOTHING_WANTED, picksOf, readWanted, type WantedCar } from "../../play/wanted";
-import { NEW_LIST } from "../clock";
-import type { RoundPart } from "../roundpart";
+import { NEW_LIST } from "../../room/clock";
+import type { RoundPart } from "../../room/roundpart";
+import { NOTHING_WANTED, picksOf, readWanted } from "./rules-wanted";
+import type { WantedCar } from "./types";
 
 export const WANTED = {
   name: "wanted",

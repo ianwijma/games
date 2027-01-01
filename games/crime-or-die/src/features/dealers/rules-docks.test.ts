@@ -1,10 +1,10 @@
 /**
  * Where somebody buys boats, along a quay on paper: how much water and room that needs, which pier it is, and where whoever sells there
- * steps off. The quay lies at a slant. What the town says of its own piers: `town/boats.test.ts`. In real cities: `docks.test.ts`.
+ * steps off. The quay lies at a slant. What the town says of its own piers: `boatpads.test.ts`. In real cities: `piers.test.ts`.
  */
 import { expect, test } from "vitest";
-import { type Dock, docksOf, type Waters } from "./docks";
-import type { Kerb } from "./kerb";
+import type { Kerb } from "../../play/kerb";
+import { type Dock, docksOf, type Waters } from "./rules-docks";
 
 /** To the land, and along the quay. */
 const [NX, NY] = [0.6, 0.8];

@@ -1,51 +1,21 @@
 /**
  * Cars that somebody wants today (rows 74, 135, 143 and 410): three to five models, and each pays well once for the whole team,
  * at everybody who buys cars. One of each is parked somewhere, and everybody knows about where. Any other one of that model
- * counts as well. Only the rules: where they stand is in `room/city.ts`. No screen.
+ * counts as well. Only the rules: where they stand is in `room/city.ts`, and which models there can be in `play/models.ts`. No screen.
  */
-import { type Rgb, VEHICLES, type Vehicle, vehicleOf } from "../drive/vehicles";
+import type { Rgb, Vehicle } from "../../drive/vehicles";
+import { MODELS } from "../../play/models";
+import type { Wanted, WantedCar } from "./types";
 
-export interface WantedCar {
-  /** The model, as `Vehicle.name`, and the colour of the one that is parked. */
-  name: string;
-  colour: Rgb;
-  /** For one without a scratch. */
-  price: number;
-  /** The middle of the circle it is parked in, in whole metres, and what that part of town is called. */
-  x: number;
-  y: number;
-  area: string;
-  sold: boolean;
-}
-export interface Wanted {
-  /** The day this is the list of. Who roams free gets a new one when all of it is sold. */
-  nr: number;
-  cars: readonly WantedCar[];
-}
 export const NOTHING_WANTED: Wanted = { nr: 0, cars: [] };
-/** Metres from the middle of that circle to its edge. */
-export const AROUND = 90;
 /** The fewest and the most of them on a list. */
 const [FEWEST, MOST] = [3, 5] as const;
-
-/** Vans, lorries, taxis, the police and everything odd nobody asks for. Nor for what is longer than a garage. */
-const KINDS = new Set<Vehicle["family"]>([
-  ...(["small", "family", "sporty", "luxury", "classic", "pickup"] as const),
-]);
-export const MODELS: readonly Vehicle[] = VEHICLES.filter(
-  (v) => KINDS.has(v.family) && v.often > 0 && v.long < 6.4,
-);
 /** What they pay for one, from and to (the design, "Car theft"). */
 const PAYS: Readonly<Record<Vehicle["worth"], readonly [number, number]>> = {
   low: [1500, 1900],
   mid: [2000, 2500],
   high: [2600, 3000],
 };
-
-/** What the parked one is called in the town, in `Loose.from`. And which one of the list that is, or -1. */
-export const wishOf = (k: number): string => `wanted:${k}`;
-export const whichOf = (from: string): number =>
-  /^wanted:\d$/.test(from) ? Number(from[from.length - 1]) : -1;
 
 /**
  * Which ones, and what they pay. At least one for every island, as far as a list goes, and not only cheap or only expensive
@@ -107,5 +77,3 @@ export function readWanted(raw: unknown): Wanted {
   const known = list.every((c) => MODELS.some((v) => v.name === c.name));
   return known ? { nr: nr as number, cars: list } : NOTHING_WANTED;
 }
-/** What players call it. */
-export const labelOf = (name: string): string => vehicleOf(name).label;

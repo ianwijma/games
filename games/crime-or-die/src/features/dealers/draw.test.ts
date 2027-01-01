@@ -3,11 +3,11 @@
  * list of the drawers, so it stays as it is when that code moves.
  */
 import { expect, test } from "vitest";
-import type { Loose } from "../play/loose";
-import { wishOf } from "../play/wanted";
-import { NAMED } from "./drawers";
-import { PRICE } from "./minimap";
-import type { Street } from "./part";
+import { NAMED } from "../../draw/drawers";
+import { PRICE } from "../../draw/minimap";
+import type { Street } from "../../draw/part";
+import type { Loose } from "../../play/loose";
+import { wishOf } from "../../play/wished";
 
 const LONG = 5;
 /** One that somebody hid, twenty metres to the east of who plays. */
