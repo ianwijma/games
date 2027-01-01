@@ -1,6 +1,7 @@
 /**
- * What the phone shows by itself, while it is still in their pocket (feedback 278): a card of the app "Today" below the clock.
- * The quota is there, so the day can end, or a friend wants it to. They answer right on the card. What it says is in `card.ts`.
+ * When the phone says something about the day by itself, while it is still in their pocket (feedback 278), how long that stays, and whether
+ * there is something new in the app "Today". The quota is there, so the day can end, or a friend wants it to. `Board.tsx` asks it, because the
+ * message and the app both have to know. What it says is in `card.ts`, and how it is drawn in `buzzcard.tsx`.
  */
 import type { PlayerId } from "@games/game";
 import { useCallback, useEffect, useState } from "react";
@@ -10,6 +11,7 @@ import type { RoomPage } from "./page";
 
 /** Milliseconds between two looks, until the one about who was at the bank is gone, and that a card stays without an answer. */
 const [LOOK, AFTER, STAYS] = [250, 3400, 24_000];
+
 /** The card of now. `page` is null as long as there is nothing to play. */
 export function useBuzz(
   page: RoomPage | null,

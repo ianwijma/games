@@ -62,7 +62,8 @@ from under the clock.
 - **It warns** when you still have cash on you, because that is lost.
 - **After 24 seconds** it goes away. The 1 on the app "Today" stays until you looked at it, and there you can do the same.
 - **On NEXT DAY** you say yes by standing still, and take it back by walking off. Before the quota it says how much is still to go.
-- **How:** what it says is `room/card.ts`, the card itself `room/buzz.tsx`, and who stands there `room/standers.ts`.
+- **How:** what it says is `room/card.ts`, when it comes `room/buzz.tsx`, the card itself `room/buzzcard.tsx`, and who stands there
+  `room/standers.ts`.
 
 ## A night
 

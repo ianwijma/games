@@ -1,4 +1,7 @@
-/** What the phone has to say about the day by itself, and what they can answer (feedback 278). No screen: see `buzz.tsx`. */
+/**
+ * What the phone has to say about the day by itself, and what they can answer (feedback 278). No screen: when it comes is in `buzz.tsx`, and
+ * how it is drawn in `buzzcard.tsx`.
+ */
 import { isWaiting, madeIt, type Run } from "../play/run";
 
 /** What a button on it does: they want the day to end, they take that back, or they only put the card away. */
@@ -81,7 +84,9 @@ export function cardOf(
   };
 }
 
+/** What the whole board knows of it: the message itself and the app about the day both get this. */
 export interface Buzz {
+  /** Null: nothing now. */
   card: Card | null;
   /** There is something new about it in the app. */
   news: boolean;
