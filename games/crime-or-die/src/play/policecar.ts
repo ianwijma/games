@@ -6,6 +6,18 @@
  */
 import type { CREW } from "../people/folk";
 
+/**
+ * Those that come over the road with their crew in it, by their name in `FLEET`. Written by hand, so that whoever sends one does not need the
+ * list for it. **One more car is one more name here:** the compiler refuses a name without a line in `policecars.ts`, and a line without a name.
+ */
+export type PatrolName =
+  | "army-tank"
+  | "army-carrier"
+  | "patrol-riot"
+  | "patrol-van"
+  | "patrol-fbi"
+  | "patrol";
+
 /** Whose it is. That also says who shoots out of its window. */
 export type Side = "police" | "fbi" | "army";
 
@@ -22,6 +34,7 @@ interface Theirs {
 }
 /** One that comes over the road. */
 interface Sent extends Theirs {
+  name: PatrolName;
   /** Who sits in it then. The first one drives. */
   crew: readonly (keyof typeof CREW)[];
   /**

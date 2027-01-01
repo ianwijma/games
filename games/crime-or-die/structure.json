@@ -384,6 +384,7 @@
       "play/drivers.ts",
       "play/fight.ts",
       "play/floor.ts",
+      "play/headquarters.ts",
       "play/hoses.ts",
       "play/keptout.ts",
       "play/part.ts",

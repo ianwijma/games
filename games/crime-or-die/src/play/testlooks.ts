@@ -8,13 +8,13 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { City } from "../map/types";
 import { CREW, lookOf } from "../people/folk";
 import type { Walker } from "../traffic/walker";
+import { policeOf, type TownPolice } from "./branches";
 import { Floor } from "./floor";
 import type { Guest, Hero } from "./guest";
 import { type Law, noLaw, QUIET_BEAT } from "./law";
 import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { TICK } from "./patroltick";
-import { Police } from "./police";
 import type { Premises } from "./premises";
 import { testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
@@ -28,8 +28,7 @@ export function policeLooks(
   city: City,
   spot: { x: number; y: number } = testSpot(city),
   /** Puts something in the place of the police on that street, to look at them as they are made. */
-  make: (town: ReturnType<ReturnType<typeof sameStreet>>["town"]) => Police = (town) =>
-    new Police(town),
+  make: (town: ReturnType<ReturnType<typeof sameStreet>>["town"]) => TownPolice = policeOf,
 ) {
   const street = sameStreet(city, spot);
   return () => {

@@ -18,6 +18,7 @@ import { TANK } from "./army";
 import type { OpenCar } from "./branch";
 import { noHands, type Way } from "./chase";
 import type { Guest } from "./guest";
+import type { Headquarters } from "./headquarters";
 import { FREES, RIDE } from "./law";
 import type { Loose } from "./loose";
 import { type Officer, OUTSIDE, PATROL, PUFF, recruit } from "./officer";
@@ -26,8 +27,7 @@ import { enters, indoors, steps } from "./patrol/inside";
 import { AWAY, FAST, LOOKS, NEVER } from "./patrol/numbers";
 import { breathes, goes, returns, sprints, walks } from "./patrol/onfoot";
 import { leansOut, shoots } from "./patrol/shooting";
-import type { Police } from "./police";
-import { ofArmy, type PatrolName, policeCar } from "./policecars";
+import type { PatrolName } from "./policecar";
 import type { File } from "./policefile";
 import type { Premises, Spot } from "./premises";
 import { BODY } from "./shove";
@@ -86,7 +86,7 @@ export class Patrol implements OpenCar {
   foot = false;
   readonly turret: Gun;
 
-  constructor(readonly police: Police) {
+  constructor(readonly police: Headquarters) {
     this.since = police.now;
     this.turret = police.army.gun();
   }
@@ -142,7 +142,7 @@ export class Patrol implements OpenCar {
   }
   /** A riot truck: it goes on ramming, without waiting for its turn. */
   get riot(): boolean {
-    return policeCar(this.car?.vehicle.name)?.rams === true;
+    return this.police.listed(this.car?.vehicle.name)?.rams === true;
   }
   /** Lights on: they are on their way to something. The army has none. */
   get siren(): boolean {
@@ -167,7 +167,7 @@ export class Patrol implements OpenCar {
 
   /** What they came in says who they are. */
   is(name: string) {
-    [this.army, this.tank] = [ofArmy(name), name === TANK];
+    [this.army, this.tank] = [this.police.listed(name)?.side === "army", name === TANK];
   }
   /** From now on this loose car is theirs, with everybody who sits in it. */
   adopt(car: Loose) {

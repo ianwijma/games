@@ -14,7 +14,6 @@ import type { Officer } from "../officer";
 import type { Patrol } from "../patrol";
 import { TICK } from "../patroltick";
 import type { Side } from "../policecar";
-import { sideOf } from "../policecars";
 import type { Spot } from "../premises";
 import { windowOf } from "../shots";
 import { JOG } from "./numbers";
@@ -89,7 +88,7 @@ function makesRoom(unit: Patrol, o: Officer, w: Walker, at: Spot): boolean {
 export function leansOut(unit: Patrol, car: Loose) {
   const { police } = unit;
   if (police.now < unit.shot || unit.officers.filter((o) => !o.w).length < 2) return;
-  const kind = BESIDE[sideOf(car.vehicle.name) as Side];
+  const kind = BESIDE[police.listed(car.vehicle.name)?.side as Side];
   const gun = shooterFor(kind);
   const target = police.targetFor(car, null, Math.max(FROM_WINDOW, gun.far));
   if (!target) return;

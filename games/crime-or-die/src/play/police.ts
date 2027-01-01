@@ -14,10 +14,10 @@ import { lightAt } from "../sky/day";
 import type { Walker } from "../traffic/walker";
 import { isTank } from "./army";
 import type { Branch, OpenCar, OwnCar } from "./branch";
-import { BRANCHES, type Branches, branchesOf, having } from "./branches";
 import { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
+import type { Headquarters, Soldiers } from "./headquarters";
 import {
   ALL_OUT,
   ALL_ROUND,
@@ -63,7 +63,7 @@ import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { Patrol, type Place } from "./patrol";
 import { TICK } from "./patroltick";
-import { nextCar, type PatrolName, policeCar } from "./policecars";
+import type { PatrolName, PoliceCar } from "./policecar";
 import type { Crumb, Eye, File } from "./policefile";
 import type { Premises } from "./premises";
 import { boxAhead } from "./shots";
@@ -127,15 +127,24 @@ const HELD = { calls: 3, lasts: 60, far: 90, heat: 2 } as const;
 const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Who never calls: they see nothing, or are made of stone. */
 const NOT_THEM = new Set(["cane", "statue"]);
-/** Something the police, the FBI or the army drive. */
-const isTheirs = (vehicle: string | undefined): boolean => policeCar(vehicle) !== undefined;
+/** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
+interface Lists {
+  /** One of each kind of police, in the order of their turns, by the name of its field: `police.blocks`. */
+  kindsOf(police: Headquarters): Readonly<Record<string, Branch>>;
+  /** The line of a car in the list of what they drive, and which one comes next: see `policecars.ts`. */
+  listed(name: string | undefined): PoliceCar | undefined;
+  nextCar(heat: number, own: (name: string) => number): PatrolName;
+}
 
-/** With a field for each kind of police in `branches.ts`: `police.blocks`, `police.chopper`. */
-const WithBranches = class {} as unknown as new () => Branches;
-/** Who of them has an answer to what the town asks in every step. */
-const [FLY, HAVE, OWN] = [having("fly"), having("has"), having("unitOf")];
-
-export class Police extends WithBranches {
+export class Police implements Headquarters {
+  /** The only kind that is called by its name in here. All of them are fields, and `TownPolice` has their types. */
+  declare readonly army: Soldiers;
+  /** Hidden from a fingerprint, because nothing of this ever changes: the lists, and who of the kinds answers what the town asks in every step. */
+  readonly #lists: Lists;
+  readonly #kinds: readonly Branch[];
+  readonly #fly: readonly Branch[];
+  readonly #have: readonly Branch[];
+  readonly #own: readonly Branch[];
   strength: Strength = "off";
   /** Every car with its officers, and who walks a beat. In the order in which they came. */
   readonly units: Patrol[] = [];
@@ -147,22 +156,37 @@ export class Police extends WithBranches {
   private readonly faces = new Map<Guest, number>();
   private thrown = 0;
 
-  constructor(readonly town: Town) {
-    super();
-    Object.assign(this, branchesOf(this));
+  constructor(
+    readonly town: Town,
+    lists: Lists,
+  ) {
+    this.#lists = lists;
+    const kinds = lists.kindsOf(this);
+    Object.assign(this, kinds);
+    this.#kinds = Object.values(kinds);
+    this.#fly = this.#kinds.filter((kind) => kind.fly);
+    this.#have = this.#kinds.filter((kind) => kind.has);
+    this.#own = this.#kinds.filter((kind) => kind.unitOf);
   }
 
   get now(): number {
     return this.town.now;
   }
+  listed(name: string | undefined): PoliceCar | undefined {
+    return this.#lists.listed(name);
+  }
+  /** Something the police, the FBI or the army drive. */
+  private isTheirs(vehicle: string | undefined): boolean {
+    return this.listed(vehicle) !== undefined;
+  }
   /** All kinds of police, one after the other in the order of the list. */
   private each(does: (branch: Branch) => void) {
-    for (const name of BRANCHES) does(this[name]);
+    for (const kind of this.#kinds) does(kind);
   }
   /** What the first of them says that has an answer. */
   private first<Answer>(asks: (branch: Branch) => Answer | null | undefined): Answer | null {
-    for (const name of BRANCHES) {
-      const says = asks(this[name]);
+    for (const kind of this.#kinds) {
+      const says = asks(kind);
       if (says) return says;
     }
     return null;
@@ -334,7 +358,7 @@ export class Police extends WithBranches {
    */
   stolen(car: Loose, by: Guest): boolean {
     // Out of the garage of a safehouse it is theirs, whatever it is.
-    if (!this.force || !isTheirs(car.vehicle.name) || placeOf(car.from) >= 0) return false;
+    if (!this.force || !this.isTheirs(car.vehicle.name) || placeOf(car.from) >= 0) return false;
     let own = this.units.find((u) => u.car === car);
     // One that was stolen before is just a car.
     if (!own && car.by && !car.by.police) return false;
@@ -380,7 +404,7 @@ export class Police extends WithBranches {
     const out: Eye[] = [];
     this.each((b) => out.push(...(b.eyes?.() ?? [])));
     for (const b of this.town.flow.bodies) {
-      if (!isTheirs(b.vehicle?.name)) continue;
+      if (!this.isTheirs(b.vehicle?.name)) continue;
       out.push({ x: b.x, y: b.y, h: b.h, dir: Math.atan2(b.dy, b.dx), sight: FROM_CAR });
     }
     return out;
@@ -761,7 +785,7 @@ export class Police extends WithBranches {
   /** Every step of the town: the helicopter flies on. */
   fly(dt: number) {
     if (this.strength === "off") return;
-    for (const name of FLY) (this[name] as Branch).fly?.([...this.files.values()], dt);
+    for (const kind of this.#fly) kind.fly?.([...this.files.values()], dt);
   }
   /** Seconds that somebody has to stay out of sight. Whoever leaves a station with a train is rid of them sooner. */
   private patience({ who, heat }: File): number {
@@ -932,7 +956,7 @@ export class Police extends WithBranches {
   }
   /** What comes next for somebody. How many of each belong to which heat is in `policecars.ts`. */
   nextFor(file: File): PatrolName {
-    return nextCar(
+    return this.#lists.nextCar(
       file.heat,
       (name) => this.units.filter((u) => u.file === file && !u.gone && u.name === name).length,
     );
@@ -986,7 +1010,7 @@ export class Police extends WithBranches {
 
   /** Whether an officer drives this car or steers this boat now, so nobody else moves it or gets in. */
   has(car: Loose): boolean {
-    for (const name of HAVE) if ((this[name] as Branch).has?.(car)) return true;
+    for (const kind of this.#have) if (kind.has?.(car)) return true;
     return false;
   }
   /** What the officer at the wheel does. */
@@ -998,8 +1022,8 @@ export class Police extends WithBranches {
     return this.unitOf(car) !== null;
   }
   unitOf(car: Loose): OwnCar | OpenCar | null {
-    for (const name of OWN) {
-      const unit = (this[name] as Branch).unitOf?.(car);
+    for (const kind of this.#own) {
+      const unit = kind.unitOf?.(car);
       if (unit) return unit;
     }
     return null;

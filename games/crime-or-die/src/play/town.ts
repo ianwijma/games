@@ -31,6 +31,7 @@ import type { Walker } from "../traffic/walker";
 import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
+import { policeOf } from "./branches";
 import { Casinos, type Sits } from "./casinos";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
@@ -54,7 +55,6 @@ import type { Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { type Nearby, Stands } from "./nearby";
-import { Police } from "./police";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
@@ -240,7 +240,7 @@ export class Town {
   /** Dogs that ran away from whoever walked them. */
   readonly strays = new Strays();
   /** Off, until whoever runs this town says how strong they are. */
-  readonly police = new Police(this);
+  readonly police = policeOf(this);
   /** What takes part in a step and is no field of its own any more. */
   readonly systems: Systems;
   /** Who plays in a casino, and what those have to lose. */

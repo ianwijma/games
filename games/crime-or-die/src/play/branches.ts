@@ -24,8 +24,11 @@ import { Beats } from "./beats";
 import { Blocks } from "./blocks";
 import type { Branch } from "./branch";
 import { Cutters } from "./cutters";
+import type { Headquarters } from "./headquarters";
 import { Patrols } from "./patrols";
-import type { Police } from "./police";
+import { Police } from "./police";
+import { nextCar, policeCar } from "./policecars";
+import type { Town } from "./town";
 
 /** Each with its name: `police.blocks`. */
 const BRANCH_CLASSES = {
@@ -35,17 +38,22 @@ const BRANCH_CLASSES = {
   cutters: Cutters,
   chopper: Chopper,
   army: Army,
-} satisfies Readonly<Record<string, new (police: Police) => Branch>>;
+} satisfies Readonly<Record<string, new (police: Headquarters) => Branch>>;
 
 type Classes = typeof BRANCH_CLASSES;
 /** Those of one town. The police have a field for each. */
 export type Branches = { readonly [Name in keyof Classes]: InstanceType<Classes[Name]> };
 
-const NAMES = Object.keys(BRANCH_CLASSES) as (keyof Branches)[];
-export const branchesOf = (police: Police): Branches =>
-  Object.fromEntries(NAMES.map((name) => [name, new BRANCH_CLASSES[name](police)])) as Branches;
 /** The names of all of them, in the order of the list. */
-export const BRANCHES: readonly (keyof Branches)[] = NAMES;
-/** Only those that have this method. For what the town asks in every step and for every car: most of them have no answer to that. */
-export const having = (what: keyof Branch): readonly (keyof Branches)[] =>
-  NAMES.filter((name) => what in BRANCH_CLASSES[name].prototype);
+export const BRANCHES = Object.keys(BRANCH_CLASSES) as readonly (keyof Branches)[];
+const kindsOf = (police: Headquarters): Branches =>
+  Object.fromEntries(BRANCHES.map((name) => [name, new BRANCH_CLASSES[name](police)])) as Branches;
+
+/** The police of a town as everybody has them: `town.police.accuse(…)`, and `town.police.chopper`. */
+export type TownPolice = Police & Branches;
+/**
+ * Makes the police of a town. **Only here,** because they may not take this list themselves, nor that of their cars: a feature takes no value
+ * and no type of who loads the features. So they are handed both.
+ */
+export const policeOf = (town: Town): TownPolice =>
+  new Police(town, { kindsOf, listed: policeCar, nextCar }) as TownPolice;
