@@ -7,9 +7,8 @@ import { describe, expect, test, vi } from "vitest";
 import { type Journey, type Leg, leavingAt, type Ride } from "../../map/journey";
 import { onMap } from "../../map/stations";
 import type { Friend } from "../../people/health";
+import { doing, goalAt, onTheWay, rideOf, until, waits } from "./testplans";
 import { LINE, type Planning, planner, STOP, spotAt } from "./testtransit";
-import { goalAt, rideOf, doing, until, waits, onTheWay } from "./testplans";
-
 
 const { paper, transitOf, stopAt, goes } = onTheWay();
 

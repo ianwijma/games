@@ -44,28 +44,27 @@ export const waits = (who: Planning, is: () => boolean, most = 900) => {
 
 /** Lines on paper for one test file: call it once, at the top. */
 export function onTheWay() {
-
-const paper = paperFerry();
-const { city, rides, line: ferry, other } = paper;
-const transitOf = (island: number) => (city.islands[island] as Island).transit;
-const stopAt = (island: number, stop: number) => transitOf(island).stops[stop] as TransitStop;
-/** Somebody on their way with that line, one second after they asked. `from` and `to`: not the whole way of `TRIPS`. */
-function goes(
-  title: keyof typeof TRIPS,
-  more: { back?: boolean; from?: Spot2; to?: Spot2 } = {},
-): Planning {
-  const [a, b, c, d] = TRIPS[title];
-  const ends: readonly [Spot2, Spot2] = [more.from ?? [a, b], more.to ?? [c, d]];
-  const [from, to] = more.back ? [ends[1], ends[0]] : ends;
-  for (let now = 200.013; now < 1500; now += 5) {
-    const who = planner(paper, now);
-    who.puts(...spotAt(from[0], from[1]));
-    who.plan.go(goalAt(to[0], to[1]));
-    who.pass(1);
-    const all = who.plan.journey?.legs.filter((l) => l.kind === "ride") ?? [];
-    if (all.length === 1 && all[0]?.title === title) return who;
+  const paper = paperFerry();
+  const { city, rides, line: ferry, other } = paper;
+  const transitOf = (island: number) => (city.islands[island] as Island).transit;
+  const stopAt = (island: number, stop: number) => transitOf(island).stops[stop] as TransitStop;
+  /** Somebody on their way with that line, one second after they asked. `from` and `to`: not the whole way of `TRIPS`. */
+  function goes(
+    title: keyof typeof TRIPS,
+    more: { back?: boolean; from?: Spot2; to?: Spot2 } = {},
+  ): Planning {
+    const [a, b, c, d] = TRIPS[title];
+    const ends: readonly [Spot2, Spot2] = [more.from ?? [a, b], more.to ?? [c, d]];
+    const [from, to] = more.back ? [ends[1], ends[0]] : ends;
+    for (let now = 200.013; now < 1500; now += 5) {
+      const who = planner(paper, now);
+      who.puts(...spotAt(from[0], from[1]));
+      who.plan.go(goalAt(to[0], to[1]));
+      who.pass(1);
+      const all = who.plan.journey?.legs.filter((l) => l.kind === "ride") ?? [];
+      if (all.length === 1 && all[0]?.title === title) return who;
+    }
+    throw new Error(`Nobody takes ${title}`);
   }
-  throw new Error(`Nobody takes ${title}`);
-}
-return { paper, rides, ferry, other, transitOf, stopAt, goes };
+  return { paper, rides, ferry, other, transitOf, stopAt, goes };
 }

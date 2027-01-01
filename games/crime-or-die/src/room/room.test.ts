@@ -9,9 +9,8 @@ import type { Loose } from "../play/world";
 import { Body } from "../traffic/body";
 import { Rides } from "../traffic/rides";
 import { type Page, TestRoom } from "./testroom";
+import { at, beside, onOneRoad, put, steal, there } from "./testtogether";
 import { readNear } from "./wire";
-import { put, there, beside, steal, at, onOneRoad } from "./testtogether";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -10,7 +10,6 @@ import type { Head } from "./head";
 import type { Took } from "./saved";
 import { idOf, looseIn, must, open } from "./testtable";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 
 // With another seed a saved world with Random goes on in other cities, and nothing else would tell.

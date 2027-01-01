@@ -4,9 +4,19 @@ import type { Leg, Ride } from "../../map/journey";
 import { onMap } from "../../map/stations";
 import type { TransitStop } from "../../map/types";
 import type { Friend } from "../../people/health";
-import { LINE, momentOf, NAMES, PIERS, type Planning, paperFerry, planner, STOP, spotAt, turned } from "./testtransit";
-import { goalAt, rideOf, doing, TRIPS, until, waits, onTheWay } from "./testplans";
-
+import { doing, goalAt, onTheWay, rideOf, type TRIPS, until, waits } from "./testplans";
+import {
+  LINE,
+  momentOf,
+  NAMES,
+  PIERS,
+  type Planning,
+  paperFerry,
+  planner,
+  STOP,
+  spotAt,
+  turned,
+} from "./testtransit";
 
 const { paper, rides, ferry, other, transitOf, stopAt, goes } = onTheWay();
 /** As soon as its doors are open. */

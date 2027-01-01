@@ -4,9 +4,8 @@ import { hang } from "../drive/car";
 import type { Loose } from "../play/world";
 import type { SavedCar } from "./saved";
 import type { Page } from "./testroom";
+import { at, onOneRoad, put, steal, there } from "./testtogether";
 import { packSeats, parseControls } from "./wire";
-import { put, there, steal, at, onOneRoad } from "./testtogether";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

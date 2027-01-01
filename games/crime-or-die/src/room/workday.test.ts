@@ -13,7 +13,6 @@ import type { Head } from "./head";
 import { begun, type Handle, idOf, inDen, looseIn, must, pose, runOf, says } from "./testtable";
 import type { Report } from "./wire";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("the days and the quota", () => {

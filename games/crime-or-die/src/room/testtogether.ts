@@ -44,21 +44,26 @@ export const at = (o: { x: number; y: number }, p: { x: number; y: number }) =>
 
 /** A city for one test file: call it once, at the top. */
 export function onOneRoad() {
+  const settings = {
+    ...defaults(),
+    ...PLAIN,
+    "time-of-day": 14,
+    "day-length": 0,
+    weather: "clear",
+  };
+  const city: City = makeCity(settings);
+  const HERE = testSpot(city);
 
-const settings = { ...defaults(), ...PLAIN, "time-of-day": 14, "day-length": 0, weather: "clear" };
-const city: City = makeCity(settings);
-const HERE = testSpot(city);
-
-/** Everybody on the road where the other tests begin, a few metres apart. `quiet`: no cars but the buses. */
-function open(players: number, late = 0.05, quiet = false): TestRoom {
-  const own = quiet ? { ...settings, traffic: 0 } : settings;
-  const room = new TestRoom(city, own, players, late);
-  room.pages.forEach(({ id }, i) => {
-    const v = room.live.guests.get(id);
-    if (v) Object.assign(v.hero, { x: HERE.x + i * 3, y: HERE.y - 7 });
-  });
-  room.run(1);
-  return room;
-}
-return { settings, city, HERE, open };
+  /** Everybody on the road where the other tests begin, a few metres apart. `quiet`: no cars but the buses. */
+  function open(players: number, late = 0.05, quiet = false): TestRoom {
+    const own = quiet ? { ...settings, traffic: 0 } : settings;
+    const room = new TestRoom(city, own, players, late);
+    room.pages.forEach(({ id }, i) => {
+      const v = room.live.guests.get(id);
+      if (v) Object.assign(v.hero, { x: HERE.x + i * 3, y: HERE.y - 7 });
+    });
+    room.run(1);
+    return room;
+  }
+  return { settings, city, HERE, open };
 }
