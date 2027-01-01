@@ -624,7 +624,7 @@ test("what is done is gone, and a press shakes who stands close to it", () => {
     { car: shed, pad: padOf("loads", 500, 500) },
     { car: two, pad: far },
   ].map((d) => ({ ...d, t: 9, gap: 1 }));
-  const step = vi.spyOn(town.dealers, "step").mockReturnValue(done);
+  const step = vi.spyOn(town.dealers, "goesOn").mockReturnValue(done);
   const remove = vi.spyOn(town, "remove");
   const flash = vi.spyOn(town, "flash").mockImplementation(() => {});
   town.trade();

@@ -65,7 +65,7 @@ export function saveOf(me: Saves): SavedWorld {
     // What a buyer is busy with is paid already.
     // And those of the game on a ferry are there again by themselves. What sinks is lost already.
     cars: town.loose
-      .filter((c) => !town.dealers.has(c) && !isBig(c) && !ferrycars.keeps(c) && !fellIn(c))
+      .filter((c) => !town.dealers.holds(c) && !isBig(c) && !ferrycars.keeps(c) && !fellIn(c))
       .map(savedCar),
     trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
       return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };

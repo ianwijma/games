@@ -274,10 +274,12 @@ export class Dealers {
   }
 
   /** What they have in their hands stands still for everybody else. */
-  has = (car: Loose): boolean => this.deals.some((d) => d.car === car);
+  holds(car: Loose): boolean {
+    return this.deals.some((d) => d.car === car);
+  }
 
-  /** One step of the work. Gives back what is done: those cars are gone for good. */
-  step(dt: number): Deal[] {
+  /** So many seconds of the work. Gives back what is done: those cars are gone for good. */
+  goesOn(dt: number): Deal[] {
     const done = this.deals.filter((d) => this.work(d, dt));
     for (const d of done) this.deals.splice(this.deals.indexOf(d), 1);
     return done;

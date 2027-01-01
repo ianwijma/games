@@ -162,7 +162,7 @@ export function unloads(town: Town, car: Loose, pad: Pad): number | null {
   return price;
 }
 export function trade(town: Town) {
-  for (const { car, pad } of town.dealers.step(STEP)) {
+  for (const { car, pad } of town.dealers.goesOn(STEP)) {
     town.remove(car);
     if (pad.what !== "press") continue;
     town.flash("glass", pad.x, pad.y, 2);

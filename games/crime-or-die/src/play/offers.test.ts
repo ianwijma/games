@@ -295,8 +295,8 @@ describe("what they do with it", () => {
   function takes(pad: Pad, car: Loose, seconds: number): boolean {
     const { dealers } = dealersAt(pad);
     dealers.start(pad, car);
-    const early = dealers.step(seconds - 0.01).length;
-    return early === 0 && dealers.step(0.02).length === 1 && dealers.deals.length === 0;
+    const early = dealers.goesOn(seconds - 0.01).length;
+    return early === 0 && dealers.goesOn(0.02).length === 1 && dealers.deals.length === 0;
   }
 
   test("the car stands still at once, and is theirs", () => {
@@ -305,10 +305,10 @@ describe("what they do with it", () => {
     dealers.start(CHOP, car);
     expect(car).toMatchObject({ vx: 0, vy: 0, spin: 0, wild: false });
     expect(dealers.deals).toEqual([{ pad: CHOP, car, t: 0, gap: 7 }]);
-    expect([dealers.has(car), dealers.has(other)]).toEqual([true, false]);
+    expect([dealers.holds(car), dealers.holds(other)]).toEqual([true, false]);
     expect([dealers.on(CHOP)?.car, dealers.on(DEN)]).toEqual([car, null]);
     dealers.start(DEN, other);
-    expect([dealers.has(car), dealers.has(other)]).toEqual([true, true]);
+    expect([dealers.holds(car), dealers.holds(other)]).toEqual([true, true]);
     expect([dealers.on(CHOP)?.car, dealers.on(DEN)?.car]).toEqual([car, other]);
   });
 
@@ -321,9 +321,9 @@ describe("what they do with it", () => {
     dealers.start(CHOP, one);
     dealers.start(PRESS, two);
     dealers.start(next, three);
-    expect(dealers.step(1)).toEqual([]);
+    expect(dealers.goesOn(1)).toEqual([]);
     dealers.start(last, four);
-    const done = dealers.step(2.5);
+    const done = dealers.goesOn(2.5);
     expect(done.map((d) => d.car)).toEqual([one, three]);
     expect(dealers.deals.map((d) => [d.car === two, d.car === four, d.t])).toEqual([
       [true, false, 3.5],
@@ -338,7 +338,7 @@ describe("what they do with it", () => {
     const { dealers } = dealersAt(CHOP);
     dealers.start(CHOP, car);
     for (let k = 1; k <= 30; k++) {
-      dealers.step(0.1);
+      dealers.goesOn(0.1);
       const [dx, dy] = [car.x - 100, car.y - 200];
       // Straight in, and never aside.
       expect(dx * DY - dy * DX).toBeCloseTo(0, 9);
@@ -365,11 +365,11 @@ describe("what they do with it", () => {
       const car = carOn("merrow", { dir });
       const { dealers } = dealersAt(pad);
       dealers.start(pad, car);
-      dealers.step(0.1);
+      dealers.goesOn(0.1);
       expect(Math.sign(car.dir - dir), `${pad.dx} ${dir}`).toBe(goes);
       expect(Math.abs(car.dir - dir)).toBeLessThan(0.06);
       // In one long step it is there, and not past it.
-      dealers.step(1);
+      dealers.goesOn(1);
       expect(Math.cos(car.dir)).toBeCloseTo(pad.dx, 9);
     }
   });
@@ -379,7 +379,7 @@ describe("what they do with it", () => {
     const lorry = carOn("goliard", { trailer: trailer as never });
     const { dealers } = dealersAt(SHED);
     dealers.start(SHED, lorry);
-    for (let k = 0; k < 45; k++) dealers.step(0.1);
+    for (let k = 0; k < 45; k++) dealers.goesOn(0.1);
     expect([lorry.x - 100, lorry.y - 200]).toEqual([near(trailer.x - 90), near(trailer.y - 210)]);
     expect(lorry.x).toBeGreaterThan(107);
     // At a safehouse it is about how long the lorry is. The shed takes as long for everything.
@@ -395,12 +395,12 @@ describe("what they do with it", () => {
     const { dealers } = dealersAt(DOCK);
     dealers.start(DOCK, car);
     for (let k = 1; k <= 10; k++) {
-      dealers.step(0.1);
+      dealers.goesOn(0.1);
       const left = 0.85 ** k;
       expect([car.x, car.y]).toEqual([near(100 + 4 * left), near(200 - 2 * left)]);
     }
     // In one long step it is there, and not past it.
-    dealers.step(1);
+    dealers.goesOn(1);
     expect([car.x, car.y]).toEqual([100, 200]);
   });
 
@@ -410,12 +410,12 @@ describe("what they do with it", () => {
     own.dealers.start(PRESS, car);
     const gaps: (number | undefined)[] = [];
     for (const passed of [0.59, 0.41, 1, 0.6, 1.59]) {
-      expect(own.dealers.step(passed)).toEqual([]);
+      expect(own.dealers.goesOn(passed)).toEqual([]);
       gaps.push(own.dealers.on(PRESS)?.gap);
     }
     expect(gaps).toEqual([7, near(5.92), near(3.22), 1.7, 1.7]);
     expect(own.dealers.cubes).toEqual([]);
-    expect(own.dealers.step(0.02)).toHaveLength(1);
+    expect(own.dealers.goesOn(0.02)).toHaveLength(1);
     expect([car.x, car.y]).toEqual([100, 200]);
     expect(own.dealers.cubes).toEqual([
       { x: near(100 - DY * 5 - DX), y: near(200 + DX * 5 - DY), colour: [9, 8, 7], turn: 0 },
@@ -427,7 +427,7 @@ describe("what they do with it", () => {
     const colours = Array.from({ length: 11 }, (_, k): [number, number, number] => [k, 0, 0]);
     for (const colour of colours) {
       dealers.start(PRESS, carOn("merrow", { colour }));
-      expect(dealers.step(5)).toHaveLength(1);
+      expect(dealers.goesOn(5)).toHaveLength(1);
     }
     expect(dealers.cubes.map((c) => c.colour[0])).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
     /** Metres beside the mat, metres before it, and how far it is turned. */
@@ -461,7 +461,7 @@ describe("what they do with it", () => {
     let [t, dir] = [0, car.dir];
     for (const [until, out, high, h] of parts) {
       at.time = 50 + until;
-      expect(dealers.step(until - t)).toEqual([]);
+      expect(dealers.goesOn(until - t)).toEqual([]);
       t = until;
       const hook = {
         turn: 0,
@@ -484,7 +484,7 @@ describe("what they do with it", () => {
       expect(car.dir).toBeCloseTo(dir, 9);
     }
     at.time = 77;
-    expect(dealers.step(0.01).map((d) => d.car)).toEqual([car]);
+    expect(dealers.goesOn(0.01).map((d) => d.car)).toEqual([car]);
     // From then on it goes back to its own work.
     const hook = { turn: 0, out: near(24), high: near(7), load: null };
     expect([...mine]).toEqual([["spot:0:1", { hook, left: 77 }]]);
@@ -494,7 +494,7 @@ describe("what they do with it", () => {
     const { dealers } = dealersAt(SHIP);
     const car = carOn("merrow", { h: 0.5 });
     dealers.start(SHIP, car);
-    dealers.step(2.6);
+    dealers.goesOn(2.6);
     expect(car.h).toBe(0);
   });
 });

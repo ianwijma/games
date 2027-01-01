@@ -243,7 +243,7 @@ test("they sit down beside who drives, and everybody gets out of a car that is g
 test("a car hangs on a hook, or somebody buys it", () => {
   const { town, player, make } = start();
   const car = make();
-  const bought = vi.spyOn(town.dealers, "has").mockReturnValue(false);
+  const bought = vi.spyOn(town.dealers, "holds").mockReturnValue(false);
   player();
   expect(town.isHeld(car)).toBe(false);
   bought.mockReturnValue(true);
