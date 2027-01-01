@@ -3,7 +3,7 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
+import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { isHall } from "../shops/company";
 import { KNOWN } from "../shops/lawconsts";
@@ -12,50 +12,19 @@ import { isTank } from "./army";
 import { between, type Spot } from "./between";
 import type { Branch, OpenCar, OwnCar } from "./branch";
 import type { Floor } from "./floor";
-import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import {
-  ALL_OUT,
-  ALL_ROUND,
-  ARM,
-  ARMY,
-  BARE,
-  type Beat,
-  beatOf,
-  CREEPS,
-  CRIMES,
-  type Crime,
-  FACE,
-  FORCES,
-  type Force,
-  forHeat,
-  HIDES,
-  HOLD,
-  IN_STATION,
-  LASTS,
-  MOST_HEAT,
-  ONCE,
-  PAYS,
-  RUNS,
-  SLIPS,
-  type Strength,
-  UNSEEN,
-  WAR,
-  WINDOW,
-  WORN,
-  WORSE,
-} from "./law";
+import { ALL_OUT, ALL_ROUND, ARM, CREEPS, FACE, FORCES, HIDES, HOLD, IN_STATION, LASTS, PAYS, RUNS, SLIPS, UNSEEN, WAR, WINDOW, WORN, beatOf, forHeat, type Beat, type Crime, type Force, type Strength } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
-import { Patrol, type Place } from "./patrol";
+import type { Patrol, Place } from "./patrol";
 import { TICK } from "./patroltick";
 import { fires, rammed, rams, targetFor } from "./police/aims";
-import { heldUp, phones, ranOut, reported, seeks, witness } from "./police/calls";
+import { heldUp, phones, ranOut, reported, seeks } from "./police/calls";
 import { allEyes, bareIn, clear, hides, recognises, sees, spies } from "./police/eyes";
 import type { Call, Job, Office, Sought } from "./police/office";
 import { floorOf, hasRoom, inDen, watches } from "./police/premises";
-import { dispatch, follows, hears, raided, sends } from "./police/sending";
+import { dispatch, follows, raided, sends } from "./police/sending";
 import { follow, spots } from "./police/trail";
 import type { PatrolName, PoliceCar } from "./policecar";
 import type { Eye, File } from "./policefile";
@@ -63,9 +32,7 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
-
-/** Seconds from heat 3 to the first spikes on somebody's way. */
-const FIRST_STRIP = 8;
+import { accuse, bares, crime, enraged, forgets, forgetsLooks, handed, provoked, stolen } from "./police/crimes";
 /** The most players in the back of one car. */
 const SEATS = 2;
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
@@ -173,74 +140,34 @@ export class Police implements Office {
     return own;
   }
 
-  // --- What somebody does wrong ---
+  // --- What somebody does wrong: see `police/crimes.ts` ---
 
-  /** Somebody did this, at this spot. `victim`: who it happened to, so somebody else has to call. */
   crime(by: Guest | null, what: Crime, x: number, y: number, victim: Walker | null = null) {
-    if (!this.force || !by || by.police || by.law?.cuffs) return;
-    const { heat, loud } = CRIMES[what];
-    const file = this.fileOf(by);
-    // What happens in a shop stays there. Not what they do out of its window, or to somebody on the street.
-    const onStreet = victim !== null && victim.indoors === null;
-    if (by.shop !== 0 && !onStreet && file.bare < this.now) return;
-    const { hero } = by;
-    const saw = allEyes(this).some(
-      (e) => spies(this, e, by, loud) || this.sees(e, { x, y }, hero.h, loud),
-    );
-    if (!saw) {
-      if (loud) hears(this, x, y);
-      witness(this, file, what, x, y, victim);
-      return;
-    }
-    const before = file.did.get(what) ?? Number.NEGATIVE_INFINITY;
-    file.did.set(what, this.now);
-    // A whole burst, or one person who is hit three times, is one thing.
-    if (this.now - before < ONCE && file.heat >= heat) return;
-    this.accuse(by, heat);
+    return crime(this, by, what, x, y, victim);
   }
-  /** They shoot out of the shop they are in. For a moment everybody on the street sees them there. */
   bares(who: Guest) {
-    if (this.force && !who.police) this.fileOf(who).bare = this.now + BARE;
+    return bares(this, who);
   }
-  /** The police want somebody this much, or more than before. They know where they are. */
   accuse(who: Guest, heat: number) {
-    const { force } = this;
-    if (!force || who.police || who.law?.cuffs) return;
-    const file = this.fileOf(who);
-    const before = file.heat;
-    const { wait, again } = this.beat(who.hero);
-    const next = this.now + force.wait * wait;
-    if (before === 0) Object.assign(file, { more: 0, next, crumbs: [] });
-    // Somebody they want for shooting does not get worse by taking a car.
-    else if (heat === before && heat < WAR) file.more++;
-    const worse = file.more >= again ? before + 1 : 0;
-    file.heat = Math.min(MOST_HEAT, Math.max(before, heat, worse));
-    if (file.heat > before) Object.assign(file, { more: 0, angry: 0, lasts: 0 });
-    if (file.heat >= ARMY && before < ARMY) this.army.begins(file, force.wait);
-    if (file.heat >= WAR && before < WAR) file.strip = this.now + FIRST_STRIP;
-    spots(file);
+    return accuse(this, who, heat);
   }
-  /** Somebody hits an officer, shoots at their car or rams it. Nobody has to see that. `car`: which one it was. */
   provoked(by: Guest | null, car: Loose | null = null) {
-    if (!by || by.police) return;
-    const unit = car && this.unitOf(car);
-    if (unit) unit.foe = by;
-    const file = this.fileOf(by);
-    if (file.heat < 2) this.accuse(by, 2);
+    return provoked(this, by, car);
   }
-  /** Somebody they want wrecked one of their cars, or put an officer in the hospital. From here on they shoot (row 57). */
   enraged(by: Guest | null) {
-    if (!by || by.police) return;
-    const file = this.fileOf(by);
-    const { heat } = file;
-    const worse = WORSE[heat];
-    if (worse === undefined) {
-      this.accuse(by, heat < 2 ? 2 : Math.max(heat, WAR));
-      return;
-    }
-    // From heat 3 on it takes more than one.
-    file.angry++;
-    this.accuse(by, file.angry >= worse ? heat + 1 : heat);
+    return enraged(this, by);
+  }
+  handed(to: Guest) {
+    return handed(this, to);
+  }
+  stolen(car: Loose, by: Guest): boolean {
+    return stolen(this, car, by);
+  }
+  forgets(car: Loose) {
+    return forgets(this, car);
+  }
+  forgetsLooks(who: Guest) {
+    return forgetsLooks(this, who);
   }
 
   // --- With a gun, or with their car: see `police/aims.ts` ---
@@ -256,44 +183,6 @@ export class Police implements Office {
   }
   rammed(file: File) {
     return rammed(this, file);
-  }
-  /** One step more, for who picks up what somebody the police want had on them (rows 119 and 143). The army needs more than that. */
-  handed(to: Guest) {
-    const { heat } = this.fileOf(to);
-    this.accuse(to, Math.max(heat, Math.min(ALL_OUT, heat + 1)));
-  }
-  /**
-   * Somebody gets into this car. True when it was one of the police: whoever still sat in it gets out and goes after them,
-   * and does not run off.
-   */
-  stolen(car: Loose, by: Guest): boolean {
-    // Out of the garage of a safehouse it is theirs, whatever it is.
-    if (!this.force || !this.isTheirs(car.vehicle.name) || placeOf(car.from) >= 0) return false;
-    let own = this.units.find((u) => u.car === car);
-    // One that was stolen before is just a car.
-    if (!own && car.by && !car.by.police) return false;
-    if (!own && car.aboard.length > 0) {
-      own = new Patrol(this);
-      own.adopt(car);
-      this.units.push(own);
-    }
-    own?.leaveCar();
-    if (own) own.car = null;
-    Object.assign(car, { aboard: [], driven: false });
-    this.accuse(by, 2);
-    own?.chase(this.fileOf(by));
-    return true;
-  }
-  /** Another colour, so nobody knows it any more. Unless they look at it right now. */
-  forgets(car: Loose) {
-    this.known.delete(car);
-    for (const file of this.files.values()) if (file.car === car && !file.seen) file.car = null;
-  }
-  /** The same for somebody with other clothes or other hair (row 344). */
-  forgetsLooks(who: Guest) {
-    this.faces.delete(who);
-    const file = this.fileOf(who);
-    if (!file.seen) file.looks = false;
   }
 
   // --- Seeing: see `police/eyes.ts` ---
