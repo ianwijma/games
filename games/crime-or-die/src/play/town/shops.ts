@@ -139,7 +139,7 @@ export function brawled(
   town.nick(x, y, vx, vy, h);
   mess.flinch(p);
   const [dx, dy] = place.wayOnMap(p.da, p.db);
-  town.dolls.flinch(p, x, y, h + SHOP_FLOOR, dx, dy, vx, vy, place);
+  town.systems.ragdolls.flinch(p, x, y, h + SHOP_FLOOR, dx, dy, vx, vy, place);
 }
 /** Whether a weapon of this one does something to that one. */
 export function reaches(town: Town, by: Guest | null, to: Guest): boolean {

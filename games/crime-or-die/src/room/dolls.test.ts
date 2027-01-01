@@ -62,22 +62,22 @@ describe("ragdolls in a room", () => {
     // Soft enough to get up by themselves.
     at(0).town.runDown(mine, 4, 0, null, false);
     room.run(0.4);
-    expect(at(0).town.dolls.of(mine)).not.toBeNull();
-    expect(at(1).town.dolls.of(other)).not.toBeNull();
+    expect(at(0).town.systems.ragdolls.of(mine)).not.toBeNull();
+    expect(at(1).town.systems.ragdolls.of(other)).not.toBeNull();
     room.run(1.4);
     expect(w.state).toBe("lie");
     for (const [n, o] of [
       [0, mine],
       [1, other],
     ] as const) {
-      const doll = at(n).town.dolls.of(o);
+      const doll = at(n).town.systems.ragdolls.of(o);
       expect(Math.hypot((doll?.x ?? 99) - w.x, (doll?.y ?? 99) - w.y), `page ${n}`).toBeLessThan(1);
       expect(doll?.z).toBeLessThan(0.7);
     }
     room.run(6);
     expect(w.state).not.toBe("lie");
-    expect(at(0).town.dolls.all.size).toBe(0);
-    expect(at(1).town.dolls.all.size).toBe(0);
+    expect(at(0).town.systems.ragdolls.all.size).toBe(0);
+    expect(at(1).town.systems.ragdolls.all.size).toBe(0);
   });
 
   test("the owner's device has no bodies to work out", () => {
@@ -85,7 +85,7 @@ describe("ragdolls in a room", () => {
     room.run(0.5);
     room.live.town.runDown(w, 9, 0, null);
     room.run(0.5);
-    expect(room.live.town.dolls.all.size).toBe(0);
+    expect(room.live.town.systems.ragdolls.all.size).toBe(0);
   });
 
   test("a fast car costs more blood than a fall", () => {
@@ -156,11 +156,11 @@ describe("ragdolls in a room", () => {
     const mine = seenBy(0, w);
     at(0).town.punch(mine, 34, 3.1, 0, at(0), false);
     room.run(0.1);
-    const doll = at(0).town.dolls.of(mine);
+    const doll = at(0).town.systems.ragdolls.of(mine);
     expect(doll?.mode).toBe("flinch");
     expect(doll?.z).toBeGreaterThan(0.8);
     room.run(0.9);
-    expect(at(0).town.dolls.of(mine)).toBeNull();
+    expect(at(0).town.systems.ragdolls.of(mine)).toBeNull();
   });
 
   test("a crowd that is blown over never costs more than the most that may move", () => {
@@ -172,7 +172,7 @@ describe("ragdolls in a room", () => {
     let most = 0;
     for (let k = 0; k < 20; k++) {
       room.run(0.1);
-      most = Math.max(most, at(0).town.dolls.awake);
+      most = Math.max(most, at(0).town.systems.ragdolls.awake);
     }
     expect(most).toBeGreaterThan(MOST_AWAKE / 2);
     expect(most).toBeLessThanOrEqual(MOST_AWAKE);
@@ -188,7 +188,7 @@ describe("ragdolls in a room", () => {
       room.live.flow.people.hit(w, (HERE.x - w.x) * 2, (HERE.y - w.y) * 2, false, true);
     }
     room.run(9);
-    const { dolls } = at(0).town;
+    const { ragdolls: dolls } = at(0).town.systems;
     const heap = [...dolls.all.values()].map((b) => b.doll);
     expect(heap.length).toBeGreaterThan(5);
     expect(dolls.awake).toBe(0);
@@ -212,13 +212,13 @@ describe("ragdolls in a room", () => {
       at(0).town.runDown(seenBy(0, w), 2.2, 0, null, true);
       room.run(1.2);
       const mine = seenBy(0, w);
-      const doll = at(0).town.dolls.of(mine);
+      const doll = at(0).town.systems.ragdolls.of(mine);
       if (!doll) throw new Error("No ragdoll");
       const car = at(0).town.free(vehicleOf("merrow"), [90, 90, 90], 0.4, w.x - 9, w.y + 0.2, 0);
       let top = 0;
       for (let t = 0; t < 80; t++) {
         Object.assign(car, { vx: 11, vy: 0 });
-        at(0).town.dolls.moves();
+        at(0).town.systems.ragdolls.moves();
         car.x += 11 / 60;
         top = Math.max(top, doll.z - doll.floor.z);
       }
@@ -232,11 +232,11 @@ describe("ragdolls in a room", () => {
   test("a player who is thrown over is one for themselves and for the other", () => {
     at(0).knock(8, 0);
     room.run(0.5);
-    expect(at(0).town.dolls.of(at(0).hero)?.mode).toBe("limp");
+    expect(at(0).town.systems.ragdolls.of(at(0).hero)?.mode).toBe("limp");
     const friend = at(1).friends[0];
-    expect(friend && at(1).town.dolls.of(friend)?.mode).toBe("limp");
+    expect(friend && at(1).town.systems.ragdolls.of(friend)?.mode).toBe("limp");
     room.run(5);
-    expect(at(0).town.dolls.all.size).toBe(0);
-    expect(at(1).town.dolls.all.size).toBe(0);
+    expect(at(0).town.systems.ragdolls.all.size).toBe(0);
+    expect(at(1).town.systems.ragdolls.all.size).toBe(0);
   });
 });

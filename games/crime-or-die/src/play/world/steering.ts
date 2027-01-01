@@ -122,7 +122,7 @@ function mows(me: World, car: Loose) {
   hole.people.forEach((p, n) => {
     const [x, y] = hole.toMap(p.a, p.b);
     if (p.down > 0 || !inBox(car, x, y, 0.4)) return;
-    town.dolls.because(p, "car");
+    town.systems.ragdolls.because(p, "car");
     const keep = Math.min(1, 14 / v);
     const shove = { vx: car.vx * keep, vy: car.vy * keep, hurts: v > 5, burns: false };
     town.brawl(hole, n, 100, shove, me);

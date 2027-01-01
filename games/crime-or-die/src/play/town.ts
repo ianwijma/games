@@ -330,10 +330,6 @@ export class Town {
   get shells(): Systems["shells"] {
     return this.systems.shells;
   }
-  /** The arms and legs of who was thrown over, on a page that somebody looks at. Left behind too. */
-  get dolls(): Systems["ragdolls"] {
-    return this.systems.ragdolls;
-  }
 
   // --- Who is here: see `town/guests.ts` ---
 

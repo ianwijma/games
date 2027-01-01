@@ -16,9 +16,8 @@ function paperTown() {
     (...given: unknown[]) =>
       void told.push([what, ...given.filter((one) => typeof one !== "function")]);
   const pools = new Map<object, { x: number; y: number; size: number }>();
-  const dolls = {
-    // In every step, by both of its names.
-    ...{ step: says("the ragdolls move"), moves: says("the ragdolls move") },
+  const ragdolls = {
+    moves: says("the ragdolls move"),
     ...{ blast: says("blast"), because: says("because"), flinch: says("flinch") },
     pool: (who: object) => pools.get(who) ?? null,
   };
@@ -32,8 +31,7 @@ function paperTown() {
     ...{
       now: 5,
       mess,
-      dolls,
-      systems: { ragdolls: dolls },
+      systems: { ragdolls },
       strays: { step: says("the dogs run") },
     },
     ...{ loose: [], guests: [], effects: [], flow: { people: { walkers }, bodies: [] } },

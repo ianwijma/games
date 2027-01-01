@@ -764,7 +764,7 @@ describe("loose parts of a pier", () => {
     const bodies: Rider[] = [{ x: raft.x - 1, y: raft.y }];
     const [before] = bodies.map((b) => ({ ...b }));
     let turned = Number.NaN;
-    vi.spyOn(mirror.dolls, "rides").mockImplementation((isOn, carry) => {
+    vi.spyOn(mirror.systems.ragdolls, "rides").mockImplementation((isOn, carry) => {
       const { x, y } = raft;
       expect([isOn(x, y, 0.5), isOn(x, y, 0.7), isOn(x, y, -0.7), isOn(x, y + 9, 0)]).toEqual([
         ...[true, false, false, false],

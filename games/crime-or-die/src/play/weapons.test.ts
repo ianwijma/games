@@ -149,7 +149,7 @@ function stage(number: number) {
   vi.spyOn(me.mess, "ping").mockImplementation(() => {
     log.push("sparks");
   });
-  vi.spyOn(town.dolls, "because").mockImplementation((_, why) => {
+  vi.spyOn(town.systems.ragdolls, "because").mockImplementation((_, why) => {
     log.push(`because ${why}`);
   });
   // Nothing stands there but what a test puts there.
