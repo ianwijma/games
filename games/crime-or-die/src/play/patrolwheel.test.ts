@@ -129,6 +129,11 @@ describe("after somebody on foot", () => {
       expect(own.leaves).toHaveBeenCalledTimes(out);
       own.steers(on(0), x < -16 ? stopsIn(5.1) : 0);
     }
+    // The one who sees them does not have to be in this car: around a corner they get out all the same.
+    const corner = chases([-15.9]);
+    vi.mocked(corner.police.clear).mockReturnValue(false);
+    corner.look();
+    expect(corner.leaves).toHaveBeenCalledTimes(2);
   });
   test("past a building, or from further than fifty-five metres, they take the road", () => {
     expect(chases([-54.9]).follows).not.toHaveBeenCalled();
@@ -296,6 +301,9 @@ describe("the army at the wheel", () => {
       own.steers(on(0), Math.min(31, 10 + (-x - 19.2) * 0.8), own.other);
       expect(own.unit.way).toBeNull();
     }
+    // To where that one is now. The police look ahead, and so they come closer.
+    const aside = carrier([-4, -30, Math.PI / 2, 22], 10);
+    aside.steers(on(0), 10 + (Math.hypot(4, 30) - 19.2) * 0.8, aside.other);
     const close = carrier([-10, 0, 0.1, 6], 7.1);
     close.steers(on(0), Math.max(0, 7.1 - 9.2 * 0.8), close.other);
     expect(carrier([-55.1], 10).follows).toHaveBeenCalledTimes(1);
