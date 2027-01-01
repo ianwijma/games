@@ -621,7 +621,7 @@ describe("in a shop", () => {
     };
     shopAt.mockReturnValue(shop as never);
     const refuses = vi.spyOn(me, "refuses").mockReturnValue(false);
-    const force = vi.spyOn(me, "force").mockImplementation(nothing);
+    const force = vi.spyOn(me.rooms, "force").mockImplementation(nothing);
     const ride = vi.spyOn(me, "ride").mockImplementation(nothing);
     const away = vi.spyOn(me, "turnsAway").mockImplementation(nothing);
     vi.spyOn(me, "peep").mockImplementation(nothing);
@@ -731,7 +731,7 @@ describe("in a shop", () => {
     const { me, hero, shop, ride, force, walk } = shops();
     const lift = {};
     shop.liftAt.mockReturnValue(lift);
-    me.kick = 0.5;
+    me.rooms.kick = 0.5;
     // Along the front is 0.6, 0.8. So this is 0.96 along it and 0.28 inwards.
     const wish = { push: 0.5, turn: 0, toward: Math.atan2(0.936, 0.352) };
     walk(wish);
@@ -740,10 +740,10 @@ describe("in a shop", () => {
     expect([da, db]).toEqual([near(0.96), near(0.936 * 0.6 - 0.352 * 0.8)]);
     expect(ride.mock.calls).toEqual([[shop, lift]]);
     expect(force.mock.calls).toEqual([[shop, da, db]]);
-    expect(me.kick).toBe(0.5);
+    expect(me.rooms.kick).toBe(0.5);
     // A small push does not force anything, and is enough for an escalator.
     walk({ ...wish, push: 0.29 });
-    expect([ride.mock.calls.length, force.mock.calls.length, me.kick]).toEqual([2, 1, 0]);
+    expect([ride.mock.calls.length, force.mock.calls.length, me.rooms.kick]).toEqual([2, 1, 0]);
     walk({ ...wish, push: 0.31 });
     expect(force).toHaveBeenCalledTimes(2);
     // Who stands still is not taken along, and who is not in there yet neither.

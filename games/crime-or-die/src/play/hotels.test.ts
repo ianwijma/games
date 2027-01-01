@@ -103,8 +103,7 @@ describe("in a hotel", () => {
     expect(world.buy(goods.findIndex((g) => g.does === "room"))).toBe(true);
     expect(world.score).toBeLessThan(5000);
     expect(world.place()?.slogan).toMatch(/Your room is \d+, on/);
-    const keys = (world as unknown as { keys: Map<string, string> }).keys;
-    expect([...keys.values()]).toEqual(["key"]);
+    expect([...world.rooms.keys.values()]).toEqual(["key"]);
   });
 
   test("a locked door gives way when you keep pushing, and stays broken", () => {

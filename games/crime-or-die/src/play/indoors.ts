@@ -246,21 +246,8 @@ export abstract class Indoors {
     return cracks(this, x, y, reach, vx, vy);
   }
 
-  // --- Hotels: see `indoors/rooms.ts` ---
+  // --- Breaking into a room of a hotel: see `features/burglary/player.ts` ---
 
-  get keys(): Rooms["keys"] {
-    return this.rooms.keys;
-  }
-  get kick(): number {
-    return this.rooms.kick;
-  }
-  set kick(kick: number) {
-    this.rooms.kick = kick;
-  }
-  force(shop: Inside, da: number, db: number) {
-    return this.rooms.force(shop, da, db);
-  }
-  // And breaking into one: see `features/burglary/player.ts`.
   get breaking(): Burgling["breaking"] {
     return this.burgling.breaking;
   }
