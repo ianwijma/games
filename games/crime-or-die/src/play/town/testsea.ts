@@ -92,8 +92,8 @@ export function start(decks: readonly (readonly [string, Poly])[] = JETTY) {
   Object.assign(town, { now: 50, byWater: null, havens: null });
   rafts.sturdy = null;
   town.berths.clear();
-  town.moored.clear();
-  town.sailed.clear();
+  town.systems.boats.moored.clear();
+  town.systems.boats.sailed.clear();
   town.loose.length = 0;
   town.fires.length = 0;
   rafts.all.length = 0;

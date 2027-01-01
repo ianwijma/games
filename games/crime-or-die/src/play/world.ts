@@ -72,8 +72,7 @@ import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/fa
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
 import { Helping } from "./world/helping";
-import { Hopping } from "./world/hopping";
-import { Mooring } from "./world/mooring";
+import { Hopping, Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
@@ -957,7 +956,7 @@ export class World extends Indoors implements Guest {
     return this.deck.pullsOpen();
   }
 
-  // --- From boat to boat: see `world/hopping.ts` ---
+  // --- From boat to boat: see `world/mooring.ts` ---
 
   alongside(): { label: string; get: () => Loose } | null {
     return this.hopping.alongside();
