@@ -7,6 +7,8 @@
  *
  * - **Only numbers, words and types in those files.** Every step and every picture asks them, and so does a page that draws no weapon.
  * - **What there is nothing of is written out as `null`.** So nobody forgets that a weapon can lie on the street or stand in a shop.
+ * - **A field that it may go without stands on its own, and never in `...{ }`.** In there the compiler says nothing of a typing mistake:
+ *   `swing: true` would just be gone.
  */
 
 /** The slices of the weapon wheel: see `play/groups.ts`. */
@@ -64,7 +66,10 @@ interface Shoots extends Loaded {
   shot: "bullets" | "flame";
   flies?: never;
 }
-/** What flies has a word of its own for that: who sees it fly does not know what it came out of. */
+/**
+ * What flies has a word of its own for that: who sees it fly does not know what it came out of. So no two weapons have the same one, or the
+ * last of them would say how both fly. And it is never `bullets` or `flame`. `arms.test.ts` is red then.
+ */
 interface Sends extends Loaded {
   shot: string;
   flies: Flight;

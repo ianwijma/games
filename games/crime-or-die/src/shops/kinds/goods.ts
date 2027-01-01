@@ -1,20 +1,22 @@
 /** Things to have: from guns to goldfish. */
-import { inOrder } from "../../people/arms";
+import { type Arm, type ArmId, inOrder } from "../../people/arms";
 import type { ShopKind } from "../kind";
 import { RESPRAY } from "../lawconsts";
 import { waresOf } from "../wares";
 import { COLD, DIM, item, MIXED, NEON, WARM, WHITE } from "./shades";
 
 /**
- * Every weapon that is for sale, in the order of the buttons. What each costs is in its own file, and one that is not named here comes
- * behind these. After the first seven come the bullets and the vest: those were there before the others.
+ * Every weapon that is for sale, in the order of the buttons: these, then the bullets and the vest, and then the newer ones. What each costs
+ * is in its own file. One that is not named here comes behind all of them.
  */
-const WEAPONS = waresOf(
-  inOrder([
-    ...(["pistol", "shotgun", "smg", "molotov", "grenade", "flamer", "rocket"] as const),
-    ...(["fireworks", "launcher", "minigun", "revolver", "rifle", "sniper"] as const),
-  ]),
-);
+const OLDER: readonly ArmId[] = [
+  ...(["pistol", "shotgun", "smg", "molotov", "grenade", "flamer", "rocket"] as const),
+];
+const NEWER: readonly ArmId[] = [
+  ...(["fireworks", "launcher", "minigun", "revolver", "rifle", "sniper"] as const),
+];
+const isOlder = ({ id }: Arm) => OLDER.includes(id);
+const WEAPONS = inOrder([...OLDER, ...NEWER]);
 export const GUNS: ShopKind = {
   id: "guns",
   name: "Kickback & Sons",
@@ -53,10 +55,10 @@ export const GUNS: ShopKind = {
     { thing: "safe", rule: "back", count: [1, 1] },
   ],
   goods: [
-    ...WEAPONS.slice(0, 7),
+    ...waresOf(WEAPONS.filter(isOlder)),
     item("Box of bullets", 60, "bullets"),
     item("Vest", 350, "vest"),
-    ...WEAPONS.slice(7),
+    ...waresOf(WEAPONS.filter((a) => !isOlder(a))),
   ],
 };
 

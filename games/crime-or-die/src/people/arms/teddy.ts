@@ -15,8 +15,11 @@ export const teddy = {
     ...{ feels: "Throw it, and run far", fills: "bears" },
     // More than a rocket, because it is slow and nobody can buy one. It reaches further than a grenade, so it waits longer.
     flies: {
+      speed: 11,
       goes: "thrown",
-      ...{ speed: 11, fuse: 2.4, bang: { wrecks: 6.5, pushes: 12 }, inside: 9 },
+      fuse: 2.4,
+      bang: { wrecks: 6.5, pushes: 12 },
+      inside: 9,
     },
   },
 } as const satisfies ArmDef;
