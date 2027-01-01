@@ -8,7 +8,6 @@ import type { Loose } from "../play/world";
 import type { Page } from "./testroom";
 import { at, beside, onOneRoad, put, steal, there } from "./testtogether";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 
 const { settings, city, HERE, open } = onOneRoad();

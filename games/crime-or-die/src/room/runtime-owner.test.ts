@@ -7,11 +7,9 @@ import type { Action } from "./head";
 import { type Handle, idOf, must, open, pose, says } from "./testtable";
 import { parseControls, readNear } from "./wire";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("the runtime", () => {
-
   test("who roams free says where they come in, also who joins later, and not after a reload", async () => {
     const { t, city } = await open(2);
     const live = city();

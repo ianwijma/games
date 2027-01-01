@@ -9,7 +9,6 @@ import type { Gone } from "./head";
 import { type Handle, idOf, must, open, pose, says, type Table, tracked } from "./testtable";
 import { type Report, readNear, readSeats } from "./wire";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("the runtime", () => {

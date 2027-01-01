@@ -10,13 +10,11 @@ import { type Page, TestRoom } from "./testroom";
 import { at, onOneRoad, put, steal, there } from "./testtogether";
 import { readNear } from "./wire";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 
 const { settings, city, HERE, open } = onOneRoad();
 
 describe("a room", () => {
-
   test("a car out of the traffic that you hit is there once, on every page and at every moment", () => {
     const room = open(2, 0.08);
     const [a, b] = room.pages as [Page, Page];
