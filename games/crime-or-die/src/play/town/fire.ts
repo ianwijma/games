@@ -64,10 +64,6 @@ export function kindles(
   town.spread.light(x, y, h, shop, 1.1, 0.4, by);
   if (shop === 0) town.systems.oil.light(x, y, 1.1, by);
 }
-/** They pull a container open that floats beside their boat. */
-export function unboxes(town: Town, by: Guest, box: Loose) {
-  town.spills.opens(by, box);
-}
 
 /** A tree or a wreck begins to burn. */
 export function kindle(town: Town, tree: Kerb | null, car: Loose | null) {

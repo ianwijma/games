@@ -112,7 +112,7 @@ describe("which decks there are", () => {
     expect(vessel.deck).toMatchObject({ x: 12, y: -7 });
     expect(middles(sea)).toEqual(before.map(([x = 0, y = 0]) => near([x + 12, y - 7])));
     Object.assign(car, { damage: 90, fuse: 25 });
-    sea.spills.begin();
+    // In the same step that it caught fire: how long it burns is asked first.
     sea.ships.begin();
     expect(sea.stands.floating).toEqual(vessel.inner);
     expect(vessel.inner.length).toBeLessThan(vessel.walls.length);
@@ -852,6 +852,20 @@ describe("along its round by itself", () => {
     expect(sea.told).not.toContainEqual(["remove", lost.id]);
     expect(sea.told).toContainEqual(["remove", barge.id]);
   });
+});
+
+test("its crew does something ten times a second, and a container is opened by how one is lost", () => {
+  const sea = paperShips();
+  const ticks = vi.spyOn(sea.crews, "tick").mockImplementation(() => {});
+  const opens = vi.spyOn(sea.spills, "opens").mockImplementation(() => {});
+  sea.ships.begin();
+  sea.ships.step(STEP);
+  expect(ticks).not.toHaveBeenCalled();
+  sea.ships.tick();
+  expect(ticks).toHaveBeenCalledTimes(1);
+  const [who, box] = [sea.guest(0, 0), sea.boat("steelbox1", 0, 0)];
+  sea.ships.opens(who, box);
+  expect(opens.mock.calls).toEqual([[who, box]]);
 });
 
 test("the hardest bump of each one since somebody asked last", () => {

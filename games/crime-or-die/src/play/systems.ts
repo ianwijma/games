@@ -23,6 +23,7 @@ import { Drivers } from "./drivers";
 import { Jobs } from "./jobs";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
+import { Ships } from "./ships";
 import type { Day } from "./theday";
 import type { Town } from "./town";
 
@@ -80,6 +81,7 @@ export const SYSTEM_CLASSES = {
   helicopters: Helicopters,
   oil: Oil,
   ferrycars: FerryCars,
+  ships: Ships,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -97,17 +99,14 @@ type Owner = (town: Town) => Pick<Required<System>, "has">;
 /** The same for who steers it. */
 type Driver = (town: Town) => Pick<Required<System>, "has" | "wishOf">;
 
-/** Before anybody moves, between the waves and the ramps. The ships ask how long each of them burns, so that goes first. */
-export const BEGINS: readonly Step[] = [
-  (town) => town.spills.begin(),
-  (town) => town.ships.begin(),
-];
+/** Before anybody moves, between the waves and the ramps. */
+export const BEGINS: readonly Step[] = [(town) => town.systems.ships.begin()];
 
 /** Ten times a second, at the end of a step of the traffic. Jobs and races are not here: they count their own tenths, in `step`. */
 export const TICKS: readonly Step[] = [
   (town) => town.police.tick(),
   (town) => town.systems.ferrycars.tick(),
-  (town) => town.crews.tick(),
+  (town) => town.systems.ships.tick(),
 ];
 
 /** A step before the cars move. */
@@ -119,7 +118,7 @@ export const BEFORE: readonly Step[] = [
   // First it gets wider and its fire runs on. Then the ships leak more of it, catch fire and explode. And then it burns what lies in it,
   // also what the ships just let go of.
   (town) => town.systems.oil.step(STEP),
-  (town) => town.spills.step(),
+  (town) => town.systems.ships.spills.step(),
   (town) => town.systems.oil.burns(),
   (town) => town.fall(),
   (town) => town.spread.step(STEP),
@@ -134,7 +133,7 @@ export const BEFORE: readonly Step[] = [
   (town) => town.systems.races.step(),
 ];
 
-const ships: Driver = (town) => town.ships;
+const ships: Driver = (town) => town.systems.ships;
 /**
  * Who steers a car when it is not held and not in the water. The first one that has it.
  *
@@ -158,7 +157,7 @@ export const SAILORS: readonly Owner[] = [(town) => town.police, (town) => town.
 
 /** A step after the cars moved, before the trailers slide. */
 export const AFTER: readonly Step[] = [
-  (town) => town.ships.step(STEP),
+  (town) => town.systems.ships.step(STEP),
   (town) => town.spikes(),
   (town) => town.police.fly(STEP),
 ];

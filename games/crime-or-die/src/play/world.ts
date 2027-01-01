@@ -70,6 +70,7 @@ import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/fa
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
 import { Helping } from "./world/helping";
+import { Hopping } from "./world/hopping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
@@ -155,7 +156,7 @@ export class World extends Indoors implements Guest {
   readonly harm = new Harm(this);
   /** Getting better, and waking up. */
   readonly waking = new Waking(this);
-  /** What floats under them, and the boat that they jump to. */
+  /** What floats under them, and the ship that they are sent to. */
   readonly deck = new OnDeck(this);
   /** The stations round them, and the trains that they are in the way of. */
   readonly transit = new Transit(this);
@@ -163,6 +164,8 @@ export class World extends Indoors implements Guest {
   readonly custody = new Caught(this);
   /** What they picked up last. */
   readonly finding = new Finding(this);
+  /** The boat that they jump to. */
+  readonly hopping = new Hopping(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -655,10 +658,10 @@ export class World extends Indoors implements Guest {
     return this.visits.boatAt(key);
   }
   get cargoShips(): { id: string; x: number; y: number; far: number }[] {
-    return this.visits.cargoShips;
+    return this.deck.cargoShips;
   }
   visitShip(id: string): boolean {
-    return this.visits.visitShip(id);
+    return this.deck.visitShip(id);
   }
   visitBoat(key: string): boolean {
     return this.visits.visitBoat(key);
@@ -794,8 +797,8 @@ export class World extends Indoors implements Guest {
   /** One step of `STEP` seconds for them and for the town. */
   step(wish: Wish) {
     this.town.begin();
-    this.deck.crosses();
-    this.visits.getsAboard();
+    this.hopping.crosses();
+    this.deck.getsAboard();
     this.move(wish);
     this.town.step();
   }
@@ -930,12 +933,6 @@ export class World extends Indoors implements Guest {
   overTheSide(): boolean {
     return this.deck.overTheSide();
   }
-  alongside(): { label: string; get: () => Loose } | null {
-    return this.deck.alongside();
-  }
-  jumpsOver(): boolean {
-    return this.deck.jumpsOver();
-  }
   climbAboard(): boolean {
     return this.deck.climbAboard();
   }
@@ -944,6 +941,15 @@ export class World extends Indoors implements Guest {
   }
   pullsOpen(): boolean {
     return this.deck.pullsOpen();
+  }
+
+  // --- From boat to boat: see `world/hopping.ts` ---
+
+  alongside(): { label: string; get: () => Loose } | null {
+    return this.hopping.alongside();
+  }
+  jumpsOver(): boolean {
+    return this.hopping.jumpsOver();
   }
 
   // --- Which way they want to go, and how fast: see `world/pace.ts` ---

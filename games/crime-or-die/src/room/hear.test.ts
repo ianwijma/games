@@ -52,10 +52,11 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.systems.races, "asks=asksRace"],
   [({ town }) => town.systems.burglaries, "opens=opensRoom searches=searchesRoom"],
   [({ town }) => town.systems.jobs, "does=jobDoes"],
+  [({ town }) => town.systems.ships, "opens=unboxes"],
   [
     ({ town }) => town,
     "suspects caught respray cough moors liftGate loadsUp jumped board " +
-      "rideAlong meet catchUp harms boards unboxes shove batter runDown knockDown smash trample splinter tearDown " +
+      "rideAlong meet catchUp harms boards shove batter runDown knockDown smash trample splinter tearDown " +
       "uncouple unloads sell mend unknown punch dent shootsInto flash launch tally torch light kindles leaveBag",
   ],
   [({ town }) => town.casinos, "sit stand ask throws"],

@@ -261,7 +261,7 @@ export class Mirror extends Town {
     const g = this.arrives ? null : me.fight.gear;
     const own = { p: pose, w: wheels, k: this.systems.docks.rig(me), g, want: false };
     // On a ferry it has to say when they were there: a tenth of a second later that is three metres further.
-    const { ships } = this;
+    const { ships } = this.systems;
     const moment = ships.ferryUnder(car ?? hero) ? { at: ships.clock ?? this.flow.time } : {};
     return packControls({ ...own, ...moment, see, n: this.first, r });
   }
@@ -608,7 +608,7 @@ export class Mirror extends Town {
     const car = super.offRound(r);
     // Who steers it, only the owner's device knows.
     car.aboard = [];
-    this.ships.letGo(car);
+    this.systems.ships.letGo(car);
     return car;
   }
   override offLine(n: number): Loose {
@@ -775,7 +775,7 @@ export class Mirror extends Town {
   }
   /** What this page set on fire a moment ago. Once is enough for the town. */
   private readonly lit = new Map<unknown, number>();
-  private once(what: unknown): boolean {
+  once(what: unknown): boolean {
     if ((this.lit.get(what) ?? Number.NEGATIVE_INFINITY) > this.now - 2) return false;
     if (this.lit.size > 60) this.lit.clear();
     this.lit.set(what, this.now);
@@ -834,10 +834,6 @@ export class Mirror extends Town {
   }
   /** A wreck that goes down does that here as well, all of them in `step`. When it is gone the owner's device says. */
   override goesUnder() {}
-  /** What is in it the owner's device says. */
-  override unboxes(_by: Guest, box: Loose) {
-    if (this.once(`box:${this.refTo(box)}`)) this.send(["unbox", this.refTo(box)]);
-  }
   /** What is below a car that comes down from a crane, the owner's device says. */
   override crush() {}
   override uncouple(car: Loose): boolean {

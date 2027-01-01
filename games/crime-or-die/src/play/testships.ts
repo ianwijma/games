@@ -11,14 +11,12 @@ import type { Look } from "../people/look";
 import type { Sailing } from "../traffic/ferries";
 import type { Course, Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
-import { Crews } from "./crew";
 import type { Drop } from "./drop";
 import type { Guest, Hero } from "./guest";
 import type { Kerb, Wall } from "./kerb";
 import type { Loose } from "./loose";
 import { Ships } from "./ships";
 import type { Patch } from "./slick";
-import { Spills } from "./spills";
 import type { Town } from "./town";
 import { SHIP, type Vessel } from "./vessel";
 
@@ -207,8 +205,9 @@ export function paperShips() {
     shootsAt: (from: Spot, at: Guest) => void told.push(["shoots", from.x, from.y, at]),
   };
   const real = town as unknown as Town;
-  const [ships, crews, spills] = [new Ships(real), new Crews(real), new Spills(real)];
-  Object.assign(town, { ships, crews, spills });
+  const ships = new Ships(real);
+  const { crews, spills } = ships;
+  Object.assign(town.systems, { ships });
 
   return {
     ...{ town: real, told, loose, walkers, guests, kerbs, sails, floaters, bodies, land, courses },

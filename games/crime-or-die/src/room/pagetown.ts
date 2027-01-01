@@ -16,6 +16,8 @@ export type PageTown = Town & {
   readonly me: World | null;
   /** Gives the number of the report. */
   send(r: Report): number;
+  /** Whether this was not asked in the last two seconds: for what somebody can do over and over, and the town has to hear once. */
+  once(what: unknown): boolean;
   /**
    * What a car is called on the owner's device. And its number there, or 0 as long as only this page knows of it. The other way round, the car
    * with a number, is `numbered` of every town.

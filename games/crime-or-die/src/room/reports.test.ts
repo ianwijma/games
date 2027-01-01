@@ -123,9 +123,9 @@ const ROWS: Row[] = [
     when: ({ ann, own }) => Object.assign(ann.hero, { car: own(1) }),
   },
   {
-    does: (m, { car, me }) => m.unboxes(me, car(1)),
+    does: (m, { car, me }) => m.systems.ships.opens(me, car(1)),
     sends: ["unbox", "c:1"],
-    town: ["unboxes", "ann", "c:1"],
+    town: ["systems.ships.opens", "ann", "c:1"],
     when: ({ ann, own }) => Object.assign(ann.hero, { car: own(3) }),
   },
   {
