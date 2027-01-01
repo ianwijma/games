@@ -9,13 +9,12 @@ import { Inside } from "../shops/inside";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import type { Indoors } from "./indoors";
-import { gateHere, openGate } from "./indoors/gates";
+import { gateHere, loadsUp, openGate, stockHere } from "./indoors/gates";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
 import { CITY, depotOf, gateOf, HALL, hallOn, standsOn, thing, truck } from "./testwarehouse";
 import { when } from "./testwhen";
 import type { World } from "./world";
-import { loadsUp, stockHere } from "./world/selling";
 
 describe("the chain of the big door", () => {
   const { chain } = depotOf(HALL);

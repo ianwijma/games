@@ -37,6 +37,7 @@ import { Fight } from "./fight";
 import { carOf, type Guest, type Hero } from "./guest";
 import { Indoors } from "./indoors";
 import type { Before } from "./indoors/doors";
+import { loadsUp, stockHere } from "./indoors/gates";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
@@ -76,7 +77,7 @@ import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
-import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
+import { saleHere, sell } from "./world/selling";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
@@ -788,7 +789,7 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- Who buys what they stole, and supplies out of a yard: see `world/selling.ts` ---
+  // --- Who buys what they stole: see `world/selling.ts`. And supplies out of a yard: `indoors/gates.ts` ---
 
   sale(): { pad: Pad; price: number | null; label: string; load?: true } | null {
     return saleHere(this);
