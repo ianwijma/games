@@ -156,7 +156,7 @@ export class Mess {
     }
   }
 
-  // What a ragdoll leaves behind: see `dolls.ts`. `much` goes from 0 to 1.
+  // What a ragdoll leaves behind: see `features/ragdolls/rules.ts`. `much` goes from 0 to 1.
 
   /** A limb lands on the street: a mark of `size` metres, longer when it came in fast. */
   spot(x: number, y: number, vx: number, vy: number, size: number, h: number) {

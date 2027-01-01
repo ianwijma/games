@@ -1,7 +1,7 @@
 /**
  * Who becomes a ragdoll, on paper: when somebody gets one and loses it, what turns them, what they bump into, and where they bleed.
- * `dolls.json` has how they lie in their first second, to a centimetre. One body by itself is in `ragdoll.test.ts`, and two pages that see
- * the same one in `room/dolls.test.ts`.
+ * `rules.json` has how they lie in their first second, to a centimetre. One body by itself is in `rules-body.test.ts`, and two pages that see
+ * the same one in `together.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { STEP } from "../../drive/car";

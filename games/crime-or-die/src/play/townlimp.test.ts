@@ -1,6 +1,6 @@
 /**
  * When a town asks its ragdolls something, and what: in every step, at an explosion and at a blow that somebody sees. These are the real
- * methods of `Town`, on a town of paper that writes down what happens in which order. What the ragdolls do then: `dolls.test.ts`.
+ * methods of `Town`, on a town of paper that writes down what happens in which order. What the ragdolls do then: `features/ragdolls/`.
  */
 import { expect, test } from "vitest";
 import { STEP } from "../drive/car";

@@ -1,6 +1,6 @@
 /**
  * Thrown over, in the air and down again: how far they fly, what they bounce off, and how much it hurts when they land. Everything here is
- * made up and stands on an empty floor. The body that you see: `ragdoll.test.ts`. A jump from a station: `shore.test.ts`.
+ * made up and stands on an empty floor. The body that you see: `features/ragdolls/rules-body.test.ts`. A jump from a station: `shore.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { type Box, STEP } from "../drive/car";

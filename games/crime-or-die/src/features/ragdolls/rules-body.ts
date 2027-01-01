@@ -1,7 +1,7 @@
 /**
  * One limp body: thirteen points, held together by sticks that keep their length. A point remembers where it
  * was one step ago, and that is its speed (Verlet). It knows a floor and a few boxes, and nothing of the game.
- * Who gets one, and what it bleeds, is in `dolls.ts`. Why it works like this: docs/crime-or-die/ragdolls.md.
+ * Who gets one, and what it bleeds, is in `rules.ts`. Why it works like this: docs/crime-or-die/ragdolls.md.
  *
  * Everything lies in flat arrays and a step makes nothing new, so a phone never has to clean up after it.
  */
