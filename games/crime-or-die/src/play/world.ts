@@ -81,7 +81,22 @@ import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
 import { Transit } from "./world/transit";
-import { Visits } from "./world/visits";
+import {
+  airportSpot,
+  boatAt,
+  boatsHere,
+  closestDealer,
+  marinaAt,
+  marinasHere,
+  visitAirport,
+  visitBoat,
+  visitDealer,
+  visitHighway,
+  visitMarina,
+  visitPavement,
+  visitSpot,
+  visitStop,
+} from "./world/visits";
 import { Waking } from "./world/waking";
 import { around, walk } from "./world/walking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
@@ -150,8 +165,6 @@ export class World extends Indoors implements Guest {
   readonly chores = new Chores(this);
   /** What their vehicle does besides driving. */
   readonly extras = new Special(this);
-  /** Straight to a place, to try it. */
-  readonly visits = new Visits(this);
   /** What hurts them, and how they went down. */
   readonly harm = new Harm(this);
   /** Getting better, and waking up. */
@@ -622,40 +635,40 @@ export class World extends Indoors implements Guest {
   // --- Straight to a place, to try it: see `world/visits.ts` ---
 
   visitPavement(x: number, y: number): boolean {
-    return this.visits.visitPavement(x, y);
+    return visitPavement(this, x, y);
   }
   visitSpot(x: number, y: number): boolean {
-    return this.visits.visitSpot(x, y);
+    return visitSpot(this, x, y);
   }
   airportSpot(): Before | null {
-    return this.visits.airportSpot();
+    return airportSpot(this);
   }
   visitAirport(): boolean {
-    return this.visits.visitAirport();
+    return visitAirport(this);
   }
   visitHighway(): boolean {
-    return this.visits.visitHighway();
+    return visitHighway(this);
   }
   closestDealer(what: Dealer, beyond = -1): Pad | null {
-    return this.visits.closestDealer(what, beyond);
+    return closestDealer(this, what, beyond);
   }
   visitDealer(what: Dealer): boolean {
-    return this.visits.visitDealer(what);
+    return visitDealer(this, what);
   }
   boats(most = 4): ReturnType<Town["boatsNear"]> {
-    return this.visits.boats(most);
+    return boatsHere(this, most);
   }
   get marinas(): { n: number; name: string; x: number; y: number; left: number; far: number }[] {
-    return this.visits.marinas;
+    return marinasHere(this);
   }
   marinaAt(n: number): { x: number; y: number } | null {
-    return this.visits.marinaAt(n);
+    return marinaAt(this, n);
   }
   visitMarina(n: number): boolean {
-    return this.visits.visitMarina(n);
+    return visitMarina(this, n);
   }
   boatAt(key: string): { x: number; y: number } | null {
-    return this.visits.boatAt(key);
+    return boatAt(this, key);
   }
   get cargoShips(): { id: string; x: number; y: number; far: number }[] {
     return this.deck.cargoShips;
@@ -664,10 +677,10 @@ export class World extends Indoors implements Guest {
     return this.deck.visitShip(id);
   }
   visitBoat(key: string): boolean {
-    return this.visits.visitBoat(key);
+    return visitBoat(this, key);
   }
   visitStop(system: System): boolean {
-    return this.visits.visitStop(system);
+    return visitStop(this, system);
   }
 
   // --- The door of a safehouse at the water: see `world/waterdoor.ts` ---

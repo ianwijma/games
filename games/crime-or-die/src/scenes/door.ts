@@ -80,7 +80,6 @@ import { OnDeck } from "../play/world/ondeck";
 import { Payouts } from "../play/world/payouts";
 import { Special } from "../play/world/special";
 import { Transit } from "../play/world/transit";
-import { Visits } from "../play/world/visits";
 import { Waking } from "../play/world/waking";
 import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
@@ -268,7 +267,6 @@ const WITHOUT: Fields = [
   [Helping, "me"],
   [Chores, "me"],
   [Special, "me"],
-  [Visits, "me"],
   [Harm, "me"],
   [Waking, "me"],
   [OnDeck, "me"],
