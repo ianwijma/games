@@ -86,7 +86,8 @@ export const LOOKS: { readonly [A in ArmId]: ArmLook | null } = {
     },
   },
   flamer: {
-    ...{ size: [0.8, 0.13], colour: DARK, held: "long", steady: true },
+    ...{ size: [0.8, 0.13], colour: DARK, held: "long" },
+    steady: true,
     more({ part }) {
       part(0.1, 0.4, 1.6, 0.15, RED);
       part(0.8, 0.9, 0.6, 0.13, [120, 190, 255], true);

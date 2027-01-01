@@ -9,7 +9,9 @@
  * 3. What it sounds like: `sound/ears/shots.ts`, when it shoots bullets, or when it has a new word for what flies.
  * 4. Only with such a new word: how that looks on its way, `FLIES` in `draw/arms.ts`.
  *
- * And `lists.json` in `room/` is red until it has the new name too: a number on the network means something from then on.
+ * And the pins want to know it: `room/lists.json` and `room/bigguns.test.ts`, because its number on the network means something from then on,
+ * `shops/kinds.json`, and `weapons.test.ts` of `play`, `shops`, `draw`, `sound` and `designer`. How to store those again:
+ * `map/testpins.ts`. Of the older weapons no line may change, but for its slice of the wheel, the gun shop, and what lies on the street.
  *
  * What does nothing else than these can say, such as another way to hit, is code in `play/fight.ts` or `play/shells.ts`.
  *
