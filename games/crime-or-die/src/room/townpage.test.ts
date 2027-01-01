@@ -4,6 +4,7 @@
  * because it says nothing when both give the same. What a page sends for each of these: `reports.test.ts`.
  */
 import { afterEach, expect, test, vi } from "vitest";
+import { STEP } from "../drive/car";
 import { FOLK } from "../people/folk";
 import type { Pad } from "../play/dealers";
 import { Town } from "../play/town";
@@ -75,8 +76,15 @@ test("when a buyer is done the car is gone on a page, and so is the number that 
   const { mirror, car } = open();
   const [sold, next] = [car(1), car(4)];
   expect(mirror.systems.dealers.sell(sold, PAD)).toBe(90);
-  // A minute is longer than any buyer takes.
   const { dealers } = mirror.systems;
+  // A step of the page is one step for the buyer, also with two of them at work: twice, and the car would be gone too early here.
+  const times = () => dealers.deals.map((d) => d.t);
+  dealers.follows();
+  expect(times()).toEqual([STEP]);
+  expect(dealers.sell(car(2), { ...PAD })).not.toBe(null);
+  dealers.follows();
+  expect(times()).toEqual([2 * STEP, STEP]);
+  // A minute is longer than any buyer takes.
   for (let k = 0; k < 3600 && mirror.loose.includes(sold); k++) dealers.follows();
   expect([mirror.loose.includes(sold), mirror.numbered(1)]).toEqual([false, null]);
   own.remove.call(mirror, next);
