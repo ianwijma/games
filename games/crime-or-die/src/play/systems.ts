@@ -12,6 +12,7 @@
 import { STEP, type Steering } from "../drive/car";
 import { Docks } from "../features/docks/rules";
 import { Races } from "../features/races/rules";
+import { Burglaries } from "./burglary";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
@@ -61,6 +62,7 @@ export const SYSTEM_CLASSES = {
   shells: Shells,
   races: Races,
   docks: Docks,
+  burglaries: Burglaries,
 } satisfies Readonly<Record<string, new (town: Town) => System>>;
 /** Those of one town. */
 export type Systems = {
@@ -106,7 +108,7 @@ export const BEFORE: readonly Step[] = [
   (town) => town.casinos.step(),
   (town) => town.callers.step(),
   (town) => town.holdups.step(STEP),
-  (town) => town.burglaries.step(STEP),
+  (town) => town.systems.burglaries.step(STEP),
   (town) => town.jobs.step(),
   (town) => town.systems.races.step(),
 ];

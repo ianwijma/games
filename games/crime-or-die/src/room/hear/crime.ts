@@ -1,17 +1,8 @@
-/** The jobs of the group, warehouses, hotels and the tills of shops. */
+/** The jobs of the group, warehouses and the tills of shops. */
 import { tillOf } from "../../play/holdups";
 import { DOES } from "../../play/jobsight";
 import { HASTES } from "../../shops/comings";
-import type { Handlers, Hears } from "../handler";
-
-const hotelRoom: Hears<"door" | "search"> = (host, v, r) => {
-  const { town } = host;
-  const { hero } = v;
-  const floor = v.shop === r[1] ? town.stands.unitOf(r[1], hero.x, hero.y) : null;
-  if (!floor) return;
-  if (r[0] === "door") town.opensRoom(v, floor, r[2], r[3]);
-  else town.searchesRoom(v, floor, r[2]);
-};
+import type { Handlers } from "../handler";
 
 export const CRIME = {
   job(host, v, r) {
@@ -32,8 +23,6 @@ export const CRIME = {
     const car = host.find(v, r[2]);
     if (k && car && !hero.car) town.loadsUp(v, k, car);
   },
-  door: hotelRoom,
-  search: hotelRoom,
   holdup(host, v, r) {
     const { town } = host;
     const { hero } = v;

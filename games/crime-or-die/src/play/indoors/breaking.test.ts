@@ -9,7 +9,7 @@ import type { Lock } from "../../shops/roomparts";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
 import { searchSpot } from "../burglary";
-import type { Break, Indoors } from "../indoors";
+import type { Indoors } from "../indoors";
 import {
   FLOOR,
   floorOf,
@@ -22,6 +22,7 @@ import {
   roomWith,
   SLANT,
 } from "../testburglary";
+import { Burgling } from "./breaking";
 import { Rooms } from "./rooms";
 
 /** Somebody on that floor, with both feet on the ground and nothing in their hands. */
@@ -39,26 +40,13 @@ function begin(locks: readonly Lock[] = LOCKS, floor: Unit = FLOOR) {
       opensRoom: (...all: unknown[]) => void said.push(["opens", ...all]),
       searchesRoom: (...all: unknown[]) => void said.push(["searches", ...all]),
     },
-    // What `Indoors` hands on.
+    /** The rooms that are open for them, as in the game: there it says that they picked a lock. */
     get rooms(): Rooms {
       return rooms;
     },
-    get breaking(): Rooms["breaking"] {
-      return part.breaking;
-    },
-    set breaking(now) {
-      part.breaking = now;
-    },
-    get haul(): Rooms["haul"] {
-      return part.haul;
-    },
-    set haul(now) {
-      part.haul = now;
-    },
-    breakHere: (): Break | null => part.breakHere(),
   };
   const rooms = new Rooms(me as unknown as Indoors);
-  const part = rooms;
+  const part = new Burgling(me as unknown as Indoors);
   const goes = (at: { a: number; b: number }, da = 0, db = 0) => {
     [hero.x, hero.y] = onMapOf(floor, at.a + da, at.b + db);
   };

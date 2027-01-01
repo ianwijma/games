@@ -31,7 +31,6 @@ import type { Walker } from "../traffic/walker";
 import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import { Burglaries } from "./burglary";
 import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
@@ -277,7 +276,6 @@ export class Town {
   /** Who walks into a shop, and who comes out of it. */
   readonly callers = new Callers(this);
   readonly holdups = new Holdups(this);
-  readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
@@ -552,12 +550,11 @@ export class Town {
 
   /** They broke this door open. */
   opensRoom(by: Guest, floor: Unit, number: number, kicked: boolean) {
-    this.burglaries.opens(by, floor, number, kicked);
+    this.systems.burglaries.opens(by, floor, number, kicked);
   }
   /** They went through this room. */
   searchesRoom(by: Guest, floor: Unit, number: number) {
-    const haul = this.burglaries.searches(by, floor, number);
-    if (haul) by.hauled?.(haul);
+    this.systems.burglaries.searches(by, floor, number);
   }
 
   // --- In a casino: see `casinos.ts` ---

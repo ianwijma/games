@@ -33,6 +33,7 @@ import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
 import { Floors } from "../play/height";
 import { Hoses } from "../play/hoses";
+import { Burgling } from "../play/indoors/breaking";
 import { Buying } from "../play/indoors/buying";
 import { Care } from "../play/indoors/care";
 import { beforeDoor } from "../play/indoors/doors";
@@ -168,6 +169,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
     ...{ "systems.docks.cranes": "cranes", "systems.docks.doubts": "doubts" },
     "systems.docks.had": "had",
+    "systems.burglaries": "burglaries",
     // The pieces of a page, in `room/mirror/`.
     ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
     ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
@@ -201,7 +203,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "holes.hole": "hole", "holes.broken": "broken", "holes.smelled": "smelled" },
     ...{ "holes.aimed": "aimed", "holes.glance": "glance" },
     ...{ "rooms.keys": "keys", "rooms.rented": "rented", "rooms.kick": "kick" },
-    ...{ "rooms.breaking": "breaking", "rooms.haul": "haul" },
+    ...{ "burgling.breaking": "breaking", "burgling.haul": "haul" },
     ...{ "lifts.hoist": "hoist", "lifts.lifting": "lifting" },
     ...{ "welcome.refused": "refused", "welcome.because": "because" },
     ...{ "plays.seat": "seat", "plays.flung": "flung" },
@@ -260,6 +262,7 @@ const WITHOUT: Fields = [
   [Welcome, "me"],
   [Playing, "me"],
   [Care, "me"],
+  [Burgling, "me"],
   [Selling, "me"],
   [Buying, "me"],
   // The same for all patrol cars together: it holds nothing but the police, so nothing is hidden here. The cars themselves are in `units`.

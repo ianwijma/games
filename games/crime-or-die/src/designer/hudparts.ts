@@ -15,8 +15,9 @@ import { Departures, NextStops } from "./departures";
 import { Eyelids, HospitalBed, OnTheGround } from "./healthparts";
 import { Handcuffs, Police, Sinks } from "./lawparts";
 import type { HudPart } from "./part";
+import { BURGLARY } from "./roomhaul";
 import { CasinoTable, ForSale, WhichColour, WhoStares } from "./shopparts";
-import { EnterSign, FoundThing, RoomHaul, ShutDoor } from "./signs";
+import { EnterSign, FoundThing, ShutDoor } from "./signs";
 
 export const HUD: readonly HudPart[] = [
   { id: "eyelids", Show: Eyelids },
@@ -29,7 +30,7 @@ export const HUD: readonly HudPart[] = [
   { id: "shut door", Show: ShutDoor },
   { id: "who stares", Show: WhoStares },
   { id: "found thing", Show: FoundThing },
-  { id: "room haul", Show: RoomHaul },
+  BURGLARY,
   { id: "casino table", Show: CasinoTable },
   { id: "which colour", Show: WhichColour },
   { id: "for sale", Show: ForSale },

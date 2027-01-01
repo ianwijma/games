@@ -11,7 +11,7 @@ import type { Lock } from "../shops/roomparts";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
 import type { Guest } from "./guest";
-import type { Haul, LootName } from "./loot";
+import type { LootName } from "./loot";
 import type { Town } from "./town";
 
 /** Seconds they have to stand still: before a lock, and to go through a room. */
@@ -83,7 +83,7 @@ export class Burglaries {
   private readonly rooms = new Map<string, number>();
   private readonly refills = new Map<string, { at: number; x: number; y: number }>();
   private rests = 0;
-  constructor(private readonly town: Town) {}
+  constructor(protected readonly town: Town) {}
 
   private lockOf(floor: Unit, number: number): Lock | undefined {
     return this.town.stands.roomIn(floor).room.halls?.locks?.find((l) => l.number === number);
@@ -98,24 +98,23 @@ export class Burglaries {
   }
 
   /** A door is open from now on, for everybody. `kicked`: with a noise that nobody misses. */
-  opens(by: Guest, floor: Unit, number: number, kicked: boolean): boolean {
+  opens(by: Guest, floor: Unit, number: number, kicked: boolean) {
     const lock = this.lockOf(floor, number);
     const { stands } = this.town;
-    if (!lock || lock.open || stands.taken.has(lockKey(floor, number))) return false;
-    if (!this.isNear(by, floor, lock.before)) return false;
+    if (!lock || lock.open || stands.taken.has(lockKey(floor, number))) return;
+    if (!this.isNear(by, floor, lock.before)) return;
     this.takes(lockKey(floor, number), floor);
     if (kicked) this.calls(by, floor);
-    return true;
   }
-  /** They went through this room. Null: somebody else did already, or they are not in there. */
-  searches(by: Guest, floor: Unit, number: number): Haul | null {
+  /** They went through this room, and hear what was in there. Nothing happens when somebody else did already, or when they are not there. */
+  searches(by: Guest, floor: Unit, number: number) {
     const lock = this.lockOf(floor, number);
     const { town } = this;
     const { stands, jobs } = town;
-    if (!lock || stands.taken.has(lootKey(floor, number))) return null;
-    if (!lock.open && !stands.taken.has(lockKey(floor, number))) return null;
+    if (!lock || stands.taken.has(lootKey(floor, number))) return;
+    if (!lock.open && !stands.taken.has(lockKey(floor, number))) return;
     const at = searchSpot(lock);
-    if (!this.isNear(by, floor, at)) return null;
+    if (!this.isNear(by, floor, at)) return;
     this.takes(lootKey(floor, number), floor);
     const loot = lootOf(floor, number, jobs.day ?? 0);
     const { find } = loot;
@@ -129,7 +128,7 @@ export class Burglaries {
     // The same luck for the same room, so nobody tries it twice.
     const heard = unit(hash(floor.seed, number, 7, 313)) < before * NOTICED;
     if (heard) this.calls(by, floor);
-    return { what: loot.what, much: keeps ? 0 : loot.much, heard };
+    by.hauled?.({ what: loot.what, much: keeps ? 0 : loot.much, heard });
   }
   private takes(key: string, { x, y }: Unit) {
     this.town.stands.take(key, x, y);

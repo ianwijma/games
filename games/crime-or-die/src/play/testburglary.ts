@@ -115,14 +115,11 @@ export function paperHotel(locks: readonly Lock[] = LOCKS) {
   };
   /** They go through that room, past a door that is open by then. */
   const searches = (number: number, by = ann, floor = FLOOR) =>
-    tells(() => {
-      const haul = rules.searches(by, floor, number);
-      if (haul) by.hauled?.(haul);
-    });
+    tells(() => rules.searches(by, floor, number));
   return {
     ...{ rules, town, taken, ann, guest, stands, searches, tells },
     opens: (number: number, kicked = false, by = ann, floor = FLOOR) =>
-      tells(() => void rules.opens(by, floor, number, kicked)),
+      tells(() => rules.opens(by, floor, number, kicked)),
     /** All at once: they stand in the middle of that room, its door is open, and they go through it. */
     robs(number: number, by = ann, floor = FLOOR) {
       const lock = locks.find((l) => l.number === number) as Lock;
