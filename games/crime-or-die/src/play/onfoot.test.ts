@@ -8,7 +8,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { WALL } from "../shops/grid";
-import { Body } from "../traffic/flow";
+import { Body } from "../traffic/body";
 import { boxOfCart, boxOfTractor } from "./boxes";
 import { APART } from "./height";
 import type { Kerb, Wall } from "./kerb";

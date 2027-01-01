@@ -2,7 +2,7 @@
 import { carOf } from "../../play/guest";
 import type { Company } from "../../shops/company";
 import type { Person } from "../../shops/person";
-import type { Walker } from "../../traffic/people";
+import type { Walker } from "../../traffic/walker";
 import { hearFrom } from "../around";
 import type { SoundName } from "../bank";
 import type { Ear, Hearing } from "../part";

@@ -5,7 +5,8 @@
  */
 import { describe, expect, test } from "vitest";
 import { inLines, pinsIn } from "../map/testpins";
-import { FOLK, type Kind } from "../people/folk";
+import { FOLK } from "../people/folk";
+import type { Kind } from "../people/look";
 import type { Flying } from "../play/chopper";
 import { noLaw } from "../play/law";
 import { body, car, carLook, folkLook, quiet, seen, walker } from "./testnear";

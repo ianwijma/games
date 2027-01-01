@@ -4,8 +4,8 @@
  */
 import { inBox, STEP, speedOf } from "../../drive/car";
 import { isBoat, type Rgb, TRAMCAR } from "../../drive/vehicles";
-import type { Look } from "../../people/folk";
-import type { Walker } from "../../traffic/people";
+import type { Look } from "../../people/look";
+import type { Walker } from "../../traffic/walker";
 import type { Guest } from "../guest";
 import type { Loose } from "../loose";
 import { STEEL } from "../policecars";

@@ -1,15 +1,7 @@
 /** How a car and a person look, in as few bytes as they need. The order of the lists in here is part of the wire. */
 import { FLEET, TRAILERS, type TrailerName } from "../../drive/vehicles";
-import {
-  ALLEY_FOLK,
-  CREW,
-  FOLK,
-  type Head,
-  type Item,
-  type Kind,
-  type Look,
-  YARD_FOLK,
-} from "../../people/folk";
+import { ALLEY_FOLK, CREW, FOLK, YARD_FOLK } from "../../people/folk";
+import type { Head, Item, Kind, Look } from "../../people/look";
 import type { Reader, Writer } from "../bytes";
 import type { Dressed } from "./events";
 import type { CarLook } from "./near";

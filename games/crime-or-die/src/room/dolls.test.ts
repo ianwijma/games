@@ -5,11 +5,12 @@ import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import { FOLK, type Kind, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
+import type { Kind } from "../people/look";
 import { MOST_AWAKE } from "../play/dolls";
 import type { Mess } from "../play/mess";
 import { testSpot } from "../play/testspot";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

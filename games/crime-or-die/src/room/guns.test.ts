@@ -6,13 +6,14 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { ARMS, armOf, CARRIES, mostFor, NONE, numberOfArm } from "../people/arms";
-import { CREW, FOLK, type Kind, lookOf } from "../people/folk";
+import { CREW, FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
+import type { Kind } from "../people/look";
 import type { Drop } from "../play/drop";
 import { boxAhead, roundAhead, trace } from "../play/shots";
 import { FIRST_AID, Supplies } from "../play/supplies";
 import { testSpot } from "../play/testspot";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

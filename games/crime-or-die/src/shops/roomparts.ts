@@ -1,5 +1,5 @@
 /** What only some rooms have: those of a hotel, a bank, a warehouse, a safehouse and a public building. */
-import type { Look } from "../people/folk";
+import type { Look } from "../people/look";
 import type { BankStyle } from "./bankplans";
 import type { DenStyle } from "./buildingsites";
 import type { Hours, Round } from "./duty";

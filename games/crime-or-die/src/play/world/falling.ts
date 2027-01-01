@@ -5,7 +5,7 @@
 import { type Box, STEP } from "../../drive/car";
 import { hash, unit } from "../../map/num";
 import { PAIN, painOf } from "../../people/health";
-import { CLASH, KEEPS } from "../../traffic/people";
+import { CLASH, KEEPS } from "../../traffic/pavement";
 import { APART } from "../height";
 import type { Loose } from "../loose";
 import { pushOut } from "../nearby";

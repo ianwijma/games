@@ -4,7 +4,7 @@
  * `play/combo.ts`. No screen.
  */
 import { seatsIn } from "../../drive/vehicles";
-import type { Body } from "../../traffic/flow";
+import type { Body } from "../../traffic/body";
 import { isTank } from "../army";
 import { type Hit, jumpOf } from "../combo";
 import type { BagMark, Drop } from "../drop";

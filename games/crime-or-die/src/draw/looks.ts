@@ -1,5 +1,6 @@
 /** How whoever plays looks: their own clothes, or those of a hospital or a cell. */
-import { FOLK, type Look } from "../people/folk";
+import { FOLK } from "../people/folk";
+import type { Look } from "../people/look";
 import type { World } from "../play/world";
 import { GOWN, SUIT } from "../shops/jobs";
 import { OWN } from "../shops/wear";
