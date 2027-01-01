@@ -36,6 +36,7 @@ import { type CasinoProps, Clock, dollars } from "../casinoparts";
 import { setComfort, useComfort } from "../comfort";
 import { loudNow } from "../loud";
 import { Party } from "../party";
+import { gained } from "../winwords";
 import { pokerScenery } from "./look";
 import "../cardtable.css";
 import "./table.css";
@@ -377,7 +378,7 @@ export function Poker(props: CasinoProps & { table: PokerView }) {
         {big()}
         {keys && (between && !down ? canEnter : stay !== null) && <kbd>Space</kbd>}
       </button>
-      <Party table={party} />
+      <Party table={party} says={gained} />
     </div>
   );
 }

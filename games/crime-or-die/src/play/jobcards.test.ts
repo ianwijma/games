@@ -35,6 +35,13 @@ const CREWS = [1, 2, 3, 4, 5, 6, 7, 8];
 /** What a first day asks of so many. */
 const first = (crew: number) => 5000 * (1 + 0.25 * (crew - 1));
 
+test("every job stands in the list once", () => {
+  // The place of each is in `room/lists.test.ts`.
+  expect(new Set(JOB_IDS).size).toBe(JOB_IDS.length);
+  expect(Object.keys(JOBS)).toEqual([...JOB_IDS]);
+  expect(Object.keys(GIVERS)).toEqual([...JOB_IDS]);
+});
+
 describe.each(KNOWN)("%s", (id) => {
   test("what is on its card, and how much there is to bring for one to eight", () => {
     const { loot, says, ...card } = JOBS[id];
@@ -79,8 +86,8 @@ describe("the cards of a day", () => {
     holds(`cards: ${code}`, { police: daysOf(code, true), none: daysOf(code, false) });
   });
   test("who roams free has all of them, and one of them needs the police", () => {
-    expect(cardsOf("ABCDEF", null, true)).toEqual(KNOWN);
-    expect(cardsOf("ABCDEF", null, false)).toEqual(KNOWN.filter((id) => id !== "reality-check"));
+    expect(cardsOf("ABCDEF", null, true)).toEqual([...JOB_IDS]);
+    expect(cardsOf("ABCDEF", null, false)).toEqual(JOB_IDS.filter((id) => id !== "reality-check"));
   });
 });
 

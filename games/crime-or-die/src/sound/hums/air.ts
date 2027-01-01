@@ -1,4 +1,5 @@
 /** Sirens, and what flies. */
+import { ofPolice } from "../../play/policecars";
 import { type Plane, planesAt } from "../../traffic/planes";
 import { hearFrom } from "../around";
 import type { SoundName } from "../bank";
@@ -23,7 +24,7 @@ export const sirens = (): Hum => ({
     for (const b of flow.bodies) {
       if (b.stop === null || !b.vehicle) continue;
       const { name } = b.vehicle;
-      if (name.startsWith("patrol")) police(b);
+      if (ofPolice(name)) police(b);
       else if (b.vehicle.drive === "ambulance") hears("ambulance", b);
       else if (b.vehicle.drive === "fire") hears("brigade", b);
     }

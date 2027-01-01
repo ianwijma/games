@@ -34,6 +34,7 @@ import { type CasinoProps, Clock, dollars, type Mate } from "../casinoparts";
 import { useComfort } from "../comfort";
 import { loudNow } from "../loud";
 import { Party } from "../party";
+import { gained } from "../winwords";
 import { Fields } from "./Fields";
 import { CLOTH_SHOT, rouletteLook, rouletteScenery, WHEEL_SHOT } from "./look";
 import { ANSWERS, useTaps } from "./useTaps";
@@ -345,7 +346,7 @@ export function Roulette(props: CasinoProps & { table: Table }) {
           {keys && can && !second && <kbd>Space</kbd>}
         </button>
       </div>
-      <Party table={party} />
+      <Party table={party} says={gained} />
     </div>
   );
 }

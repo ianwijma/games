@@ -5,165 +5,63 @@
  */
 import { HANDS_OFF, STEP, type Steering } from "../drive/car";
 import { hash, hashText, unit } from "../map/num";
-import { CashVan } from "./cashvan";
-import { CompactCars } from "./compact";
-import { Filming } from "./filming";
+import { SLOW_MONEY } from "./cashvan";
+import { COMPACT_CARS } from "./compact";
+import { REALITY_CHECK } from "./filming";
 import type { Guest } from "./guest";
-import { Hijack } from "./hijack";
+import { SHIP_HAPPENS } from "./hijack";
 import { TICK } from "./jobconsts";
+import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
-import { SnowDay } from "./snowday";
-import { SwingShift } from "./swing";
+import { SNOW_DAY } from "./snowday";
+import { SWING_SHIFT } from "./swing";
 import type { Day } from "./theday";
 import type { Town } from "./town";
 import { raised } from "./upgrades";
 
-/** A new one goes at the end. */
-export const JOB_IDS = [
-  "slow-money",
-  "snow-day",
-  "reality-check",
-  "compact-cars",
-  "ship-happens",
-  "swing-shift",
-] as const;
-export type JobId = (typeof JOB_IDS)[number];
-export interface JobCard {
-  name: string;
-  /** Every day has at least one that is bigger than quick. */
-  size: "quick" | "medium" | "big";
-  /** Without the police there is nothing to it. */
-  needs?: "police";
-  /** What it is about, more than one of them. */
-  things: string;
-  /** Where all of it has to go: enough of it there, and they passed. */
-  to: string;
-  /** What it is, in one or two lines. */
-  about: string;
-  minutes: readonly [from: number, to: number];
-  /** Seconds that it lasts at most, when that is longer than for the others. */
-  lasts?: number;
-  /** Who comes for the noise. */
-  loud: string;
-  /** What all of it pays, as a part of the quota of today. */
-  pays: number;
-  /** How much there is to bring for so many. */
-  loot: (crew: number) => number;
-  /** What to do in every step of it, and never more than eight words. `{star}`: the first one who said yes. */
-  says: Partial<Record<JobStep, string>>;
-}
-export const JOBS: Readonly<Record<JobId, JobCard>> = {
-  "slow-money": {
-    ...{ name: "Slow Money", size: "quick", things: "sacks", to: "to the chop shop" },
-    about: "A cash van drives 30 all day. Stop it, open it, and bring the sacks to a chop shop.",
-    minutes: [5, 6],
-    loud: "Guards, and then the police",
-    pays: 0.45,
-    loot: (crew) => 5 + crew,
-    says: {
-      find: "Find the cash van",
-      stop: "Block the road in front of it",
-      open: "Open the back door",
-      load: "Put the sacks in a car",
-      bring: "Drive them to the chop shop",
-    },
-  },
-  "snow-day": {
-    ...{ name: "Snow Day", size: "medium", things: "sacks", to: "to the launderette" },
-    about:
-      "Sacks of washing powder, in a warehouse without a washing machine. Empty it with the van of a bakery, and bring it to a launderette.",
-    minutes: [7, 9],
-    loud: "Guards, their friends, and the police",
-    pays: 0.7,
-    loot: (crew) => 6 + 4 * crew,
-    says: {
-      fetch: "Get the pink van of the bakery",
-      drive: "Drive it to the warehouse",
-      gate: "Get in, and open the big door",
-      load: "Load the van. More pays more",
-      bring: "Bring it to the launderette",
-    },
-  },
-  "reality-check": {
-    ...{ name: "Reality Check", size: "quick", things: "scenes", to: "to the video shop" },
-    needs: "police",
-    about:
-      "A TV station has no money for special effects. It has you. One is the star and makes trouble, the others film it.",
-    minutes: [5, 6],
-    loud: "All of the police. That is the show",
-    pays: 0.45,
-    loot: () => 12,
-    says: {
-      camera: "Get the blue camera van",
-      film: "Keep {star} in the picture",
-      act: "You are the star. Make trouble",
-      solo: "Make trouble with this van",
-      studio: "Bring the tape to the video shop",
-    },
-  },
-  "compact-cars": {
-    ...{ name: "Compact Cars", size: "quick", things: "cars", to: "to the press" },
-    about: "The gang next door parked its best cars in a row. The press in the harbour is open.",
-    minutes: [5, 7],
-    loud: "The gang. They do not call the police",
-    pays: 0.45,
-    loot: (crew) => 4 + crew,
-    says: {
-      yard: "Steal a purple car of the gang",
-      press: "Drive it into the press, and sell",
-    },
-  },
-  "ship-happens": {
-    ...{ name: "Ship Happens", size: "big", things: "containers", to: "to the quay" },
-    about:
-      "The “Unsinkable Debt” sails round the islands, because nobody paid the harbour. Take it over, and park it where somebody pays.",
-    ...{ minutes: [9, 13], lasts: 1200 },
-    loud: "Guards on deck, and rivals in fast boats",
-    pays: 0.95,
-    loot: (crew) => 6 + crew,
-    says: {
-      boat: "Steal a boat at the pier",
-      sea: "Sail to the ship on your map",
-      climb: "Climb up the ladder at its stern",
-      deck: "Get past the guards, to the tower",
-      bridge: "Force the door of the tower",
-      wheel: "Take the wheel, on the yellow mat",
-      steer: "Steer it to the quay. Hit nothing",
-      watch: "Keep the rivals off the deck",
-      park: "Slow down. Stop in the circle",
-      jump: "It burns and will explode. Jump off!",
-    },
-  },
-  "swing-shift": {
-    ...{ name: "Swing Shift", size: "medium", things: "containers", to: "to the shoe shop" },
-    about:
-      "One of hundreds of containers is full of fake designer shoes. Each of you knows something else about it. Find it, lift it on a lorry, and bring it to a shoe shop.",
-    minutes: [7, 9],
-    loud: "Guards, and then the police",
-    pays: 0.7,
-    loot: (crew) => 2 + Math.ceil(crew / 2),
-    says: {
-      seek: "Find the container, and knock on it",
-      lift: "Lift it with the orange Boxgrabber",
-      stack: "Put it down on the empty lorry",
-      haul: "Drive it to the shoe shop",
-    },
-  },
-};
-/** Steps of one of them, while the rest is at another one. */
-const ASIDE: Partial<Record<JobStep, JobStep>> = {
-  ...{ act: "film", solo: "film", watch: "steer", jump: "steer" },
-};
+/**
+ * Every job, a line for each. **A new one goes at the end:** its place travels, and which cards a day has is a throw over this order. How to
+ * make one is at the top of `jobcard.ts`.
+ *
+ * Not a light list with the cards and another one with who begins them, as the casino games have: whoever shows a card loads the town, and
+ * so all of this, anyway.
+ */
+const LIST = [
+  SLOW_MONEY,
+  SNOW_DAY,
+  REALITY_CHECK,
+  COMPACT_CARS,
+  SHIP_HAPPENS,
+  SWING_SHIFT,
+] as const satisfies readonly JobDef[];
+export type JobId = (typeof LIST)[number]["id"];
+export const JOB_IDS: readonly JobId[] = LIST.map((def) => def.id);
+/** One thing of each of them, by its name. */
+const eachOf = <T>(what: (def: JobDef) => T) =>
+  Object.fromEntries(LIST.map((def) => [def.id, what(def)])) as Readonly<Record<JobId, T>>;
+/** All of it. Only this file and the tests take that. */
+export const DEFS = eachOf((def) => def);
+export const JOBS = eachOf((def) => def.card);
+/** Who has it: where they stand is in `givers.ts`. */
+export const WHO = eachOf((def) => def.giver);
+
 export interface Todo {
   step: JobStep;
   is: "done" | "now" | "next";
 }
 /** Everything there is to do in a job, one after the other, and how far they are. `step`: theirs now, or null before it begins. */
 export function listOf(id: JobId, step: JobStep | null): Todo[] {
-  const all = (Object.keys(JOBS[id].says) as JobStep[]).filter((s) => ASIDE[s] === undefined);
-  const now = step === null ? -1 : all.indexOf(ASIDE[step] ?? step);
+  const { card, aside = {} } = DEFS[id];
+  const all = (Object.keys(card.says) as JobStep[]).filter((s) => aside[s] === undefined);
+  const now = step === null ? -1 : all.indexOf(aside[step] ?? step);
   return all.map((s, k) => ({ step: s, is: k < now ? "done" : k === now ? "now" : "next" }));
+}
+/** What the screen says at a step of it, to a crew of so many. */
+export function stepSays(id: JobId, step: JobStep, crew: number): string {
+  const { card, alone = {} } = DEFS[id];
+  const own = crew === 1 ? (alone[step] ?? step) : step;
+  return card.says[own] ?? card.name;
 }
 /**
  * How close they are to the goal (feedback 269). - goes: not there yet. has: they have enough, and it still has to be brought.
@@ -276,44 +174,7 @@ export function jobsOf(
 export const ASKED = ["join", "leave", "go", "alone"] as const;
 export type Asked = (typeof ASKED)[number];
 
-/** One job as it goes on. */
-export interface Running {
-  readonly step: JobStep;
-  readonly brought: number;
-  readonly lost: number;
-  /** What they have and did not bring yet. */
-  readonly got: number;
-  /** Nothing is left to do. */
-  readonly done: boolean;
-  tick(): void;
-  sight(who: Guest): JobSight;
-  /** They want to do this. `on`: only for work, whether they still hold on. */
-  does(who: Guest, what: Does, on: boolean): void;
-  /** Whether nobody else can have this car. And what the hands at its wheel do. */
-  has(car: Loose): boolean;
-  drives(car: Loose): Steering;
-  /** Whether it is a part of the job: locked, or full of loot. */
-  keeps(car: Loose): boolean;
-  /** The car that nobody can get into, by its number. */
-  readonly locked: number;
-  /** Somebody is not in the crew any more. */
-  loses(who: Guest): void;
-  /** Everybody goes home. */
-  end(): void;
-}
-/** How each of them begins. */
-const STARTS: Readonly<
-  Record<JobId, (town: Town, jobs: Jobs, total: number, enough: number) => Running>
-> = {
-  "slow-money": (town, jobs, total) => new CashVan(town, jobs, total),
-  "snow-day": (town, jobs, total, enough) => new SnowDay(town, jobs, total, enough),
-  "reality-check": (town, jobs, total, enough) => new Filming(town, jobs, total, enough),
-  "compact-cars": (town, jobs, total) => new CompactCars(town, jobs, total),
-  "ship-happens": (town, jobs, total) => new Hijack(town, jobs, total),
-  "swing-shift": (town, jobs, total) => new SwingShift(town, jobs, total),
-};
-
-export class Jobs {
+export class Jobs implements JobCrew {
   /** What a day asks for: the pay follows from it. Null: they roam free, and then it is the first day for so many. */
   quota: number | null = null;
   /** Which day it is: the cards follow from it. Null: they roam free. */
@@ -403,9 +264,10 @@ export class Jobs {
     if (!state) return;
     // Somebody can have left while they waited.
     const deal = this.deal(state.id, crew.length);
-    this.run = STARTS[state.id](town, this, deal.total, deal.enough);
+    const { card, start } = DEFS[state.id];
+    this.run = start(town, this, deal.total, deal.enough);
     const { step } = this.run;
-    const { lasts = LASTS } = JOBS[state.id];
+    const { lasts = LASTS } = card;
     Object.assign(state, deal, { phase: "on", until: town.now + lasts, step });
     this.done.push(state.id);
     this.fresh = true;

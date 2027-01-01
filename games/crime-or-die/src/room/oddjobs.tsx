@@ -1,13 +1,11 @@
 /**
  * Jobs for the whole group on the screen: the app that says where one begins, what they see at that place, the question to join
- * it, and one line that says what to do now. The rules are in `play/jobs.ts`.
+ * it, and one line that says what to do now. It knows no job by name: what only one of them shows is in `jobscreens.tsx`. The rules are in
+ * `play/jobs.ts`.
  */
 import type { PlayerId } from "@games/game";
-import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useBeat } from "../designer/beat";
-import { APP_ICONS } from "../designer/phone";
-import { BOX_PAINT } from "../drive/vehicles";
-import type { Clue } from "../play/boxyards";
 import { GIVERS } from "../play/givers";
 import type { Goal } from "../play/goal";
 import { TWO_STARS } from "../play/jobconsts";
@@ -22,6 +20,7 @@ import {
   type JobNow,
   listOf,
   shutOf,
+  stepSays,
 } from "../play/jobs";
 import type { JobSight, JobStep } from "../play/jobsight";
 import { farText } from "../play/placewords";
@@ -30,6 +29,7 @@ import { mixer } from "../sound/mixer";
 import "./oddjobs.css";
 import { moneyText } from "../designer/moneytext";
 import { type JobCall, NextPlace } from "./jobcall";
+import { SCREENS } from "./jobscreens";
 import type { RoomPage } from "./page";
 import { quotaOf, type Run } from "./run";
 
@@ -38,56 +38,6 @@ declare const process: { env: Record<string, string | undefined> };
 const TEST = process.env.NEXT_PUBLIC_TEST_TOOLS === "1";
 
 export type Wants = (id: JobId, what: Asked) => void;
-/** The picture of a job. Another one than the app has. */
-const PICTURES: Record<JobId, ReactElement> = {
-  "slow-money": APP_ICONS.jobs,
-  "snow-day": (
-    <path d="M10.900 1.500h2.200v4l2.300-1.900 1.300 1.700-3.600 2.900v2l1.700-1 .8-4.500 2.100.4-.5 2.900 3.500-2 1.100 1.900-3.500 2 2.800 1-.8 2-4.300-1.600-1.700 1 1.700 1 4.300-1.600.8 2-2.800 1 3.500 2-1.100 1.900-3.500-2 .5 2.900-2.100.4-.8-4.500-1.700-1v2l3.600 2.900-1.300 1.700-2.300-1.900v4h-2.200v-4l-2.300 1.900-1.300-1.700 3.600-2.900v-2l-1.700 1-.8 4.500-2.100-.4.5-2.900-3.500 2-1.100-1.900 3.500-2-2.800-1 .8-2 4.300 1.600 1.700-1-1.700-1-4.300 1.600-.8-2 2.800-1-3.500-2 1.100-1.900 3.500 2-.5-2.900 2.100-.4.8 4.500 1.700 1v-2L7.300 5.300l1.300-1.700 2.300 1.900z" />
-  ),
-  "reality-check": (
-    <path
-      fillRule="evenodd"
-      d="M2 7.500h13a1.500 1.500 0 0 1 1.500 1.500v1.800L22 7.500v11l-5.500-3.300V17a1.500 1.500 0 0 1-1.500 1.500H2zM5 2.500a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400zm6.500 0a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400zM6 10.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"
-    />
-  ),
-  "compact-cars": (
-    <path d="M2 2h20v4H2zM2 18h20v4H2zM5 11.500l1.500-3h11l1.500 3V16h-2.500v-1.500h-9V16H5zM10.900 6h2.200v1.500h-2.200z" />
-  ),
-  "ship-happens": (
-    <path d="M1.500 13.500h21l-3 6.500H5zM3 5h4v7H3zM8.500 8h4v4h-4zM13.500 8h4v4h-4zM11 3h4v4h-4z" />
-  ),
-  // A container on a hook.
-  "swing-shift": (
-    <path
-      fillRule="evenodd"
-      d="M10.900 1h2.200v4.200l7.400 4.300h1.500v12H2v-12h1.500l7.400-4.300zM12 7.200 8 9.500h8zM5 12v7h2v-7zm4 0v7h2v-7zm4 0v7h2v-7zm4 0v7h2v-7z"
-    />
-  ),
-};
-const PAINTS = ["red", "blue", "green", "yellow", "grey", "purple"] as const;
-const PILES = ["It stands by itself", "It stands on one other", "It stands on two others"] as const;
-const PARTS = ["north-west", "north-east", "south-west", "south-east"] as const;
-/** What somebody knows of the container that all of them look for. */
-function clueText([what, value]: Clue): string {
-  switch (what) {
-    case "colour":
-      return `It is ${PAINTS[value]}`;
-    case "pile":
-      return PILES[value - 1] ?? "";
-    case "part":
-      return `It is in the ${PARTS[value]} of the yard`;
-    default:
-      return `The closest one to it is ${PAINTS[value]}`;
-  }
-}
-/** What is in all the others. */
-const OTHERS = [
-  ...["Bananas", "Office chairs", "Nothing. It echoes", "Somebody snores in there"],
-  ...["Garden gnomes", "Left-handed umbrellas", "A smaller container", "Rubber ducks"],
-];
-/** What they hear when they knock on one. */
-const heard = (said: number) =>
-  said === 0 ? "Shoes! This is the one" : `No. ${OTHERS[(said - 1) % OTHERS.length]}`;
 /** A tick for what they made, and a cross for what they did not. */
 const TICK = (
   <path
@@ -271,7 +221,7 @@ function Cards({
           <article key={id} data-on={own !== null || undefined}>
             <header>
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                {PICTURES[id]}
+                {SCREENS[id].picture}
               </svg>
               <h3>{title}</h3>
             </header>
@@ -352,16 +302,14 @@ function Cards({
 type Names = (id: PlayerId) => string;
 /** What one step of it says. */
 function stepText({ id, crew }: JobNow, step: JobStep, name: Names): string {
-  const { says, name: title } = JOBS[id];
-  // Alone, as a test, nobody else films them.
-  const own = step === "film" && crew.length === 1 ? "solo" : step;
   const stars = crew.slice(0, crew.length >= TWO_STARS ? 2 : 1).map(name);
   const who = stars.map((n) => (n === "You" ? "you" : n)).join(" and ");
-  return (says[own] ?? title).replace("{star}", who);
+  return stepSays(id, step, crew.length).replace("{star}", who);
 }
 /** What this one can do right now goes before what the whole job is about. */
 function lineOf(now: JobNow, sight: JobSight | null, name: Names): string {
-  if (sight && sight.said !== null) return heard(sight.said);
+  const { heard } = SCREENS[now.id];
+  if (heard && sight && sight.said !== null) return heard(sight.said);
   if (sight?.carries) {
     return sight.can === "load" ? `Put it in the ${sight.into ?? "car"}` : "Carry it to a car";
   }
@@ -532,6 +480,7 @@ export function JobLine({
     );
   }
   if (!mine) return null;
+  const { Clues } = SCREENS[now.id];
   const sight = page.world?.job ?? null;
   const inCar = sight?.loaded ?? 0;
   return (
@@ -543,7 +492,7 @@ export function JobLine({
             <strong>{lineOf(now, sight, name)}</strong>
           </p>
           <GoalLine now={now} more={inCar > 0 ? `, ${inCar} in this car` : ""} />
-          {sight && sight.clues.length > 0 && <Clues now={now} clues={sight.clues} />}
+          {Clues && sight && sight.clues.length > 0 && <Clues now={now} clues={sight.clues} />}
           <div className="cod-job-sacks" aria-hidden="true">
             {Array.from({ length: total }, (_, k) => (
               <i
@@ -559,26 +508,5 @@ export function JobLine({
         </section>
       )}
     </>
-  );
-}
-function Clues({ now: { crew, step }, clues }: { now: JobNow; clues: readonly Clue[] }) {
-  return (
-    <div className="cod-job-clues">
-      {/* From five of them on, two know the same. And with one found it is about the one after that. */}
-      <small>
-        {crew.length > 1 && crew.length < 5 ? "Only you know" : "You know"}
-        {step !== "seek" && " of the next one"}
-      </small>
-      <ul>
-        {clues.map((c) => (
-          <li key={c[0]}>
-            {(c[0] === "colour" || c[0] === "beside") && (
-              <i style={{ background: `rgb(${(BOX_PAINT[c[1]] ?? []).join(" ")})` }} />
-            )}
-            {clueText(c)}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

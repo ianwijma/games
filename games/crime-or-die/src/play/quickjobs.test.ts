@@ -7,7 +7,7 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import { cardsOf, goalOf, JOB_IDS, JOBS, type JobId, listOf } from "./jobs";
+import { cardsOf, DEFS, goalOf, JOB_IDS, JOBS, type JobId, listOf } from "./jobs";
 import type { JobSight } from "./jobsight";
 import type { Loose } from "./loose";
 import { testSpot } from "./testspot";
@@ -67,6 +67,11 @@ describe("the goal of a job", () => {
       const last = listOf(id, all.at(-1)?.step ?? null);
       expect(last.map(({ is }) => is)).toEqual([...all.slice(1).map(() => "done"), "now"]);
       for (const text of Object.values(says)) expect(text.split(" ").length, text).toBeLessThan(9);
+      // A step that it does not have would leave the list without one for now, or the screen with only its name.
+      const { aside = {}, alone = {} } = DEFS[id];
+      for (const step of [aside, alone].flatMap((of) => Object.entries(of).flat())) {
+        expect(Object.keys(says), id).toContain(step);
+      }
     }
     // Whoever is the star does the same step as who films them.
     expect(listOf("reality-check", "act")).toEqual(listOf("reality-check", "film"));

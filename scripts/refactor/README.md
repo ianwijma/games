@@ -78,6 +78,20 @@ taskset -c 3 node scripts/refactor/same-cities.mjs --base <the base> --time 8
 - **A line that no city comes by is not proven by this.** What `--misses` says goes in the text of the pull request.
 - `--bites` plants mistakes in fields that the code does not eat, one at a time. When you change what is compared, run it again.
 
+## Move the police, the helicopter or the army
+
+**`same-police.mjs` of part F4 stays until parts X13, X14 and X15 are in.** It plays made-up evenings in a real town on both sides, at every
+strength and every heat with one to four players, and compares after every look of the police: all that they know, every car, boat and
+officer, everybody on the street, their dice, and what they asked the town. At its end it says how often each thing was there, so look
+whether yours was.
+
+```sh
+node --max-semi-space-size=64 scripts/refactor/same-police.mjs --base <the base>             # 72 evenings, about six minutes
+node --max-semi-space-size=64 scripts/refactor/same-police.mjs --base <the base> --speed     # on one core: taskset -c 9
+```
+
+- **It does not see** a page, a station, a closed bridge, or damage to a boat of the police.
+
 ## Cut a section out of the player
 
 For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`part-out.mjs` and `plant.mjs` have one owner: part H9.**

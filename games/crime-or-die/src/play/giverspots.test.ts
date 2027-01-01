@@ -43,6 +43,14 @@ test("where the day begins says who is close", () => {
   holds("another home", standing({ home }).map(textOf));
 });
 
+test("in another city they stand as that one says", () => {
+  // After the first one, so nothing that is known of that may be used here.
+  standing({});
+  const other = makeCity({ ...defaults(), ...PLAIN, seed: "jobs-2" });
+  const today = { day: 1, home: testSpot(other), jobs: KNOWN };
+  holds("another city", giversOf(other, new Flow(other).works, there, today).map(textOf));
+});
+
 test("one closer than ninety metres is only for when there is no other", () => {
   // On this day they like the first of the two best, as long as it is not too close.
   const jobs = many("slow-money", 2);

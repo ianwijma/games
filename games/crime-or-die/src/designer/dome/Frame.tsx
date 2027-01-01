@@ -5,6 +5,7 @@ import { chipText, clayOf } from "../cardlook";
 import { Clock, dollars } from "../casinoparts";
 import { Hint } from "../dice/Hint";
 import { Party } from "../party";
+import { gained } from "../winwords";
 import { type News, newsText, placeOf } from "./news";
 import type { Table } from "./useDome";
 import "../cardtable.css";
@@ -57,7 +58,7 @@ export function Frame({
         {text}
       </p>
       <div className="cod-bettable-bar">{bar}</div>
-      <Party table={seen} />
+      <Party table={seen} says={gained} />
     </div>
   );
 }
