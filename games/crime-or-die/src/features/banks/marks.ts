@@ -1,8 +1,8 @@
 /** The banks you can go into, on the maps. */
+import type { Pin } from "../../draw/bigmap";
+import type { MarkPart } from "../../draw/markpart";
+import { VAULT } from "../../draw/minimap";
 import { bankDoor } from "../../shops/bank";
-import type { Pin } from "../bigmap";
-import type { MarkPart } from "../markpart";
-import { VAULT } from "../minimap";
 
 export const banks = {
   id: "banks",
