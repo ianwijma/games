@@ -9,41 +9,34 @@
  *
  * It knows nothing about drawing, so the game can run it as it is.
  */
-import {
-  colourOf,
-  type Rgb,
-  TRAILERS,
-  trafficIn,
-  trailerOf,
-  type Vehicle,
-  vehicleOf,
-} from "../drive/vehicles";
-import { type Finder, finderOf } from "../map/finder";
-import { hash, Rng, unit } from "../map/num";
+import { TRAILERS, colourOf, type Rgb, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { finderOf, type Finder } from "../map/finder";
+import { Rng, hash, unit } from "../map/num";
 import type { ZoneName } from "../map/settings";
 import { DIRT_ROAD } from "../map/trails";
-import { type City, ROAD } from "../map/types";
+import type { City } from "../map/types";
 import { Carts } from "../shops/carts";
-import { type Area, together, wider, within } from "./areas";
+import { together, type Area, wider, within } from "./areas";
 import { board, layWay, nextPhase, wayOf } from "./boarding";
 import { Body, busId, type Obstacle, type Phase, type Piece, type Service, type Way } from "./body";
-import { type Blaze, Brigade } from "./brigade";
+import { Brigade, type Blaze } from "./brigade";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
 import { Ferries } from "./ferries";
 import { Freight } from "./freight";
 import { Hollows } from "./hollows";
-import { type Crossing, Junctions, type Light, lightOf } from "./junctions";
+import { Junctions, lightOf, type Crossing, type Light } from "./junctions";
 import type { Junction, Lane, Stretch, Turn } from "./lanes";
-import { type Dot, Line } from "./line";
+import { Line, type Dot } from "./line";
 import { Overpasses } from "./overpasses";
-import { BUSY, LANE_PLACE, LONGEST, MOST_CARS, PACE, SPEED, TICK } from "./pace";
+import { BUSY, LONGEST, PACE, SPEED, TICK } from "./pace";
 import { People } from "./people";
 import { Rescue, type Route } from "./rescue";
 import { Roads } from "./roads";
 import { Rounds } from "./rounds";
 import type { Walker } from "./walker";
 import { Works } from "./works";
+import { fill, populate, topOf } from "./filling";
 
 /** Metres round the screen where everything still drives. */
 const ROUND = 90;
@@ -101,15 +94,15 @@ export class Flow {
   area: readonly Area[] = [];
   /** What they see: nobody appears or goes in there. */
   view: readonly Area[] = [];
-  private near: Stretch[] = [];
+  near: Stretch[] = [];
   private known = new Set<number>();
-  private wanted = 0;
-  private readonly rng: Rng;
-  private readonly seed: number;
+  wanted = 0;
+  readonly rng: Rng;
+  readonly seed: number;
   readonly live = new Map<string, Body>();
   /** The places whose car drives around, and those that stay empty for a while. */
-  private readonly out = new Set<number>();
-  private readonly gone = new Map<number, number>();
+  readonly out = new Set<number>();
+  readonly gone = new Map<number, number>();
   private readonly memory = new Map<number, { b: Body; until: number }>();
   /**
    * Says that this picture had enough work. Then the cars of roads that just came near, and the trams and
@@ -124,7 +117,7 @@ export class Flow {
   private chores: Generator<void> | null = null;
   /** Trams and buses whose way over the junctions is not worked out yet. */
   protected readonly lines: [Service, number][];
-  private readonly zones = new Map<number, ZoneName | "highway">();
+  readonly zones = new Map<number, ZoneName | "highway">();
   readonly ways = new Map<string, Way>();
   readonly spot: Dot = { x: 0, y: 0 };
   private ticks = 0;
@@ -294,7 +287,7 @@ export class Flow {
   private bringCars() {
     for (const [s, before] of this.due) {
       this.due.delete(s);
-      this.populate(s, before);
+      populate(this, s, before);
       if (this.enough()) return;
     }
   }
@@ -360,7 +353,7 @@ export class Flow {
     this.mark();
     if (this.ticks % 5 === 0) {
       board(this);
-      this.fill();
+      fill(this);
     }
     for (const b of this.bodies) this.drive(b);
     if (this.bodies.some((b) => !within(this.area, b.x, b.y, 40))) {
@@ -454,7 +447,7 @@ export class Flow {
   ): Body {
     const b = new Body(-1e9 - ++this.sent, "car", vehicle.long, Math.min(vehicle.wide, 2.6), dice);
     [b.vehicle, b.colour, b.s, b.was] = [vehicle, colour, s, s];
-    b.top = this.topOf(vehicle, 4, dice);
+    b.top = topOf(this, vehicle, 4, dice);
     if ("line" in way) {
       b.pieces = [{ line: way.line, start: 0, skip: 0, lane: way }];
       this.extend(b);
@@ -682,7 +675,7 @@ export class Flow {
   // --- Cars ---
 
   /** Always knows its way for the next hundred metres. */
-  private extend(b: Body) {
+  extend(b: Body) {
     while (b.end - b.s < 110) {
       const last = b.pieces[b.pieces.length - 1] as Piece;
       if (!last.lane) return;
@@ -721,110 +714,8 @@ export class Flow {
     return list[list.length - 1] as Turn;
   }
 
-  private zoneOf(s: Stretch): ZoneName | "highway" {
-    let zone = this.zones.get(s.id);
-    if (!zone) {
-      const i = s.line.x.length >> 1;
-      const [x, y] = [s.line.x[i] as number, s.line.y[i] as number];
-      zone = s.road === ROAD.highway ? "highway" : (this.finder.zoneAt(x, y) ?? "suburbs");
-      this.zones.set(s.id, zone);
-    }
-    return zone;
-  }
 
-  /** All cars that belong on a stretch, where they are at this moment. */
-  private populate(s: Stretch, before: readonly Area[] | null) {
-    for (const way of [1, -1] as const) {
-      for (const lane of this.roads.lanesOf(s, way)) {
-        const places = Math.floor((lane.line.long + LANE_PLACE / 2) / LANE_PLACE);
-        for (let k = 0; k < places; k++) this.enter(lane, k, false, before);
-      }
-    }
-  }
 
-  /**
-   * The car of one place in a lane, when there is one. `hidden`: only where nobody sees it appear.
-   * `before`: the part that took part already, where nobody comes new.
-   */
-  private enter(
-    lane: Lane,
-    place: number,
-    hidden: boolean,
-    before: readonly Area[] | null = null,
-  ): boolean {
-    const { stretch, line } = lane;
-    if (line.long < 14 || this.bodies.length >= MOST_CARS) return false;
-    const id = ((stretch.id * 2 + (lane.way > 0 ? 0 : 1)) * 8 + lane.index) * 64 + (place & 63);
-    if (this.out.has(id) || (this.gone.get(id) ?? 0) > this.now) return false;
-    const roll = (question: number) => unit(hash(this.seed, question, id, place >> 6));
-    const lanes = this.roads.lanesOf(stretch, 1).length + this.roads.lanesOf(stretch, -1).length;
-    const perPlace = (this.cars * (BUSY[stretch.road] as number) * LANE_PLACE) / 1000 / lanes;
-    if (roll(201) >= perPlace) return false;
-
-    const zone = this.zoneOf(stretch);
-    const most = Math.min(LONGEST[stretch.road] as number, zone === "downtown" ? 13.5 : 99);
-    const vehicle = trafficIn(zone, most, this.hour, [roll(202), roll(203)]);
-    const trailer = trailerOf(vehicle, zone, roll(206));
-    const long = trailer ? 16.5 : vehicle.long;
-    const dice = roll(207);
-    const top = this.topOf(vehicle, stretch.road, dice);
-    // Everything in a lane has moved on alike since the clock began, so nobody stands on somebody else.
-    const free = line.long - 10;
-    const at =
-      (place * LANE_PLACE + 6 + roll(208) * 12 + (SPEED[stretch.road] as number) * this.now) % free;
-    const s = 5 + at;
-    const { spot } = this;
-    line.locate(s, spot);
-    if (!within(this.area, spot.x, spot.y)) return false;
-    if (before && within(before, spot.x, spot.y)) return false;
-    if (hidden && within(this.view, spot.x, spot.y, 14)) return false;
-    for (let d = -long / 2 - 4; d <= long / 2 + 6; d += 1.5) {
-      line.locate(s + d, spot);
-      if (this.crowd.hit(spot.x, spot.y, 1.2, () => false, line.highAt(s + d))) return false;
-    }
-    const kind = vehicle.long > 6.9 ? "heavy" : "car";
-    const b = new Body(id, kind, long, Math.min(vehicle.wide, 2.6), dice);
-    b.vehicle = vehicle;
-    b.colour = colourOf(vehicle, roll(204));
-    b.trailer = trailer;
-    b.pieces = [{ line, start: 0, skip: 0, lane }];
-    [b.s, b.was] = [s, s];
-    b.top = top;
-    b.v = Math.min(top * 0.6, 8);
-    this.extend(b);
-    this.bodies.push(b);
-    this.out.add(id);
-    this.put(b);
-    return true;
-  }
-
-  private topOf(v: Vehicle, road: number, dice: number): number {
-    const own = v.drive === "tractor" ? 7 : v.long > 6.9 ? 15 : v.drive === "scooter" ? 10 : 99;
-    return Math.min(own, (SPEED[road] as number) * (0.86 + dice * 0.26));
-  }
-
-  /** Keeps the number of cars right, out of sight. */
-  private fill() {
-    if (this.near.length === 0) return;
-    const cars = this.bodies.filter((b) => b.car);
-    const want = Math.min(MOST_CARS, this.wanted);
-    for (let k = 0; k < 16 && cars.length + k < want; k++) {
-      const s = this.near[this.rng.int(this.near.length)] as Stretch;
-      // A deck has one direction only.
-      const lanes = this.roads.lanesOf(s, this.rng.next() < 0.5 || s.deck ? 1 : -1);
-      const lane = lanes[this.rng.int(lanes.length)] as Lane;
-      this.enter(lane, this.rng.int(Math.max(1, Math.floor(lane.line.long / LANE_PLACE))), true);
-    }
-    // Too many, or stuck for good: they go when nobody looks.
-    let spare = cars.length - want * 1.15;
-    for (const b of cars) {
-      if ((spare <= 0 && b.still < 45) || b.stop !== null) continue;
-      if (within(this.view, b.x, b.y, 14)) continue;
-      this.drop(b);
-      this.bodies.splice(this.bodies.indexOf(b), 1);
-      spare--;
-    }
-  }
 
   /** Goes to the lane next to it when the one in front is slow. */
   private maybeChange(b: Body) {
