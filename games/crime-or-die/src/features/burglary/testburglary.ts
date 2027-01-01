@@ -75,7 +75,7 @@ export function paperHotel(locks: readonly Lock[] = LOCKS) {
   const taken = new Set<string>();
   const town = {
     now: 1000,
-    jobs: { day: 0 as number | null, quota: null as number | null },
+    systems: { jobs: { day: 0 as number | null, quota: null as number | null } },
     stands: {
       taken,
       roomIn: (floor: Unit) => ({ room: roomWith(locks, floor) }),

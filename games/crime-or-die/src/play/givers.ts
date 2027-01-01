@@ -14,7 +14,8 @@ import { beforeGate, warehousesOf } from "../shops/warehouse";
 import type { Works } from "../traffic/works";
 import { chopsOf } from "./chops";
 import type { Haunt, Who } from "./jobcard";
-import { type JobId, WHO } from "./jobs";
+import { WHO } from "./joblist";
+import type { JobId } from "./jobsight";
 
 /** Who they are stands with their job: `giver` in the file of each. */
 export const GIVERS = WHO;

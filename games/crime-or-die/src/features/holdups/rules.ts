@@ -128,7 +128,7 @@ export class Holdups {
     }
     this.rests -= dt;
     // With days the city is whole again every morning.
-    if (this.rests > 0 || town.jobs.quota !== null) return;
+    if (this.rests > 0 || town.systems.jobs.quota !== null) return;
     this.rests = 1;
     for (const [key, { at, x, y }] of this.opens) {
       if (town.now < at) continue;
