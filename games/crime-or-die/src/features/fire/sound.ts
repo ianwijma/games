@@ -1,7 +1,7 @@
 /** Water out of the closest hose of the fire brigade. The fire itself is in `fire.ts`, with all else that burns. */
-import { hearFrom } from "../around";
-import type { Hear } from "../mixer";
-import type { Hum } from "../part";
+import { hearFrom } from "../../sound/around";
+import type { Hear } from "../../sound/mixer";
+import type { Hum } from "../../sound/part";
 
 /** Metres from where it can be heard. */
 const REACH = 42;

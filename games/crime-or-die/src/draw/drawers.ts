@@ -19,6 +19,7 @@
  */
 import { ARMY } from "../features/army/draw";
 import { drawBites, drawFronts } from "../features/drivein/draw";
+import { HOSES, JETS, TREES } from "../features/fire/draw";
 import { HELICOPTERS } from "../features/helicopters/draw";
 import { drawHits } from "../features/hitlist/draw";
 import { HOLDUPS } from "../features/holdups/draw";
@@ -27,7 +28,6 @@ import { OIL } from "../features/oil/draw";
 import { RACES } from "../features/races/draw";
 import { RAFTS, STUMPS } from "../features/rafts/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
-import { HOSES, JETS, TREES } from "./brigade";
 import { drawDealers } from "./dealers";
 import { drawEffects } from "./effects";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";

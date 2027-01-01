@@ -3,23 +3,23 @@
  * of `testfire.ts`. The floors they walk on, the way over those, the way round a building and round a car: all of that is the game's own.
  * What the fire brigade does itself (`traffic/brigade.ts`) is left out: a test says in every tick what it asks for.
  */
-import { parked } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import type { House } from "../map/finder";
-import type { Unit } from "../shops/unit";
-import { inUnit } from "../shops/units";
-import type { Body } from "../traffic/body";
-import type { Blaze, Run } from "../traffic/brigade";
-import type { Walker } from "../traffic/walker";
-import type { Spot } from "./between";
-import type { Floor } from "./floor";
-import { Hoses } from "./hoses";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-import type { Nearby } from "./nearby";
+import { parked } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import type { House } from "../../map/finder";
+import type { Spot } from "../../play/between";
+import type { Floor } from "../../play/floor";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Nearby } from "../../play/nearby";
+import type { Town } from "../../play/town";
+import { wayRound } from "../../play/town/blows";
+import type { Unit } from "../../shops/unit";
+import { inUnit } from "../../shops/units";
+import type { Body } from "../../traffic/body";
+import type { Blaze, Run } from "../../traffic/brigade";
+import type { Walker } from "../../traffic/walker";
+import { Hoses } from "./rules-hoses";
 import { paperFire } from "./testfire";
-import type { Town } from "./town";
-import { wayRound } from "./town/blows";
 
 /** Seconds between two times that the fire brigade asks. */
 export const TICK = 0.1;

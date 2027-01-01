@@ -3,24 +3,19 @@
  * with a hose in `hoses.ts`. How a fire engine gets there is in `traffic/brigade.ts`. Somebody who burns themselves, and the fire of a bottle
  * on the street, are not in here: see `town/fire.ts` and `shells.ts`. No screen.
  */
-import { STEP } from "../drive/car";
-import type { Blaze, Jet } from "../traffic/brigade";
-import type { Guest } from "./guest";
-import { APART } from "./height";
-import { type HoseLine, Hoses } from "./hoses";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-import { Spread } from "./spread";
-import type { Town } from "./town";
+import { STEP } from "../../drive/car";
+import type { Guest } from "../../play/guest";
+import { APART } from "../../play/height";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Town } from "../../play/town";
+import type { Jet } from "../../traffic/brigade";
+import { Hoses } from "./rules-hoses";
+import { Spread } from "./rules-spread";
+import type { Fire, HoseLine } from "./types";
 
 /** Metres the water of a fire engine reaches. */
 const CANNON = 19;
-
-/** Something that burns: a tree, or what is left of a car. */
-export interface Fire extends Blaze {
-  tree: Kerb | null;
-  car: Loose | null;
-}
 
 /**
  * A page replaces `light`, `spray` and `hosesFor`. There `all` has the trees that it heard of, and `spread` and `hoses` stay empty: what

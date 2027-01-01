@@ -4,10 +4,10 @@
  * city: `spread.test.ts`.
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import pins from "./spreading.json";
+import { STEP } from "../../drive/car";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import pins from "./rules-spread.json";
 import { type PaperFire, paperFire, someone, stairs } from "./testfire";
 
 let p: PaperFire;

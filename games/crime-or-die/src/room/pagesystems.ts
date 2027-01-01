@@ -34,6 +34,7 @@ import { CasinosOnPage } from "../features/casino/page";
 import { DocksOnPage } from "../features/docks/page";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
+import { FiresOnPage } from "../features/fire/page";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { JobsOnPage } from "../features/jobs/page";
@@ -45,7 +46,6 @@ import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { FiresOnPage } from "./mirror/fires";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 

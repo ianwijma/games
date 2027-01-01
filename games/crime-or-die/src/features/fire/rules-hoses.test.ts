@@ -3,14 +3,14 @@
  * the water comes, and how they get back. The fire stands still in here, but for what they put out. In a real city: `hoses.test.ts`.
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { House } from "../map/finder";
-import type { Unit } from "../shops/unit";
-import type { Run } from "../traffic/brigade";
-import type { Walker } from "../traffic/walker";
-import { between } from "./between";
-import type { Floor } from "./floor";
-import pins from "./hosing.json";
-import type { Flame } from "./spread";
+import type { House } from "../../map/finder";
+import { between } from "../../play/between";
+import type { Floor } from "../../play/floor";
+import type { Unit } from "../../shops/unit";
+import type { Run } from "../../traffic/brigade";
+import type { Walker } from "../../traffic/walker";
+import pins from "./rules-hoses.json";
+import type { Flame } from "./rules-spread";
 import { stairs } from "./testfire";
 import { type PaperHoses, paperHoses } from "./testhoses";
 
