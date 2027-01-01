@@ -239,7 +239,8 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 - `play/afloat.ts` has the rest: `bank` is how the shore stops a boat, `ashore` where somebody steps off, `hullsBy` what else is on the
   water, and `paddle` how a ship of a hundred metres goes.
 - `traffic/planks.ts` cuts the piers in pieces and knows what hangs on what. The rest is in `features/rafts/`: `Rafts.ploughs` of
-  `rules.ts` breaks them, and `draw.ts` draws what is left. A piece that is gone is a name in `Stands.taken`, as a fence.
+  `rules.ts` breaks them, and `draw.ts` draws what is left. The open water under a hole is painted with the ground, by
+  `draw/pierholes.ts`. A piece that is gone is a name in `Stands.taken`, as a fence.
 - `rules-raft.ts` has one part that floats: a list of planks, and how far those moved and turned from their pier. The owner's device
   moves them, and says about four times a second where they are (`NearRaft`). `Floating` is what carries somebody: a ship, or one of
   these. For who stands on it a raft is dry (`Ground.at`), and for boats it is not land but something to run into (`Ground.wet`).

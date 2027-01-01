@@ -110,6 +110,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
   story exactly on a tick, nor with two things that are exactly as far away: then that digit decides at once.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
   mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
+- **Two small things that stop a test:** `away` and `shop` of `World` are getters, so a test that gives its own answer says `vi.spyOn(me, "shop", "get")`. And when the lint takes a helper that is called
+  `after` for a hook of the test, call it `later`.
 - The pilot used the planter of #400 before its repairs, for most of it. What it lists now can be longer.
 
 **What the planter does not think of.** Reviewers planted mistakes by hand after the planter was done, 89 in the pilot and a dozen or more in each feature after it. These went through. **The most common
@@ -132,6 +134,13 @@ one by far: the town on paper was easier than the game.**
 | It only tried a page and the host                                    | Who plays alone uses the method that a page replaces: call it as well |
 | Only the first player was ever in the shop                           | Put the second one in there too                                       |
 | The planter makes no mistake in a text, such as the key `0:12`       | Try the same number on another island, and the same words twice       |
+| Whoever plays stood in the way of a shot, and was hit first          | Let them step aside before something is fired at somebody else        |
+| Every throw of the dice gave the same                                | Give two different ones, and ask for what comes of both, in order     |
+| The clock on paper never moved                                       | Let it jump a few seconds: what had to happen in between?             |
+| It looked at a list only before something changed                    | Look before, and again right after                                    |
+
+**A cut of a file into pieces makes the last three:** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
+those by hand before you cut. For the people in shops nine of 15 such mistakes went through tests that saw 1,094 of the 1,128 of the planter.
 
 ## Step 2: through the lists
 
@@ -398,10 +407,20 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 `typeCircles`. Then the formatter, a commit of its own. In the tests of `scripts/` most of those names are made up: leave them.
 
 - **`npm run format` also changes one line of `biome.json`.** Put it back with `git checkout -- biome.json`, or it goes along in your commit.
+- **The tests that you wrote in step 1 belong in the plan too.** The guard and the proof are green when you forget one, and then it stays behind in its old folder.
+- **A test of another feature can take your class.** The trial run names it. Give it a fake before the run, and look that one test outside both folders still walks through the two real ones:
+  `indoors.test.ts` does that for the hotels and the burglary.
 - **With the formatter the tree of the run is another one than without it.** Say in the text of the pull request which of the two you give, or a reviewer who makes the run again finds a difference.
 
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
 its example, and no test of the game says so.
+
+**And the lint, that `npm run check` does not do.** Between 266 warnings nobody sees the one error, so ask for errors only, from the top of the repository. It also looks at the
+tables in documents. Two pull requests were red by the width of a table, after "lint is green":
+
+```sh
+node_modules/.bin/biome check --diagnostic-level=error .
+```
 
 **The proof compares the code and what is under `beside`. Look at the rest yourself:**
 
@@ -428,7 +447,9 @@ git cherry-pick <by hand> <the guide>                    # what came after the r
 ```
 
 **Develop moved while it is open?** Then one merge commit is enough, and no new run: the proof of the run stays true for its own commit. In each list both lines stay, in the order of the game. A
-pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs.
+pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs. **Run the
+types and the lint after every merge,** also after one without a conflict. The types see an import of a name that moved. An import that nobody uses any more is an error of the lint only in the lists that
+`biome.json` names, and in all other files a warning: so for the files that you changed, read the warnings too.
 
 **The order of the imports changes with the folder,** because `../features/…` sorts before `./…`. With a style sheet behind it that is another order of sheets, and then the
 proof is red. So before the run that import gets a row of its own at its new place, between two empty lines with a comment, and the sheets get their new order in `structure.json`. After the
@@ -496,6 +517,12 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
   and a limit of 8 GB. With 5000 it was too little for a reviewer.
 - **The run stops and writes nothing?** Then it says why, such as a glob that would find one file less. When every feature will meet it, repair the tool
   with a test, in a commit before your run. The pilot had to do that more than once.
+- **`part-out.mjs` ends with 1 when it stops, and says why.** That can stand below a long list of "No harm": so look at the exit code, and not at the first lines.
+- **You compare old and new with `serialize` of Node?** Equal values can become other bytes, as a 1 that was worked out. Compare the values with `assert.deepStrictEqual`.
+- **A table that is joined from lists has no compiler against a name in two of them.** When you cut the list of things in a room, of vehicles or of the colours of buildings, give the new list a line in
+  `draw/listed.test.ts`: it asks that each name is there exactly once.
+- **After `npm ci` look whether `node_modules/.bin/biome` is there.** On one machine it left 19 packages out without an error, and then the lint said nothing.
+- **A getter on `Indoors` or `World` that only hands on** what your part keeps can go: who asked it asks the part, as `me.rooms.kick`. The field of the part stays.
 - **Look whether the name of your new file is free, before you write it.** `play/docks.ts` was there already, about something else: where boats are sold.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
 - **Do not repair what you see.** An old bug is an issue on GitHub.
