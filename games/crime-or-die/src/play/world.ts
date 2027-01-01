@@ -7,6 +7,7 @@
 import { type Box, type Help, STEP, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { Hideout } from "../features/bins/player";
+import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import type { System } from "../map/types";
@@ -35,7 +36,6 @@ import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { craneHere, lowers, Machines, workCrane, yardOf } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
 import type { Safety } from "./safety";

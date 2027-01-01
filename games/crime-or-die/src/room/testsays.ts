@@ -1,5 +1,5 @@
 /** For tests of the wire: everything that a page can say, made by hand. Where it is, what it drives, and one report of every kind. */
-import type { Rig } from "../play/rigs";
+import type { Rig } from "../features/docks/types";
 import type { Pose, Report, Wheels } from "./wire";
 
 export const pose: Pose = {

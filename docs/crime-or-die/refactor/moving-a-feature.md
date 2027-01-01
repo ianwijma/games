@@ -228,7 +228,7 @@ What goes with it, and which test tells you:
 | `ThisPage`, `room/mirror/`     | Only the pieces there. What you need of it goes to `PageTown`                                |
 
 **State that only a page has.** The docks (X12) were the first with that: what they heard of the cranes of the others, and what was on their own hook a step ago. It is a
-field of the class of the page, and nothing else. In `room/mirror/cranes.ts`, until step 3:
+field of the class of the page, and nothing else. `features/docks/page.ts` is the example:
 
 | What                                | How                                                                                                                                  |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -251,6 +251,7 @@ field of the class of the page, and nothing else. In `room/mirror/cranes.ts`, un
   | `refTo(car)`              | Its name in a report                                                                                                          |
   | `goesAlone(car, seconds)` | Nobody holds it any more: it moves by itself here for so long, and then slides to where the town has it. For what they let go |
 
+- **Where something is between two messages:** `Track`, `mix`, `mixTurn` and `curve` stand in `play/track.ts`, because a `page.ts` takes its values as `play` does.
 - **You need another question?** Add it to `PageTown` and to `Mirror`, with a name that says what it asks, and not who asks it.
 - **The rules of the town can be very few.** The docks have two methods, and a page replaces neither. A class without a line in any list of `systems.ts` does not compile, because it shares no
   word with `System`. `declare readonly step?: never` in it says that this is meant. It is only a type: there is no such field.

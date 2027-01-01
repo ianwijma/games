@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Machine } from "../traffic/atwork";
-import { Flow } from "../traffic/flow";
-import { type Loose, type Wish, World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { type Loose, type Wish, World } from "../../play/world";
+import type { Machine } from "../../traffic/atwork";
+import { Flow } from "../../traffic/flow";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity(defaults());

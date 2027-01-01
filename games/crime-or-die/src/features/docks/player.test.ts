@@ -3,13 +3,13 @@
  * hangs. All on paper, so there is no city and everything is exactly where it just counts. The same in the real city: `machines.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { type Vehicle, vehicleOf } from "../drive/vehicles";
-import type { Hook, Machine } from "../traffic/atwork";
-import type { Guest } from "./guest";
-import type { Loose } from "./loose";
-import { lowers, Machines, type Yard, yardOf } from "./machines";
-import type { World } from "./world";
+import { STEP } from "../../drive/car";
+import { type Vehicle, vehicleOf } from "../../drive/vehicles";
+import type { Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import type { World } from "../../play/world";
+import type { Hook, Machine } from "../../traffic/atwork";
+import { lowers, Machines, type Yard, yardOf } from "./player";
 
 /** The way every machine here stands: not along the map, so nobody can forget to turn. */
 const [DX, DY] = [0.6, 0.8];

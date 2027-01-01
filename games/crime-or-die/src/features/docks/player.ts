@@ -3,11 +3,11 @@
  * lower it, and it takes what is below it. Another button lets go, from whatever height it hangs. Forklifts
  * and the big grabber of the harbour carry things in the same way. No screen in here.
  */
-import { inBox, STEP } from "../drive/car";
-import type { Hook, Machine } from "../traffic/atwork";
-import type { Works } from "../traffic/works";
-import { carOf, type Guest } from "./guest";
-import type { Loose, Wish, World } from "./world";
+import { inBox, STEP } from "../../drive/car";
+import { carOf, type Guest } from "../../play/guest";
+import type { Loose, Wish, World } from "../../play/world";
+import type { Hook, Machine } from "../../traffic/atwork";
+import type { Works } from "../../traffic/works";
 
 /** What the world lends to who works a machine. */
 export interface Yard {

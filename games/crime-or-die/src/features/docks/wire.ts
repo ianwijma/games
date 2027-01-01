@@ -1,6 +1,6 @@
 /** The cranes that somebody works by hand. */
-import type { WirePart } from "../part";
-import type { Near, NearCrane, NearReader, NearWriter } from "./near";
+import type { WirePart } from "../../room/part";
+import type { Near, NearCrane, NearReader, NearWriter } from "../../room/wire/near";
 
 function packCranes(w: NearWriter, near: Pick<Near, "cranes">) {
   w.list(near.cranes, w.most * 0.6, (c) => {
