@@ -1,5 +1,5 @@
 /** Who did best and worst on a day, and what everybody is remembered by at the end of a run: for the report. No screen. */
-import type { Row, Tally } from "../play/run";
+import type { Row, Tally } from "../../play/run";
 
 /** Something to be proud of, or not. */
 export interface Award {

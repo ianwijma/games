@@ -17,6 +17,7 @@
  *
  * **A boat race has nothing in here.** Its line on the screen says when it is heard: see `features/races/sound.ts`.
  */
+import { bells } from "../features/day/sound";
 import { hoses } from "../features/fire/sound";
 import { rotor } from "../features/helicopters/sound";
 import { alarm } from "../features/ships/sound";
@@ -27,7 +28,7 @@ import { noises } from "./ears/noises";
 import { feet, friends, screams } from "./ears/people";
 import { caller, cuffs, guards, halts, heat } from "./ears/police";
 import { arms, clicks, shells, shots, swings } from "./ears/shots";
-import { bells, thunder } from "./ears/sky";
+import { thunder } from "./ears/sky";
 import { jets, sirens } from "./hums/air";
 import { engines } from "./hums/engines";
 import { barrels, burning, flamers } from "./hums/fire";

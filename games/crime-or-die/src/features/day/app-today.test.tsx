@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-/** The app about the day, word by word, at every moment of one. A code for the whole HTML of each state is stored in `today.json`. */
+/** The app about the day, word by word, at every moment of one. A code for the whole HTML of each state is stored in `app-today.json`. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { dayNow } from "../play/run";
-import type { RoomPage } from "./page";
-import { onScreen, runOf } from "./testdayscreen";
-import { Today } from "./today";
-import pins from "./today.json";
+import { dayNow } from "../../play/run";
+import type { RoomPage } from "../../room/page";
+import { Today } from "./app-today";
+import pins from "./app-today.json";
+import { onScreen, runOf } from "./testscreen";
 
 const screen = onScreen();
 const { draws, wait, texts, button, press } = screen;

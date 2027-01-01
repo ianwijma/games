@@ -7,7 +7,7 @@
 //
 //   --base   The commit to compare with. It needs no checkout.
 //   --swap   Two sheets of the new side that change places, to see that this can be red: `room/line.css,features/jobs/hud.css`
-//   --of     Says of these sheets too which rules met nothing, though they are not new: `room/night.css,room/morning.css`
+//   --of     Says of these sheets too which rules met nothing, though they are not new: `features/day/hud-night.css,room/line.css`
 //   --chrome A browser that is there already, when the one of Playwright is not
 //
 // The guard only says that the order of the sheets is another one. This says whether anybody can see that. It takes the sheets of both sides

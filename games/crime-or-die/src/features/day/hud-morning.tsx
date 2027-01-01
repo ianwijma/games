@@ -5,18 +5,18 @@
  */
 import type { PlayerId } from "@games/game";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { countdown } from "../designer/clock";
-import { attachHands } from "../designer/hands";
-import { moneyText } from "../designer/moneytext";
-import { BigMap } from "../draw/bigmap";
-import { Squares } from "../draw/squares";
-import { ZONE_LABELS } from "../map/settings";
-import { homesOf } from "../play/homes";
-import { farText } from "../play/placewords";
-import { type Run, VOTE } from "../play/run";
-import type { World } from "../play/world";
-import { bankDoor } from "../shops/bank";
-import type { RoomPage } from "./page";
+import { countdown } from "../../designer/clock";
+import { attachHands } from "../../designer/hands";
+import { moneyText } from "../../designer/moneytext";
+import { BigMap } from "../../draw/bigmap";
+import { Squares } from "../../draw/squares";
+import { ZONE_LABELS } from "../../map/settings";
+import { homesOf } from "../../play/homes";
+import { farText } from "../../play/placewords";
+import { type Run, VOTE } from "../../play/run";
+import type { World } from "../../play/world";
+import type { RoomPage } from "../../room/page";
+import { bankDoor } from "../../shops/bank";
 
 /** Pixels from a safehouse to a finger that still means it, and milliseconds between two pictures. */
 const [FINGER, IDLE] = [44, 100];

@@ -7,12 +7,12 @@
 import type { PlayerId } from "@games/game";
 import { useWorldSave } from "@games/react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
-import { moneyText } from "../designer/moneytext";
-import { doesNow } from "../designer/ownkeys";
-import { MOST_HEAT } from "../play/law";
-import { canForce, GOES, madeIt, type Report, type Run } from "../play/run";
-import { type Award, best, highlights, worst } from "./awards";
-import type { RoomPage } from "./page";
+import { moneyText } from "../../designer/moneytext";
+import { doesNow } from "../../designer/ownkeys";
+import { MOST_HEAT } from "../../play/law";
+import { canForce, GOES, madeIt, type Report, type Run } from "../../play/run";
+import type { RoomPage } from "../../room/page";
+import { type Award, best, highlights, worst } from "./rules";
 
 /** A dot in somebody's own colour. */
 const Dot = ({ colour }: { colour: string }) => (

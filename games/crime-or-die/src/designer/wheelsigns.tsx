@@ -11,6 +11,7 @@ import type { ReactElement } from "react";
 import { bank } from "../features/banks/icons";
 import { anchor, ladder } from "../features/boats/icons";
 import { cough, play } from "../features/casino/icons";
+import { report } from "../features/day/icons";
 import { sell } from "../features/dealers/icons";
 import { crane, down } from "../features/docks/icons";
 import { talk } from "../features/jobs/icons";
@@ -64,9 +65,7 @@ const SIGNS: Record<Sign, ReactElement> = {
   cough,
   gate: <path d="M3 21V4h18v17M6 13h12V8H6zM6 10.500h12M12 21v-5M9 18.500l3-3 3 3" />,
   talk,
-  report: (
-    <path d="M2 3h20v14H2zM4.500 5.500v9h15v-9zM6 13V10h2.500v3zM10.500 13V7h2.500v6zM15 13V8.500h2.500V13zM8 19h8v2H8z" />
-  ),
+  report,
   ladder,
   anchor,
   race,
