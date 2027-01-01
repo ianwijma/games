@@ -74,6 +74,28 @@ describe("a picture", () => {
     return { told, ends };
   };
 
+  test("has room for four lights: first the bangs, then the houses on fire, and then the oil on the sea", () => {
+    const { x, y } = testSpot(city);
+    const { town } = studio.play(x, y, { ...NOBODY, weather: "clear" });
+    studio.run(0.1);
+    const pool = { h: 0, left: 5, by: null, shop: 0, wide: 2.6, behind: "wall", out: 0 } as const;
+    for (const dy of [-9, 9]) town.systems.shells.pools.push({ ...pool, x, y: y + dy });
+    for (const dx of [-25, 0, 25]) town.systems.oil.spill(x + dx, y, 3, { lit: 1 });
+    /** Each light in its place: where it is, how high, and how far it reaches. That last one is another number for each kind. */
+    const lights = () => {
+      const said = studio.shoot(0).calls.join("\n");
+      const all = said.matchAll(/uFlareAt\[(\d)\]=([^;\n]*)/g);
+      return Object.values(Object.fromEntries([...all].map(([, k, at]) => [k, at])));
+    };
+    const houses = ["2.5 -9 2.4 19", "2.5 9 2.4 19"];
+    expect(lights()).toEqual([...houses, "0 0 3.5 34", "-25 0 3.5 34"]);
+    const bang = { kind: "blast", since: town.now - 0.3, size: 5 } as const;
+    town.effects.push({ ...bang, x: x + 4, y });
+    const [first, ...others] = lights();
+    expect(first).toMatch(/^4 0 /);
+    expect(others).toEqual([...houses, "0 0 3.5 34"]);
+  });
+
   test("is not made without a card, or on a canvas that has no height", () => {
     const { view, card } = studio;
     const { x, y } = testSpot(city);
