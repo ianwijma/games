@@ -1,6 +1,6 @@
 /**
  * The trip planner: tap where you are and where you want to go, and it says where to walk, get on,
- * change and get off. A first version of the transit app on the phone in the game.
+ * change and get off. A first version of the transit app on the phone in the game. Both show those steps with `designer/legs.tsx`.
  */
 import { clock, Legs } from "../designer/legs";
 import type { Journey, Leg } from "../map/journey";

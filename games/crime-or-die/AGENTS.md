@@ -26,8 +26,9 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | `play/`     | The rules of the game: the town, the player, weapons, police, jobs, boats              |
 | `draw/`     | Draws the city and everything in it on a canvas (WebGL 2)                              |
 | `sound/`    | What you hear, and the radio                                                           |
-| `designer/` | Two things: the screen while you play (HUD, phone, controls), and the map maker's page |
+| `designer/` | The screen while you play: HUD, phone, controls                                        |
 | `room/`     | The game with others: the host's city, a player's page, the network, saves, the lobby  |
+| `maker/`    | The page of the map maker, also over a lobby. Players load it when they open it        |
 | `features/` | One folder for each feature, with all of its layers: see below. Boat races are first   |
 | `tools/`    | Cheats. Only loaded in a test build                                                    |
 | `../cli/`   | The map maker on the command line: `npm run map -w @games/crime-or-die -- help`        |
@@ -72,19 +73,21 @@ A folder imports from the rows above it, never from a row below.
 | 4   | `casino`, then `play`   | The rules. Nothing from the rows below                   |
 | 5   | `draw`, `sound`         | They look at the rules. The rules do not know them       |
 | 6   | `designer`              |                                                          |
-| 7   | `room`                  | On top. Its screens use those of `designer`              |
+| 7   | `room`                  | Its screens use those of `designer`                      |
+| 8   | `maker`                 | On top. `room` only loads it later: see below            |
 
 - **Import from the file where a thing is made**, never through `map/index.ts`: the guard is red then, for a test too. That
   one is for the package and `../cli/`: who takes one thing there gets all of `map/`. Mind that `diceOf` exists twice: of a
   city in `map/code.ts`, of a spot in `map/spotdice.ts`.
 - `tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
+- **Of `maker` the game takes one thing:** `room/worldmap.tsx` loads its page with `import()`, for who changes the map of a world. What both
+  need is lower: the worker that makes a city in `room/cityworker.ts`, moving over a map in `designer/hands.ts`.
 - **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
   `designer`, though the rest of `room` may.
 - **Tests and test helpers are not in this table.** Some tests in low folders look at what is drawn, and take that from
   `draw`. Code of the game never copies that.
 
-One import goes the wrong way today: `designer/worker.ts` takes `keepCity` from `room/levels.ts`. Part Q6 ends it. Do not add to
-it, and do not copy it.
+No import goes the wrong way today.
 
 No files take **values** from each other in a circle, and the guard is red when some do. Then move what both need to a small file
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`

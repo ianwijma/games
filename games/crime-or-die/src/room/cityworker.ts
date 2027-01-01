@@ -1,4 +1,7 @@
-/** Makes the city in the background, or opens one from a file, so the page stays smooth. */
+/**
+ * Makes the city in the background, or opens one from a file, so the page stays smooth. For a room, for the small map in the lobby and for
+ * the map maker. Who starts it does that by its path: `workers.test.ts` says whether that is right.
+ */
 import { checkStart, type Level, LevelError, openLevel, START } from "../level/index";
 import { generate } from "../map/generate";
 import type { Settings } from "../map/settings";
