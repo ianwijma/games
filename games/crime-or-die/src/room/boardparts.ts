@@ -22,7 +22,13 @@ import { hits } from "../features/hitlist/hud";
 import { till } from "../features/holdups/hud";
 import { call, talk } from "../features/jobs/hud";
 import type { BoardPart, Says } from "./boardpart";
+
+// The sheets of the day load behind those of the hit list and the jobs, and before that of a boat race. So it has a row of its own.
+
 import { message, morning, nightLine, notices, report, saves } from "./boardparts/day";
+
+// And what loads behind it.
+
 import { friendlyFire } from "./boardparts/friendly";
 import { lines } from "./boardparts/lines";
 
