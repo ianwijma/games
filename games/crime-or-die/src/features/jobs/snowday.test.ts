@@ -210,10 +210,13 @@ describe("the big door and the sacks", () => {
     expect(t.sight()).toMatchObject({ can: "work", work: "open the big door" });
     for (const w of t.all) t.jobs.does(w, "work", true);
     t.run(3.2, there);
-    expect(t.jobs.now?.step).toBe("gate");
+    const { stands } = t.town;
+    const gate = stands.roomIn(t.hall).pieces.filter((p) => p.gate);
+    const gone = () => gate.filter((p) => stands.taken.has(p.key)).length;
+    expect([t.jobs.now?.step, gone()]).toEqual(["gate", 0]);
     expect(t.sight().part).toBeGreaterThan(0.6);
     t.run(1.2, there);
-    expect(t.jobs.now?.step).toBe("load");
+    expect([t.jobs.now?.step, gone()], "up it goes").toEqual(["load", gate.length]);
     expect(reported).toHaveBeenCalledTimes(1);
     expect(t.sight().can).not.toBe("work");
   });
