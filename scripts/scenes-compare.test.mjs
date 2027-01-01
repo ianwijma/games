@@ -395,10 +395,26 @@ whole("a side that dies says so, and not that each scene after it is missing", a
   // One that only the other side has is missing all the same when nobody died.
   const gone = await result(sides({ head: { scenes: [A, C] } }));
   assert.match(gone.text, /road\/b: REMOVED/);
-  // And a half film of a side that did not die is no small thing: then this stops.
-  const half = folder({ "road/a": film(1) });
-  put(half, { "road-a.jsonl": '{"scene":"ro' });
-  assert.throws(() => own.compareFolders(kit, half, folder({ "road/a": film(1) })), SyntaxError);
+  assert.doesNotMatch(gone.text, /Not played/);
+});
+
+test("a film that cannot be read stops everything, also when both sides have the same one", () => {
+  const good = folder({ "road/a": film(1, 2) });
+  const text = fs.readFileSync(join(good, "road-a.jsonl"), "utf8");
+  // In the first line, in the last one, and without any fingerprint.
+  for (const cut of [text.slice(0, 5), text.slice(0, -3), text.split("\n")[0]]) {
+    const [a, b] = [folder({}), folder({})];
+    for (const at of [a, b]) put(at, { "road-a.jsonl": cut });
+    const why = /film cannot be read: .*road-a\.jsonl/;
+    assert.throws(() => own.compareFolders(kit, a, good), why);
+    assert.throws(() => own.compareFolders(kit, good, b), why);
+    assert.throws(() => own.compareFolders(kit, a, b), why, "the same on both sides");
+  }
+  // A scene that stopped at once has none, and that is a whole film.
+  const stops = folder({ "road/a": { failed: "a wall" } });
+  assert.deepEqual(says(own.judge(kit, { base: good, head: stops })), [
+    ["road/a", "broken", "head", false],
+  ]);
 });
 
 whole("an extra play that finds something, or that fails, is red", async () => {
@@ -559,6 +575,10 @@ whole(
       assert.deepEqual([r.red, r.lock, r.edited], [false, [`${SCENES}/${name}`], []]);
       assert.match(r.notice, notice(name));
     }
+    // By hand, before it is in git.
+    const by = sides({ base: { files } });
+    put(by.root, { [`${SCENES}/law/chase.mjs`]: "1", [`${SCENES}/law/more.ts`]: "1" });
+    assert.deepEqual((await result(by)).lock, [`${SCENES}/law/chase.mjs`]);
     // It was there already, and now the scene beside it changes: nobody can say which of the two plays.
     const both = { ...files, "law/chase.mjs": "1" };
     const now = { ...both, "law/chase.ts": "2" };
@@ -705,10 +725,20 @@ test("another commit keeps every file of its door, or gets the whole door when i
   assert.deepEqual(doorIn(list), [...DOOR_FILES, "rules.ts"]);
   const three = { ...old, "rules.ts": "old rules.ts" };
   assert.deepEqual(keeps({ ...three, "doorfiles.mjs": list }), { ...kit, ...three });
-  // And one in that list that is gone there is gone here too. Without a list, or with none in it, it is the one of now.
+  // And one in that list that is gone there is gone here too. Only without that file it is the list of now.
   assert.deepEqual(keeps({ ...old, "doorfiles.mjs": list }), { ...kit, ...old });
-  for (const none of [undefined, "", "export const DOOR = [];"])
-    assert.deepEqual(keeps({ ...old, "doorfiles.mjs": none }), { ...kit, ...now, ...old });
+  assert.deepEqual(keeps({ ...old, "doorfiles.mjs": undefined }), { ...kit, ...now, ...old });
+  // Written in another way it is the same list. And one that cannot be read, or only for a part, is not the same as none.
+  for (const same of [
+    'DOOR=["door.ts","rules.ts"]',
+    'let DOOR = [\n  "door.ts",\n  "rules.ts",\n]',
+  ])
+    assert.deepEqual(doorIn(same), ["door.ts", "rules.ts"]);
+  for (const bad of [
+    ...["", "export const DOOR = [];", "export const OTHER = [1];", "const DOOR = all();"],
+    ...['const DOOR = ["door.ts", ...RULES];', "const DOOR = [\"door.ts\", 'rules.ts'];"],
+  ])
+    assert.throws(() => keeps({ ...three, "doorfiles.mjs": bad }), /DOOR in doorfiles\.mjs/, bad);
 });
 
 whole(

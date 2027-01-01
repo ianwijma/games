@@ -10,10 +10,18 @@ import { join } from "node:path";
 /** The first one is the door itself, that the scenes take everything from. Who has that one has a door. */
 export const DOOR = ["door.ts", "shape.ts"];
 
-/** The list in the text of this file as another commit has it. Nothing when that commit has no such file. */
-export function doorIn(text = "") {
-  const [, list = ""] = /const DOOR = \[([^\]]*)\]/.exec(text) ?? [];
-  return [...list.matchAll(/"([^"]+)"/g)].map(([, file]) => file);
+/**
+ * The list in the text of this file as another commit has it. Nothing when that commit has no such file. When it has one, and the list is not
+ * plain names between quotes, this throws: a list that nobody can read is not the same as none.
+ */
+export function doorIn(text) {
+  if (text === undefined) return [];
+  const [, list = ""] = /\bDOOR\s*=\s*\[([^\]]*)\]/.exec(text) ?? [];
+  const name = /"([^"\n]+)"/g;
+  const files = [...list.matchAll(name)].map(([, file]) => file);
+  if (files.length === 0 || /[^\s,]/.test(list.replace(name, "")))
+    throw new Error("The list DOOR in doorfiles.mjs of the other commit cannot be read");
+  return files;
 }
 
 /**

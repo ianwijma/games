@@ -193,17 +193,20 @@ async function playBase(root, base, out, made, { log, dies }) {
 
 // --- Compare ---
 
-/** The film in a file. `mayBeCut`: it is of a side that died, maybe while it wrote this. Then a half one is none. */
+/**
+ * The film in a file. `mayBeCut`: it is of a side that died, maybe while it wrote this. Then a half one is none. Of any other side this stops at
+ * a half one: two of those can be the same to the letter, and `compare` does not read what is equal.
+ */
 function filmIn(fromLines, path, mayBeCut) {
   if (!existsSync(path)) return [];
   try {
     const film = fromLines(readFileSync(path, "utf8"));
-    // Only the end of it can be missing, so only the last line can be a half one.
-    if (mayBeCut) JSON.parse(film.prints.at(-1) ?? "");
+    // Only the end of it can be missing, so only the last line can be a half one. A scene that stops at once has no fingerprint, and says so.
+    if (film.prints.length > 0 || film.failed === undefined) JSON.parse(film.prints.at(-1) ?? "");
     return [film];
   } catch (e) {
     if (mayBeCut) return [];
-    throw e;
+    throw new Error(`This film cannot be read: ${path}. ${e.message}`);
   }
 }
 /**
@@ -330,8 +333,12 @@ export async function onlyPathsChanged(was, is) {
  */
 async function changesIn(root, base, commit) {
   const diff = git(root, "diff", "--name-status", "--no-renames", "-z", commit).split("\0");
+  // What git does not know yet plays too, when somebody runs this by hand.
+  const others = ["ls-files", "--others", "--exclude-standard", "-z", "--", SCENES, "scripts"];
+  const fresh = git(root, ...others).split("\0");
   // By turns how a file changed, and which one.
   const all = diff.flatMap((how, k) => (k % 2 === 0 && how ? [{ how, file: diff[k + 1] }] : []));
+  all.push(...fresh.filter(Boolean).map((file) => ({ how: "A", file })));
   const here = readdirSync(join(root, SCENES), { recursive: true }).map((f) => `${SCENES}/${f}`);
   const there = [...new Set([...here, ...all.map(({ file }) => file)])];
   const files = all.map(({ file }) => file).filter((file) => isLock(file, there));
