@@ -20,9 +20,9 @@
  */
 import { Army } from "../features/army/rules";
 import { Chopper } from "../features/helicopters/rules";
+import { KINDS, Police } from "../features/police/rules";
 import type { Branch } from "./branch";
 import type { Headquarters } from "./headquarters";
-import { KINDS, Police } from "./police";
 import { nextCar, policeCar } from "./policecars";
 import type { Town } from "./town";
 

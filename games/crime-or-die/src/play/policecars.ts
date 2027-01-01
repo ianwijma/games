@@ -10,7 +10,7 @@
  * take their heat from there.
  */
 import { carrier, tank } from "../features/army/rules";
-import { agents, boat, patrol, riot, van } from "./patrolcars";
+import { agents, boat, patrol, riot, van } from "../features/police/rules-cars";
 import type { PatrolName, PoliceCar, Side } from "./policecar";
 
 /** The compiler says here which car has a name and no line: as a name that is missing in `{}`. A line without a name does not fit `PoliceCar`. */

@@ -3,7 +3,7 @@ import { AMBER, RUBBER, STEEL } from "../../draw/lawcolours";
 import type { Layers } from "../../draw/layers";
 import type { Drawer } from "../../draw/part";
 import { type Colour, PATTERN } from "../../draw/solids";
-import type { Strip } from "../../play/blocks";
+import type { Strip } from "./types";
 
 /** Spikes across the road, with a lamp at both ends. Before that they lie rolled up at the kerb. */
 function drawStrip(life: Layers, { x, y, dir, long, out }: Strip, clock: number) {

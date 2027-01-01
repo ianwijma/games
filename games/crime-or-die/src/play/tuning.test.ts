@@ -1,9 +1,9 @@
 /** Nitro and tyres for a car of the team (rows 71, 104 and 135). */
 import { describe, expect, test, vi } from "vitest";
 import { driveOf, speedOf, turnTo } from "../drive/car";
+import type { Strip } from "../features/police/types";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
-import type { Strip } from "./blocks";
 import { badgeOf } from "./garage";
 import { policeTown } from "./testpolice";
 import { PLAIN as PLAIN_CITY, testSpot } from "./testspot";

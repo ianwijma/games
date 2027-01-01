@@ -14,6 +14,7 @@ import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "../features/fi
 import { Robbing } from "../features/holdups/player";
 import { Chores } from "../features/jobs/player";
 import type { JobSight } from "../features/jobs/types";
+import { Caught, raiders } from "../features/police/player";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { OnDeck } from "../features/ships/player";
@@ -67,7 +68,6 @@ import {
   takeWheel,
   within,
 } from "./world/boarding";
-import { Caught, raiders } from "./world/caught";
 import { Climbing } from "./world/climbing";
 import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
