@@ -56,13 +56,13 @@ does. And a diff in which files move and code changes cannot be read.
 **Ask first whether it is a feature at all.** Who makes it, and who asks it? What everybody asks, or what another feature takes values from, is the floor that features stand on. That is no failure of your
 part. Five of them came out smaller than the plan had them:
 
-| Part                | A feature, with a folder                                    | The floor, that stays                                                                   |
-| ------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| People in shops     | Nothing: `features/callers/` takes values from them         | All of it. `shops/inside.ts` was cut by subject, and there is no folder                 |
-| Driving in          | Who makes a hole, and who draws it                          | What is left of the building with a hole in it: fire, blows and hold-ups ask that too   |
-| Warehouses          | The big door, and supplies that go on a truck               | The building. The jobs and the drawing ask it                                           |
-| Glass               | Who breaks shop windows, and what comes in through them     | How anything breaks and what that pays, blood, bits and poles                           |
-| The day             | What somebody sees and does of it: morning, night, report   | The days of a round themselves: 22 files ask what a day is                              |
+| Part            | A feature, with a folder                                  | The floor, that stays                                                                 |
+| --------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| People in shops | Nothing: `features/callers/` takes values from them       | All of it. `shops/inside.ts` was cut by subject, and there is no folder               |
+| Driving in      | Who makes a hole, and who draws it                        | What is left of the building with a hole in it: fire, blows and hold-ups ask that too |
+| Warehouses      | The big door, and supplies that go on a truck             | The building. The jobs and the drawing ask it                                         |
+| Glass           | Who breaks shop windows, and what comes in through them   | How anything breaks and what that pays, blood, bits and poles                         |
+| The day         | What somebody sees and does of it: morning, night, report | The days of a round themselves: 22 files ask what a day is                            |
 
 **Then ask the guard.** Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names everybody who takes a value from you.
 
@@ -76,15 +76,15 @@ git restore . && git clean -fd games                                       # onl
 
 Who takes a **value** from you is one of these. A type is never a problem: it goes to `types.ts`.
 
-| Who takes it                                                                        | What you do                                                                             |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                                          |
-| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                                       |
-| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Step 3 takes it out by name, see below |
-| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                          |
-| `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                                          |
+| Who takes it                                                                        | What you do                                                                                                                                 |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                                                                                              |
+| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                                                                                           |
+| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Step 3 takes it out by name, see below                                                     |
+| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                                                                              |
+| `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                                                                                              |
 | A weapon that you only name, such as `isWeapon` or `"rocket"`                       | It stays where it is. Weapons are `people/arms.ts` and `people/arms/`, by part F7. That is a list, so ask the player: `hasGun` of `Visitor` |
-| `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"                      |
+| `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"                                                                          |
 
 **Such a small file needs no step 2, and a drawer in a file of others needs no file of its own in step 2,** only its name in the list, as `till: HOLDUPS`. The run of
 step 3 takes both out by name, and then the proof sees them too: `moves` in `feature-holdups.mjs`, for `play/tills.ts` and `drawTill`. What was private and both need now goes under `exports`. The small file takes the place of your old one in
