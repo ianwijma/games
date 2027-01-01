@@ -378,6 +378,24 @@ describe("how they fall, in the first second", () => {
     expect(second(false)).toEqual(second(true));
   });
 
+  test("nor lies anybody in a shop as crooked as the ramp that the other one lay on", () => {
+    const s = paperStreet();
+    s.floors.ramps.push({ x: 0, y: 0, dx: 0.6, dy: 0.8, ...EARTH_RAMP, half: 9 });
+    const two = [s.thrown(0, 0, 1, 0), s.thrown(1, -1, 1, 0)];
+    s.run(3);
+    for (const w of two) expect(s.dolls.of(w)?.floor.gx).toBeGreaterThan(0.1);
+    s.walkers.length = 0;
+    s.step();
+    const { inside, person } = s.shop(10, 10);
+    s.me.company = inside;
+    const [falls, flinches] = [person(2, 2, { down: 1, va: 3 }), person(5, 2)];
+    s.dolls.flinch(flinches, 15, 12, SHOP_FLOOR, 1, 0, 3, 0, inside);
+    s.step();
+    for (const p of [falls, flinches]) {
+      expect(s.dolls.of(p)?.floor).toEqual({ z: SHOP_FLOOR, gx: 0, gy: 0 });
+    }
+  });
+
   test("whoever plays, and in a shop a bit higher", () => {
     const s = paperStreet();
     Object.assign(s.me.hero, { down: 1.4, vx: 3, vy: -1, vz: 1, h: 0.2, dx: 0, dy: -1 });
@@ -576,6 +594,14 @@ describe("what stands in their way", () => {
     };
     expect(on(1.1)).toEqual([0.66, -0.88]);
     expect(on(1.3)).toEqual([0, 0]);
+    // Something flat that they are just above, though it lies far above the floor they came from.
+    const own = paperStreet();
+    const flies = own.thrown(0, 0, 0, 0);
+    own.step();
+    expect(own.dolls.of(flies)?.floor.z).toBe(0);
+    own.floors.ramps.push({ x: 0, y: 0, dx: 1, dy: 0, a0: -9, a1: 9, z0: 1.3, z1: 1.3, half: 9 });
+    own.step();
+    expect(own.dolls.of(flies)?.floor.z).toBe(1.3);
   });
 });
 
