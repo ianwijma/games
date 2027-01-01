@@ -16,6 +16,7 @@
 //            one `describe`: `{ of: "its first words", takes: [...] }`. For some rows of a `test.each` at the top of the file:
 //            `{ each: "its first words", rows: [0, 1] }`. All rows together have to be the old ones, each once.
 //   tests    Names of functions in the file that make a test, and take its title first: `story("…", …)`.
+//   every    First words of a statement at the top of the file that does something, such as `asksSide(…)`, and that every piece has to do too.
 //
 // It stops when those words are not there exactly once, when a test goes nowhere, and when one goes to two files. And at every statement that it
 // does not know, such as a `for` with tests in it: nobody can say then to which piece those go.
@@ -50,14 +51,17 @@ const { SyntaxKind } = ts;
 // --- Reading ---
 
 /** Files as trees, and what every name in them stands for. Only within one file: nothing that is imported is looked up. */
-function read(files, testers = []) {
+function read(files, testers = [], every = []) {
   const sources = new Map(
     [...files].map(([name, text]) => [
       name,
       ts.createSourceFile(name, text, ts.ScriptTarget.ES2022, true),
     ]),
   );
-  for (const source of sources.values()) TESTERS.set(source, testers);
+  for (const source of sources.values()) {
+    TESTERS.set(source, testers);
+    EVERY.set(source, every);
+  }
   for (const [name, { parseDiagnostics }] of sources)
     if (parseDiagnostics.length > 0)
       fail(`${name} is no TypeScript: ${parseDiagnostics[0].messageText}`);
@@ -76,6 +80,12 @@ const symbolOf = (checker, id) =>
 
 /** By file: what else makes a test in there, besides `test` and `it`. */
 const TESTERS = new WeakMap();
+/** By file: how the statements begin that every piece has to do. */
+const EVERY = new WeakMap();
+const isForEvery = (s) =>
+  ts.isSourceFile(s.parent) &&
+  ts.isExpressionStatement(s) &&
+  EVERY.get(s.parent).some((words) => s.getText().startsWith(words));
 /** What a call begins with: `test` of `test.each(…)("…", …)`. Undefined for what is no call. */
 function rootOf(s) {
   if (!ts.isExpressionStatement(s) || !ts.isCallExpression(s.expression)) return undefined;
@@ -125,7 +135,8 @@ function asksVi(node) {
   return ts.forEachChild(node, (child) => asksVi(child) || undefined) ?? false;
 }
 /** What does something for the whole file, or for its whole `describe`. */
-const isLoud = (s) => isHook(s) || rootOf(s) === "vi" || (ts.isVariableStatement(s) && asksVi(s));
+const isLoud = (s) =>
+  isHook(s) || rootOf(s) === "vi" || (ts.isVariableStatement(s) && asksVi(s)) || isForEvery(s);
 /** What nobody knows here: it could make tests, or change something. */
 const isStrange = (s) => {
   const makes =
@@ -280,9 +291,13 @@ function rowsOf(test, { maker }, checker) {
 }
 
 /** The new files of one cut: their names and their text, as the program writes them. */
-export function cut(text, { from, shared, into, tests: testers }) {
-  const { sources, checker } = read([[from, text]], testers);
+export function cut(text, { from, shared, into, tests: testers, every = [] }) {
+  const { sources, checker } = read([[from, text]], testers, every);
   const { source, imports, tests, rest, maker } = apart(sources.get(from), checker);
+  for (const words of every) {
+    const own = rest.filter((s) => isForEvery(s) && s.getText().startsWith(words));
+    if (own.length !== 1) fail(`${own.length} times there, and not once: ${words}`);
+  }
   const still = shared?.still ?? [];
   const twice = shared?.twice ?? [];
   const known = new Set(rest.flatMap(declared).map((n) => n.text));
@@ -558,17 +573,18 @@ function testsOf(source) {
 }
 
 /** Whatever is not as it was. `now` are the new files, by name. An empty list: every test is there once, and asks the same. */
-export function problems(before, now, { from, shared, into, tests: testers }) {
+export function problems(before, now, { from, shared, into, tests: testers, every }) {
   const wrong = [];
   const say = (what) => void wrong.push(what);
   const where = (file) => posix.join(posix.dirname(from), file);
   const sharedName = shared && now.has(where(shared.file)) ? where(shared.file) : null;
   const wanted = [...into.map((p) => where(p.file)), ...(sharedName ? [sharedName] : [])];
   for (const name of wanted) if (!now.has(name)) return [`${name} is not there`];
-  const old = read([[from, before]], testers);
+  const old = read([[from, before]], testers, every);
   const fresh = read(
     wanted.map((name) => [name, now.get(name)]),
     testers,
+    every,
   );
   const was = apart(old.sources.get(from), old.checker);
   const is = new Map(wanted.map((name) => [name, apart(fresh.sources.get(name), fresh.checker)]));
