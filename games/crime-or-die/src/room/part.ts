@@ -94,7 +94,6 @@ interface Itself {
     eyes: Near["watched"];
     shutFor: Near["barred"];
   };
-  readonly jetties: { hears(rafts: Near["rafts"]): void };
   readonly finds: {
     hears(drops: Near["drops"], ack: number, hearing: Hearing): void;
     sacks: Near["bags"];
@@ -135,7 +134,13 @@ export interface Hearing {
  * Whoever needs more than these arguments adds one at the end. That changes no part that is there.
  */
 export interface WirePart<K extends keyof Near = never, Also extends keyof Near = never>
-  extends Packs<K> {
+  extends Packs<K>,
+    TellPart<K, Also> {}
+/**
+ * The half of it that has no bytes: what is told, and what a page does with that. It is a part by itself when two features share a byte. Then
+ * the bytes of both stand together in `wire/`, as a `Packs`, and each feature has one of these: the rafts and the oil, in `wire/afloat.ts`.
+ */
+export interface TellPart<K extends keyof Near = never, Also extends keyof Near = never> {
   /**
    * On the owner's device: fills in what this player has to know now, all of its names. `around` says what is close to them, and whether the
    * looks of something come along: see `around.ts`.

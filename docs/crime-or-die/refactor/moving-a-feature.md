@@ -319,7 +319,9 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
 - **Does `hear` read what another part brought?** Then it says so: `WirePart<"table", "ack">`. The compiler refuses it otherwise.
 - **Something on a deck:** `hearing.onDeck(o)`, for whoever stands behind `CARS` in `HEARS`.
-- **Rafts and oil share a byte, so they share `AFLOAT`.** Who of the two moves first only takes its `hears` along, and the part stays in `room/wire/`.
+- **A byte that two features share stays in `room/wire/`, and who gathers and hears it goes with each feature.** The rafts and the oil are the example: `AFLOAT` in
+  `wire/afloat.ts` is a `Packs`, so only bytes, and has the one line in `LIST`. `RAFTS` and `OIL` are each a `TellPart` in their own `wire.ts`, with `near` and `hear`, and
+  have a line in `GATHERS` and `HEARS`. So no feature knows the other one, and no byte changes.
 
 **You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
 Three parts found that only on CI.
