@@ -10,7 +10,7 @@ import { at, beside, onOneRoad, put, steal, there } from "./testtogether";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const { settings, city, HERE, open } = onOneRoad();
+const { HERE, open } = onOneRoad();
 
 describe("a room", () => {
   test("everybody sees where the others walk", () => {
