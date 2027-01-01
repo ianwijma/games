@@ -7,8 +7,8 @@
 import type { House } from "../../map/finder";
 import { hash, hashText, unit } from "../../map/num";
 import { crosses } from "../../play/detour";
+import { FLAME, type Pool } from "../../play/flying";
 import type { Guest } from "../../play/guest";
-import { FLAME, type Pool } from "../../play/shells";
 import type { Town } from "../../play/town";
 import { shopId } from "../../shops/company";
 import { floorAt } from "../../shops/floors";

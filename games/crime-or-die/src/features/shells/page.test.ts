@@ -1,16 +1,18 @@
 /**
  * What flies and burns on a page: it only flies there, and lies where it came down until there is news of the bang. What somebody sends off goes
- * up as a report, and what others send off does not. The rules behind it, on the owner's device: `play/shells.test.ts`. Who calls these in a step
- * and in a night: `pagestep.test.ts` and `dawn.test.ts`.
+ * up as a report, and what others send off does not. The rules behind it, on the owner's device: `rules.test.ts`. Who calls these in a step and in a
+ * night: `pagestep.test.ts` and `dawn.test.ts` of `room/`.
  */
 import { expect, test } from "vitest";
 import { STEP } from "../../drive/car";
 import { type ArmId, numberOfArm } from "../../people/arms";
+import { POOL } from "../../play/flying";
 import type { Guest } from "../../play/guest";
-import { POOL } from "../../play/shells";
 import { paperStreet } from "../../play/testshells";
-import type { PageTown } from "../pagetown";
-import { ShellsOnPage } from "./shells";
+import type { PageTown } from "../../room/pagetown";
+import type { Hearing, PageHost } from "../../room/part";
+import { POOLS } from "../../room/wire/pools";
+import { ShellsOnPage } from "./page";
 
 const near = (n: number) => expect.closeTo(n, 6);
 
@@ -20,7 +22,6 @@ function start() {
   const page = Object.assign(on.town, { send: (r: unknown) => sent.push(r) });
   const shells = new ShellsOnPage(page as unknown as PageTown);
   Object.assign(on.town.systems, { shells });
-  Object.defineProperty(on.town, "shells", { value: shells });
   // Out of the way: what others send off is of nobody here, so it would stop in her.
   const ann = on.guest("ann", -50, 0);
   /** News of one that flies here. */
@@ -40,7 +41,7 @@ test("what somebody sends off flies here at once, and goes up once. Of somebody 
   const { shells, guest, comes, sent, heard } = start();
   const bob = guest("bob", 3, 4, { shop: 77 });
   const from = { x: 3, y: 4, h: 2, dir: 0.6 };
-  shells.shoots(bob, numberOfArm("rocket"), from, 20, false);
+  shells.shoots(bob, numberOfArm("rocket"), from, 20);
   shells.shoots(bob, numberOfArm("grenade"), from, 9, true);
   comes("rocket");
   expect(shells.all.map((s) => [s.what, s.shop, s.far, s.by === bob])).toEqual([
@@ -120,6 +121,22 @@ test("a fire burns here until there is news of it: it does not get less by itsel
   steps(30);
   expect([shells.pools.length, pool.left]).toEqual([1, 0.1]);
   expect(heard()).toEqual([]);
+});
+
+test("news of the fires takes away every bottle that came down in one, and puts the fires in the same list", () => {
+  const { shells, comes, steps } = start();
+  const { pools } = shells;
+  const [one, two, other] = [0, 9, 20].map((y) => comes("molotov", { y, far: 0 }));
+  steps(1);
+  const fire = { x: 0, h: 0, left: 5, wide: POOL, mine: false };
+  const news = [0, 9].map((y) => ({ ...fire, y }));
+  const page = { me: null, systems: { shells } } as unknown as PageHost;
+  const hearing = { onDeck: <T>(o: T) => o } as unknown as Hearing;
+  POOLS.hear(page, { pools: news }, hearing);
+  expect(shells.all.map((s) => [s === one, s === two, s === other])).toEqual([
+    [false, false, true],
+  ]);
+  expect([shells.pools === pools, pools.map((p) => p.y)]).toEqual([true, [0, 9]]);
 });
 
 test("news of a bang takes away what came down there, and what is on its way there still: no further than it says", () => {

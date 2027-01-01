@@ -125,7 +125,7 @@ function fight(s: Studio, city: City): Picture {
   s.run(1);
   const car = parking(set, { x, y });
   const pool = { h: 0, left: 5, by: null, shop: 0, wide: 2.6 };
-  town.shells.pools.push(
+  town.systems.shells.pools.push(
     { ...pool, x: x + 6, y: y - 5 },
     { ...pool, x: x - 8, y: y + 6, behind: "wall", out: 1 },
     { ...pool, x: x - 9, y: y + 6, h: 6, behind: "roof", out: 1 },
@@ -136,9 +136,9 @@ function fight(s: Studio, city: City): Picture {
   }
   for (const [k, arm] of (["rocket", "grenade", "molotov", "teddy"] as const).entries()) {
     const from = { x: x + 1, y: y - 6 - k, h: 0, dir: 0.4 };
-    town.shells.launch(null, numberOfArm(arm), from, 12, me.near, 0);
+    town.systems.shells.launch(null, numberOfArm(arm), from, 12, me.near, 0);
   }
-  for (const shell of town.shells.all) shell.gone = 4;
+  for (const shell of town.systems.shells.all) shell.gone = 4;
   town.systems.desk.strips.push(
     { id: 1, x: x + 8, y: y + 5, dir: 0, long: 3, out: true },
     { id: 2, x: x + 6, y: y + 5, dir: 0, long: 2, out: false },
@@ -406,8 +406,15 @@ function station(s: Studio, city: City, system: string, hour: number): Picture {
   s.view.others = [friend(1, x + 2, y, { state: "station", h, shop: me.shop })];
   // What flies and burns there, and an officer who came down after them.
   const { shop: hall, flow, fight: own } = me;
-  town.shells.pools.push({ x: x + 3, y, h, left: 5, by: null, shop: hall, wide: 2.6 });
-  town.shells.launch(null, numberOfArm("rocket"), { x: x - 2, y, h, dir: 0 }, 9, me.near, hall);
+  town.systems.shells.pools.push({ x: x + 3, y, h, left: 5, by: null, shop: hall, wide: 2.6 });
+  town.systems.shells.launch(
+    null,
+    numberOfArm("rocket"),
+    { x: x - 2, y, h, dir: 0 },
+    9,
+    me.near,
+    hall,
+  );
   const trace = { x: x - 1, y, h, dir: 0.5, arm: 1, far: 5, car: null, hard: false };
   own.traces.push({ ...trace, first: true, since: town.now - 0.01 });
   const officer = flow.people.join(o.x, o.y, lookOf(CREW.officer, 2));
@@ -757,9 +764,9 @@ function everything(s: Studio, city: City): Picture {
   town.effects.push({ kind: "money", x: x + 1, y: y + 1, since: town.now - 0.4, size: 1 });
   town.systems.finds.drop("cash", { x: x - 4, y: y - 4, h: 0 }, { much: 50 });
   const pool = { h: 0, left: 5, by: null, shop: 0, wide: 2.6 };
-  town.shells.pools.push({ ...pool, x: x + 6, y: y - 5 });
+  town.systems.shells.pools.push({ ...pool, x: x + 6, y: y - 5 });
   const from = { x: x + 1, y: y - 6, h: 0, dir: 0.4 };
-  town.shells.launch(null, numberOfArm("rocket"), from, 12, me.near, 0);
+  town.systems.shells.launch(null, numberOfArm("rocket"), from, 12, me.near, 0);
   town.systems.desk.strips.push({ id: 1, x: x + 6, y: y + 2, dir: 0, long: 3, out: true });
   town.police.chopper.flying = {
     ...{ x: x + 3, y: y + 2, lx: x + 3, ly: y + 2, gx: x, gy: y + 4, h: 9, dir: 0.5 },

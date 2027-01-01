@@ -149,15 +149,18 @@ describe("what it does", () => {
     ]);
   });
 
-  test("not to the car they sit in, and from its edge on it goes as far as on foot", () => {
-    const { sits, fight, shoots, car } = start();
-    const own = sits("own", "car", { long: 4, wide: 2 });
-    car("behind it", 9, 0, { long: 4, wide: 2 });
-    expect(only(shoots("smg", Math.PI), "dent", "shootsInto")).toEqual([]);
-    expect(fight.traces).toMatchObject([{ far: near(22 + 2 / Math.cos(roll(0) * 0.08)) }]);
-    expect(fight.traces[0]?.car === own).toBe(true);
-    expect(only(shoots("smg"), "dent")).toHaveLength(1);
-  });
+  test.each(["car", "rides"] as const)(
+    "not to the car they sit in, and from its edge on it goes as far as on foot: %s",
+    (as) => {
+      const { sits, fight, shoots, car } = start();
+      const own = sits("own", as, { long: 4, wide: 2 });
+      car("behind it", 9, 0, { long: 4, wide: 2 });
+      expect(only(shoots("smg", Math.PI), "dent", "shootsInto")).toEqual([]);
+      expect(fight.traces).toMatchObject([{ far: near(22 + 2 / Math.cos(roll(0) * 0.08)) }]);
+      expect(fight.traces[0]?.car === own).toBe(true);
+      expect(only(shoots("smg"), "dent").map(([, who]) => who)).toEqual(["behind it"]);
+    },
+  );
 
   test("in the helicopter of the police: over what stands in the street, but not through somebody before it", () => {
     const flies = (puts: (on: On) => void, more: object = {}) => {

@@ -3,7 +3,6 @@
  */
 import { blast, hasHeft } from "../../drive/heft";
 import { BOOM } from "../../play/bang";
-import { PATROL } from "../../play/officer";
 import type { Happenings } from "../happening";
 import type { ThisPage } from "./piece";
 
@@ -63,18 +62,11 @@ export const EVENTS = {
   shot(page, e) {
     page.me?.glimpse(e, e.arm, e.shop);
   },
-  shell(page, e, myself) {
-    if (e.by === myself || !page.me) return;
-    const car = page.byId.get(e.car) ?? null;
-    // Of nobody who plays: then it is of the army.
-    const by = e.by === "" ? PATROL : null;
-    page.shells.launch(by, e.arm, e, e.far, page.me.near, e.shop, car);
-  },
   /** In a shop: `see` is for on the street. */
   boom(page, e, myself) {
     if (page.me?.shop !== e.shop) return;
     const { x, y, h, size = BOOM } = e;
-    page.shells.over(x, y, 5);
+    page.systems.shells.over(x, y, 5);
     page.show({ kind: "blast", x, y, h, size });
     if (size < BOOM) page.show({ kind: "party", x, y, h, size });
     if (page.friendlyFire || e.by === myself) page.me.blasted(x, y, size, null, e.shop);
@@ -92,7 +84,7 @@ export const EVENTS = {
     const car = e.car === undefined ? undefined : page.byId.get(e.car);
     if (car) Object.assign(car, { damage: 100, fuse: -2 });
     if (car && me.hero.car === car) page.wheel = null;
-    page.shells.over(x, y, 8);
+    page.systems.shells.over(x, y, 8);
     // The rocket of a friend, while friendly fire is off.
     if (e.of !== undefined && e.of !== myself && !page.friendlyFire) return;
     me.blasted(x, y, size, car ?? null);

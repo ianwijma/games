@@ -10,8 +10,8 @@ import { withQuays } from "../../map/quays";
 import { defaults } from "../../map/settings";
 import { BURNS, type Friend, FULL, HELP_WINDOW, HELPED, HOSPITAL } from "../../people/health";
 import { feltOf } from "../../play/drink";
+import { POOL_HURTS } from "../../play/flying";
 import { APART } from "../../play/height";
-import { POOL_HURTS } from "../../play/shells";
 import { policeTown } from "../../play/testpolice";
 import { PLAIN, testSpot } from "../../play/testspot";
 import { when } from "../../play/testwhen";
@@ -331,7 +331,7 @@ describe("in every step", () => {
     const own = start();
     const { me, hero, town, seat } = own;
     const now = feels(own);
-    const holds = vi.spyOn(town.shells, "holds").mockReturnValue(true);
+    const holds = vi.spyOn(town.systems.shells, "holds").mockReturnValue(true);
     const pool = [[POOL_HURTS], [2.5]];
     const asked = () => holds.mock.calls.at(-1);
     town.friendlyFire = false;
@@ -371,7 +371,7 @@ describe("in every step", () => {
     const own = start();
     const { me, town } = own;
     const now = feels(own);
-    vi.spyOn(town.shells, "holds").mockReturnValue(true);
+    vi.spyOn(town.systems.shells, "holds").mockReturnValue(true);
     vi.spyOn(me, "aboard", "get").mockReturnValue(true);
     expect(now()).toEqual([[], []]);
   });
@@ -452,7 +452,7 @@ describe("in every step", () => {
     };
     const fires: ((own: Own) => void)[] = [
       ({ me }) => vi.spyOn(me.mess, "burns").mockReturnValue(true),
-      ({ town }) => vi.spyOn(town.shells, "holds").mockReturnValue(true),
+      ({ town }) => vi.spyOn(town.systems.shells, "holds").mockReturnValue(true),
       ({ town }) => vi.spyOn(town.systems.oil, "heat").mockReturnValue(7),
       // All three at once: only the first one is the last bit, so they go down once.
       (own) => fires.slice(0, 3).forEach((lit) => void lit(own)),
@@ -471,7 +471,7 @@ describe("in every step", () => {
     step();
     expect([hero.down, lit.mock.calls.length]).toEqual([0, 0]);
     vi.spyOn(me.mess, "burns").mockReturnValue(true);
-    vi.spyOn(town.shells, "holds").mockReturnValue(true);
+    vi.spyOn(town.systems.shells, "holds").mockReturnValue(true);
     vi.spyOn(town.systems.oil, "heat").mockReturnValue(7);
     step();
     expect([hero.down, me.vitals.condition, lit.mock.calls.length]).toEqual([0, "up", 2]);
@@ -490,7 +490,9 @@ describe("in every step", () => {
     const asked: [string, number][] = [];
     const left = () => Math.round((FULL - me.vitals.health) / STEP);
     vi.spyOn(me.mess, "burns").mockImplementation(() => asked.push(["on them", left()]) > 0);
-    vi.spyOn(town.shells, "holds").mockImplementation(() => asked.push(["petrol", left()]) > 0);
+    vi.spyOn(town.systems.shells, "holds").mockImplementation(
+      () => asked.push(["petrol", left()]) > 0,
+    );
     vi.spyOn(town.systems.oil, "heat").mockImplementation(() => {
       asked.push(["oil", left()]);
       return 7;
@@ -516,7 +518,9 @@ describe("in every step", () => {
       town,
     );
     me.mess.ignite(other.hero, 5);
-    const holds = vi.spyOn(town.shells, "holds").mockImplementation((x) => x === other.hero.x);
+    const holds = vi
+      .spyOn(town.systems.shells, "holds")
+      .mockImplementation((x) => x === other.hero.x);
     step();
     expect([me.vitals.health, other.vitals.health]).toEqual([FULL, FULL]);
     other.waking.recover();

@@ -32,11 +32,11 @@ import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
 import { Ragdolls } from "../features/ragdolls/rules";
 import { Safehouses } from "../features/safehouses/rules";
+import { Shells } from "../features/shells/rules";
 import { Ships } from "../features/ships/rules";
 import { Warehouses } from "../features/warehouses/rules";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
-import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";
 
@@ -51,7 +51,8 @@ import type { Town } from "./town";
 export interface System {
   /**
    * Once, when the town is made, and on every page too: what the ground, the people or the brigades ask and cannot know, such as whether a deck
-   * carries somebody. Those have a name for it, that this fills in with a function. It reads nothing of the town yet: that function does.
+   * carries somebody. Those have a name for it, that this fills in with a function. It only hands that over: it asks nothing and throws no dice,
+   * because on a page `Mirror` is not ready yet. Such a function asks the town anew each time.
    */
   lends?(): void;
   /** Before anybody moves, in every step: where everything is now. On every page too. */

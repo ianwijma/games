@@ -2,7 +2,7 @@
  * All fire on the ground, in one list: of bottles, of the floor of a shop, and what is seen of that from the street. Trees that burn and the
  * water are in `features/fire/wire.ts`.
  */
-import { OUTSIDE, type Pool } from "../../play/shells";
+import { OUTSIDE, type Pool } from "../../play/flying";
 import { isHall } from "../../shops/company";
 import type { Around } from "../around";
 import type { Hearing, Host, PageHost, WirePart } from "../part";
@@ -63,8 +63,9 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
   ];
 }
 /** Fire on the street, or in the shop they are in. Whatever came down there is gone then. */
-function hearPools({ me, shells }: PageHost, list: Near["pools"], hearing: Hearing) {
+function hearPools({ me, systems }: PageHost, list: Near["pools"], hearing: Hearing) {
   const shop = me?.shop ?? 0;
+  const { shells } = systems;
   const { pools } = shells;
   const burns = list.map(({ mine, ...p }) => {
     return { ...hearing.onDeck(p), by: mine ? me : null, shop };

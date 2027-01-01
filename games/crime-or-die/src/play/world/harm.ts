@@ -6,10 +6,10 @@ import { STEP } from "../../drive/car";
 import type { Gear } from "../../people/arms";
 import { BURNS } from "../../people/health";
 import { feltOf } from "../drink";
+import { POOL_HURTS } from "../flying";
 import { carOf } from "../guest";
 import type { End } from "../lives";
 import { Part } from "../part";
-import { POOL_HURTS } from "../shells";
 
 /** Seconds after something threw them in which that is why it hurts to come down. */
 const FLIGHT = 3;
@@ -33,9 +33,9 @@ export class Harm extends Part {
     const { hero } = this.me;
     if (this.me.mess.burns(hero) && !hero.swims) this.me.hurt(BURNS * STEP, "fire");
     const walks = !carOf(hero) && !this.me.aboard && !this.me.safe && hero.z < 0.5;
-    const { shells, friendlyFire } = this.me.town;
+    const { systems, friendlyFire } = this.me.town;
     const whose = friendlyFire ? null : this.me;
-    if (walks && shells.holds(hero.x, hero.y, hero.h, this.me.shop, whose)) {
+    if (walks && systems.shells.holds(hero.x, hero.y, hero.h, this.me.shop, whose)) {
       this.me.mess.ignite(hero, 2.5);
       this.me.hurt(POOL_HURTS * STEP, "fire");
     }

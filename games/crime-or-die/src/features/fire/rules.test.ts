@@ -8,10 +8,10 @@ import { STEP } from "../../drive/car";
 import { type Rgb, vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
+import type { Pool } from "../../play/flying";
 import type { Guest } from "../../play/guest";
 import type { Kerb } from "../../play/kerb";
 import type { Loose } from "../../play/loose";
-import type { Pool } from "../../play/shells";
 import { policeTown } from "../../play/testpolice";
 import { PLAIN, testSpot } from "../../play/testspot";
 import type { Walker } from "../../traffic/walker";
@@ -36,7 +36,7 @@ function start() {
   Object.assign(town, { now: 50 });
   town.loose.length = 0;
   town.systems.fire.all.length = 0;
-  town.shells.pools.length = 0;
+  town.systems.shells.pools.length = 0;
   town.systems.fire.spread.all.length = 0;
   town.mess.fires.clear();
   flow.bodies = [];
@@ -318,11 +318,11 @@ test("only for cars it matters how high they are: people and fire on another flo
   const at = inWater(engine, 9);
   const all = [walks({ ...at, low: 0 }), walks({ ...at, low: 0, indoors: { id: 7 } })];
   town.systems.fire.all.push(fire(at));
-  town.shells.pools.push({ ...at, h: 0, left: 5 } as Pool);
+  town.systems.shells.pools.push({ ...at, h: 0, left: 5 } as Pool);
   town.systems.fire.spray(engine);
   expect(hit.mock.calls.map(([w]) => w)).toEqual(all);
   expect(town.systems.fire.all[0]?.water).toBeCloseTo(3 - STEP * 2, 9);
-  expect(town.shells.pools[0]?.left).toBeCloseTo(5 - STEP * 5, 9);
+  expect(town.systems.shells.pools[0]?.left).toBeCloseTo(5 - STEP * 5, 9);
 });
 
 test("one that burns does not explode any more, when it is not a wreck yet", () => {
@@ -347,13 +347,13 @@ test("it puts out trees and wrecks, the fire of bottles, and floors that burn", 
     for (const [a, b] of trees)
       town.systems.fire.all.push(fire({ ...inWater(engine, a, b), size: 2.6 }));
     for (const [a, b] of pools) {
-      town.shells.pools.push({ ...inWater(engine, a, b), left: 5 } as Pool);
+      town.systems.shells.pools.push({ ...inWater(engine, a, b), left: 5 } as Pool);
     }
     town.systems.fire.spray(engine);
     expect(town.systems.fire.all.map((f) => f.water)).toEqual(
       trees.map(([, , wet]) => (wet ? near6(3 - STEP * 2) : 3)),
     );
-    expect(town.shells.pools.map((p) => p.left)).toEqual(
+    expect(town.systems.shells.pools.map((p) => p.left)).toEqual(
       pools.map(([, , wet]) => (wet ? near6(5 - STEP * 5) : 5)),
     );
     const isWet = quench.mock.lastCall?.[0] as (x: number, y: number) => boolean;

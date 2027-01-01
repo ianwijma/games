@@ -304,9 +304,9 @@ describe("fire and rockets inside", () => {
     use(0, 0.2);
     room.run(1);
     // The floor round it burns too: those are small ones.
-    const bottles = (i: number) => at(i).town.shells.pools.filter((p) => p.wide > 2);
+    const bottles = (i: number) => at(i).town.systems.shells.pools.filter((p) => p.wide > 2);
     expect(bottles(0)).toHaveLength(1);
-    expect(at(1).town.shells.pools).toHaveLength(0);
+    expect(at(1).town.systems.shells.pools).toHaveLength(0);
     expect(place(0).people[k]?.down).toBeGreaterThan(0);
     enter(1, -1.2);
     expect(bottles(1)).toHaveLength(1);

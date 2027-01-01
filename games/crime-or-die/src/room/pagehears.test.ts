@@ -90,7 +90,7 @@ test("the order in which a page takes a message in", () => {
     return [];
   });
   called(mirror.systems.finds.all, "splice", "things to pick up");
-  called(mirror.shells.pools, "splice", "fire");
+  called(mirror.systems.shells.pools, "splice", "fire");
   vi.spyOn(mirror, "send").mockImplementation(([k]) => {
     says(`sends ${k}`);
     return 9;
@@ -181,7 +181,7 @@ describe("what goes in as it is", () => {
     expect(mirror.systems.finds.all).toEqual([
       { ...must(all.drops[0]), much: 0, from: "", shop: 0 },
     ]);
-    expect(mirror.shells.pools).toMatchObject([{ by: null, left: 3 }]);
+    expect(mirror.systems.shells.pools).toMatchObject([{ by: null, left: 3 }]);
     expect(mirror.controls([60, 40]).r).toEqual([]);
     mirror.forget();
     expect(mirror.loose).toEqual([]);
@@ -195,7 +195,7 @@ describe("what goes in as it is", () => {
     own.hears(101, { drops: [drop], pools: [pool, { ...pool, mine: false }] });
     expect(own.mirror.systems.finds.all).toEqual([{ ...drop, much: 0, from: "", shop: 77 }]);
     const { mine, ...fire } = pool;
-    expect(own.mirror.shells.pools).toEqual([
+    expect(own.mirror.systems.shells.pools).toEqual([
       { ...fire, by: own.me, shop: 77 },
       { ...fire, by: null, shop: 77 },
     ]);

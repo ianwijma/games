@@ -40,7 +40,7 @@ describe("what lies on a deck", () => {
 
   test("a fire, a bag and what somebody dropped are on the same spot of it here", () => {
     const own = sails();
-    const over = vi.spyOn(own.mirror.shells, "over");
+    const over = vi.spyOn(own.mirror.systems.shells, "over");
     own.hears(100.1, { cars: [SHIP], drops: [drop], bags: [bag], pools: [pool] });
     const there = near(12, 4);
     expect(own.mirror.systems.finds.all).toEqual([
@@ -48,7 +48,7 @@ describe("what lies on a deck", () => {
     ]);
     expect(own.mirror.systems.finds.marks).toEqual([{ ...bag, ...there }]);
     const { mine, ...fire } = pool;
-    expect(own.mirror.shells.pools).toEqual([{ ...fire, ...there, by: own.me, shop: 0 }]);
+    expect(own.mirror.systems.shells.pools).toEqual([{ ...fire, ...there, by: own.me, shop: 0 }]);
     expect(over.mock.calls).toEqual([[there.x, there.y, 2]]);
   });
 
@@ -65,8 +65,8 @@ describe("what lies on a deck", () => {
     own.hears(100.1, { cars: [ship], drops: [drop], bags: [bag], pools: [pool] });
     expect(own.numbered(7)).toBe(boat);
     const there = near(12, 4);
-    const { shells, systems } = own.mirror;
-    const { all: drops, marks } = systems.finds;
+    const { shells, finds } = own.mirror.systems;
+    const { all: drops, marks } = finds;
     expect([drops, marks, shells.pools]).toMatchObject([[there], [there], [there]]);
     expect(all).toHaveBeenCalledTimes(1);
   });
@@ -355,7 +355,7 @@ describe("loose parts of a pier", () => {
     const told = { x: raft.x + 5, y: raft.y, dir: 0.65 };
     own.mirror.hear(100.2, quiet({ rafts: [float({ ...told, look: null })] }));
     mirror.mess.stains.splice(0, 9, ...(stains as never[]));
-    mirror.shells.pools.splice(0, 9, ...(pools as never[]));
+    mirror.systems.shells.pools.splice(0, 9, ...(pools as never[]));
     mirror.systems.finds.all.splice(0, 9, ...(drops as never[]));
 
     const bodies: Rider[] = [{ x: raft.x - 1, y: raft.y }];

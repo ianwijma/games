@@ -33,6 +33,7 @@ import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Depths } from "./depths";
 import { type Effect, lastsFor, type Sight } from "./effects";
+import type { Pool } from "./flying";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import type { Guest } from "./guest";
@@ -46,7 +47,6 @@ import type { Muzzle } from "./muzzle";
 import { type Nearby, Stands } from "./nearby";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
-import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
 import { Strays } from "./strays";
@@ -136,7 +136,7 @@ import {
   tellsWhere,
   tuned,
 } from "./town/guests";
-import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
+import { bombards, crack, dice, shootsAt } from "./town/gunfire";
 import { crush, unstack } from "./town/lifting";
 import { tell } from "./town/minding";
 import { covered } from "./town/overhead";
@@ -255,13 +255,6 @@ export class Town {
   /** A page makes its own class of some of them: see `room/pagesystems.ts`. The constructor calls this, so it only makes them. */
   protected makesSystems(): Systems {
     return systemsOf(this);
-  }
-  /**
-   * Rockets and burning bottles in the air, and the fire they leave. A name that is left behind for who still asks here. When nobody does
-   * any more it goes, and the compiler finds who was forgotten: no test can tell the two names apart, because they give the same.
-   */
-  get shells(): Systems["shells"] {
-    return this.systems.shells;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -736,9 +729,6 @@ export class Town {
   dice(): number {
     return dice(this);
   }
-  launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
-    return launch(this, by, arm, from, far, out);
-  }
   bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {
     return bombards(this, at, arm, from, far, own);
   }
@@ -834,6 +824,7 @@ export class Town {
   scald(_friend: string, _much: number) {
     return scald(this, _friend, _much);
   }
+  /** Only to read: when no floor burns this is the list of the bottles itself, and not a copy. */
   get flames(): Pool[] {
     return flames(this);
   }

@@ -1,16 +1,17 @@
 /**
  * What flies for a while, and the fire of a bottle, on a street of paper: how it gets there, what stops it and what does not, what the town is
  * asked when it lands, and who burns in a pool. Everything stands right before or right behind the point where it begins to count, and of
- * nearly everything there are two. Each weapon one by one: `weapons.test.ts`. On a page: `room/mirror/shells.test.ts`.
+ * nearly everything there are two. Each weapon one by one: `play/weapons.test.ts`. On a page: `page.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import { type ArmId, numberOfArm } from "../people/arms";
-import type { Guest } from "./guest";
-import type { Nearby } from "./nearby";
-import { PATROL } from "./officer";
-import { FUSE, highAt, POOL, POOL_BURNS, type Pool, Shells, spotOf, wideOf } from "./shells";
-import { paperStreet, type Told } from "./testshells";
+import { STEP } from "../../drive/car";
+import { type ArmId, numberOfArm } from "../../people/arms";
+import { FUSE, highAt, POOL, POOL_BURNS, type Pool, wideOf } from "../../play/flying";
+import type { Guest } from "../../play/guest";
+import type { Nearby } from "../../play/nearby";
+import { PATROL } from "../../play/officer";
+import { paperStreet, type Told } from "../../play/testshells";
+import { Shells, spotOf } from "./rules";
 
 const near = (n: number) => expect.closeTo(n, 6);
 const EAST = { x: 0, y: 0, h: 0, dir: 0 };
@@ -20,7 +21,6 @@ function start() {
   const on = paperStreet();
   const shells = new Shells(on.town);
   Object.assign(on.town.systems, { shells });
-  Object.defineProperty(on.town, "shells", { value: shells });
   const ann = on.guest("ann", 0, 0);
   const sends = (
     id: ArmId,
@@ -114,7 +114,8 @@ describe("on its way", () => {
     const { shells, guest } = start();
     const [bob, cas] = [guest("bob", 5, 0, { shop: 77 }), guest("cas", 9, 0, { shop: 88 })];
     for (const who of [bob, cas]) {
-      for (const out of [false, true]) shells.shoots(who, numberOfArm("rocket"), EAST, 9, out);
+      // When nobody says so it does not go out of the window.
+      for (const out of [undefined, true]) shells.shoots(who, numberOfArm("rocket"), EAST, 9, out);
     }
     const all = shells.all.map((s) => [s.by === bob, s.near === bob.near, s.shop, s.out]);
     expect(all).toEqual([

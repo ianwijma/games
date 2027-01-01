@@ -1,11 +1,11 @@
 /**
  * What leaves their hands and flies on by itself, such as a rocket or a bottle, and the flame of a flamethrower. What happens once it flies is
- * in `shells.ts`. No screen.
+ * in `features/shells/rules.ts`. No screen.
  */
 import { comesDown, isThrown } from "../../people/arms";
 import type { Fight } from "../fight";
+import { fuseOf, SPEED } from "../flying";
 import { carOf } from "../guest";
-import { fuseOf, SPEED } from "../shells";
 import { outOf } from "../shots";
 import { further } from "../ways";
 
@@ -21,10 +21,10 @@ export function send(fight: Fight, { dir, far: points }: { dir: number; far?: nu
   if (outside && out !== undefined) {
     // From the window on it is something on the street.
     fight.smashes({ x, y, h, dir }, dir, panes);
-    me.town.launch(me, armed, outside, (rocket ? arm.reach : far) - out, true);
+    me.town.systems.shells.shoots(me, armed, outside, (rocket ? arm.reach : far) - out, true);
   } else {
     const from = outOf(carOf(me.hero), { x, y, h, dir }, far, me.hero.rides ? 1 : 0);
-    me.town.launch(me, armed, from, rocket && !me.company ? arm.reach : from.far);
+    me.town.systems.shells.shoots(me, armed, from, rocket && !me.company ? arm.reach : from.far);
   }
   const thrown = isThrown(arm.gun);
   if (!thrown) fight.bang(outside);

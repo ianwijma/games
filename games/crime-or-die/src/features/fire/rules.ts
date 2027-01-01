@@ -1,7 +1,7 @@
 /**
  * What burns until somebody puts it out, and the water for that: trees and wrecks here, a building in `rules-spread.ts`, and who goes into
  * that with a hose in `rules-hoses.ts`. How a fire engine gets there is in `traffic/brigade.ts`. Somebody who burns themselves, and the fire of
- * a bottle on the street, are everybody's: see `play/town/fire.ts` and `play/shells.ts`. No screen.
+ * a bottle on the street, are everybody's: see `play/town/fire.ts` and `play/flying.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
 import type { Guest } from "../../play/guest";
@@ -107,7 +107,7 @@ export class Fires {
       if (o.damage < 100 && o.fuse !== Infinity) town.heal(o, 80);
     }
     for (const f of this.all) if (inJet(f.x, f.y, f.size / 2)) f.water -= STEP * 2;
-    for (const p of town.shells.pools) if (inJet(p.x, p.y, 1.5)) p.left -= STEP * 5;
+    for (const p of town.systems.shells.pools) if (inJet(p.x, p.y, 1.5)) p.left -= STEP * 5;
     this.spread.quench((x, y) => inJet(x, y, 1.2));
     return from;
   }

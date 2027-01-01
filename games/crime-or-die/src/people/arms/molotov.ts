@@ -1,4 +1,4 @@
-/** A bottle that burns. What the fire does where it lands is in `play/shells.ts`. */
+/** A bottle that burns. What the fire does where it lands is in `features/shells/rules.ts`. */
 import type { ArmDef } from "../arm";
 
 export const molotov = {
