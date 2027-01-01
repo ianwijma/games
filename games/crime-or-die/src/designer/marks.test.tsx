@@ -112,6 +112,8 @@ function worldOf(
   {
     flying = null,
     ships = { all: [] },
+    closed = [],
+    strips = [],
     systems = {},
     bags = [],
     ...town
@@ -131,10 +133,11 @@ function worldOf(
       finder: { areaAt: () => ({ name: "Mint Row" }) },
     },
     town: {
-      ...{ marinas: [], waterDoors: [], closed: [], strips: [] },
+      ...{ marinas: [], waterDoors: [] },
       sea: { wind: [3, 4] },
       systems: {
         ...{ races: { course: null }, helicopters: { flying }, ships, finds: { marks: bags } },
+        desk: { closed, strips },
         ...systems,
       },
       ...{ numbered: () => null, hasSiren: () => false, crewed: () => false },
@@ -624,8 +627,7 @@ describe("the small map", () => {
     const every = read();
     expect(every).toEqual([
       ...["flow", "friends", "givers", "hits", "job", "loose", "ownBoat", "ownCars", "race"],
-      ...["town.closed", "town.finds.marks", "town.strips"],
-      "town.systems",
+      ...["town.finds.marks", "town.systems"],
     ]);
     expect(first.filter((name) => !every.includes(name))).toEqual([
       ...["banks", "dealers", "dens", "landings", "town.marinas", "town.waterDoors"],
@@ -879,7 +881,7 @@ describe("the big map", () => {
     const every = read();
     expect(every).toEqual([
       ...["flow", "friends", "givers", "hits", "job", "ownBoat", "ownCars", "race"],
-      ...["town.closed", "town.finds.marks", "town.systems", "wanted"],
+      ...["town.finds.marks", "town.systems", "wanted"],
     ]);
     expect(first.filter((name) => !every.includes(name))).toEqual([
       ...["banks", "dealers", "dens", "hospitals", "landings", "town.marinas", "town.waterDoors"],

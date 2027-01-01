@@ -8,6 +8,7 @@
 import { opensBanks } from "../features/banks/page";
 import type { Town } from "../play/town";
 import type { Head } from "./head";
+import { showsStrength } from "./mirror/desk";
 import type { PageTown } from "./pagetown";
 import { partsShow, partsTell } from "./roundparts";
 
@@ -26,9 +27,7 @@ export const TELLS: readonly ((town: Town, head: Head) => void)[] = [
 
 /** Only for a page. The owner's device knows these in another way, or works with them itself. */
 export const SHOWS: readonly ((page: PageTown, head: Head) => void)[] = [
-  (page, { police }) => {
-    page.strength = police;
-  },
+  showsStrength,
   opensBanks,
   (page, { run }) => {
     page.wallet = run?.wallet ?? null;

@@ -159,6 +159,7 @@ export function paperShips() {
           return turned;
         },
       },
+      desk: { policed: () => true },
       jobs: { keeps: (car: Loose) => kept.has(car) },
       oil: {
         all: oil,
@@ -176,7 +177,6 @@ export function paperShips() {
       clear: () => true,
       accuse: (who: Guest, heat: number) => void told.push(["accuse", who, heat]),
     },
-    policed: () => true,
     driverOf: (car: Loose) => guests.find((g) => g.hero.car === car) ?? null,
     tellsWhere: (car: Loose) => guests.some((g) => g.hero.car === car),
     cameFrom: (car: Loose, name: string) => car.from === name,

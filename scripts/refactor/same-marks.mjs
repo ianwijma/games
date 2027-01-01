@@ -30,7 +30,7 @@ const NOT_ASKED = new Set(["hero", "town", "focus"]);
  * What moved into a system of the town, by the name that it had: on a base from before that it is the same question. Whoever moves something
  * that a map asks adds it here. Then only its name is not compared any more, and what comes of it still is.
  */
-const MOVED = new Map([["town.flying", "town.systems"]]);
+const MOVED = new Map(["flying", "closed", "strips"].map((was) => [`town.${was}`, "town.systems"]));
 
 const { values, positionals: names } = parseArgs({
   allowPositionals: true,

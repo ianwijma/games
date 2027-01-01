@@ -270,7 +270,7 @@ A world that was saved before there were police has them at normal.
 | `play/police/`       | The rest of it, a file for each: who sees, calls, searches, arrests, shoots and goes |
 | `play/patrol.ts`     | One patrol car with its two officers: its orders, in and out, and to the station     |
 | `play/patrol/`       | What they do in a look: `onfoot.ts`, `inside.ts`, `shooting.ts` and `driving.ts`     |
-| `play/policecars.ts` | What they drive, in the order in which it comes. A file for each: `play/policecars/` |
+| `play/policecars.ts` | What they drive, in the order in which it comes. What each is: `play/patrolcars.ts`  |
 | `play/branches.ts`   | The kinds of police, in the order of their turns. What one can do: `play/branch.ts`  |
 | `play/blocks.ts`     | Which bridge is closed, and where spikes lie                                         |
 | `play/cutters.ts`    | Their boats: when they come, how they steer, who they hold on to and shoot at        |

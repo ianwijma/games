@@ -51,7 +51,7 @@ describe("what the town on a page hears of the head", () => {
   /** The twelve fields, and what is in each. */
   const told = (m: Mirror) => ({
     ...{ epoch: m.epoch, friendlyFire: m.friendlyFire, carry: m.carry, breaks: m.breaks },
-    ...{ strength: m.strength, wallet: m.wallet, shared: m.shared },
+    ...{ strength: m.systems.desk.strength, wallet: m.wallet, shared: m.shared },
     tellers: m.systems.banks.open,
     ...{
       garage: m.garage,

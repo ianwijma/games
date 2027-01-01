@@ -110,7 +110,7 @@ export class Jobs implements JobCrew {
       this.fresh = true;
       return true;
     }
-    const cards = cardsOf(town.flow.city.code, this.day, town.policed());
+    const cards = cardsOf(town.flow.city.code, this.day, town.systems.desk.policed());
     if (this.shut(id) !== null || !cards.includes(id)) return false;
     this.crew = [who];
     this.state = {

@@ -257,7 +257,7 @@ const STATES: Record<string, readonly [state: () => void, also?: Also]> = {
   "a closed bridge": [
     () => {
       law({ heat: 4, seen: true });
-      me.town.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 });
+      me.town.systems.desk.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 });
     },
   ],
   "lost them": [

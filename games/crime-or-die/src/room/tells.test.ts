@@ -47,7 +47,7 @@ test("the town on the owner's device hears six things, and a page five more", ()
   ]);
   // Together with the ones above. The twelfth of before is `epoch`: the page says that itself.
   expect(Object.keys(written(shows)).sort()).toEqual([
-    ...["banks.open", "hits", "shared", "strength", "wallet"],
+    ...["banks.open", "desk.strength", "hits", "shared", "wallet"],
   ]);
   // And nothing twice, or the last one would win.
   const all = written((page) => tellsPage(page, head, "ann"));
@@ -60,7 +60,7 @@ describe("the order of the lines says nothing", () => {
   /** With a town that throws when it is read, a line that looks at what another one said would show here. */
   const blind = (says: (town: PageTown) => void) => {
     const town = new Proxy(
-      { flow: { city: day.live.city }, systems: { banks: {}, dealers: {}, jobs: {} } },
+      { flow: { city: day.live.city }, systems: { banks: {}, dealers: {}, jobs: {}, desk: {} } },
       {
         get(own, name) {
           if (name in own) return Reflect.get(own, name);

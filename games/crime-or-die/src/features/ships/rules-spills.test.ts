@@ -382,7 +382,7 @@ describe("the end of it", () => {
       [null, true, 0],
     ] as const) {
       const { sea, car } = explodes({ by: by as unknown as Guest, vx: 3, vy: 2, spin: 0.1 });
-      Object.assign(sea.town, { policed: () => policed });
+      sea.town.systems.desk.policed = () => policed;
       expect(car.vx).toBe(3);
       const told = at(sea, car, BREAKS);
       expect([car.vx, car.vy, car.spin]).toEqual([0, 0, 0]);

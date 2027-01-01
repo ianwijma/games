@@ -75,7 +75,7 @@ export const DAY: Scene = {
     on.until("the guest has the cash", 1, () => on.me(1).score >= run.quota);
     on.until("the town knows that they are in there", 1, () => on.guest(1).shop !== 0);
     // While the police want them no teller takes it.
-    on.me(1).town.suspects(on.me(1), 1);
+    door.suspected(on.me(1), 1);
     on.until("the police want them", 1, () => on.me(1).heat > 0);
     on.sure("they are told why", on.me(1).unwanted === "wary");
     on.sure("the teller does not take it", !on.me(1).deposit());
