@@ -1,9 +1,8 @@
 /**
- * Their own three jobs of today on the screen (row 50): the app that shows them, and one line at the top as long as they are in
- * the middle of one. The rules are in `play/hitlist.ts`.
+ * Their own three jobs of today on the phone (row 50): three cards. The line at the top, for who is in the middle of one, is in
+ * `hitline.tsx`, and the rules are in `play/hitlist.ts`. The cards look like those of the cars that somebody wants, so that app loads the
+ * style sheet: `wanted.css`.
  */
-import { placeOf } from "./hitwhere";
-import "./wanted.css";
 import type { ReactElement } from "react";
 import { useBeat } from "../designer/beat";
 import { Picture } from "../designer/carpicture";
@@ -13,6 +12,7 @@ import type { Goal } from "../play/goal";
 import { goalOf, type Hit, type HitKind, saysOf } from "../play/hitlist";
 import { farText } from "../play/placewords";
 import type { World } from "../play/world";
+import { placeOf } from "./hitwhere";
 import type { RoomPage } from "./page";
 
 const PICTURES: Record<Exclude<HitKind, "wreck">, ReactElement> = {

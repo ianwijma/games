@@ -1,5 +1,4 @@
 /** Their own hit list on the screen of a room: the line at the top, and what it says about a job. Of that of somebody else it says nothing. */
-import "../wanted.css";
 import { newsOf } from "../../play/hitlist";
 import type { BoardPart } from "../boardpart";
 import { HitLine } from "../hitline";
