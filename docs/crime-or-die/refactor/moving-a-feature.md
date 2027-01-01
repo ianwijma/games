@@ -463,6 +463,20 @@ night is one in `NIGHTS`. Do not make another way.
 - **Something that has to happen between two things that are no system** stays a call by name in `Town.step`, with the reason in a comment. In `BEFORE` or `AFTER` it would change places.
 - **Look who shares a list.** No test saw it when two towns had one list of burning trees: make two towns, and light something in one.
 
+**From the day (X32), that is half the core:**
+
+- **Is it a guest in the round, or is it the round?** Put all of it in the folder once, with the program, and count who the guard names: for the day 30 imports in 22 files. Then what it is stays in the core, and only what somebody sees and does
+  of it is the feature. That is no smaller answer.
+- **A screen in a folder takes no value from `room/`,** and a screen nearly always asks a small question, as `madeIt(run)`. What others may ask goes to a file of its own in `play/`, a contract: types, questions, and the numbers that those are made
+  of. What only the core asks stays where it was. `play/run.ts` is the example, and `scripts/refactor/day-contract.mjs` cut it.
+- **Who takes a whole file, as `import * as days`, stops the program.** Give it the names first, by hand, in a commit of its own.
+- **Cut the screens before they move, by a program too:** `day-screens.mjs`. One file for each layer, and then the folder is only whole files.
+- **A hook that the whole board asks stays in `room/`,** as `buzz.tsx` and `jobcall.tsx`. Its card goes along. Its type stands where both can see it.
+- **What the app and a notice both say** is a second file of `app`, `app-words.ts`: `hud` may use that one, and not the other way round.
+- **Your line in `boardparts.ts` can need a row of its own** for good, between two comments: the formatter sorts `../features/…` to the front, and then your sheets load before those of others. `node scripts/check-structure.mjs` says where they went.
+- **Draw every part twice in a test,** with everything that it gets made anew, and ask for the same element. A component that is made inside a function is another one at every picture: what somebody tapped is gone, and a clock begins again.
+- **Ask every test for the second one:** two players, two days, two messages. The planter had 307 of 375 in the rules of the day, and eight mistakes about a second one still went through.
+
 ## Step 3: into the folder
 
 Copy `scripts/refactor/feature-races.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:
@@ -573,10 +587,11 @@ diff -r <the one folder> <the other> && echo the same
 **A sheet: was yours on the screen at all?** `same-styles.mjs` only compares what a walk of it has on the screen. Until #628 nobody cheated in one, so "the same" said nothing about the sheet of who stares at you in a casino. After a run ask `grep -rl 'cod-<yours>' <out>/head | wc -l`. With 0, let the game say that it is so: `whoStares` in that file gives the player an answer, and the real page draws it. Then change one pixel in the built sheet, and
 see it red.
 
-**Ask it rule by rule:** `same-sheets.mjs --base <commit> --of <your sheets>` names each rule of yours that met nothing. The day (X32) had none of its screens in there, and now 91 of its 94 rules meet something. How to add a
+**Ask it rule by rule:** `same-sheets.mjs --base <commit> --of <your sheets>` names each rule of yours that met nothing. The day (X32) had none of its screens in there, and now 91 of its 94 rules meet something.
+**To meet something is not to do something:** a rule of another sheet can win. The clock in the app Today asks for 34 pixels, and the sheet of the phone gives it 17. To see whether a rule does anything, change a pixel in that rule itself. How to add a
 stop or a scene, and what needs a friend: [the README](../../../scripts/refactor/README.md#cut-a-style-sheet-or-load-it-at-another-place).
 
-**A comparison can be green without you in it.** A name of a scene that does not exist is no error: the day asked for `indoors/days`, and every byte was the same, in three scenes without a day. So count the scenes, and look
+**A comparison can be green without you in it.** In `same-bytes.mjs` a name of a scene that does not exist is no error: the day asked for `indoors/days`, and every byte was the same, in three scenes without a day. So count the scenes, and look
 whether what is yours was there.
 
 **The speed, on a machine with others on it:** one run of old and then one of new says nothing. The police got +20% that way, and the old one differed 16% from itself. Let three play the same evening in turns, old, old once more
@@ -705,6 +720,8 @@ For the army (X15) and the police (X13). The helicopters were the first, and the
 The rotor (X14) was the first one with a line in `sound/parts.ts`:
 
 - **First it gets a file of its own, `sound/hums/<f>.ts` or `sound/ears/<f>.ts`.** Most stand in a file with others, and share a table of distances such as `REACH`. Its own number goes along.
+  One that shares nothing in there can go in step 3 at once: `moves` of your plan takes it out by name, as `feature-day.mjs` does.
+- **Read both lists of `sound/parts.ts` for one that is yours.** What you hear of a day was `bells` in the file of the sky, so no search for the day found it.
 - **It keeps its name,** `rotor`, because a list of sounds takes functions and a feature can have more than one. Its place stays: only the import changes.
 - **The loop itself stays in `sound/motors.ts`,** and its name in `sound/bank.ts`. That is a recording and no rule.
 - **`sound/order.test.ts` has the order,** in a real city. What it does not have is from how far something is heard, and what of it changes. A test of a `Hum` on paper needs no more than

@@ -34,7 +34,9 @@ its rows in [decisions.md](decisions.md).
 
 ## A day
 
-All of it is without a screen and with tests: how a day goes on is in `room/run.ts`, and what others may ask of it in `play/run.ts`.
+The rules are without a screen and with tests: how a day goes on is in `room/run.ts`, and what others may ask of it in `play/run.ts`. What
+somebody sees, hears and does of it is in `features/day/`: the morning, the app, what comes up by itself, the two sounds, the night and its
+report.
 
 | What          | How it works                                                                                               | Rows     |
 | ------------- | ---------------------------------------------------------------------------------------------------------- | -------- |
@@ -62,8 +64,8 @@ from under the clock.
 - **It warns** when you still have cash on you, because that is lost.
 - **After 24 seconds** it goes away. The 1 on the app "Today" stays until you looked at it, and there you can do the same.
 - **On NEXT DAY** you say yes by standing still, and take it back by walking off. Before the quota it says how much is still to go.
-- **How:** what it says is `room/card.ts`, when it comes `room/buzz.tsx`, the card itself `room/buzzcard.tsx`, and who stands there
-  `room/standers.ts`.
+- **How:** what it says is `room/card.ts`, when it comes `room/buzz.tsx`, the card itself `features/day/hud-message.tsx`, and who stands
+  there `room/standers.ts`.
 
 ## A night
 

@@ -370,7 +370,7 @@ export class Rides implements Timetable, Vehicles {
     return best;
   }
 
-  // --- For who travels: see `play/travel.ts` ---
+  // --- For who travels: see `features/transit/rules.ts` ---
 
   /** Where a service goes from one of its calls. */
   private endOf(s: Service, way: 1 | -1): string {

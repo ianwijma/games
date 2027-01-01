@@ -1,11 +1,11 @@
 /** What the screen knows of the game. `look.ts` makes it a few times a second, and the screen draws what is in here. */
 import type { TableView } from "../casino/table";
+import type { Board } from "../features/transit/types";
 import type { Action } from "../play/actions";
 import type { DayNow } from "../play/daynow";
 import type { HintId } from "../play/hints";
 import type { Because } from "../play/indoors";
 import type { Sign } from "../play/signpost";
-import type { Board } from "../play/travelsign";
 import type { World } from "../play/world";
 import type { Fitting } from "../shops/wear";
 import type { Plays } from "../sound/dial";

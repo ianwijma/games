@@ -16,6 +16,7 @@ import type { Hit } from "../features/hitlist/types";
 import { Rooms } from "../features/hotels/player";
 import { offers, talks } from "../features/jobs/player";
 import type { Giver, JobId } from "../features/jobs/types";
+import type { Travelling } from "../features/transit/player";
 import { gateHere, openGate } from "../features/warehouses/player";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
@@ -72,7 +73,6 @@ import type { Muzzle } from "./muzzle";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
 import type { Town } from "./town";
-import type { Travels } from "./travel";
 import { holdsOf, noOwn, type OwnSteps } from "./upgrades";
 
 /** From how far a shop is furnished, and how many stay so. */
@@ -91,7 +91,7 @@ export abstract class Indoors {
   /** The time on the clock of the timetable, the same for everybody in a room. */
   abstract time: number;
   /** Going by public transport. `travels.now` says where, when they do. */
-  abstract readonly travels: Travels | null;
+  abstract readonly travels: Travelling;
   /** They get something of the street or of a gun shop. False when they have no use for it. */
   abstract finds(what: Find): boolean;
   /** Whether this gun is theirs. */

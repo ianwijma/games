@@ -1,7 +1,7 @@
 /**
  * When the phone says something about the day by itself, while it is still in their pocket (feedback 278), how long that stays, and whether
  * there is something new in the app "Today". The quota is there, so the day can end, or a friend wants it to. `Board.tsx` asks it, because the
- * message and the app both have to know. What it says is in `card.ts`, and how it is drawn in `buzzcard.tsx`.
+ * message and the app both have to know. What it says is in `card.ts`, and how it is drawn in `features/day/hud-message.tsx`.
  */
 import type { PlayerId } from "@games/game";
 import { useCallback, useEffect, useState } from "react";

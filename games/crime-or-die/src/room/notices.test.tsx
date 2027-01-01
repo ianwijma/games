@@ -11,7 +11,6 @@ import type { Hit } from "../features/hitlist/types";
 import type { Run } from "../play/run";
 import type { BoardNow } from "./boardpart";
 import { BESIDE, NEWS, OVER, saysOf as partsSay } from "./boardparts";
-import { notices } from "./boardparts/day";
 import type { RoomPage } from "./page";
 import { newRun } from "./run";
 import type { TownEvent } from "./wire";
@@ -31,7 +30,8 @@ afterEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
-const Show = notices.Show as ComponentType<BoardNow>;
+/** Out of its list, as the board has it. */
+const Show = NEWS.find(({ id }) => id === "notices")?.Show as ComponentType<BoardNow>;
 /** Of a page only what a notice asks for: whose it is, and how late it is there. */
 const page = { me: "ann", now: 100 } as Record<string, unknown> & { me: string; now: number };
 const NAMES: Record<string, string> = { ann: "Ann", bo: "Bo" };

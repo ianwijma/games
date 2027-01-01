@@ -1103,7 +1103,8 @@ The notes:
 2. **X13:** The biggest: the town names it 41 times. `police.ts` and `patrol.ts`, 1,100 lines each, are cut here.
 3. **X19:** `fight.ts` (966 lines) is cut here.
 4. **X22:** `shops/inside.ts` (937 lines) is cut here, by subject, into `shops/inside/`. **It has no folder in `features/`:** people in shops belong to the building. Everybody indoors asks `Inside`, and `features/callers/` takes values from `visits.ts` and `comings.ts`, which a feature may not do from a feature. What was left for a folder was one file of 61 lines, `play/scuffles.ts`, and that is a part of who plays. Row 42 of [the decisions](decisions.md).
-5. **X32:** Jobs and the quota meet in the same lines of a tick: the owner of `game.ts` merges them one after the other.
+5. **X32:** Jobs and the quota meet in the same lines of a tick: the owner of `game.ts` merges them one after the other. **The run of days is the round itself, and stays in the core:** `play/run.ts` says what others may ask of it, and
+   `room/run.ts` how it goes on. Only what somebody sees and does of a day is in `features/day/`. The saves stay in `room/`, and what they did in all their lives (`stats`) is no part of a day.
 6. **X34:** Found by part F6 on 1 January 2027: it has marks, an app, a line at the top and a part of the round, and stood nowhere in this plan. All of it is in `features/hitlist/` now.
 7. **X04:** It was called "Phone callers" here. It is everybody who walks in and out of the shops, and who runs out of one and calls the police.
 8. **X33:** It was called "Snow and cash bags" here, with a folder `snow`. The snow was the job Snow Day, and that moved with the jobs (X03). What is left is what lies on the street to pick up, and the bags with cash.

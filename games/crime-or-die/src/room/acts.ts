@@ -5,9 +5,9 @@
  * found by its name.
  */
 import { GameError } from "@games/game";
+import { DAY_ACTS } from "../features/day/round";
 import { JOB_ACTS } from "../features/jobs/round";
 import type { Act, Acts, HostSide } from "./act";
-import { DAY_ACTS } from "./acts/day";
 import { RULES_ACTS } from "./acts/rules";
 import { isBag } from "./checks";
 import type { Action, Head } from "./head";

@@ -505,6 +505,33 @@ describe("what goes along with a deck", () => {
     expect(spot(here)).toEqual(is(-20, 4));
   });
 
+  test("two of everything that lies there, and on a second ship too", () => {
+    const sea = paperShips();
+    const FAR = { x: 400, y: 90, dir: 0 };
+    const [{ car }, { car: other }] = [
+      sea.ship(BEFORE.x, BEFORE.y, BEFORE.dir),
+      sea.ship(FAR.x, FAR.y, FAR.dir),
+    ];
+    const lie = () => {
+      const [x, y] = was(10, -3);
+      const [u, v] = was(-12, 5);
+      return [
+        { x, y, h: SHIP.deck },
+        { x: u, y: v, h: SHIP.deck },
+        { x: FAR.x + 7, y: FAR.y + 2, h: SHIP.deck },
+      ];
+    };
+    const [finds, pools, stains] = [lie(), lie(), lie()];
+    sea.finds.all.push(...(finds as never[]));
+    sea.shells.pools.push(...pools);
+    sea.mess.stains.push(...stains);
+    Object.assign(car, AFTER);
+    other.x += 3;
+    sea.ships.drags();
+    for (const all of [finds, pools, stains])
+      expect(all.map(spot)).toEqual([is(10, -3), is(-12, 5), near([FAR.x + 10, FAR.y + 2])]);
+  });
+
   test("bodies, bags, fire and blood, and the cash that a page knows without its height", () => {
     const { sea, moves } = moved();
     const [x, y] = was(10, -3);
