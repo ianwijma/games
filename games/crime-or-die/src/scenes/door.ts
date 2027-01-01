@@ -651,10 +651,10 @@ export { quaysOf, withQuays } from "../map/quays";
 export { ROCKET } from "../play/shells";
 export { fromShore, testShore } from "../play/testshore";
 export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
+export type { Machine } from "../traffic/atwork";
 export { CRAFT, LIES, onMapFrom } from "../traffic/ferries";
 export { onLanding } from "../traffic/ferrylanes";
 export type { Plank } from "../traffic/planks";
-export type { Machine } from "../traffic/works";
 
 /**
  * The parts of a town that are about the water. When one of them moves, only its line changes, and no scene. The game works some of them
