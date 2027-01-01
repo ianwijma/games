@@ -128,6 +128,18 @@ describe("a friend wants to go on", () => {
     }
   });
 
+  test("while the one about the quota is still on its way: that one does not come any more", () => {
+    shows(made());
+    wait(1000);
+    shows(made({ yes: ["bo"] }));
+    wait(0);
+    expect(title()).toBe("Bo calls it a day");
+    wait(2400);
+    expect(title()).toBe("Bo calls it a day");
+    wait(20_000);
+    expect(title()).toBe("Bo calls it a day");
+  });
+
   test("it takes the place of what was there, and its time begins again", () => {
     shows(made());
     wait(3400 + 20_000);
