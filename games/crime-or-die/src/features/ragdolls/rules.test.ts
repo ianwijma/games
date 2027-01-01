@@ -4,20 +4,20 @@
  * the same one in `room/dolls.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { pinsIn } from "../map/testpins";
-import type { Friend } from "../people/health";
-import { type Cause, MOST_AWAKE } from "./dolls";
-import { EARTH_RAMP } from "./height";
-import type { Kerb } from "./kerb";
-import { SHOP_FLOOR } from "./limp";
-import type { Loose } from "./loose";
-import { BOX } from "./ragdoll";
+import { STEP } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { pinsIn } from "../../map/testpins";
+import type { Friend } from "../../people/health";
+import { EARTH_RAMP } from "../../play/height";
+import type { Kerb } from "../../play/kerb";
+import { SHOP_FLOOR } from "../../play/limp";
+import type { Loose } from "../../play/loose";
+import type { Rider } from "../../play/vessel";
+import { type Cause, MOST_AWAKE } from "./rules";
+import { BOX } from "./rules-body";
 import { cm, paperStreet } from "./testdolls";
-import type { Rider } from "./vessel";
 
-const pinned = pinsIn(new URL("./dolls.json", import.meta.url));
+const pinned = pinsIn(new URL("./rules.json", import.meta.url));
 type Street = ReturnType<typeof paperStreet>;
 const SECOND = [1, 8, 20, 40, 60] as const;
 const UP = "on their feet";

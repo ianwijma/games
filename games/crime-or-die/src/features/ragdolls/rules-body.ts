@@ -5,7 +5,7 @@
  *
  * Everything lies in flat arrays and a step makes nothing new, so a phone never has to clean up after it.
  */
-import { CAR, type LimpBody, PART, WALL } from "./limp";
+import { CAR, type LimpBody, PART, WALL } from "../../play/limp";
 
 /** How many points there are: see `PART`. */
 export const PARTS = 13;
