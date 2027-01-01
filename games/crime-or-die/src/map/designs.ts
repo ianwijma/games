@@ -1,6 +1,6 @@
 /**
  * The building designs: which boxes a building is made of, and in which zones it stands. What they
- * look like (colours, windows, roofs) is in `draw/art.ts` under the same name. The game can use the
+ * look like (colours, windows, roofs) is in `draw/paint/` under the same name. The game can use the
  * boxes as walls.
  */
 import type { Design } from "./designparts";

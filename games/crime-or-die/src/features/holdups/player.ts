@@ -1,14 +1,15 @@
 /**
  * A hold-up, as whoever does it sees it: which till they could empty, how far they are, and what ends it. What is in a till and which shop
- * is closed after it: `holdups.ts`. No screen.
+ * is closed after it: `rules.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
+import { Part } from "../../play/part";
+import { hasTill, isShut } from "../../play/tills";
+import type { Wish } from "../../play/world";
 import type { Inside } from "../../shops/inside";
 import type { Person } from "../../shops/person";
 import type { Unit } from "../../shops/unit";
-import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "../holdups";
-import { Part } from "../part";
-import type { Wish } from "../world";
+import { ALONE, HELPED, stallOf, tillOf } from "./rules";
 
 /** Seconds after they emptied a till in which nobody tells them that this shop is closed. */
 const KNOWS = 6;

@@ -19,7 +19,7 @@ import type { Placed, Rect, Turn } from "./spots";
 import type { Mall, Unit } from "./unit";
 import { bag, drink, snack, wear } from "./variant";
 
-/** In the list of what is gone: this door is open for everybody, and somebody went through this room. See `play/burglary.ts`. */
+/** In the list of what is gone: this door is open for everybody, and somebody went through this room. See `features/burglary/rules.ts`. */
 export const lockKey = ({ key }: Pick<Unit, "key">, number: number): string =>
   `lock:${key}#${number}`;
 export const lootKey = ({ key }: Pick<Unit, "key">, number: number): string =>

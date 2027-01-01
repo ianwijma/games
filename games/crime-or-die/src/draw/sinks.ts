@@ -6,7 +6,8 @@ import { TRAILERS } from "../drive/vehicles";
 import type { Dropped, Loose } from "../play/loose";
 import { floatsFor, goesDown } from "../play/sinking";
 import type { Colour, Solids } from "./solids";
-import { drawTrailer, drawVehicle } from "./vehicles";
+import { drawVehicle } from "./vehicles";
+import { drawTrailer } from "./vehicles/trailers";
 import { lay } from "./water";
 
 const FOAM: Colour = [150, 176, 208];

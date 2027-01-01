@@ -1,11 +1,11 @@
 /** A hold-up on a page. Nobody empties a till here: it says which one, and how much of it they had when they let go. */
 import { hashText } from "../../map/num";
 import type { Guest } from "../../play/guest";
-import { Holdups } from "../../play/holdups";
+import type { Happenings } from "../../room/happening";
+import type { PageTown } from "../../room/pagetown";
 import { shopId } from "../../shops/company";
 import type { Unit } from "../../shops/unit";
-import type { Happenings } from "../happening";
-import type { PageTown } from "../pagetown";
+import { Holdups } from "./rules";
 
 export class HoldupsOnPage extends Holdups {
   declare protected readonly town: PageTown;

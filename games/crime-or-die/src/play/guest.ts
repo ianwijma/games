@@ -1,5 +1,6 @@
 /** Somebody who plays, as the town sees them, and their body. */
 import type { Box } from "../drive/car";
+import type { Haul } from "../features/burglary/types";
 import type { Friend } from "../people/health";
 import type { Company } from "../shops/company";
 import type { Foe } from "../shops/person";
@@ -9,7 +10,6 @@ import type { Drop } from "./drop";
 import type { Law } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
-import type { Haul } from "./loot";
 import type { Muzzle } from "./muzzle";
 import type { Nearby } from "./nearby";
 

@@ -242,7 +242,7 @@ export class Inside implements Company, ShopFloor {
     turn(p, da, db, dt);
   }
 
-  // --- A hold-up: see `play/holdups.ts` ---
+  // --- A hold-up: see `features/holdups/player.ts` ---
 
   /** Who works at the till that somebody stands at, on their feet. Null: nobody does now. */
   clerkAt(at: Point): Person | null {
