@@ -61,7 +61,7 @@
   "src/play/docks.test.ts": 23,
   "src/room/travellers.test.ts": 23,
   "src/play/hospital.test.ts": 22,
-  "src/room/burglary.test.ts": 22,
+  "src/features/burglary/motel.test.ts": 22,
   "src/play/crowd.test.ts": 21,
   "src/play/hoses.test.ts": 21,
   "src/play/transit.test.ts": 21,

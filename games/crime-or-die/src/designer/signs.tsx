@@ -1,18 +1,18 @@
 /** What comes up for a moment: where they are, a door that stays shut, and what they found. */
+import { ARMS } from "../people/arms";
 import type { Because } from "../play/indoors";
-import type { Find } from "../shops/finds";
+import type { Thing } from "../shops/finds";
 import { minded } from "./casinoeyes";
 import { speaks } from "./law";
 import type { HudNow } from "./part";
 
-/** What it says when they pick something up. */
-const FOUND: Record<Find, string> = {
-  ...{ cash: "Bag of cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
-  ...{ bullets: "Bullets", pistol: "Pistol", smg: "SMG", shotgun: "Shotgun" },
-  ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
-  ...{ grenade: "Grenades", launcher: "Grenade launcher" },
-  ...{ minigun: "Minigun", fireworks: "Fireworks", revolver: "Revolver" },
-  ...{ rifle: "Assault rifle", sniper: "Sniper rifle", teddy: "Boom Bear" },
+/** What it says when they pick something up. A weapon says that itself: see `found` in `people/arm.ts`. */
+const FOUND: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(ARMS.map((a) => [a.id, a.found?.name ?? a.label])),
+  ...({
+    ...{ cash: "Bag of cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
+    bullets: "Bullets",
+  } satisfies Record<Thing, string>),
 };
 
 /** What it says when a door stays shut for them. */
@@ -56,16 +56,6 @@ export function FoundThing({ seen: { found } }: HudNow) {
   return (
     <p className="cod-play-found" key={`found ${found.times}`} role="status">
       + {FOUND[found.what]}
-    </p>
-  );
-}
-
-/** What was in a room of a hotel. */
-export function RoomHaul({ seen: { haul } }: HudNow) {
-  if (!haul) return null;
-  return (
-    <p className="cod-play-found" data-haul key={`haul ${haul.times}`} role="status">
-      {haul.text}
     </p>
   );
 }

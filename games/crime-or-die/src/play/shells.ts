@@ -3,9 +3,10 @@
  * leaves on the street. On every page they only fly; what they do is for the town to say. No screen.
  */
 import { inBox, STEP } from "../drive/car";
-import { armOf, type Gun } from "../people/arms";
+import { ARMS, armOf, type Flying, type Gun } from "../people/arms";
 import type { Walker } from "../traffic/walker";
 import { isSoldier } from "./army";
+import type { Bang } from "./bang";
 import { BROAD } from "./chopper";
 import { carOf, type Guest } from "./guest";
 import type { Loose } from "./loose";
@@ -14,21 +15,24 @@ import type { Nearby } from "./nearby";
 import { roundAhead, trace } from "./shots";
 import type { Town } from "./town";
 
+type Flight = NonNullable<Gun["flies"]>;
+const ofEach = <T>(what: (flies: Flight) => T) =>
+  Object.fromEntries(
+    ARMS.flatMap(({ gun }) => (gun?.flies ? [[gun.shot, what(gun.flies)]] : [])),
+  ) as Readonly<Record<Flying, T>> & Readonly<Partial<Record<Gun["shot"], T>>>;
+/** How each of them flies, by its own word for that. Every weapon says that itself: see `flies` in `people/arm.ts`. */
+const FLIGHTS = ofEach((flies) => flies);
 /** Metres per second. */
-export const SPEED: Record<Shell["what"], number> = {
-  ...{ rocket: 27, molotov: 13, grenade: 14 },
-  ...{ bomb: 24, party: 19, shell: 62, teddy: 11 },
-};
-/** Seconds a grenade lies there before it goes off: long enough to run from it. A bear reaches further, so it waits longer. */
-export const FUSE = 1.2;
-const FUSES: Partial<Record<Gun["shot"], number>> = { grenade: FUSE, teddy: 2.4 };
-/** The same for anything: 0 for what goes off where it lands. */
-export const fuseOf = (what: Gun["shot"]): number => FUSES[what] ?? 0;
+export const SPEED = ofEach(({ speed }) => speed);
+/** Seconds something lies there before it goes off: 0 for what goes off where it lands. */
+export const fuseOf = (what: Gun["shot"]): number => FLIGHTS[what]?.fuse ?? 0;
+/** Of a grenade. */
+export const FUSE = fuseOf("grenade");
 /** Seconds it stays where it came down on a page, until the news of the bang is there. */
 const WAITS = 0.45;
 export interface Shell extends Muzzle {
   /** `bomb`: out of a grenade launcher. `party`: fireworks. `shell`: out of a tank. */
-  what: "rocket" | "molotov" | "grenade" | "bomb" | "party" | "shell" | "teddy";
+  what: Flying;
   /** Seconds a grenade or a bear has been lying there. */
   lies: number;
   by: Guest | null;
@@ -47,18 +51,16 @@ export interface Shell extends Muzzle {
 }
 /** How high something that comes down is, on that part of its way. Out of a tube it goes flatter than out of a hand. */
 export function highAt(what: Gun["shot"], part: number, far: number): number {
-  const flat = what === "bomb" || what === "party";
+  const flat = FLIGHTS[what]?.goes === "lobbed";
   return 1.3 * (1 - part) + Math.sin(part * Math.PI) * (flat ? 0.2 + far * 0.05 : 0.5 + far * 0.15);
 }
-/** How high the barrel of a tank lies. */
-export const BARREL = 1.95;
 /** Where it is now, and how high above the ground it began. */
 export function spotOf(s: Shell): { x: number; y: number; z: number } {
   const part = s.far > 0 ? s.gone / s.far : 1;
   // It bounces twice where it comes down.
   const hop = Math.abs(Math.sin(s.lies * 9)) * Math.max(0, 0.32 - s.lies * 0.45);
-  const flat = s.what === "rocket" ? 1.15 : s.what === "shell" ? BARREL : null;
-  const z = flat ?? (s.lies > 0 ? 0.08 + hop : highAt(s.what, part, s.far));
+  const { high } = FLIGHTS[s.what];
+  const z = high ?? (s.lies > 0 ? 0.08 + hop : highAt(s.what, part, s.far));
   return { x: s.x + Math.cos(s.dir) * s.gone, y: s.y + Math.sin(s.dir) * s.gone, z };
 }
 
@@ -94,28 +96,18 @@ export const POOL_HURTS = 14;
 /** Seconds between two times that it does something, and what it does to a car, a second. */
 const [EVERY, CAR] = [0.1, 26];
 const MOST_POOLS = 24;
-/** What a rocket does: see `Bang` in `bang.ts`. It pays nothing itself, only for what explodes after it. */
-export const ROCKET = { wrecks: 5.5, pushes: 10.5, spreads: false, pays: 0 };
-/** The same for a grenade: smaller, or nobody would ever buy the rocket. */
-const GRENADE = { wrecks: 3.4, pushes: 7.5, spreads: false, pays: 0 };
-/**
- * Out of the launcher they are smaller again, because six of them come in three seconds. And fireworks mostly scare: they
- * dent a car, and never blow it up at once.
- */
-const BOMB = { wrecks: 2.7, pushes: 6, spreads: false, pays: 0 };
-const PARTY = { wrecks: 0, pushes: 3.8, spreads: false, pays: 0 };
-/** Out of a tank: no bigger than a rocket, but made to go through armour. */
-const SHELL = { wrecks: 4.6, pushes: 9, spreads: false, pays: 0, pierces: 2.2 };
-/** Out of a bear: more than a rocket, because it is slow and nobody can buy one. */
-const TEDDY = { wrecks: 6.5, pushes: 12, spreads: false, pays: 0 };
-const BANGS: Record<Exclude<Shell["what"], "molotov">, typeof ROCKET & { pierces?: number }> = {
-  ...{ rocket: ROCKET, grenade: GRENADE, bomb: BOMB, party: PARTY, shell: SHELL, teddy: TEDDY },
-};
-/** How far those reach between the walls of a shop. All the others: see `BOOM` in `bang.ts`. */
-const INSIDE: Partial<Record<Shell["what"], number>> = { party: PARTY.pushes, teddy: 9 };
+/** What each of them does where it goes off. It pays nothing itself, only for what explodes after it. Null: it burns. */
+const BANGS = ofEach(({ bang }): Bang | null => {
+  if (!bang) return null;
+  const { wrecks, pushes, ...more } = bang;
+  return { wrecks, pushes, spreads: false, pays: 0, ...more };
+});
+export const ROCKET = BANGS.rocket as Bang;
 /** Metres round the spot where it comes down: the fire of a bottle, or what the bang wrecks. */
-export const wideOf = (what: Gun["shot"]): number =>
-  what in BANGS ? Math.max(1.2, BANGS[what as keyof typeof BANGS].wrecks) : POOL;
+export const wideOf = (what: Gun["shot"]): number => {
+  const bang = BANGS[what];
+  return bang ? Math.max(1.2, bang.wrecks) : POOL;
+};
 /** What a rocket does to the police helicopter, of the 100 it can take, and how big that looks up there. */
 const [INTO_IT, IN_THE_AIR] = [50, 5];
 
@@ -213,7 +205,7 @@ export class Shells {
   /** A page heard the bang, or sees the fire: what came down there is gone. */
   over(x: number, y: number, far: number) {
     // A page can be a bit behind, so a rocket can still be on its way there.
-    const waits = (o: Shell) => (o.what === "molotov" ? FUSE : fuseOf(o.what));
+    const waits = (o: Shell) => (BANGS[o.what] ? fuseOf(o.what) : FUSE);
     const late = (o: Shell) => waits(o) === 0 || o.lies > waits(o) - FUSE / 2;
     for (const s of this.all.filter((o) => o.rests > 0 || late(o))) {
       const at = spotOf(s);
@@ -244,14 +236,15 @@ export class Shells {
   private lands(s: Shell) {
     const { town } = this;
     const { x, y } = spotOf(s);
-    if (s.what !== "molotov") {
+    const bang = BANGS[s.what];
+    if (bang) {
       const party = s.what === "party";
       const { h, shop, by } = s;
       if (shop === 0) {
-        if (party) town.show({ kind: "party", x, y, h, size: PARTY.pushes });
+        if (party) town.show({ kind: "party", x, y, h, size: bang.pushes });
         if (party) town.throughWindow(x, y, h, by);
-        town.burst({ x, y, h }, BANGS[s.what], by, null, s.out);
-      } else town.boom(x, y, h, shop, by, INSIDE[s.what]);
+        town.burst({ x, y, h }, bang, by, null, s.out);
+      } else town.boom(x, y, h, shop, by, FLIGHTS[s.what].inside);
       // Whatever is left there burns.
       if (party) town.spread.catches(x, y, h, shop, 4, by);
       return;

@@ -28,6 +28,7 @@
  */
 import { STEP } from "../drive/car";
 import { BanksOnPage } from "../features/banks/page";
+import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { DocksOnPage } from "../features/docks/page";
 import { HoldupsOnPage } from "../features/holdups/page";
@@ -54,6 +55,7 @@ export interface PageSystems extends Systems {
   readonly callers: CallersOnPage;
   readonly banks: BanksOnPage;
   readonly holdups: HoldupsOnPage;
+  readonly burglaries: BurglariesOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -74,6 +76,7 @@ export const PAGE_CLASSES: {
   callers: CallersOnPage,
   banks: BanksOnPage,
   holdups: HoldupsOnPage,
+  burglaries: BurglariesOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

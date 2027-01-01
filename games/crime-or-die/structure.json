@@ -223,6 +223,7 @@
     }
   },
   "contracts": {
+    "people/arm.ts": ["people/arms.ts"],
     "designer/part.ts": ["designer/hudparts.ts"],
     "designer/apppart.ts": ["designer/ownapps.tsx", "room/apps.tsx"],
     "room/apppart.ts": ["room/apps.tsx"],
@@ -288,8 +289,6 @@
         "Setting",
         "Settings",
         "SUBURBS",
-        "TextSetting",
-        "ToggleSetting",
         "ULTRA",
         "Value",
         "ZONE_LABELS",
@@ -368,7 +367,6 @@
       "play/blocks.ts",
       "play/blows.ts",
       "play/branches.ts",
-      "play/burglary.ts",
       "play/cargo.ts",
       "play/cashvan.ts",
       "play/casinos.ts",
@@ -431,13 +429,16 @@
     ["room/pagesystems.ts", "room/part.ts"],
     [
       "traffic/belonging.ts",
+      "traffic/boarding.ts",
       "traffic/brigade.ts",
+      "traffic/filling.ts",
       "traffic/flow.ts",
       "traffic/freight.ts",
       "traffic/hurting.ts",
       "traffic/joining.ts",
       "traffic/people.ts",
-      "traffic/rescue.ts"
+      "traffic/rescue.ts",
+      "traffic/sending.ts"
     ],
     ["scenes/bots.ts", "scenes/evening.ts", "scenes/long.ts"],
     ["designer/navigate.tsx", "designer/transit.tsx"],

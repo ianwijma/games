@@ -30,9 +30,6 @@ export const EVENTS = {
   got(page, e, myself) {
     if (e.to === myself) page.me?.finds(e.what);
   },
-  haul(page, e, myself) {
-    if (e.to === myself) page.me?.hauled(e);
-  },
   gain(page, e, myself) {
     if (e.to === myself) page.me?.gains(e, e.x, e.y);
   },

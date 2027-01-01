@@ -245,6 +245,12 @@ export const TRUCKS = [
   "packhorse",
 ] as const;
 
+/**
+ * What is on the road. **Nobody can add one here:** it is the first group of `FLEET`, so every vehicle of the groups behind it would get
+ * another number, on the network and in every save. And `trafficIn` picks the cars that drive around by themselves only out of this group.
+ * So a new one behind the last group can be driven, parked and sent, but it does not come by in the traffic. Whoever wants that has to let
+ * `trafficIn` look further first, and that changes which cars drive in every city.
+ */
 export const VEHICLES: Vehicle[] = [
   make(
     "pipkin",
@@ -965,7 +971,10 @@ export function seatsIn(v: Vehicle): number {
   return v.drive === "tractor" || v.drive === "tracks" || v.name === "boxgrabber" ? 1 : 4;
 }
 
-/** Everything there is. Both sides of a room count in it, so new ones go at the end. */
+/**
+ * Everything there is. Both sides of a room count in it, so new ones go at the end: in a group of their own behind the last one, or at the
+ * end of that one. Never in a group that another one stands behind. See `VEHICLES` for what such a new one cannot do.
+ */
 export const FLEET: readonly Vehicle[] = [
   ...VEHICLES,
   ...[...CARGO, ...FLOATS, ...SHIPS, ...RACERS, ...YACHTS, ...FERRIES, ...CARTS],

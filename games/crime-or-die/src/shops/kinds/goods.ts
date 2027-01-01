@@ -1,8 +1,22 @@
 /** Things to have: from guns to goldfish. */
+import { type Arm, type ArmId, inOrder } from "../../people/arms";
 import type { ShopKind } from "../kind";
 import { RESPRAY } from "../lawconsts";
+import { waresOf } from "../wares";
 import { COLD, DIM, item, MIXED, NEON, WARM, WHITE } from "./shades";
 
+/**
+ * Every weapon that is for sale, in the order of the buttons: these, then the bullets and the vest, and then the newer ones. What each costs
+ * is in its own file. One that is not named here comes behind all of them.
+ */
+const OLDER: readonly ArmId[] = [
+  ...(["pistol", "shotgun", "smg", "molotov", "grenade", "flamer", "rocket"] as const),
+];
+const NEWER: readonly ArmId[] = [
+  ...(["fireworks", "launcher", "minigun", "revolver", "rifle", "sniper"] as const),
+];
+const isOlder = ({ id }: Arm) => OLDER.includes(id);
+const WEAPONS = inOrder([...OLDER, ...NEWER]);
 export const GUNS: ShopKind = {
   id: "guns",
   name: "Kickback & Sons",
@@ -41,21 +55,10 @@ export const GUNS: ShopKind = {
     { thing: "safe", rule: "back", count: [1, 1] },
   ],
   goods: [
-    item("Pistol", 400, "pistol"),
-    item("Shotgun", 900, "shotgun"),
-    item("SMG", 1200, "smg"),
-    item("3 molotovs", 90, "molotov"),
-    item("3 grenades", 150, "grenade"),
-    item("Flamethrower", 1800, "flamer"),
-    item("Rocket launcher", 3500, "rocket"),
+    ...waresOf(WEAPONS.filter(isOlder)),
     item("Box of bullets", 60, "bullets"),
     item("Vest", 350, "vest"),
-    item("Fireworks", 600, "fireworks"),
-    item("Grenade launcher", 2800, "launcher"),
-    item("Minigun", 6500, "minigun"),
-    item("Revolver", 700, "revolver"),
-    item("Assault rifle", 2200, "rifle"),
-    item("Sniper rifle", 3000, "sniper"),
+    ...waresOf(WEAPONS.filter((a) => !isOlder(a))),
   ],
 };
 
