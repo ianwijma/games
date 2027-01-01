@@ -98,7 +98,7 @@ export const NAMED = {
   till: HOLDUPS,
   strips: {
     street: ({ life, world, clock }) => {
-      for (const o of world.town.strips) drawStrip(life, o, clock);
+      for (const o of world.town.systems.desk.strips) drawStrip(life, o, clock);
     },
   },
   lasers: ARMY,

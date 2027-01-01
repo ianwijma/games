@@ -1109,7 +1109,7 @@ describe("every report of one message", () => {
 
   test("they are judged by where somebody was in the message before", () => {
     const { live, town, ann } = open();
-    const asked = vi.spyOn(town, "suspects").mockReturnValue(undefined);
+    const asked = vi.spyOn(town.systems.desk, "suspects").mockReturnValue(undefined);
     const pose = must(ann.pose);
     ann.pose = { ...pose, shop: SHOP };
     const says = (n: number, shop: number) =>

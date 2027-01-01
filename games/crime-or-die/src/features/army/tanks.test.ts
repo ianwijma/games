@@ -173,7 +173,7 @@ describe("in a tank", () => {
       town.shootsAt({ x: HERE.x + 5, y: HERE.y, h: 0 }, me, 1, "army");
     }
     expect(mugged).not.toHaveBeenCalled();
-    town.strips.push({ x: tank.x, y: tank.y, dir: 0, long: 8, out: true } as never);
+    town.systems.desk.strips.push({ x: tank.x, y: tank.y, dir: 0, long: 8, out: true } as never);
     run(0.3);
     expect(tank.flat).toBe(false);
   });

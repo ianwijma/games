@@ -5,17 +5,12 @@
  * one player, without those that are gone. Of the carrier, the black car and the patrol car there is no end from some heat on, so nothing
  * below them comes then. A new one goes above those. One without `many` can stand anywhere: something else sends it.
  *
- * What stands in a line are numbers and words only, so the rules, the drawing and the sound can all ask it. Those of the army are in the
- * rules of its folder, that come along with it. `law.ts` never takes anything from here: these take
- * their heat from there.
+ * What stands in a line are numbers and words only, so the rules, the drawing and the sound can all ask it. They are in the rules of the
+ * police and of the army, that come along with them. `law.ts` never takes anything from here: these take their heat from there.
  */
 import { carrier, tank } from "../features/army/rules";
+import { CARS } from "./police";
 import type { PatrolName, PoliceCar, Side } from "./policecar";
-import { agents } from "./policecars/agents";
-import { boat } from "./policecars/boat";
-import { patrol } from "./policecars/patrol";
-import { riot } from "./policecars/riot";
-import { van } from "./policecars/van";
 
 /** The compiler says here which car has a name and no line: as a name that is missing in `{}`. A line without a name does not fit `PoliceCar`. */
 const together = <List extends readonly PoliceCar[]>(
@@ -27,11 +22,11 @@ export const POLICE_CARS: readonly PoliceCar[] = together(
     // Each on a line of its own, so two that come at the same time do not change the same one.
     tank,
     carrier,
-    riot,
-    van,
-    agents,
-    patrol,
-    boat,
+    CARS.riot,
+    CARS.van,
+    CARS.agents,
+    CARS.patrol,
+    CARS.boat,
   ] as const,
   {},
 );

@@ -306,7 +306,7 @@ describe("spikes", () => {
 
     const own = start();
     const car = own.seat();
-    own.town.strips.push({ ...strip, x: HERE.x + 5, y: HERE.y });
+    own.town.systems.desk.strips.push({ ...strip, x: HERE.x + 5, y: HERE.y });
     vi.spyOn(own.police.blocks, "tick").mockImplementation(() => {});
     own.run(3, { gas: 1 });
     expect(car.flat).toBe(true);
@@ -327,7 +327,7 @@ describe("spikes", () => {
     run(0.4, {}, () => {
       Object.assign(car, { x: HERE.x, y: HERE.y, dir: 0, vx: 15, vy: 0 });
     });
-    const [lies] = town.strips;
+    const [lies] = town.systems.desk.strips;
     if (!lies) throw new Error("no strip");
     expect(lies.out).toBe(false);
     const far = Math.hypot(lies.x - HERE.x, lies.y - HERE.y);
@@ -339,7 +339,7 @@ describe("spikes", () => {
     run(0.3, {}, () => {
       Object.assign(car, { ...at, dir: lies.dir, vx: 0, vy: 0 });
     });
-    expect(town.strips[0]?.out).toBe(true);
+    expect(town.systems.desk.strips[0]?.out).toBe(true);
     // The one who laid it stands at the side of the road, and not in it.
     const [unit] = police.units.filter((u) => u.post);
     expect(unit?.onStreet).toHaveLength(1);
@@ -347,7 +347,7 @@ describe("spikes", () => {
     // Without heat it is taken away again.
     police.forgives(me);
     run(0.3);
-    expect(town.strips).toHaveLength(0);
+    expect(town.systems.desk.strips).toHaveLength(0);
     expect(police.units.every((u) => !u.post)).toBe(true);
   });
 });
@@ -366,15 +366,15 @@ describe("a closed bridge", () => {
     const { me, police, town, run } = own;
     police.accuse(me, 2);
     run(0.3);
-    expect(town.closed).toHaveLength(0);
+    expect(town.systems.desk.closed).toHaveLength(0);
     police.accuse(me, WAR);
     run(3);
-    expect(town.closed).toHaveLength(FORCES.normal.closes);
+    expect(town.systems.desk.closed).toHaveLength(FORCES.normal.closes);
     expect(police.blocks.ends.length).toBeGreaterThan(2);
     police.forgives(me);
     run(0.3);
-    expect(town.closed).toHaveLength(0);
-    expect(town.strips).toHaveLength(0);
+    expect(town.systems.desk.closed).toHaveLength(0);
+    expect(town.systems.desk.strips).toHaveLength(0);
   });
 
   test("cars stand across the whole road, with spikes in front and officers beside them", () => {
@@ -384,7 +384,7 @@ describe("a closed bridge", () => {
     run(3);
     const posts = police.units.filter((u) => u.post);
     expect(posts.length).toBeGreaterThanOrEqual(Math.floor((mouth.half * 2) / 5.2));
-    const [closed] = town.closed;
+    const [closed] = town.systems.desk.closed;
     if (!closed) throw new Error("not closed");
     /** Metres past the middle of the closed spot, and to its side. */
     const at = (o: { x: number; y: number }) => {
@@ -397,7 +397,7 @@ describe("a closed bridge", () => {
       expect((sides[k] as number) - (sides[k - 1] as number)).toBeLessThan(4.9 + 1.7);
     }
     expect(Math.abs(sides[0] as number)).toBeGreaterThan(closed.half - 4.5);
-    const [lies] = town.strips;
+    const [lies] = town.systems.desk.strips;
     if (!lies) throw new Error("no spikes");
     // First the spikes, then the cars, and the officers behind those.
     expect(at(lies)[0]).toBeLessThan(-3);
@@ -420,7 +420,7 @@ describe("a closed bridge", () => {
     // They saw it.
     police.accuse(me, WAR);
     run(0.3);
-    expect(town.closed).toHaveLength(0);
+    expect(town.systems.desk.closed).toHaveLength(0);
     expect(posts.map((u) => u.post)).toEqual(posts.map(() => null));
     expect(posts.filter((u) => u.file?.who === me)).toHaveLength(2);
   });

@@ -218,7 +218,7 @@ describe("giving up", () => {
     const { me, town, waits } = start();
     waits();
     // The town looks at them when it hears of it.
-    const yields = vi.spyOn(town, "yields").mockImplementation(() => {
+    const yields = vi.spyOn(town.systems.desk, "yields").mockImplementation(() => {
       expect(me.givesIn).toBe(true);
     });
     me.law.cuffs = true;

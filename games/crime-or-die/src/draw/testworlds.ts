@@ -139,7 +139,7 @@ function fight(s: Studio, city: City): Picture {
     town.shells.launch(null, numberOfArm(arm), from, 12, me.near, 0);
   }
   for (const shell of town.shells.all) shell.gone = 4;
-  town.strips.push(
+  town.systems.desk.strips.push(
     { id: 1, x: x + 8, y: y + 5, dir: 0, long: 3, out: true },
     { id: 2, x: x + 6, y: y + 5, dir: 0, long: 2, out: false },
   );
@@ -760,7 +760,7 @@ function everything(s: Studio, city: City): Picture {
   town.shells.pools.push({ ...pool, x: x + 6, y: y - 5 });
   const from = { x: x + 1, y: y - 6, h: 0, dir: 0.4 };
   town.shells.launch(null, numberOfArm("rocket"), from, 12, me.near, 0);
-  town.strips.push({ id: 1, x: x + 6, y: y + 2, dir: 0, long: 3, out: true });
+  town.systems.desk.strips.push({ id: 1, x: x + 6, y: y + 2, dir: 0, long: 3, out: true });
   town.police.chopper.flying = {
     ...{ x: x + 3, y: y + 2, lx: x + 3, ly: y + 2, gx: x, gy: y + 4, h: 9, dir: 0.5 },
     ...{ sees: true, whole: 0.5, falls: false, army: true, gun: "fires" },

@@ -3,6 +3,7 @@
  * a spike strip in front of a car. One crossing always stays open (row 42). See docs/crime-or-die/police.md. No screen.
  */
 import { speedOf } from "../drive/car";
+import { colourOf, vehicleOf } from "../drive/vehicles";
 import { hash } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import { aheadOf } from "../traffic/ways";
@@ -96,8 +97,8 @@ export class Blocks implements Branch {
   private tells() {
     const { town } = this.police;
     const all = [...this.closed.flatMap((c) => c.strip ?? []), ...this.traps.map((t) => t.strip)];
-    town.strips.splice(0, town.strips.length, ...all);
-    town.closed.splice(0, town.closed.length, ...this.closed.map((c) => c.mouth));
+    town.systems.desk.strips.splice(0, town.systems.desk.strips.length, ...all);
+    town.systems.desk.closed.splice(0, town.systems.desk.closed.length, ...this.closed.map((c) => c.mouth));
   }
 
   // --- Bridges ---
@@ -186,7 +187,9 @@ export class Blocks implements Branch {
   /** One patrol car that stays where it is, with an officer beside it and one at the wheel. */
   private posts(at: Spot, dir: number, post: Spot & { dir: number }, file: File): Patrol {
     const { police } = this;
-    const car = police.town.patrolCar(at.x, at.y, dir);
+    // Out of nowhere, where nobody looks.
+    const vehicle = vehicleOf("patrol");
+    const car = police.town.free(vehicle, colourOf(vehicle, 0.5), 0.5, at.x, at.y, dir);
     car.aboard = [0, 1].map((k) => lookOf(CREW.officer, hash(++this.made, k, 5, 91)));
     const unit = new Patrol(police);
     unit.adopt(car);

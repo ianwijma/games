@@ -26,6 +26,7 @@ import { Ships } from "../features/ships/rules";
 import { Warehouses } from "../features/warehouses/rules";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
+import { Desk } from "./police";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";
@@ -88,6 +89,7 @@ export const SYSTEM_CLASSES = {
   ships: Ships,
   casinos: Casinos,
   warehouses: Warehouses,
+  desk: Desk,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -164,7 +166,7 @@ export const SAILORS: readonly Owner[] = [(town) => town.police, (town) => town.
 /** A step after the cars moved, before the trailers slide. */
 export const AFTER: readonly Step[] = [
   (town) => town.systems.ships.step(STEP),
-  (town) => town.spikes(),
+  (town) => town.systems.desk.spikes(),
   (town) => town.police.fly(STEP),
 ];
 

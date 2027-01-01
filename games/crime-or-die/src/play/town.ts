@@ -27,7 +27,6 @@ import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
 import { type Bang, BOOM, STARS } from "./bang";
-import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { policeOf } from "./branches";
 import { chopsOf, garageOnRight } from "./chops";
@@ -44,7 +43,6 @@ import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { type HoseLine, Hoses } from "./hoses";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
-import type { Strength } from "./law";
 import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
 import type { Marina } from "./marinas";
@@ -173,7 +171,7 @@ import {
   tuned,
 } from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
-import { covered, patrolCar, spikes } from "./town/lawmen";
+import { covered } from "./town/overhead";
 import { crush, unstack } from "./town/lifting";
 import { isAfloat, type Spot, slips, trample } from "./town/piers";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
@@ -239,9 +237,6 @@ export class Town {
   /** What takes part in a step and is no field of its own any more. */
   readonly systems: Systems;
   readonly guests: Guest[] = [];
-  /** Spikes on the road, and the bridges that the police closed. */
-  readonly strips: Strip[] = [];
-  readonly closed: Mouth[] = [];
   /** The waves of the weather, and the wakes of boats. */
   readonly sea: Sea;
   /** How much grip the weather leaves: 1 when it is dry. */
@@ -462,23 +457,6 @@ export class Town {
     this.police.forgetsLooks(who);
     this.systems.casinos.forgets(who);
   }
-  /** Whoever sits in the back of a patrol car does not want to wait until it is there. */
-  yields() {}
-  /** How strong the police are here, and whether there are any at all. */
-  forces(): Strength {
-    return this.police.strength;
-  }
-  policed(): boolean {
-    return this.forces() !== "off";
-  }
-  /** An officer in a station saw what somebody did there. Only the page of who plays there knows that. */
-  suspects(who: Guest, heat: number) {
-    this.police.raided(who, heat);
-  }
-  /** Officers in a station got hold of somebody. They are there already, so nobody has to drive. */
-  caught(who: Guest) {
-    this.police.forgives(who);
-  }
   /** They helped this friend long enough. Whoever keeps count lets them get up. */
   helpUp(_friend: string) {}
 
@@ -665,19 +643,11 @@ export class Town {
     return crewed(this, car);
   }
 
-  // --- The police on the road, and what hides somebody from above: see `town/lawmen.ts` ---
+  // --- What hides somebody from above: see `town/overhead.ts` ---
 
   covered(who: Guest, x: number, y: number, h: number): boolean {
     return covered(this, who, x, y, h);
   }
-  patrolCar(x: number, y: number, dir: number): Loose {
-    return patrolCar(this, x, y, dir);
-  }
-  spikes() {
-    return spikes(this);
-  }
-  /** Where every car of a player was a moment ago: it can go a few metres between two reports. */
-  readonly rolled = new WeakMap<Loose, { x: number; y: number }>();
 
   // --- Off a pile, and what is below something that falls: see `town/lifting.ts` ---
 

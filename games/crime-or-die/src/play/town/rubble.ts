@@ -91,7 +91,7 @@ export function tearDown(
     const coins = by ? town.systems.casinos.broken(key, by) : 0;
     if (by && coins > 0) {
       town.earn(by, coins, x, y, true);
-      if (town.policed()) town.police.raided(by, 1);
+      if (town.systems.desk.policed()) town.police.raided(by, 1);
     }
   }
   town.stands.take(key, x, y);

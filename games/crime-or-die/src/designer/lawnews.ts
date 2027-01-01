@@ -30,9 +30,9 @@ export function lawNews(
     const guards = said && world.now - said.at < NEWS / 1000 ? said.what : null;
     const free = !law.cuffs && !arrested && !gone;
     const own = carOf(hero);
-    if (law.heat > 0 && town.closed.length > shut) [news, newsAt] = ["bridge", now];
+    if (law.heat > 0 && town.systems.desk.closed.length > shut) [news, newsAt] = ["bridge", now];
     if (own?.flat && own !== limps) [news, newsAt] = ["flat", now];
-    [shut, limps] = [town.closed.length, own?.flat ? own : null];
+    [shut, limps] = [town.systems.desk.closed.length, own?.flat ? own : null];
     const { flying } = town.systems.helicopters;
     const lit = flying?.sees === true && law.heat >= AIR && law.seen;
     if (lit && !found) [news, newsAt] = [flying?.army ? "guns" : "air", now];

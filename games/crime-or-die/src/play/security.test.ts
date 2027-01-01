@@ -130,7 +130,7 @@ describe("the guards of a hospital", () => {
   test("whoever goes on with all of them there gets the police, once", () => {
     const { world, s, run } = start();
     vi.spyOn(world.fight, "beaten").mockImplementation(() => {});
-    const suspects = vi.spyOn(world.town, "suspects");
+    const suspects = vi.spyOn(world.town.systems.desk, "suspects");
     for (let k = 0; k < 4; k++) world.offends(s, visitor(s), true);
     run(4);
     expect(suspects).not.toHaveBeenCalled();

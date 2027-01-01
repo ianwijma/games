@@ -52,7 +52,7 @@ export class Caught extends Part {
   /** They stand in a station of a city that has police. */
   private get guarded(): Inside | null {
     const { inside, town } = this.me;
-    return inside?.unit.mall?.civic?.site.what === "police" && town.policed() ? inside : null;
+    return inside?.unit.mall?.civic?.site.what === "police" && town.systems.desk.policed() ? inside : null;
   }
   /**
    * Something the police in a station do not like (row 322): `person` is who they hit, or null when they take something or
@@ -67,7 +67,7 @@ export class Caught extends Part {
     const { x, y } = this.me.hero;
     const seen = inside.alert(inside.toRoom(x, y), loud);
     const works = person !== null && inside.people[person]?.duty?.crew.works === true;
-    if (seen > 0 || works) this.me.town.suspects(this.me, 2);
+    if (seen > 0 || works) this.me.town.systems.desk.suspects(this.me, 2);
   }
   /** Officers in there go after who the police want, and hold on to them when they can. */
   dodges() {
@@ -94,7 +94,7 @@ export class Caught extends Part {
     if (this.me.grab < 1) return;
     this.me.grab = 0;
     inside.calm();
-    this.me.town.caught(this.me);
+    this.me.town.systems.desk.caught(this.me);
     this.me.jailed();
   }
   /** How many shots that were already, for the dice. */
@@ -102,7 +102,7 @@ export class Caught extends Part {
   /** The officers in there shoot, as well and as often as those on the street. Only this page knows where they stand. */
   private underFire(inside: Inside, at: Point) {
     const { hero, town } = this.me;
-    const strength = town.forces();
+    const strength = town.systems.desk.forces();
     if (strength === "off") return;
     const { aims, guns } = FORCES[strength];
     for (const p of inside.shoots(at, STEP, guns)) {

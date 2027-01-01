@@ -47,7 +47,7 @@ test("the town on the owner's device hears six things, and a page five more", ()
   ]);
   // Together with the ones above. The twelfth of before is `epoch`: the page says that itself.
   expect(Object.keys(written(shows)).sort()).toEqual([
-    ...["banks.open", "hits", "shared", "strength", "wallet"],
+    ...["banks.open", "desk.strength", "hits", "shared", "wallet"],
   ]);
   // And nothing twice, or the last one would win.
   const all = written((page) => tellsPage(page, head, "ann"));

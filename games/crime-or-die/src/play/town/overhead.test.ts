@@ -56,31 +56,31 @@ test("a patrol car out of nowhere has the looks of the police, and was nothing b
 
 test("spikes: a player on foot does not end it for who comes after them", () => {
   const { town, me, make } = start();
-  town.strips.push({ id: 1, x: HERE.x + 10, y: HERE.y, dir: 0, long: 6, out: true });
+  town.systems.desk.strips.push({ id: 1, x: HERE.x + 10, y: HERE.y, dir: 0, long: 6, out: true });
   const car = make("merrow");
   const onFoot = { hero: { ...me.hero, car: null } } as unknown as Guest;
   town.guests.unshift(onFoot);
   me.hero.car = car;
-  town.spikes();
+  town.systems.desk.spikes();
   car.x += 20;
-  town.spikes();
+  town.systems.desk.spikes();
   expect(car.flat).toBe(true);
 });
 
 test("spikes: from where the car was in the step before, on the street, and not twice", () => {
   const { town, me, make } = start();
   const show = vi.spyOn(town, "show");
-  town.strips.push({ id: 1, x: HERE.x + 10, y: HERE.y, dir: 0, long: 6, out: true });
+  town.systems.desk.strips.push({ id: 1, x: HERE.x + 10, y: HERE.y, dir: 0, long: 6, out: true });
   /** Two steps: before the strip, and then past it. */
   const over = (car: Loose, more: Partial<Loose> = {}) => {
     me.hero.car = car;
     Object.assign(car, { x: HERE.x, y: HERE.y });
-    town.spikes();
+    town.systems.desk.spikes();
     Object.assign(car, { x: HERE.x + 20, y: HERE.y + 1, ...more });
-    town.spikes();
+    town.systems.desk.spikes();
     return car.flat;
   };
-  town.spikes();
+  town.systems.desk.spikes();
   const car = make("merrow");
   expect(over(car)).toBe(true);
   const shatter = { kind: "shatter", h: 0, vx: 0, vy: 0, made: "metal" };
@@ -100,10 +100,10 @@ test("spikes: from where the car was in the step before, on the street, and not 
   // The first step of a car that is past them already: nobody saw it come over them.
   const past = make("merrow", { x: HERE.x + 20 });
   me.hero.car = past;
-  town.spikes();
-  town.spikes();
+  town.systems.desk.spikes();
+  town.systems.desk.spikes();
   expect(past.flat).toBeFalsy();
   // And a strip that is still rolled up.
-  for (const strip of town.strips) strip.out = false;
+  for (const strip of town.systems.desk.strips) strip.out = false;
   expect(over(make("merrow"))).toBeFalsy();
 });

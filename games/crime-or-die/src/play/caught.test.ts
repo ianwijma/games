@@ -44,10 +44,11 @@ const start = (isNew = false, where: object = POLICE) => {
   Object.assign(hero, { x: HERE.x + 1, y: HERE.y + 2 });
   me.was = { x: hero.x, y: hero.y };
   const at = inside.toRoom(hero.x, hero.y);
-  const policed = vi.spyOn(town, "policed").mockReturnValue(true);
-  const forces = vi.spyOn(town, "forces").mockReturnValue("normal");
-  const caught = vi.spyOn(town, "caught").mockImplementation(nothing);
-  const suspects = vi.spyOn(town, "suspects").mockImplementation(nothing);
+  const { desk } = town.systems;
+  const policed = vi.spyOn(desk, "policed").mockReturnValue(true);
+  const forces = vi.spyOn(desk, "forces").mockReturnValue("normal");
+  const caught = vi.spyOn(desk, "caught").mockImplementation(nothing);
+  const suspects = vi.spyOn(desk, "suspects").mockImplementation(nothing);
   const guards = vi.spyOn(me.security, "offends").mockImplementation(nothing);
   const seen = vi.spyOn(me.fight, "seen").mockImplementation(nothing);
   const beaten = vi.spyOn(me.fight, "beaten").mockImplementation(nothing);
@@ -231,7 +232,7 @@ describe("something that nobody in there likes", () => {
     expect(guards).toHaveBeenCalledTimes(1);
     policed.mockReturnValue(true);
     expect(hears(own).length).toBe(1);
-    expect(town.policed()).toBe(true);
+    expect(town.systems.desk.policed()).toBe(true);
     for (const what of ["hospital", "prison"]) {
       const other = start(false, { mall: { civic: { site: { what } } } });
       other.inside.alert.mockReturnValue(1);

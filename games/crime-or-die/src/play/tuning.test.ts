@@ -164,7 +164,7 @@ describe("at the wheel", () => {
       const { car, town, police, run } = start({ nitro: 0, tyres });
       vi.spyOn(police.blocks, "tick").mockImplementation(() => {});
       const strip: Strip = { id: 1, x: HERE.x + 5, y: HERE.y, dir: 0, long: 6, out: true };
-      town.strips.push(strip);
+      town.systems.desk.strips.push(strip);
       run(3, { gas: 1 });
       return car.flat;
     };
