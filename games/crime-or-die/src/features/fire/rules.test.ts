@@ -220,6 +220,16 @@ test("the fire brigade hears of all that still burns: trees, wrecks and building
   expect(town.systems.fire.all).toHaveLength(1);
 });
 
+test("a shop that catches fire from a wreck is known to the fire brigade in the same step", () => {
+  const { town, flow, blazes, glass } = start();
+  const house = { x: 9 } as never;
+  const burning: never[] = [];
+  vi.spyOn(town.systems.fire.spread, "blazes", "get").mockImplementation(() => burning);
+  glass.mockImplementation(() => void burning.push(house));
+  blazes();
+  expect(flow.blazes).toEqual([house]);
+});
+
 // --- Water ---
 
 /** So many metres along the jet of a fire engine, and to the right of it. */
