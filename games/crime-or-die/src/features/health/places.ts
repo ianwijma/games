@@ -1,7 +1,7 @@
 /** Where somebody can wake up: the hospitals, and the prison. That one is by its lodge: there you get in. */
+import type { PlacePart } from "../../play/placepart";
+import { byDoor } from "../../play/placewords";
 import { civicDoor } from "../../shops/civic";
-import type { PlacePart } from "../placepart";
-import { byDoor } from "../placewords";
 
 export const hospitals: PlacePart = {
   list: ({ hospitals, hero }) => ({

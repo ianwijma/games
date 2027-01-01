@@ -1,6 +1,6 @@
 /** Helping a friend up, on a page: that somebody did goes up as a report, and that they were helped up themselves comes down as a number. */
-import { FirstAid } from "../../play/firstaid";
-import type { PageTown } from "../pagetown";
+import type { PageTown } from "../../room/pagetown";
+import { FirstAid } from "./rules";
 
 export class FirstAidOnPage extends FirstAid {
   declare protected readonly town: PageTown;

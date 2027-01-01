@@ -54,7 +54,7 @@
     "room/module.ts": [
       "designer/designer.css",
       "features/casino/hud.css",
-      "designer/down.css",
+      "features/health/hud.css",
       "designer/cardtable.css",
       "designer/bettable.css",
       "designer/dice/table.css",
@@ -93,7 +93,7 @@
     "maker/Designer.tsx": [
       "designer/designer.css",
       "features/casino/hud.css",
-      "designer/down.css",
+      "features/health/hud.css",
       "designer/cardtable.css",
       "designer/bettable.css",
       "designer/dice/table.css",
@@ -388,7 +388,6 @@
       "play/fight/sending.ts",
       "play/fight/shooting.ts",
       "play/fight/trigger.ts",
-      "play/firstaid.ts",
       "play/floor.ts",
       "play/headquarters.ts",
       "play/keptout.ts",

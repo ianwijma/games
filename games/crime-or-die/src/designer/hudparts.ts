@@ -13,9 +13,9 @@
  */
 import { BURGLARY } from "../features/burglary/hud";
 import { CASINO } from "../features/casino/hud";
+import { EYELIDS, HOSPITAL_BED, ON_THE_GROUND } from "../features/health/hud";
 import { HANDCUFFS } from "../features/police/hud";
 import { DEPARTURES, NEXT_STOPS } from "../features/transit/hud";
-import { EYELIDS, HOSPITAL_BED, ON_THE_GROUND } from "./healthparts";
 import { Police, Sinks } from "./lawparts";
 import type { HudPart } from "./part";
 import { CasinoTable, ForSale, WhichColour } from "./shopparts";
