@@ -1,7 +1,8 @@
 /**
  * What one line of the list of police cars is: something that the police, the FBI or the army drive. Only types, and it knows none of the
  * lines: the list of them is in `policecars.ts`. How big one is stands in the lists of `drive/vehicles/`, and how it looks in
- * `draw/vehicles/services.ts`, both under the same name. How fast it goes is in `drive/vehicles/drives.ts`.
+ * `draw/vehicles/services.ts`, and for the boat in `draw/boats.ts`, all under the same name. How fast it goes is in
+ * `drive/vehicles/drives.ts`.
  */
 import type { CREW } from "../people/folk";
 

@@ -94,7 +94,10 @@ describe("bites out of a building", () => {
     const { stands } = begin();
     const before = codeOf(stands.wallsOf(PLAIN));
     stands.take(nameOf(PLAIN, 0, 0, 999), PLAIN.x, PLAIN.y);
-    expect(stands.bitesNear(PLAIN.x, PLAIN.y, 20)).toEqual([]);
+    const asked = vi.spyOn(stands, "blocksOf");
+    // That it is none is remembered too: nobody works it out again in the next picture.
+    for (let k = 0; k < 3; k++) expect(stands.bitesNear(PLAIN.x, PLAIN.y, 20)).toEqual([]);
+    expect(asked).toHaveBeenCalledTimes(1);
     const now = stands.wallsOf(PLAIN);
     expect(codeOf(now).count).toBe(before.count);
   });

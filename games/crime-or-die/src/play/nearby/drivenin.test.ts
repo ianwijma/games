@@ -8,7 +8,8 @@ import { levelsOf, roomOf } from "../../shops/floors";
 import { frontKey, type Piece, piecesOf } from "../../shops/pieces";
 import type { Mall, Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
-import { CLOSE, STRIP } from "./close";
+import { CLOSE, STILL, STRIP } from "./close";
+import { hollow } from "./drivenin";
 import { askew, begin, city, codeOf, isSolid, onHouse, square } from "./teststands";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -257,6 +258,25 @@ describe("what still stands of it", () => {
     const inThere = stands.panelsNear(...middle(u)).filter((p) => p.piece);
     const now = [stands.wallsOf(u.house), inThere].map(codeOf).map((o) => [o.count, o.code]);
     expect(now).toEqual([walls, panels]);
+  });
+
+  test("a strip that is just as wide as a wall goes along with it, and a bit wider it stays", () => {
+    const { stands } = begin();
+    const { house } = SHOP;
+    // No shop is open, so nothing else is taken out of this box in the middle of the building.
+    vi.spyOn(stands, "unitsOf").mockReturnValue([]);
+    const left = (wide: number) =>
+      hollow(stands, house, [{ x: house.x, y: house.y, dir: 0, long: 5, wide, ...STILL }]).length;
+    expect([left(STRIP), left(STRIP + 0.01)]).toEqual([0, 1]);
+  });
+
+  test("what is in the way comes out of the room that the stands keep", () => {
+    const { stands } = opened(SHOP);
+    const { room, pieces } = stands.roomIn(SHOP);
+    const one = pieces[3] as Piece;
+    vi.spyOn(stands, "roomIn").mockReturnValue({ room, pieces: [one] });
+    const seen = stands.panelsNear(...middle(SHOP)).filter((p) => p.piece);
+    expect(seen.map((p) => p.key)).toEqual([one.key]);
   });
 
   test("what stands in there is in the way like a fence, as far as anybody looks", () => {
