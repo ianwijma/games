@@ -1,18 +1,19 @@
 /** The army at heat 6: how you get there, who comes and in what, how they shoot, their medic, and no ambulances. */
 import { describe, expect, test, vi } from "vitest";
-import { speedOf } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { CREW, lookOf } from "../people/folk";
-import { GUN } from "../shops/lawconsts";
-import type { Walker } from "../traffic/walker";
-import { CARRIER, DROPS, isSoldier, MENDS, paddingOf, SQUAD, shooterFor } from "./army";
-import { ALL_OUT, ARMY, chanceOf, FORCES, forHeat, MOST_HEAT, WORSE } from "./law";
-import type { Patrol } from "./patrol";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
+import { speedOf } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { CREW, lookOf } from "../../people/folk";
+import { DROPS, isSoldier, paddingOf, shooterFor } from "../../play/army";
+import { ALL_OUT, ARMY, chanceOf, FORCES, forHeat, MOST_HEAT, WORSE } from "../../play/law";
+import type { Patrol } from "../../play/patrol";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { GUN } from "../../shops/lawconsts";
+import type { Walker } from "../../traffic/walker";
+import { CARRIER, MENDS, SQUAD } from "./rules-numbers";
 import { ownOf } from "./testsquad";
 
 vi.setConfig({ testTimeout: 60_000 });

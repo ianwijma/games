@@ -521,6 +521,26 @@ For the army (X15) and the police (X13). The helicopters were the first, and the
 - **`police.alone`, `hides`, `recognises`, `provoked`, `enraged` and `dice`** are all that it asks of the police. `testair.ts` in its folder has those on paper.
 - **Its old test in a real street, `chase.test.ts`, also has two things of the police alone:** how the heat goes up, and what heat 5 pays. X13 can take those out.
 
+**The army (X15) is a kind of police without a turn.** It comes in the cars of the police, as a `Patrol`. So it has one class, `Army`, last in `play/branches.ts`:
+
+- **`Police`, `Patrol` and `Town` call it by name,** seven times, each where that code stood. Who calls what, and when, is a table at the top of `branches.ts`. A method in
+  `Branch` that only one kind has would hide the order.
+- **No state moved.** What it knows of a war is in the `File`, and the gun of a tank and whom a medic helps are with the `Patrol`. The patrol asks `army.gun()` for its gun and
+  knows it by a type from `types.ts`. The class holds only `police`, and `KEEPS_NOTHING` allows that.
+- **TypeScript refuses a class that shares no name with `Branch`.** `declare readonly tick?: never` helps, and leaves nothing in the code: `having("tick")` does not see it.
+- **A line of `play/policecars.ts` comes from `rules.ts` too.** But only once that is in the folder: before, the guard counts that list into the circle of types. And the program
+  cannot empty a file. So both cars went in by hand, in a commit right before the run.
+- **Those rules take no values from `play/patrol.ts`,** or there is a circle of values: that one takes the list. Values that both need are in `play/afoot.ts`. They do take the
+  types `Patrol` and `Officer` from there.
+- **`people/arms.ts` is a list too.** A feature does not ask it for the number of a weapon. The cannon has its number in `play/army.ts`.
+- **The circle of types is still there.** The rules and the turret left `typeCircles` in `structure.json` only because the guard does not count the files of a feature in it. The
+  types still go round: `Police` has the list, the list has `Army`, and `Army` takes the type `Police`.
+- **For X13: so that has to be solved with a contract in `play/`.** Once `Police` is in a feature, the army and the helicopters may not take its type any more. What the army asks
+  of it: `now`, `town`, `strength`, `files`, `units`, `dice`, `clear`, `dispatch` and `nextFor`, and of a `Patrol` what is visible there.
+- **For X13: of the army, `patrol.ts` still has what depends on `this.army` in the middle of a function:** no siren, how far they run, where a carrier stops, the way round their own
+  car, and who shoots out of the window.
+- **`same-police.mjs` has an evening in a tank.** Play it with `--at tank --seconds 75`: in the usual 30 only the first squads come.
+
 ## Your sound
 
 The rotor (X14) was the first one with a line in `sound/parts.ts`:

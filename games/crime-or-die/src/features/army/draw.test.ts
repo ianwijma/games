@@ -3,16 +3,16 @@
  * trembles. In a real street, with layers that only write down what they are told.
  */
 import { describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { CREW, lookOf } from "../people/folk";
-import type { Loose } from "../play/loose";
-import { PLAIN, testSpot } from "../play/testspot";
-import { sameStreet } from "../play/teststreet";
-import type { Walker } from "../traffic/walker";
-import { NAMED } from "./drawers";
-import { PATTERN } from "./solids";
+import { NAMED } from "../../draw/drawers";
+import { PATTERN } from "../../draw/solids";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { CREW, lookOf } from "../../people/folk";
+import type { Loose } from "../../play/loose";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { sameStreet } from "../../play/teststreet";
+import type { Walker } from "../../traffic/walker";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

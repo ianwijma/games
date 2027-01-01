@@ -1,28 +1,29 @@
 /**
  * What the army does in one look of the police: whom its medic helps, who takes a rocket launcher, how its tank drives, where no ambulance
  * comes, and how a war begins. One look at a time, in a real street with only who the test puts there, so everybody stands exactly where it
- * just counts. Whole fights are in `army.test.ts` and `tanks.test.ts`, which car comes when in `policelists.test.ts`.
+ * just counts. Whole fights are in `squads.test.ts` and `tanks.test.ts`, which car comes when in `play/policelists.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF } from "../drive/car";
-import { FLEET, type Rgb, vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { CREW, lookOf } from "../people/folk";
-import type { Walker } from "../traffic/walker";
-import { CARRIER, MENDS, SQUAD, TANK } from "./army";
-import { isOurs } from "./armyrules";
-import type { Guest } from "./guest";
-import { ALL_OUT, ARMY, FORCES, QUIET_BEAT } from "./law";
-import type { Loose } from "./loose";
-import { Patrol } from "./patrol";
-import { TICK } from "./patroltick";
-import { Police } from "./police";
-import { ofArmy } from "./policecars";
-import type { File } from "./policefile";
-import type { Premises } from "./premises";
-import { PLAIN, testSpot } from "./testspot";
-import { asked, sameStreet } from "./teststreet";
+import { HANDS_OFF } from "../../drive/car";
+import { FLEET, type Rgb, vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { CREW, lookOf } from "../../people/folk";
+import { TANK } from "../../play/army";
+import type { Guest } from "../../play/guest";
+import { ALL_OUT, ARMY, FORCES, QUIET_BEAT } from "../../play/law";
+import type { Loose } from "../../play/loose";
+import { Patrol } from "../../play/patrol";
+import { TICK } from "../../play/patroltick";
+import { Police } from "../../play/police";
+import { ofArmy } from "../../play/policecars";
+import type { File } from "../../play/policefile";
+import type { Premises } from "../../play/premises";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { asked, sameStreet } from "../../play/teststreet";
+import type { Walker } from "../../traffic/walker";
+import { isOurs } from "./rules";
+import { CARRIER, MENDS, SQUAD } from "./rules-numbers";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
@@ -287,6 +288,21 @@ describe("how the medic helps", () => {
     expect(long(second)).toBe(first);
   });
 
+  test("who is thrown down herself helps nobody until she is up again", () => {
+    const { look, unit, medic, o, kneels } = helps(1);
+    Object.assign(medic, { state: "fly" });
+    look(unit);
+    expect([o.task, kneels()]).toEqual([null, false]);
+    Object.assign(medic, { state: "work" });
+    look(unit);
+    const { mends } = o;
+    expect(kneels()).toBe(true);
+    expect(mends).toBeCloseTo(MENDS - TICK, 9);
+    Object.assign(medic, { state: "fly" });
+    look(unit);
+    expect(o.mends).toBe(mends);
+  });
+
   test("she stands up when who lies there is somewhere else", () => {
     const { look, unit, down, kneels } = helps(1);
     look(unit);
@@ -515,6 +531,26 @@ describe("how a tank drives", () => {
       return Math.sign(own.unit.wish.turn);
     };
     expect([turns(20), turns(-20)]).toEqual([1, -1]);
+  });
+
+  test("when it does not get any further it backs away for a moment, and turns the other way", () => {
+    for (const side of [20, -20]) {
+      const { unit, look, hero } = tankAt(60);
+      Object.assign(hero, { y: HERE.y + side });
+      const goesOn = () => unit.wish.brake === 0;
+      let looks = 0;
+      do {
+        look(unit);
+        looks++;
+      } while (goesOn() && looks < 50);
+      // Nine tenths of a second of gas, and then it gives up.
+      expect(looks * TICK).toBeGreaterThan(0.9);
+      expect(looks * TICK).toBeLessThan(1.3);
+      expect(unit.wish).toEqual({ ...HANDS_OFF, brake: 1, turn: -Math.sign(side) });
+      for (looks = 0; !goesOn() && looks < 50; looks++) look(unit);
+      expect(looks).toBeGreaterThan(10);
+      expect(unit.wish.gas).toBe(1);
+    }
   });
 
   test("its gun hears whom it sees, or only where they were", () => {

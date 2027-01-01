@@ -5,6 +5,7 @@
  */
 import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
+import type { Gun } from "../features/army/types";
 import { numberOfArm } from "../people/arms";
 import type { Look } from "../people/look";
 import type { Body } from "../traffic/body";
@@ -29,7 +30,6 @@ import type { File } from "./policefile";
 import type { Premises, Spot } from "./premises";
 import { windowOf } from "./shots";
 import { BODY } from "./shove";
-import type { Gun } from "./turret";
 
 /** Metres per second: after somebody at heat 1, 2 and 3, on the way to a call, looking around, and to the station. */
 const FAST = { chase: [23, 27, 31], call: 17, look: 8, haul: 17, leave: 10 } as const;
