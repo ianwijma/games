@@ -1,6 +1,6 @@
 /**
- * A building on fire, for who is on the street (feedback 266). What burns in there is up to `play/spread.ts`, and the hoses of who puts it
- * out are in `brigade.ts`.
+ * A building on fire, for who is on the street (feedback 266). What burns in there is up to `features/fire/rules-spread.ts`, and the hoses of
+ * who puts it out are in `features/fire/draw.ts`.
  */
 import type { Pool } from "../play/shells";
 import { type Flare, puff } from "./blast";

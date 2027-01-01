@@ -1,6 +1,6 @@
 /**
  * Fire on a page: what somebody sets on fire goes up as a report, and not every tenth of a second again, and the water out of their own
- * engine is only to look at. What the owner's device does with it: `hear.test.ts`. What a page hears of fire: `pagehears.test.ts`.
+ * engine is only to look at. What the owner's device does with it: `room/hear.test.ts`. What a page hears of fire: `room/pagehears.test.ts`.
  */
 import { beforeEach, expect, test } from "vitest";
 import { vehicleOf } from "../../drive/vehicles";

@@ -1,6 +1,6 @@
 /**
  * Firefighters with a hose, rule by rule, in buildings of paper (`testhoses.ts`): who they pick, which door and which stairs they take, when
- * the water comes, and how they get back. The fire stands still in here, but for what they put out. In a real city: `hoses.test.ts`.
+ * the water comes, and how they get back. The fire stands still in here, but for what they put out. In a real city: `inside.test.ts`.
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { House } from "../../map/finder";

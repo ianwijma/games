@@ -1,7 +1,7 @@
 /**
  * Fire and water, on the town alone: trees and wrecks that burn until somebody comes or nobody does, and the jet of a fire engine. All that
  * stands around is made by hand, right before or right behind the point where it begins to count. The fire brigade itself is in
- * `play/fire.test.ts`, and who runs around on fire in `torch.test.ts`.
+ * `engine.test.ts`, and who runs around on fire in `play/town/torch.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";

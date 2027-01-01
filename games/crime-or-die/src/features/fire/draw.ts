@@ -1,6 +1,6 @@
 /**
  * A tree on fire, the water that puts a fire out, and the hoses of who goes into a building for that. What is seen of such a building from
- * the street is in `burning.ts`.
+ * the street is in `draw/burning.ts`.
  */
 import { flames, puff } from "../../draw/blast";
 import type { Layers } from "../../draw/layers";

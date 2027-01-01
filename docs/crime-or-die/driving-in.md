@@ -146,8 +146,8 @@ Measured with nobody in their way, for a fire that begins in the middle of a gro
 - **You can help:** with the water of a stolen engine.
 - **When everybody is more than 260 metres away** it goes out by itself, two minutes after it began.
 - **An ambulance** needs time as well: somebody calls after 20 to 32 seconds.
-- **How:** `shops/squares.ts` cuts the floor in squares, and knows which walls and stairs are beside each. `play/spread.ts` lets it
-  burn, only on the owner's device. `traffic/brigade.ts` has the fire brigade, and `play/hoses.ts` who goes inside. For the others a
+- **How:** `shops/squares.ts` cuts the floor in squares, and knows which walls and stairs are beside each. `features/fire/rules-spread.ts` lets it
+  burn, only on the owner's device. `traffic/brigade.ts` has the fire brigade, and `features/fire/rules-hoses.ts` who goes inside. For the others a
   flame is a small pool of fire, a hose a line with a few bends, and a black square is one more name in the list of what is broken,
   `char:<floor>:<column>_<row>`. So it is in a save too. Who is upstairs only hears of who is on that floor.
 

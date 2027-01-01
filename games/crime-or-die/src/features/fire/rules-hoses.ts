@@ -1,7 +1,7 @@
 /**
  * Firefighters in a building (feedback 267). Each of them takes a hose off the engine, runs in through a door, and puts out one
  * flame after the other, up the stairs too. The hose lies where they went, and when it is over they walk back along it. How the
- * fire goes on is in `spread.ts`, and how the engine gets there in `traffic/brigade.ts`. No screen, and no dice.
+ * fire goes on is in `rules-spread.ts`, and how the engine gets there in `traffic/brigade.ts`. No screen, and no dice.
  */
 import type { House } from "../../map/finder";
 import { hashText } from "../../map/num";

@@ -429,7 +429,7 @@ export class Spread {
       this.out(next);
     }
   }
-  /** Somebody stands before this flame with a hose, for so many seconds more: see `hoses.ts`. */
+  /** Somebody stands before this flame with a hose, for so many seconds more: see `rules-hoses.ts`. */
   soak(f: Flame, dt: number) {
     const fire = this.fires.get(nameOf(f.in.house));
     if (!fire) return;

@@ -1,6 +1,7 @@
 /**
  * Fire that is everybody's: who runs around on fire until they fall, all that burns on the ground in one list, and where the flame of a
- * flamethrower ends. What burns until somebody puts it out is in `play/fires.ts`, and the fire of a bottle in `play/shells.ts`. No screen.
+ * flamethrower ends. What burns until somebody puts it out is in `features/fire/rules.ts`, and the fire of a bottle in `play/shells.ts`. No
+ * screen.
  */
 import type { Walker } from "../../traffic/walker";
 import type { Guest } from "../guest";

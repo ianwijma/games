@@ -1,4 +1,7 @@
-/** Fire, and the water on its way to it. */
+/**
+ * All fire on the ground, in one list: of bottles, of the floor of a shop, and what is seen of that from the street. Trees that burn and the
+ * water are in `features/fire/wire.ts`.
+ */
 import { OUTSIDE, type Pool } from "../../play/shells";
 import { isHall } from "../../shops/company";
 import type { Around } from "../around";
