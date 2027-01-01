@@ -18,7 +18,7 @@ export type State =
   | "fight"
   /** On duty: somebody else moves them. */
   | "work"
-  /** Stands still and calls the police. Who keeps count of that is `play/police.ts`. */
+  /** Stands still and calls the police. Who keeps count of that is `features/police/rules-calls.ts`. */
   | "call";
 
 /** Whoever somebody on the street is angry at. */

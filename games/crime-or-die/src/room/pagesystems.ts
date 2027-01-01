@@ -42,6 +42,7 @@ import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { JobsOnPage } from "../features/jobs/page";
 import { OilOnPage } from "../features/oil/page";
+import { DeskOnPage } from "../features/police/page";
 import { RacesOnPage } from "../features/races/page";
 import { RaftsOnPage } from "../features/rafts/page";
 import { Ragdolls } from "../features/ragdolls/rules";
@@ -50,7 +51,6 @@ import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { Safehouses } from "../play/waterdoor";
-import { DeskOnPage } from "./mirror/desk";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 

@@ -1,6 +1,6 @@
 /**
  * Hiding in a big bin with a lid (feedback 356, decision 565): which one they can get into, where they get out again, and whether
- * it is still there. What the police know about it is in `play/police.ts`. No screen.
+ * it is still there. What the police know about it is in `features/police/`. No screen.
  */
 import { inBox } from "../../drive/car";
 import { SPOT } from "../../map/types";

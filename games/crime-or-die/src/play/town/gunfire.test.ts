@@ -1,7 +1,7 @@
 /**
  * Shots at somebody who plays, on the town alone: how far past them a miss goes, what is in the way, what a hit costs them or their car,
  * and who sees it. The dice are in the hand of the test, and everything stands right before or right behind the point where it begins to
- * count. With police who decide by themselves when to shoot: `play/war.test.ts`.
+ * count. With police who decide by themselves when to shoot: `features/police/war.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";

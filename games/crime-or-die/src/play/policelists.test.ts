@@ -5,13 +5,13 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF } from "../drive/car";
 import { FLEET, type Rgb, vehicleOf } from "../drive/vehicles";
+import { Cutter } from "../features/police/rules-cutters";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { CREW, lookOf } from "../people/folk";
 import { KNOWN } from "../shops/lawconsts";
 import type { Body } from "../traffic/body";
 import { policeOf } from "./branches";
-import { Cutter } from "./cutters";
 import type { Guest } from "./guest";
 import { QUIET_BEAT, type Strength } from "./law";
 import type { Loose } from "./loose";
