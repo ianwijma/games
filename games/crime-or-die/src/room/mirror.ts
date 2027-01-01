@@ -3,13 +3,11 @@
  * But what the player touches moves at once: a car they hit flies off here first, and a moment later the
  * version of the owner's device takes over. What they did goes there as reports. No screen.
  */
-import { tiltOf } from "../drive/heft";
 import { isBoat, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
-import { heightAt } from "../map/terrain";
 import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
-import { lastsFor, SWIMS } from "../play/effects";
+import { SWIMS, lastsFor } from "../play/effects";
 import { DEALS, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
 import type { Kerb, ParkedLook } from "../play/kerb";
@@ -30,29 +28,18 @@ import type { Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
 import { happened } from "./happenings";
 import type { Gone } from "./head";
-import { type Followed, followed, hearsCar, OWN, rolls } from "./mirror/cars";
-import { type MirrorFlow, Shown } from "./mirror/flow";
+import { OWN, followed, hearsCar, rolls, type Followed } from "./mirror/cars";
+import { Shown, type MirrorFlow } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
-import { poseOf } from "./mirror/pose";
 import { felt, meets } from "./mirror/ramming";
 import { getsNumber, leftSeat, leftWheel, sits, stepOut } from "./mirror/seats";
 import { StreetOnPage } from "./mirror/street";
 import { TrafficOnPage } from "./mirror/traffic";
-import { BREAKS, FOLLOWS, NIGHTS, type PageSystems, PICTURES, pageSystemsOf } from "./pagesystems";
+import { BREAKS, FOLLOWS, NIGHTS, PICTURES, pageSystemsOf, type PageSystems } from "./pagesystems";
 import { hears } from "./parts";
 import type { Took } from "./saved";
-import {
-  type Controls,
-  MOST_LINES,
-  MOST_REPORTS,
-  NEUTRAL,
-  type Near,
-  type Pose,
-  packControls,
-  type Report,
-  soundOfCar,
-  type TownEvent,
-} from "./wire";
+import { MOST_LINES, MOST_REPORTS, type Controls, type Near, type Report, type TownEvent } from "./wire";
+import { controls } from "./mirror/saying";
 
 /**
  * Whoever drives a car that is not the player's. What stands round them only their own page knows, so here that is nothing.
@@ -101,8 +88,8 @@ export class Mirror extends Town {
   shownAt = Number.NaN;
 
   /** What the owner's device did not confirm yet, and the number of the first of those. */
-  private readonly reports: Report[] = [];
-  private first = 1;
+  readonly reports: Report[] = [];
+  first = 1;
   /** The report that put them in their car, the one that got them out, and the last one about money. */
   boarded = 0;
   outed = 0;
@@ -174,65 +161,10 @@ export class Mirror extends Town {
     return this.cars.get(car)?.id ?? 0;
   }
 
-  /** Where the player is and what they did, for the owner's device. */
+
+
   controls(see: [number, number]): Controls {
-    const { me } = this;
-    if (!me) return { ...NEUTRAL, see, n: this.first, r: [...this.reports] };
-    const { hero, shop } = me;
-    const { car } = hero;
-    const state = poseOf(me);
-    const level = me.travels?.level;
-    const { terrain } = this.flow.city;
-    const pose: Pose = {
-      x: hero.x,
-      y: hero.y,
-      // On a platform or a train: how high that lies above the street, or below it.
-      h: level ? level.high - heightAt(terrain, hero.x, hero.y) : hero.h,
-      z: hero.z + me.above,
-      dir: Math.atan2(hero.dy, hero.dx),
-      v: hero.v,
-      state,
-      shop,
-      burns: this.mess.burns(hero),
-      sprays: me.jet !== null,
-      helmet: me.helmet,
-      health: me.vitals.health,
-      armour: me.vitals.armour,
-      left: me.vitals.left,
-      arm: me.fight.armed,
-      blows: me.fight.blows,
-      sound: car ? soundOfCar(me.horn, me.radio) : 0,
-    };
-    const t = car?.trailer;
-    const wheels = car && {
-      ref: this.refTo(car),
-      x: car.x,
-      y: car.y,
-      dir: car.dir % (Math.PI * 200),
-      vx: car.vx,
-      vy: car.vy,
-      spin: car.spin,
-      h: car.h,
-      vh: car.vh,
-      steer: car.steer,
-      braking: car.braking,
-      burst: car.burst === true,
-      dim: car.dim === true,
-      damage: Math.min(100, car.damage),
-      mends: car.mends & 255,
-      tilt: tiltOf(car),
-      arm: car.arm ?? null,
-      trailer: t ? { x: t.x, y: t.y, dir: t.dir % (Math.PI * 200) } : null,
-    };
-    // As long as it is not known which town listens, the numbers can be wrong. Then they wait here.
-    const r = this.fresh ? [] : this.reports;
-    // Before the town said what they had, this page would only take it away from them.
-    const g = this.arrives ? null : me.fight.gear;
-    const own = { p: pose, w: wheels, k: this.systems.docks.rig(me), g, want: false };
-    // On a ferry it has to say when they were there: a tenth of a second later that is three metres further.
-    const { ships } = this.systems;
-    const moment = ships.ferryUnder(car ?? hero) ? { at: ships.clock ?? this.flow.time } : {};
-    return packControls({ ...own, ...moment, see, n: this.first, r });
+    return controls(this, see);
   }
 
   // --- What comes in ---
@@ -333,9 +265,9 @@ export class Mirror extends Town {
   }
 
   /** Nothing came in yet. */
-  private fresh = true;
+  fresh = true;
   /** This page is new, so it does not know yet whether they sit in a car. */
-  private arrives = true;
+  arrives = true;
   /** After a reload they still sit in the car they were in, as soon as its looks are here. */
   returns = false;
   /** The owner's device begins again, or this page was away: what is known here does not count any more. Of what: `BREAKS`. */
