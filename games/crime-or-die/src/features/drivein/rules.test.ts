@@ -1,7 +1,7 @@
 /**
  * Going through walls and glass, on the town alone: how fast a car has to be, what of the building breaks, what is left of its speed, and
  * what an explosion before a front does. The shops here are made by hand, so everything is right before or right behind the point where it
- * begins to count. With real shops and a whole drive: `play/drivein.test.ts` and `play/bites.test.ts`.
+ * begins to count. With real shops and a whole drive: `visit.test.ts` and `play/bites.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { type Box, harm } from "../../drive/car";

@@ -63,7 +63,7 @@ export function crash(town: Town, car: Loose) {
   for (const w of near.wallsAt(car.h)) {
     if (w.bar && car.vehicle.high < 2.75) continue;
     if (w.low && town.systems.drivein.over(car, w, driver)) continue;
-    // Of an open building that is a panel: see `ram`.
+    // Of an open building that is a panel: see `ram` of `features/drivein/rules.ts`.
     if (w.piece) continue;
     const { vx, vy } = car;
     const hard = collide(car, w);

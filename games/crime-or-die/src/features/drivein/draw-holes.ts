@@ -1,4 +1,4 @@
-/** The holes in the front of a building, where something is broken. It has a file of its own because part X23 takes it along. */
+/** The holes in the front of a building, where something is broken. What lies there on the ground a room draws too: `draw/room/broken.ts`. */
 import { PANE, rubble, shards } from "../../draw/room/broken";
 import type { Solids } from "../../draw/solids";
 import type { Piece } from "../../shops/pieces";

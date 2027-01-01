@@ -18,7 +18,7 @@ export function drawFronts({ life, world, indoors: { shop } }: Street) {
   }
 }
 
-/** Holes in houses, and what is in there. They are cut out of the house as well: `houses` in `viewstreet.ts` does that. */
+/** Holes in houses, and what is in there. They are cut out of the house as well: `houses` in `draw/viewstreet.ts` does that. */
 export function drawBites({ life, world: { taken, town }, camera }: Street) {
   const near = town.stands.bitesNear(camera.x, camera.y, FAR).slice(0, MOST_BITES);
   for (const b of near) drawBite(life.solids, b, taken);
