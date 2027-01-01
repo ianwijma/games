@@ -121,7 +121,7 @@ test("a food cart and a piece of a pier have a price of their own", () => {
 
 test("a slot machine has coins in it, and an alarm where there are police", () => {
   const { town, me, police } = start();
-  const coins = vi.spyOn(town.casinos, "broken").mockReturnValue(1);
+  const coins = vi.spyOn(town.systems.casinos, "broken").mockReturnValue(1);
   const earn = vi.spyOn(town, "earn").mockImplementation(() => {});
   const raided = vi.spyOn(police, "raided").mockImplementation(() => {});
   const policed = vi.spyOn(town, "policed").mockReturnValue(true);

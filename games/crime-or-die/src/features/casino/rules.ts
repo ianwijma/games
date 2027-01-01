@@ -6,24 +6,25 @@
  * It knows no game by its name. What it has to know of one, that says itself: in its definition (`casino/gamedef.ts`), or in what every
  * game can do (`casino/game.ts`). Who makes a table: `casino/makers.ts`.
  */
-import { Eyes, type Watched } from "../casino/eyes";
-import type { Game as AnyGame } from "../casino/game";
-import { GAMES } from "../casino/games";
-import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
-import { MAKERS } from "../casino/makers";
-import { prizeOf } from "../casino/prizes";
-import { dealersOf, type Place, placesOf } from "../casino/seats";
-import type { TableView } from "../casino/table";
-import { STEP } from "../drive/car";
-import { hashText, Rng } from "../map/num";
-import { isHall } from "../shops/company";
-import { stallAt } from "../shops/mall";
-import { stuffKey } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import { inUnit, onMapOf } from "../shops/units";
-import type { Guest } from "./guest";
-import type { Day } from "./theday";
-import type { Town } from "./town";
+import type { Game as AnyGame } from "../../casino/game";
+import { GAMES } from "../../casino/games";
+import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../../casino/house";
+import { MAKERS } from "../../casino/makers";
+import { prizeOf } from "../../casino/prizes";
+import { dealersOf, type Place, placesOf } from "../../casino/seats";
+import type { TableView } from "../../casino/table";
+import { STEP } from "../../drive/car";
+import { hashText, Rng } from "../../map/num";
+import type { Guest } from "../../play/guest";
+import type { Day } from "../../play/theday";
+import type { Town } from "../../play/town";
+import { isHall } from "../../shops/company";
+import { stallAt } from "../../shops/mall";
+import { stuffKey } from "../../shops/pieces";
+import type { Unit } from "../../shops/unit";
+import { inUnit, onMapOf } from "../../shops/units";
+import { Eyes } from "./rules-eyes";
+import type { Sits, Watched } from "./types";
 
 /** One of all of them. */
 type Game = AnyGame<TableView>;
@@ -33,12 +34,6 @@ const REACH = 6;
 const BANNED = 900;
 /** Metres from where a dealer stands, within which somebody sees what they see. */
 const BEHIND = 1.15;
-/** Where they sit: in which shop or on which floor, at which thing in it, and on which stool. */
-export interface Sits {
-  unit: Unit;
-  place: Place;
-  stool: number;
-}
 interface Seated extends Sits {
   /** The casino itself: in a mall it is one of many shops on a floor. */
   shop: Unit;
@@ -215,7 +210,7 @@ export class Casinos {
     return s?.game.owed(s.stool) ?? 0;
   }
 
-  // --- Cheating, and what the people who work there see of it: see `casino/eyes.ts` ---
+  // --- Cheating, and what the people who work there see of it: see `rules-eyes.ts` ---
 
   private readonly eyes = new Map<string, Eyes>();
   /** Everybody who is in a casino now. */

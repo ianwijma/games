@@ -2,18 +2,18 @@
  * In a casino or an arcade: on a stool at a table or a machine, what they see from behind the dealer, and how they are thrown out. The
  * games themselves are in `casino/`. No screen.
  */
-import type { Watched } from "../../casino/eyes";
 import { levelAt } from "../../casino/house";
 import { besideStool, type Place, placesOf } from "../../casino/seats";
 import type { TableView } from "../../casino/table";
 import { STEP } from "../../drive/car";
 import type { Friend } from "../../people/health";
+import type { Indoors } from "../../play/indoors";
+import { Part } from "../../play/part";
 import type { Inside } from "../../shops/inside";
 import { stuffKey } from "../../shops/pieces";
 import type { Stand } from "../../shops/spots";
 import { onMapOf } from "../../shops/units";
-import type { Indoors } from "../indoors";
-import { Part } from "../part";
+import type { Watched } from "./types";
 
 /** How close to a stool to sit down, and seconds without any word from the machine before they get up again. */
 const [STOOL, NOBODY] = [1.25, 3];
@@ -23,7 +23,7 @@ const [FLUNG, TOLD_WHY] = [7.5, 6];
 export class Playing extends Part<Indoors> {
   /** The stool they sit on to play, and for how many seconds already. `idle`: how long nobody said that they sit there. */
   seat: { shop: Inside; place: Place; stool: number; t: number; idle: number } | null = null;
-  /** Who sits where, and who is not welcome: see `casinos.ts`. On a page that one sends. */
+  /** Who sits where, and who is not welcome: see `rules.ts`. On a page that one sends. */
   private get house() {
     return this.me.town.systems.casinos;
   }

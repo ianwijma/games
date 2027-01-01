@@ -8,6 +8,7 @@ import { type Boost, type Box, drive, STEP, type Steering, speedOf } from "../dr
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
+import type { Sits } from "../features/casino/types";
 import type { Hit as Errand } from "../features/hitlist/types";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
@@ -27,7 +28,6 @@ import type { Walker } from "../traffic/walker";
 import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import type { Sits } from "./casinos";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Dealers, type Pad } from "./dealers";
@@ -432,10 +432,6 @@ export class Town {
 
   // --- In a casino: see `systems.casinos` ---
 
-  /** The old name of it, for the scenes: they are played on the code from before this too. */
-  get casinos(): Systems["casinos"] {
-    return this.systems.casinos;
-  }
   /** Somebody won so much. Everybody in there sees it: with others that is an event, see `OpenTown`. */
   wins(_by: Guest, much: number, { x, y }: Sits & { x: number; y: number }) {
     this.show({ kind: "money", x, y, h: 0, size: much });

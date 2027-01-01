@@ -11,6 +11,7 @@
 import { BANKS } from "../features/banks/host";
 import { BURGLARY } from "../features/burglary/host";
 import { CALLERS } from "../features/callers/host";
+import { CASINO } from "../features/casino/host";
 import { HELICOPTERS } from "../features/helicopters/host";
 import { HOLDUPS } from "../features/holdups/host";
 import { JOBS } from "../features/jobs/host";
@@ -20,7 +21,6 @@ import { WAREHOUSES } from "../features/warehouses/host";
 import type { Handlers, Hears } from "./handler";
 import { BOATS } from "./hear/boats";
 import { BREAKING } from "./hear/breaking";
-import { CASINO } from "./hear/casino";
 import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";
 import { FIRES } from "./hear/fires";

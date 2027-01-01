@@ -1,6 +1,6 @@
 /** The list of all casino and arcade games: that every line of it is about the game that it says. */
 import { expect, test } from "vitest";
-import { PaperHouse } from "../play/testcasino";
+import { PaperHouse } from "../features/casino/testcasino";
 import type { ThingName } from "../shops/kind";
 import type { GameDef } from "./gamedef";
 import { GAMES, type GameName } from "./games";

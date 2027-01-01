@@ -282,7 +282,7 @@ describe("a fingerprint", () => {
       ["town.sea.size", town.sea],
       ["town.police.thrown", town.police],
       ["town.police.beats.turn", town.police.beats],
-      ["town.casinos.secret", town.casinos],
+      ["town.casinos.secret", town.systems.casinos],
       ["town.callers.turn", town.systems.callers],
       ["guests.p0.idle", on.guest(0)],
       ["host.ticks", live],

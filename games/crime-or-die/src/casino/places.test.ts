@@ -3,7 +3,7 @@
  * other on those stools, and the drawing puts a stool at the same spot, so none of them may move by itself. Stored in `places.json`.
  */
 import { describe, expect, test } from "vitest";
-import { PaperHouse } from "../play/testcasino";
+import { PaperHouse } from "../features/casino/testcasino";
 import { BETS, PLAYED } from "../shops/games/played";
 import type { ThingName } from "../shops/kind";
 import type { Point, Stand, Turn } from "../shops/spots";

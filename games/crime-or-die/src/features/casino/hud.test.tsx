@@ -6,8 +6,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { HUD } from "./hudparts";
-import type { HudNow } from "./part";
+import { HUD } from "../../designer/hudparts";
+import type { HudNow } from "../../designer/part";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;

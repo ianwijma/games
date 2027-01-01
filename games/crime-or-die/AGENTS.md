@@ -22,7 +22,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | `people/`   | What a person is: how they look, their temper, their health, and every weapon          |
 | `traffic/`  | What moves by itself: cars, people, ferries, planes, cranes, animals, the ambulance    |
 | `shops/`    | Every kind of shop, how a room is furnished, who is in it. Also banks, hospitals, dens |
-| `casino/`   | The rules of every casino and arcade game                                              |
+| `casino/`   | The rules of every casino and arcade game. Who sits where: `features/casino/`          |
 | `play/`     | The rules of the game: the town, the player, weapons, police, jobs, boats              |
 | `draw/`     | Draws the city and everything in it on a canvas (WebGL 2)                              |
 | `sound/`    | What you hear, and the radio                                                           |
