@@ -1,6 +1,6 @@
 /**
- * What every game in a casino or an arcade has in common, for `play/casinos.ts`. A slot machine is a table for one. It knows no game and
- * none of their views, so every game can take it. Pure.
+ * What every game in a casino or an arcade has in common, for `features/casino/rules.ts`. A slot machine is a table for one. It knows
+ * no game and none of their views, so every game can take it. Pure.
  */
 import type { Own, View } from "./gameview";
 
@@ -24,7 +24,7 @@ export interface Game<V extends View> {
   ask(seat: number, what: number, much: number, cash: number): number;
   /**
    * Whether this is what somebody asks for who is too late: a chip on what came out already, or their own bet back. When it costs them
-   * something, or brings it, that is cheating: see `eyes.ts`. A game without this has nothing like it.
+   * something, or brings it, that is cheating: see `features/casino/rules-eyes.ts`. A game without this has nothing like it.
    */
   cheats?(what: number): boolean;
   /** They let go of the dice, or of the wheel: number `n` of this table, as `handOf` in `dice.ts` or `wheel.ts` writes it down. */
@@ -38,7 +38,7 @@ export interface Game<V extends View> {
   /** They stand up. What they take with them. */
   leave(seat: number): number;
   view(seat: number): Own<V>;
-  /** Nobody who works there looks at this table now: see `eyes.ts`. */
+  /** Nobody who works there looks at this table now: see `features/casino/rules-eyes.ts`. */
   blind?: boolean;
   /** The card that nobody at the table may know yet, or null. */
   readonly secret?: number | null;

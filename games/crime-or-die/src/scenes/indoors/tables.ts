@@ -47,7 +47,7 @@ export const TABLES: Scene = {
     const [casino, arcade] = [casinoIn(on.city, door), arcadeIn(on.city, door)];
     const bets = (n: number, what: number, much: number) =>
       on.sure(`${what} for ${much}`, on.me(n).bet(what, much));
-    throwsSecret(on);
+    throwsSecret(on, door);
     on.run(0.4);
 
     sit(on, door, [0, casino, "roulette", 0], [1, casino, "roulette", 1]);

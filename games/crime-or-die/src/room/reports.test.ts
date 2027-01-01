@@ -139,9 +139,9 @@ const ROWS: Row[] = [
     town: ["moors", "ann", "c:3", null],
   },
   {
-    does: (m, { car, me }) => m.loadsUp(me, CRATE, car(4)),
+    does: (m, { car, me }) => m.systems.warehouses.loadsUp(me, CRATE, car(4)),
     sends: ["stock", "thing:24", "c:4"],
-    town: ["loadsUp", "ann", "thing:24", "c:4"],
+    town: ["systems.warehouses.loadsUp", "ann", "thing:24", "c:4"],
   },
   {
     does: (m) => m.boards(BOAT),
@@ -297,27 +297,35 @@ const ROWS: Row[] = [
     when: inShop,
   },
   {
-    does: (m, { me }) => m.liftGate(me, unit),
+    does: (m, { me }) => m.systems.warehouses.liftGate(me, unit),
     sends: ["gate", SHOP],
-    town: ["liftGate", "ann", "0:12"],
+    town: ["systems.warehouses.liftGate", "ann", "0:12"],
   },
   {
-    does: (m, { me }) => m.sitDown(me, { place: { n: 6 }, stool: 2 } as never),
+    does: (m, { me }) => m.systems.casinos.sit(me, unit, 6, 2),
     sends: ["sit", 0, 6, 2],
-    town: ["casinos.sit", "ann", "0:12", 6, 2],
+    town: ["systems.casinos.sit", "ann", "0:12", 6, 2],
   },
-  { does: (m) => m.standUp(), sends: ["rise"], town: ["casinos.stand", "ann"] },
   {
-    does: (m, { me }) => m.bets(me, 11, 25),
+    does: (m) => m.systems.casinos.stand(),
+    sends: ["rise"],
+    town: ["systems.casinos.stand", "ann"],
+  },
+  {
+    does: (m, { me }) => m.systems.casinos.ask(me, 11, 25),
     sends: ["bet", 11, 25],
-    town: ["casinos.ask", "ann", 11, 25],
+    town: ["systems.casinos.ask", "ann", 11, 25],
   },
   {
-    does: (m, { me }) => m.throwsDice(me, 3, [1.5, 2.5, 7]),
+    does: (m, { me }) => m.systems.casinos.throws(me, 3, [1.5, 2.5, 7]),
     sends: ["dice", 3, [1.5, 2.5, 7]],
-    town: ["casinos.throws", "ann", 3, [1.5, 2.5, 7]],
+    town: ["systems.casinos.throws", "ann", 3, [1.5, 2.5, 7]],
   },
-  { does: (m) => m.cough(), sends: ["cough"], town: ["cough", "ann"] },
+  {
+    does: (m) => m.systems.casinos.cough(),
+    sends: ["cough"],
+    town: ["systems.casinos.cough", "ann"],
+  },
   // --- Jobs, races and the police ---
   {
     does: (m, { me }) => m.systems.jobs.does(me, "take", true),

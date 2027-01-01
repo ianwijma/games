@@ -12,11 +12,12 @@
  * in it. For those there are `room/lines.ts` and `room/boardparts.ts`.
  */
 import { BURGLARY } from "../features/burglary/hud";
+import { CASINO } from "../features/casino/hud";
 import { Departures, NextStops } from "./departures";
 import { Eyelids, HospitalBed, OnTheGround } from "./healthparts";
 import { Handcuffs, Police, Sinks } from "./lawparts";
 import type { HudPart } from "./part";
-import { CasinoTable, ForSale, WhichColour, WhoStares } from "./shopparts";
+import { CasinoTable, ForSale, WhichColour } from "./shopparts";
 import { EnterSign, FoundThing, ShutDoor } from "./signs";
 
 export const HUD: readonly HudPart[] = [
@@ -28,7 +29,7 @@ export const HUD: readonly HudPart[] = [
   { id: "hospital bed", Show: HospitalBed },
   { id: "enter sign", Show: EnterSign },
   { id: "shut door", Show: ShutDoor },
-  { id: "who stares", Show: WhoStares },
+  CASINO,
   { id: "found thing", Show: FoundThing },
   BURGLARY,
   { id: "casino table", Show: CasinoTable },

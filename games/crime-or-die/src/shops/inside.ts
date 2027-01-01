@@ -1,26 +1,57 @@
 /**
  * Who is in a shop: they look at things, queue up, pay and make room for you. How they come in, leave again and get away when
  * something happens is in `comings.ts`. No screen.
+ *
+ * Here are who is in there, one step of all of them, and how whoever plays gets through between them. Each other subject is a file in
+ * `inside/`, as functions that get the shop first: violence, a hold-up, officers in a station, the guards of a hospital, what breaks,
+ * and where somebody is. Its line stays in this class, and everybody calls that. Its state stays here too.
  */
 import { hashText, Rng } from "../map/num";
 import { FOLK, lookOf } from "../people/folk";
 import type { Trouble } from "../people/temper";
-import { Comings, forget, type Leaver, LOUD, type Scare } from "./comings";
+import { Comings, type Leaver } from "./comings";
 import { type Company, type ShopFloor, shopId } from "./company";
-import { LIES } from "./duty";
-import { WALL } from "./grid";
-import { lockKey } from "./hotel";
-import { GUN } from "./lawconsts";
-import { stallAt } from "./mall";
+import {
+  broken,
+  isBroken,
+  look,
+  news,
+  open,
+  paneKey,
+  panesNear,
+  pieces,
+  piecesAt,
+  scorched,
+  shut,
+  strewn,
+  wears,
+} from "./inside/breaks";
+import { callsHelp, dismiss, guards, strikes } from "./inside/guards";
+import { clerkAt, handsUp } from "./inside/holdup";
+import { alert, apart, calm, holdsOn, lowers, shoots } from "./inside/station";
+import { floor, hear, lay, leavers, lies, panic, stagger } from "./inside/violence";
+import {
+  doorway,
+  holds,
+  inCabin,
+  isOpen,
+  liftAt,
+  lockAt,
+  placeAt,
+  rackAt,
+  shopAt,
+  tillAt,
+  within,
+} from "./inside/where";
 import { Nerves } from "./nerves";
-import type { Duty, Foe, Haste, Person } from "./person";
-import { ashKey, BLOWN, blownKey, frontKey, liftKey, type Piece, piecesOf, shutIn } from "./pieces";
+import { type Foe, type Haste, hasDuty, type Person } from "./person";
+import { ashKey, liftKey, type Piece } from "./pieces";
 import type { Lift, Room } from "./room";
 import type { Crew, Lock } from "./roomparts";
 import { tastingsOf } from "./samples";
-import { ARM, isHunter, newDuty, Shift, sendAfter } from "./shift";
+import { newDuty, Shift } from "./shift";
 import type { Point, Rect, Side, Stand } from "./spots";
-import { type Square, squaresOf } from "./squares";
+import type { Square } from "./squares";
 import type { Unit } from "./unit";
 import { onMapOf } from "./units";
 import { lookAt, PLACES } from "./visits";
@@ -31,19 +62,6 @@ export type Opened = "key" | "picked" | "kicked";
 const [PACE, SPACE] = [1.25, 0.72];
 /** Metres per second of who runs for their life. */
 const FLEES = 4.2;
-/**
- * Seconds on the floor after a punch. After something worse they stay there (feedback 136): no ambulance comes in here,
- * so after five minutes they are gone, and somebody else comes in through the door.
- */
-export const [DAZED, HURT] = [5, 300];
-/** Metres from which an officer in a station sees what somebody does. */
-const NOTICES = 14;
-/** Metres that those who go after the same one keep between them, and from which who has a round minds a blow. */
-const [ELBOWS, BESIDE] = [0.75, 7];
-/** Whoever has no hours at all only comes when somebody calls. */
-const isReserve = ({ crew }: Duty): boolean => crew.when?.length === 0;
-/** Metres from who stands at a till to who works there. */
-const CLERK = 4.5;
 
 export class Inside implements Company, ShopFloor {
   /**
@@ -58,12 +76,12 @@ export class Inside implements Company, ShopFloor {
   /** This shop, or this floor, as a number: the same on every device. Never 0, because that is the street. */
   readonly id: number;
   readonly rng: Rng;
-  private readonly shift: Shift;
+  readonly shift: Shift;
   constructor(
     readonly unit: Unit,
     readonly room: Room,
     /** Everything in the city that is broken or gone, by name: see `Stands.taken`. */
-    private readonly taken: ReadonlySet<string> = new Set(),
+    readonly taken: ReadonlySet<string> = new Set(),
   ) {
     this.id = shopId(hashText(unit.key));
     this.rng = new Rng(unit.seed, 5);
@@ -142,94 +160,31 @@ export class Inside implements Company, ShopFloor {
     return p;
   }
 
-  // --- When somebody gets violent ---
+  // --- When somebody gets violent: see `inside/violence.ts` ---
 
-  /** Number so much goes down, pushed this way. `hurts`: for longer. `foe`: who did that. */
   floor(n: number, vx: number, vy: number, hurts: boolean, burns: boolean, foe: Foe | null = null) {
-    const p = this.people[n];
-    if (!p || p.down > 0 || p.gone) return;
-    const { ux, uy } = this.unit;
-    // They slide as far as on the street, but nobody flies through a shop.
-    const [va, vb] = [(vx * ux + vy * uy) * 0.8, (vy * ux - vx * uy) * 0.8];
-    const down = hurts ? HURT : DAZED;
-    forget(p);
-    Object.assign(p, { down, hurt: hurts, va, vb, v: 0, path: [], rush: 0, grudge: foe });
-    if (burns) p.burns = 5;
-    // Who stands beside them sees that.
-    this.panic(p, hurts ? "kill" : "blow", foe);
+    return floor(this, n, vx, vy, hurts, burns, foe);
   }
-  /** Number so much went down when nobody looked in here, and lies there for so many seconds more. */
   lay(n: number, seconds: number) {
-    const p = this.people[n];
-    if (!p || p.down > 0) return;
-    // By the clock of this page they left already.
-    if (p.gone) Object.assign(p, { ...this.browse(), gone: false });
-    forget(p);
-    Object.assign(p, { down: seconds, hurt: true, v: 0, path: [], rush: 0 });
+    return lay(this, n, seconds);
   }
-  /** A blow that leaves them standing: they turn to who did it, and what they do then depends on who they are. */
   stagger(n: number, vx: number, vy: number, foe: Foe | null = null) {
-    const p = this.people[n];
-    if (!p || p.down > 0 || p.gone) return;
-    const { ux, uy } = this.unit;
-    const v = Math.hypot(vx, vy) || 1;
-    [p.da, p.db] = [-(vx * ux + vy * uy) / v, -(vy * ux - vx * uy) / v];
-    this.panic(p, "blow", foe);
-    if (hasDuty(p)) return this.shift.hit(p);
-    if (!this.nerves.hit(p, foe)) return;
-    // Out they go, and not past who did it.
-    forget(p);
-    this.comings.hurries(p, { a: p.a + p.da, b: p.b + p.db }, 0.5);
+    return stagger(this, n, vx, vy, foe);
   }
-  /**
-   * Something bad happens there, or it burns. From a fire everybody runs. Of anything else only who is close enough notices it,
-   * and not everybody runs then: see `nerves.ts`. `foe`: who did it. `haste`: whether one of them tells the police once they are
-   * outside.
-   */
   panic(
     at: Point,
     what: Trouble | "fire" = "shot",
     foe: Foe | null = null,
     haste: Haste = "calls",
   ) {
-    const scare = { at: { a: at.a, b: at.b }, what, foe, haste };
-    this.comings.scares(scare);
-    this.hear(scare, at);
-    if (what === "blow") this.nerves.calls(at);
+    return panic(this, at, what, foe, haste);
   }
-  /** `who`: it happens to this one, so that is not about somebody else. */
-  private hear(scare: Scare, who: Point | null = null) {
-    const { at, what, foe, haste } = scare;
-    for (const p of this.people) {
-      if (p.down > 0 || p === who || p.gone || p.up) continue;
-      if (hasDuty(p)) {
-        // In a hospital a blow is for who stands beside it, and a bang for everybody.
-        const beside = !at || Math.hypot(p.a - at.a, p.b - at.b) < BESIDE;
-        if (LOUD.has(what) || beside) this.shift.startle(p, at ?? p, what === "fire");
-        continue;
-      }
-      const busy = p.rush > 0 || p.hides !== undefined || p.exit !== undefined;
-      const all = what === "fire" || !at;
-      if (all || this.nerves.runsFrom(p, { what, at, foe, haste }, busy)) {
-        this.comings.startles(p, scare);
-      }
-    }
-  }
-  /** Who went out of a door since somebody asked last. */
   leavers(): Leaver[] {
-    const out = this.comings.left.splice(0);
-    // Visitors of a hospital, who have a round. From another floor they only got to the stairs.
-    for (const p of this.shift.ran.splice(0)) {
-      const { from } = p.duty.crew;
-      if (from.b > 0) continue;
-      const { doors } = this.comings;
-      const off = doors.map((d) => Math.hypot(d.a - from.a, d.b - from.b));
-      const door = off.indexOf(Math.min(...off));
-      const { turn } = p.duty;
-      out.push({ who: -1 - this.people.indexOf(p), trip: turn, door, haste: "calls" });
-    }
-    return out;
+    return leavers(this);
   }
+
+  // --- How they walk ---
+
   /**
    * How somebody walks there, round everything and through the doors. Also not through a window that is broken, which only
    * whoever plays does. Null: they cannot get there.
@@ -242,29 +197,16 @@ export class Inside implements Company, ShopFloor {
     turn(p, da, db, dt);
   }
 
-  // --- A hold-up: see `features/holdups/player.ts` ---
+  // --- A hold-up: see `inside/holdup.ts` ---
 
-  /** Who works at the till that somebody stands at, on their feet. Null: nobody does now. */
   clerkAt(at: Point): Person | null {
-    let [best, least] = [null as Person | null, CLERK];
-    for (const p of this.people) {
-      if (!p.post || p.down > 0) continue;
-      const far = Math.hypot(p.a - at.a, p.b - at.b);
-      if (far < least) [best, least] = [p, far];
-    }
-    return best;
+    return clerkAt(this, at);
   }
-  /** Somebody points a gun at them: both hands in the air for so many seconds, and everybody else runs. */
   handsUp(p: Person, at: Point, seconds: number, foe: Foe | null = null) {
-    const far = Math.hypot(at.a - p.a, at.b - p.b) || 1;
-    const looks = { da: (at.a - p.a) / far, db: (at.b - p.b) / far };
-    forget(p);
-    Object.assign(p, { up: seconds, rush: 0, v: 0, path: [], ...looks });
-    // Who has the gun before their nose calls the police already.
-    this.panic(at, "gun", foe, "runs");
+    return handsUp(this, p, at, seconds, foe);
   }
 
-  // --- In a station ---
+  // --- What they see ---
 
   /** Whether nothing but glass and furniture stands between two spots. */
   sees(p: Point, q: Point): boolean {
@@ -291,150 +233,41 @@ export class Inside implements Company, ShopFloor {
       return from <= to;
     });
   }
-  /**
-   * Somebody who plays does something wrong here, or is wanted already. Every officer who sees it goes after them, and of a
-   * `loud` thing everybody on this floor hears. How many that are.
-   */
+
+  // --- In a station: see `inside/station.ts` ---
+
   alert(at: Point, loud = false): number {
-    let count = 0;
-    for (const p of this.people) {
-      if (!hasDuty(p) || !p.duty.here || p.down > 0 || !isHunter(p.duty.crew)) continue;
-      const far = Math.hypot(p.a - at.a, p.b - at.b);
-      if (LIES.has(p.pose) || (!loud && (far > NOTICES || !this.sees(p, at)))) continue;
-      sendAfter(p.duty);
-      count++;
-    }
-    return count;
+    return alert(this, at, loud);
   }
-  /** One of them holds on to who stands there. */
   holdsOn(at: Point): boolean {
-    return this.people.some(
-      (p) =>
-        hasDuty(p) &&
-        p.duty.hunts > 0 &&
-        p.duty.hold <= 0 &&
-        p.down <= 0 &&
-        Math.hypot(p.a - at.a, p.b - at.b) < ARM,
-    );
+    return holdsOn(this, at);
   }
-  /**
-   * One step of `dt` seconds in which those who go after somebody shoot at them, as on the street (feedback 197): no more
-   * than `many` at the same time. Which of them shoot now.
-   */
   shoots(at: Point, dt: number, many: number): Person[] {
-    this.shift.range = GUN.keeps;
-    const now: Person[] = [];
-    let busy = 0;
-    // Whoever has a gun out already goes on.
-    const all = this.people.filter(hasDuty).sort((p, q) => q.duty.aims - p.duty.aims);
-    for (const p of all) {
-      const { duty } = p;
-      const free = duty.hunts > 0 && duty.hold <= 0 && p.down <= 0 && busy < many;
-      if (!free || Math.hypot(p.a - at.a, p.b - at.b) > GUN.far || !this.sees(p, at)) {
-        duty.aims = 0;
-        continue;
-      }
-      busy++;
-      [duty.aims, duty.shot] = [duty.aims + dt, duty.shot - dt];
-      if (duty.aims < GUN.draws || duty.shot > 0) continue;
-      duty.shot = GUN.every * (0.8 + this.rng.next() * 0.5);
-      now.push(p);
-    }
-    return now;
+    return shoots(this, at, dt, many);
   }
-  /** Nobody shoots any more. */
   lowers() {
-    if (this.shift.range === 0) return;
-    this.shift.range = 0;
-    for (const { duty } of this.people) if (duty) duty.aims = 0;
+    return lowers(this);
   }
-  /** Back to work, everybody. */
   calm() {
-    this.lowers();
-    for (const p of this.people) if (p.duty) p.duty.hunts = 0;
+    return calm(this);
   }
 
-  // --- The guards of a hospital: see `play/security.ts` ---
+  // --- The guards of a hospital: see `inside/guards.ts` ---
 
-  private get security(): (Person & { duty: Duty })[] {
-    return this.people.filter(hasDuty).filter((p) => p.duty.crew.who === "guard" && p.duty.here);
-  }
-  /** How many guards of this floor are on their feet, and how many are not. */
   get guards(): { up: number; down: number } {
-    const all = this.security;
-    const down = all.filter((p) => p.down > 0).length;
-    return { up: all.length - down, down };
+    return guards(this);
   }
-  /**
-   * One step of `dt` seconds in which those who go after somebody hit them. Who does now, one at a time. Not `free`: nobody
-   * does yet.
-   */
   strikes(at: Point, dt: number, reach: number, every: number, free: boolean): Person | null {
-    let now: Person | null = null;
-    for (const p of this.people.filter(hasDuty)) {
-      const { duty } = p;
-      duty.swung += dt;
-      duty.shot = Math.max(0, duty.shot - dt);
-      if (!free || now || duty.shot > 0 || duty.hunts <= 0 || duty.hold > 0 || p.down > 0) continue;
-      if (Math.hypot(p.a - at.a, p.b - at.b) > reach || !this.sees(p, at)) continue;
-      [duty.shot, duty.swung] = [every * (0.9 + this.rng.next() * 0.4), 0];
-      now = p;
-    }
-    return now;
+    return strikes(this, at, dt, reach, every, free);
   }
-  /** One more comes in, by the stairs or the door, and knows where to go. */
   callsHelp() {
-    const next = this.people.filter(hasDuty).find(({ duty }) => isReserve(duty) && !duty.called);
-    if (!next) return;
-    next.duty.called = true;
-    sendAfter(next.duty);
+    return callsHelp(this);
   }
-  /** Those who go after somebody do not stand in each other. */
-  private apart() {
-    const all = this.people.filter((p) => p.duty && p.duty.hunts > 0 && p.down <= 0);
-    const { grid } = this.room;
-    all.forEach((p, n) => {
-      for (const q of all.slice(0, n)) {
-        const [da, db] = [p.a - q.a, p.b - q.b];
-        const far = Math.hypot(da, db);
-        if (far >= ELBOWS) continue;
-        // Whoever stands on the same spot goes to the side that is theirs.
-        const [ua, ub] = far > 0.01 ? [da / far, db / far] : [Math.cos(n), Math.sin(n)];
-        const by = Math.min(0.06, ELBOWS - far);
-        const [a, b] = [p.a + ua * by, p.b + ub * by];
-        if (grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
-      }
-    });
-  }
-  /** It is over. Who came to help goes home, and the others go on with their round. */
   dismiss() {
-    this.calm();
-    for (const p of this.people) if (p.duty) p.duty.called = false;
+    return dismiss(this);
   }
 
-  /** Whoever lies there slides on a bit, and gets up when it is time. */
-  private lies(p: Person, dt: number) {
-    p.down = Math.max(0, p.down - dt);
-    const v = Math.hypot(p.va, p.vb);
-    if (v > 0) {
-      const next = Math.max(0, v - 7 * dt);
-      const { grid } = this.room;
-      const [a, b] = [p.a + p.va * dt, p.b + p.vb * dt];
-      const free = grid.at(grid.col(a), grid.row(b)) !== 1;
-      if (free) [p.a, p.b] = [a, b];
-      const keep = free ? next / v : 0;
-      [p.va, p.vb] = [p.va * keep, p.vb * keep];
-    }
-    if (p.down > 0) return;
-    if (hasDuty(p)) return p.hurt ? this.shift.replace(p) : this.shift.up(p);
-    // Not the same one: somebody else comes in, and has not seen a thing.
-    if (p.hurt) return this.comings.replaces(p);
-    // Up again. And then they hit back, stare at who did it, or are gone as fast as they can.
-    Object.assign(p, { va: 0, vb: 0, wait: 0 });
-    const { grudge = null } = p;
-    p.grudge = null;
-    if (this.nerves.hit(p, grudge)) this.comings.hurries(p);
-  }
+  // --- All day, and whoever plays among them ---
 
   browse(): Stand {
     const { spots } = this.room;
@@ -465,13 +298,13 @@ export class Inside implements Company, ShopFloor {
     const { rng, room, shift, comings } = this;
     if (room.halls?.crew) shift.begin(now, hour, this.people);
     const scare = comings.begin(dt, now, hour, hero);
-    if (scare) this.hear(scare);
+    if (scare) hear(this, scare);
     this.nerves.tick(dt);
     for (const p of this.people) {
       p.burns = Math.max(0, p.burns - dt);
       if (p.down > 0) {
         p.up = 0;
-        this.lies(p, dt);
+        lies(this, p, dt);
         continue;
       }
       if (p.up) {
@@ -539,7 +372,7 @@ export class Inside implements Company, ShopFloor {
       p.steps += move;
       turn(p, da / far, db / far, dt);
     }
-    this.apart();
+    apart(this);
   }
 
   /** The hero, pushed out of the walls, of what stands there and of everybody inside. */
@@ -617,160 +450,101 @@ export class Inside implements Company, ShopFloor {
     }
   }
 
-  // --- What breaks (feedback 187, 188, 204 and 209) ---
+  // --- What breaks: see `inside/breaks.ts` ---
 
-  private all: readonly Piece[] | null = null;
-  private left: readonly Piece[] = [];
+  // These fields, and those below the lines that hand on, are for `inside/` alone. Everybody else asks `pieces`, `broken`, `scorched`,
+  // `shut` and `wears`.
+  all: readonly Piece[] | null = null;
+  left: readonly Piece[] = [];
   /** What is broken here, in the order of the room. */
-  private lost: readonly Piece[] = [];
+  lost: readonly Piece[] = [];
   /** Holes in the outside. */
-  private gaps: readonly Piece[] = [];
-  private known = -1;
-  private fresh: Piece[] = [];
-  /** Looks again when anything in the city broke, or is whole again. */
-  private look() {
-    if (this.known === this.taken.size) return;
-    this.all ??= piecesOf(this.unit, this.room);
-    const gone = this.all.filter((p) => this.taken.has(p.key));
-    if (this.known >= 0) {
-      const before = new Set(this.lost);
-      this.fresh.push(...gone.filter((p) => !before.has(p)));
-    }
-    this.known = this.taken.size;
-    this.squares ??= squaresOf(this.unit, this.room);
-    const black = this.squares.filter((s) => this.taken.has(s.key));
-    if (black.length !== this.burnt.length) this.burnt = black;
-    if (gone.length === this.lost.length && this.left.length > 0) return;
-    this.lost = gone;
-    this.left = gone.length > 0 ? this.all.filter((p) => !this.taken.has(p.key)) : this.all;
-    this.gaps = gone.filter((p) => p.outer);
+  gaps: readonly Piece[] = [];
+  known = -1;
+  fresh: Piece[] = [];
+
+  look() {
+    return look(this);
   }
-  private squares: readonly Square[] | null = null;
-  private burnt: readonly Square[] = [];
-  /** The floor that burns or burned, square by square (feedback 224). */
   get scorched(): readonly Square[] {
-    this.look();
-    return this.burnt;
+    return scorched(this);
   }
-  private closed: readonly Rect[] | null = null;
-  /** Storerooms that nobody gets into. They never break. */
   get shut(): readonly Rect[] {
-    this.closed ??= shutIn(this.room);
-    return this.closed;
+    return shut(this);
   }
-  /** All that can break here, and still stands. */
   get pieces(): readonly Piece[] {
-    this.look();
-    return this.left;
+    return pieces(this);
   }
   get broken(): readonly Piece[] {
-    this.look();
-    return this.lost;
+    return broken(this);
   }
+  get strewn(): number {
+    return strewn(this);
+  }
+  news(): Piece[] {
+    return news(this);
+  }
+  get open(): boolean {
+    return open(this);
+  }
+  wears(p: Piece, much: number): boolean {
+    return wears(this, p, much);
+  }
+  piecesAt(at: Point, reach: number): Piece[] {
+    return piecesAt(this, at, reach);
+  }
+  paneKey(w: Side): string {
+    return paneKey(this, w);
+  }
+  isBroken(w: Side): boolean {
+    return isBroken(this, w);
+  }
+  panesNear(p: Point, reach: number): { pane: Side; at: Point }[] {
+    return panesNear(this, p, reach);
+  }
+  squares: readonly Square[] | null = null;
+  burnt: readonly Square[] = [];
+  closed: readonly Rect[] | null = null;
   /** Whether something that is gone burned. */
   isAsh = (p: Piece): boolean => this.taken.has(ashKey(p.key));
-  /** An explosion on the street blew the glass of the windows in: for so many metres it lies on the floor. 0: none did. */
-  get strewn(): number {
-    for (let m = BLOWN; m > 0; m--) if (this.taken.has(blownKey(this.unit, m))) return m;
-    return 0;
-  }
-  /** What broke here since somebody asked last. */
-  news(): Piece[] {
-    this.look();
-    return this.fresh.splice(0).filter((p) => !this.isUp(p));
-  }
   /** Whether this is a piece of a big door that somebody opened: then it is gone, and nothing broke. */
   isUp = (p: Piece): boolean => p.gate === true && this.taken.has(liftKey(this.unit));
-  /** Somebody drove into it, so it is open to the street: see docs/crime-or-die/driving-in.md. */
-  get open(): boolean {
-    return this.taken.has(frontKey(this.unit));
-  }
-  private readonly worn = new Map<Piece, number>();
-  /** A weapon lands on it: whether it breaks now. What it took before counts too. */
-  wears(p: Piece, much: number): boolean {
-    const worn = (this.worn.get(p) ?? 0) + much;
-    this.worn.set(p, worn);
-    return worn >= p.takes;
-  }
-  /** What still stands within so many metres of a spot, the closest first. */
-  piecesAt({ a, b }: Point, reach: number): Piece[] {
-    const far = (p: Piece) =>
-      Math.hypot(
-        a - Math.max(p.a0 + p.less, Math.min(p.a1 - p.less, a)),
-        b - Math.max(p.b0 + p.less, Math.min(p.b1 - p.less, b)),
-      );
-    return this.pieces.filter((p) => far(p) < reach).sort((p, q) => far(p) - far(q));
-  }
-
-  /** What a pane of a shop window is called, the same on every device. */
-  paneKey(w: Side): string {
-    return `glass:${this.unit.key}:${w.glass}`;
-  }
-  /** A pane that is gone. You walk, shoot and look through it. */
-  isBroken(w: Side): boolean {
-    return w.glass !== undefined && this.taken.has(this.paneKey(w));
-  }
-  /** The panes that still stand within so many metres of a spot, and where on them that is. */
-  panesNear(p: Point, reach: number): { pane: Side; at: Point }[] {
-    return this.room.walls.flatMap((pane) => {
-      if (pane.glass === undefined || this.isBroken(pane)) return [];
-      const a = Math.max(pane.a0, Math.min(pane.a1, p.a));
-      const b = Math.max(pane.b0, Math.min(pane.b1, p.b));
-      return Math.hypot(p.a - a, p.b - b) < reach ? [{ pane, at: { a, b } }] : [];
-    });
-  }
+  readonly worn = new Map<Piece, number>();
 
   /** Doors of a hotel that somebody has the key of, or that they broke open themselves, by the number of the room. */
   readonly opened = new Map<number, Opened>();
+
+  // --- Where somebody is: see `inside/where.ts` ---
+
   isOpen(l: Lock): boolean {
-    return l.open || this.opened.has(l.number) || this.taken.has(lockKey(this.unit, l.number));
+    return isOpen(this, l);
   }
-  /** The locked door somebody walks into. */
   lockAt(p: Point, da: number, db: number): Lock | null {
-    for (const l of this.room.halls?.locks ?? []) {
-      if (this.isOpen(l)) continue;
-      const { before: at } = l;
-      const [ea, eb] = [p.a - at.a, p.b - at.b];
-      const near = ea * at.da + eb * at.db;
-      if (Math.abs(ea) < 0.7 && near > 0 && near < 0.8 && da * at.da + db * at.db > 0.6) return l;
-    }
-    return null;
+    return lockAt(this, p, da, db);
   }
   inCabin(p: Point): boolean {
-    const c = this.room.halls?.cabin;
-    return c !== undefined && p.a > c.a0 && p.a < c.a1 && p.b > c.b0 && p.b < c.b1;
+    return inCabin(this, p);
   }
-
-  /** The shop whose till somebody stands at, or null when they cannot pay from there. */
   tillAt(p: Point): Unit | null {
-    const till = this.room.tills.find((t) => Math.hypot(t.pay.a - p.a, t.pay.b - p.b) < 1.8);
-    return till ? (till.of ?? this.unit) : null;
+    return tillAt(this, p);
   }
-  /** The rack somebody stands at that they can take from. */
   rackAt(p: Point): Unit | null {
-    const near = ({ rect: r }: { rect: Rect }) =>
-      Math.hypot(
-        p.a - Math.max(r.a0, Math.min(r.a1, p.a)),
-        p.b - Math.max(r.b0, Math.min(r.b1, p.b)),
-      ) < 1.1;
-    return this.room.halls?.racks?.find(near)?.unit ?? null;
+    return rackAt(this, p);
   }
-  /** What the room is called they are in. Null: it has no name, or this is a shop. */
   placeAt(p: Point): string | null {
-    return this.room.halls?.placeAt?.(p) ?? null;
+    return placeAt(this, p);
   }
-  /** The shop somebody is in: in a mall one of its shops, or the mall itself when they are in the hall. */
   shopAt(p: Point): Unit {
-    return stallAt(this.room, p) ?? this.unit;
+    return shopAt(this, p);
   }
-  /** The escalator somebody steps on, when they walk this way. */
   liftAt(p: Point, da: number, db: number): Lift | null {
-    const lifts = this.room.halls?.lifts ?? [];
-    return (
-      lifts.find(
-        (l) => Math.abs(p.a - l.a) < 0.75 && Math.abs(p.b - l.b) < 1 && da * l.da + db * l.db > 0.5,
-      ) ?? null
-    );
+    return liftAt(this, p, da, db);
+  }
+  holds(p: Point): boolean {
+    return holds(this, p);
+  }
+  within(p: Point): number {
+    return within(this, p);
   }
 
   /** From the map to the shop, and back. */
@@ -796,61 +570,8 @@ export class Inside implements Company, ShopFloor {
     const { ux, uy } = this.unit;
     return [da * ux - db * uy, da * uy + db * ux];
   }
-
-  /** In the shop, or in its doorway: there the walls of the building do not count. */
-  holds(p: Point): boolean {
-    const { wide, deep, door, half, halls } = this.room;
-    if (this.gap(p)) return true;
-    if (halls) {
-      if (this.doorway(p) !== null) return true;
-      // The shops along the front of a hotel have doors of their own.
-      if (halls.others?.some((r) => p.a > r.a0 && p.a < r.a1 && p.b > r.b0 && p.b < r.b1)) {
-        return false;
-      }
-      return p.b > WALL && p.b < deep - WALL && p.a > WALL && p.a < wide - WALL;
-    }
-    if (p.b > WALL && p.b < deep && p.a > 0 && p.a < wide) return true;
-    return p.b > -1.4 && p.b <= WALL && Math.abs(p.a - door) < half - 0.1;
-  }
-  /** Whether somebody is in a hole in the outside: a broken window or wall. On the street side, as far as before a door. */
-  private gap(p: Point): boolean {
-    const { wide, deep } = this.room;
-    this.look();
-    return this.gaps.some((w) => {
-      const flat = w.a1 - w.a0 > w.b1 - w.b0;
-      // Of a window the posts still stand.
-      const post = w.pane ? 0.3 : 0;
-      const along = flat
-        ? p.a > w.a0 + post && p.a < w.a1 - post
-        : p.b > w.b0 + post && p.b < w.b1 - post;
-      if (!along) return false;
-      const [at, most, low] = flat ? [p.b, deep, w.b0 < 1] : [p.a, wide, w.a0 < 1];
-      return low ? at > -1.4 && at <= WALL : at >= most - WALL && at < most + 1.4;
-    });
-  }
-  isInDoor = (p: Point): boolean => this.doorway(p) !== null;
-  /** For who stands in a door to the outside: how many metres out of it they are. Null: they are in none. */
-  private doorway(p: Point): number | null {
-    for (const e of this.room.halls?.exits ?? []) {
-      const [ea, eb] = [p.a - e.a, p.b - e.b];
-      const out = ea * e.da + eb * e.db;
-      if (out <= -WALL - 0.1 || out >= 1.4) continue;
-      if (Math.abs(ea * e.db - eb * e.da) < e.half - 0.1) return out;
-    }
-    return null;
-  }
-  /** How many metres over the doorstep somebody is. Below zero they are still outside. */
-  within(p: Point): number {
-    const { wide, deep, halls } = this.room;
-    // Not every door is in the outermost wall.
-    const out = halls?.others ? this.doorway(p) : null;
-    if (out !== null) return -out;
-    // Out of a shop also through a broken window at the side, or through a hole at the back.
-    return Math.min(p.a, wide - p.a, p.b, deep - p.b);
-  }
+  isInDoor = (p: Point): boolean => doorway(this, p) !== null;
 }
-
-const hasDuty = (p: Person): p is Person & { duty: Duty } => p.duty !== undefined;
 
 function turn(p: Person, da: number, db: number, dt: number) {
   const k = 1 - Math.exp(-dt * 9);

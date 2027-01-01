@@ -175,14 +175,14 @@ describe("what the town hears before its step", () => {
     const day = quota({ difficulty: "hard" });
     day.throws = (n) => n - 5;
     day.goes();
-    const { casinos } = day.live.town;
+    const { casinos } = day.live.town.systems;
     expect(day.sides[0]).toBe(0x7ffffffe);
     expect(casinos.secret).toBe(0x7ffffffe - 4);
     expect(casinos.stakes).toEqual({ all: 6250, each: 5000, free: false });
     day.begins();
     Object.assign(day.run, { day: 3, quota: 9999 });
     day.goes();
-    const { casinos: now } = day.live.town;
+    const { casinos: now } = day.live.town.systems;
     const each = quotaOf(3, 1, day.run.rules);
     expect(now.stakes).toEqual({ all: 9999, each, free: false });
     // It is thrown once.
@@ -191,12 +191,12 @@ describe("what the town hears before its step", () => {
     expect(now.secret).toBe(42);
     const free = new TestDay();
     free.goes();
-    expect(free.live.town.casinos.stakes.free).toBe(true);
+    expect(free.live.town.systems.casinos.stakes.free).toBe(true);
   });
 
   test("that luck is there in the very first step", () => {
     const day = new TestDay();
-    const { casinos } = day.live.town;
+    const { casinos } = day.live.town.systems;
     expect(casinos.secret).toBe(0);
     day.throws = () => 41;
     expect(atStep(day, () => casinos.secret)).toBe(42);
@@ -839,7 +839,8 @@ describe("with Random, another city after a night", () => {
     let heard: unknown[] = [];
     live.step = (inputs) => {
       const { town, city } = live;
-      const { friendlyFire, carry, breaks, garage, casinos } = town;
+      const { friendlyFire, carry, breaks, garage } = town;
+      const { casinos } = town.systems;
       heard = [city.code, friendlyFire, carry, breaks, garage?.places, casinos.secret > 0];
       step(inputs);
     };

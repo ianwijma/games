@@ -2,16 +2,19 @@
  * Somebody and the shops they go into: which one they are in, what they can buy there, the floors of a mall
  * and the rooms of a hotel. Also the food carts outside. How they walk is in `world.ts`. No screen.
  */
-import type { Watched } from "../casino/eyes";
 import type { Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { deposit, teller } from "../features/banks/player";
 import { Burgling } from "../features/burglary/player";
 import type { Break, Haul } from "../features/burglary/types";
+import { Playing } from "../features/casino/player";
+import type { Watched } from "../features/casino/types";
+import type { Hit } from "../features/hitlist/types";
 import { Rooms } from "../features/hotels/player";
 import { offers, talks } from "../features/jobs/player";
 import type { Giver, JobId } from "../features/jobs/types";
+import { gateHere, openGate } from "../features/warehouses/player";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import type { Gear } from "../people/arms";
@@ -33,7 +36,6 @@ import { feels } from "./drink";
 import { type LeftCar, leftBehind } from "./garage";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
-import type { Hit } from "./hitlist";
 import {
   banks,
   cartSpot,
@@ -57,11 +59,9 @@ import {
 import { Buying } from "./indoors/buying";
 import { Care } from "./indoors/care";
 import { type Before, doorTo } from "./indoors/doors";
-import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { canRead, comeHome, goesInto, reads, waitsAtGo } from "./indoors/home";
 import { Lifts } from "./indoors/lifts";
-import { Playing } from "./indoors/playing";
 import { Selling } from "./indoors/selling";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
@@ -476,7 +476,7 @@ export abstract class Indoors {
     return visitCart(this, id);
   }
 
-  // --- Warehouses: see `indoors/gates.ts` ---
+  // --- Warehouses: see `features/warehouses/player.ts` ---
 
   gateHere(): Unit | null {
     return gateHere(this);
@@ -485,7 +485,7 @@ export abstract class Indoors {
     return openGate(this);
   }
 
-  // --- Casinos: see `indoors/playing.ts` ---
+  // --- Casinos: see `features/casino/player.ts` ---
 
   get seat(): Playing["seat"] {
     return this.plays.seat;

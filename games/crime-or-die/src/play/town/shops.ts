@@ -1,20 +1,18 @@
 /**
  * People in shops, as the town knows them: how many blows somebody took and whether that pays again, who still lies there when somebody
- * comes in, and who walks in and out. Also who buys what somebody stole: a car, a load, or a thing out of a yard. What they pay is in
- * `play/dealers.ts`, and how people behave in a shop in `shops/inside.ts`. No screen.
+ * comes in, and who walks in and out. Also who buys what somebody stole: a car, or a load. What they pay is in `play/dealers.ts`, and how
+ * people behave in a shop in `shops/inside.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
 import type { Caller } from "../../shops/comings";
 import type { Company } from "../../shops/company";
-import { HURT, Inside } from "../../shops/inside";
-import type { Foe } from "../../shops/person";
+import { Inside } from "../../shops/inside";
+import { type Foe, HURT } from "../../shops/person";
 import type { Pad } from "../dealers";
 import { SHOP_FLOOR } from "../dolls";
 import type { Guest } from "../guest";
-import type { Kerb } from "../kerb";
 import type { Loose } from "../loose";
 import type { Shove } from "../shove";
-import { hasRoom, stockOf, TRUCK_NEAR } from "../stock";
 import type { Town } from "../town";
 import { FORGETS, IN_A_ROW, PAYS_AGAIN } from "./blows";
 import { PERSON } from "./rubble";
@@ -47,7 +45,7 @@ export function tally(
   [own.bruises, own.struck] = [own.bruises + much, now];
   if (own.bruises < 100) return { down: false, again: false };
   // In a casino everybody looks at that now, and not at the tables.
-  if (by) town.casinos.scene(by);
+  if (by) town.systems.casinos.scene(by);
   const again = now - own.floored < IN_A_ROW;
   [own.bruises, own.floored] = [0, now];
   if (hurts || again) own.until = now + HURT;
@@ -156,17 +154,6 @@ export function sell(town: Town, car: Loose, pad: Pad): number | null {
   town.putOut(car);
   town.dealers.start(pad, car);
   return offer.price;
-}
-/** They put this thing out of a yard on that truck (L7). False: it does not go. */
-export function loadsUp(town: Town, by: Guest, k: Kerb, car: Loose): boolean {
-  const near = Math.hypot(car.x - k.x, car.y - k.y) < TRUCK_NEAR * 1.3;
-  if (!near || !hasRoom(car) || town.stands.taken.has(k.key)) return false;
-  if (!stockOf(town.flow.city, k.key)) return false;
-  town.stands.take(k.key, k.x, k.y);
-  car.load = (car.load ?? 0) + 1;
-  // Nobody calls the police for a pallet. But they mind when they see it.
-  town.police.crime(by, "theft", k.x, k.y);
-  return true;
 }
 /** What is on it is sold, and they keep the truck. Gives back what that pays, or null. */
 export function unloads(town: Town, car: Loose, pad: Pad): number | null {

@@ -1,5 +1,6 @@
 /** Two friends on the ferry, over the wire (rows 493 to 496): each sees the other on the spot where they really are, at 90 km/h too. */
 import { expect, test, vi } from "vitest";
+import { STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { withQuays } from "../map/quays";
@@ -82,6 +83,23 @@ test("on foot each stays on their spot, in the town and on the page of the other
   expect(top).toBeGreaterThan(24);
   expect(inTown).toBeLessThan(0.15);
   expect(worst).toBeLessThan(0.15);
+});
+
+test("in the town a ferry goes on in every step, and not once for all steps of a tick", () => {
+  const { room, town } = open(0.12);
+  const moments: (number | null)[] = [];
+  const { begin } = town;
+  const spy = vi.spyOn(town, "begin").mockImplementation(function (this: typeof town) {
+    moments.push(town.systems.ships.clock);
+    begin.call(town);
+  });
+  const from = room.live.time;
+  room.run(TICK * 3);
+  spy.mockRestore();
+  const many = Math.round((TICK * 3) / STEP);
+  const each = Array.from({ length: many }, (_, k) => expect.closeTo(from + (k + 1) * STEP, 6));
+  expect(moments).toEqual(each);
+  expect(room.live.time).toBeCloseTo(from + TICK * 3, 6);
 });
 
 test("a page says of which moment it speaks on a ferry, and only there", () => {

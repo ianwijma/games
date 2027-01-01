@@ -4,12 +4,12 @@
  * one with weight. It knows who plays as `guests`, but not how they walk or drive. No screen, no keys and no
  * dice of its own, so the device of one player can run it for all of them.
  */
-import type { Watched } from "../casino/eyes";
-import type { TableView } from "../casino/table";
 import { type Boost, type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
+import type { Sits } from "../features/casino/types";
+import type { Hit as Errand } from "../features/hitlist/types";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
 import type { Caller } from "../shops/comings";
@@ -17,9 +17,7 @@ import type { Company } from "../shops/company";
 import { asksSide } from "../shops/den";
 import type { Inside } from "../shops/inside";
 import type { Foe } from "../shops/person";
-import { type Breaks, frontKey, liftKey } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
+import type { Breaks } from "../shops/pieces";
 import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import { Body } from "../traffic/body";
@@ -32,7 +30,6 @@ import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { policeOf } from "./branches";
-import { Casinos, type Sits } from "./casinos";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Dealers, type Pad } from "./dealers";
@@ -45,7 +42,6 @@ import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import type { Hit as Errand } from "./hitlist";
 import { type HoseLine, Hoses } from "./hoses";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";
@@ -198,7 +194,6 @@ import {
   brawled,
   cut,
   isFloored,
-  loadsUp,
   opens,
   reaches,
   remembers,
@@ -243,8 +238,6 @@ export class Town {
   readonly police = policeOf(this);
   /** What takes part in a step and is no field of its own any more. */
   readonly systems: Systems;
-  /** Who plays in a casino, and what those have to lose. */
-  readonly casinos = new Casinos(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -429,7 +422,7 @@ export class Town {
   }
   /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
   garage: { places: Garage; day: boolean } | null = null;
-  /** The jobs of today of whoever looks at this town: see `hitlist.ts`. The device that runs it for everybody has none. */
+  /** The jobs of today of whoever looks at this town: see `features/hitlist/`. The device that runs it for everybody has none. */
   hits: readonly Errand[] = [];
   /** What damage pays by now: see `combo.ts`. */
   readonly combos = new Combos<Guest>();
@@ -453,55 +446,11 @@ export class Town {
     return false;
   }
 
-  // --- In a warehouse ---
+  // --- In a casino: see `systems.casinos` ---
 
-  /** Somebody pulls the chain of its big door. Up it goes, and until the next day the hall is a part of the street. */
-  liftGate(_by: Guest | null, unit: Unit) {
-    const { stands } = this;
-    const gate = stands.roomIn(unit).pieces.filter((p) => p.gate && !stands.taken.has(p.key));
-    if (gate.length === 0) return;
-    for (const key of [liftKey(unit), frontKey(unit)]) stands.take(key, unit.x, unit.y);
-    for (const p of gate) {
-      stands.take(p.key, ...onMapOf(unit, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2));
-    }
-  }
-
-  // --- In a casino: see `casinos.ts` ---
-
-  /** They sit down there to play. */
-  sitDown(by: Guest, at: Sits) {
-    this.casinos.sit(by, at.unit, at.place.n, at.stool);
-  }
-  standUp(by: Guest) {
-    this.casinos.stand(by);
-  }
-  /** What they want at the table or the machine they sit at, and for how many dollars. */
-  bets(by: Guest, what: number, much: number) {
-    this.casinos.ask(by, what, much);
-  }
-  /** They let go of the dice: throw `n` of the table they sit at. */
-  throwsDice(by: Guest, n: number, hand: readonly number[]) {
-    this.casinos.throws(by, n, hand);
-  }
-  /** How it stands there. Null: they do not sit anywhere, or nobody heard of it yet. */
-  tableOf(by: Guest): TableView | null {
-    return this.casinos.view(by);
-  }
-  /** Somebody won so much. Everybody in there sees it. */
+  /** Somebody won so much. Everybody in there sees it: with others that is an event, see `OpenTown`. */
   wins(_by: Guest, much: number, { x, y }: Sits & { x: number; y: number }) {
     this.show({ kind: "money", x, y, h: 0, size: much });
-  }
-  /** What they see of who works in the casino they are in, and what of a hidden card. Null: they are in none. */
-  watched(by: Guest): Watched | null {
-    return this.casinos.watched(by);
-  }
-  /** From behind the dealer they tell the table which card is hidden. */
-  cough(by: Guest) {
-    this.casinos.cough(by);
-  }
-  /** The doors behind which they were thrown out. */
-  barred(by: Guest): readonly number[] {
-    return this.casinos.barred(by);
   }
   /** Other clothes or other hair, so nobody knows them any more (row 344). Here only one plays. */
   dress(_top: Rgb | null, _hair: Rgb | null, _legs: Rgb | null) {
@@ -511,7 +460,7 @@ export class Town {
   /** Neither the police nor a casino know who this is. */
   unknown(who: Guest) {
     this.police.forgetsLooks(who);
-    this.casinos.forgets(who);
+    this.systems.casinos.forgets(who);
   }
   /** Whoever sits in the back of a patrol car does not want to wait until it is there. */
   yields() {}
@@ -1115,9 +1064,6 @@ export class Town {
   }
   sell(car: Loose, pad: Pad): number | null {
     return sell(this, car, pad);
-  }
-  loadsUp(by: Guest, k: Kerb, car: Loose): boolean {
-    return loadsUp(this, by, k, car);
   }
   unloads(car: Loose, pad: Pad): number | null {
     return unloads(this, car, pad);

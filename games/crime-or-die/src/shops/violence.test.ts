@@ -6,9 +6,9 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Look } from "../people/look";
 import { dares, reactionTo, temperOf, toolOf } from "../people/temper";
-import { DAZED, HURT, type Inside } from "./inside";
+import type { Inside } from "./inside";
 import { GUN } from "./lawconsts";
-import type { Person } from "./person";
+import { DAZED, HURT, type Person } from "./person";
 import type { Point } from "./spots";
 import {
   across,
@@ -630,6 +630,16 @@ describe("officers in a station", () => {
     for (const { duty } of [v, w]) duty.hold = 9;
     run(u, STEP);
     expect(w.a - v.a).toBeCloseTo(0.16, 9);
+  });
+  test("make room after they walked, and not before", () => {
+    // In one step the second one walks up to 0.7 metres from the first. Where they stood before, neither was in the way.
+    const walks = 5.4 * STEP;
+    const [s, p, q] = row([0, 0.7 + walks]) as [Inside, Worker, Worker];
+    p.duty.hold = 9;
+    run(s, STEP, undefined, left(5));
+    expect(q.steps).toBeCloseTo(walks, 9);
+    expect(p.a).toBe(A);
+    expect(q.a - p.a).toBeCloseTo(0.75, 9);
   });
 });
 
