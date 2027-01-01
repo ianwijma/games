@@ -7,8 +7,8 @@ import { hash, unit } from "../../map/num";
 import { type ArmId, armOf, numberOfArm } from "../../people/arms";
 import { type Cart, VENDORS } from "../../shops/carts";
 import type { Piece } from "../../shops/pieces";
-import { MOST_TRACES } from "../fight";
 import { paperFighter } from "../testfight";
+import { MOST_TRACES } from "./numbers";
 
 const near = (n: number) => expect.closeTo(n, 6);
 type On = ReturnType<typeof paperFighter>;
@@ -492,8 +492,10 @@ describe("a shot of somebody else", () => {
   const FROM = { x: 0, y: 0, h: 0, dir: 0 };
 
   test("only shows its bullets, to what stops them here. Their own dice go on with it", () => {
-    const { fight, walker, heard, me } = start();
+    const { fight, walker, car, heard, me } = start();
     walker("w", 9, 0);
+    // It came out of no car, also when there is one.
+    car("parked", 0, 30);
     me.shake = 0;
     fight.seen(FROM, numberOfArm("sniper"));
     fight.seen(FROM, numberOfArm("smg"));
@@ -502,6 +504,7 @@ describe("a shot of somebody else", () => {
       [numberOfArm("smg"), near(roll(1) * 0.08), true],
     ]);
     expect(fight.traces[0]?.far).toBeCloseTo(8.55, 6);
+    expect(fight.traces.map((t) => t.car)).toEqual([null, null]);
     expect([heard(), me.shake, fight.blows]).toEqual([[], 0, 0]);
   });
 

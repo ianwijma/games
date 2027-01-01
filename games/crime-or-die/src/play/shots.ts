@@ -1,6 +1,6 @@
 /**
  * The way a bullet goes: straight on, until something stops it. It is there at once, so whoever shoots hits
- * what they see. What it does to that is in `fight.ts`. No screen.
+ * what they see. What it does to that is in `fight/shooting.ts`. No screen.
  */
 import { seatOf } from "../drive/boatseats";
 import { type Box, inBox } from "../drive/car";
