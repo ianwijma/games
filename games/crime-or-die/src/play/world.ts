@@ -443,7 +443,7 @@ export class World extends Indoors implements Guest {
     return rob(this);
   }
 
-  // --- In the hands of the police: see `world/caught.ts` ---
+  // --- In the hands of the police: see `features/police/player.ts` ---
 
   get arrested(): boolean {
     return this.custody.arrested;

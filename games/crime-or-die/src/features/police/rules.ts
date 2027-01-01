@@ -172,7 +172,7 @@ export class Police implements Office {
     return own;
   }
 
-  // --- What somebody does wrong: see `police/crimes.ts` ---
+  // --- What somebody does wrong: see `rules-crimes.ts` ---
 
   crime(by: Guest | null, what: Crime, x: number, y: number, victim: Walker | null = null) {
     return crime(this, by, what, x, y, victim);
@@ -202,7 +202,7 @@ export class Police implements Office {
     return forgetsLooks(this, who);
   }
 
-  // --- With a gun, or with their car: see `police/aims.ts` ---
+  // --- With a gun, or with their car: see `rules-aims.ts` ---
 
   fires(from: Spot & { h: number }, who: Guest, shaky: number, how: End, at: Shot = {}) {
     return fires(this, from, who, shaky, how, at);
@@ -217,7 +217,7 @@ export class Police implements Office {
     return rammed(this, file);
   }
 
-  // --- Seeing: see `police/eyes.ts` ---
+  // --- Seeing: see `rules-eyes.ts` ---
 
   recognises(who: Guest): boolean {
     return recognises(this, who);
@@ -232,7 +232,7 @@ export class Police implements Office {
     return clear(this, a, b, into);
   }
 
-  // --- In a shop or a station: see `police/premises.ts` ---
+  // --- In a shop or a station: see `rules-premises.ts` ---
 
   floorOf(who: Guest): Premises | null {
     return floorOf(this, who);
@@ -244,7 +244,7 @@ export class Police implements Office {
     return hasRoom(this, file);
   }
 
-  // --- Somebody calls: see `police/calls.ts` ---
+  // --- Somebody calls: see `rules-calls.ts` ---
 
   ranOut(who: Guest, w: Walker, x: number, y: number): boolean {
     return ranOut(this, who, w, x, y);
@@ -301,7 +301,7 @@ export class Police implements Office {
     for (const who of this.town.guests) this.tells(who);
   }
 
-  // --- Whom they look for: see `police/search.ts` ---
+  // --- Whom they look for: see `rules-search.ts` ---
 
   forgives(who: Guest) {
     return forgives(this, who);
@@ -312,7 +312,7 @@ export class Police implements Office {
     for (const kind of this.flies) kind.fly?.([...this.files.values()], dt);
   }
 
-  // --- The arrest: see `police/arrest.ts` ---
+  // --- The arrest: see `rules-arrest.ts` ---
 
   holds(file: File) {
     return holds(this, file);
@@ -324,7 +324,7 @@ export class Police implements Office {
     return frees(this, who);
   }
 
-  // --- Who goes where: see `police/sending.ts` ---
+  // --- Who goes where: see `rules-sending.ts` ---
 
   sends(force: Force) {
     return sends(this, force);
@@ -369,7 +369,7 @@ export class Police implements Office {
   alone(at: Spot, far: number): boolean {
     return (this.town.closest(at.x, at.y)?.far ?? Number.POSITIVE_INFINITY) > far;
   }
-  /** The next spot on the way somebody went: see `police/trail.ts`. */
+  /** The next spot on the way somebody went: see `rules-trail.ts`. */
   follow(file: File, at: Spot, own: { crumb: number }, reach?: number): Spot | null {
     return follow(file, at, own, reach);
   }

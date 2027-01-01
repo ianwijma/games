@@ -6,12 +6,12 @@
  * look: it flies in every step.
  *
  * **The army has no turn either, and its place says nothing.** It comes in the cars of the police, so it is called by name, each time at the
- * one moment where that counts. These are all of those calls:
+ * one moment where that counts. These are all of those calls, the first two in `features/police/`:
  *
  * | Who                 | Where         | What                                                                     |
  * | ------------------- | ------------- | ------------------------------------------------------------------------ |
- * | `police/crimes.ts`  | `accuse`      | `army.begins`: somebody gets heat 6                                      |
- * | `police/sending.ts` | `sends`       | `army.mobilises`: who is sent for them then, in place of a car           |
+ * | `rules-crimes.ts`   | `accuse`      | `army.begins`: somebody gets heat 6                                      |
+ * | `rules-sending.ts`  | `sends`       | `army.mobilises`: who is sent for them then, in place of a car           |
  * | `town.ts`           | `constructor` | `police.army.inWar`: where no ambulance goes                             |
  * | `patrol.ts`         | `constructor` | `army.gun`: the turret that every patrol has                             |
  * | `patrol.ts`         | `tick`        | `army.arms`: who takes a rocket launcher, before anybody does something  |
