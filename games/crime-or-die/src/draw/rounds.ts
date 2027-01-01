@@ -1,6 +1,7 @@
 /** Tractors with the machine they pull, and boats with the water they push aside. */
 import { colourOf, ON_ROUND, vehicleOf } from "../drive/vehicles";
 import { matesOn } from "../play/riders";
+import { SHIP } from "../play/vessel";
 import {
   BOATS,
   type BoatName,
@@ -11,9 +12,9 @@ import {
 } from "../traffic/rounds";
 import { hull, wake } from "./boats";
 import { drawCrew } from "./crews";
+import { hullOf } from "./hulls";
 import type { Layers } from "./layers";
 import { drawRailing } from "./rails";
-import { drawShip } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
 import { lay, liesAt } from "./water";
@@ -24,7 +25,7 @@ const WHITE: Colour = [234, 234, 238];
 const WOOD: Colour = [168, 120, 76];
 const RED: Colour = [196, 60, 50];
 const TRACTOR = vehicleOf("clodhopper");
-const [BOXSHIP, SPLASHBACK] = [vehicleOf("debtor"), vehicleOf("splashback")];
+const SPLASHBACK = vehicleOf("splashback");
 
 /** What hangs behind a tractor. `o` stands in the middle of the tractor. */
 function implement(o: Solids, kind: Implement, clock: number) {
@@ -215,8 +216,7 @@ const BOAT: Record<BoatName, DrawBoat> = {
     o.round(-2, 0, 0.7, [1.8, 5.4], [220, 70, 50]);
   },
   boxship(o, dice) {
-    // From this far you do not see its railing. Close by it is a real one: see `draw/loose.ts`.
-    drawShip(o, { colour: colourOf(BOXSHIP, dice), dice, plain: true });
+    hullOf(SHIP.name)?.plain(o, dice);
   },
 };
 const GOLD: Colour = [226, 178, 70];

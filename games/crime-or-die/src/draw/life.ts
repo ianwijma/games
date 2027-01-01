@@ -137,7 +137,7 @@ export class Life implements Layers {
   }
   /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
   shop: Pick<Inside, "covers" | "open" | "unit"> | null = null;
-  /** The moment at which the ferries are drawn, when somebody plays: see `clock` in `play/ships.ts`. */
+  /** The moment at which the ferries are drawn, when somebody plays: see `clock` in `features/ships/rules.ts`. */
   sails: number | null = null;
   /**
    * A safehouse goes on below the street, so what drives and walks up there is not in it (feedback 236). And an officer in

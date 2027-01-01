@@ -205,7 +205,7 @@ describe("the order of a step", () => {
     move();
     const raft = { way: 0, toMap: () => [HERE.x, HERE.y], toOwn: () => [0, 0] } as never;
     me.stood = { on: raft, a: 0, b: 0, way: 0, x: me.hero.x, y: me.hero.y, car: null };
-    vi.spyOn(town.ships, "now").mockImplementation((on) => {
+    vi.spyOn(town.systems.ships, "now").mockImplementation((on) => {
       notes("goes along")();
       return on;
     });
@@ -295,7 +295,7 @@ describe("the order of a step", () => {
     const { me, town, done, notes } = start();
     vi.spyOn(town, "begin").mockImplementation(notes("town begins"));
     vi.spyOn(town, "step").mockImplementation(notes("town goes on"));
-    vi.spyOn(me.visits, "getsAboard").mockImplementation(notes("sent to a ship"));
+    vi.spyOn(me.deck, "getsAboard").mockImplementation(notes("sent to a ship"));
     vi.spyOn(me, "drives").mockImplementation(notes("in the other boat"));
     vi.spyOn(town, "driverOf").mockReturnValue(null);
     vi.spyOn(me, "alongside").mockReturnValue({ label: "", get: () => ({ damage: 0 }) as Loose });

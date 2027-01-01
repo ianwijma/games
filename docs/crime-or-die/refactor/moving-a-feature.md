@@ -37,6 +37,8 @@ does. And a diff in which files move and code changes cannot be read.
   two events. It was a field of `Town`, so its second step was real (#542).
 - **The example with a bit of everything is `features/banks/`:** rules, a player, a button with its picture, places, marks, a report, a page and words on the board. `features/holdups/` also has
   a drawer, and `features/burglary/` a part of a player that was cut out of a class of others.
+- **The example of a big one is `features/jobs/`:** every layer but a sound, something in the save of a round, an app and a line in one style sheet, and a family of
+  six in one list. #576 is its second step, #583 the cut of its screen.
 - **A small feature may put 1 and 2 in one pull request,** in separate commits, when the second can be read in ten minutes. Five of the six after the pilot did; for the bins step 2 was empty. The folder is always one of its own.
 - **Open first, and play the long evening after,** while CI and the reviewer are at work. With more features at once the lists move faster than you can prove: for the burglary develop moved three
   times between the proof and the opening.
@@ -54,7 +56,7 @@ does. And a diff in which files move and code changes cannot be read.
 Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names everybody who takes a value from you.
 
 **The guard only sees imports.** So look for these yourself, by the names of your feature: methods of `Town` and `World` that are about it, what
-`Mirror` replaces of those, its drawer inside a file of others (`drawTill` in `draw/jobs.ts`), and its words on a screen of others.
+`Mirror` replaces of those, its drawer inside a file of others (`drawHits` was in the one of the jobs), and its words on a screen of others.
 
 ```sh
 node scripts/refactor/feature-<f>.mjs && node scripts/check-structure.mjs   # copy feature-races.mjs for it
@@ -108,6 +110,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
   story exactly on a tick, nor with two things that are exactly as far away: then that digit decides at once.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
   mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
+- **Two small things that stop a test:** `away` and `shop` of `World` are getters, so a test that gives its own answer says `vi.spyOn(me, "shop", "get")`. And when the lint takes a helper that is called
+  `after` for a hook of the test, call it `later`.
 - The pilot used the planter of #400 before its repairs, for most of it. What it lists now can be longer.
 
 **What the planter does not think of.** Reviewers planted mistakes by hand after the planter was done, 89 in the pilot and a dozen or more in each feature after it. These went through. **The most common
@@ -130,6 +134,13 @@ one by far: the town on paper was easier than the game.**
 | It only tried a page and the host                                    | Who plays alone uses the method that a page replaces: call it as well |
 | Only the first player was ever in the shop                           | Put the second one in there too                                       |
 | The planter makes no mistake in a text, such as the key `0:12`       | Try the same number on another island, and the same words twice       |
+| Whoever plays stood in the way of a shot, and was hit first          | Let them step aside before something is fired at somebody else        |
+| Every throw of the dice gave the same                                | Give two different ones, and ask for what comes of both, in order     |
+| The clock on paper never moved                                       | Let it jump a few seconds: what had to happen in between?             |
+| It looked at a list only before something changed                    | Look before, and again right after                                    |
+
+**A cut of a file into pieces makes the last three:** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
+those by hand before you cut. For the people in shops nine of 15 such mistakes went through tests that saw 1,094 of the 1,128 of the planter.
 
 ## Step 2: through the lists
 
@@ -182,6 +193,7 @@ there is nothing to do for them in this step.** In step 3 that file moves, and i
   police, the army and the helicopter share, `draw/lawmark.ts`, stays there.
 - **An app:** the screen that it shows moves along. Its picture goes from `APP_ICONS` into `app.tsx`, or into `icons-app.tsx` when `hud.tsx` shows it too: that is so for
   the day and the jobs. Its style sheet is `app.css`, with a line under `sheets` in `structure.json` where the old one stood. `app.tsx` takes nothing from `hud.tsx`.
+  What both show is a second file of `app`, such as `app-cards.tsx`: that one `hud` may use, and the guard knows it.
 - **Its `id` is also the name of its key** in `play/keys.ts`. Another one, and the key opens nothing.
 - **A piece of the board** says itself when it is there: else it gives null. `nameOf` is everybody's own name, and `name` says "You". A line gets the first one, as `name`.
 - **Does it cover the game itself,** as the report at night? Then it is in `OVER` and says so with `covers`. `Board.tsx` needs nothing for it.
@@ -303,6 +315,19 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **What lends something to a part keeps its shape.** `Machines` of a player holds a `yard`, and that is in the fingerprint with all that is in it. `MOVED` cannot put back what is gone. So
   the yard stayed, and only who makes it moved: `new Machines(yardOf(this))`.
 
+**What only the owner's device has of it, beside the town.** The hit list (X34) was the first with that: `Aims` finds the places of the jobs. `LiveCity` in `room/city.ts` made it by name, and a hub may take no
+value of a feature. So there is a list, `room/cityparts.ts`, and the class stands in `host.ts` of your folder:
+
+| Your class                                                                | Its list                            |
+| ------------------------------------------------------------------------- | ----------------------------------- |
+| Gets the town, and may begin again after every night                      | `SYSTEM_CLASSES` in `systems.ts`    |
+| Needs the live city (`housesOn`, `parks`, `robbed`), and outlives a night | `CITY_PARTS` in `room/cityparts.ts` |
+
+- **It stays a field of `LiveCity` with its own name,** `live.aims`, made at the same moment. So the fingerprint, the door and the tests change nothing but an import.
+- **Both have to be so.** With only one of the two it is a system, and a page can have a class of its own for it. Here a page has nothing.
+- Safehouses (X25), garages (X30) and dealers (X31) may need it: `sendsOut`, `ownCar` and `hides` are methods of `LiveCity` today.
+- **A picture that two apps show goes down to `designer/`,** because an app takes no values from `room/`: that of a car is in `designer/carpicture.tsx`, for the hit list and the cars that somebody wants (X31).
+
 **Your part of the message.** Every stretch of it is a `WirePart` in `room/wire/` already, with all four, and stands in all three lists. So:
 
 1. **Your piece in `room/mirror/` becomes the class of your page.** Its `hears` goes along as it is, `this.page` becomes `this.town`.
@@ -365,6 +390,17 @@ night is one in `NIGHTS`. Do not make another way.
 - **Something new in the save** turns the tests red that have a whole save written out: `roundparts`, `saveround`, `oldsave`, `actsround`. Add it there, at the
   end. A feature that moves changes none of them.
 
+**From the jobs, a big one:**
+
+- **Names that are taken in a system:** `begin`, `step`, `tick`, `has`, `wishOf`, `today` and `inherits` are what the town calls. A private method with such a name gets another one.
+  The compiler says so.
+- **Small things that others ask of your files** go out first, with a program that only has `moves`: then the proof says that nothing else changed. Code that
+  moves may not need something of the file that it leaves.
+- **Two screens in one file, with one sheet?** First its entry loads the sheet itself. Then the run cuts the code, and the order of the sheets is still the same.
+  Then you cut the sheet by hand. `same-sheets.mjs` says whether anybody can see that, and its README when to take which tool.
+- **A class of style that more features wear,** such as `.cod-job`, stays in a sheet of `room/`: `line.css` is what every line at the top looks like.
+- **A scene that reads your state by its old name** needs a function of the door first. That goes along in the pull request before the one in which the scene uses it.
+
 ## Step 3: into the folder
 
 Copy `scripts/refactor/feature-races.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:
@@ -384,10 +420,20 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 `typeCircles`. Then the formatter, a commit of its own. In the tests of `scripts/` most of those names are made up: leave them.
 
 - **`npm run format` also changes one line of `biome.json`.** Put it back with `git checkout -- biome.json`, or it goes along in your commit.
+- **The tests that you wrote in step 1 belong in the plan too.** The guard and the proof are green when you forget one, and then it stays behind in its old folder.
+- **A test of another feature can take your class.** The trial run names it. Give it a fake before the run, and look that one test outside both folders still walks through the two real ones:
+  `indoors.test.ts` does that for the hotels and the burglary.
 - **With the formatter the tree of the run is another one than without it.** Say in the text of the pull request which of the two you give, or a reviewer who makes the run again finds a difference.
 
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
 its example, and no test of the game says so.
+
+**And the lint, that `npm run check` does not do.** Between 266 warnings nobody sees the one error, so ask for errors only, from the top of the repository. It also looks at the
+tables in documents. Two pull requests were red by the width of a table, after "lint is green":
+
+```sh
+node_modules/.bin/biome check --diagnostic-level=error .
+```
 
 **The proof compares the code and what is under `beside`. Look at the rest yourself:**
 
@@ -414,7 +460,16 @@ git cherry-pick <by hand> <the guide>                    # what came after the r
 ```
 
 **Develop moved while it is open?** Then one merge commit is enough, and no new run: the proof of the run stays true for its own commit. In each list both lines stay, in the order of the game. A
-pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs.
+pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs. **Run the
+types and the lint after every merge,** also after one without a conflict. The types see an import of a name that moved. An import that nobody uses any more is an error of the lint only in the lists that
+`biome.json` names, and in all other files a warning: so for the files that you changed, read the warnings too.
+
+**The order of the imports changes with the folder,** because `../features/…` sorts before `./…`. With a style sheet behind it that is another order of sheets, and then the
+proof is red. So before the run that import gets a row of its own at its new place, between two empty lines with a comment, and the sheets get their new order in `structure.json`. After the
+run the formatter puts the rows together again.
+
+**`types.ts` takes nothing from another file of your folder.** What its types need comes along, a list as `CLUES` too. When all of a file goes there, move it whole: a file that is empty after
+the run makes the proof red. What only your own folder asks can be a second file, as `types-card.ts`.
 
 **A piece of the screen that stands in `designer/`,** such as the notice of the burglary, stops the run: the glob in `boardparts.test.ts` only finds a `hud.tsx` at the new place. Move that one file
 by hand after the run: `git diff -M` may show nothing but its import, and its line in `hudparts.ts` stays at the same place.
@@ -458,9 +513,11 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 - **Taking a helper from a screen file takes its style sheet along.** `useBeat` brought `oddjobs.css`. Shared helpers of a screen go down to `designer/`.
 - **Two pages load style sheets, a room and the map maker's, and they have to load them in the same order.** When they disagree, the bundler of the site
   (Turbopack) takes it that the order makes no difference. Then it may join two sheets in one file, and both pages get that. Whether it does hangs on
-  their size, so moving a few rules is enough to set it off: in part Q6 a room lost the padding of its radio, and every rule in the source was right. The guard
-  is red when the two lists under `sheets` disagree. **After every move of a sheet compare the real build,** on both pages: `same-styles.mjs`, see
-  [the README](../../../scripts/refactor/README.md#move-a-style-sheet-or-a-part-of-one).
+  their size, so moving a few rules is enough to set it off: in part Q6 a room lost the padding of its radio, and every rule in the source was right. **The
+  same order is not enough.** It can join what they share, and then a sheet of only one page that stood in between comes behind all of it: a room with a
+  controller got another ring that way. So our rule is: what both share stands together, in the same order, and what only one page has comes behind it.
+  **The guard holds less than that.** By the two lists under `sheets` it is red for another order and for a sheet in between. It lets a sheet of one page
+  stand before the shared ones, and it looks at no `import()` and at no page without a list. **After every move of a sheet compare the real build,** on both pages: `same-styles.mjs`, see [the README](../../../scripts/refactor/README.md#move-a-style-sheet-or-a-part-of-one).
 - **`handleOf` gives out a number when somebody is named for the first time.** So the order of `GATHERS` is in the bytes, and a part that names people or
   cars cannot stand elsewhere. In `HEARS` a part that asks for a car stands behind `CARS`.
 - **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.
@@ -475,6 +532,12 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
   and a limit of 8 GB. With 5000 it was too little for a reviewer.
 - **The run stops and writes nothing?** Then it says why, such as a glob that would find one file less. When every feature will meet it, repair the tool
   with a test, in a commit before your run. The pilot had to do that more than once.
+- **`part-out.mjs` ends with 1 when it stops, and says why.** That can stand below a long list of "No harm": so look at the exit code, and not at the first lines.
+- **You compare old and new with `serialize` of Node?** Equal values can become other bytes, as a 1 that was worked out. Compare the values with `assert.deepStrictEqual`.
+- **A table that is joined from lists has no compiler against a name in two of them.** When you cut the list of things in a room, of vehicles or of the colours of buildings, give the new list a line in
+  `draw/listed.test.ts`: it asks that each name is there exactly once.
+- **After `npm ci` look whether `node_modules/.bin/biome` is there.** On one machine it left 19 packages out without an error, and then the lint said nothing.
+- **A getter on `Indoors` or `World` that only hands on** what your part keeps can go: who asked it asks the part, as `me.rooms.kick`. The field of the part stays.
 - **Look whether the name of your new file is free, before you write it.** `play/docks.ts` was there already, about something else: where boats are sold.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
 - **Do not repair what you see.** An old bug is an issue on GitHub.
@@ -598,6 +661,10 @@ Which line is for whom:
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
 the hook of who works one is in `me`, with whoever plays.
+
+**A drawing that a hub needs in the middle of its own (X07)** is no drawer. `loose.ts` lays a boat in the water, draws it, and goes on with the next. For the ships there is a list for that, `draw/hulls.ts`, asked by the name
+of the vehicle, and `draw/hullpart.ts` says what one is. **Such a list is right when two hubs ask for the same thing, and a next feature can use it too,** as the boats (X10) can. Only one place asks, and nobody comes after you? Then the file stays in
+`draw/`, as with the cranes. It is a look-up and no walk along a list: it is asked in every picture, for each loose boat and for each container ship far away.
 
 ## What the pilot did not prove
 

@@ -206,7 +206,7 @@ export function sails(town: Town, car: Loose, wish: Steering, boost: Boost | nul
   const slam = car.float?.slam ?? 0;
   if (driver && slam > 1) driver.shake = Math.max(driver.shake, Math.min(0.3, slam * 0.05));
   if (hard < 2) return;
-  if (isShip(car)) town.ships.bumped(car, hard);
+  if (isShip(car)) town.systems.ships.bumped(car, hard);
   // A bump against a quay costs less than one against a wall.
   driver?.bumped(hard * SOFT);
   car.damage = Math.min(100, car.damage + harm(hard * SOFT, car.mass, 0));

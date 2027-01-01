@@ -5,12 +5,12 @@
  * found by its name.
  */
 import { GameError } from "@games/game";
+import { JOB_ACTS } from "../features/jobs/round";
 import type { Act, Acts, HostSide } from "./act";
 import { DAY_ACTS } from "./acts/day";
 import { RULES_ACTS } from "./acts/rules";
 import { isBag } from "./checks";
 import type { Action, Head } from "./head";
-import { JOB_ACTS } from "./round/jobs";
 import type { Tick } from "./roundpart";
 import type { Some, WrongFor } from "./table";
 

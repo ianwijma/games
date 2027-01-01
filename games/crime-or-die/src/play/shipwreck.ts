@@ -4,7 +4,9 @@
  * both halves go down. How far it is goes in `Loose.sunk`, as for every other boat: see `sinking.ts`. No screen, no dice.
  */
 import type { Car } from "../drive/car";
+import { isCargo } from "../drive/vehicles";
 import type { Bang } from "./bang";
+import type { Loose } from "./loose";
 import { isSinking, sinksFor } from "./sinking";
 import { isShip } from "./vessel";
 
@@ -91,3 +93,6 @@ export const FIRES: readonly (readonly [a: number, b: number, size: number])[] =
   [30, 0, 7],
   [42, -3, 5.6],
 ];
+
+/** Whether it is a container that floats. On land none of them ever lies that low. */
+export const bobs = (c: Pick<Loose, "vehicle" | "h">): boolean => isCargo(c.vehicle) && c.h < -0.5;

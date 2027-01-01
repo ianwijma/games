@@ -34,7 +34,6 @@ import { Blows } from "./blows";
 import { Casinos, type Sits } from "./casinos";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
-import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import type { Dock } from "./docks";
@@ -60,10 +59,8 @@ import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
 import type { Pool } from "./shells";
-import { Ships } from "./ships";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
-import { Spills } from "./spills";
 import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { Supplies } from "./supplies";
@@ -153,7 +150,6 @@ import {
   scald,
   spray,
   torch,
-  unboxes,
 } from "./town/fire";
 import {
   around,
@@ -247,8 +243,6 @@ export class Town {
   readonly police = new Police(this);
   /** What takes part in a step and is no field of its own any more. */
   readonly systems: Systems;
-  /** The sailors of the container ships. */
-  readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
   readonly guests: Guest[] = [];
@@ -269,10 +263,6 @@ export class Town {
   breaks: Breaks = "walls";
   /** Whether houses and offices break too. They have no inside, so for now they do not (row 373). */
   fronts = false;
-  /** The container ships close to somebody, with everything on their deck. */
-  readonly ships = new Ships(this);
-  /** How a container ship is lost. */
-  readonly spills = new Spills(this);
   /** Cars that fell in the water. */
   readonly depths = new Depths(this);
   /** Loose cars by what they were before. */
@@ -290,7 +280,7 @@ export class Town {
     for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, c.wall);
     this.ground = new Ground(flow);
     this.sea = new Sea(flow.city);
-    this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
+    this.ground.carries = (x, y, h) => this.systems.ships.under(x, y, h) !== null;
     this.ground.floats = (x, y, h) => this.systems.rafts.under(x, y, h) !== null;
     this.mess.isSea = (x, y) => this.ground.at(x, y).water;
     this.stands.onPier = (key, gone) => {
@@ -320,7 +310,7 @@ export class Town {
       if (indoors.lands) w.low = indoors.lands(w);
       return 0;
     };
-    flow.people.deckAt = (x, y, h) => this.ships.under(x, y, h)?.plan.deck ?? null;
+    flow.people.deckAt = (x, y, h) => this.systems.ships.under(x, y, h)?.plan.deck ?? null;
     flow.people.onClash = (o, vx, vy) => this.splash(o.x, o.y, vx, vy, o.low);
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
@@ -461,15 +451,6 @@ export class Town {
   /** They want this step of an upgrade. False: nobody else keeps count of that, so it is theirs right away. */
   betters(_id: UpId, _step: number): boolean {
     return false;
-  }
-
-  // --- The jobs for the whole group, by their old names: only for scenes and tests, until those ask `systems.jobs` too (part X03) ---
-
-  get jobs() {
-    return this.systems.jobs;
-  }
-  get givers() {
-    return this.systems.jobs.givers;
   }
 
   // --- In a warehouse ---
@@ -781,7 +762,7 @@ export class Town {
     this.waves();
     for (const go of BEGINS) go(this);
     const ramps = this.guests.flatMap(({ hero }) => this.rampsNear(hero.x, hero.y));
-    this.floors.ramps = [...ramps, ...this.ships.floors];
+    this.floors.ramps = [...ramps, ...this.systems.ships.floors];
   }
   /** Those that went over the water in this step by what somebody wants, or by how fast they went. */
   readonly sailed = new Set<object>();
@@ -795,7 +776,7 @@ export class Town {
         const { x, y } = g.focus();
         return flow.rounds.at(flow.time, x - AWASH, y - AWASH, x + AWASH, y + AWASH);
       });
-    const ferries = flow.ferries.all(this.ships.clock ?? flow.time);
+    const ferries = flow.ferries.all(this.systems.ships.clock ?? flow.time);
     sea.step(flow.time, boats, near, rounds, (car) => sailed.has(car), ferries);
     sailed.clear();
   }
@@ -926,7 +907,7 @@ export class Town {
     for (const c of this.loose) {
       // On a ramp or down in a storm drain nobody on the street minds them.
       const high = Math.abs(c.h) > 0.25;
-      if (high && !highways.carries(c.x, c.y, c.h) && !this.ships.ferryUnder(c)) continue;
+      if (high && !highways.carries(c.x, c.y, c.h) && !this.systems.ships.ferryUnder(c)) continue;
       const driver = this.driverOf(c);
       const who = driver ? this.shadowOf(driver) : new Body(-2e9, "car", c.long, c.wide, 0);
       const v = speedOf(c);
@@ -941,7 +922,7 @@ export class Town {
       const stands =
         Math.abs(hero.h) < 0.25 ||
         highways.carries(hero.x, hero.y, hero.h) ||
-        this.ships.ferryUnder(hero) !== null;
+        this.systems.ships.ferryUnder(hero) !== null;
       if (carOf(hero) || away || hero.z > 0 || !stands) continue;
       const who = new Body(-2e9, "car", 0.7, 0.7, 0);
       [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];
@@ -1171,9 +1152,6 @@ export class Town {
   }
   kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
     return kindles(this, x, y, h, shop, by);
-  }
-  unboxes(by: Guest, box: Loose) {
-    return unboxes(this, by, box);
   }
   kindle(tree: Kerb | null, car: Loose | null) {
     return kindle(this, tree, car);

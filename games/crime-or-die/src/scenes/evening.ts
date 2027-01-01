@@ -150,7 +150,8 @@ function* races(who: Who): Errand {
 const begins = (id: JobId) =>
   function* (who: Who): Errand {
     const { on, round, n } = who;
-    const giver = on.town.givers.find((g) => g.id === id);
+    const jobs = who.door.jobsOf(on.town);
+    const giver = jobs.givers.find((g) => g.id === id);
     if (!giver) return;
     put(who, giver.x + 1, giver.y);
     wish(who);
@@ -158,7 +159,7 @@ const begins = (id: JobId) =>
     for (const other of [n, ...[0, 1, 2].filter((o) => o !== n)]) {
       round.asks(other, { type: "job", id, what: "join" });
     }
-    if (on.town.jobs.now?.phase === "on") who.did.add("on a job");
+    if (jobs.now?.phase === "on") who.did.add("on a job");
   };
 /** To where the job wants them. */
 function* works(who: Who): Errand {

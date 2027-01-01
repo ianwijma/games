@@ -45,7 +45,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A weapon                | A file in `people/arms/`, and a line in `people/arms.ts`. `people/arm.ts` says how                                   |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings/`                                     |
 | A casino game           | `casino/gamedef.ts` says how: a line in five lists, and the compiler names each of them                              |
-| A job for the group     | `play/jobcard.ts` says how. A file in `play/`, a line in `play/joblist.ts`, its picture                              |
+| A job for the group     | `features/jobs/rules-def.ts` says how. A file there, a line in `rules-list.ts`, a picture                            |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`                            |
 | A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                                                         |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`                            |
@@ -57,6 +57,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | Something in a picture  | A drawer: `draw/part.ts` says how, a line in `draw/drawers.ts`. The steps: `passes.ts`                               |
 | Something on the screen | `designer/hudparts.ts`. What only a room has: `room/lines.ts`, or `room/boardparts.ts`                               |
 | An app on the phone     | `designer/apppart.ts` says how. A line in `room/apps.tsx`, or without a room `ownapps.tsx`                           |
+| A boat with own looks   | `draw/hullpart.ts` says how, and a line in `draw/hulls.ts`. For one on its round too                                 |
 | A mark on the maps      | `draw/markpart.ts` says how, and a line in `SMALL`, `BIG` or both of `draw/mapmarks.ts`                              |
 | A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`                             |
 
@@ -91,7 +92,7 @@ No import goes the wrong way today.
 
 No files take **values** from each other in a circle, and the guard is red when some do. Then move what both need to a small file
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
-and `boxes.ts`, and `jobsight.ts` beside `play/joblist.ts`. Tests are not counted.
+and `boxes.ts`. Tests are not counted.
 
 **With types there are 8 such circles, and no file may join one.** So a type that many files need goes in a small file too, such as
 `play/kerb.ts`. The pieces of `draw/view.ts` take an interface from `draw/viewstate.ts` for that: `Viewed`. Every casino game takes `Game`
@@ -113,10 +114,10 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 | `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Only packages, as `react` | `designer/wheelsigns.tsx`                                                   |
 | `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says                                      |
 | `wire.ts`            | What a page hears of it: a `WirePart`, see `room/part.ts`  | As `room`, without screen | All three lists of `room/parts.ts`                                          |
-| `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                                                          |
+| `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`. What it keeps beside the town: `room/cityparts.ts`      |
 | `round.ts`           | What it keeps in the save of a round, and its actions      | As `room`, without screen | `room/roundparts.ts`, `room/acts.ts`                                        |
 | `page.ts`            | What a page sends instead of doing it, and its events      | As `play`                 | `room/pagesystems.ts` in place of `rules`, `room/happenings.ts`             |
-| `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                                                           |
+| `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`, or of a boat `draw/hulls.ts`                             |
 | `marks.ts`           | Its marks on both maps: a `MarkPart`, `draw/markpart.ts`   | As `draw`                 | `draw/mapmarks.ts`, where its order says                                    |
 | `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                                                            |
 | `hud.tsx`, `hud.css` | Its part of the screen: `HudPart`, `LinePart`, `BoardPart` | As `designer`             | `designer/hudparts.ts`, or in `room/` one of `lines.ts` and `boardparts.ts` |
@@ -131,8 +132,10 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 - **Inside it only goes down:** types, rules, wire, and then host, round or page. `player`, `actions`, `places`, `draw` and `sound` use types
   and rules, `marks` uses `draw` too, and `hud` and `app` use `draw` and `sound` too. Nothing goes round, types counted too.
 - **`app.tsx` takes nothing from its own `hud.tsx`,** or `hud.css` comes along to another place. What both show goes in `draw`, or in a
-  second file of `app` that has no style sheet. **The picture of an app stands in `app.tsx`,** and not in `icons.tsx`: the wheel has to take
-  all of that one. When `hud.tsx` shows it too, it goes in `icons-app.tsx`, that both may use.
+  second file of `app`, such as `app-cards.tsx`. `hud` may use that one and never `app.tsx` itself, so it takes nothing from `app.tsx`, and
+  loads no style sheet.
+- **The picture of an app stands in `app.tsx`,** and not in `icons.tsx`: the wheel has to take all of that one. When `hud.tsx` shows it too,
+  it goes in `icons-app.tsx`, that both may use.
 - **An action never stands in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Its picture
   never in `hud.tsx`:** the wheel would load `hud.css` with it, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
@@ -276,5 +279,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do. Behind it the
   map maker loads `maker/maker.css`, and **who only plays never does:** so no screen of the game may use a class that only that one has.
 - **The order of your imports is the order of the style sheets.** It is pinned under `sheets` in `structure.json`, and the guard
-  is red when a sheet moves. A new sheet gets its line there. **Both pages need the same order,** or the bundler may join sheets in the order
-  of one page and give that to the other: then a room looks different, and only the built site shows it.
+  is red when a sheet moves. A new sheet gets its line there. **What both pages load stands together, in the same order, and what only one
+  page has comes behind it.** That is our rule, because the bundler can join what they share in one file, depending on the size: then a sheet in between
+  lands elsewhere, or one page gets the order of the other, and only the built site shows it. **The guard holds less:** it is red for another
+  order and for a sheet in between. It lets one page's own sheet stand before the shared ones, and it looks at no `import()` and at no page
+  that is not in the list.

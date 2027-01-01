@@ -4,10 +4,10 @@ import { buildOf, turned, upOf } from "../drive/heft";
 import { isBoat, type Rgb } from "../drive/vehicles";
 import { carOf } from "../play/guest";
 import { APART } from "../play/height";
-import { isBroken, LEAKS } from "../play/shipwreck";
+import { bobs } from "../play/shipwreck";
 import { fellIn, goesDown, isSinking } from "../play/sinking";
-import { bobs, type Spills } from "../play/spills";
-import { isShip, leftOf, SHIP, stacksOf } from "../play/vessel";
+import type { Town } from "../play/town";
+import { isShip } from "../play/vessel";
 import type { Loose, World } from "../play/world";
 import { CRAFT } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
@@ -17,16 +17,15 @@ import { wake } from "./boats";
 import { drawFlag, smokeGoes } from "./breeze";
 import { isCube } from "./dealers";
 import { drawFerry } from "./ferry";
+import { hullOf } from "./hulls";
 import { drawRims, drawSiren } from "./law";
 import type { Life } from "./life";
 import { lookOfMe, lookOfOther } from "./looks";
 import type { Other } from "./other";
 import { drawOffRound } from "./rounds";
 import { crewOf } from "./seats";
-import { drawShip, LAMPS } from "./ship";
 import { bubbles, drawSunk, drawSunkTrailer } from "./sinks";
 import { type Colour, PATTERN, type Solids } from "./solids";
-import { bobbing, drawDeckFires, drawHalves, drawHoles, sootOf } from "./spill";
 import { drawVehicle } from "./vehicles";
 import type { Sitter } from "./vehicles/dress";
 import { drawTrailer } from "./vehicles/trailers";
@@ -34,6 +33,13 @@ import { lay } from "./water";
 
 /** How many containers a ship does not have any more. They do not come back when the job about it is over. */
 const UNLOADED = new WeakMap<Loose, number>();
+
+/** How a container that floats lies in the water: a bit of it comes out, and it rocks. */
+const bobbing = ({ dice }: Pick<Loose, "dice">, clock: number) => ({
+  z: -1.55 + 0.12 * Math.sin(clock * 0.9 + dice * 20),
+  pitch: 0.05 * Math.sin(clock * 0.7 + dice * 31) + (dice - 0.5) * 0.12,
+  roll: 0.07 * Math.sin(clock * 1.1 + dice * 17),
+});
 
 /** A boat somebody took, and the water behind it. `gone`: how many containers a ship does not have any more. */
 function boat(
@@ -45,17 +51,17 @@ function boat(
     colour,
     mine,
     gone,
-    spills,
+    town,
     down = [0, 0],
-  }: { colour: Rgb; mine: boolean } & Pick<Crew, "gone" | "spills" | "down">,
+  }: { colour: Rgb; mine: boolean } & Pick<Crew, "gone" | "town" | "down">,
 ) {
   const s = waterOf(life, flow, c);
   const { long, wide } = c.vehicle;
-  if (isBroken(c)) {
-    drawHalves(life, s, c, { colour, gone, clock }, (half) => bubbles(s, half, clock));
-    return;
-  }
-  if (isSinking(c) && !isShip(c)) {
+  /** One that draws itself. Everything else is drawn as every boat. */
+  const hull = hullOf(c.vehicle.name);
+  const own = { life, layer: s, car: c, town, colour, gone, clock };
+  if (hull?.lost(own)) return;
+  if (isSinking(c) && !hull) {
     [s.drowns, s.soot] = [true, 0.7];
     const { dice, steer, damage } = c;
     drawVehicle(lay(s, c.x, c.y, c.dir, goesDown(c)), c.vehicle, { colour, dice, steer, damage });
@@ -82,18 +88,8 @@ function boat(
     : s.at(c.x, c.y, dx, dy, c.float?.z ?? swell(c, clock));
   const v = speedOf(c);
   if (v > 1.2 && !life.sea) wake(o, long, wide, v * 0.7, clock);
-  if (isShip(c)) {
-    const open = spills.burnsFor(c) >= 0;
-    o.soot = sootOf(c);
-    drawShip(o, { colour, dice: c.dice, left: leftOf(stacksOf(c.dice), gone), open });
-    [o.soot, o.covered] = [0, null];
-    if (open) drawDeckFires(life, spills, c, clock);
-    else if (c.damage >= LEAKS) drawHoles(life, c, clock);
-    if (life.dark < 0.2 || c.dim || open) return;
-    for (const [a, b, size] of LAMPS) {
-      const [x, y] = [c.x + dx * a - dy * b, c.y + dy * a + dx * b];
-      life.glow(x, y, size, [255, 226, 176, 150 * life.dark], SHIP.deck);
-    }
+  if (hull) {
+    hull.afloat(o, own);
     return;
   }
   const { dice, steer, damage } = c;
@@ -148,7 +144,7 @@ interface Crew {
   law: boolean;
   /** See `boat`. */
   gone: number;
-  spills: Spills;
+  town: Town;
   /** Of a ferry that somebody took: how far its ramps are down. */
   down?: readonly [number, number];
 }
@@ -176,7 +172,7 @@ function vehicle(
   flow: Flow,
   c: Loose,
   clock: number,
-  { mine, rider, pillion, law, gone, spills, down }: Crew,
+  { mine, rider, pillion, law, gone, town, down }: Crew,
 ) {
   if (bobs(c)) {
     // A container of a ship that is lost.
@@ -214,7 +210,7 @@ function vehicle(
     return;
   }
   const { heft } = c;
-  if (floats) boat(life, flow, c, clock, { colour: dress.colour, mine, gone, spills, down });
+  if (floats) boat(life, flow, c, clock, { colour: dress.colour, mine, gone, town, down });
   else if (heft) {
     const own = s.tilt(c.x, c.y, heft.z, buildOf(c).weight, (x, y, z) => turned(heft.q, [x, y, z]));
     drawVehicle(own, c.vehicle, dress);
@@ -279,7 +275,7 @@ export function drawLoose(life: Life, others: readonly Other[], world: World, cl
     const gone = UNLOADED.get(c) ?? 0;
     const plain = { rider: mine, pillion: town.hasPassenger(c) };
     const sits = c.vehicle.family === "bike" ? sittersOf(world, others, c) : plain;
-    const own = { mine, law, gone, spills: town.spills, down: town.ships.rampsOf(c) };
+    const own = { mine, law, gone, town, down: town.systems.ships.rampsOf(c) };
     vehicle(life, flow, c, clock, { ...own, ...sits });
   }
 }

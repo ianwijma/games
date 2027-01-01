@@ -16,17 +16,17 @@ import { army } from "../features/army/marks";
 import { banks } from "../features/banks/marks";
 import { landings } from "../features/ferrycars/marks";
 import { helicopter } from "../features/helicopters/marks";
+import { givers, job } from "../features/jobs/marks";
 import { race, start } from "../features/races/marks";
+import { ships } from "../features/ships/marks";
 import { bags } from "./mapmarks/bags";
 import { marinas, ownBoat } from "./mapmarks/boats";
 import { chops, docks, wanted, yards } from "./mapmarks/dealers";
 import { ownCars } from "./mapmarks/garages";
 import { hospitals } from "./mapmarks/health";
 import { hits } from "./mapmarks/hitlist";
-import { givers, job } from "./mapmarks/jobs";
 import { officers, patrols, shut, sirens, spikes } from "./mapmarks/police";
 import { dens, waterDoors } from "./mapmarks/safehouses";
-import { ships } from "./mapmarks/ships";
 import type { BigPart, SmallPart } from "./markpart";
 
 export const SMALL: readonly SmallPart[] = [

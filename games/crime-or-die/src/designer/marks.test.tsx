@@ -109,7 +109,12 @@ const CITY = {
 /** Of everything there is something close by and something far away. The small map shows 115 metres to the left and the right. */
 function worldOf(
   more: Partial<Record<string, unknown>> = {},
-  { flying = null, systems = {}, ...town }: Partial<Record<string, object | null>> = {},
+  {
+    flying = null,
+    ships = { all: [] },
+    systems = {},
+    ...town
+  }: Partial<Record<string, object | null>> = {},
 ): World {
   const { hero, ...rest } = more;
   const own = {
@@ -126,8 +131,8 @@ function worldOf(
     },
     town: {
       ...{ marinas: [], waterDoors: [], bags: [], closed: [], strips: [] },
-      ...{ ships: { all: [] }, sea: { wind: [3, 4] } },
-      systems: { races: { course: null }, helicopters: { flying }, ...systems },
+      sea: { wind: [3, 4] },
+      systems: { races: { course: null }, helicopters: { flying }, ships, ...systems },
       ...{ numbered: () => null, hasSiren: () => false, crewed: () => false },
       ...town,
     },
@@ -866,7 +871,7 @@ describe("the big map", () => {
     const every = read();
     expect(every).toEqual([
       ...["flow", "friends", "givers", "hits", "job", "ownBoat", "ownCars", "race"],
-      ...["town.bags", "town.closed", "town.ships", "town.systems", "wanted"],
+      ...["town.bags", "town.closed", "town.systems", "wanted"],
     ]);
     expect(first.filter((name) => !every.includes(name))).toEqual([
       ...["banks", "dealers", "dens", "hospitals", "landings", "town.marinas", "town.waterDoors"],

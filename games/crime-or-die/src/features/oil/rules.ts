@@ -3,8 +3,8 @@
  * wider for a while. Fire runs from one patch to the next, so whoever lights the trail of a ship burns the ship. And what that fire does to
  * boats, people and piers that are in it, and to whoever plays (row 485).
  *
- * How a ship leaks it, and what it does to the ship itself, is up to the ships: see `play/spills.ts`. What those ask of one
- * patch is in `play/slick.ts`. See docs/crime-or-die/ships.md. No screen, no dice.
+ * How a ship leaks it, and what it does to the ship itself, is up to the ships: see `features/ships/rules-spills.ts`. What those
+ * ask of one patch is in `play/slick.ts`. See docs/crime-or-die/ships.md. No screen, no dice.
  */
 import { type Box, STEP } from "../../drive/car";
 import { isBoat, isCargo } from "../../drive/vehicles";
@@ -95,12 +95,12 @@ export class Oil {
   }
   /** How much health the fire costs somebody there, a second. */
   heat({ x, y, h }: { x: number; y: number; h: number }, inBoat: boolean): number {
-    const { ships, spills } = this.town;
+    const { ships } = this.town.systems;
     const ship = ships.under(x, y, h);
     // On the deck of a yacht or a ferry it is as in any other boat.
     if (ship && !isShip(ship.car)) return this.fireAt(x, y) ? SWEATS : 0;
     // So high up only what burns on the deck itself counts.
-    if (ship) return spills.roasts(ship, x, y);
+    if (ship) return ships.spills.roasts(ship, x, y);
     // On a bridge nobody feels it.
     if (h > 1.5 || !this.fireAt(x, y)) return 0;
     return inBoat ? SWEATS : BURNS;

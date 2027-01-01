@@ -7,6 +7,7 @@
  */
 import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
+import { NO_SIGHT } from "../features/jobs/rules-consts";
 import type { Settings } from "../map/settings";
 import { type City, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/types";
 import { ARMS, numberOfArm } from "../people/arms";
@@ -15,7 +16,6 @@ import type { Look } from "../people/look";
 import { bitesAt } from "../play/bites";
 import type { Effect } from "../play/effects";
 import { noGarage } from "../play/garage";
-import { NO_SIGHT } from "../play/jobconsts";
 import type { Loose } from "../play/loose";
 import { Patrol } from "../play/patrol";
 import { testShore } from "../play/testshore";
@@ -449,7 +449,7 @@ function ship(s: Studio): Picture {
   const { me, town, hero } = set;
   Object.assign(hero, { h: SHIP.deck, z: 0 });
   s.run(0.6);
-  const [own] = town.ships.all;
+  const [own] = town.systems.ships.all;
   if (!own) throw new Error("no ship");
   const big = own.car as Loose;
   const [x, y] = own.toMap(0, 24);
@@ -463,7 +463,7 @@ function ship(s: Studio): Picture {
 /** The same ship later: in two halves that go down. */
 function halves(s: Studio): Picture {
   ship(s);
-  const [own] = s.known.town.ships.all;
+  const [own] = s.known.town.systems.ships.all;
   if (!own) throw new Error("no ship");
   Object.assign(own.car, { damage: 100, fuse: -9, sunk: 0.5 });
   Object.assign(s.known.hero, { h: -1.1, swims: true });
@@ -852,7 +852,7 @@ function ramps(s: Studio): Picture {
   if (!course) throw new Error("no race");
   const set = s.play(course.start.x, course.start.y, NOBODY);
   parking(set, course.start)("godmother", 0, 0, 0, { h: -1.1 });
-  s.pretend(set.town.ships, "rampsOf", () => [1, 0.5]);
+  s.pretend(set.town.systems.ships, "rampsOf", () => [1, 0.5]);
   s.run(0.1);
   // Its ramps are at both ends.
   return s.shoot(30);

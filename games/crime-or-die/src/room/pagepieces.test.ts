@@ -8,11 +8,11 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { STEP } from "../drive/car";
 import { FLEET } from "../drive/vehicles";
 import type { Flying } from "../features/helicopters/types";
+import type { JobSight } from "../features/jobs/types";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { FOLK } from "../people/folk";
 import type { Kind } from "../people/look";
-import type { JobSight } from "../play/jobsight";
 import type { Loose } from "../play/loose";
 import type { Rider } from "../play/vessel";
 import { Vessel } from "../play/vessel";
@@ -437,7 +437,7 @@ describe("what lies on a deck", () => {
     const own = open({ cars: [SHIP] });
     const boat = own.numbered(7);
     const vessel = new Vessel(boat);
-    vi.spyOn(own.mirror.ships, "all", "get").mockReturnValue([vessel]);
+    vi.spyOn(own.mirror.systems.ships, "all", "get").mockReturnValue([vessel]);
     Object.assign(boat, near(10, 3));
     return own;
   }
@@ -463,7 +463,9 @@ describe("what lies on a deck", () => {
     const yacht = FLEET.findIndex((v) => v.name === "tax-haven");
     const boat = own.mirror.free(must(FLEET[yacht]), [1, 2, 3], 0.5, 0, 0, 0, "thing:9");
     Object.assign(boat, near(10, 3));
-    const all = vi.spyOn(own.mirror.ships, "all", "get").mockReturnValue([new Vessel(boat)]);
+    const all = vi
+      .spyOn(own.mirror.systems.ships, "all", "get")
+      .mockReturnValue([new Vessel(boat)]);
     const ship = { ...SHIP, look: carLook({ vehicle: yacht, was: hashText("thing:9") }) };
     own.hears(100.1, { cars: [ship], drops: [drop], bags: [bag], pools: [pool] });
     expect(own.numbered(7)).toBe(boat);
@@ -500,12 +502,12 @@ describe("what lies on a deck", () => {
   test("of a ferry the clock says where it was and where it is", () => {
     const own = open();
     const shift = vi.spyOn(own.flow.ferries, "shift").mockReturnValue({ x: 1, y: 2, turned: 0 });
-    own.mirror.ships.clock = null;
+    own.mirror.systems.ships.clock = null;
     own.mirror.now = 55;
     own.hears(100.1, { drops: [drop], bags: [bag] });
     expect(own.mirror.supplies.all).toMatchObject([{ id: 1, x: 1, y: 2 }]);
     expect(own.mirror.bags).toEqual([{ ...bag, x: 1, y: 2 }]);
-    own.mirror.ships.clock = 99.5;
+    own.mirror.systems.ships.clock = 99.5;
     own.hears(100.2, { drops: [drop] });
     // A bag says nothing about how high it lies: then it is the deck.
     expect(shift.mock.calls).toEqual([
@@ -520,7 +522,7 @@ describe("what lies on a deck", () => {
     const look = { look: folkLook(FOLK[0] as Kind), hangs: false };
     const cars = [car(7, { look: carLook() })];
     const own = open({ cars, walkers: [walker(3, { look })] });
-    const { ships } = own.mirror;
+    const { ships } = own.mirror.systems;
     const asked: [unknown, number][] = [];
     vi.spyOn(own.flow.ferries, "sailed").mockImplementation((s, to) => {
       asked.push([s, to]);

@@ -10,8 +10,6 @@ import type { Mate } from "./mate";
 import type { Keeps, Speaker } from "./mixer";
 import { HUMS } from "./parts";
 
-export { abandons } from "./hums/horns";
-
 export class Hums {
   private readonly ids = new WeakMap<object, string>();
   private last = 0;

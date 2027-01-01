@@ -500,7 +500,7 @@ test("at the sea: boats, a ship that burns, and gulls", () => {
   me.horn = false;
   const ship = out("debtor", 70);
   Object.assign(ship, { damage: 60, fuse: 20 });
-  town.spills.begin();
+  town.systems.ships.spills.begin();
   const oil = {
     id: 1,
     stamp: 0,
@@ -691,7 +691,7 @@ test("everything that goes on, in one picture", () => {
   me.fight.armed = numberOfArm("flamer");
   me.fight.blow = { t: 0, dir: 0, side: 1, landed: false };
   Object.assign(car("debtor", 70), { damage: 60, fuse: 20 });
-  town.spills.begin();
+  town.systems.ships.spills.begin();
   const { travels } = me;
   if (!travels) throw new Error("Nobody can travel here");
   const passing = { id: { line: 0, service: 0, number: 0 }, ...at(30), v: 20 };
