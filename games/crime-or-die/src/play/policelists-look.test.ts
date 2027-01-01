@@ -14,9 +14,8 @@ import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { TICK } from "./patroltick";
 import type { Premises } from "./premises";
+import { policeStreet, RED } from "./testlists";
 import type { World } from "./world";
-import { RED, policeStreet } from "./testlists";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

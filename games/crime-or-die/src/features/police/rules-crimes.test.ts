@@ -7,8 +7,7 @@ import { hash, unit } from "../../map/num";
 import { ALL_OUT, ARMY, CRIMES, type Crime, FORCES, ONCE, WAR, WORSE } from "../../play/law";
 import type { Looks, Player } from "../../play/testlooks";
 import type { Walker } from "../../traffic/walker";
-import { WEST, SHOP, beforeTheirEyes } from "./testcrimes";
-
+import { beforeTheirEyes, SHOP, WEST } from "./testcrimes";
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -10,9 +10,9 @@ export const SHOP = 5_000_000;
 
 /** A street for one test file: call it once, at the top. `start` puts it back for each test. */
 export function beforeTheirEyes() {
-const city = makeCity({ ...defaults(), ...PLAIN });
-const HERE = testSpot(city);
-const start = policeLooks(city, HERE);
-const ALL = Object.keys(CRIMES) as Crime[];
-return { HERE, start, ALL };
+  const city = makeCity({ ...defaults(), ...PLAIN });
+  const HERE = testSpot(city);
+  const start = policeLooks(city, HERE);
+  const ALL = Object.keys(CRIMES) as Crime[];
+  return { HERE, start, ALL };
 }

@@ -9,8 +9,7 @@ import type { Hero } from "../../play/guest";
 import { CRIMES, type Crime } from "../../play/law";
 import type { Looks, Player } from "../../play/testlooks";
 import type { Walker } from "../../traffic/walker";
-import { WEST, SHOP, beforeTheirEyes } from "./testcrimes";
-
+import { beforeTheirEyes, SHOP, WEST } from "./testcrimes";
 
 vi.setConfig({ testTimeout: 60_000 });
 

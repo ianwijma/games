@@ -11,9 +11,8 @@ import type { Strength } from "./law";
 import { Patrol } from "./patrol";
 import { TICK } from "./patroltick";
 import { ridersOf } from "./riders";
+import { policeStreet, RED } from "./testlists";
 import type { World } from "./world";
-import { RED, policeStreet } from "./testlists";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

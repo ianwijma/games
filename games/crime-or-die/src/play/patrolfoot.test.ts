@@ -10,9 +10,8 @@ import type { Loose } from "./loose";
 import { TICK } from "./patroltick";
 import type { File } from "./policefile";
 import type { Premises } from "./premises";
+import { far, JOG, onTheirFeet, SPRINT, type Spot, STROLL, TIRED, TROT } from "./testafoot";
 import type { Player } from "./testlooks";
-import { SPRINT, TIRED, JOG, TROT, STROLL, type Spot, far, onTheirFeet } from "./testafoot";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 
