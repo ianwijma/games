@@ -349,7 +349,7 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 | What a break or a night throws away | `forgets()` and `overnight()`, by those names, and a line in `BREAKS` and `NIGHTS`. `pagesystems.test.ts` is red when one is missing                                           |
 | What it puts on its spot            | A method with a name of its own, and a line in `PICTURES`. `pagesystems.test.ts` has those lines by name: one that a move loses is red. **A new method without a line is not** |
 | What goes up with every message     | A method that gives it, called by name in `controls` of `Mirror`: see step 2                                                                                                   |
-| The fingerprint                     | In `MOVED.town`: `"systems.docks.had": "had"`, one for each field. And the name of the piece out of the list in `scenes.test.ts`                                               |
+| The fingerprint                     | In `MOVED.town`: `"systems.docks.had": "had"`, one for each field. And the name of the piece out of the list in `scenes-fingerprint.test.ts`                                   |
 | The names in `ON_A_PAGE`            | `page` for each of those methods but `follows`                                                                                                                                 |
 | Who looks at the piece in a test    | `pagebreaks.test.ts` does, as `mirror.hooks`. That becomes `mirror.systems.docks`. Nothing else changes there                                                                  |
 
@@ -418,7 +418,7 @@ value of a feature. So there is a list, `room/cityparts.ts`, and the class stand
   `wire/afloat.ts` is a `Packs`, so only bytes, and has the one line in `LIST`. `RAFTS` and `OIL` are each a `TellPart` in their own `wire.ts`, with `near` and `hear`, and
   have a line in `GATHERS` and `HEARS`. So no feature knows the other one, and no byte changes.
 
-**You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
+**You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run the three `scenes*.test.ts` alone: see Traps.
 Three parts found that only on CI.
 
 **The day.** What a town hears of the day, and what goes along into the next one, are lines in `DAYS` and `HEIRS` of `play/systems.ts`. What a page throws away in the
@@ -559,7 +559,7 @@ node_modules/.bin/biome check --diagnostic-level=error .
 ```
 
 **And all of `src/scenes/*.test.ts`, when you add a field or a class, or when a piece of a page became a system.** Those look through all files, so no import picks them: `snap.test.ts` refuses a field that begins with `#`, because
-the fingerprint cannot see it, and `scenes.test.ts` has a list of the pieces of a page. Two pull requests were red by that.
+the fingerprint cannot see it, and `scenes-fingerprint.test.ts` has a list of the pieces of a page. Two pull requests were red by that.
 
 **Look at the exit code, and never at a `grep` or `tail` behind a check.** It hid an error twice: the last line of `biome` was "No fixes applied", and `tsc` ran out of memory, with exit code 134 and no line with "error" in it. Behind a
 limit of 6 GB Node gives itself 2, and this game needs more:
@@ -690,7 +690,7 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
   type it takes goes by hand, and then you compare old and new line by line, sorted.
 - **You cut a file in two, and both halves use `const { hypot } = Math`?** Then they take values from each other. Write `Math.hypot` in the smaller half, in a commit before the run.
 - **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.
-- **`scenes.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=6000`
+- **A `scenes*.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=6000`
   and a limit of 8 GB. With 5000 it was too little for a reviewer.
 - **The run stops and writes nothing?** Then it says why, such as a glob that would find one file less. When every feature will meet it, repair the tool
   with a test, in a commit before your run. The pilot had to do that more than once.
