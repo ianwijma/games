@@ -3,7 +3,7 @@
  * a loose car that they drive themselves. They get out and run after somebody, get in again, look around, and take who they
  * have to the station. Who they go after says `police.ts`. No screen and no dice of its own.
  */
-import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
+import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import type { Gun } from "../features/army/types";
 import { numberOfArm } from "../people/arms";
@@ -11,7 +11,7 @@ import type { Look } from "../people/look";
 import type { Body } from "../traffic/body";
 import type { Walker } from "../traffic/walker";
 import { between, isAble, towards } from "./afoot";
-import { COMES, OFFICER, TANK, shooterFor } from "./army";
+import { COMES, OFFICER, shooterFor, TANK } from "./army";
 import type { OpenCar } from "./branch";
 import { noHands, type Way } from "./chase";
 import { carOf, type Guest } from "./guest";
@@ -20,17 +20,30 @@ import { ARM, FREES, FROM_WINDOW, RIDE, SHAKY, WAR } from "./law";
 import { shooterOf } from "./lives";
 import type { Loose } from "./loose";
 import { pushOut } from "./nearby";
-import { OUTSIDE, PATROL, PUFF, REST, recruit, type Officer } from "./officer";
-import { AWAY, FAST, FROM, JOG, LOOKS, NEVER, ROUNDS, SEARCHES, SPRINT, STEPS, TIRED } from "./patrol/numbers";
+import { type Officer, OUTSIDE, PATROL, PUFF, REST, recruit } from "./officer";
+import { drives, follows, strolls, taken } from "./patrol/driving";
+import {
+  AWAY,
+  FAST,
+  FROM,
+  JOG,
+  LOOKS,
+  NEVER,
+  ROUNDS,
+  SEARCHES,
+  SPRINT,
+  STEPS,
+  TIRED,
+} from "./patrol/numbers";
 import { TICK } from "./patroltick";
 import type { Police } from "./police";
 import type { Side } from "./policecar";
-import { ofArmy, policeCar, sideOf, type PatrolName } from "./policecars";
+import { ofArmy, type PatrolName, policeCar, sideOf } from "./policecars";
 import type { File } from "./policefile";
 import type { Premises, Spot } from "./premises";
 import { windowOf } from "./shots";
 import { BODY } from "./shove";
-import { drives, follows, strolls, taken } from "./patrol/driving";
+
 /** Metres from their post where they still wait for who comes, instead of running after them. */
 const POSTED = 14;
 /** How far away, in metres, the pavement can be that an officer belongs to when they get out: the first that has one. */
