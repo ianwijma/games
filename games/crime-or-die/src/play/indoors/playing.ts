@@ -23,6 +23,10 @@ const [FLUNG, TOLD_WHY] = [7.5, 6];
 export class Playing extends Part<Indoors> {
   /** The stool they sit on to play, and for how many seconds already. `idle`: how long nobody said that they sit there. */
   seat: { shop: Inside; place: Place; stool: number; t: number; idle: number } | null = null;
+  /** Who sits where, and who is not welcome: see `casinos.ts`. On a page that one sends. */
+  private get house() {
+    return this.me.town.systems.casinos;
+  }
   /** A free stool right beside them, and what they can play there. */
   gameHere(): { place: Place; stool: number } | null {
     const { inside, hero, town } = this.me;
@@ -52,24 +56,24 @@ export class Playing extends Part<Indoors> {
     if (!inside || !game) return false;
     this.me.seat = { shop: inside, ...game, t: 0, idle: 0 };
     const at = game.place.stools[game.stool] as Stand;
-    this.me.town.sitDown(this.me.self, { unit: inside.unit, ...game });
+    this.house.sit(this.me.self, inside.unit, game.place.n, game.stool);
     inside.clear(at);
     this.playing();
     return true;
   }
   /** How it stands at their machine or their table. */
   get table(): TableView | null {
-    return this.me.seat ? this.me.town.tableOf(this.me.self) : null;
+    return this.me.seat ? this.house.view(this.me.self) : null;
   }
   /** A bet, a pull, another card: what the numbers mean says the game. */
   bet(what: number, much: number): boolean {
     if (!this.me.seat || much > this.me.score) return false;
-    this.me.town.bets(this.me.self, what, much);
+    this.house.ask(this.me.self, what, much);
     return true;
   }
   /** The two dice, out of their hand: throw `n` of this table. */
   throwDice(n: number, hand: readonly number[]) {
-    if (this.me.seat) this.me.town.throwsDice(this.me.self, n, hand);
+    if (this.me.seat) this.house.throws(this.me.self, n, hand);
   }
   /** On their feet again, beside the stool. */
   getUpFromTable(): boolean {
@@ -85,17 +89,17 @@ export class Playing extends Part<Indoors> {
   leaveTable() {
     if (!this.me.seat) return;
     this.me.seat = null;
-    this.me.town.standUp(this.me.self);
+    this.house.stand(this.me.self);
   }
   /** What they see of who works in here, and of a hidden card when they stand behind the dealer. */
   get watched(): Watched | null {
-    return this.me.inside ? this.me.town.watched(this.me.self) : null;
+    return this.me.inside ? this.house.watched(this.me.self) : null;
   }
   /** They cough, so the table knows which card is hidden. */
   cough(): boolean {
     const { watched } = this.me;
     if (!watched || (watched.card ?? -1) < 0 || watched.told) return false;
-    this.me.town.cough(this.me.self);
+    this.house.cough(this.me.self);
     this.me.town.flash("shout", this.me.hero.x, this.me.hero.y);
     return true;
   }
@@ -109,7 +113,7 @@ export class Playing extends Part<Indoors> {
   keepsOut() {
     const { inside } = this.me;
     if (!inside) return;
-    if (this.me.town.barred(this.me.self).includes(inside.id)) {
+    if (this.house.barred(this.me.self).includes(inside.id)) {
       const { unit } = inside;
       this.leaveTable();
       const [x, y] = onMapOf(unit, inside.room.door, -1.2);

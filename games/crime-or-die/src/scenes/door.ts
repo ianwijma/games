@@ -192,9 +192,11 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.ferrycars": "passengers",
     ...{ "systems.rafts": "rafts", "systems.rafts.rafted": "rafted" },
     "systems.rafts.floats": "floats",
+    ...{ "systems.casinos": "casinos", "systems.casinos.table": "table" },
+    ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
+    // The rules have `eyes` of their own: those of each house.
+    "systems.casinos.sees": "eyes",
     // The pieces of a page, in `room/mirror/`.
-    ...{ "gambling.table": "table", "gambling.sat": "sat" },
-    ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
@@ -952,6 +954,10 @@ export function goesIn(me: World, { key, title }: Inside["unit"]): Inside {
 }
 /** Somebody called the police about them, and told what they look like. They are not there yet. */
 export const isSought = ({ police }: Town, who: Visitor): boolean => police["sought"].has(who);
+/** What the dice in all casinos of a town begin with. In a session the game throws it before anybody can play. */
+export function secretOf({ systems }: Town, secret: number) {
+  systems.casinos.secret = secret;
+}
 /** How it stands at the table where somebody plays, as their own page has it. */
 export const tableOf = <T>({ table }: World): T => {
   if (!table) throw new Error("They do not play");

@@ -223,7 +223,7 @@ describe("a scene", () => {
       room.run(k % 2 ? 1 : 6.3);
     }
     expect(b.me.inside).not.toBeNull();
-    expect(room.live.town.barred(visitor(b))).toEqual([]);
+    expect(room.live.town.casinos.barred(visitor(b))).toEqual([]);
   });
 });
 
