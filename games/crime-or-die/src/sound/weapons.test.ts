@@ -9,7 +9,7 @@ import { expect, test } from "vitest";
 import { ARMS, armOf } from "../people/arms";
 import { fuseOf } from "../play/shells";
 import type { World } from "../play/world";
-import * as shots from "./ears/shots";
+import { shells, shots, swings } from "./ears/shots";
 import * as fire from "./hums/fire";
 import type { Mate } from "./mate";
 import type { Keeps, Speaker } from "./mixer";
@@ -41,7 +41,7 @@ test("a bullet has the sound of what it came out of, and all else is heard when 
   const heard = onlyHeard((arm) => {
     const trace = { x: 3, y: 0, h: 0, dir: 0, arm, far: 9, hard: false, first: true, since: 3 };
     const { at, heard } = listens({ fight: { traces: [trace] } });
-    shots.shots().listen(at);
+    shots().listen(at);
     return heard;
   });
   expect(heard).toEqual({
@@ -62,7 +62,7 @@ test("what leaves, and what comes down and lies there before it goes off: only a
     const shell = { x: 3, y: 0, h: 0, shop: 0, what: gun.shot, lies: 0 };
     const town = { systems: { shells: { all: [shell], pools: [] } } };
     const { at, heard } = listens({ town });
-    const ear = shots.shells();
+    const ear = shells();
     ear.listen(at);
     // Nothing else ever lies there: it goes off where it lands.
     if (fuseOf(gun.shot) > 0) shell.lies = 0.1;
@@ -85,7 +85,7 @@ test("a bottle that breaks: once, and not the fire of one thing in a shop, nor b
   const breaks = (wide: number, shop: number, first = false) => {
     const pools = [{ x: 3, y: 0, wide, shop }];
     const { at, heard } = listens({ town: { systems: { shells: { all: [], pools } } } });
-    const ear = shots.shells();
+    const ear = shells();
     ear.listen({ ...at, first });
     ear.listen(at);
     return heard;
@@ -102,7 +102,7 @@ test("only what is swung goes through the air, and only a minigun turns first", 
     ear.listen(at);
     return heard;
   };
-  expect(onlyHeard((armed) => twice(shots.swings(), { armed }))).toEqual({
+  expect(onlyHeard((armed) => twice(swings(), { armed }))).toEqual({
     ...{ fists: ["swing - - 0.940"], bat: ["swing - - 0.940"] },
   });
   const turning = onlyHeard((n) => {
