@@ -31,6 +31,7 @@ import type { Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
+import { Burgling } from "./indoors/breaking";
 import {
   banks,
   cartSpot,
@@ -156,7 +157,7 @@ export abstract class Indoors {
   last: Loose | null = null;
   /** The shop that is open to the street here, and what they notice of the street in every shop close by. */
   readonly holes = new Holes(this);
-  /** The rooms of a hotel that are open for them, and the one they break into. */
+  /** The rooms of a hotel that are open for them. */
   readonly rooms = new Rooms(this);
   /** The lift or the escalator they are on. */
   readonly lifts = new Lifts(this);
@@ -166,6 +167,8 @@ export abstract class Indoors {
   readonly plays = new Playing(this);
   /** The bed they lie in, and what they wear there. */
   readonly care = new Care(this);
+  /** The room of a hotel that they break into, and what they found in the last one. */
+  readonly burgling = new Burgling(this);
 
   constructor(readonly town: Town) {
     this.near = town.stands.watch();
@@ -263,26 +266,27 @@ export abstract class Indoors {
   force(shop: Inside, da: number, db: number) {
     return this.rooms.force(shop, da, db);
   }
-  get breaking(): Rooms["breaking"] {
-    return this.rooms.breaking;
+  // And breaking into one: see `indoors/breaking.ts`.
+  get breaking(): Burgling["breaking"] {
+    return this.burgling.breaking;
   }
-  set breaking(breaking: Rooms["breaking"]) {
-    this.rooms.breaking = breaking;
+  set breaking(breaking: Burgling["breaking"]) {
+    this.burgling.breaking = breaking;
   }
   breakHere(): Break | null {
-    return this.rooms.breakHere();
+    return this.burgling.breakHere();
   }
   breaks(holds: boolean): boolean {
-    return this.rooms.breaks(holds);
+    return this.burgling.breaks(holds);
   }
-  get haul(): Rooms["haul"] {
-    return this.rooms.haul;
+  get haul(): Burgling["haul"] {
+    return this.burgling.haul;
   }
-  set haul(haul: Rooms["haul"]) {
-    this.rooms.haul = haul;
+  set haul(haul: Burgling["haul"]) {
+    this.burgling.haul = haul;
   }
   hauled(haul: Haul) {
-    return this.rooms.hauled(haul);
+    return this.burgling.hauled(haul);
   }
 
   // --- Lifts and escalators: see `indoors/lifts.ts` ---

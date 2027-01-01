@@ -119,7 +119,7 @@ describe("a room", () => {
       expect(p.me.breakHere()).toBeNull();
     }
     const after = money(a);
-    a.me.town.searchesRoom(a.me, MOTEL, lock.number);
+    a.me.town.systems.burglaries.searches(a.me, MOTEL, lock.number);
     room.run(0.5);
     expect(money(a)).toBe(after);
   });

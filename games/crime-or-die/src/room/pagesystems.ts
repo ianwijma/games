@@ -33,6 +33,7 @@ import { DocksOnPage } from "../features/docks/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
+import { BurglariesOnPage } from "./mirror/burglary";
 import { HoldupsOnPage } from "./mirror/holdups";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
@@ -54,6 +55,7 @@ export interface PageSystems extends Systems {
   readonly callers: CallersOnPage;
   readonly banks: BanksOnPage;
   readonly holdups: HoldupsOnPage;
+  readonly burglaries: BurglariesOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -74,6 +76,7 @@ export const PAGE_CLASSES: {
   callers: CallersOnPage,
   banks: BanksOnPage,
   holdups: HoldupsOnPage,
+  burglaries: BurglariesOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
