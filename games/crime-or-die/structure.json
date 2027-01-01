@@ -349,7 +349,6 @@
       "play/indoors/*",
       "play/banks.ts",
       "play/beats.ts",
-      "play/bins.ts",
       "play/blocks.ts",
       "play/blows.ts",
       "play/branches.ts",
