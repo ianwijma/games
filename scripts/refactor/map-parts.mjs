@@ -19,6 +19,7 @@ const HARBOUR = "src/map/harbour";
 const YARDS = "src/map/yards";
 const LANDMARKS = "src/map/landmarks";
 const DESIGNS = "src/map/designs";
+const SETTINGS = "src/map/settings";
 const AIR = "src/map/airplans";
 /** One plan of an airport, in a file of its own. */
 const airport = (file, about, names) => ({ from: AIR, to: `${AIR}/${file}`, about, names });
@@ -202,6 +203,28 @@ export const STEPS = {
         names: ["Plot"],
       },
     ],
+  },
+  // Before this the types and the zones went to `settings/kinds.ts` by hand. `settings.ts` hands those on, because 363 files take them.
+  // So did `settings/look.ts`: `map/index.ts` takes the whole of `settings.ts`, and then this moves nothing that is exported.
+  settings: {
+    name: "Q2, the settings of the zones",
+    moves: [
+      {
+        from: SETTINGS,
+        to: `${SETTINGS}/zones`,
+        about:
+          "The settings that every zone has, and those of the parks and the countryside. `MAP_SETTINGS` says where they come.",
+        names: [
+          ...["Shared", "isShared", "ZONE_START", "PARK_SETTINGS", "SPORT_SETTINGS", "wild"],
+          ...["FARM_SETTINGS", "zoneSettings"],
+        ],
+      },
+    ],
+    exports: shown(
+      `${SETTINGS}/zones`,
+      ["isShared", "zoneSettings"],
+      "It was private, and `MAP_SETTINGS` still asks it.",
+    ),
   },
 };
 

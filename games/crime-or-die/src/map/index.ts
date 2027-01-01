@@ -72,7 +72,29 @@ export {
   SIZES,
   withQuays,
 } from "./quays";
-export * from "./settings";
+export {
+  AIRPORT,
+  ALL_SETTINGS,
+  type ChoiceSetting,
+  defaults,
+  findSetting,
+  MAP_SETTINGS,
+  type NumberSetting,
+  numberOf,
+  PARKS,
+  type Setting,
+  type Settings,
+  SUBURBS,
+  type TextSetting,
+  type ToggleSetting,
+  tidy,
+  ULTRA,
+  type Value,
+  ZONE_LABELS,
+  ZONES,
+  type ZoneName,
+} from "./settings";
+export { LOOK_SETTINGS, VIEW_SETTINGS } from "./settings/look";
 export { hasAwning } from "./shops";
 export {
   HALF_METRO,

@@ -2,99 +2,33 @@
  * Every setting of the map, once. The panels, the link, "Surprise me" and the generator all read
  * this list, so a new setting is one new entry here plus the code that uses it.
  */
-import { LINE_FLOORS } from "./linefloors";
+import {
+  num,
+  type Setting,
+  type Settings,
+  type Value,
+  ZONE_LABELS,
+  ZONES,
+  type ZoneName,
+} from "./settings/kinds";
+import { LOOK_SETTINGS, VIEW_SETTINGS } from "./settings/look";
 
-export type Value = number | string | boolean;
-export type Settings = Record<string, Value>;
-
-interface Base {
-  /** Also its name in the link, so it is written out in full. */
-  name: string;
-  label: string;
-  group: string;
-  hint?: string;
-}
-export interface NumberSetting extends Base {
-  kind: "number";
-  value: number;
-  /** What the slider covers: the range that gives a normal city. */
-  low: number;
-  high: number;
-  /** What the number box accepts: as wild as the generator can take. */
-  min: number;
-  max: number;
-  step: number;
-  unit?: string;
-  /** The slider moves in ever bigger steps. For amounts from a few to very many. */
-  curve?: boolean;
-}
-export interface ChoiceSetting extends Base {
-  kind: "choice";
-  value: string;
-  options: { value: string; label: string }[];
-  /** Values that depend on the map, so they cannot be in the list. `pattern` is a regular expression. */
-  more?: { pattern: string; example: string; label: string };
-}
-export interface ToggleSetting extends Base {
-  kind: "toggle";
-  value: boolean;
-}
-export interface TextSetting extends Base {
-  kind: "text";
-  value: string;
-}
-export type Setting = NumberSetting | ChoiceSetting | ToggleSetting | TextSetting;
-
-/** The zones, in the order of the zone numbers the map stores. */
-export const ZONES = [
-  "downtown",
-  "waterfront",
-  "rich-side",
-  "poor-side",
-  "suburbs",
-  "industry",
-  "leisure-coast",
-  "countryside",
-  "parks",
-  "airport",
-  "ultra-rich",
-] as const;
-export type ZoneName = (typeof ZONES)[number];
-export const PARKS = 8;
-/** Not shared out like the other zones: `airport.ts` picks its place. */
-export const AIRPORT = 9;
-/** Neither is this one: it is the rich island, and only that (row 502). See `richisland.ts`. */
-export const ULTRA = 10;
-export const SUBURBS = 4;
-
-export const ZONE_LABELS: Record<ZoneName, string> = {
-  downtown: "Downtown",
-  waterfront: "Old waterfront",
-  "rich-side": "Rich side",
-  "poor-side": "Poor side",
-  suburbs: "Suburbs",
-  industry: "Industry and port",
-  "leisure-coast": "Leisure coast",
-  countryside: "Countryside",
-  parks: "Parks",
-  airport: "Airport",
-  "ultra-rich": "Ultra rich side",
-};
-
-type Extra = Partial<Pick<NumberSetting, "unit" | "hint" | "curve">>;
-
-function num(
-  group: string,
-  name: string,
-  label: string,
-  value: number,
-  [low, high]: [number, number],
-  [min, max]: [number, number],
-  step: number,
-  extra: Extra = {},
-): NumberSetting {
-  return { kind: "number", group, name, label, value, low, high, min, max, step, ...extra };
-}
+export {
+  AIRPORT,
+  type ChoiceSetting,
+  type NumberSetting,
+  PARKS,
+  type Setting,
+  type Settings,
+  SUBURBS,
+  type TextSetting,
+  type ToggleSetting,
+  ULTRA,
+  type Value,
+  ZONE_LABELS,
+  ZONES,
+  type ZoneName,
+} from "./settings/kinds";
 
 /** Starting values per zone, from docs/crime-or-die/map.md section 1. */
 type Shared = Exclude<ZoneName, "airport" | "ultra-rich">;
@@ -127,24 +61,32 @@ const PARK_SETTINGS: Setting[] = (
 );
 
 /** Per sport: how many sports parks have it, and the least and the most in one park. */
-const SPORT_SETTINGS: Setting[] = (
-  [
-    ["football-fields", "Football", "football fields", 75, 1, 2, 8],
-    ["baseball-fields", "Baseball", "baseball fields", 40, 1, 2, 8],
-    ["basketball-courts", "Basketball", "basketball courts", 60, 2, 4, 12],
-    ["tennis-courts", "Tennis", "tennis courts", 40, 2, 6, 16],
-  ] as const
-).flatMap(([name, sport, fields, parks, least, most, high]) => [
-  num("Sports parks", name, `Parks with ${fields}`, parks, [0, 100], [0, 100], 1, {
-    unit: "%",
-    hint: "Of all sports parks. Downtown gets more courts, the suburbs more baseball",
-  }),
-  num("Sports parks", `${name}-min`, `${sport}: least in one park`, least, [0, high], [0, 200], 1),
-  num("Sports parks", `${name}-max`, `${sport}: most in one park`, most, [0, high], [0, 200], 1, {
-    hint: "A park never gets more than fit",
-  }),
-]);
-SPORT_SETTINGS.push(
+const SPORT_SETTINGS: Setting[] = [
+  ...(
+    [
+      ["football-fields", "Football", "football fields", 75, 1, 2, 8],
+      ["baseball-fields", "Baseball", "baseball fields", 40, 1, 2, 8],
+      ["basketball-courts", "Basketball", "basketball courts", 60, 2, 4, 12],
+      ["tennis-courts", "Tennis", "tennis courts", 40, 2, 6, 16],
+    ] as const
+  ).flatMap(([name, sport, fields, parks, least, most, high]) => [
+    num("Sports parks", name, `Parks with ${fields}`, parks, [0, 100], [0, 100], 1, {
+      unit: "%",
+      hint: "Of all sports parks. Downtown gets more courts, the suburbs more baseball",
+    }),
+    num(
+      "Sports parks",
+      `${name}-min`,
+      `${sport}: least in one park`,
+      least,
+      [0, high],
+      [0, 200],
+      1,
+    ),
+    num("Sports parks", `${name}-max`, `${sport}: most in one park`, most, [0, high], [0, 200], 1, {
+      hint: "A park never gets more than fit",
+    }),
+  ]),
   num("Sports parks", "sports-park-grass", "Grass and trees that stay", 45, [0, 90], [0, 100], 1, {
     unit: "%",
     hint: "The part of a sports park that is left open, whatever the numbers above say",
@@ -158,7 +100,7 @@ SPORT_SETTINGS.push(
   ).map(([name, label, value]) =>
     num("Sports parks", name, label, value, [0, 100], [0, 100], 1, { unit: "%" }),
   ),
-);
+];
 
 const wild = (name: string, label: string, value: number, hint?: string) =>
   num(ZONE_LABELS.countryside, `wild-${name}`, label, value, [0, 100], [0, 100], 5, {
@@ -950,120 +892,6 @@ export const MAP_SETTINGS: Setting[] = [
       hint: "Another number gives this step a new try. The other steps keep their dice",
     }),
   ),
-];
-
-/** Everything that decides how you LOOK at the map. Applies at once. */
-export const LOOK_SETTINGS: Setting[] = [
-  { kind: "toggle", group: "Show", name: "show-buildings", label: "Buildings", value: true },
-  { kind: "toggle", group: "Show", name: "show-things", label: "Street things", value: true },
-  {
-    kind: "toggle",
-    group: "Show",
-    name: "show-cars",
-    label: "Cars",
-    value: true,
-    hint: "Those that drive, and those that are parked",
-  },
-  num("Life", "traffic", "Traffic", 25, [0, 60], [0, 200], 1, {
-    hint: "Cars for every kilometre of street, on both sides together. Main roads get more. 10 is quiet, 40 is busy",
-  }),
-  num("Life", "walkers", "People who walk", 55, [0, 150], [0, 400], 5, {
-    hint: "For every kilometre of pavement downtown. Other zones have fewer",
-  }),
-  {
-    kind: "toggle",
-    group: "Show",
-    name: "show-people",
-    label: "People",
-    value: true,
-    hint: "Those who walk, and those who stand somewhere",
-  },
-  { kind: "toggle", group: "Show", name: "show-shadows", label: "Shadows", value: true },
-  { kind: "toggle", group: "Show", name: "show-markings", label: "Road lines", value: true },
-  { kind: "toggle", group: "Show", name: "show-names", label: "Names", value: true },
-  {
-    kind: "toggle",
-    group: "Show",
-    name: "show-places",
-    label: "Icons of places",
-    value: true,
-    hint: "Banks, safehouses, hospitals, police, stores and jumps",
-  },
-  {
-    kind: "toggle",
-    group: "Show",
-    name: "show-transit",
-    label: "Transit lines",
-    value: false,
-    hint: "Trams, elevated trains, metro and buses as coloured lines",
-  },
-  {
-    kind: "choice",
-    group: "Show",
-    name: "show-level",
-    label: "Look at",
-    value: "all",
-    hint: "Takes off everything above it. The arrows on the map do the same, line by line",
-    options: [
-      { value: "all", label: "Everything, with the roofs on" },
-      { value: "trains", label: "The elevated platforms" },
-      { value: "halls", label: "The halls above the street" },
-      { value: "street", label: "The street, with nothing above it" },
-      { value: "metro", label: "The halls of the metro" },
-    ],
-    more: { pattern: LINE_FLOORS, example: "metro-1", label: "One metro line" },
-  },
-  { kind: "toggle", group: "Show", name: "show-zones", label: "Zone colours", value: false },
-  num("Light", "time-of-day", "Time of day", 19.5, [0, 24], [0, 24], 0.25, { unit: "h" }),
-  num("Light", "day-length", "A whole day takes", 24, [0, 60], [0, 1440], 1, {
-    unit: "min",
-    hint: "At 0 the clock stands still",
-  }),
-  {
-    kind: "choice",
-    group: "Weather",
-    name: "weather",
-    label: "Weather",
-    value: "changing",
-    hint: "Changing weather begins clear, and follows from the seed",
-    options: [
-      { value: "changing", label: "Changes every few minutes" },
-      { value: "clear", label: "Clear" },
-      { value: "cloudy", label: "Cloudy" },
-      { value: "drizzle", label: "Drizzle" },
-      { value: "rain", label: "Rain" },
-      { value: "storm", label: "Thunderstorm" },
-      { value: "light-fog", label: "Light fog" },
-      { value: "fog", label: "Fog" },
-      { value: "dense-fog", label: "Dense fog" },
-      { value: "snow", label: "Snow" },
-    ],
-  },
-  num("Weather", "weather-strength", "How much of it", 100, [0, 100], [0, 100], 5, { unit: "%" }),
-  { kind: "toggle", group: "Weather", name: "lightning", label: "Lightning flashes", value: true },
-  num("Light", "lamp-glow", "Lamp glow", 70, [0, 100], [0, 400], 1, { unit: "%" }),
-  num("Light", "lit-windows", "Lit windows", 38, [0, 100], [0, 100], 1, { unit: "%" }),
-  num("Light", "brightness", "Brightness", 100, [40, 200], [5, 800], 1, { unit: "%" }),
-  num("Camera", "play-distance", "Distance while you play", 100, [60, 200], [30, 400], 5, {
-    unit: "%",
-    hint: "How far the camera hangs above you when you walk and drive",
-  }),
-  num("Camera", "building-lean", "Buildings lean out", 45, [0, 100], [0, 100], 1, { unit: "%" }),
-  num("Camera", "building-height", "Stretch buildings", 100, [0, 200], [0, 2000], 1, { unit: "%" }),
-  num("Camera", "pixel-size", "Pixel size up close", 2, [0.5, 6], [0.25, 40], 0.5, { unit: "px" }),
-  num("Camera", "detail-distance", "See small things from", 700, [100, 2000], [0, 12_000], 50, {
-    unit: "m",
-    hint: "Higher shows cars and trees from further away, and is slower",
-  }),
-];
-
-/** Where you look. In the link too, so a shared link opens on the same spot. */
-export const VIEW_SETTINGS: Setting[] = [
-  num("View", "view-x", "View x", 0, [-1e4, 1e4], [-1e7, 1e7], 1),
-  num("View", "view-y", "View y", 0, [-1e4, 1e4], [-1e7, 1e7], 1),
-  num("View", "view-height", "View height", 0, [0, 2e4], [0, 1e7], 1, {
-    hint: "Metres from the top to the bottom of the screen. 0 shows the whole map",
-  }),
 ];
 
 export const ALL_SETTINGS: Setting[] = [...MAP_SETTINGS, ...LOOK_SETTINGS, ...VIEW_SETTINGS];
