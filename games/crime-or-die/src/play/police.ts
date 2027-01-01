@@ -214,7 +214,7 @@ export class Police implements Office {
     return floorOf(this, who);
   }
   watches(floor: Premises, w: Walker, who: Guest): boolean {
-    return watches(this, floor, w, who);
+    return watches(floor, w, who);
   }
   hasRoom(file: File): boolean {
     return hasRoom(this, file);
@@ -375,7 +375,7 @@ export class Police implements Office {
     Object.assign(law, {
       heat: most?.heat ?? 0,
       seen: most?.seen ?? false,
-      hides: hides ? Math.min(1, most.hidden / patience(this, most)) : 0,
+      hides: hides ? Math.min(1, most.hidden / patience(most)) : 0,
       circle: most?.circle ?? null,
       grip: Math.min(1, file?.grip ?? 0),
       caller: call ? { x: call.w.x, y: call.w.y, left: Math.max(0, call.long - call.t) } : null,

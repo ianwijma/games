@@ -49,7 +49,7 @@ export function holds(police: Office, file: File) {
 function arrests(police: Office, file: File) {
   const { who } = file;
   const afloat = police.first((b) => b.grips?.(who));
-  clears(police, file);
+  clears(file);
   // Out of the water they go straight to the cell: nobody can stop a boat on the way.
   if (afloat) {
     police.jails(who);

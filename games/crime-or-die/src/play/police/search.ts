@@ -32,7 +32,7 @@ export function search(police: Office, file: File, eyes: readonly Eye[]) {
   if (who.law?.cuffs) return;
   // Somebody in an ambulance is nobody's business any more.
   if (who.gone) {
-    if (file.heat > 0) clears(police, file);
+    if (file.heat > 0) clears(file);
     return;
   }
   // Who climbs into a bin before their eyes is found there.
@@ -74,7 +74,7 @@ export function search(police: Office, file: File, eyes: readonly Eye[]) {
   file.hidden += TICK;
   if (file.hidden < UNSEEN) return;
   // Nobody found them where they hide, wherever that is (feedback 259).
-  if (file.hidden > patience(police, file)) {
+  if (file.hidden > patience(file)) {
     lost(police, file);
     return;
   }
@@ -98,22 +98,23 @@ function pays(police: Office, file: File) {
   police.town.earn(who, PAYS, who.hero.x, who.hero.y);
 }
 /** Seconds that somebody has to stay out of sight. Whoever leaves a station with a train is rid of them sooner. */
-export function patience(police: Office, { who, heat }: File): number {
+export function patience({ who, heat }: File): number {
   return forHeat(HIDES, heat) * (isHall(who.shop) ? IN_STATION : 1);
 }
 /** They are out of the circle, and nobody saw it (row 58). */
 function lost(police: Office, file: File) {
   if (file.car) police.known.set(file.car, police.now + KNOWN);
   if (file.looks) police.faces.set(file.who, police.now + KNOWN);
-  clears(police, file);
+  clears(file);
 }
-export function clears(police: Office, file: File) {
+/** Their page is empty again. What they remember of the car and the face is not on it: that stays as it is. */
+export function clears(file: File) {
   Object.assign(file, { heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 });
   Object.assign(file, { crumbs: [], car: null, looks: false, inside: null, went: false });
 }
 /** Nobody wants them any more: they were in the hospital, or a new day began. */
 export function forgives(police: Office, who: Guest) {
-  clears(police, police.fileOf(who));
+  clears(police.fileOf(who));
   police.faces.delete(who);
   police.sought.delete(who);
   for (const u of [...police.units]) if (u.prisoners.includes(who)) u.loses(who);

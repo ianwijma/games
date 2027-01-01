@@ -66,7 +66,7 @@ export function inDen(police: Office, { shop }: Guest): boolean {
   return police.denIds.has(shop);
 }
 /** Whether an officer in there sees somebody. Behind a shelf or in another room nobody does. */
-export function watches(police: Office, floor: Premises, w: Walker, { hero }: Guest): boolean {
+export function watches(floor: Premises, w: Walker, { hero }: Guest): boolean {
   const [dx, dy] = [hero.x - w.x, hero.y - w.y];
   const far = Math.hypot(dx, dy);
   if (far > floor.sight) return false;
