@@ -128,6 +128,16 @@ describe("one that nobody drives", () => {
     expect(felt).toHaveBeenCalledTimes(1);
   });
 
+  test("one that the blow itself takes away is not in a report: it has no name there any more", () => {
+    const { mirror, empty, theirs, meets, felt } = open();
+    for (const gone of [empty, theirs]) {
+      felt.mockImplementation(() => mirror.remove(gone));
+      expect(meets(gone)).toEqual([]);
+      expect(mirror.cars.has(gone)).toBe(false);
+    }
+    expect(felt).toHaveBeenCalledTimes(2);
+  });
+
   test("each of two has its own tenth of a second", () => {
     const { theirs, empty, meets, knows } = open();
     knows(theirs).driver = null;

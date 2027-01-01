@@ -183,9 +183,20 @@ describe("who gets in", () => {
     expect(deck.length).toBeGreaterThan(1);
     boat.mates = 2;
     drives(boat);
-    const all = flash.mock.calls.map(([, x, y]) => `${x} ${y}`);
-    // First those two, and then who steered it.
-    expect([all.length, new Set(all).size, boat.mates]).toEqual([3, 3, 0]);
+    const [c, s] = [Math.cos(boat.dir), Math.sin(boat.dir)];
+    /** Of each splash: what it is, how far along the boat, and how far to which side of it. */
+    const all = flash.mock.calls.map(([what, x, y]) => {
+      const [dx, dy] = [x - boat.x, y - boat.y];
+      return [what, dx * c + dy * s, dy * c - dx * s] as const;
+    });
+    // First those two, each from their own seat and beside the boat, and then who steered it.
+    const seats = deck.slice(0, 2);
+    expect(seats.map(({ b }) => Math.sign(b))).toEqual([-1, 1]);
+    for (const [k, { a, b }] of seats.entries()) {
+      const out = Math.sign(b) * (boat.wide / 2 + 0.9);
+      expect(all[k]).toEqual(["plunge", expect.closeTo(a, 6), expect.closeTo(out, 6)]);
+    }
+    expect([all.length, boat.mates]).toEqual([3, 0]);
     expect(flash.mock.calls.at(-1)?.[3]).toBe(SWIMS + boat.dice);
     // And not off the other one.
     const next = start();
