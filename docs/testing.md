@@ -45,7 +45,7 @@ Its tests build whole cities and play in them. That is most of the test time of 
 | Tests that were there already                         | 58 minutes          | 58 minutes         |
 | 350 files in which at least half of the tests are new | none                | 22 minutes         |
 
-- **With loading each file it is about 105 minutes after it.** That is what `Seconds per file` in a log and `test-times.json` count, so never compare
+- **With loading each file it is 90 to 105 minutes after it.** That is what `Seconds per file` in a log and `test-times.json` count, so never compare
   those with the 80. What it was before nobody knows: those logs do not say it.
 - **Cutting big files costs little:** about 22 pieces make a city more, by estimate 2% of all.
 - **How sure that is:** the middle of five runs on each side. Two runs of the same code can be 30% apart, by the machines that they get.
