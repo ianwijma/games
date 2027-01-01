@@ -1,3 +1,4 @@
+/** What is written on the card of a job for the group. Only this folder asks that. How to make a new job is at the top of `rules-def.ts`. */
 import type { Rgb } from "../drive/vehicles";
 import type { Head, Item } from "../people/look";
 import type { JobStep } from "./jobsight";

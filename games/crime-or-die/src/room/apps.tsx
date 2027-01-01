@@ -6,13 +6,18 @@
  * And the way out, below all apps.
  */
 import type { Quit } from "../designer/phone";
+// Its own row: in the folder of the jobs it comes first too, and then its sheet stands here already.
+
+import { oddJobs } from "./apps/jobs";
+
+// The others.
+
 import type { Props, RoomApp } from "./apppart";
 import { chat } from "./apps/chat";
 import { today } from "./apps/day";
 import { wanted } from "./apps/dealers";
 import { feedback } from "./apps/feedback";
 import { hitList } from "./apps/hitlist";
-import { oddJobs } from "./apps/jobs";
 import { behindSettings, settings } from "./apps/settings";
 import { stats } from "./apps/stats";
 import { team } from "./apps/team";

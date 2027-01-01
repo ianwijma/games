@@ -74,7 +74,7 @@ export interface Today {
   /** Which day it is. Null: they roam free. */
   day: number | null;
   /** Where the team began it. */
-  home: Spot;
+  home: { x: number; y: number };
   jobs: readonly JobId[];
 }
 /** `onFoot`: the closest spot on a pavement. */

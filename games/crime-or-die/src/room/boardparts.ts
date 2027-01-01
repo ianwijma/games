@@ -18,12 +18,17 @@
  */
 import { bank } from "../features/banks/hud";
 import { till } from "../features/holdups/hud";
+// Its own row: in the folder of the jobs it stands here too, and then its sheet does so already.
+
+import { call, talk } from "./boardparts/jobs";
+
+// The others.
+
 import type { BoardPart, Says } from "./boardpart";
 import { wish } from "./boardparts/crime";
 import { message, morning, nightLine, notices, report, saves } from "./boardparts/day";
 import { friendlyFire } from "./boardparts/friendly";
 import { hits } from "./boardparts/hits";
-import { call, talk } from "./boardparts/jobs";
 import { lines } from "./boardparts/lines";
 
 export const BESIDE: readonly BoardPart[] = [lines, message, call, nightLine];

@@ -1,3 +1,7 @@
+/**
+ * What others may know of the jobs for the whole group: their names, how the one that goes on stands, what everybody in the crew sees of it
+ * and can do there, and who has one. What is on the card of a job is in `types-card.ts`, and the jobs themselves in `rules-list.ts`.
+ */
 import type { Clue } from "./boxyards";
 
 /** What the screen says to do now: see `room/jobcards.tsx`. */
