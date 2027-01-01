@@ -1,9 +1,9 @@
 /** The boats on a page: how one is held goes up as a report, and what the town says of it comes in here. */
 import { type Moor, ROPE } from "../../drive/drift";
-import { Boats } from "../../play/boats";
 import type { Guest } from "../../play/guest";
 import type { Loose } from "../../play/loose";
-import type { PageTown } from "../pagetown";
+import type { PageTown } from "../../room/pagetown";
+import { Boats } from "./rules";
 
 export class BoatsOnPage extends Boats {
   declare protected readonly town: PageTown;

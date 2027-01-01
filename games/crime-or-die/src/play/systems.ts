@@ -11,6 +11,7 @@
  */
 import { STEP, type Steering } from "../drive/car";
 import { Banks } from "../features/banks/rules";
+import { Boats } from "../features/boats/rules";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Casinos } from "../features/casino/rules";
@@ -24,7 +25,6 @@ import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
 import { Ships } from "../features/ships/rules";
 import { Warehouses } from "../features/warehouses/rules";
-import { Boats } from "./boats";
 import { Ragdolls } from "./dolls";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";

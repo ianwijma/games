@@ -27,6 +27,7 @@
  * - It takes nothing from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file, not even a type.
  */
 import { BanksOnPage } from "../features/banks/page";
+import { BoatsOnPage } from "../features/boats/page";
 import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { CasinosOnPage } from "../features/casino/page";
@@ -43,7 +44,6 @@ import { WarehousesOnPage } from "../features/warehouses/page";
 import { Ragdolls } from "../play/dolls";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { BoatsOnPage } from "./mirror/boats";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
