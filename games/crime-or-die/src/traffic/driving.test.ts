@@ -265,12 +265,17 @@ describe("trams and buses", () => {
 
   test("wait behind another one, and a car that stands in their place goes", () => {
     const s = some[0] as Service;
-    const now = momentOf(s, 0, s.round * 0.3);
+    // Halfway a long stretch, so there is room behind it.
+    const k = s.phases.findIndex(({ from, to }) => to - from > 120);
+    const begins = s.phases[k]?.time as number;
+    const now = momentOf(s, 0, begins + ((s.phases[k + 1]?.time ?? s.round) - begins) * 0.6);
     const at = spotOf(s, 0, now) as Spot;
     const flow = looks(at, { cars: 0, lines: true, now });
-    const [tram] = flow.bodies.filter((b) => b.service === s);
+    const [tram] = flow.bodies.filter((b) => b.service === s && b.number === 0);
     if (!tram) throw new Error("No tram here");
+    const alone = tram.s;
     const own: unknown[] = [];
+    const places: number[] = [];
     for (const off of [0, 6, 30, 60]) {
       for (const car of [true, false]) {
         const again = new Flow(city, services);
@@ -281,19 +286,59 @@ describe("trams and buses", () => {
           [tram.x - tram.dx * 60, tram.x + tram.dx * 60],
           [tram.y - tram.dy * 60, tram.y + tram.dy * 60],
         );
-        const other = again.joins(
-          { vehicle: vehicleOf("merrow"), colour: [1, 2, 3], dice: 0.5 },
-          line,
-          60 + off,
-          null,
-        );
+        const merrow = { vehicle: vehicleOf("merrow"), colour: [1, 2, 3] as const, dice: 0.5 };
+        const joins = (where: number) =>
+          again.joins({ ...merrow, colour: [...merrow.colour] }, line, where, null);
+        const other = joins(60 + off);
         if (!car) other.service = { ...s, id: 777 };
+        // Of cars there are two, one behind the other.
+        else joins(54 + off);
+        const drop = vi.spyOn(again.junctions, "leave");
         // Somebody comes near in the same step, so nobody has moved yet.
         again.advance(now + 0.01, round(at));
         own.push(again.bodies.map((b) => [b.id, b.s, b.was, b.v, b.phase, b.crossings.length]));
+        own.push([...again["out"]], drop.mock.calls.length);
+        const mine = again.bodies.find((b) => b.service === s && b.number === 0);
+        if (!car && mine) places.push(mine.s);
       }
     }
+    // Behind the other one it stands further back than when it is alone.
+    expect(Math.min(...places)).toBeLessThan(alone - 3);
     holds("behind", codeOf(own));
+  });
+
+  test("one that somebody drove off with does not come, until its round is over", () => {
+    const s = services.find((one) => one.kind === "bus" && one.count > 0) as Service;
+    const now = momentOf(s, 0, s.round * 0.4);
+    const at = spotOf(s, 0, now) as Spot;
+    const flow = looks(at, { cars: 0, lines: true, now });
+    const there = () => flow.bodies.some((b) => b.service === s && b.number === 0);
+    const bus = flow.bodies.find((b) => b.service === s && b.number === 0);
+    if (!bus) throw new Error("No bus here");
+    flow.take(bus);
+    expect(flow.missing(s.id, 0)).toBe(true);
+    filmOf(flow, 12);
+    expect(there()).toBe(false);
+    flow.advance(now + s.round - 20, round(at));
+    expect(there()).toBe(false);
+    flow.advance(now + s.round + 2, round(at));
+    expect(there()).toBe(true);
+  });
+
+  test("one at a time when there is no time for more in this picture", () => {
+    const at = spotOf(some[0] as Service, 0, 300) as Spot;
+    const all = looks(at, { cars: 0, lines: true, now: 300, far: 900 }).bodies.length;
+    const flow = new Flow(city, services);
+    Object.assign(flow, { cars: 0, walkers: 0, enough: () => true });
+    const view = [round(at, 900)];
+    flow.advance(300, view);
+    const counts = [flow.bodies.length];
+    for (let k = 0; k < 3; k++) {
+      filmOf(flow, 5, view);
+      counts.push(flow.bodies.length);
+    }
+    expect(all).toBeGreaterThan(3);
+    expect(counts).toEqual([1, 2, 3, 4]);
   });
 });
 
