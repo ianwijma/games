@@ -332,7 +332,7 @@ describe("a fingerprint", () => {
       [page.systems, "sees.p0"],
     ] as const) {
       const docks = systems.docks as unknown as Record<string, unknown>;
-      docks["added"] = 1;
+      docks.added = 1;
       const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
       expect(seen).toEqual([expect.stringMatching(new RegExp(`^${field}\\.systems\\b`))]);
       Reflect.deleteProperty(docks, "added");

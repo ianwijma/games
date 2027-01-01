@@ -232,7 +232,7 @@ field of the class of the page, and nothing else. In `room/mirror/cranes.ts`, un
 | What goes up with every message     | A method that gives it, called by name in `controls` of `Mirror`: see below                                                          |
 | The fingerprint                     | In `MOVED.town`: `"systems.docks.had": "had"`, one for each field. And the name of the piece out of the list in `scenes.test.ts`     |
 | The names in `ON_A_PAGE`            | `page` for each of those methods but `follows`                                                                                       |
-| Who looks at the piece in a test    | `pagebreaks.test.ts` does, as `mirror.hooks`. That becomes `mirror.systems.docks`. Nothing else changes there                    |
+| Who looks at the piece in a test    | `pagebreaks.test.ts` does, as `mirror.hooks`. That becomes `mirror.systems.docks`. Nothing else changes there                        |
 
 - **It asks the page, and never takes its map of cars.** That map says much more, and who has it can write in it. `PageTown` has these, and they are enough for the cranes, and for
   the decks of ships too (X07):
