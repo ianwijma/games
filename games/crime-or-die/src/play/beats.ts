@@ -5,9 +5,9 @@
 import type { ZoneName } from "../map/settings";
 import { CREW, lookOf } from "../people/folk";
 import type { Branch } from "./branch";
+import type { Headquarters } from "./headquarters";
 import type { Strength } from "./law";
 import { Patrol } from "./patrol";
-import type { Police } from "./police";
 
 /** How many pairs there are round somebody who plays, by day. Anywhere else there are none. */
 const PAIRS: Partial<Record<ZoneName, number>> = {
@@ -33,7 +33,7 @@ export function pairsIn(zone: ZoneName | null, hour: number, strength: Strength)
 export class Beats implements Branch {
   private next = Number.NEGATIVE_INFINITY;
   private turn = 0;
-  constructor(private readonly police: Police) {}
+  constructor(private readonly police: Headquarters) {}
 
   tick() {
     const { police } = this;

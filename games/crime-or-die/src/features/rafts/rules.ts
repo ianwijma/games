@@ -134,7 +134,7 @@ export class Rafts {
     const { town } = this;
     this.sturdy ??= [
       ...town.waterDoors,
-      ...town.dealers.all.flatMap((d) => (d.what === "dock" && d.foot ? [d.foot] : [])),
+      ...town.systems.dealers.all.flatMap((d) => (d.what === "dock" && d.foot ? [d.foot] : [])),
     ];
     return this.sturdy.some((o) => isOn(p, o.x, o.y, 1.4));
   }

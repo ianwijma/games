@@ -15,6 +15,7 @@ import { Boats } from "../features/boats/rules";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Casinos } from "../features/casino/rules";
+import { Dealers } from "../features/dealers/rules";
 import { Docks } from "../features/docks/rules";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
@@ -98,6 +99,7 @@ export const SYSTEM_CLASSES = {
   drivein: DriveIn,
   fire: Fires,
   glass: Glass,
+  dealers: Dealers,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -130,7 +132,7 @@ export const TICKS: readonly Step[] = [
 
 /** A step before the cars move. */
 export const BEFORE: readonly Step[] = [
-  (town) => town.trade(),
+  (town) => town.systems.dealers.step(),
   (town) => town.supplies.step(),
   (town) => town.systems.shells.step(),
   (town) => town.systems.rafts.step(),
@@ -201,6 +203,6 @@ export const DAYS: readonly ((town: Town, day: Day) => void)[] = [
 export const HEIRS: readonly ((town: Town, old: Town, isSame: boolean) => void)[] = [
   (town, old) => town.systems.races.inherits(old.systems.races),
   (town, old, isSame) => {
-    if (isSame) town.dealers.inherits(old.dealers);
+    if (isSame) town.systems.dealers.inherits(old.systems.dealers);
   },
 ];

@@ -5,11 +5,11 @@
 import { GameError } from "@games/game";
 import { describe, expect, test } from "vitest";
 import type { Rgb } from "../drive/vehicles";
+import { NOTHING_WANTED } from "../features/dealers/rules-wanted";
 import { JOB_IDS } from "../features/jobs/rules-list";
 import { ASKED, NO_JOBS } from "../features/jobs/types";
 import { LATE, START } from "../people/arms";
 import { noGarage } from "../play/garage";
-import { NOTHING_WANTED } from "../play/wanted";
 import { tidyConfig } from "./config";
 import { game } from "./game";
 import type { Action, Head } from "./head";

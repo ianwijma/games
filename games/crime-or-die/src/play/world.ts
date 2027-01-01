@@ -8,6 +8,7 @@ import { type Box, type Help, STEP, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { Hideout } from "../features/bins/player";
 import { Hopping, Mooring } from "../features/boats/player";
+import { closestDealer, saleHere, sell, visitDealer } from "../features/dealers/player";
 import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
 import { Robbing } from "../features/holdups/player";
 import { Chores } from "../features/jobs/player";
@@ -31,7 +32,6 @@ import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/walker";
 import type { Gain } from "./combo";
-import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
 import type { Drop } from "./drop";
 import type { Effect } from "./effects";
@@ -44,6 +44,7 @@ import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
 import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
+import type { Dealer, Pad } from "./pads";
 import type { Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
@@ -76,7 +77,6 @@ import { Helping } from "./world/helping";
 import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
-import { saleHere, sell } from "./world/selling";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
@@ -85,12 +85,10 @@ import {
   airportSpot,
   boatAt,
   boatsHere,
-  closestDealer,
   marinaAt,
   marinasHere,
   visitAirport,
   visitBoat,
-  visitDealer,
   visitHighway,
   visitMarina,
   visitPavement,
@@ -246,7 +244,7 @@ export class World extends Indoors implements Guest {
     return this.town.stands.garages;
   }
   get dealers() {
-    return this.town.dealers;
+    return this.town.systems.dealers;
   }
   get now(): number {
     return this.town.now;
@@ -785,7 +783,7 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- Who buys what they stole: see `world/selling.ts`. And supplies out of a yard: `features/warehouses/player.ts` ---
+  // --- Who buys what they stole: see `features/dealers/player.ts`. And supplies out of a yard: `features/warehouses/player.ts` ---
 
   sale(): { pad: Pad; price: number | null; label: string; load?: true } | null {
     return saleHere(this);

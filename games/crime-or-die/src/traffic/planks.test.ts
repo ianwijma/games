@@ -241,7 +241,9 @@ describe("a boat and a pier", () => {
 
   test("the hatch to a safehouse, and where somebody buys boats, stay", () => {
     const { town, planks } = start("splashback", 10);
-    const feet = town.dealers.all.flatMap((d) => (d.what === "dock" && d.foot ? [d.foot] : []));
+    const feet = town.systems.dealers.all.flatMap((d) =>
+      d.what === "dock" && d.foot ? [d.foot] : [],
+    );
     for (const { x, y } of [...town.waterDoors, ...feet]) {
       const p = planks.at(x, y);
       if (!p) continue;

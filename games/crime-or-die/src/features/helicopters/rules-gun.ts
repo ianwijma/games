@@ -5,7 +5,7 @@
  * is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
  */
 import { carOf, type Guest } from "../../play/guest";
-import type { Police } from "../../play/police";
+import type { Headquarters } from "../../play/headquarters";
 import type { Flying } from "./types";
 
 /** Seconds that the spot is only red, that a burst lasts, and from there to the next time. */
@@ -25,7 +25,7 @@ export class Gunship {
   /** Seconds of what it does now, and until the next bullet. */
   private t = RESTS / 2;
   private bullet = 0;
-  constructor(private readonly police: Police) {}
+  constructor(private readonly police: Pick<Headquarters, "town" | "dice">) {}
 
   /** Every step. `who`: whom it sees now, or null. */
   tick(own: Flying, who: Guest | null, dt: number) {

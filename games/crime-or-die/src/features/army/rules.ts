@@ -11,12 +11,12 @@ import { isSoldier, isTank, TANK } from "../../play/army";
 import type { Branch } from "../../play/branch";
 import { steer, stopsIn } from "../../play/chase";
 import { carOf } from "../../play/guest";
+import type { Headquarters, Soldiers } from "../../play/headquarters";
 import { ARMY, type Force, forHeat, NEXT } from "../../play/law";
 import type { Loose } from "../../play/loose";
 import type { Officer } from "../../play/officer";
 import type { Patrol } from "../../play/patrol";
 import { TICK } from "../../play/patroltick";
-import type { Police } from "../../play/police";
 import type { PoliceCar } from "../../play/policecar";
 import type { File } from "../../play/policefile";
 import type { Spot } from "../../play/premises";
@@ -62,12 +62,12 @@ export const isOurs = (name: string | undefined): boolean => OURS.has(name);
 /**
  * All of the army, as one kind of police. It has no turn of its own in a look: the police and every patrol call it by name, each at the
  * moment where that counts. `play/branches.ts` says which calls there are. It keeps nothing: how a war goes is in the `File` of who it is after,
- * and what a soldier is busy with, and the gun of a tank, are with their `Patrol`.
+ * and what a soldier is busy with, and the gun of a tank, are with their `Patrol`. What is called by name is in `Soldiers`.
  */
-export class Army implements Branch {
+export class Army implements Branch, Soldiers {
   /** Only a type, and there is no such field: TypeScript refuses a class that has none of the names in `Branch`. */
   declare readonly tick?: never;
-  constructor(private readonly police: Police) {}
+  constructor(private readonly police: Headquarters) {}
 
   // --- For the police ---
 

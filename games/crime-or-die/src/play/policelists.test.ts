@@ -10,13 +10,13 @@ import { defaults } from "../map/settings";
 import { CREW, lookOf } from "../people/folk";
 import { KNOWN } from "../shops/lawconsts";
 import type { Body } from "../traffic/body";
+import { policeOf } from "./branches";
 import { Cutter } from "./cutters";
 import type { Guest } from "./guest";
 import { QUIET_BEAT, type Strength } from "./law";
 import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { TICK } from "./patroltick";
-import { Police } from "./police";
 import type { Premises } from "./premises";
 import { ridersOf } from "./riders";
 import { PLAIN, testSpot } from "./testspot";
@@ -32,7 +32,7 @@ const street = sameStreet(city, HERE);
 function start() {
   const own = street();
   const { me, town } = own;
-  const police = new Police(town);
+  const police = policeOf(town);
   // The spot lies downtown, and there they are stricter.
   Object.assign(police, { strength: "normal", beat: () => QUIET_BEAT });
   Object.assign(town, { police });
@@ -829,7 +829,7 @@ describe("what they forget", () => {
     const own = alone();
     const { police, town, flow, tick, offAndOn, me } = own;
     /** What the first throws of any police are. */
-    const other = new Police(town);
+    const other = policeOf(town);
     const row = Array.from({ length: 12 }, () => other.dice());
     const joins = vi.spyOn(flow.people, "join");
     const who = friend(own, 5);

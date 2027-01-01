@@ -18,6 +18,7 @@
  * `frames.test.ts` is red without it, because then nobody would see that they change places. What a drawer is and gets: `part.ts`.
  */
 import { ARMY } from "../features/army/draw";
+import { DEALERS, WANTED } from "../features/dealers/draw";
 import { drawBites, drawFronts } from "../features/drivein/draw";
 import { HOSES, JETS, TREES } from "../features/fire/draw";
 import { HELICOPTERS } from "../features/helicopters/draw";
@@ -28,7 +29,6 @@ import { OIL } from "../features/oil/draw";
 import { RACES } from "../features/races/draw";
 import { RAFTS, STUMPS } from "../features/rafts/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
-import { drawDealers } from "./dealers";
 import { drawEffects } from "./effects";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";
@@ -38,7 +38,6 @@ import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
 import { drawOthers } from "./others";
 import type { Drawer, Drawing } from "./part";
-import { drawWanted } from "./wanted";
 import { drawWaterDoors } from "./waterdoor";
 
 const mess = ({ life, world, clock }: Drawing) =>
@@ -71,11 +70,11 @@ export const NAMED = {
   stumps: STUMPS,
   rafts: RAFTS,
   mess: { street: mess, below: mess },
-  dealers: { street: ({ life, world, clock }) => drawDealers(life, world, clock) },
+  dealers: DEALERS,
   waterDoors: { street: ({ life, world, clock }) => drawWaterDoors(life, world, clock) },
   job: { street: ({ life, world, clock }) => drawJob(life, world, clock) },
   givers: { street: ({ life, world, clock }) => drawGivers(life, world, clock) },
-  wanted: { street: ({ life, world, clock }) => drawWanted(life, world, clock) },
+  wanted: WANTED,
   hits: { street: ({ life, world, clock }) => drawHits(life, world, clock) },
   races: RACES,
   loose: { street: ({ life, world, others, clock }) => drawLoose(life, others, world, clock) },

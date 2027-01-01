@@ -4,7 +4,7 @@
  * `types.ts`. No screen, no dice and no clock of its own. See docs/crime-or-die/day.md.
  */
 import { VEHICLES } from "../../drive/vehicles";
-import { labelOf } from "../../play/wanted";
+import { labelOf } from "../../play/models";
 import { type Hit, type HitKind, type HitList, KINDS, type What } from "./types";
 
 /** How many everybody has. */

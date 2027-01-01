@@ -156,7 +156,7 @@ With $2,000 or more on you the bag does not close any more: it is on your back w
 
 - **In a car nobody sees it.** So drive, go to the bank more often, or let a friend carry a part.
 - **A bigger bag** is for sale in a safehouse: [upgrades](safehouses.md#upgrades).
-- **How it works:** `showsFrom` in `play/upgrades.ts`, and `spies` and `witness` in `play/police.ts`.
+- **How it works:** `showsFrom` in `play/upgrades.ts`, `spies` in `play/police/eyes.ts` and `witness` in `play/police/calls.ts`.
 
 ## Selling cars
 
@@ -192,7 +192,7 @@ Building sites, yards and factories are full of things that nobody counts (L7, q
 - **Nobody calls the police for a pallet,** but when they see it themselves it is theft (heat 1).
 - **With the truck it is gone,** when that burns or sinks. After the owner reloads it is gone too: a save does not know of it.
 - **How it works:** loading is in `features/warehouses/`, and the owner's device counts (`loadsUp` in `rules.ts` there). What the load
-  pays is in `play/dealers.ts`, and `unloads` in `play/town.ts` sells it.
+  pays, and who sells it, is in `features/dealers/` (`loadOf` and `unloads` in `rules.ts`).
 
 ### Wanted cars
 
@@ -215,8 +215,11 @@ for the same car on another day: the cheap ones gain the most.
 - **At least one on every island,** as long as the list is long enough (row 143). Expensive ones stand where the money lives.
 - **Burned out or sunk before anybody sold it?** Then another one is hidden somewhere else (row 135).
 - **Everybody hears of it** when somebody sells one.
-- **How it works:** the rules are in `play/wanted.ts`. The owner's device makes the list (`room/round/wanted.ts`) and hides the
-  cars (`hides` in `room/city.ts`). The pages only know the circles. The saved game keeps the list.
+- **How it works:** all of it is in `features/dealers/`, with who buys everything else. `rules-wanted.ts` has the rules, and the owner's
+  device makes the list (`round.ts`) and hides the cars (`hides` in `room/city.ts`). The pages only know the circles. The saved game keeps
+  the list.
+- **What others ask stays outside of that folder:** a mat and who it is of in `play/pads.ts`, the models that can be on a list in
+  `play/models.ts`, and what a wanted car is called in the town in `play/wished.ts`.
 
 ### Store hold-ups
 

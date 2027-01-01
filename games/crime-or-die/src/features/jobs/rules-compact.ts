@@ -149,7 +149,9 @@ export class CompactCars implements Running {
     const { town, jobs, guards, minds } = this;
     for (const p of [...this.prizes]) {
       const { car } = p;
-      const pressed = town.dealers.deals.some((d) => d.car === car && d.pad.what === "press");
+      const pressed = town.systems.dealers.deals.some(
+        (d) => d.car === car && d.pad.what === "press",
+      );
       const there = town.loose.includes(car) && car.damage < 100;
       if (pressed || !there) {
         this.prizes.splice(this.prizes.indexOf(p), 1);

@@ -1,12 +1,12 @@
 /** Supplies out of a yard, onto a truck and sold (L7), in a real room. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { VEHICLES, vehicleOf } from "../drive/vehicles";
+import { EACH } from "../features/dealers/rules";
 import { bedOf, stockOf } from "../features/warehouses/rules-stock";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { actionsOf } from "../play/actions";
-import { EACH } from "../play/dealers";
 import type { Kerb } from "../play/kerb";
 import type { Loose } from "../play/loose";
 import { type Page, TestRoom } from "./testroom";
@@ -137,7 +137,7 @@ describe("in a yard", () => {
 
 test("the harbour buys what is on it, and then the truck too", () => {
   const { town } = room.live;
-  const pad = town.dealers.all.find((p) => p.what === "loads");
+  const pad = town.systems.dealers.all.find((p) => p.what === "loads");
   if (!pad) throw new Error("Nobody buys loads here");
   const car = truck("flatbed", pad.x, pad.y);
   car.load = 5;

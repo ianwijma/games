@@ -31,6 +31,7 @@ import { BoatsOnPage } from "../features/boats/page";
 import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { CasinosOnPage } from "../features/casino/page";
+import { DealersOnPage } from "../features/dealers/page";
 import { DocksOnPage } from "../features/docks/page";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
@@ -77,6 +78,7 @@ export interface PageSystems extends Systems {
   readonly warehouses: WarehousesOnPage;
   readonly boats: BoatsOnPage;
   readonly fire: FiresOnPage;
+  readonly dealers: DealersOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -111,6 +113,7 @@ export const PAGE_CLASSES: {
   drivein: DriveIn,
   fire: FiresOnPage,
   glass: Glass,
+  dealers: DealersOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
@@ -151,7 +154,7 @@ export type PictureStep = (
  * a car that is sold is gone.
  */
 export const FOLLOWS: readonly PageStep[] = [
-  (page) => page.trade(),
+  (page) => page.systems.dealers.follows(),
   (page) => page.leftWheel(),
   (page) => page.leftSeat(),
   (page) => page.systems.docks.follows(),
@@ -203,6 +206,6 @@ export const NIGHTS: readonly PageStep[] = [
   (page) => page.effects.splice(0),
   (page) => page.systems.shells.overnight(),
   (page) => page.mess.clean(),
-  (page) => page.dealers.overnight(),
+  (page) => page.systems.dealers.overnight(),
   (page) => page.systems.callers.forgets(),
 ];

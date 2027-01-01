@@ -7,7 +7,7 @@
 import { STEP } from "../../drive/car";
 import { hash, unit } from "../../map/num";
 import type { Guest } from "../../play/guest";
-import type { Police } from "../../play/police";
+import type { Headquarters } from "../../play/headquarters";
 import type { File } from "../../play/policefile";
 import { Chopper } from "./rules";
 
@@ -60,7 +60,7 @@ export function paperSky(...files: File[]) {
     provoked: (...all: unknown[]) => void said.push(["provoked", ...all]),
     enraged: (...all: unknown[]) => void said.push(["enraged", ...all]),
   };
-  const chopper = new Chopper(police as unknown as Police);
+  const chopper = new Chopper(police as unknown as Headquarters);
   /** So many steps of the town. The clock goes first, as in the game. */
   const steps = (many: number, each?: (k: number) => void) => {
     for (let k = 0; k < many; k++) {
@@ -77,7 +77,8 @@ export function paperSky(...files: File[]) {
     }
     throw new Error("It is never so");
   };
-  return { chopper, police: police as unknown as Police, says, said, asked, files, steps, until };
+  const asHeadquarters = police as unknown as Headquarters;
+  return { chopper, police: asHeadquarters, says, said, asked, files, steps, until };
 }
 export type Sky = ReturnType<typeof paperSky>;
 
