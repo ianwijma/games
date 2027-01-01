@@ -17,7 +17,8 @@
 //   2. The lines that hand on are exactly those that the plan makes: all that moved and was exported, each name once, a type as a
 //      type, no other name, and never `export *`. Their text is what the program writes, so there is no comment at them.
 //   3. Without those lines, and with everybody else as the shared move writes them, it is a move by the shared proof (`proof.mjs`):
-//      every statement word for word, and every name in it means the same thing.
+//      every statement word for word, and every name in it means the same thing. Who takes the whole of `wire.ts` is not looked at
+//      here, when the plan says that there may be one (`handsOn`): for those 1 and 4 are enough.
 //   4. What TypeScript says that `wire.ts` exports: the same names, each made where the plan says, and as a value or a type as before.
 //   5. The order of loading (`order.mjs`), of the files as they really are, so with `wire.ts` handing on: its parts run before it now.
 //      No file reads a value of one that did not run yet, nothing in a new file is read above the line that makes it, and there is no
@@ -43,7 +44,7 @@ import { byName, move } from "./shared/move.mjs";
 import { atLoad, compareOrder, loadingOf, orderFrom } from "./shared/order.mjs";
 import { isExported, planOf } from "./shared/plan.mjs";
 import { compareCode } from "./shared/proof.mjs";
-import { codeOf, isTypeOnly, isWay, namesOf, specifierOf } from "./shared/tree.mjs";
+import { codeOf, isTypeOnly, isWay, namesOf, specifierOf, targetIn } from "./shared/tree.mjs";
 
 /** The door of the scenes hands its part on too, so part X7 cut that one with this as well. In that step `WIRE` is the door. */
 const DOOR = "src/scenes/door";
@@ -505,7 +506,22 @@ export function compare(before, now, step) {
   const alone = copyOf(move(before, plan).files);
   for (const name of touched) alone.set(name, now.get(name));
   alone.set(WIRE, { ...wire, text });
-  const { wrong: others, count } = compareCode(before, alone, plan);
+  // Without those lines, who takes the whole of it would miss what moved. Its text is the same, see above, and below it finds the same names.
+  const isWhole = (file) =>
+    !touched.has(file) &&
+    treeOf(before.get(file)).statements.some(
+      (node) =>
+        ts.isImportDeclaration(node) &&
+        node.importClause?.namedBindings?.kind === ts.SyntaxKind.NamespaceImport &&
+        targetIn(before, file, node.moduleSpecifier.text) === WIRE,
+    );
+  const wholes = plan.handsOn ? [...before.keys()].filter(isOurs).filter(isWhole) : [];
+  const less = (files) => {
+    const others = copyOf(files);
+    for (const file of wholes) others.delete(file);
+    return others;
+  };
+  const { wrong: others, count } = compareCode(less(before), less(alone), plan);
   wrong.push(...others);
 
   // What everybody can take.
