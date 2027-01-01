@@ -7,9 +7,11 @@ import { Rides } from "../traffic/rides";
 import { codeOf } from "./code";
 import { makeCity } from "./generate";
 import { mooringsOf } from "./moorings";
+import { hashText } from "./num";
 import { PRESETS } from "./presets";
-import { isBuiltOver, piersOf, quaysOf, withQuays } from "./quays";
+import { ferriesOf, isBuiltOver, piersOf, quaysOf, withQuays } from "./quays";
 import { SIZES } from "./quays/builder";
+import { isCrossed } from "./quays/ferries";
 import type { Quay } from "./quays/kinds";
 import { defaults } from "./settings";
 import { type City, isShorePath, PATH, SPOT, SPOT_STRIDE } from "./types";
@@ -72,6 +74,32 @@ describe("a city with its harbours", () => {
     expect(again).not.toBe(city);
     expect(quaysOf(again)).toEqual(quaysOf(city));
     expect(quaysOf(raw)).toEqual([]);
+  });
+
+  // The code of a city knows nothing of them, so they have pins of their own. Cities that people have already get another harbour too
+  // when one of these changes. So look first whether you meant to, and only then write the new number here.
+  test("all that is in them is as it was: harbours, small piers and ferries", () => {
+    const codeFor = (all: unknown) => hashText(JSON.stringify(all));
+    expect({
+      quays: codeFor(quaysOf(city)),
+      piers: codeFor(piersOf(city)),
+      ferries: codeFor(ferriesOf(city)),
+      // And the whole city with what they put on its islands. Its code leaves the airfields out.
+      whole: codeOf(city),
+      airfields: codeFor(city.islands.map((i) => i.airfields)),
+    }).toEqual({
+      ...{ quays: 903772189, piers: 3723751063, ferries: 503346542 },
+      ...{ whole: "3EC32U", airfields: 1837438679 },
+    });
+  });
+
+  test("two ferries keep 110 metres between their ways at sea", () => {
+    const way = (y: number): [number, number][] => [
+      [0, y],
+      [300, y],
+    ];
+    expect(isCrossed(way(0), way(109))).toBe(true);
+    expect(isCrossed(way(0), way(111))).toBe(false);
   });
 
   test("the sizes a harbour is planned with are those of the boats", () => {

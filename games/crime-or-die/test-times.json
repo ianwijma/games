@@ -143,7 +143,7 @@
   "src/draw/bays.test.ts": 11,
   "src/level/level.test.ts": 11,
   "src/map/code.test.ts": 11,
-  "src/play/bank.test.ts": 11,
+  "src/features/banks/visit.test.ts": 11,
   "src/play/drivers.test.ts": 11,
   "src/play/givers.test.ts": 11,
   "src/play/samples.test.ts": 11,

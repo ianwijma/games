@@ -9,39 +9,33 @@
  *
  * It knows nothing about drawing, so the game can run it as it is.
  */
-import {
-  colourOf,
-  type Rgb,
-  TRAILERS,
-  trafficIn,
-  trailerOf,
-  type Vehicle,
-  vehicleOf,
-} from "../drive/vehicles";
-import { finish } from "../map/bites";
+import { type Rgb, TRAILERS, type Vehicle } from "../drive/vehicles";
 import { type Finder, finderOf } from "../map/finder";
 import { hash, Rng, unit } from "../map/num";
 import type { ZoneName } from "../map/settings";
 import { DIRT_ROAD } from "../map/trails";
-import { type City, ROAD } from "../map/types";
+import type { City } from "../map/types";
 import { Carts } from "../shops/carts";
 import { type Area, together, wider, within } from "./areas";
+import { board, layWay, nextPhase, wayOf } from "./boarding";
 import { Body, busId, type Obstacle, type Phase, type Piece, type Service, type Way } from "./body";
 import { type Blaze, Brigade } from "./brigade";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
 import { Ferries } from "./ferries";
+import { fill, populate } from "./filling";
 import { Freight } from "./freight";
 import { Hollows } from "./hollows";
 import { type Crossing, Junctions, type Light, lightOf } from "./junctions";
 import type { Junction, Lane, Stretch, Turn } from "./lanes";
 import { type Dot, Line } from "./line";
 import { Overpasses } from "./overpasses";
-import { BUSY, LANE_PLACE, LONGEST, MOST_CARS, PACE, SPEED, TICK } from "./pace";
+import { BUSY, LONGEST, PACE, SPEED, TICK } from "./pace";
 import { People } from "./people";
 import { Rescue, type Route } from "./rescue";
 import { Roads } from "./roads";
 import { Rounds } from "./rounds";
+import { detour, dispatch, joins, turnOff } from "./sending";
 import type { Walker } from "./walker";
 import { Works } from "./works";
 
@@ -101,15 +95,15 @@ export class Flow {
   area: readonly Area[] = [];
   /** What they see: nobody appears or goes in there. */
   view: readonly Area[] = [];
-  private near: Stretch[] = [];
+  near: Stretch[] = [];
   private known = new Set<number>();
-  private wanted = 0;
-  private readonly rng: Rng;
-  private readonly seed: number;
-  private readonly live = new Map<string, Body>();
+  wanted = 0;
+  readonly rng: Rng;
+  readonly seed: number;
+  readonly live = new Map<string, Body>();
   /** The places whose car drives around, and those that stay empty for a while. */
-  private readonly out = new Set<number>();
-  private readonly gone = new Map<number, number>();
+  readonly out = new Set<number>();
+  readonly gone = new Map<number, number>();
   private readonly memory = new Map<number, { b: Body; until: number }>();
   /**
    * Says that this picture had enough work. Then the cars of roads that just came near, and the trams and
@@ -124,14 +118,14 @@ export class Flow {
   private chores: Generator<void> | null = null;
   /** Trams and buses whose way over the junctions is not worked out yet. */
   protected readonly lines: [Service, number][];
-  private readonly zones = new Map<number, ZoneName | "highway">();
-  private readonly ways = new Map<string, Way>();
-  private readonly spot: Dot = { x: 0, y: 0 };
+  readonly zones = new Map<number, ZoneName | "highway">();
+  readonly ways = new Map<string, Way>();
+  readonly spot: Dot = { x: 0, y: 0 };
   private ticks = 0;
 
   constructor(
     readonly city: City,
-    private readonly services: Service[] = [],
+    readonly services: Service[] = [],
   ) {
     this.roads = new Roads(city);
     this.finder = finderOf(city);
@@ -195,7 +189,7 @@ export class Flow {
     return this.chores.next().done !== true;
   }
   private *work(): Generator<void> {
-    for (let line = this.lines.pop(); line; line = this.lines.pop()) yield* this.layWay(...line);
+    for (let line = this.lines.pop(); line; line = this.lines.pop()) yield* layWay(this, ...line);
     yield* this.rounds.work();
     yield* this.works.work();
   }
@@ -271,7 +265,7 @@ export class Flow {
     const known = new Set(this.near.map((s) => s.id));
     this.bodies = this.bodies.filter((b) => this.keep(b));
     this.mark();
-    this.board();
+    board(this);
     this.recall();
     this.wanted = 0;
     // In a fixed order, so it does not matter from where you came.
@@ -294,7 +288,7 @@ export class Flow {
   private bringCars() {
     for (const [s, before] of this.due) {
       this.due.delete(s);
-      this.populate(s, before);
+      populate(this, s, before);
       if (this.enough()) return;
     }
   }
@@ -306,7 +300,7 @@ export class Flow {
   private prepare() {
     if (this.enough()) return;
     const line = this.lines.pop();
-    if (line) this.wayOf(...line);
+    if (line) wayOf(this, ...line);
     for (let k = 0; k < 2; k++) {
       const s = this.soon.pop();
       if (!s) return;
@@ -348,7 +342,7 @@ export class Flow {
     return false;
   }
 
-  private drop(b: Body) {
+  drop(b: Body) {
     for (const c of b.crossings) this.junctions.leave(b, c);
     if (b.service) this.live.delete(`${b.service.id}:${b.number}`);
     else this.out.delete(b.id);
@@ -359,8 +353,8 @@ export class Flow {
     this.ticks++;
     this.mark();
     if (this.ticks % 5 === 0) {
-      this.board();
-      this.fill();
+      board(this);
+      fill(this);
     }
     for (const b of this.bodies) this.drive(b);
     if (this.bodies.some((b) => !within(this.area, b.x, b.y, 40))) {
@@ -392,82 +386,28 @@ export class Flow {
     }
     return true;
   }
-  /** Sends something with a siren along a way of its own. */
-  dispatch(name: string, { lane, s, turns, stop }: Route): Body {
-    const vehicle = vehicleOf(name);
-    const b = new Body(-1e9 - ++this.sent, "car", vehicle.long, vehicle.wide, 0.5);
-    b.vehicle = vehicle;
-    b.colour = colourOf(vehicle, 0.5);
-    b.pieces = [{ line: lane.line, start: 0, skip: 0, lane }];
-    [b.s, b.was, b.v, b.top] = [s, s, 9, 17];
-    for (const turn of turns) this.append(b, turn);
-    b.stop = (b.pieces[b.pieces.length - 1] as Piece).start + stop;
-    this.extend(b);
-    this.bodies.push(b);
-    this.put(b);
-    return b;
-  }
-  private sent = 0;
 
-  /**
-   * Sends a car off its lane, `at` metres along it, over a way of its own, and back on at `back`. Says where
-   * on its way that begins, or null when it is not in that lane or is there too soon.
-   */
+  // --- With a way of their own: see `sending.ts` ---
+
+  dispatch(name: string, route: Route): Body {
+    return dispatch(this, name, route);
+  }
   detour(b: Body, lane: Lane, at: number, way: Line, back: number): number | null {
-    const i = b.pieces.findIndex(
-      (p, k) => p.start <= b.s && b.s < (b.pieces[k + 1]?.start ?? Infinity),
-    );
-    const own = b.pieces[i];
-    if (own?.lane !== lane) return null;
-    const start = own.start + at - own.skip;
-    if (start - b.s < b.long / 2 + 22) return null;
-    b.pieces.length = i + 1;
-    b.pieces.push({ line: way, start, skip: 0 });
-    b.pieces.push({ line: lane.line, start: start + way.long, skip: back, lane });
-    for (const c of b.crossings) this.junctions.leave(b, c);
-    b.crossings = [];
-    this.extend(b);
-    return start;
+    return detour(this, b, lane, at, way, back);
   }
-  /** The same, but it does not come back: at the end of that way something else happens to it. */
   turnOff(b: Body, lane: Lane, at: number, way: Line): number | null {
-    // It can still be before the junction where it comes into that lane.
-    const i = b.pieces.findIndex(
-      (p) => p.lane === lane && p.start + at - p.skip - b.s >= b.long / 2 + 22,
-    );
-    const own = b.pieces[i];
-    if (!own) return null;
-    const start = own.start + at - own.skip;
-    b.pieces.length = i + 1;
-    b.pieces.push({ line: way, start, skip: 0 });
-    for (const c of b.crossings) if (c.from >= start) this.junctions.leave(b, c);
-    b.crossings = b.crossings.filter((c) => c.from < start);
-    return start;
+    return turnOff(this, b, lane, at, way);
   }
-  /** A car that stood somewhere joins the traffic: over a way of its own, `s` metres along it, and then into a lane at `back`. */
   joins(
-    { vehicle, colour, dice }: { vehicle: Vehicle; colour: Rgb; dice: number },
+    what: { vehicle: Vehicle; colour: Rgb; dice: number },
     /** A lane: then it is there already. */
     way: Line | Lane,
     s: number,
     then: { lane: Lane; back: number } | null,
   ): Body {
-    const b = new Body(-1e9 - ++this.sent, "car", vehicle.long, Math.min(vehicle.wide, 2.6), dice);
-    [b.vehicle, b.colour, b.s, b.was] = [vehicle, colour, s, s];
-    b.top = this.topOf(vehicle, 4, dice);
-    if ("line" in way) {
-      b.pieces = [{ line: way.line, start: 0, skip: 0, lane: way }];
-      this.extend(b);
-    } else b.pieces = [{ line: way, start: 0, skip: 0 }];
-    if (then && !("line" in way)) {
-      const { lane, back } = then;
-      b.pieces.push({ line: lane.line, start: way.long, skip: back, lane });
-      this.extend(b);
-    }
-    this.bodies.push(b);
-    this.put(b);
-    return b;
+    return joins(this, what, way, s, then);
   }
+  sent = 0;
   /** Whether a piece of a lane is empty, but for one. */
   isFree(b: Body | null, line: Line, from: number, to: number): boolean {
     for (let s = from; s < to; s += 1.6) {
@@ -478,7 +418,7 @@ export class Flow {
   }
 
   /** Puts everybody in the crowd again. */
-  private mark() {
+  mark() {
     const { crowd } = this;
     crowd.clear();
     for (const b of this.bodies) this.put(b);
@@ -486,7 +426,7 @@ export class Flow {
     this.people.mark();
   }
 
-  private put(b: Body) {
+  put(b: Body) {
     const { spot } = this;
     const r = b.wide / 2;
     const [from, to] = [b.s - b.long / 2 + r, b.s + b.long / 2 - r];
@@ -682,7 +622,7 @@ export class Flow {
   // --- Cars ---
 
   /** Always knows its way for the next hundred metres. */
-  private extend(b: Body) {
+  extend(b: Body) {
     while (b.end - b.s < 110) {
       const last = b.pieces[b.pieces.length - 1] as Piece;
       if (!last.lane) return;
@@ -693,7 +633,7 @@ export class Flow {
     while (b.pieces.length > 1 && (b.pieces[1] as Piece).start < b.s - b.long) b.pieces.shift();
   }
 
-  private append(b: Body, turn: Turn) {
+  append(b: Body, turn: Turn) {
     const from = b.end;
     const to = from + turn.line.long;
     b.pieces.push({ line: turn.line, start: from, skip: 0 });
@@ -719,111 +659,6 @@ export class Flow {
       if (left <= 0) return list[i] as Turn;
     }
     return list[list.length - 1] as Turn;
-  }
-
-  private zoneOf(s: Stretch): ZoneName | "highway" {
-    let zone = this.zones.get(s.id);
-    if (!zone) {
-      const i = s.line.x.length >> 1;
-      const [x, y] = [s.line.x[i] as number, s.line.y[i] as number];
-      zone = s.road === ROAD.highway ? "highway" : (this.finder.zoneAt(x, y) ?? "suburbs");
-      this.zones.set(s.id, zone);
-    }
-    return zone;
-  }
-
-  /** All cars that belong on a stretch, where they are at this moment. */
-  private populate(s: Stretch, before: readonly Area[] | null) {
-    for (const way of [1, -1] as const) {
-      for (const lane of this.roads.lanesOf(s, way)) {
-        const places = Math.floor((lane.line.long + LANE_PLACE / 2) / LANE_PLACE);
-        for (let k = 0; k < places; k++) this.enter(lane, k, false, before);
-      }
-    }
-  }
-
-  /**
-   * The car of one place in a lane, when there is one. `hidden`: only where nobody sees it appear.
-   * `before`: the part that took part already, where nobody comes new.
-   */
-  private enter(
-    lane: Lane,
-    place: number,
-    hidden: boolean,
-    before: readonly Area[] | null = null,
-  ): boolean {
-    const { stretch, line } = lane;
-    if (line.long < 14 || this.bodies.length >= MOST_CARS) return false;
-    const id = ((stretch.id * 2 + (lane.way > 0 ? 0 : 1)) * 8 + lane.index) * 64 + (place & 63);
-    if (this.out.has(id) || (this.gone.get(id) ?? 0) > this.now) return false;
-    const roll = (question: number) => unit(hash(this.seed, question, id, place >> 6));
-    const lanes = this.roads.lanesOf(stretch, 1).length + this.roads.lanesOf(stretch, -1).length;
-    const perPlace = (this.cars * (BUSY[stretch.road] as number) * LANE_PLACE) / 1000 / lanes;
-    if (roll(201) >= perPlace) return false;
-
-    const zone = this.zoneOf(stretch);
-    const most = Math.min(LONGEST[stretch.road] as number, zone === "downtown" ? 13.5 : 99);
-    const vehicle = trafficIn(zone, most, this.hour, [roll(202), roll(203)]);
-    const trailer = trailerOf(vehicle, zone, roll(206));
-    const long = trailer ? 16.5 : vehicle.long;
-    const dice = roll(207);
-    const top = this.topOf(vehicle, stretch.road, dice);
-    // Everything in a lane has moved on alike since the clock began, so nobody stands on somebody else.
-    const free = line.long - 10;
-    const at =
-      (place * LANE_PLACE + 6 + roll(208) * 12 + (SPEED[stretch.road] as number) * this.now) % free;
-    const s = 5 + at;
-    const { spot } = this;
-    line.locate(s, spot);
-    if (!within(this.area, spot.x, spot.y)) return false;
-    if (before && within(before, spot.x, spot.y)) return false;
-    if (hidden && within(this.view, spot.x, spot.y, 14)) return false;
-    for (let d = -long / 2 - 4; d <= long / 2 + 6; d += 1.5) {
-      line.locate(s + d, spot);
-      if (this.crowd.hit(spot.x, spot.y, 1.2, () => false, line.highAt(s + d))) return false;
-    }
-    const kind = vehicle.long > 6.9 ? "heavy" : "car";
-    const b = new Body(id, kind, long, Math.min(vehicle.wide, 2.6), dice);
-    b.vehicle = vehicle;
-    b.colour = colourOf(vehicle, roll(204));
-    b.trailer = trailer;
-    b.pieces = [{ line, start: 0, skip: 0, lane }];
-    [b.s, b.was] = [s, s];
-    b.top = top;
-    b.v = Math.min(top * 0.6, 8);
-    this.extend(b);
-    this.bodies.push(b);
-    this.out.add(id);
-    this.put(b);
-    return true;
-  }
-
-  private topOf(v: Vehicle, road: number, dice: number): number {
-    const own = v.drive === "tractor" ? 7 : v.long > 6.9 ? 15 : v.drive === "scooter" ? 10 : 99;
-    return Math.min(own, (SPEED[road] as number) * (0.86 + dice * 0.26));
-  }
-
-  /** Keeps the number of cars right, out of sight. */
-  private fill() {
-    if (this.near.length === 0) return;
-    const cars = this.bodies.filter((b) => b.car);
-    const want = Math.min(MOST_CARS, this.wanted);
-    for (let k = 0; k < 16 && cars.length + k < want; k++) {
-      const s = this.near[this.rng.int(this.near.length)] as Stretch;
-      // A deck has one direction only.
-      const lanes = this.roads.lanesOf(s, this.rng.next() < 0.5 || s.deck ? 1 : -1);
-      const lane = lanes[this.rng.int(lanes.length)] as Lane;
-      this.enter(lane, this.rng.int(Math.max(1, Math.floor(lane.line.long / LANE_PLACE))), true);
-    }
-    // Too many, or stuck for good: they go when nobody looks.
-    let spare = cars.length - want * 1.15;
-    for (const b of cars) {
-      if ((spare <= 0 && b.still < 45) || b.stop !== null) continue;
-      if (within(this.view, b.x, b.y, 14)) continue;
-      this.drop(b);
-      this.bodies.splice(this.bodies.indexOf(b), 1);
-      spare--;
-    }
   }
 
   /** Goes to the lane next to it when the one in front is slow. */
@@ -884,139 +719,7 @@ export class Flow {
     return true;
   }
 
-  // --- Trams and buses ---
-
-  /** Trams and buses that come near leave the timetable and drive for real. */
-  private board() {
-    for (const service of this.services) {
-      for (let number = 0; number < service.count; number++) {
-        if (this.live.has(`${service.id}:${number}`) || this.missing(service.id, number)) continue;
-        const place = service.place(number, this.now);
-        const spot = place && service.legs[place.leg]?.spot(place.at);
-        if (!spot || !within(this.area, spot[0] as number, spot[1] as number)) continue;
-        this.launch(service, number, place);
-        // The others go on by the timetable, and come next time.
-        if (this.enough()) return;
-      }
-    }
-  }
-
-  private launch(service: Service, number: number, place: { leg: number; at: number }) {
-    const { kind, long, wide, phases } = service;
-    const b = new Body(busId(service.id, number), kind, long, wide, 0.5);
-    b.colour = service.colour ?? b.colour;
-    b.service = service;
-    b.number = number;
-    b.top = PACE[kind].top;
-    if (kind === "bus") b.vehicle = vehicleOf("citybus");
-    const time = service.timeOf(number, this.now);
-    let phase = phases.length - 1;
-    while (phase > 0 && (phases[phase] as Phase).time > time) phase--;
-    b.phase = phase;
-    const { from, to } = phases[phase] as Phase;
-    this.enterLeg(b, place.leg, place.at);
-    const touch = (car: boolean): Body | null => {
-      for (let s = b.s - long / 2; s <= b.s + long / 2 + 1; s += 1.5) {
-        b.locate(s, this.spot);
-        const skip = (o: Body | Walker) => !(o instanceof Body) || o.car !== car;
-        const who = this.crowd.hit(this.spot.x, this.spot.y, wide / 2, skip);
-        if (who) return who as Body;
-      }
-      return null;
-    };
-    // Where another one is already, it waits behind it.
-    while (touch(false)) {
-      if (b.s - 4 < from) return;
-      b.s -= 4;
-    }
-    for (let car = touch(true); car && this.bodies.includes(car); car = touch(true)) {
-      this.drop(car);
-      this.bodies.splice(this.bodies.indexOf(car), 1);
-      this.mark();
-    }
-    b.was = b.s;
-    this.join(b);
-    b.v = from === to ? 0 : Math.min(b.top * 0.7, Math.sqrt(1.5 * Math.max(0, to - b.s)));
-    this.bodies.push(b);
-    this.live.set(`${service.id}:${number}`, b);
-    this.put(b);
-  }
-
-  private wayOf(service: Service, leg: number): Way {
-    return this.ways.get(`${service.id}:${leg}`) ?? finish(this.layWay(service, leg));
-  }
-
-  /** The junctions of a leg, in order. For a ring they go on after the end. In small bites: it is a lot. */
-  private *layWay(service: Service, leg: number): Generator<void, Way> {
-    const key = `${service.id}:${leg}`;
-    const { long, ring, spot } = service.legs[leg] as Service["legs"][number];
-    const more = ring ? 160 : 0;
-    const [x, y, at]: [number[], number[], number[]] = [[], [], []];
-    for (let s = -more; ; s = Math.min(long + more, s + 2)) {
-      const p = spot(ring ? ((s % long) + long) % long : s);
-      x.push(p[0] as number);
-      y.push(p[1] as number);
-      at.push(s);
-      if (s >= long + more) break;
-    }
-    const crossings: Crossing[] = [];
-    let open: { junction: Junction; first: number } | null = null;
-    const close = (from: { junction: Junction; first: number }, last: number) => {
-      const { junction, first } = from;
-      if (last - first < 2) return;
-      const part = (list: number[]) => list.slice(first, last + 1);
-      const line = new Line(part(x), part(y));
-      const arm = this.roads.onJunction(junction, x[first] as number, y[first] as number);
-      const to = this.roads.onJunction(junction, x[last] as number, y[last] as number);
-      if (!arm) return;
-      const out = `${service.kind} ${to?.stretch.id}:${to?.end}`;
-      const own = { from: at[first] as number, to: at[last] as number, out };
-      crossings.push({ junction, arm, line, ...own, granted: false, since: Infinity });
-    };
-    for (let i = 0; i < x.length; i++) {
-      if (i % 50 === 49) yield;
-      const [px, py] = [x[i] as number, y[i] as number];
-      let here: Junction | null = null;
-      for (const j of this.roads.junctionsIn(px - 70, py - 70, px + 70, py + 70)) {
-        if ((j.x - px) ** 2 + (j.y - py) ** 2 > j.reach * j.reach) continue;
-        if (!this.roads.onJunction(j, px, py)) continue;
-        here = j;
-        if (j === open?.junction) break;
-      }
-      if (open && open.junction !== here) {
-        close(open, i - 1);
-        open = null;
-      }
-      if (here && !open) open = { junction: here, first: i };
-    }
-    if (open) close(open, x.length - 1);
-    // One that came near in the meantime worked it out already.
-    const made = this.ways.get(key) ?? { line: new Line(x, y, at), crossings };
-    this.ways.set(key, made);
-    return made;
-  }
-
-  private enterLeg(b: Body, leg: number, at: number) {
-    const { line } = this.wayOf(b.service as Service, leg);
-    b.leg = leg;
-    b.s = at;
-    b.was = at;
-    const start = line.at[0] as number;
-    b.pieces = [{ line, start, skip: start }];
-  }
-
-  /** Looks up the junctions from where it is. The ones it stands on are its own at once. */
-  private join(b: Body) {
-    for (const c of b.crossings) this.junctions.leave(b, c);
-    b.crossings = [];
-    const [tail, nose] = [b.s - b.long / 2, b.s + b.long / 2];
-    for (const c of this.wayOf(b.service as Service, b.leg).crossings) {
-      if (c.to < tail) continue;
-      const own = { ...c, granted: false, since: Infinity };
-      b.crossings.push(own);
-      if (own.from < nose) this.junctions.take(b, own);
-    }
-  }
+  // --- Trams and buses: see `boarding.ts` too ---
 
   /** What the timetable says: stand, or drive on. False when it stands still at a stop. */
   private schedule(b: Body): boolean {
@@ -1036,37 +739,19 @@ export class Flow {
       b.braking = true;
       b.stood += TICK;
       if (left > 0 || b.stood < 4) return false;
-      this.nextPhase(b);
+      nextPhase(this, b);
       return true;
     }
     const far = phase.to - b.s;
     if (far < 0.2 && b.v < 0.5) {
       b.s = phase.to;
-      this.nextPhase(b);
+      nextPhase(this, b);
       return false;
     }
     const { top } = PACE[service.kind];
     // Early: take it easy. Late: a bit faster.
     b.top = Math.min(top, Math.max(top * 0.6, far / Math.max(1, left - 5)));
     return true;
-  }
-
-  private nextPhase(b: Body) {
-    const service = b.service as Service;
-    const before = service.phases[b.phase] as Phase;
-    b.stood = 0;
-    b.phase = (b.phase + 1) % service.phases.length;
-    const { leg, from } = service.phases[b.phase] as Phase;
-    if (leg !== before.leg) {
-      this.enterLeg(b, leg, from);
-      this.join(b);
-    } else if (Math.abs(b.s - from) > 1) {
-      // Round on a ring: the same spot has a lower number now.
-      const back = b.s - from;
-      b.s -= back;
-      b.was -= back;
-      this.join(b);
-    }
   }
 
   /** The junctions with lights in the area, for who wants to draw them. */

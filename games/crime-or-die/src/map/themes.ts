@@ -4,7 +4,7 @@
  */
 import type { ZoneName } from "./settings";
 
-/** What an open lot is used for: see `yards.ts`. */
+/** What an open lot is used for: see `yards/open.ts`. */
 export type UseName =
   | "car-park"
   | "building-site"
