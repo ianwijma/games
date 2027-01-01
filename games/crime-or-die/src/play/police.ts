@@ -421,7 +421,7 @@ export class Desk {
     return this.town.police.strength;
   }
   policed(): boolean {
-    return this.forces() !== "off";
+    return this.town.police.strength !== "off";
   }
   /** An officer in a station saw what somebody did there. Only the page of who plays there knows that. */
   suspects(who: Guest, heat: number) {

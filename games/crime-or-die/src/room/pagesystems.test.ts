@@ -134,10 +134,9 @@ const ON_A_PAGE: {
     slips: "same",
   },
   desk: {
-    // There are no police on a page: how strong they are it heard, and what somebody does goes up.
-    ...{ forces: "page", suspects: "page", caught: "page", yields: "page", spikes: "page" },
-    // It asks `forces`, so that of the page.
-    policed: "same",
+    // There are no police on a page: how strong they are it heard, and what somebody does goes up. Flat tyres only the town says.
+    ...{ forces: "page", policed: "page", suspects: "page", caught: "page", yields: "page" },
+    spikes: "page",
   },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];

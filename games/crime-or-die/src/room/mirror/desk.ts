@@ -15,6 +15,9 @@ export class DeskOnPage extends Desk {
   override forces(): Strength {
     return this.strength;
   }
+  override policed(): boolean {
+    return this.strength !== "off";
+  }
   override suspects(_who: Guest, heat: number) {
     this.town.send(["wanted", heat]);
   }
