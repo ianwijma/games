@@ -12,7 +12,12 @@ import type { Panel } from "./panel";
 import { PANELS } from "./panels";
 import { Party } from "./party";
 import { gained } from "./winwords";
+// In this order: what is in the last one wins, because it is about a wide and a low screen.
 import "./casino.css";
+import "./party.css";
+import "./casinoparts.css";
+import "./casinoeyes.css";
+import "./casinowide.css";
 import "./arcade.css";
 
 /** Each line of the list has the view of its own game: the compiler sees to that there. */

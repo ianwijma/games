@@ -1,4 +1,4 @@
-/* What only the tables with a dome have. The picture and the buttons are as at roulette and two dice: see their `table.css`. */
+/* What only the tables with a dome have. The picture and the buttons are as at roulette and two dice: see `bettable.css` and `dice/table.css`. */
 .cod-dome .cod-table {
   /* The dome goes up in it, and nothing stands above a finger here. */
   overflow: hidden;
