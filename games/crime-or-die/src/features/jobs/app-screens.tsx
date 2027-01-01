@@ -1,7 +1,7 @@
 /**
  * What each job for the group has of its own on the screen: its picture, and what only that one says. The sister of `LIST` in
- * `play/joblist.ts`, apart from it because the rules know no React. The compiler says when a job is not in here. All that is the same for
- * every job is in `jobcards.tsx` and `jobhud.tsx`.
+ * `rules-list.ts`, apart from it because the rules know no React. The compiler says when a job is not in here. All that is the same for
+ * every job is in `app-cards.tsx` and `hud-line.tsx`.
  */
 import type { ReactElement } from "react";
 import { Clues, heard } from "./app-clues";

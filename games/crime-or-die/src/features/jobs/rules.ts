@@ -1,6 +1,6 @@
 /**
  * Who does a job for the whole group, and how it stands: who is in it, its clock, and who is paid. Only the town on the owner's device runs
- * one. Which jobs there are is in `joblist.ts`, and how one goes in a file of its own, such as `cashvan.ts`. See docs/crime-or-die/jobs.md.
+ * one. Which jobs there are is in `rules-list.ts`, and how one goes in a file of its own, such as `rules-cashvan.ts`. See docs/crime-or-die/jobs.md.
  * No screen.
  */
 import { HANDS_OFF, STEP, type Steering } from "../../drive/car";

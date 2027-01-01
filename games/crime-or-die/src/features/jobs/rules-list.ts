@@ -1,6 +1,6 @@
 /**
  * Every job for the whole group: the list of them, which ones a day has, what each pays, and how close a crew is to enough of it. Who runs
- * one: `jobs.ts`. No screen.
+ * one: `rules.ts`. No screen.
  */
 import { hash, hashText } from "../../map/num";
 import { SLOW_MONEY } from "./rules-cashvan";
@@ -19,7 +19,7 @@ const together = <List extends readonly JobDef[]>(
 ): List => list;
 /**
  * Every job, a line for each. **A new one goes at the end:** its place travels, and which cards a day has is a throw over this order. How to
- * make one is at the top of `jobcard.ts`.
+ * make one is at the top of `rules-def.ts`.
  *
  * Not a light list with the cards and another one with who begins them, as the casino games have: whoever shows a card loads the town, and
  * so all of this, anyway.
@@ -42,7 +42,7 @@ const eachOf = <T>(what: (def: JobDef) => T) =>
 /** All of it. Only this file and the tests take that. */
 export const DEFS = eachOf((def) => def);
 export const JOBS = eachOf((def) => def.card);
-/** Who has it: where they stand is in `givers.ts`. */
+/** Who has it: where they stand is in `rules-givers.ts`. */
 export const WHO = eachOf((def) => def.giver);
 
 export interface Todo {

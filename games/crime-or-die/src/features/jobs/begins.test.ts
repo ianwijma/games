@@ -1,5 +1,5 @@
 /**
- * How each job begins, as it was on the day somebody stored it in `jobbegins.json`: where it puts its cars and its guards, what everybody in
+ * How each job begins, as it was on the day somebody stored it in `begins.json`: where it puts its cars and its guards, what everybody in
  * the crew is told at first, and how many dice that took. One dice more, and all that comes after it is another evening. How a job goes on
  * is in the test of each, such as `snowday.test.ts`.
  *

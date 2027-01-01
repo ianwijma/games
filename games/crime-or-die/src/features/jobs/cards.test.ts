@@ -1,6 +1,6 @@
 /**
  * What the jobs of the group say and pay, and which of them there are on which day, as it was on the day somebody stored it in
- * `jobcards.json`. Two devices that do not agree on this show another evening. A new job has no pins of its own here, but it changes which
+ * `cards.json`. Two devices that do not agree on this show another evening. A new job has no pins of its own here, but it changes which
  * cards there are on every day: that is the one thing to store again for it.
  */
 import { describe, expect, test } from "vitest";

@@ -1,6 +1,6 @@
 /**
  * The job of the group, as one of them has it in their hands: what they see of it, a sack on their back, and what the button does. And who
- * has one for them where they stand. The jobs themselves: `jobs.ts`. No screen.
+ * has one for them where they stand. The jobs themselves: `rules.ts`. No screen.
  */
 import { carOf } from "../../play/guest";
 import type { Indoors } from "../../play/indoors";

@@ -1,4 +1,4 @@
-/** What the jobs share and `jobs.ts` does not have to be loaded for. It takes no values from other files, so it is in no circle. */
+/** What the jobs share and `rules.ts` does not have to be loaded for. It takes no values from other files, so it is in no circle. */
 import type { JobSight } from "./types";
 
 /** From so many in the crew a show has two stars. */

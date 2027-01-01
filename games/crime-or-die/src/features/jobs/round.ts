@@ -1,6 +1,6 @@
 /**
  * The job of the group in a round: what everybody hears of it, what a save keeps, and what somebody can ask about it. How a job goes is up
- * to the town: `play/jobs.ts`.
+ * to the town: `rules.ts`.
  */
 import { GameError } from "@games/game";
 import type { City } from "../../map/types";

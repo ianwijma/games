@@ -6,12 +6,7 @@
  * mistake in the rest of this.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
-// Its own row: in the folder of the jobs it comes first too.
-
 import { todayOf } from "../features/jobs/round";
-
-// The others.
-
 import { testCity } from "../level/testcity";
 import type { Hit } from "../play/hitlist";
 import * as dens from "../shops/den";

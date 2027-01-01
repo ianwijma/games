@@ -14,7 +14,7 @@ export function gateHere(me: Indoors): Unit | null {
   if (!shop || !depot || carOf(hero) || hero.down > 0) return null;
   const p = shop.toRoom(hero.x, hero.y);
   if (Math.hypot(p.a - depot.chain.a, p.b - depot.chain.b) > CHAIN) return null;
-  // In a job it takes longer, and more hands: see `snowday.ts`.
+  // In a job it takes longer, and more hands: see `rules-snowday.ts` of the jobs.
   if (me.town.systems.jobs.sight(me.self)?.work) return null;
   const { taken } = me.town.stands;
   const shut = me.town.stands.roomIn(shop.unit).pieces.some((o) => o.gate && !taken.has(o.key));

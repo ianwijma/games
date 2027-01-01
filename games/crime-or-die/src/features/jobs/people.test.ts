@@ -1,6 +1,6 @@
 /**
  * The people with a job as a town has them: what it says of them, what it remembers of that, and from how far somebody can talk to them.
- * Where each of them stands is pinned in `giverspots.test.ts`.
+ * Where each of them stands is pinned in `spots.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { HANDS_OFF } from "../../drive/car";

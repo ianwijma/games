@@ -5,12 +5,7 @@
  *
  * These are no parts of `designer/hudparts.ts`: they stand beside `.cod-play` and not in it, and the page of the map maker has none.
  */
-// Its own row: in the folder of the jobs it comes first too.
-
 import { JOBS } from "../features/jobs/hud";
-
-// The others.
-
 import { RACES } from "../features/races/hud";
 import { HitLine } from "./hitlist";
 import type { LinePart } from "./linepart";

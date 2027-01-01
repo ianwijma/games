@@ -1,5 +1,5 @@
 /**
- * Yards full of containers, and what somebody can know of one of them: the puzzle of the job "Swing Shift" (`swing.ts`). The
+ * Yards full of containers, and what somebody can know of one of them: the puzzle of the job "Swing Shift" (`rules-swing.ts`). The
  * containers are those of the map, so there is nothing to put there first. No screen.
  */
 import { paintOf } from "../../drive/vehicles";

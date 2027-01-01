@@ -1,7 +1,7 @@
 /**
  * The job "Swing Shift": one of hundreds of containers is full of fake designer shoes. Everybody in the crew knows something else
  * about it, so they have to talk. Knock on it to be sure, lift it with a Boxgrabber or a crane, put it on a lorry, and bring it to
- * a shoe shop. See docs/crime-or-die/jobs.md, and `boxyards.ts` for the puzzle. No screen.
+ * a shoe shop. See docs/crime-or-die/jobs.md, and `rules-yards.ts` for the puzzle. No screen.
  */
 import { HANDS_OFF, hang, type Steering, speedOf } from "../../drive/car";
 import { diceForLoad, EMPTY, HITCH, paintOf, type Rgb, vehicleOf } from "../../drive/vehicles";
@@ -57,7 +57,7 @@ const [ORANGE, TEAL]: readonly Rgb[] = [
   [238, 120, 40],
   [44, 128, 138],
 ];
-/** So many things can be in a container that is not the one. The words are in `room/containerclues.tsx`. */
+/** So many things can be in a container that is not the one. The words are in `app-clues.tsx`. */
 export const DUDS = 8;
 
 /** One of those they are after. */

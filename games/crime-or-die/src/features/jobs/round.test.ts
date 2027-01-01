@@ -1,6 +1,6 @@
 /**
  * The jobs of the group in a round (rows 402 to 405): what the town hears of the day, what everybody hears of a job, and who may ask for
- * what. How a job itself goes: `play/jobs.test.ts` and the file of each. On a page and with a real city: `jobs.test.ts`.
+ * what. How a job itself goes: `cashvan.test.ts` and the test of each. On a page and with a real city: `together.test.ts`.
  */
 import { GameError } from "@games/game";
 import { describe, expect, test, vi } from "vitest";

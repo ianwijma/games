@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * The jobs of the group on the screen, word by word: the app, what somebody says about theirs, and the line at the top. What each job says
- * at every step of it is stored in `oddjobs.json`. The rules behind it are in `play/jobcards.test.ts` and `play/jobcrew.test.ts`, and where
- * all this stands on the screen in `board.test.tsx`.
+ * at every step of it is stored in `screen.json`. The rules behind it are in `cards.test.ts` and `rules.test.ts`, and where all this stands on
+ * the screen in `room/board.test.tsx`.
  */
 import { act, type ComponentType, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";

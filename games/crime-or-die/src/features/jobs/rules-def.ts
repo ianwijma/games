@@ -57,7 +57,7 @@ export interface Running {
   end(): void;
 }
 
-/** One job. It stands at the end of the file that says how the job goes, and has a line in `LIST` of `joblist.ts`. */
+/** One job. It stands at the end of the file that says how the job goes, and has a line in `LIST` of `rules-list.ts`. */
 export interface JobDef {
   id: string;
   card: JobCard;

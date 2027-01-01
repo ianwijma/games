@@ -1,6 +1,6 @@
 /**
  * The crew of a job, its clock and its pay, on paper: a town with only what `Jobs` asks of it, and a job that does what a test says. How a
- * real one goes is in `jobs.test.ts` and the file of each. Each check stands right where something just counts and just does not.
+ * real one goes is in `cashvan.test.ts` and the test of each. Each check stands right where something just counts and just does not.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../../drive/car";

@@ -1,6 +1,6 @@
 /**
- * Where the people with a job stand, to the centimetre, as it was on the day somebody stored it in `giverspots.json`: every device works it
- * out by itself, and the owner's checks that whoever asks is there. That they stand well is in `givers.test.ts`.
+ * Where the people with a job stand, to the centimetre, as it was on the day somebody stored it in `spots.json`: every device works it
+ * out by itself, and the owner's checks that whoever asks is there. That they stand well is in `rules-givers.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";

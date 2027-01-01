@@ -1,6 +1,6 @@
 /**
  * What somebody asks of a round and not of the town: which of it is an action at all, who may do it and when, who comes and goes, and what
- * a device makes of the news. The jobs of the group have a test of their own: `jobsround.test.ts`.
+ * a device makes of the news. The jobs of the group have a test of their own: `features/jobs/round.test.ts`.
  */
 import { GameError } from "@games/game";
 import { describe, expect, test } from "vitest";

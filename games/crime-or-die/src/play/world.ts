@@ -521,7 +521,7 @@ export class World extends Indoors implements Guest {
     return this.helping.aids;
   }
 
-  // --- A job for the whole group: see `world/chores.ts` ---
+  // --- A job for the whole group: see `features/jobs/player.ts` ---
 
   get job(): JobSight | null {
     return this.chores.job;

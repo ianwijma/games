@@ -1,6 +1,6 @@
 /**
  * When the phone says by itself where a job sends somebody next (feedback 320). The message and the top of Odd Jobs, which say the same, are
- * in `jobnext.tsx`. Which place that is follows from `play/jobplace.ts`. It is in here because the whole board asks it.
+ * in `app-next.tsx` of the jobs. Which place that is follows from `play/jobplace.ts`. It is in here because the whole board asks it.
  */
 import { useCallback, useEffect, useState } from "react";
 import { JobCalls } from "../play/jobplace";

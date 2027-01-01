@@ -5,7 +5,7 @@
 import type { Rgb } from "../../drive/vehicles";
 import type { Head, Item, Look } from "../../people/look";
 
-/** What the screen says to do now: see `room/jobcards.tsx`. */
+/** What the screen says to do now: see `app-cards.tsx`. */
 export type JobStep =
   | ("find" | "stop" | "open" | "load" | "bring" | "fetch" | "drive" | "gate")
   | ("camera" | "film" | "act" | "solo" | "studio" | "yard" | "press")

@@ -1,6 +1,6 @@
 /**
  * Where somebody has to go now for their job, and how far that is: the message on their phone, and the same at the top of Odd Jobs. When that
- * message comes up is in `jobcall.tsx`.
+ * message comes up is in `room/jobcall.tsx`.
  */
 import { useEffect, useState } from "react";
 import type { Goal } from "../../play/goal";
