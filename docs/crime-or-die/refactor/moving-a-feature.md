@@ -392,7 +392,7 @@ Which line is for whom:
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground |
 
 **`drawHoles` of `room.ts` can go along with `fronts`:** nobody else takes it, once those three are exported. It draws windows that are out too, so ask X20 (glass) first. The
-`drawHoles` of `spill.ts` is another one: ships that smoke.
+`drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
 the hook of who works one is in `me`, with whoever plays.

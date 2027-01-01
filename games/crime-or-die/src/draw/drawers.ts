@@ -13,8 +13,9 @@
  * **But for that floor the order is only about what you see on top.** No other drawer needs what one before it did: each puts back what
  * it switches on in a layer, and what it remembers is its own. Keep it like that. When one does need another, say so at both.
  *
- * Who adds a drawer puts something of it in the world `everything` or `quay` of `testworlds.ts`, and in `metro` when it has a `below`.
- * `frames.test.ts` is red without it, because then nobody would see that it changes places. What a drawer is and gets: `part.ts`.
+ * Who adds a drawer puts something of it in the world `everything` or `quay` of `testworlds.ts`, and in `metro` when it has a `below`: in one
+ * picture with both of its neighbours. `frames.test.ts` is red without it, because then nobody would see that it changes places. What a
+ * drawer is and gets: `part.ts`.
  */
 import { RACES } from "../features/races/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
