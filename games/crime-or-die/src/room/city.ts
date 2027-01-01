@@ -40,8 +40,8 @@ import type { Body } from "../traffic/body";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import type { Walker } from "../traffic/walker";
-import { Aims } from "./aims";
 import { Around } from "./around";
+import { CITY_PARTS } from "./cityparts";
 import { hourAt, TICK, weatherIn } from "./clock";
 import { handle } from "./handlers";
 import { homesOf, middleOf, type Spot } from "./homes";
@@ -101,7 +101,7 @@ export class LiveCity {
   /** Who held up which shop, and whether they have most of what was in there. For who has that on their list. */
   readonly robbed: { by: Visitor; key: string; most: boolean }[] = [];
   /** Where the jobs on somebody's list are. */
-  readonly aims = new Aims(this);
+  readonly aims = new CITY_PARTS.aims(this);
   /** What somebody who is new has on them. */
   pocket = POCKET;
   /** Every small thing that is gone, in the order they went. */

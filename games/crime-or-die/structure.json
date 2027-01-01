@@ -210,6 +210,7 @@
       "room/pagesystems.ts": ["rules", "page"],
       "room/parts.ts": ["wire"],
       "room/handlers.ts": ["host"],
+      "room/cityparts.ts": ["host"],
       "room/roundparts.ts": ["round"],
       "room/acts.ts": ["round"],
       "room/tells.ts": ["round", "page"],
@@ -417,7 +418,7 @@
       "play/nearby/bites.ts",
       "play/nearby/drivenin.ts"
     ],
-    ["room/aims.ts", "room/city.ts"],
+    ["room/aims.ts", "room/city.ts", "room/cityparts.ts"],
     ["room/pagesystems.ts", "room/part.ts"],
     [
       "traffic/belonging.ts",

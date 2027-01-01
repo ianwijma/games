@@ -1,6 +1,12 @@
-/** What the screen of a room says about a job on their own list. Of that of somebody else it says nothing. */
+/** Their own hit list on the screen of a room: the line at the top, and what it says about a job. Of that of somebody else it says nothing. */
+import "../wanted.css";
 import { newsOf } from "../../play/hitlist";
 import type { BoardPart } from "../boardpart";
+import { HitLine } from "../hitlist";
+import type { LinePart } from "../linepart";
+
+/** What they are in the middle of. */
+export const HITS: LinePart = { id: "hit list", Line: HitLine };
 
 export const hits: BoardPart = {
   id: "hits",

@@ -124,6 +124,10 @@ export class Visitor implements Guest {
   get threat(): number {
     return this.sitsIn ? 0 : threatOf(this.pose?.arm ?? 0);
   }
+  /** They have something with them to shoot with, so they can hold up a shop (row 110). Also when it is empty: nobody sees that. */
+  get hasGun(): boolean {
+    return this.gear.some((bullets, n) => bullets !== NONE && threatOf(n) >= 2);
+  }
   get sitsIn(): Loose | null {
     return carOf(this.hero);
   }
