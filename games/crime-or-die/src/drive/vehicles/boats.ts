@@ -47,7 +47,10 @@ export const FLOATS: Vehicle[] = [
     "high",
   ),
 ];
-/** And what never lies at a pier: a ship full of containers, see `play/vessel.ts`, and a boat of the police, see `play/cutters.ts`. */
+/**
+ * And what never lies at a pier: a ship full of containers, see `play/vessel.ts`, and a boat of the police, see
+ * `features/police/rules-cutters.ts`.
+ */
 export const SHIPS: Vehicle[] = [
   make(
     "debtor",

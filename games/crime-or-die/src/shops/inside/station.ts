@@ -1,6 +1,7 @@
 /**
  * Officers in a station, who go after somebody, hold on to them or shoot. The guards of a hospital do the first of those too: see
- * `guards.ts`. How each of them walks is in `shift.ts`, and what a shot does to whoever plays in `play/world/caught.ts`. No screen.
+ * `guards.ts`. How each of them walks is in `shift.ts`, and what a shot does to whoever plays in `features/police/player.ts`. No
+ * screen.
  */
 import { LIES } from "../duty";
 import { GUN } from "../lawconsts";

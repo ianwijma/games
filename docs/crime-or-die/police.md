@@ -83,7 +83,7 @@ of police:
 - **They see what you do** from 32 metres, as every officer, and then they go after you. They come on top of the cars.
 - **When it bangs** within 58 metres and nothing stands in between, they go and look.
 - When they lose you they walk on. Out of sight they go, and others come.
-- **How it works:** `play/beats.ts` says how many there are, and `play/patrol/onfoot.ts` what they do.
+- **How it works:** `features/police/rules-beats.ts` says how many there are, and `play/patrol/onfoot.ts` what they do.
 
 ## The chase
 
@@ -196,7 +196,7 @@ Whoever they see go into a station of the metro, the train or the elevated train
   Caught down there you are in a cell at once, also with friends: nobody carries you up all those stairs.
 
 How it works: `play/floor.ts` knows what an officer sees in a shop and how they walk there, `play/patrol/inside.ts` what they do,
-and `play/raid.test.ts` plays it.
+and `features/police/raid.test.ts` plays it.
 
 ## What they know of you (rows 122, 143, 344 and 346)
 
@@ -263,24 +263,38 @@ A world that was saved before there were police has them at normal.
 
 ## How it is made
 
+**In their own folder, `features/police/`:**
+
+| File                           | What                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `rules.ts`                     | What they remember, one look of all of them in its order, and what you hear of it. And their desk |
+| `rules-eyes.ts` and eight more | The rest of a look, a file for each: who sees, calls, searches, arrests, shoots, and goes where   |
+| `rules-blocks.ts`              | Which bridge is closed, and where spikes lie. `rules-spikes.ts`: who drove over them              |
+| `rules-beats.ts`               | Who walks along the streets                                                                       |
+| `rules-cutters.ts`             | Their boats: when they come, how they steer, who they hold on to and shoot at                     |
+| `rules-cars.ts`                | What each of the cars of the police and the FBI is                                                |
+| `player.ts`                    | In their hands: cuffs, the way to a cell, and the officers in a station                           |
+| `page.ts`, `host.ts`           | Their desk on a page, and what it tells the town                                                  |
+| `wire.ts`                      | What goes over the wire: what they know of you, the spikes close by, and every closed bridge      |
+| `draw.ts`, `marks.ts`          | The spikes on the road, and the police on both maps                                               |
+| `hud.tsx`, `sound.ts`          | The handcuffs, and what you hear: who shouts, more heat or none, who calls, and the cuffs         |
+
+**In `play/`, because the army or the whole game shares it:**
+
 | File                 | What                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------ |
 | `play/law.ts`        | The numbers, and what somebody's own screen has to know: heat, the circle, the bar   |
-| `play/police.ts`     | What they remember, one look of all of them in its order, and what you hear of it    |
-| `play/police/`       | The rest of it, a file for each: who sees, calls, searches, arrests, shoots and goes |
 | `play/patrol.ts`     | One patrol car with its two officers: its orders, in and out, and to the station     |
 | `play/patrol/`       | What they do in a look: `onfoot.ts`, `inside.ts`, `shooting.ts` and `driving.ts`     |
-| `play/policecars.ts` | What they drive, in the order in which it comes. What each is: `play/patrolcars.ts`  |
+| `play/policecars.ts` | What they and the army drive, in the order in which it comes                         |
 | `play/branches.ts`   | The kinds of police, in the order of their turns. What one can do: `play/branch.ts`  |
-| `play/blocks.ts`     | Which bridge is closed, and where spikes lie                                         |
-| `play/cutters.ts`    | Their boats: when they come, how they steer, who they hold on to and shoot at        |
 | `play/chase.ts`      | The hands at the wheel: where to steer, when to brake, and backing out of a corner   |
 | `traffic/ways.ts`    | A way over the lanes from one spot to another, and where somebody is a bit later     |
 | `play/floor.ts` etc  | What an officer sees in a shop and how they walk there. `stationfloor.ts`: a station |
 | `shops/shift.ts`     | The officers in a station who go after somebody                                      |
-| `draw/law.ts`        | Their lights, the spikes, sparks from the rims, and what the maps show               |
+| `draw/law.ts`        | Their lights, the phone of who calls, and sparks from the rims                       |
 | `designer/law.tsx`   | What the screen says                                                                 |
-| `sound/ears.ts` etc  | Who dials, the sirens and the rotor: see [sound.md](sound.md)                        |
+| `sound/ears.ts` etc  | The sirens: see [sound.md](sound.md)                                                 |
 
 - **The helicopter and its light** have a folder of their own: `features/helicopters/`, with all of its layers.
 - **Only the owner's device thinks about it.** The town there has the police in it, as it has the ambulance. Pages see patrol

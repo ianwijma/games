@@ -6,9 +6,9 @@
  * What a town hears of the day is no line in here: that is `DAYS` in `play/systems.ts`, and only on the owner's device.
  */
 import { opensBanks } from "../features/banks/page";
+import { showsStrength } from "../features/police/page";
 import type { Town } from "../play/town";
 import type { Head } from "./head";
-import { showsStrength } from "./mirror/desk";
 import type { PageTown } from "./pagetown";
 import { partsShow, partsTell } from "./roundparts";
 

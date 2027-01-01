@@ -7,9 +7,9 @@
  * - **Only the device that runs the town has them think.** A page has them too, and nobody calls them there.
  * - **All chance comes from `police.dice()`.** They share one row of dice, so one throw more or less, or in another order, and all police of
  *   that evening do something else.
- * - **A new one goes in the `rules.ts` of its feature,** and then it is that file and one line. In `play/` it takes the type of the police that
- *   have the list, so there the guard wants a line for it under `typeCircles` too.
- * - Whom they want, who calls, and which car is sent stays in `police.ts`. What a branch does with that is its own.
+ * - **A new one goes in the `rules.ts` of its feature,** and then it is that file and one line. Of the police themselves: a file in
+ *   `features/police/` and its name in `KINDS` there. It knows them as `Headquarters`, see `headquarters.ts`.
+ * - Whom they want, who calls, and which car is sent stays in `features/police/`. What a branch does with that is its own.
  */
 import type { Steering } from "../drive/car";
 import type { Guest } from "./guest";

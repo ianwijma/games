@@ -287,5 +287,5 @@ What is only for the boats that somebody can take is in `features/boats/`:
 - `drive/boatseats.ts` says where the seats are, and where on deck somebody lies or stands. `draw/crews.ts` draws who is there. How many
   follows from the dice of the boat (`matesOn`), until `Town.fallsIn` throws them off: then the owner's device tells every page.
 - Who fell in the water is only a splash (`plunge`) with a size from 2 on. Every page draws the swimmer from that by itself.
-- `play/cutters.ts` steers those of the police: it looks for free water in front of it, so it goes round a shore, a pier and a
+- `features/police/rules-cutters.ts` steers those of the police: it looks for free water in front of it, so it goes round a shore, a pier and a
   ship. It is a loose car too, and drives as yours does.

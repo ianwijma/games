@@ -1,6 +1,6 @@
 /**
  * How the officers of a patrol shoot, and soldiers: on their feet, past each other into a shop, and out of the window of their car. At whom
- * says `police.ts`, and with what `army.ts`. No screen.
+ * says `features/police/rules-aims.ts`, and with what `army.ts`. No screen.
  */
 import { numberOfArm } from "../../people/arms";
 import type { Walker } from "../../traffic/walker";
