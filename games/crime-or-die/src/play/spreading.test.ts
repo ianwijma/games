@@ -488,22 +488,35 @@ describe("what stands beside a flame", () => {
       ({ units } = p);
       all[name] = wears(units[u], name, 140);
     }
+    // In looks. What is not in there stands for ever, such as the oven beside `A 4_1`.
     expect(all).toEqual(pins.wears);
-    // The numbers behind it, in looks of half a second.
-    for (const [what, looks] of Object.values(all).flatMap((o) => Object.entries(o))) {
-      if (what.startsWith("front")) continue;
-      const [least, most] = what.includes("glass")
-        ? [6, 24]
-        : what.includes("stuff")
-          ? [6, 20]
-          : / wall [\d.]+,4$/.test(what) && !/ wall (0.1|9.5),/.test(what)
-            ? [24, 44]
-            : [80, 260];
-      expect(looks, what).toBeGreaterThanOrEqual(least);
-      expect(looks, what).toBeLessThanOrEqual(most);
-    }
-    // Steel stands for ever.
-    expect(Object.keys(all["A 4_1"] ?? {}).some((o) => o.includes("stuff"))).toBe(false);
+  });
+
+  test("breaks where it stood, and the front where its first piece did: the town throws the splinters there", () => {
+    const spots = (square: string, a: number, b: number, seconds: number) => {
+      p = paperFire();
+      ({ units } = p);
+      only(units.A, square);
+      p.dice(0);
+      catches(units.A, a, b);
+      forEver(square);
+      p.spots.length = 0;
+      p.run(seconds);
+      return p.spots;
+    };
+    // The pane is 3.69 metres long and 0.15 thick, and begins where the wall on the left ends.
+    expect(spots("A 0_0", 1, 1, 13)).toEqual([
+      ...["tear A glass 2,0.1 at 2,0.08", "gone A glass 2,0.1 at 2,0.08"],
+    ]);
+    expect(spots("A 1_3", 2.88, 7, 60)).toEqual([
+      ...[
+        "gone A ash 2.9,6 at 2.88,6",
+        "tear A stuff 2.9,6 at 2.88,6",
+        "gone A stuff 2.9,6 at 2.88,6",
+      ],
+      ...["tear front of A at 4,7.93", "gone front of A at 4,7.93"],
+      ...["tear A wall 4,7.9 at 4,7.93", "gone A wall 4,7.9 at 4,7.93"],
+    ]);
   });
 
   test("turns to ash, and a wall falls: the first hole in the outside opens the shop to the street", () => {
@@ -629,6 +642,17 @@ describe("what stands beside a flame", () => {
     expect(pieces.length).toBeGreaterThan(45);
     expect(pieces.slice(0, 40).every((o) => o === "friend")).toBe(true);
     expect(pieces.slice(40).every((o) => o === "nobody")).toBe(true);
+    // All of it goes out. Another fire in the same building pays again, from the first thing on.
+    p.spread.quench(() => true);
+    p.dice(0);
+    for (let b = 5; b < 27; b += 2) catches(units.H, 31, b, 0.5, me);
+    for (const f of p.spread.all) f.left = 1e6;
+    p.dice(0.9);
+    p.news();
+    p.run(140);
+    const again = told().did.filter((o) => o.startsWith("tear"));
+    expect(again.length).toBeGreaterThan(8);
+    expect(again.every((o) => o.endsWith("by me"))).toBe(true);
   });
 });
 
@@ -765,6 +789,26 @@ describe("to another floor and another shop", () => {
       expect(p.burning(), `${from}`).toEqual(all);
     }
   });
+  test("not over a hole in the floor to another part of the same shop", () => {
+    const { D } = units;
+    const halls = p.rooms.get(D.key)?.room.halls;
+    // Of the three squares in a row the middle one is not there.
+    Object.assign(halls ?? {}, {
+      floor: [
+        { a0: 0, a1: 2, b0: 0, b1: 6 },
+        { a0: 4, a1: 6, b0: 0, b1: 6 },
+      ],
+    });
+    expect(squares(D).map((s) => p.called(s.key))).toEqual([
+      ...["D 0_0", "D 2_0", "D 0_1", "D 2_1", "D 0_2", "D 2_2"],
+    ]);
+    only(units.M0);
+    p.dice(0.9);
+    catches(D, 5, 3);
+    forEver("D 2_1");
+    p.run(20);
+    expect(p.burning()).toEqual(["D 2_1"]);
+  });
   test("both ways, and out of a shop in the middle to both sides", () => {
     only(units.B, "B 0_1", "B 4_1");
     p.dice(0.9);
@@ -803,6 +847,16 @@ describe("when the last flame of a shop is out", () => {
     p.stands.take("front:0:0:0", 0, 0);
     expect(leaves(15)).toEqual(["gone A glass 2,0.1"]);
   });
+  test("it opens where that last flame stood", () => {
+    p.spots.length = 0;
+    leaves(11);
+    // The first square of the third row: its middle is at 0.96,5.
+    const at = p.spots.at(-4)?.split(" at ")[1];
+    expect(at?.split(",").map((v) => Math.round(Number(v)))).toEqual([1, 5]);
+    expect(p.spots.slice(-3)).toEqual([
+      ...[`tear front of A at ${at}`, `gone front of A at ${at}`, `gone A glass 2,0.1 at ${at}`],
+    ]);
+  });
   test("not as long as something burns in there, and what burns in another shop does not count", () => {
     p.dice(0);
     only(units.A, "A 0_0", "A 4_3");
@@ -826,17 +880,25 @@ describe("when the last flame of a shop is out", () => {
 });
 
 test("a floor is looked up again when its room was thrown away meanwhile", () => {
-  only(units.A, "A 1_1", "A 1_2");
+  only(units.A, "A 1_1", "A 2_1", "A 2_2");
   p.dice(0);
   catches(units.A, 2.88, 3);
   forEver("A 1_1");
+  const wallsOf = (name: string) => flame(name).at.next.map(({ walls }) => walls.length);
+  expect(wallsOf("A 1_1")).toEqual([0, 0, 1, 0]);
   const own = p.rooms.get(units.A.key);
   if (!own) throw new Error("No room");
   // The same room, made again: in this one the wall in the middle is not there.
   p.rooms.set(units.A.key, { room: own.room, pieces: own.pieces.filter((o) => o.b0 !== 3.92) });
   p.news();
-  catches(units.A, 2.88, 3.5, 3);
-  expect(p.burning()).toEqual(["A 1_1", "A 1_2"]);
+  catches(units.A, 4.8, 5);
+  forEver("A 2_2");
+  // On the floor of before there is a wall between this one and the square before it.
+  expect(wallsOf("A 2_2")).toEqual([0, 0, 0, 0]);
+  const { x: gone } = flame("A 1_1");
+  p.spread.quench((x) => x === gone);
+  p.run(LOOK);
+  expect(p.burning()).toEqual(["A 2_2", "A 2_1"]);
 });
 
 // --- Water, and nobody there ---
@@ -988,6 +1050,49 @@ describe("with nobody around", () => {
     p.run(12);
     expect(p.burning()).toEqual(["F 4_4"]);
   });
+  test("of two fires that end in the same step the one that began first goes first", () => {
+    const ends = (order: readonly ("A" | "D")[]) => {
+      p = paperFire();
+      ({ units } = p);
+      const free = { A: "A 0_0", D: "D 1_0" };
+      for (const name of order) only(units[name], free[name]);
+      p.dice(0);
+      for (const name of order) catches(units[name], name === "A" ? 1 : 3, 1, 0.5);
+      for (const f of p.spread.all) f.left = 1e6;
+      Object.assign(p.town.guests[0]?.hero ?? {}, { x: 9000, y: 9000 });
+      p.flow.now += 200;
+      p.news();
+      // Nothing happens before that one step, and nothing is left after it.
+      p.run(2, () => p.told.length > 0);
+      expect(p.burning()).toEqual([]);
+      return told().did.filter((o) => o.startsWith("tear"));
+    };
+    const [row, mall] = ["tear front of A as ash by me", "tear front of D as ash by me"];
+    expect(ends(["A", "D"])).toEqual([row, mall]);
+    expect(ends(["D", "A"])).toEqual([mall, row]);
+  });
+  test("two minutes are those of the street, and three wet seconds those of the town: on the owner's device they do not go alike", () => {
+    left(261, 0);
+    // The street is a tick ahead in all six steps of the town, so it begins a tick sooner than after two minutes of the town.
+    const begins = p.ticks(130, () => p.burning().length < 4);
+    expect(begins).toBeCloseTo(121.6, 5);
+    // As long as the street stands still they stay where they are, and what is wet dries.
+    p = paperFire();
+    ({ units } = p);
+    only(units.C, "C 2_2", "C 1_2");
+    p.dice(0);
+    catches(units.C, 4.8, 4.7);
+    forEver("C 2_2");
+    p.spread.soak(flame("C 2_2"), 0.1);
+    p.dice(0.02);
+    const street = p.flow.now;
+    const dry = p.run(6, () => {
+      p.flow.now = street;
+      return p.burning().length > 1;
+    });
+    expect(dry).toBeGreaterThan(3);
+    expect(dry).toBeLessThan(3 + LOOK);
+  });
   test("a clock that jumps puts out more than one in a step", () => {
     left(261);
     p.spread.step(3.3);
@@ -1097,6 +1202,16 @@ describe("flames on a wall", () => {
     expect(seen(units.H)).toHaveLength(2);
     catches(units.H, 16, 15, 20);
     expect(seen(units.H)).toEqual(pins.high);
+  });
+  test("over the roof as it is a metre in from the wall, and not further in", () => {
+    p.dice(0);
+    catches(units.H, 1, 15, 0.5);
+    for (let k = 0; k < 9; k++) catches(units.H, 16, 15, 20);
+    // From 1.28 metres in this building is a metre higher there.
+    expect(seen(units.H)).toEqual([
+      ["wall", 0, 15, 0, 180],
+      ["roof", 0, 15, 12, 180],
+    ]);
   });
   test("higher up for every floor, and never over the roof", () => {
     p.dice(0);

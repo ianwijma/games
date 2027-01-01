@@ -21,7 +21,7 @@ import { type Piece, piecesOf } from "../shops/pieces";
 import type { Lift, Room } from "../shops/room";
 import type { Point, Rect, Side } from "../shops/spots";
 import type { Mall, Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
+import { inUnit, onMapOf } from "../shops/units";
 import type { Guest } from "./guest";
 import { Stands } from "./nearby";
 import { Spread } from "./spread";
@@ -229,6 +229,15 @@ export function paperFire() {
     return key;
   };
   const whose = (by: Guest | null) => (by as { name?: string } | null)?.name ?? "nobody";
+  /** The same things once more, with where the town was told that it happened: in metres of that shop. */
+  const spots: string[] = [];
+  const notes = (what: string, key: string, x: number, y: number) => {
+    const [, ...rest] = key.split(":");
+    const u = Object.values(units).find((o) => `${rest.join(":")}:`.startsWith(`${o.key}:`));
+    if (!u) return;
+    const { a, b } = inUnit(u, x, y);
+    spots.push(`${what} ${called(key)} at ${[a, b].map((v) => Math.round(v * 100) / 100 || 0)}`);
+  };
 
   const flow = { now: 500, city, finder };
   // The real one, without all that else stands in a city: its own methods, and as much of its state as they ask for.
@@ -241,7 +250,10 @@ export function paperFire() {
       [hall, [units.H]],
       [far, [units.F]],
     ]),
-    took: (key: string) => told.push(`gone ${called(key)}`),
+    took(key: string, x: number, y: number) {
+      told.push(`gone ${called(key)}`);
+      notes("gone", key, x, y);
+    },
   });
   const guests = [someone("me")];
   const town = {
@@ -252,9 +264,10 @@ export function paperFire() {
       },
     },
     /** As in the game: what is gone already does not break twice, but it is asked all the same. */
-    tearDown(key: string, ...[, , vx, vy, made, by]: [x: number, y: number, ...Rest]) {
+    tearDown(key: string, x: number, y: number, ...[vx, vy, made, by]: Rest) {
       told.push(`tear ${called(key)} as ${made} by ${whose(by)}${vx || vy ? " and it flies" : ""}`);
-      stands.take(key, 0, 0);
+      notes("tear", key, x, y);
+      stands.take(key, x, y);
     },
   };
   type Rest = [vx: number, vy: number, made: string, by: Guest | null];
@@ -277,7 +290,8 @@ export function paperFire() {
     spread.step(STEP);
   };
   return {
-    ...{ town, flow, stands, spread, told, units, rooms, city, numberOf, nameOf, called, burning },
+    ...{ town, flow, stands, spread, told, spots, units, rooms, city },
+    ...{ numberOf, nameOf, called, burning },
     step,
     /** That many seconds, one step at a time. `each`: after every step, with the seconds since the first. It stops when that gives true. */
     run(seconds: number, each?: (after: number) => unknown) {
@@ -285,6 +299,22 @@ export function paperFire() {
       for (let k = 1; k <= many; k++) {
         step();
         if (each?.(k * STEP) === true) return k * STEP;
+      }
+      return seconds;
+    },
+    /**
+     * The same as the owner's device does it: the traffic moves on by a tenth of a second at once, and then the town takes its six steps.
+     * `each`: after every tick.
+     */
+    ticks(seconds: number, each?: (after: number) => unknown) {
+      const many = Math.round(seconds * 10);
+      for (let k = 1; k <= many; k++) {
+        flow.now += 0.1;
+        for (let n = 0; n < Math.round(0.1 / STEP); n++) {
+          town.now += STEP;
+          spread.step(STEP);
+        }
+        if (each?.(k / 10) === true) return k / 10;
       }
       return seconds;
     },
