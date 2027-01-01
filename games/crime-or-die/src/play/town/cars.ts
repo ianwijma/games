@@ -30,7 +30,7 @@ import type { Kerb } from "../kerb";
 import { type Loose, type Standing, standing } from "../loose";
 import { farmer, matesOn, ridersOf, skipper } from "../riders";
 import type { Town } from "../town";
-import { whichOf } from "../wanted";
+import { whichOf } from "../wished";
 
 /** Loose cars for every player: the ones that stood still longest go, when nobody is close. */
 const MOST_LOOSE = 24;

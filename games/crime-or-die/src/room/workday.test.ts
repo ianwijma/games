@@ -8,7 +8,7 @@ import { seedFrom } from "../level/seeds";
 import { fromQuery } from "../map/link";
 import { NONE, numberOfArm, START } from "../people/arms";
 import { DEALS, STOCK } from "../play/garage";
-import { AROUND } from "../play/wanted";
+import { AROUND } from "../play/wished";
 import { seedOf } from "./cities";
 import { tidyConfig } from "./config";
 import { game, lobbyOf } from "./game";

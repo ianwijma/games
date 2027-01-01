@@ -1,6 +1,6 @@
-// Two test files are about one feature and about something else. This takes the tests of that feature out of each, word for word, with what they
-// use of the rest of their file. Part X07 made it for the ships, and here it does the boats of part X10. Run it once, and then the formatter on
-// the four files:
+// Some test files are about one feature and about something else. This takes the tests of that feature out of each, word for word, with what they
+// use of the rest of their file. Part X07 made it for the ships, and here it does the buyers of part X31. Run it once, and then the formatter on
+// all files that it names:
 //
 //   node scripts/refactor/ships-tests.mjs
 //
@@ -14,49 +14,52 @@ import ts from "typescript";
 const PLAY = path.join(import.meta.dirname, "../../games/crime-or-die/src/play");
 const CUTS = [
   {
-    from: "wheel.test.ts",
-    to: "boatwheel.test.ts",
-    takes: "at the wheel of a boat",
+    from: "town/shops.test.ts",
+    to: "town/soldcars.test.ts",
+    takes: [
+      "a car is sold: everybody gets out of it first, and it brings what they said before",
+      "they do not want it, or are busy with another one: then nobody gets out",
+      "two of the same car in one step: the second brings less, and not on the same mat",
+      "what is on a truck is sold, to the cent, and they keep the truck",
+      "what is done is gone, and a press shakes who stands close to it",
+    ],
     about: [
       "/**",
-      " * At the wheel of a boat: what whoever sails it does to it, and what that does to them. The town only writes down here what it is asked. In",
-      " * which order, and for two players: `helm.test.ts`. How a boat sails: `rules.test.ts`.",
+      " * A car or a load that is sold, on the town alone: who gets out first, and what becomes of it. The players and the buyers are made by hand, so",
+      " * everything stands right before or right behind the point where it begins to count. On a guest's page: `page.test.ts`.",
       " */",
     ].join("\n"),
   },
   {
     from: "town/boats.test.ts",
-    to: "town/looseboats.test.ts",
+    to: "town/boatpads.test.ts",
     takes: [
-      "a wreck that is gone is taken away, with a splash where it was",
-      "the water puts its fire out once, and no other one",
-      "one that is tied up stays where it is, whatever comes by",
-      "without a rope it goes with the wind behind houses, and at anchor it stays close to that",
-      "then the shore, what sails its round and every raft push it, in that order",
-      "other loose boats give way like two hulls do, and one that is tied up does not",
-      "one that hangs on a hook, and a wreck that goes down itself, push nobody",
-      "the boats that still lie at a pier are walls, when they are about as high",
-      "whoever ties a boat up has that one, and only who had it lets go of it",
-      "a second boat does not let go of the first, and one that two of them tied up is of both",
-      "one step on the water, as whoever steers it wants and with its nitro",
-      "a rope does not stop one that sails, and stays on it",
-      "a wave takes a boat along only when somebody holds the wheel",
-      "nobody at the wheel and a container ship break no pier. All others do that before they move",
-      "one that goes over backwards has a dent of fourteen, and whoever is in it shouts",
-      "a boat on its round that feels a bump comes off it, unless it is much bigger. The bump itself comes later",
-      "the hardest of the shore, of what sails there and of every raft is what counts",
-      "a hard one hurts the boat and shakes who steers it, and above seven something breaks",
-      "a ship that hits something can lose its load. And what others hit does not end it for them",
-      "whoever is thrown off by the crash feels nothing of the bump after it",
-      "back on the water after a jump it shakes, by how hard that was",
+      "who buys boats lies along the pier, and stands three metres from its edge",
+      "the edge is looked for along the whole of a usual boat, and without one nobody buys there",
     ],
     about: [
       "/**",
-      " * Loose boats, on the town alone: a wreck that goes down, one that lies still in the wind, who tied which one up, and one that sails and runs",
-      " * into things. The sea is made by hand: see `testsea.ts`. How a boat moves by itself is in `drive/boat.test.ts` and `play/afloat.test.ts`:",
-      " * here the same is done to a copy, and the town has to come to the same.",
+      " * Who buys boats, on the town alone: what of its piers, its water and its cranes counts for where they are. The sea is made by hand: see",
+      " * `testsea.ts`. Along a quay on paper: `rules-docks.test.ts`.",
       " */",
     ].join("\n"),
+  },
+  {
+    from: "visits.test.ts",
+    to: "dealervisits.test.ts",
+    takes: "who buys",
+    about:
+      "/** Straight to who buys stolen things, to try it: which one that is, and where exactly they come to stand. */",
+  },
+  {
+    from: "../room/townpage.test.ts",
+    to: "../room/soldpage.test.ts",
+    takes: [
+      "a car is sold on a page: it is told once, they get out of it, and nobody takes it a second time",
+      "when a buyer is done the car is gone on a page, and so is the number that the page knew it by",
+    ],
+    about:
+      "/** A car that is sold on a guest's page: the page tells it once, and what the buyer is done with is gone there by itself. */",
   },
 ];
 

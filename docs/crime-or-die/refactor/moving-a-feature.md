@@ -620,6 +620,11 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 - **After `npm ci` look whether `node_modules/.bin/biome` is there.** On one machine it left 19 packages out without an error, and then the lint said nothing.
 - **A getter on `Indoors` or `World` that only hands on** what your part keeps can go: who asked it asks the part, as `me.rooms.kick`. The field of the part stays.
 - **Look whether the name of your new file is free, before you write it.** `play/docks.ts` was there already, about something else: where boats are sold.
+  (That one is `features/dealers/rules-docks.ts` now.)
+- **A type or a small question of your part that half of the game takes** goes to a small file in `play/` before the run, with a name that says what it is: a mat and who it is of is `play/pads.ts`,
+  and not "what is left of the buyers".
+- **`vi.mock` is invisible to the planter.** A test with it is not run for a planted mistake, unless it gets a process of its own. Make a small real city, with the one thing in it that you ask about.
+- **A test about the edge of a tick** asks right before it and right after it. Exactly on the tick it is a matter of rounding.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
 - **You say that something has no test?** Search for the name of the function in all tests, and not for a file with its name. The wheel of a boat (X10) was tested in `wheel.test.ts`, with that of a car, and got the same tests twice.
 - **`UNORDERED` of `scenes/door.ts` asks where a field is shown.** State that `MOVED` puts back in the town keeps its word in the line of `Town`. A line for your own class does nothing there, and then the scenes are red by the order of a set.

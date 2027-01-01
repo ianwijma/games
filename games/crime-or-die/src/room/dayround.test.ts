@@ -5,13 +5,13 @@
 import { GameError } from "@games/game";
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { NOTHING_WANTED } from "../features/dealers/rules-wanted";
 import { todayOf } from "../features/jobs/round";
 import { testCity } from "../level/testcity";
 import { STOCK } from "../play/garage";
 import { quotaOf } from "../play/quota";
 import { DAYS, HEIRS } from "../play/systems";
 import { noOwn, noShared } from "../play/upgrades";
-import { NOTHING_WANTED } from "../play/wanted";
 import { seedOf } from "./cities";
 import { hourAt, TICK } from "./clock";
 import { about, DULL, HOMES, kindsOf, TestDay, twoHomes } from "./testday";
@@ -443,6 +443,14 @@ describe("a day begins", () => {
     expect(far()).toBeLessThan(before - 1);
     expect(day.head.home).toEqual(day.live.home);
     expect(day.live.town.supplies.home).toEqual(day.live.home);
+  });
+
+  test("and after a load at the one of that day, so no gun lies close to there either", () => {
+    const { live } = new TestDay({ mode: "quota" }, twoHomes());
+    const { home } = live;
+    live.begins(1);
+    expect(live.home).not.toEqual(home);
+    expect(live.town.supplies.home).toEqual(live.home);
   });
 
   test("as many votes for two: that of the owner counts", () => {

@@ -18,6 +18,7 @@
  * `frames.test.ts` is red without it, because then nobody would see that they change places. What a drawer is and gets: `part.ts`.
  */
 import { ARMY } from "../features/army/draw";
+import { DEALERS, WANTED } from "../features/dealers/draw";
 import { drawBites, drawFronts } from "../features/drivein/draw";
 import { HOSES, JETS, TREES } from "../features/fire/draw";
 import { HELICOPTERS } from "../features/helicopters/draw";
@@ -29,7 +30,6 @@ import { POLICE } from "../features/police/draw";
 import { RACES } from "../features/races/draw";
 import { RAFTS, STUMPS } from "../features/rafts/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
-import { DEALERS, WANTED } from "./dealers";
 import { drawEffects } from "./effects";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";

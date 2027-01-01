@@ -1,6 +1,6 @@
 /**
  * Supplies out of yards and off building sites (L7 of the feedback): pallets, cable drums and the like, that somebody puts on a
- * truck of their own and sells. Who buys them, and machines somebody drives away themselves: see `play/dealers.ts`. Pure.
+ * truck of their own and sells. Who buys them, and machines somebody drives away themselves: see `features/dealers/`. Pure.
  */
 import type { Vehicle } from "../../drive/vehicles";
 import { type City, SPOT } from "../../map/types";

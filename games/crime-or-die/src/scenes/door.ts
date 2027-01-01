@@ -18,6 +18,7 @@ import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Playing } from "../features/casino/player";
 import { Casinos } from "../features/casino/rules";
+import { Dealers } from "../features/dealers/rules";
 import { Docks } from "../features/docks/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { Hoses } from "../features/fire/rules-hoses";
@@ -47,7 +48,6 @@ import { Blocks } from "../play/blocks";
 import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
-import { Dealers } from "../play/dealers";
 import { feels as feelsOf } from "../play/feels";
 import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
@@ -635,8 +635,8 @@ export const beforeBay = (den: Unit, place: number): [x: number, y: number] => {
   const bay = BAYS[place];
   return onMapOf(den, across(den, 10), bay ? (bay.b0 + bay.b1) / 2 : 0);
 };
-export type { Dealer, Pad } from "../play/dealers";
-export type { Wanted } from "../play/wanted";
+export type { Wanted } from "../features/dealers/types";
+export type { Dealer, Pad } from "../play/pads";
 /** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
 export const buyersIn = (town: Town) => town.systems.dealers;
 export { temperOf, toolOf } from "../people/temper";
@@ -705,6 +705,10 @@ export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: 
 }
 /** The bags with cash that lie somewhere, and what is in each. */
 export const bagsIn = (town: Town) => town.supplies.bags;
+/** All that lies there to pick up, where somebody took something, and a way to put something down. */
+export const findsIn = (town: Town) => town.supplies;
+/** The bags with cash that whoever plays there knows of, on their own page. */
+export const bagsSeen = (town: Town) => town.bags;
 /** The car park buildings that you can drive into. */
 export const carParks = (world: World) => world.garages.all;
 export { fencesOf } from "../traffic/fences";

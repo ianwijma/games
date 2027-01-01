@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { carPicture } from "../draw/thumb";
 import { vehicleOf } from "../drive/vehicles";
-import type { WantedCar } from "../play/wanted";
+import type { WantedCar } from "../features/dealers/types";
 
 /** Its picture from above, twice as sharp as it is big. */
 const [WIDE, HIGH] = [104, 52] as const;

@@ -1,8 +1,8 @@
 /** From when on a car in the press is a cube, so nobody draws the car itself any more. */
 import { expect, test } from "vitest";
-import { carOn, dealersAt, padOf } from "../play/testdealers";
+import { carOn, dealersAt, padOf } from "../features/dealers/testdealers";
 import type { World } from "../play/world";
-import { isCube } from "./dealers";
+import { isCube } from "./pressed";
 
 test("three quarters of the way, when the jaws close: only that car, and only in a press", () => {
   const [press, chop] = [padOf("press"), padOf("chop", { x: 300 })];

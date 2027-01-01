@@ -10,6 +10,7 @@
 import { STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft } from "../drive/heft";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
+import type { WantedCar } from "../features/dealers/types";
 import type { JobId } from "../features/jobs/types";
 import type { House } from "../map/finder";
 import { hashText } from "../map/num";
@@ -30,8 +31,8 @@ import type { Muzzle } from "../play/muzzle";
 import { isParked } from "../play/parked";
 import { HEIRS } from "../play/systems";
 import { noOwn } from "../play/upgrades";
-import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { further, isAtStreet, leaves } from "../play/ways";
+import { AROUND, whichOf, wishOf } from "../play/wished";
 import { isHall, shopId } from "../shops/company";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import type { Unit } from "../shops/unit";
