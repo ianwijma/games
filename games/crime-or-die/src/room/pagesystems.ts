@@ -27,12 +27,12 @@
  * - It takes nothing from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file, not even a type.
  */
 import { STEP } from "../drive/car";
+import { CallersOnPage } from "../features/callers/page";
 import { DocksOnPage } from "../features/docks/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { BanksOnPage } from "./mirror/banks";
-import { CallersOnPage } from "./mirror/callers";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 

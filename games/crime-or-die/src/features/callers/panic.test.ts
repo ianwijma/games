@@ -1,19 +1,19 @@
 /** Between the street and the shops in a room (feedback 342): who walks in, who runs out, and who calls the police. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { Finder } from "../map/finder";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { ARMS, NONE, numberOfArm } from "../people/arms";
-import { freeShops, outside } from "../play/testshops";
-import { PLAIN } from "../play/testspot";
-import { roomOf } from "../shops/floors";
-import type { Inside } from "../shops/inside";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import type { Walker } from "../traffic/walker";
-import { type Page, TestRoom } from "./testroom";
-import type { TownEvent } from "./wire";
+import { Finder } from "../../map/finder";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { ARMS, NONE, numberOfArm } from "../../people/arms";
+import { freeShops, outside } from "../../play/testshops";
+import { PLAIN } from "../../play/testspot";
+import { type Page, TestRoom } from "../../room/testroom";
+import type { TownEvent } from "../../room/wire";
+import { roomOf } from "../../shops/floors";
+import type { Inside } from "../../shops/inside";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import type { Walker } from "../../traffic/walker";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 const settings = {
