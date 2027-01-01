@@ -41,8 +41,7 @@
       "play",
       "draw",
       "sound",
-      "designer",
-      "maker"
+      "designer"
     ],
     "tools": ["map", "sky", "drive", "people", "shops", "casino", "traffic", "play", "room"],
     "maker": ["*"],
@@ -50,7 +49,7 @@
     "cli": ["*"]
   },
   "barrels": { "map/index.ts": ["map", "cli"] },
-  "later": { "room": ["tools"] },
+  "later": { "room": ["tools", "maker"] },
   "sheets": {
     "room/module.ts": [
       "designer/designer.css",
@@ -86,7 +85,7 @@
       "features/races/hud.css",
       "room/lobby.css"
     ],
-    "designer/Designer.tsx": [
+    "maker/Designer.tsx": [
       "designer/cardtable.css",
       "designer/bettable.css",
       "designer/dice/table.css",
@@ -443,9 +442,7 @@
     ["scenes/compare.ts", "scenes/kit.ts"]
   ],
   "allowed": {
-    "wrongWay": {
-      "designer/worker.ts": { "room/levels.ts": ["keepCity"] }
-    },
+    "wrongWay": {},
     "circles": {},
     "changesOnLoad": {}
   }

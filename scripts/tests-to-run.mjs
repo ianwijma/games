@@ -38,6 +38,8 @@ const LOOKS = {
     // The same files as the filter under "the files" in that test. Whoever changes one changes the other.
     /^src\/scenes\/.*\.tsx?$/,
   ],
+  // All code of the game: who starts a worker, and by which path. It takes no time.
+  "src/room/workers.test.ts": [/^src\/.*\.tsx?$/],
   // The packages too, but a change in those runs everything.
   "src/scenes/snap.test.ts": [/^src\/.*\.tsx?$/],
   // The whole folder, so the helpers it uses there need no more than a line each. The job that takes pictures gives them the rest.
