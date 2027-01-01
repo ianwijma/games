@@ -12,13 +12,13 @@ import { lockKey } from "./hotel";
 import { stallAt } from "./mall";
 import { Nerves } from "./nerves";
 import { hasDuty, type Foe, type Haste, type Person } from "./person";
-import { BLOWN, ashKey, blownKey, frontKey, liftKey, piecesOf, shutIn, type Piece } from "./pieces";
+import { ashKey, liftKey, type Piece } from "./pieces";
 import type { Lift, Room } from "./room";
 import type { Crew, Lock } from "./roomparts";
 import { tastingsOf } from "./samples";
 import { Shift, newDuty } from "./shift";
 import type { Point, Rect, Side, Stand } from "./spots";
-import { squaresOf, type Square } from "./squares";
+import type { Square } from "./squares";
 import type { Unit } from "./unit";
 import { onMapOf } from "./units";
 import { PLACES, lookAt } from "./visits";
@@ -26,6 +26,7 @@ import { floor, hear, lay, leavers, lies, panic, stagger } from "./inside/violen
 import { clerkAt, handsUp } from "./inside/holdup";
 import { alert, apart, calm, holdsOn, lowers, shoots } from "./inside/station";
 import { callsHelp, dismiss, guards, strikes } from "./inside/guards";
+import { broken, isBroken, look, news, open, paneKey, panesNear, pieces, piecesAt, scorched, shut, strewn, wears } from "./inside/breaks";
 
 /** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
 export type Opened = "key" | "picked" | "kicked";
@@ -427,98 +428,56 @@ export class Inside implements Company, ShopFloor {
   gaps: readonly Piece[] = [];
   known = -1;
   fresh: Piece[] = [];
-  /** Looks again when anything in the city broke, or is whole again. */
+
+  // --- What breaks: see `inside/breaks.ts` ---
+
   look() {
-    if (this.known === this.taken.size) return;
-    this.all ??= piecesOf(this.unit, this.room);
-    const gone = this.all.filter((p) => this.taken.has(p.key));
-    if (this.known >= 0) {
-      const before = new Set(this.lost);
-      this.fresh.push(...gone.filter((p) => !before.has(p)));
-    }
-    this.known = this.taken.size;
-    this.squares ??= squaresOf(this.unit, this.room);
-    const black = this.squares.filter((s) => this.taken.has(s.key));
-    if (black.length !== this.burnt.length) this.burnt = black;
-    if (gone.length === this.lost.length && this.left.length > 0) return;
-    this.lost = gone;
-    this.left = gone.length > 0 ? this.all.filter((p) => !this.taken.has(p.key)) : this.all;
-    this.gaps = gone.filter((p) => p.outer);
+    return look(this);
+  }
+  get scorched(): readonly Square[] {
+    return scorched(this);
+  }
+  get shut(): readonly Rect[] {
+    return shut(this);
+  }
+  get pieces(): readonly Piece[] {
+    return pieces(this);
+  }
+  get broken(): readonly Piece[] {
+    return broken(this);
+  }
+  get strewn(): number {
+    return strewn(this);
+  }
+  news(): Piece[] {
+    return news(this);
+  }
+  get open(): boolean {
+    return open(this);
+  }
+  wears(p: Piece, much: number): boolean {
+    return wears(this, p, much);
+  }
+  piecesAt(at: Point, reach: number): Piece[] {
+    return piecesAt(this, at, reach);
+  }
+  paneKey(w: Side): string {
+    return paneKey(this, w);
+  }
+  isBroken(w: Side): boolean {
+    return isBroken(this, w);
+  }
+  panesNear(p: Point, reach: number): { pane: Side; at: Point }[] {
+    return panesNear(this, p, reach);
   }
   squares: readonly Square[] | null = null;
   burnt: readonly Square[] = [];
-  /** The floor that burns or burned, square by square (feedback 224). */
-  get scorched(): readonly Square[] {
-    this.look();
-    return this.burnt;
-  }
   closed: readonly Rect[] | null = null;
-  /** Storerooms that nobody gets into. They never break. */
-  get shut(): readonly Rect[] {
-    this.closed ??= shutIn(this.room);
-    return this.closed;
-  }
-  /** All that can break here, and still stands. */
-  get pieces(): readonly Piece[] {
-    this.look();
-    return this.left;
-  }
-  get broken(): readonly Piece[] {
-    this.look();
-    return this.lost;
-  }
   /** Whether something that is gone burned. */
   isAsh = (p: Piece): boolean => this.taken.has(ashKey(p.key));
-  /** An explosion on the street blew the glass of the windows in: for so many metres it lies on the floor. 0: none did. */
-  get strewn(): number {
-    for (let m = BLOWN; m > 0; m--) if (this.taken.has(blownKey(this.unit, m))) return m;
-    return 0;
-  }
-  /** What broke here since somebody asked last. */
-  news(): Piece[] {
-    this.look();
-    return this.fresh.splice(0).filter((p) => !this.isUp(p));
-  }
   /** Whether this is a piece of a big door that somebody opened: then it is gone, and nothing broke. */
   isUp = (p: Piece): boolean => p.gate === true && this.taken.has(liftKey(this.unit));
-  /** Somebody drove into it, so it is open to the street: see docs/crime-or-die/driving-in.md. */
-  get open(): boolean {
-    return this.taken.has(frontKey(this.unit));
-  }
   readonly worn = new Map<Piece, number>();
-  /** A weapon lands on it: whether it breaks now. What it took before counts too. */
-  wears(p: Piece, much: number): boolean {
-    const worn = (this.worn.get(p) ?? 0) + much;
-    this.worn.set(p, worn);
-    return worn >= p.takes;
-  }
-  /** What still stands within so many metres of a spot, the closest first. */
-  piecesAt({ a, b }: Point, reach: number): Piece[] {
-    const far = (p: Piece) =>
-      Math.hypot(
-        a - Math.max(p.a0 + p.less, Math.min(p.a1 - p.less, a)),
-        b - Math.max(p.b0 + p.less, Math.min(p.b1 - p.less, b)),
-      );
-    return this.pieces.filter((p) => far(p) < reach).sort((p, q) => far(p) - far(q));
-  }
-
-  /** What a pane of a shop window is called, the same on every device. */
-  paneKey(w: Side): string {
-    return `glass:${this.unit.key}:${w.glass}`;
-  }
-  /** A pane that is gone. You walk, shoot and look through it. */
-  isBroken(w: Side): boolean {
-    return w.glass !== undefined && this.taken.has(this.paneKey(w));
-  }
-  /** The panes that still stand within so many metres of a spot, and where on them that is. */
-  panesNear(p: Point, reach: number): { pane: Side; at: Point }[] {
-    return this.room.walls.flatMap((pane) => {
-      if (pane.glass === undefined || this.isBroken(pane)) return [];
-      const a = Math.max(pane.a0, Math.min(pane.a1, p.a));
-      const b = Math.max(pane.b0, Math.min(pane.b1, p.b));
-      return Math.hypot(p.a - a, p.b - b) < reach ? [{ pane, at: { a, b } }] : [];
-    });
-  }
 
   /** Doors of a hotel that somebody has the key of, or that they broke open themselves, by the number of the room. */
   readonly opened = new Map<number, Opened>();
