@@ -1,6 +1,8 @@
 /**
  * Step 5c: trams, elevated trains, the metro and buses. All but the metro run over the main roads.
  * The numbers come from docs/crime-or-die/research/22 and 23, the rules from map.md section 7.
+ *
+ * Each system has a file in `transit/`. What they share while their lines are laid is a `Planner`, and every function there gets it first.
  */
 import { along } from "./along";
 import { layEnds } from "./lineends";
