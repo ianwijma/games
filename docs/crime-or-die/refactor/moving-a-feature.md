@@ -35,7 +35,11 @@ does. And a diff in which files move and code changes cannot be read.
   `types.ts` and no `icons.tsx`: nobody else names a type of it, and its pictures are those of other buttons too.
 - **The example of one that nobody sees on the screen is `features/callers/`:** `rules.ts` with a step, `host.ts` with a report, and `page.ts` with what a page sends and
   two events. It was a field of `Town`, so its second step was real (#542).
-- **A small feature may put 1 and 2 in one pull request,** as two commits, when the second can be read in ten minutes. The folder is always one of its own.
+- **The example with a bit of everything is `features/banks/`:** rules, a player, a button with its picture, places, marks, a report, a page and words on the board. `features/holdups/` also has
+  a drawer, and `features/burglary/` a part of a player that was cut out of a class of others.
+- **A small feature may put 1 and 2 in one pull request,** in separate commits, when the second can be read in ten minutes. All six after the pilot did. The folder is always one of its own.
+- **Open first, and play the long evening after,** while CI and the reviewer are at work. With more features at once the lists move faster than you can prove: for the burglary develop moved three
+  times between the proof and the opening.
 - **Is the second one big? Cut it in two:** first the town, the network and the page, then the drawing, the screen and the sound. The pilot did.
 
 | The pilot      | Look there for                                                                                                  |
@@ -66,7 +70,7 @@ Who takes a **value** from you is one of these. A type is never a problem: it go
 | Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Step 3 takes it out by name, see below |
 | `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                          |
 | `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                                          |
-| Weapons, vehicles                                                                   | Part F7 makes a list for it. Not there yet? Then it stays where it is                   |
+| A weapon that you only name, such as `isWeapon` or `"rocket"`                       | It stays where it is. Weapons are `people/arms.ts` and `people/arms/`, by part F7       |
 | `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"                      |
 
 **Such a small file needs no step 2, and a drawer in a file of others needs no file of its own in step 2,** only its name in the list, as `till: HOLDUPS`. The run of
@@ -101,7 +105,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
   mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
 - The pilot used the planter of #400 before its repairs, for most of it. What it lists now can be longer.
 
-**What the planter does not think of.** A reviewer planted 89 mistakes by hand in the pilot, after the planter was done. These went through:
+**What the planter does not think of.** Reviewers planted mistakes by hand after the planter was done, 89 in the pilot and a dozen or more in each feature after it. These went through. **The most common
+one by far: the town on paper was easier than the game.**
 
 | It stayed green because                                              | So in your test                                                       |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -115,6 +120,11 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 | It faked what `World` says, and not the rule behind it               | Fake the lowest one: `inRing` of the races, and not `canRace`         |
 | The thing itself was not in the list of walls, as it is in the game  | Look at what fills a list that you make up: a bin is a wall too       |
 | On paper everything stood straight, and in the city at a slant       | Turn it once, with a negative `dy`                                    |
+| On paper `take` told the same news twice, and in the game once       | Copy the real rule of what you fake, such as `take` in `nearby.ts`    |
+| On paper somebody who was sent in was still free, and went in twice  | The same: what the real call changes in somebody, yours changes too   |
+| It only tried a page and the host                                    | Who plays alone uses the method that a page replaces: call it as well |
+| Only the first player was ever in the shop                           | Put the second one in there too                                       |
+| The planter makes no mistake in a text, such as the key `0:12`       | Try the same number on another island, and the same words twice       |
 
 ## Step 2: through the lists
 
@@ -226,6 +236,12 @@ What goes with it, and which test tells you:
 | Something that a scene pretends, as `town.raceOf` | First a function in the door, in a pull request before this one. Then the scene uses it, then the code moves                                                                                                                 |
 | A method of `Town` that `Mirror` replaces         | It becomes a method of the system, the class of the page replaces it there, and who called it calls the system. When the host uses the rule behind it, those are two methods: `holdsUp` for who plays, `begins` for the host |
 | A thin method on `Town` or `World`                | It goes when nobody calls it. The compiler finds who still does                                                                                                                                                              |
+
+Two more, from the burglary:
+
+- **A class in `play/indoors/` of which only half is yours** is cut in two. Your half is a `Part` of its own, the last field of `Indoors`. It needs `[<the class>, "me"]` under `WITHOUT` in
+  `scenes/door.ts`, and its state under `MOVED.player`. The getters on `Indoors` that the big button and the hint ask stay there.
+- **A rule whose answer `Town` only hands on,** as `by.hauled?.(…)`, tells it itself, at the same moment. Then it gives nothing back, and the class of a page can replace it.
 
 **The page of a player:**
 
@@ -363,17 +379,26 @@ its example, and no test of the game says so.
 | A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                | Change them. **Nothing turns red without it:** the test only loses its process of its own |
 | A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                          | Change them                                                                               |
 | The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                 | Read it again: it can tell of what is gone                                                |
-| A glob in a test that counts files, or uses their names       | Nothing. No test does that today                                                        | Look at the globs that name your folders                                                  |
+| A glob in a test that would find your file no more            | The run stops, and names the test                                                       | Let that test look at both places, in a commit before the run                             |
+| A file of which everything goes to `types.ts` by `moves`      | An empty file stays behind                                                              | Delete it, in the commit after the run                                                    |
 
-**Develop moved?** Do not merge it into the run. Make the branch again on the new develop. The same for `part-out.mjs`: it only looked at the tests of the
+**Develop moved before you open?** Do not merge it into the run. Make the branch again on the new develop. The same for `part-out.mjs`: it only looked at the tests of the
 develop that it ran on.
 
 ```sh
+git fetch origin
 git branch old && git switch -C <your branch> origin/develop
 git cherry-pick <the plan>                               # and the tests before it, when they are in this pull request
 node scripts/refactor/feature-<f>.mjs && git add -A games && git commit …
+node scripts/refactor/feature-<f>.mjs --verify HEAD~1    # now, and not after the next commits
 git cherry-pick <by hand> <the guide>                    # what came after the run, from the old branch
 ```
+
+**Develop moved while it is open?** Then one merge commit is enough, and no new run: the proof of the run stays true for its own commit. In each list both lines stay, in the order of the game. A
+pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs.
+
+**A piece of the screen that stands in `designer/`,** such as the notice of the burglary, stops the run: the glob in `boardparts.test.ts` only finds a `hud.tsx` at the new place. Move that one file
+by hand after the run, and compare it as a picture.
 
 **A line in `test-times.json` runs all tests in CI.** So that pull request takes as long as it can take. The line has to move along all the same.
 
@@ -406,6 +431,8 @@ for s in evening bots/1 bots/2 bots/3 bots/4 bots/5 bots/6 bots/7 bots/8; do
 done
 git -C <that checkout> checkout -- . && git -C <that checkout> clean -fd games   # it replaced the scenes in there, also with new files of yours
 ```
+
+Without `--against` it compares nothing, and still ends with 0. **Do you have to merge while it plays from your worktree?** Do that in another checkout, or the game changes under the run.
 
 ## Traps
 
@@ -493,7 +520,9 @@ the hook of who works one is in `me`, with whoever plays.
 
 ## What the pilot did not prove
 
-- **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. An example is `sound/ears/shots.ts`.
+- **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. An example is `sound/ears/shots.ts`. The six after the pilot had no sound of their own either; the
+  helicopter (X14) is the first.
 - **Lines in `BEGINS`, `TICKS` and `AFTER`.** The police and the ships have those. A step on a page the docks have: see "State that only a page has".
-- **`HUD`.** The race is a line of a room. See `designer/signs.tsx`.
-- **More than one feature at a time.** Two that change the same list at the same moment conflict in one line. The second takes the first in.
+- **`HUD`.** The race is a line of a room. `features/burglary/hud.tsx` is the first with a line in `designer/hudparts.ts`.
+
+**More than one feature at a time works,** since 1 January 2027, with six of them. Two that change the same list conflict in one line, and the second takes the first in.
