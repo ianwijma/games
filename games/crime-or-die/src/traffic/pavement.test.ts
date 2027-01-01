@@ -13,7 +13,7 @@ import { PLAIN, testSpot } from "../play/testspot";
 import { alleysOf } from "./alleys";
 import type { Area } from "./areas";
 import { Flow } from "./flow";
-import { outside } from "./pavement";
+import { briskOf, outside } from "./pavement";
 import { codeOf, filmOf, stateOf } from "./testfilm";
 import type { Walker } from "./walker";
 
@@ -264,6 +264,8 @@ describe("who was not on the pavement", () => {
     const long = (b: BlockAt) => people["ringOf"](b, 1).line.long;
     blocks.sort((a, b) => long(a) - long(b) || a.island - b.island || a.block - b.block);
     flow.view = [round({ x: 5e4, y: 5e4 })];
+    // People can come everywhere.
+    people["area"] = [round({ x: 0, y: 0 }, 1e5)];
     const at = (b: BlockAt): Spot => {
       const { line } = people["ringOf"](b, 1);
       const to = { x: 0, y: 0 };
@@ -290,9 +292,12 @@ describe("who was not on the pavement", () => {
     const own = near.map((b) => {
       const { x, y } = at(b);
       const both = people.pair(x, y, [look(1), look(2)], { x: x + 9, y: y + 9 });
-      const came = [1.2, 2, 8, 14, 20, 30, 60].map((s) => people.comes(x, y, look(3), s) !== null);
+      const came = [0.9, 1.1, 1.2, 2, 8, 14, 17, 20, 23, 26, 30, 60].map(
+        (s) => people.comes(x, y, look(3), s) !== null,
+      );
       return [long(b), both !== null, came];
     });
+    expect(own.flat(2)).toContain(true);
     holds("small", codeOf(own));
     const shortest = long(blocks[0] as BlockAt);
     const tiny = near.slice(0, 8).map((b) => looks(at(b), { walkers: 2500 }, 15).people.walkers);
@@ -364,6 +369,29 @@ describe("only just", () => {
     const hours = Array.from({ length: 97 }, (_, k) => k / 4);
     const all = ZONES.map(([zone]) => hours.map((hour) => outside(hour, zone as ZoneName)));
     holds("outside", codeOf(all));
+  });
+
+  test("how fast each kind is off the road", () => {
+    holds("brisk", codeOf(FOLK.map((kind) => [kind.name, briskOf(kind)])));
+  });
+
+  test("out at sea they still find the closest pavement, and too far out they do not", () => {
+    const { people } = looks(spot, { walkers: 1e-9 });
+    const w = people.join(spot.x, spot.y, lookOf(kindOf("walker"), 7919)) as Walker;
+    const all = city.islands.flatMap(({ shore }) => {
+      // Straight to the west of the westernmost point.
+      let k = 0;
+      for (let i = 2; i < shore.length; i += 2) {
+        if ((shore[i] as number) < (shore[k] as number)) k = i;
+      }
+      return [30, 120, 230, 300, 380, 460, 560].map((far) => {
+        Object.assign(w, { x: (shore[k] as number) - far, y: shore[k + 1], s: -1 });
+        people.lands(w);
+        return w.s < 0 ? null : [w.block.island, w.block.block, w.s];
+      });
+    });
+    expect(all).toContain(null);
+    holds("sea", codeOf(all));
   });
 
   test("other islands have people of their own", () => {
