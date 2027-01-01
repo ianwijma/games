@@ -122,6 +122,49 @@ describe("the notices", () => {
   });
 });
 
+/**
+ * The board is drawn again whenever something of the room changes, and hands over new lists and new functions each time. A part that is made
+ * anew by that loses what somebody tapped, where they scrolled to and its clocks, and the message on the phone shakes again.
+ */
+describe("drawn again with everything anew, a part is the same one on the page", () => {
+  const anew = (more: Partial<BoardNow>): Partial<BoardNow> => ({
+    ...{ act: (a) => act(a), again: () => again(), begins: (place) => begins(place) },
+    ...{
+      stopsReading: () => stopsReading(),
+      colour: (id) => colour(id),
+      nameOf: (id) => nameOf(id),
+    },
+    ...{ here: people("ann", "bo"), head: { dice: null } as unknown as BoardNow["head"] },
+    ...more,
+  });
+  const card = () => ({ key: "made 2", title: "Quota hit!", about: "", answers: [] });
+  const buzz = () => ({ card: card(), news: true, read: () => {} });
+  const all: readonly [name: string, part: BoardPart, more: () => Partial<BoardNow>][] = [
+    ["the message", message, () => ({ buzz: buzz() })],
+    ["the line at night", nightLine, () => ({})],
+    ["the notices", notices, () => ({})],
+    ["the report that they read", report, () => over({ reading: true })],
+    ["the report at night", report, () => over({ asleep: true })],
+    [
+      ...(["the vote", morning] as const),
+      () => ({ ...over({ picks: true }), run: runOf({ phase: "wait", until: 0 }) }),
+    ],
+  ];
+  test.each(all)("%s", (_name, part, more) => {
+    shows(part, anew(more()));
+    const first = screen.box.firstElementChild;
+    expect(first).not.toBeNull();
+    shows(part, anew(more()));
+    expect(screen.box.firstElementChild).toBe(first);
+  });
+  test("and what keeps the game does that once", () => {
+    const saveDayEnd = vi.fn(async () => {});
+    vi.spyOn(shell, "useWorldSave").mockImplementation(() => ({ saveDayEnd }) as never);
+    for (const _ of [1, 2]) shows(saves, anew({}));
+    expect(saveDayEnd).toHaveBeenCalledTimes(1);
+  });
+});
+
 test("the game is kept at night and at the end, and at no other moment", () => {
   const saveDayEnd = vi.fn(async () => {});
   vi.spyOn(shell, "useWorldSave").mockReturnValue({ saveDayEnd } as never);

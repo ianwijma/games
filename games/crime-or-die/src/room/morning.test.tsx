@@ -398,6 +398,16 @@ describe("the map", () => {
     expect(lit()).toEqual([false, true]);
   });
 
+  test("drawn again, a tap goes to the game of now and not to that of the first picture", () => {
+    const [first, second] = [vi.fn(), vi.fn()];
+    shows({ pick: first });
+    picture(0);
+    shows({ pick: second });
+    tapAt(700, 600);
+    taps(1);
+    expect([first.mock.calls, second.mock.calls]).toEqual([[], [[0], [1]]]);
+  });
+
   test("they can move it, and the city never leaves the screen", () => {
     const stay = vi.spyOn(BigMap.prototype, "stay");
     shows();
