@@ -1,6 +1,7 @@
 /**
  * What the police put on the road from heat 3 on: they close a bridge ahead of somebody with cars and spikes, and roll out
- * a spike strip in front of a car. One crossing always stays open (row 42). See docs/crime-or-die/police.md. No screen.
+ * a spike strip in front of a car. One crossing always stays open (row 42). What everybody knows of it is in
+ * `types.ts`, and who drove over the spikes in `rules-spikes.ts`. See docs/crime-or-die/police.md. No screen.
  */
 import { speedOf } from "../../drive/car";
 import { colourOf, vehicleOf } from "../../drive/vehicles";

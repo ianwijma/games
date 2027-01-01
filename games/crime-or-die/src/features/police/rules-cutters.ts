@@ -1,7 +1,7 @@
 /**
  * The police on the water: boats that come after whoever takes to the sea, from heat 2 on. They come from out of sight, follow over
  * the water, lie alongside to arrest somebody, and shoot from heat 3 on as the others do. A fast boat gets away from them. Who they
- * go after says `police.ts`. No screen and no dice of its own.
+ * go after says `rules.ts`. No screen and no dice of its own.
  */
 import { HANDS_OFF, inBox, type Steering, speedOf, turnTo } from "../../drive/car";
 import { type Rgb, vehicleOf } from "../../drive/vehicles";

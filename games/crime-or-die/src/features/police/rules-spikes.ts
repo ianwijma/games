@@ -1,4 +1,4 @@
-/** Whether a car drove over the spikes that the police put on the road: see `blocks.ts`. No screen. */
+/** Whether a car drove over the spikes that the police put on the road: see `rules-blocks.ts`. No screen. */
 import type { Strip } from "./types";
 
 type Spot = { x: number; y: number };

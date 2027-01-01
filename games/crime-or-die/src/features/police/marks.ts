@@ -1,6 +1,6 @@
 /**
  * The police on the maps. Everybody of them that whoever plays can see close by is only on the small map, and so are the spikes on the road.
- * The order between them, with the army and the helicopter, is in `mapmarks.ts`.
+ * The order between them, with the army and the helicopter, is in `draw/mapmarks.ts`.
  */
 import type { Pin } from "../../draw/bigmap";
 import { AMBER } from "../../draw/lawcolours";

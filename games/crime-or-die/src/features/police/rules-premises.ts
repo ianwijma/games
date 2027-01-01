@@ -1,6 +1,6 @@
 /**
  * Where the police can go in after somebody: which shops and stations, whether one of them sees somebody in there, and for how many there is
- * room. How such a place is for them, such as where its doors are, is in `floor.ts` and `stationfloor.ts`. No screen.
+ * room. How such a place is for them, such as where its doors are, is in `play/floor.ts` and `play/stationfloor.ts`. No screen.
  */
 import { hashText } from "../../map/num";
 import { heightAt } from "../../map/terrain";

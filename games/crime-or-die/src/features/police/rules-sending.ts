@@ -1,6 +1,6 @@
 /**
  * Who of the police goes where: how many cars for whom, which one is close already, who walks there, who comes from out of sight, and who comes
- * out of a station after somebody. Which car comes at which heat says `policecars.ts`. No screen.
+ * out of a station after somebody. Which car comes at which heat says `play/policecars.ts`. No screen.
  */
 import { hash } from "../../map/num";
 import { CREW, lookOf } from "../../people/folk";

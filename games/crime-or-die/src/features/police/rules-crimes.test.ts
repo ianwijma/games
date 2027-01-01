@@ -1,6 +1,6 @@
 /**
  * What the police want somebody for, one moment at a time: what counts as seen, what makes it worse, who calls them about it and how long that
- * takes, and who comes out of a station after somebody. How it looks from the street is in `police.test.ts`.
+ * takes, and who comes out of a station after somebody. How it looks from the street is in `rules.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";

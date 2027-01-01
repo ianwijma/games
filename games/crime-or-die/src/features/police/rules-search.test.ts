@@ -1,6 +1,6 @@
 /**
  * How the police look for somebody, one look at a time: who they see and lose, where they look then, when they give up and what they still
- * know after that, what heat 5 pays, and what whoever plays hears of it all. How it goes in a whole chase is in `police.test.ts`.
+ * know after that, what heat 5 pays, and what whoever plays hears of it all. How it goes in a whole chase is in `rules.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";

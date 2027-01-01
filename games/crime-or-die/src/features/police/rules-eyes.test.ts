@@ -1,6 +1,6 @@
 /**
  * What the police see, exactly: how far, how wide and past what. Where they can go in after somebody, the trail they follow, at whom they shoot
- * and who of them drives into a car. One question at a time. How a chase goes with all of that is in `police.test.ts` and `war.test.ts`.
+ * and who of them drives into a car. One question at a time. How a chase goes with all of that is in `rules.test.ts` and `war.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";

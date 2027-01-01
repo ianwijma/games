@@ -1,11 +1,11 @@
 /**
  * The police: who saw what, who calls them, how much they want somebody, where they look, and when somebody is caught. See
- * docs/crime-or-die/police.md. What one patrol car does is in `patrol.ts`, and how it drives and what its officers do
- * in `patrol/`. Only the device that runs the town thinks about this. No screen, and dice that always fall the same way.
+ * docs/crime-or-die/police.md. What one patrol car does is in `play/patrol.ts`, and how it drives and what its officers do
+ * in `play/patrol/`. Only the device that runs the town thinks about this. No screen, and dice that always fall the same way.
  *
- * Here is what they remember, what happens in one look and in which order, and what whoever plays hears of it. The rest is done by a piece in
- * `police/`: `crimes.ts`, `calls.ts`, `eyes.ts`, `trail.ts`, `search.ts`, `premises.ts`, `arrest.ts`, `aims.ts` and `sending.ts`. They are
- * functions that get the police first, as `Office` in `police/office.ts`. What somebody else calls has a line in this class.
+ * Here is what they remember, what happens in one look and in which order, and what whoever plays hears of it. The rest is done by a piece
+ * beside it: `rules-crimes.ts`, `-calls`, `-eyes`, `-trail`, `-search`, `-premises`, `-arrest`, `-aims` and `-sending`. They are functions that
+ * get the police first, as `Office` in `rules-office.ts`. What somebody else calls has a line in this class.
  *
  * **Everybody is looked for, then everybody is held, then everybody is told.** Those are three rounds, and never one: somebody who sits beside
  * who is arrested hears that in the same look.
@@ -59,12 +59,12 @@ import { crosses } from "./rules-spikes";
 import { follow } from "./rules-trail";
 import type { Mouth, Strip } from "./types";
 
-/** The kinds of police that are of the police themselves. `branches.ts` puts them in their order, with the helicopter and the army. */
+/** The kinds of police that are of the police themselves. `play/branches.ts` puts them in their order, with the helicopter and the army. */
 export const KINDS = { blocks: Blocks, beats: Beats, patrols: Patrols, cutters: Cutters } as const;
-/** What the police and the FBI drive. `policecars.ts` puts them in their order, behind those of the army. */
+/** What the police and the FBI drive. `play/policecars.ts` puts them in their order, behind those of the army. */
 export const CARS = { riot, van, agents, patrol, boat } as const;
 
-/** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
+/** What the police are handed when a town makes them, by `policeOf` in `play/branches.ts`: two lists that they may not take themselves. */
 interface Lists {
   /** One of each kind of police, in the order of their turns, by the name of its field: `police.blocks`. */
   kindsOf(police: Headquarters): Readonly<Record<string, Branch>>;

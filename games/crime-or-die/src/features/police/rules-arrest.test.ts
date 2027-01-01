@@ -1,6 +1,6 @@
 /**
  * How an officer gets hold of somebody, and where that one goes then, one look at a time. And who takes a car of the police: when that counts,
- * and what whoever sat in it does. A whole arrest, with the ride to the station, is in `police.test.ts`.
+ * and what whoever sat in it does. A whole arrest, with the ride to the station, is in `rules.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";

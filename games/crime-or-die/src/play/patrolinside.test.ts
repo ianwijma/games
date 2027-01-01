@@ -1,6 +1,6 @@
 /**
  * An officer in a shop or a station, one look at a time: after who they see in there, looking for who they do not, and out again. The place is
- * made up, with what `Premises` says of it: how a real one answers is in `floor.ts` and `stationfloor.ts`, and `raid.test.ts` plays both.
+ * made up, with what `Premises` says of it: how a real one answers is in `floor.ts` and `stationfloor.ts`, and `raid.test.ts` of the police plays both.
  */
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";

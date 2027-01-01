@@ -1,6 +1,6 @@
 /**
  * In the hands of the police, as whoever it happens to has it: cuffs, the way to a cell, and the officers in a station that see what they
- * do, hold on to them, or shoot. What the police want and who they send: `police.test.ts`. Real stations: `station.test.ts`.
+ * do, hold on to them, or shoot. What the police want and who they send: `rules.test.ts`. Real stations: `play/station.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";

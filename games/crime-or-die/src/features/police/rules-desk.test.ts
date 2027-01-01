@@ -1,6 +1,6 @@
 /**
  * The desk of the police, on the town alone: whose tyres are flat after the spikes, and what it says and hands on. Everything stands right before
- * or right behind the point where it begins to count. The one on a page is in `room/police.test.ts` and `room/reports.test.ts`.
+ * or right behind the point where it begins to count. The one on a page is in `together.test.ts` and `room/reports.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { type Rgb, vehicleOf } from "../../drive/vehicles";

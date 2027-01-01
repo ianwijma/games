@@ -1,6 +1,6 @@
 /**
  * All patrol cars, and who walks a beat: everybody who has their turn as a `Patrol`. The row of them is `police.units`, because who is sent,
- * who closes a bridge and who begins a beat puts one in there. What one of them does is in `patrol.ts`. No screen.
+ * who closes a bridge and who begins a beat puts one in there. What one of them does is in `play/patrol.ts`. No screen.
  */
 import type { Branch } from "../../play/branch";
 import type { Headquarters } from "../../play/headquarters";
