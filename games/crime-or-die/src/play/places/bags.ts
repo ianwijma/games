@@ -1,11 +1,9 @@
 /** Every bag with cash that lies somewhere, the closest first: those they dropped themselves, and those of the others. */
+import type { BagMark } from "../drop";
 import type { PlacePart } from "../placepart";
 import { bagName, farText } from "../placewords";
-import type { World } from "../world";
 
-type Bag = World["town"]["bags"][number];
-
-const bags = (mine: boolean): PlacePart<Bag> => ({
+const bags = (mine: boolean): PlacePart<BagMark> => ({
   list({ town, hero }) {
     const places = town.systems.finds.marks
       .filter((b) => b.mine === mine)

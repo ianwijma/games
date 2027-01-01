@@ -286,13 +286,6 @@ export class Town {
   get shells(): Systems["shells"] {
     return this.systems.shells;
   }
-  /** What lies on the street to pick up, and where the bags with cash lie. Left behind for the scenes: nobody else asks here. */
-  get supplies(): Systems["finds"] {
-    return this.systems.finds;
-  }
-  get bags(): Systems["finds"]["marks"] {
-    return this.systems.finds.marks;
-  }
 
   // --- Who is here: see `town/guests.ts` ---
 

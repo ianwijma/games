@@ -9,9 +9,10 @@
 //
 //   node scripts/refactor/finds-names.mjs       run it once, and then the formatter on what it names
 //
-// It asks TypeScript what stands before the dot, so only a town and a page count. `const { supplies } = town` and a town that a test makes up
-// it lists: those are by hand. The scenes stay as they are: the base has to play them too, and its town has only the old names. They ask the
-// door, in the pull request after this one. It writes names and nothing else. The same as `ragdolls-names.mjs`, with more than one name.
+// It asks TypeScript what stands before the dot, so only a town and a page count. `const { supplies } = town` and a spy on one of the names it
+// lists: those are by hand. It does not see a town that a test makes up, nor a name in a text, as `"town.bags"`: only running those tests does.
+// It leaves the scenes alone: the base has to play them too, and its town has only the old names. By hand they ask the door.
+// It writes names and nothing else. The same as `ragdolls-names.mjs`, with more than one name.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
