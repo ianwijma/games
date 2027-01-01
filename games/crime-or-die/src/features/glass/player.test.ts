@@ -3,13 +3,13 @@
  * it. With a real street, a real mall and a friend who looks on: `room/glass.test.ts`.
  */
 import { expect, test, vi } from "vitest";
+import type { Indoors } from "../../play/indoors";
 import type { Inside } from "../../shops/inside";
 import { paneKey, panesNear } from "../../shops/inside/breaks";
 import type { Point, Side } from "../../shops/spots";
 import type { Unit } from "../../shops/unit";
 import { inUnit, onMapOf } from "../../shops/units";
-import type { Indoors } from "../indoors";
-import { cracks } from "./windows";
+import { cracks } from "./player";
 
 /** In the front: a window of three metres, a wall, and a window of two. And one in the wall on the left. */
 const WALLS: Side[] = [

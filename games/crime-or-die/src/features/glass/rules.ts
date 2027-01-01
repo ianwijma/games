@@ -10,17 +10,17 @@
  * somebody breaks by hand, with a bullet or with a car is `cracks`, on their own page. How anything breaks, and what that pays, is
  * `play/town/rubble.ts`. No screen, and dice that always fall the same way.
  */
-import { hash, hashText, unit } from "../map/num";
-import { shopId } from "../shops/company";
-import { BLOWN, blownKey, type Piece, paysFor } from "../shops/pieces";
-import type { Point, Rect } from "../shops/spots";
-import type { Unit } from "../shops/unit";
-import { inUnit, onMapOf } from "../shops/units";
-import { companyOf } from "./companyof";
-import { crosses } from "./detour";
-import type { Guest } from "./guest";
-import type { Town } from "./town";
-import { clamp } from "./town/rubble";
+import { hash, hashText, unit } from "../../map/num";
+import { companyOf } from "../../play/companyof";
+import { crosses } from "../../play/detour";
+import type { Guest } from "../../play/guest";
+import type { Town } from "../../play/town";
+import { clamp } from "../../play/town/rubble";
+import { shopId } from "../../shops/company";
+import { BLOWN, blownKey, type Piece, paysFor } from "../../shops/pieces";
+import type { Point, Rect } from "../../shops/spots";
+import type { Unit } from "../../shops/unit";
+import { inUnit, onMapOf } from "../../shops/units";
 
 /** Windows break within this part of how far an explosion throws everything. */
 const PANES = 0.75;

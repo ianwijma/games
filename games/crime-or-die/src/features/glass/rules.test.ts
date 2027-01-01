@@ -4,19 +4,19 @@
  * is right before or right behind the point where it begins to count. With real shops, and with others who look on: `room/shards.test.ts`.
  */
 import { expect, test, vi } from "vitest";
-import { makeCity } from "../map/generate";
-import { hash, hashText, unit } from "../map/num";
-import { defaults } from "../map/settings";
-import { type Company, shopId } from "../shops/company";
-import { type Piece, SORTS } from "../shops/pieces";
-import type { Room } from "../shops/room";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import type { Walker } from "../traffic/walker";
-import type { Guest } from "./guest";
-import { Glass } from "./shards";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
+import { makeCity } from "../../map/generate";
+import { hash, hashText, unit } from "../../map/num";
+import { defaults } from "../../map/settings";
+import type { Guest } from "../../play/guest";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { type Company, shopId } from "../../shops/company";
+import { type Piece, SORTS } from "../../shops/pieces";
+import type { Room } from "../../shops/room";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import type { Walker } from "../../traffic/walker";
+import { Glass } from "./rules";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

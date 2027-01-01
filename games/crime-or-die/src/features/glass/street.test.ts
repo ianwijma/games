@@ -1,25 +1,25 @@
 /** An explosion on the street, and the shops along it: the glass, who stands behind it, the fire and the money (feedback 273 to 275). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { hashText } from "../map/num";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { FOLK, lookOf } from "../people/folk";
-import { FULL } from "../people/health";
-import type { Kind } from "../people/look";
-import { bangOf } from "../play/bang";
-import { freeShops, outside } from "../play/testshops";
-import { testSpot } from "../play/testspot";
-import { shopId } from "../shops/company";
-import { roomOf } from "../shops/floors";
-import { Inside } from "../shops/inside";
-import { piecesOf } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import { inUnit, onMapOf } from "../shops/units";
-import type { Walker } from "../traffic/walker";
-import { type Page, TestRoom } from "./testroom";
-import type { TownEvent } from "./wire";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { hashText } from "../../map/num";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { FOLK, lookOf } from "../../people/folk";
+import { FULL } from "../../people/health";
+import type { Kind } from "../../people/look";
+import { bangOf } from "../../play/bang";
+import { freeShops, outside } from "../../play/testshops";
+import { testSpot } from "../../play/testspot";
+import { type Page, TestRoom } from "../../room/testroom";
+import type { TownEvent } from "../../room/wire";
+import { shopId } from "../../shops/company";
+import { roomOf } from "../../shops/floors";
+import { Inside } from "../../shops/inside";
+import { piecesOf } from "../../shops/pieces";
+import type { Unit } from "../../shops/unit";
+import { inUnit, onMapOf } from "../../shops/units";
+import type { Walker } from "../../traffic/walker";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 90_000 });
 
