@@ -45,10 +45,32 @@ import { isExported, planOf } from "./shared/plan.mjs";
 import { compareCode } from "./shared/proof.mjs";
 import { codeOf, isTypeOnly, isWay, namesOf, specifierOf } from "./shared/tree.mjs";
 
-const WIRE = "src/room/wire";
+/** The door of the scenes hands its part on too, so part X7 cut that one with this as well. In that step `WIRE` is the door. */
+const DOOR = "src/scenes/door";
+const WIRE = process.argv[2] === "shape" ? DOOR : "src/room/wire";
 const WIDTH = 100;
 
 export const STEPS = {
+  shape: {
+    direct: [],
+    plan: planOf({
+      name: "X7, what is in a fingerprint and what is not",
+      moves: [
+        {
+          from: DOOR,
+          to: "src/scenes/shape",
+          about:
+            "What is in the fingerprint of a town and what is not, and what of it had another name. These are the rules of the lock: README.md.\n *\n * It is a part of the door, so the scenes of a pull request are held against a base with the rules of that base. And everybody but the door\n * takes them from `door.ts`: see `doorfiles.mjs`.",
+          names: [
+            ...["Moves", "MOVED", "Kind", "Fields", "WITHOUT", "UNORDERED", "fieldsFor", "MAP"],
+            ...["Any", "THINGS", "withoutIn", "OUT", "saysLane", "KEEPS_NOTHING", "keepsNothing"],
+            ...["SHAPE", "newsIn", "linesWith", "arePiersWhole", "aboutPiers", "busyYards"],
+            ...["madeBy", "workedOut", "circlesIn"],
+          ],
+        },
+      ],
+    }),
+  },
   leaf: {
     // These two are loaded by `wire.ts`, so as long as they take their types from there it is a circle.
     direct: ["src/room/part", "src/room/parts"],
