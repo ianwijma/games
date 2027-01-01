@@ -558,15 +558,15 @@ export const OIL = { street: drawOil } satisfies Drawer;
 
 Which line is for whom:
 
-| Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too                  |
-| ---------------------- | -------------- | -------------------------------------------------------------------------------------- |
-| `rooms`                | X22 shoppers   | `room.ts`                                                                              |
-| `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                                |
-| `wayOut`, `waterDoors` | X25 safehouses |                                                                                        |
-| `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                           |
-| `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                                    |
-| `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                                       |
-| `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `pierholes.ts`: `viewground.ts` paints the holes           |
+| Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too        |
+| ---------------------- | -------------- | ---------------------------------------------------------------------------- |
+| `rooms`                | X22 shoppers   | `room.ts`                                                                    |
+| `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                      |
+| `wayOut`, `waterDoors` | X25 safehouses |                                                                              |
+| `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                 |
+| `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                          |
+| `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                             |
+| `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `pierholes.ts`: `viewground.ts` paints the holes |
 
 **`draw/room/holes.ts`, with `drawHoles`, goes along with `fronts` as a whole file:** nobody else takes it, and it has those three from `room/broken.ts`. It draws windows that are out too, so ask X20 (glass) first. The
 `drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
