@@ -3,7 +3,7 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
+import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { isHall } from "../shops/company";
 import { KNOWN } from "../shops/lawconsts";
@@ -14,17 +14,43 @@ import type { Branch, OpenCar, OwnCar } from "./branch";
 import type { Floor } from "./floor";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import { ARM, CREEPS, FORCES, HOLD, RUNS, SLIPS, WAR, WINDOW, WORN, beatOf, type Beat, type Crime, type Force, type Strength } from "./law";
+import {
+  ARM,
+  type Beat,
+  beatOf,
+  CREEPS,
+  type Crime,
+  FORCES,
+  type Force,
+  HOLD,
+  RUNS,
+  SLIPS,
+  type Strength,
+  WAR,
+  WINDOW,
+  WORN,
+} from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import type { Patrol, Place } from "./patrol";
 import { TICK } from "./patroltick";
 import { fires, rammed, rams, targetFor } from "./police/aims";
 import { heldUp, phones, ranOut, reported, seeks } from "./police/calls";
-import { accuse, bares, crime, enraged, forgets, forgetsLooks, handed, provoked, stolen } from "./police/crimes";
+import {
+  accuse,
+  bares,
+  crime,
+  enraged,
+  forgets,
+  forgetsLooks,
+  handed,
+  provoked,
+  stolen,
+} from "./police/crimes";
 import { allEyes, clear, hides, recognises, sees } from "./police/eyes";
 import type { Call, Job, Office, Sought } from "./police/office";
 import { floorOf, hasRoom, watches } from "./police/premises";
+import { clears, forgives, patience, search } from "./police/search";
 import { dispatch, follows, raided, sends } from "./police/sending";
 import { follow } from "./police/trail";
 import type { PatrolName, PoliceCar } from "./policecar";
@@ -33,7 +59,6 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
-import { clears, forgives, patience, search } from "./police/search";
 
 /** The most players in the back of one car. */
 const SEATS = 2;
