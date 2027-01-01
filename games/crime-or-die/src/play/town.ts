@@ -292,7 +292,7 @@ export class Town {
   readonly ships = new Ships(this);
   /** Parts of piers that float around. */
   readonly rafts = new Rafts();
-  /** The oil of a container ship, and how one is lost. */
+  /** How a container ship is lost. */
   readonly spills = new Spills(this);
   /** Cars that fell in the water. */
   readonly depths = new Depths(this);

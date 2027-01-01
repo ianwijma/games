@@ -286,6 +286,9 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **It keeps nothing either?** Then the fingerprint has an empty `docks: {}` that the base has not. Your class goes under `KEEPS_NOTHING` in `scenes/door.ts`, with the reason: where is what it
   knows? From then on nobody sees a `#private` field of it. The banks keep one field, so they have a line in `MOVED` and need none there.
 - **What a break forgets is not the same for all.** The oil (X08) has no `forgets` and no line: it counts from the last message about each patch, and ends by itself after 9 seconds.
+- **A class that is two features** is cut first. `Spills` was the oil and how a ship is lost (X08). Count what each method is about, and let each half ask the other through the town:
+  `this.town.systems.oil.spill(…)`. A line of `systems.ts` that did both becomes as many lines as it had halves, at the same place and in the order from inside. What moved goes back in the
+  fingerprint with a `!`: `"systems.oil": "spills!.oil"`. A counter that both need is one for each, under `WITHOUT`, with a test that they are equal: `room/spills.test.ts`.
 - **The rafts (X11) only forget `floats`** after a break, so where the town has them. The rafts themselves stay where they are until there is news.
 - **What lends something to a part keeps its shape.** `Machines` of a player holds a `yard`, and that is in the fingerprint with all that is in it. `MOVED` cannot put back what is gone. So
   the yard stayed, and only who makes it moved: `new Machines(yardOf(this))`.

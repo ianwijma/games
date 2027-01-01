@@ -120,7 +120,7 @@ function raftsFor({ town }: Host, v: Visitor, around: Around): NearRaft[] | null
 /** Every patch counts on by itself on their page, so only what is new about it has to go there. */
 function oilFor({ town }: Host, around: Around): NearOil[] {
   const oil: NearOil[] = [];
-  for (const p of town.spills.oil.all) {
+  for (const p of town.systems.oil.all) {
     if (Math.hypot(p.x - around.x, p.y - around.y) > ADRIFT) continue;
     if (around.looks("oil", oil.length, p.stamp)) oil.push(p);
   }
@@ -133,8 +133,8 @@ export const AFLOAT: WirePart<"rafts" | "oil"> = {
   },
   pack: packAfloat,
   read: readAfloat,
-  hear({ jetties, oils }, { rafts, oil }) {
+  hear({ jetties, systems }, { rafts, oil }) {
     jetties.hears(rafts);
-    oils.hears(oil);
+    systems.oil.hears(oil);
   },
 };

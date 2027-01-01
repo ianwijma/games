@@ -270,7 +270,7 @@ describe("the end", () => {
     expect(brought).toBeLessThan(8);
     // It lies with holes in it in oil that burns.
     car.damage = 60;
-    t.town.spills.oil.spill(car.x, car.y, 9, { lit: 0 });
+    t.town.systems.oil.spill(car.x, car.y, 9, { lit: 0 });
     t.run(0.2);
     expect(t.sight().step).toBe("jump");
     expect(car.fuse).toBeGreaterThan(JUMPS - 1);

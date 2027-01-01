@@ -48,7 +48,6 @@ import { FindsOnPage } from "./mirror/finds";
 import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
 import { JobOnPage } from "./mirror/jobs";
-import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
 import { StreetOnPage } from "./mirror/street";
 import { TrafficOnPage } from "./mirror/traffic";
@@ -111,8 +110,6 @@ const STRANGER: Guest = {
 export class Mirror extends Town {
   /** Who plays on this page. */
   me: World | null = null;
-  /** What it heard of the oil on the sea. */
-  readonly oils: OilOnPage = new OilOnPage(this);
   /** Where the loose parts of piers are in the town. */
   readonly jetties: RaftsOnPage = new RaftsOnPage(this);
   /** The job that they are in. */
