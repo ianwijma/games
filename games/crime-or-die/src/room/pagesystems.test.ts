@@ -70,6 +70,13 @@ const ON_A_PAGE: {
     ...{ begins: "same", ends: "same", isBusy: "same", wasShut: "same" },
   },
   burglaries: { opens: "page", searches: "page" },
+  oil: {
+    hears: "page",
+    // A page asks the same of the oil that it knows of. `heat` is for who plays there.
+    ...{ heat: "same", fireAt: "same", closest: "same" },
+    // For the owner's device alone. Of what a page lights itself it hears like everybody.
+    ...{ spill: "same", light: "same", burns: "same" },
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
@@ -82,12 +89,7 @@ const replacedIn = (name: keyof Systems): string[] => {
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
     ...["trade", "leftWheel", "leftSeat", "docks.follows", "rollsOn", "shells.follows"],
-    ...[
-      "jetties.floatOn",
-      "spills.oil.step(STEP, false)",
-      "depths.follows",
-      "ships.drags([], bags)",
-    ],
+    ...["jetties.floatOn", "oil.follows", "depths.follows", "ships.drags([], bags)"],
     ...["dirty", "fades"],
   ]);
 });

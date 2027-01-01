@@ -14,6 +14,7 @@ import type { Walker } from "../traffic/walker";
 import type { Guest } from "./guest";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
+import { Oil } from "./oil";
 import { Rafts } from "./rafts";
 import { Spills } from "./spills";
 import type { Town } from "./town";
@@ -113,24 +114,26 @@ export function paperSea(
       return sails.filter(isAbout);
     },
   });
-  const spills = new Spills(town as unknown as Town);
-  Object.assign(town, { spills });
+  const [spills, oil] = [new Spills(town as unknown as Town), new Oil(town as unknown as Town)];
+  Object.assign(town, { spills, systems: { oil } });
 
-  /** One step of all that the oil does, in the order of the game. */
+  /** One step of all that the oil does, in the order of the game: see `BEFORE` in `systems.ts`. */
   const step = () => {
     town.now += STEP;
+    oil.step(STEP);
     spills.step();
+    oil.burns();
   };
   return {
     ...{ town, told, loose, walkers, kerbs, sails, land, taken, sturdy, planks, rafts },
-    oil: spills.oil,
+    oil,
     step,
     /** That many steps. */
     steps(n: number) {
       for (let k = 0; k < n; k++) step();
     },
     /** What somebody there loses to it, a second. */
-    heat: (x: number, y: number, h = 0, inBoat = false) => spills.heat({ x, y, h }, inBoat),
+    heat: (x: number, y: number, h = 0, inBoat = false) => oil.heat({ x, y, h }, inBoat),
     boat: (name: string, x: number, y: number, dir = 0) => free(vehicleOf(name), x, y, dir),
     /** One with a deck that somebody can stand on. */
     vessel(name: string, x: number, y: number, dir = 0) {

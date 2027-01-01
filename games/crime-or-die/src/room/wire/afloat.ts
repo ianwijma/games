@@ -133,8 +133,8 @@ export const AFLOAT: WirePart<"rafts" | "oil"> = {
   },
   pack: packAfloat,
   read: readAfloat,
-  hear({ jetties, oils }, { rafts, oil }) {
+  hear({ jetties, systems }, { rafts, oil }) {
     jetties.hears(rafts);
-    oils.hears(oil);
+    systems.oil.hears(oil);
   },
 };

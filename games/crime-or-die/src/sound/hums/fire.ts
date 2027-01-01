@@ -1,6 +1,6 @@
 /** Fire, the water on it, and the weapons that go on for as long as somebody holds them. */
 import { armOf } from "../../people/arms";
-import { reachOf } from "../../play/oil";
+import { reachOf } from "../../play/slick";
 import { hearFrom } from "../around";
 import type { Hear } from "../mixer";
 import type { Hum } from "../part";

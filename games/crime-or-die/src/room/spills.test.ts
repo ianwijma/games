@@ -137,6 +137,48 @@ test("one of them pulls a container open, and then it is gone for both", () => {
   expect(got > 0 || me.found !== null).toBe(true);
 });
 
+/**
+ * The dice of a ship that breaks count its steps, and the oil counts its own for how often its fire looks round. That was one number, and
+ * the fingerprint of a scene only has that of the ships: see `WITHOUT` in `scenes/door.ts`. When the ships move too, this test can go.
+ */
+test("the oil and the ships count the same steps, whatever happens", () => {
+  const { room, ship, run, holes, pages } = start();
+  const ticks = (o: object) => (o as { ticks: number }).ticks;
+  /** What they say now: first the town, and then both pages. */
+  const both = () =>
+    [room.live.town, ...pages.map((p) => p.mirror)].map(({ spills, systems }) => {
+      expect(ticks(systems.oil)).toBe(ticks(spills));
+      return ticks(spills);
+    });
+  const [begun = 0, ...theirs] = both();
+  expect([begun, ...theirs]).toEqual([120, 0, 0]);
+  holes(7);
+  run(3);
+  const { oil } = room.live.town.systems;
+  const [first] = oil.all;
+  oil.light(first?.x ?? 0, first?.y ?? 0, 1, null);
+  // Step by step, while it burns.
+  for (let k = 0; k < 70; k++) {
+    room.run(1 / 60);
+    both();
+  }
+  room.lose(pages[1] as Page, 2);
+  both();
+  run(40);
+  expect(isBroken(ship)).toBe(true);
+  // A page does not run these rules at all.
+  const [now = 0, ...pagesNow] = both();
+  expect(now).toBeGreaterThan(begun + 45 * 60);
+  expect(pagesNow).toEqual([0, 0]);
+  // In another town both begin again: after a reload, and after a night.
+  room.reload(room.save());
+  room.run(1);
+  expect(both()[0]).toBeLessThan(now);
+  room.dawn();
+  room.run(1);
+  expect(both()[0]).toBeGreaterThan(0);
+});
+
 test("a whole sea on fire still fits in the messages, with everything else", () => {
   const { town, ship, run, room, seen } = start();
   for (let k = 0; k < MOST_PATCHES; k++) {

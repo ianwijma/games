@@ -2,10 +2,11 @@
 import { describe, expect, test } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import type { Loose } from "../play/loose";
-import { MOST_PATCHES, Oil } from "../play/oil";
+import { MOST_PATCHES } from "../play/oil";
 import { BREAKS, halfDown } from "../play/shipwreck";
 import { sinksFor } from "../play/sinking";
 import type { Spills } from "../play/spills";
+import { paperSea } from "../play/testoil";
 import { SHIP } from "../play/vessel";
 import type { Life } from "./life";
 import { drawHalf, drawShip, HALVES } from "./ship";
@@ -72,7 +73,7 @@ describe("a ship in two parts", () => {
 
 describe("the oil", () => {
   /** A sea full of it, all on fire. */
-  const oil = new Oil();
+  const { oil } = paperSea();
   for (let k = 0; k < MOST_PATCHES; k++) {
     oil.spill((k % 8) * 12, Math.floor(k / 8) * 12, 9, { old: 60, lit: 10, burns: 300 });
   }

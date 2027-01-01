@@ -7,8 +7,8 @@ import { HANDS_OFF } from "../drive/car";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { ARMS, numberOfArm } from "../people/arms";
-import type { Patch } from "./oil";
 import { POOL } from "./shells";
+import type { Patch } from "./slick";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
 

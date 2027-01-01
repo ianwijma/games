@@ -1,19 +1,18 @@
 /**
- * What a container ship that is lost does to the town (feedback 316 to 318, rows 483 to 486): the oil it leaks and the fire on that,
- * the ship that burns and explodes, its containers that float away, and everything that lies in the flames. How it is lost, in
- * numbers: see `shipwreck.ts`. See docs/crime-or-die/ships.md. No screen.
+ * What a container ship that is lost does to the town (feedback 316 to 318, rows 483 to 486): how it leaks, how it catches fire when its
+ * oil does, how it burns and explodes, and its containers that float away. How it is lost, in numbers: see `shipwreck.ts`. The oil itself,
+ * and everything else that lies in those flames, is a system of its own: `town.systems.oil`. See docs/crime-or-die/ships.md. No screen.
  */
-import { type Box, inBox, STEP, speedOf } from "../drive/car";
+import { inBox, STEP, speedOf } from "../drive/car";
 import { BOX_PAINT, isBoat, isCargo, vehicleOf } from "../drive/vehicles";
 import { hash, unit } from "../map/num";
 import type { Find } from "../shops/finds";
-import { isOn, type Plank } from "../traffic/planks";
-import { AFLOAT, boxOfRound, LEAPS } from "./afloat";
+import { AFLOAT, LEAPS } from "./afloat";
 import type { Bang } from "./bang";
 import { SWIMS } from "./effects";
 import { carOf, type Guest } from "./guest";
 import type { Loose } from "./loose";
-import { Oil, type Patch, REMAINS, reachOf } from "./oil";
+import type { Oil } from "./oil";
 import {
   BLASTS,
   FIRES,
@@ -26,8 +25,9 @@ import {
   timeOf,
 } from "./shipwreck";
 import { isSinking } from "./sinking";
+import { type Patch, reachOf } from "./slick";
 import type { Town } from "./town";
-import { isShip, SHIP } from "./vessel";
+import { isShip, SHIP, type Vessel } from "./vessel";
 
 const { abs, cos, hypot, max, min, PI, sin } = Math;
 
@@ -41,12 +41,10 @@ const AT_ITS_SIDE = 3;
 const [DRIPS, POURS] = [3, 6] as const;
 /** The same of one that lies still: that patch grows on, so many metres a second up to this. */
 const [GROWS, PUDDLE] = [0.12, 12] as const;
-/** Seconds between two looks at what lies in the fire, and at the piers in it. */
-const [EVERY, PIERS] = [0.2, 1] as const;
-/** What fire does to a boat, a second, and to somebody: in the water or on foot, in a boat, and on the deck of a ship. */
-const [CHARS, BURNS, SWEATS, ROASTS] = [15, 16, 5, 14] as const;
-/** Seconds that a piece of a wooden pier stands in it, at least and how much longer some of them do. */
-const [HOLDS, LONGER] = [9, 14] as const;
+/** What a fire on the deck of a ship does to somebody, a second. */
+const ROASTS = 14;
+/** Seconds that what is left of a ship burns on the water: about five minutes (row 483). */
+export const REMAINS = 300;
 /** Seconds until the last of its fires burns, and that each needs to come up. */
 const [ALL_LIT, COMES] = [17, 3] as const;
 /** Metres from the side of a ship that explodes at which nobody has to worry much any more. */
@@ -66,7 +64,6 @@ type Spot = { x: number; y: number };
 export const bobs = (c: Pick<Loose, "vehicle" | "h">): boolean => isCargo(c.vehicle) && c.h < -0.5;
 
 export class Spills {
-  readonly oil = new Oil();
   /** Since when each ship burns, on this device. */
   private readonly since = new WeakMap<Loose, number>();
   /** How many of its blasts went off, the last patch it left, and whether it broke. */
@@ -75,12 +72,15 @@ export class Spills {
   private readonly broken = new WeakSet<Loose>();
   /** Seconds that each container floats. */
   private readonly afloat = new WeakMap<Loose, number>();
-  /** Seconds that a piece of a pier stands in the fire. */
-  private readonly charred = new Map<string, number>();
+  /** Steps until now. The dice of the ships count on it. */
   private ticks = 0;
   private drips = 0;
 
   constructor(private readonly town: Town) {}
+  /** What they leak, and what burns them. */
+  get oil(): Oil {
+    return this.town.systems.oil;
+  }
 
   // --- On every page ---
 
@@ -103,23 +103,18 @@ export class Spills {
     const from = (k / FIRES.length) * ALL_LIT;
     return max(0, min(1, (this.burnsFor(ship) - from) / COMES));
   }
-  /** How much health the fire costs somebody there, a second. */
-  heat({ x, y, h }: Spot & { h: number }, inBoat: boolean): number {
-    const { ships } = this.town;
-    const ship = ships.under(x, y, h);
-    // On the deck of a yacht or a ferry it is as in any other boat.
-    if (ship && !isShip(ship.car)) return this.oil.fireAt(x, y) ? SWEATS : 0;
-    if (ship) {
-      const car = ship.car as Loose;
-      if (this.burnsFor(car) < 0) return 0;
-      const [a, b] = ship.toShip(x, y);
-      const near = ([fa, fb, size]: (typeof FIRES)[number], k: number) =>
-        hypot(fa - a, fb - b) < size * 0.45 * this.fireOf(car, k);
-      return FIRES.some(near) ? ROASTS : 0;
-    }
-    // On a bridge nobody feels it.
-    if (h > 1.5 || !this.oil.fireAt(x, y)) return 0;
-    return inBoat ? SWEATS : BURNS;
+  /** How much health its own fires cost somebody there on its deck, a second. What the oil below it does: `heat` of the oil. */
+  roasts(ship: Vessel, x: number, y: number): number {
+    const car = ship.car as Loose;
+    if (this.burnsFor(car) < 0) return 0;
+    const [a, b] = ship.toShip(x, y);
+    const near = ([fa, fb, size]: (typeof FIRES)[number], k: number) =>
+      hypot(fa - a, fb - b) < size * 0.45 * this.fireOf(car, k);
+    return FIRES.some(near) ? ROASTS : 0;
+  }
+  /** The old name of what moved to the oil, until the last commit. */
+  heat(at: Spot & { h: number }, inBoat: boolean): number {
+    return this.oil.heat(at, inBoat);
   }
   /** Somebody is on a ship that explodes in a moment, or too close to it: which part of the time is left, from 1 to 0. */
   danger({ hero, away }: Pick<Guest, "hero" | "away">): { left: number; aboard: boolean } | null {
@@ -152,21 +147,13 @@ export class Spills {
     const much = bang.wrecks * HOLES * (bang.pierces ?? 1);
     ship.damage = min(MOST_HOLES, ship.damage + much);
   }
+  /** After the oil spread, and before it burns what lies in it: see `BEFORE` in `systems.ts`. */
   step() {
-    const { town, oil } = this;
-    oil.step(STEP);
-    for (const c of [...town.loose]) {
+    for (const c of [...this.town.loose]) {
       if (isShip(c)) this.sails(c);
       else if (bobs(c)) this.bobsOn(c);
     }
     this.ticks++;
-    if (!oil.all.some((p) => p.lit > 0.4)) {
-      this.charred.clear();
-      return;
-    }
-    const [often, seldom] = [Math.round(EVERY / STEP), Math.round(PIERS / STEP)];
-    if (this.ticks % often === 0) this.scorches();
-    if (this.ticks % seldom === 0) this.chars();
   }
 
   private sails(ship: Loose) {
@@ -314,76 +301,5 @@ export class Spills {
     if (this.dice(2) < ARMED && by.takes({ ...at, what })) return;
     const much = LEAST + Math.round((this.dice(3) * (MOST - LEAST)) / 50) * 50;
     if (by.takes({ ...at, what: "crate", much })) town.earn(by, much, x, y);
-  }
-
-  // --- What lies in the fire ---
-
-  /** Boats, whoever steers them, and people on a pier (row 485). */
-  private scorches() {
-    const { town, oil } = this;
-    const { flow, stands } = town;
-    const inIt = (b: Box) => {
-      const [c, s] = [cos(b.dir), sin(b.dir)];
-      for (const k of [0, -0.32, 0.32]) {
-        const fire = oil.fireAt(b.x + c * k * b.long, b.y + s * k * b.long, b.wide * 0.3);
-        if (fire) return fire;
-      }
-      return null;
-    };
-    const lit = oil.all.filter((p) => p.lit > 0.4);
-    // First those that nobody took yet: then they are boats like all others.
-    for (const p of lit) {
-      const far = reachOf(p);
-      for (const r of flow.rounds.at(flow.time, p.x - far, p.y - far, p.x + far, p.y + far)) {
-        if (r.boat && r.boat !== "boxship" && inIt(boxOfRound(r))) town.offRound(r);
-      }
-      for (const k of stands.kerbsNear(p.x, p.y)) {
-        if (k.what !== "car" || stands.taken.has(k.key)) continue;
-        if (hypot(k.x - p.x, k.y - p.y) > far + 1) continue;
-        if (isBoat({ vehicle: stands.vehicleAt(k) })) town.unpark(k);
-      }
-      for (const w of flow.people.walkers) {
-        if (w.low > 1.5 || w.indoors || hypot(w.x - p.x, w.y - p.y) > far * 0.9) continue;
-        town.torch(w, w.x - p.x, w.y - p.y, p.by);
-      }
-    }
-    for (const c of town.loose) {
-      if (c.h > 1.5 || c.damage >= 100 || isShip(c) || isCargo(c.vehicle)) continue;
-      const fire = inIt(c);
-      if (!fire) continue;
-      c.damage = min(100, c.damage + CHARS * EVERY);
-      c.by = fire.by ?? c.by;
-    }
-  }
-  /** Wooden piers, whole and floating, fall apart one piece after the other. */
-  private chars() {
-    const { town, oil, charred } = this;
-    const { ground, rafts, stands } = town;
-    const burns = (p: Plank, x: number, y: number, by: Guest | null) => {
-      const so = (charred.get(p.key) ?? 0) + PIERS;
-      charred.set(p.key, so);
-      if (so < HOLDS + LONGER * unit(hash(Math.round(x), Math.round(y), 5, 318))) return;
-      charred.delete(p.key);
-      town.splinter(p, 0, 0, by);
-    };
-    const done = new Set<string>();
-    for (const p of oil.all.filter((o) => o.lit > 0.4)) {
-      const far = reachOf(p);
-      for (const q of ground.planks.near(p.x, p.y, far)) {
-        if (done.has(q.key) || stands.taken.has(q.key) || ground.planks.isAshore(q)) continue;
-        if (!isOn(q, p.x, p.y, far * 0.7) || town.isSturdy(q)) continue;
-        done.add(q.key);
-        burns(q, q.x, q.y, p.by);
-      }
-      for (const raft of [...rafts.all]) {
-        if (hypot(raft.x - p.x, raft.y - p.y) > raft.far + far) continue;
-        for (const q of [...raft.planks.values()]) {
-          const [x, y] = raft.toMap(q.x, q.y);
-          if (done.has(q.key) || hypot(x - p.x, y - p.y) > far) continue;
-          done.add(q.key);
-          burns(q, x, y, p.by);
-        }
-      }
-    }
   }
 }

@@ -46,6 +46,7 @@ import { Welcome } from "../play/indoors/welcome";
 import { type JobId, Jobs } from "../play/jobs";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
+import { Oil } from "../play/oil";
 import { Patrol } from "../play/patrol";
 import { Police } from "../play/police";
 import { Sailing } from "../play/sailing";
@@ -173,8 +174,11 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.docks.had": "had",
     "systems.banks.open": "tellers",
     "systems.holdups": "holdups",
+    // The oil was one half of what a lost ship does. The other half still stands there: see the `!` in README.md.
+    ...{ "systems.oil": "spills!.oil", "systems.oil.charred": "spills!.charred" },
+    "systems.oil.oiled": "oiled",
     // The pieces of a page, in `room/mirror/`.
-    ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
+    "jetties.floats": "floats",
     ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
@@ -235,6 +239,8 @@ const WITHOUT: Fields = [
   [Works, "cells crew hauls later machines ways"],
   [FerryCars, "known"],
   [Town, "berths byWater sturdy"],
+  // The same number as `ticks` of the ships in `Spills`, and a test asks for that: `room/spills.test.ts`.
+  [Oil, "ticks"],
   [Dealers, "pads"],
   [Cutters, "sailing"],
   [Aims, "known"],
@@ -693,7 +699,7 @@ export const waterOf = (town: Town) => ({
     return town.stands.moored;
   },
   get oil() {
-    return town.spills.oil;
+    return town.systems.oil;
   },
   get planks() {
     return town.ground.planks;

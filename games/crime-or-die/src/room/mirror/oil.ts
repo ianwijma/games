@@ -1,29 +1,34 @@
-/**
- * Oil on the sea, on a page. It gets wider and burns on here by itself, in `spills` of the town, but where it lies and what burns comes in.
- */
-import type { Patch } from "../../play/oil";
+/** Oil on the sea, on a page. It gets wider and burns on here by itself, but the owner's device says where it lies and what burns. */
+import { STEP } from "../../drive/car";
+import { Oil } from "../../play/oil";
+import type { Patch } from "../../play/slick";
+import type { PageTown } from "../pagetown";
 import type { NearOil } from "../wire/near";
-import { Piece } from "./piece";
 
 /** Seconds without a word about a patch of oil, and then it is not there any more. They hear of each every three. */
 const FORGETS_OIL = 9;
 
-export class OilOnPage extends Piece {
-  /** When this page heard of each patch of oil last. */
+export class OilOnPage extends Oil {
+  declare protected readonly town: PageTown;
+  /** When this page heard of each patch of oil last. A break needs no more than that: what nobody tells of is gone by itself. */
   private readonly oiled = new WeakMap<Patch, number>();
-  /** Oil on the sea. It gets wider and burns on here by itself, but the owner's device says where it lies and what burns. */
+
+  /** It gets wider and burns on. Where the fire goes comes in. */
+  follows() {
+    this.step(STEP, false);
+  }
   hears(news: readonly NearOil[]) {
-    const { oil } = this.page.spills;
+    const { all, town } = this;
     for (const { id, ...own } of news) {
-      const old = oil.all.find((p) => p.id === id);
+      const old = all.find((p) => p.id === id);
       const patch: Patch = old ?? { id, stamp: 0, by: null, ...own };
       // Nothing jumps because a message was a bit late.
       const lit = own.lit < 0 ? own.lit : Math.max(patch.lit, own.lit);
       if (old) Object.assign(old, { ...own, lit, old: Math.max(old.old, own.old) });
-      else oil.all.push(patch);
-      this.oiled.set(patch, this.page.now);
+      else all.push(patch);
+      this.oiled.set(patch, town.now);
     }
-    const heard = (p: Patch) => this.page.now - (this.oiled.get(p) ?? 0) < FORGETS_OIL;
-    if (!oil.all.every(heard)) oil.all.splice(0, oil.all.length, ...oil.all.filter(heard));
+    const heard = (p: Patch) => town.now - (this.oiled.get(p) ?? 0) < FORGETS_OIL;
+    if (!all.every(heard)) all.splice(0, all.length, ...all.filter(heard));
   }
 }

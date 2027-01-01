@@ -1,7 +1,8 @@
 /** Oil on the sea: it gets wider, fire runs over it, and it burns out. */
 import { describe, expect, test } from "vitest";
 import type { Guest } from "./guest";
-import { flameOf, MOST_PATCHES, type Oil, RUNS, reachOf, STAYS, TRAIL } from "./oil";
+import { MOST_PATCHES, type Oil, RUNS, STAYS, TRAIL } from "./oil";
+import { flameOf, reachOf } from "./slick";
 import { paperSea } from "./testoil";
 
 const DT = 1 / 60;

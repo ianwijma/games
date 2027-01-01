@@ -1,8 +1,8 @@
 /** What burning oil does to all that is in it: boats, people, wooden piers, and somebody who plays. On paper: see `testoil.ts`. */
 import { describe, expect, test } from "vitest";
 import type { Guest } from "./guest";
-import type { Patch } from "./oil";
 import { FIRES } from "./shipwreck";
+import type { Patch } from "./slick";
 import { paperSea } from "./testoil";
 import { SHIP } from "./vessel";
 

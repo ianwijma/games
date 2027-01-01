@@ -4,8 +4,8 @@
  */
 import type { Rgb } from "../drive/vehicles";
 import type { Loose } from "../play/loose";
-import { flameOf, type Patch, reachOf } from "../play/oil";
 import { BREAKS, FIRES, FLOATS, halfDown, timeOf } from "../play/shipwreck";
+import { flameOf, type Patch, reachOf } from "../play/slick";
 import type { Spills } from "../play/spills";
 import { HOUSE, leftOf, SHIP, stacksOf } from "../play/vessel";
 import { type Flare, puff } from "./blast";

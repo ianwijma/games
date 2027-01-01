@@ -4,7 +4,8 @@
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { pinsIn } from "../map/testpins";
-import { MOST_PATCHES, type Patch } from "../play/oil";
+import { MOST_PATCHES } from "../play/oil";
+import type { Patch } from "../play/slick";
 import { paperSea } from "../play/testoil";
 import type { World } from "../play/world";
 import { setBreeze } from "./breeze";
