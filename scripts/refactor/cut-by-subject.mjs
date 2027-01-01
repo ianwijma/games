@@ -779,13 +779,18 @@ export function otherNames(before, now) {
 
 /** The names of all tests that Vitest finds in these files of a checkout. */
 function namesIn(root, files) {
-  const command = [join(root, "node_modules/vitest/vitest.mjs"), "list", "--json", ...files];
+  // `--json` comes last: Vitest takes a name behind it for the file to write its list to, and then a test is gone. And without
+  // `--no-static-parse` it loads nothing and only reads the code too: then `testSpot(city)` is a test, and a `test.each` is one.
+  const vitest = join(root, "node_modules/vitest/vitest.mjs");
+  const command = [vitest, "list", ...files, "--no-static-parse", "--json"];
   const says = execFileSync(process.execPath, command, {
     ...{ cwd: join(root, GAME), encoding: "utf8", maxBuffer: 1e9 },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const own = new Set(files.map((file) => join(root, GAME, file)));
-  const all = JSON.parse(says.slice(says.indexOf("[")));
+  const start = says.search(/^\[/m);
+  if (start < 0) fail(`Vitest gives no list of ${files.join(", ")}`);
+  const all = JSON.parse(says.slice(start));
   return all.filter((t) => own.has(t.file)).map((t) => t.name);
 }
 
