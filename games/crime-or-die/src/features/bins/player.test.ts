@@ -1,6 +1,6 @@
 /**
  * Somebody and a big bin, on paper: from where they just reach it and just do not, where they come out, and when they are not in there any
- * more. There is no city and no town, only what a bin asks of them. In a real street, with the police: `bins.test.ts`.
+ * more. There is no city and no town, only what a bin asks of them. In a real street, with the police: `hiding.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import type { Box } from "../../drive/car";

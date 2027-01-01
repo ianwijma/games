@@ -184,7 +184,7 @@
   "src/shops/comings.test.ts": 8,
   "src/casino/claw.test.ts": 7,
   "src/draw/fringes.test.ts": 7,
-  "src/play/bins.test.ts": 7,
+  "src/features/bins/hiding.test.ts": 7,
   "src/play/drink.test.ts": 7,
   "src/play/ground.test.ts": 7,
   "src/play/height.test.ts": 7,
