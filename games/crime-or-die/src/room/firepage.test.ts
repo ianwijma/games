@@ -91,7 +91,18 @@ test("the water of their own engine is only to look at: it puts nothing out here
   const engine = mirror.free(vehicleOf("fire-engine"), [200, 30, 30], 0.5, HERE.x, HERE.y, 0.6);
   // Six metres before it, in the middle of the water.
   const [x, y] = [HERE.x + Math.cos(0.6) * 6, HERE.y + Math.sin(0.6) * 6];
-  const own = { x, y, h: 0, since: 0, high: 4, size: 2, left: 30, water: 4, tree: tree("a"), car: null };
+  const own = {
+    x,
+    y,
+    h: 0,
+    since: 0,
+    high: 4,
+    size: 2,
+    left: 30,
+    water: 4,
+    tree: tree("a"),
+    car: null,
+  };
   mirror.fires.push(own);
   mirror.shells.pools.push({ x, y, h: 0, left: 7, by: null, shop: 0, wide: 2.6 });
   const jet = mirror.spray(engine);

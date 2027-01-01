@@ -58,7 +58,14 @@ function put(k: number, u: Unit, a: number, b: number) {
   const t = team(k);
   const [x, y] = p.at(u, a, b);
   const floor = inside().floorOf(u);
-  Object.assign(t, { floor, path: [], end: null, thought: 0, moved: p.flow.now, since: p.flow.now });
+  Object.assign(t, {
+    floor,
+    path: [],
+    end: null,
+    thought: 0,
+    moved: p.flow.now,
+    since: p.flow.now,
+  });
   Object.assign(t.w, { x, y, indoors: floor });
   return t;
 }
@@ -95,7 +102,9 @@ function story(run: Run, all: string[], what: "works" | "back", seconds: number)
       const place = t.floor ? p.nameOf(t.floor.unit) : "street";
       if (last[k] === now + place) continue;
       last[k] = now + place;
-      all.push(`${what} ${after.toFixed(1)} ${k}: ${p.where(t.w, run.b && (run.blaze.house as House))} ${now}`);
+      all.push(
+        `${what} ${after.toFixed(1)} ${k}: ${p.where(t.w, run.b && (run.blaze.house as House))} ${now}`,
+      );
     }
     return what === "works" && p.spread.all.length === 0;
   });
@@ -103,8 +112,20 @@ function story(run: Run, all: string[], what: "works" | "back", seconds: number)
 test("three jobs from the first step to the last: round a wall, up the stairs, and far to the back", () => {
   const told: Record<string, string[]> = {};
   for (const [name, all] of [
-    ["round a wall", [["A", 4.8, 1], ["A", 1, 7]]],
-    ["up the stairs", [["M1", 3, 3], ["M0", 15, 11]]],
+    [
+      "round a wall",
+      [
+        ["A", 4.8, 1],
+        ["A", 1, 7],
+      ],
+    ],
+    [
+      "up the stairs",
+      [
+        ["M1", 3, 3],
+        ["M0", 15, 11],
+      ],
+    ],
     ["to the back", [["C", 5, 13]]],
   ] as const) {
     p = paperHoses();
@@ -136,7 +157,9 @@ describe("whoever got out of the engine", () => {
       [true, true],
     ]);
     // A fifth of its length behind the middle, and at its side.
-    const reels = inside().teams.map(({ line: [o] }) => o && street(o.x, o.y, run.blaze.house as House));
+    const reels = inside().teams.map(
+      ({ line: [o] }) => o && street(o.x, o.y, run.blaze.house as House),
+    );
     expect(reels).toEqual(["street 4.3,-9.3", "street 4.3,-6.7"]);
     expect(inside().teams.map(({ line }) => line[0]?.floor)).toEqual([null, null]);
     // The same hoses the next time.
@@ -220,8 +243,14 @@ describe("a firefighter picks", () => {
   const between2 = (right: number, left: number) => {
     const run = engine(units.H, 1);
     const flames = [lights(units.H, 15 + right, 15), lights(units.H, 15 - left, 15)];
-    Object.assign(flames[0] ?? {}, { x: p.at(units.H, 15 + right, 15)[0], y: p.at(units.H, 15 + right, 15)[1] });
-    Object.assign(flames[1] ?? {}, { x: p.at(units.H, 15 - left, 15)[0], y: p.at(units.H, 15 - left, 15)[1] });
+    Object.assign(flames[0] ?? {}, {
+      x: p.at(units.H, 15 + right, 15)[0],
+      y: p.at(units.H, 15 + right, 15)[1],
+    });
+    Object.assign(flames[1] ?? {}, {
+      x: p.at(units.H, 15 - left, 15)[0],
+      y: p.at(units.H, 15 - left, 15)[1],
+    });
     run.blaze = p.spread.blazes[0] as never;
     p.hoses.works(run);
     put(0, units.H, 15, 15);
@@ -248,7 +277,10 @@ describe("a firefighter picks", () => {
     p.hoses.works(run);
     const stands = (off: number, seconds: number) => {
       // They stand still, and the other flame comes closer.
-      Object.assign(team(0).w, { x: p.at(units.H, 15 - off, 15)[0], y: p.at(units.H, 15 - off, 15)[1] });
+      Object.assign(team(0).w, {
+        x: p.at(units.H, 15 - off, 15)[0],
+        y: p.at(units.H, 15 - off, 15)[1],
+      });
       p.flow.now += seconds;
       p.hoses.works(run);
       return team(0).target;
@@ -364,7 +396,7 @@ describe("a firefighter picks", () => {
 
 describe("the water", () => {
   /** One of them in the big hall before a flame, so many metres away. */
-  const before = (off: number) => {
+  const facing = (off: number) => {
     const f = lights(units.H, 17, 15);
     const run = engine(units.H, 1);
     p.hoses.works(run);
@@ -377,14 +409,14 @@ describe("the water", () => {
     return { f, run, soak, w: team(0).w };
   };
   test("comes from 5.2 metres on, a tenth of a second each time, and they stand still and look at it", () => {
-    const { f, soak, w } = before(5.19);
+    const { f, soak, w } = facing(5.19);
     expect(soak.mock.calls).toEqual([[f, 0.1]]);
     expect([team(0).sprays, w.v]).toEqual([true, 0]);
     // The hall lies at a slant.
     expect([w.dx, w.dy].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([0.6, 0.8]);
     p = paperHoses();
     ({ units } = p);
-    const far = before(5.21);
+    const far = facing(5.21);
     expect(far.soak).not.toHaveBeenCalled();
     expect([team(0).sprays, far.w.v > 4]).toEqual([false, true]);
   });
@@ -408,7 +440,7 @@ describe("the water", () => {
   });
 
   test("keeps them at the same flame, but not when another one is more than four metres closer", () => {
-    const { f, run } = before(5);
+    const { f, run } = facing(5);
     const close = lights(units.H, 11, 15);
     const stands = (a: number) => {
       const [x, y] = p.at(units.H, a, 15);
@@ -666,9 +698,14 @@ describe("on the way in", () => {
       const own = (u: Unit) => Object.values(units).find((o) => o.key === u.key) as Unit;
       // Another flight to the first floor, in the far corner. And down from the top.
       p.rooms.get(M0.key)?.room.halls?.lifts.push(stairs(1, { a: 3, b: 12 }, { a: 9, b: 11 }));
-      p.rooms.get(M2.key)?.room.halls?.lifts.push(
-        ...[stairs(1, { a: 15, b: 3 }, { a: 11, b: 5 }), stairs(0, { a: 3, b: 3 }, { a: 15, b: 11 })],
-      );
+      p.rooms
+        .get(M2.key)
+        ?.room.halls?.lifts.push(
+          ...[
+            stairs(1, { a: 15, b: 3 }, { a: 11, b: 5 }),
+            stairs(0, { a: 3, b: 3 }, { a: 15, b: 11 }),
+          ],
+        );
       lights(own(to), x, y);
       const run = engine(own(from), 1);
       p.hoses.works(run);
@@ -694,7 +731,7 @@ describe("on the way in", () => {
 
   test("the door is the one that is closest to the stairs, and not to the flame upstairs", () => {
     const { M0 } = units;
-    const enters =(change: () => void = () => {}) => {
+    const enters = (change: () => void = () => {}) => {
       p = paperHoses();
       ({ units } = p);
       doors(units.M0, [4, 0, 0, -1], [17, 0, 0, -1]);
@@ -725,7 +762,8 @@ describe("on the way in", () => {
     const { A } = units;
     lights(A, 1, 7);
     const run = engine(A, 1);
-    const { w } = (p.hoses.works(run), team(0));
+    p.hoses.works(run);
+    const { w } = team(0);
     let [x, y] = [w.x, w.y];
     let [street_, indoors] = [0, 0];
     p.works(run, 20, () => {
@@ -800,14 +838,14 @@ describe("on the way in", () => {
 });
 
 describe("nobody stands still for ever on the street", () => {
-  const before = () => {
+  const begins = () => {
     lights(units.C, 5, 13);
     const run = engine(units.C, 1);
     p.hoses.works(run);
     return { run, w: team(0).w };
   };
   test("pushed back after every step they are through the door after eight seconds", () => {
-    const { run, w } = before();
+    const { run, w } = begins();
     const [x, y] = [w.x, w.y];
     const seconds = p.works(run, 20, () => {
       if (!team(0).floor) Object.assign(w, { x, y });
@@ -817,7 +855,7 @@ describe("nobody stands still for ever on the street", () => {
     expect(seconds).toBeLessThan(8.4);
   });
   test("and after eight seconds without coming any closer, also when they do walk", () => {
-    const { run, w } = before();
+    const { run, w } = begins();
     const turns = [
       [1, 0],
       [0, 1],
@@ -834,7 +872,7 @@ describe("nobody stands still for ever on the street", () => {
     expect(seconds).toBeLessThan(10);
   });
   test("stuck against something they stand there for 2.5 seconds", () => {
-    const { run } = before();
+    const { run } = begins();
     p.town.wayRound = (w) => ({ x: w.x, y: w.y });
     const seconds = p.works(run, 20, () => team(0).floor !== null);
     expect(seconds).toBeGreaterThan(2.45);
@@ -928,9 +966,15 @@ describe("when it is out", () => {
 // --- Who sees it ---
 
 describe("somebody who looks", () => {
-  const spots = (all: readonly { line: readonly { x: number; y: number }[] }[], u: Unit | null, h: House) =>
+  const spots = (
+    all: readonly { line: readonly { x: number; y: number }[] }[],
+    u: Unit | null,
+    h: House,
+  ) =>
     all.map(({ line }) =>
-      line.map((o) => (u ? p.where({ ...o, indoors: { unit: u } } as never, h) : street(o.x, o.y, h))),
+      line.map((o) =>
+        u ? p.where({ ...o, indoors: { unit: u } } as never, h) : street(o.x, o.y, h),
+      ),
     );
   /** One of them sprays on the first floor, and the hose goes through the ground floor. */
   const upstairs = () => {

@@ -11,6 +11,7 @@ import { inUnit } from "../shops/units";
 import type { Body } from "../traffic/body";
 import type { Blaze, Run } from "../traffic/brigade";
 import type { Walker } from "../traffic/walker";
+import type { Spot } from "./between";
 import type { Floor } from "./floor";
 import { Hoses } from "./hoses";
 import type { Loose } from "./loose";
@@ -33,7 +34,7 @@ export function paperHoses() {
   const town = Object.assign(p.town, {
     ...{ loose, spread: p.spread },
     around: () => near as unknown as Nearby,
-    wayRound: (w: Walker, to: { x: number; y: number }, by: Nearby | null) =>
+    wayRound: (w: Spot & Walker, to: Spot, by: Nearby | null): Spot | null =>
       wayRound(town as unknown as Town, w, to, by),
   });
   const hoses = new Hoses(town as unknown as Town);
@@ -71,7 +72,7 @@ export function paperHoses() {
   };
   return {
     ...p,
-    ...{ hoses, near, loose, people, engine, where, tick },
+    ...{ town, hoses, near, loose, people, engine, where, tick },
     /** They work for so many seconds, tick by tick. `each`: after every one. It stops when that gives true. Gives the seconds. */
     works(run: Run, seconds: number, each?: (after: number) => unknown): number {
       const many = Math.round(seconds / TICK);
