@@ -29,7 +29,12 @@ export const ASH: readonly Colour[] = [
   [24, 22, 26],
 ];
 /** What lies where those pieces were. Flat, so a car drives over it. `isAsh`: that one burned. */
-export function rubble(s: Solids, u: Unit, broken: readonly Piece[], isAsh?: (p: Piece) => boolean) {
+export function rubble(
+  s: Solids,
+  u: Unit,
+  broken: readonly Piece[],
+  isAsh?: (p: Piece) => boolean,
+) {
   const z = 0;
   for (const piece of broken) {
     // Of a big door that went up or fell in nothing is left on the ground.
@@ -69,7 +74,15 @@ export function rubble(s: Solids, u: Unit, broken: readonly Piece[], isAsh?: (p:
 
 export const PANE: Colour = [176, 222, 236];
 /** Pieces of glass that stay: along the frame of a broken pane, and on the floor on both sides of it. */
-export function shards(s: Solids, x: number, y: number, dx: number, dy: number, long: number, z: number) {
+export function shards(
+  s: Solids,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  long: number,
+  z: number,
+) {
   const o = s.at(x, y, dx, dy, z);
   const dice = (k: number) => {
     const v = Math.sin(x * 12.9 + y * 78.2 + k * 37.7) * 43758.5;

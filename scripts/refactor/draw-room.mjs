@@ -5,8 +5,7 @@ import { planOf } from "./shared/plan.mjs";
 import { run } from "./shared/run.mjs";
 
 const ROOM = "src/draw/room";
-const shown = (file, names, why) =>
-  names.map((name) => ({ file: `${ROOM}/${file}`, name, why }));
+const shown = (file, names, why) => names.map((name) => ({ file: `${ROOM}/${file}`, name, why }));
 
 await run(
   planOf({
@@ -21,7 +20,8 @@ await run(
       {
         from: ROOM,
         to: `${ROOM}/broken`,
-        about: "What is left of a piece of a building: rubble, glass, and the hole that you see from the street.",
+        about:
+          "What is left of a piece of a building: rubble, glass, and the hole that you see from the street.",
         names: ["BITS", "ASH", "rubble", "PANE", "shards", "drawHoles"],
       },
     ],
