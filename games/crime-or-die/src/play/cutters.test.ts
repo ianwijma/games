@@ -185,9 +185,11 @@ describe("the police on the water", () => {
     police.accuse(me, ARMY);
     run(1);
     expect(cutters.all.every((u) => u.file === null)).toBe(true);
+    // And when they come back the first one does not wait for what was before that.
+    expect(cutters["next"].size).toBe(1);
     police.strength = "off";
     run(0.5);
-    expect(cutters.all).toHaveLength(0);
+    expect([cutters.all.length, cutters["next"].size]).toEqual([0, 0]);
   });
 
   test("round an island they do not run aground for long", () => {
