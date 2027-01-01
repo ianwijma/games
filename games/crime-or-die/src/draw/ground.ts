@@ -1,4 +1,4 @@
-/** Everything that lies flat: coast, blocks, lots, paths and road lines, as triangles. */
+/** What lies flat on an island: blocks, lots, paths and hills, as triangles. The coast and the lines on the roads are in `ground/`. */
 
 import { polyAt } from "../map/lots";
 import { holds, type Poly, type PolySet } from "../map/poly";
