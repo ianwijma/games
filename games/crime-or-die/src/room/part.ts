@@ -94,9 +94,7 @@ interface Itself {
     eyes: Near["watched"];
     shutFor: Near["barred"];
   };
-  readonly work: { hears(job: Near["job"]): void; locked: number };
   readonly jetties: { hears(rafts: Near["rafts"]): void };
-  readonly oils: { hears(oil: Near["oil"]): void };
   readonly finds: {
     hears(drops: Near["drops"], ack: number, hearing: Hearing): void;
     sacks: Near["bags"];

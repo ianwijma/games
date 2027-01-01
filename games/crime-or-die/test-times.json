@@ -264,7 +264,7 @@
   "src/play/hitlist.test.ts": 0,
   "src/play/keys.test.ts": 0,
   "src/play/lives.test.ts": 0,
-  "src/play/oil.test.ts": 0,
+  "src/features/oil/rules.test.ts": 0,
   "src/play/ragdoll.test.ts": 0,
   "src/play/sailing.test.ts": 0,
   "src/play/signpost.test.ts": 0,

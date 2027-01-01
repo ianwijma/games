@@ -6,7 +6,7 @@ import { HANDS_OFF, type Steering, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import type { Line } from "../traffic/line";
 import { strollFrom, wayTo } from "../traffic/ways";
-import { between, type Spot } from "./cargo";
+import { between, type Spot } from "./between";
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
 import { takenBy } from "./drivers";
 import { type Guard, guardAt } from "./guards";

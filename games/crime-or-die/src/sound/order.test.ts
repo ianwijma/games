@@ -510,7 +510,7 @@ test("at the sea: boats, a ship that burns, and gulls", () => {
     burns: 60,
     by: null,
   };
-  town.spills.oil.all.push({ ...oil, lit: 5 });
+  town.systems.oil.all.push({ ...oil, lit: 5 });
   look(0.1);
   // Between two blasts of its horn.
   flow.now += 0.7;

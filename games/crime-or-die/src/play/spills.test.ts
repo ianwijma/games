@@ -11,11 +11,10 @@ import { Rides } from "../traffic/rides";
 import type { Rounder } from "../traffic/rounds";
 import { carOf } from "./guest";
 import type { Loose } from "./loose";
-import { REMAINS } from "./oil";
 import { ROCKET } from "./shells";
 import { BREAKS, FLOATS, isBroken, isDoomed, JUMPS, LEAKS } from "./shipwreck";
 import { sinksFor } from "./sinking";
-import { bobs } from "./spills";
+import { bobs, REMAINS } from "./spills";
 import { testSpot } from "./testspot";
 import { HELM, isShip, LADDER, SHIP } from "./vessel";
 import { World } from "./world";
@@ -68,7 +67,7 @@ function start() {
   /** Its oil burns, right behind it. */
   const lights = () => {
     const [x, y] = ship.toMap(-SHIP.long / 2 - 2, 0);
-    return town.spills.oil.light(x, y, 6, world);
+    return town.systems.oil.light(x, y, 6, world);
   };
   return { world, town, hero, run, ship, car, stands, waits, rocket, lights };
 }
@@ -80,11 +79,11 @@ describe("a container ship that is lost", () => {
     for (let k = 0; k < 5; k++) rocket();
     expect(car.damage).toBeLessThan(LEAKS);
     run(2, waits);
-    expect(town.spills.oil.all).toHaveLength(0);
+    expect(town.systems.oil.all).toHaveLength(0);
     rocket();
     expect(car.damage).toBeGreaterThanOrEqual(LEAKS);
     run(20, waits);
-    const { all } = town.spills.oil;
+    const { all } = town.systems.oil;
     expect(all.length).toBeGreaterThan(8);
     // In one line behind it, close enough for fire to run along.
     all.slice(1).forEach((p, k) => {
@@ -103,7 +102,7 @@ describe("a container ship that is lost", () => {
     const { town, car, run, waits } = start();
     waits();
     const [x, y] = [car.x, car.y];
-    town.spills.oil.spill(x, y, 9, { lit: 0, by: null });
+    town.systems.oil.spill(x, y, 9, { lit: 0, by: null });
     run(3, waits);
     expect(car.damage).toBeGreaterThan(2);
     expect(isDoomed(car)).toBe(false);
@@ -114,10 +113,10 @@ describe("a container ship that is lost", () => {
     waits();
     for (let k = 0; k < 7; k++) rocket();
     run(25, waits);
-    const [oldest] = town.spills.oil.all;
+    const [oldest] = town.systems.oil.all;
     if (!oldest) throw new Error("no oil");
     expect(Math.hypot(oldest.x - car.x, oldest.y - car.y)).toBeGreaterThan(80);
-    town.spills.oil.light(oldest.x, oldest.y, 1, null);
+    town.systems.oil.light(oldest.x, oldest.y, 1, null);
     let [caught, blew, broke] = [0, 0, 0];
     let t = 0;
     run(70, () => {
@@ -203,10 +202,10 @@ describe("a container ship that is lost", () => {
     // They went on a bit, with the wind.
     const moved = boxes.map((b, k) => Math.hypot(b.x - (from[k]?.x ?? 0), b.y - (from[k]?.y ?? 0)));
     expect(Math.max(...moved)).toBeGreaterThan(3);
-    const burns = () => town.spills.oil.all.filter((p) => p.lit >= 0).length;
+    const burns = () => town.systems.oil.all.filter((p) => p.lit >= 0).length;
     expect(burns()).toBeGreaterThan(10);
     run(REMAINS - 60, waits);
-    expect(town.spills.oil.all).toHaveLength(0);
+    expect(town.systems.oil.all).toHaveLength(0);
   });
 });
 
@@ -266,7 +265,7 @@ describe("in the burning oil", () => {
     const { world, town, hero, run, ship } = start();
     const [x, y] = ship.toMap(0, 90);
     Object.assign(hero, { x, y, h: 0, swims: true });
-    town.spills.oil.spill(x, y, 8, { lit: 0, old: 30, burns: 60 });
+    town.systems.oil.spill(x, y, 8, { lit: 0, old: 30, burns: 60 });
     run(1);
     expect(world.vitals.health).toBeLessThan(95);
     Object.assign(hero, { x: x + 12, y });
@@ -280,7 +279,7 @@ describe("in the burning oil", () => {
     const [x, y] = ship.toMap(0, 90);
     const boat = town.free(vehicleOf("splashback"), [200, 60, 60], 0.4, x, y, 0);
     Object.assign(boat, { h: -1.1, driven: false, aboard: [], moor: { x, y, rope: 0 } });
-    town.spills.oil.spill(x, y, 8, { lit: 0, old: 30, burns: 60 });
+    town.systems.oil.spill(x, y, 8, { lit: 0, old: 30, burns: 60 });
     run(3);
     expect(boat.damage).toBeGreaterThan(20);
     expect(boat.damage).toBeLessThan(70);
@@ -294,7 +293,7 @@ describe("in the burning oil", () => {
     const p = [...planks.all].find((o) => !planks.isAshore(o) && !town.isSturdy(o));
     if (!p) throw new Error("no pier");
     Object.assign(hero, { x: p.x + 60, y: p.y, h: 0 });
-    town.spills.oil.spill(p.x, p.y, 8, { lit: 0, old: 30, burns: 120 });
+    town.systems.oil.spill(p.x, p.y, 8, { lit: 0, old: 30, burns: 120 });
     run(6);
     expect(planks.holes.size).toBe(0);
     run(30);

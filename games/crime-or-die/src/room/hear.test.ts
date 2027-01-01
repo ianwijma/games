@@ -51,9 +51,10 @@ afterEach(() => {
 const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.systems.races, "asks=asksRace"],
   [({ town }) => town.systems.burglaries, "opens=opensRoom searches=searchesRoom"],
+  [({ town }) => town.systems.jobs, "does=jobDoes"],
   [
     ({ town }) => town,
-    "suspects caught respray cough jobDoes moors liftGate loadsUp jumped board " +
+    "suspects caught respray cough moors liftGate loadsUp jumped board " +
       "rideAlong meet catchUp harms boards unboxes shove batter runDown knockDown smash trample splinter tearDown " +
       "uncouple unloads sell mend unknown punch dent shootsInto flash launch tally torch light kindles leaveBag",
   ],

@@ -86,6 +86,9 @@ export class Snap {
   /**
    * Shows a thing as it was before the code moved, so everything in it is met in the old order and has its old name. Gives the rules
    * that found something. Call it before `whole`.
+   *
+   * A `!` behind a name, as in `spills!.oil`: that thing is still there, and the state goes back into it. Without the sign every step of the
+   * way has to be free.
    */
   before(root: object, moved: Readonly<Record<string, string>>): string[] {
     const rules = Object.entries(moved);
@@ -107,6 +110,15 @@ export class Snap {
       const way = to.split(".");
       let at = root;
       way.forEach((name, k) => {
+        if (name.endsWith("!")) {
+          const own = name.slice(0, -1);
+          const thing = this.standing(at, own);
+          const says = `MOVED puts ${from} at ${to}, but`;
+          if (k === way.length - 1) throw new Error(`${says} it has no name in there`);
+          if (!thing) throw new Error(`${says} ${own} is no thing that is written out there`);
+          at = thing;
+          return;
+        }
         if (!this.isFree(at, name)) {
           throw new Error(`MOVED puts ${from} at ${to}, but ${name} is taken by something else`);
         }
@@ -126,6 +138,21 @@ export class Snap {
     const [also, shown] = [this.shape.also(at), this.shown.get(at)];
     const isThere = [also, shown].some((more) => more !== undefined && name in more);
     return !isField && !isThere && !this.shape.without(at)?.has(name);
+  }
+  /**
+   * The thing with fields that is written out at this place: its own, or one that another rule put there. Null when there is none, and also
+   * when the fingerprint does not write it out here. Then what goes into it would be seen by nobody.
+   */
+  private standing(at: object, name: string): object | null {
+    const put = this.shown.get(at)?.[name];
+    const isGone = this.hidden.get(at)?.has(name) || this.shape.without(at)?.has(name);
+    const also = this.shape.also(at);
+    if (put === undefined && (isGone || (also && name in also))) return null;
+    // Not `??`: a rule can put a null there, and what stood there before is hidden then.
+    const thing = put === undefined ? this.held(at, name)?.value : put;
+    if (typeof thing !== "object" || thing === null || !hasFields(thing)) return null;
+    const isElsewhere = this.names.has(thing) || this.met.has(thing);
+    return isElsewhere || this.shape.named(thing) !== undefined ? null : thing;
   }
   /** What a thing has under a name, without running a getter. */
   private held(at: unknown, name: string): { value: unknown } | null {

@@ -57,10 +57,13 @@ describe("a link opens", () => {
     await opens(linkOf({}, { code: "AAAAAA" }));
     await page.made();
     expect(message()).toContain(`AAAAAA became ${page.view.city?.code}`);
-    // That stays until they have read it.
+    // That stays until they have read it, and goes before any other word.
     await page.waits(10_000);
+    await page.types("#cod-spot", "nowhere");
+    await page.presses("Go");
+    expect(message()).toContain("AAAAAA became");
     await page.presses("OK", ".cod-message");
-    expect(message()).toBeNull();
+    expect(message()).toContain("Type a spot");
   });
   test("of an older map maker: a word about it, for seven seconds", async () => {
     await opens(linkOf({}, { generator: GENERATOR_VERSION - 1 }));
@@ -119,9 +122,11 @@ describe("another map", () => {
     page.news();
     await page.key(SEED, "Enter");
     expect(page.news()).toEqual(["no worker 1", "worker 2"]);
-    // What was on its way from the first one is of no use any more.
-    first?.onmessage?.({ data: { error: "late" } } as MessageEvent);
-    expect(message()).toBeNull();
+    // What was on its way from the first one is of no use any more: a piece of its map, or that it went wrong.
+    await first?.hands();
+    expect(status()).toBe("Drawing the coast");
+    await first?.says({ error: "late" });
+    expect([status(), message()]).toEqual(["Drawing the coast", null]);
     await page.made();
     expect(page.view.city?.code).toBe(fromQuery(location.search).code);
   });
@@ -134,6 +139,10 @@ describe("another map", () => {
     expect(page.find("progress")).toBeNull();
     expect(page.news()).toEqual(["no worker 1", "timer message"]);
     expect(page.button("Play").disabled).toBe(true);
+    // One more piece was on its way.
+    await page.worker.hands();
+    expect(page.find("progress")).toBeNull();
+    expect(page.view.labels).toEqual([]);
   });
   test("while they change things: once, after the last of them", async () => {
     await opens();
@@ -151,7 +160,39 @@ describe("another map", () => {
     expect(page.news()).toEqual(["worker 2"]);
     expect(page.worker.job).toEqual({ make: expect.objectContaining({ seed: "ab" }) });
   });
-  test("a very big one on a phone: it asks first, also when that is by itself", async () => {
+  test("a very big one on a phone is never made by itself: that waits for Regenerate", async () => {
+    page.phone = true;
+    await opens();
+    await page.made();
+    await page.waits(1000);
+    await page.ticks(LIVE);
+    const label = [...page.the(".cod-left").querySelectorAll("label")].find(
+      (el) => el.textContent === "Main island",
+    );
+    await page.types(`[id="${label?.htmlFor}"]`, "30");
+    await page.key(`[id="${label?.htmlFor}"]`, "Enter");
+    await page.waits(1000);
+    expect(page.find(".cod-popup")).toBeNull();
+    expect(page.workers).toHaveLength(1);
+    await page.presses("Regenerate (1)", ".cod-file");
+    expect(page.text(".cod-popup h2")).toBe("A very big map");
+  });
+  test("a link with a code of another map says nothing about the map that they make instead", async () => {
+    await opens(linkOf({}, { code: "AAAAAA" }));
+    await page.types(SEED, "other");
+    await page.key(SEED, "Enter");
+    await page.made();
+    expect(message()).toBeNull();
+  });
+  test("what was said about the map of the link goes with that map", async () => {
+    await opens(linkOf({}, { code: "AAAAAA" }));
+    await page.made();
+    expect(message()).toContain("AAAAAA became");
+    await page.types(SEED, "other");
+    await page.key(SEED, "Enter");
+    expect(message()).toBeNull();
+  });
+  test("a very big one on a phone: it asks first", async () => {
     page.phone = true;
     const huge = linkOf({ "hub-size": 30 });
     await opens(huge);

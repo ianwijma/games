@@ -17,6 +17,7 @@ import { Callers } from "../features/callers/rules";
 import { Docks } from "../features/docks/rules";
 import { Helicopters } from "../features/helicopters/rules";
 import { Robbing } from "../features/holdups/player";
+import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
@@ -45,7 +46,8 @@ import { Playing } from "../play/indoors/playing";
 import { Rooms } from "../play/indoors/rooms";
 import { Selling } from "../play/indoors/selling";
 import { Welcome } from "../play/indoors/welcome";
-import { type JobId, Jobs } from "../play/jobs";
+import { Jobs } from "../play/jobs";
+import type { JobId } from "../play/jobsight";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
 import { Patrol } from "../play/patrol";
@@ -175,9 +177,14 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.helicopters.air": "air", "systems.helicopters.told": "told" },
     "systems.banks.open": "tellers",
     "systems.holdups": "holdups",
+    ...{ "systems.jobs": "jobs", "systems.jobs.cards": "today" },
+    ...{ "systems.jobs.job": "job", "systems.jobs.barred": "locked" },
+    // The oil was one half of what a lost ship does. The other half still stands there: see the `!` in README.md.
+    ...{ "systems.oil": "spills!.oil", "systems.oil.charred": "spills!.charred" },
+    "systems.oil.oiled": "oiled",
+    "systems.ferrycars": "passengers",
     // The pieces of a page, in `room/mirror/`.
-    ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
-    ...{ "work.job": "job", "work.locked": "locked" },
+    "jetties.floats": "floats",
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
@@ -237,6 +244,8 @@ const WITHOUT: Fields = [
   [Works, "cells crew hauls later machines ways"],
   [FerryCars, "known"],
   [Town, "berths byWater sturdy"],
+  // The same number as `ticks` of the ships in `Spills`, and a test asks for that: `room/spills.test.ts`.
+  [Oil, "ticks"],
   [Dealers, "pads"],
   [Cutters, "sailing"],
   [Aims, "known"],
@@ -292,7 +301,8 @@ const WITHOUT: Fields = [
   [Rounds, "decks lane"],
   // 3. A memo: worked out once from the map, or from what is in the fingerprint too, and thrown away when that changes. Whoever
   // asks sooner gets the same.
-  [Town, "asking havens"],
+  [Town, "havens"],
+  [Jobs, "asking"],
   [Stands, "blocks kerbs rooms shown sorted spots units walls watched wounds"],
   [Nearby, "carts doors houses kerbs panels rails stands walls"],
   [Ground, "known pieces"],
@@ -651,7 +661,9 @@ export function asksJob(live: LiveCity, who: string, id: JobId): string | null {
   }
 }
 /** The job that the group does now, with its step and how much they brought. Null: none. */
-export const jobIn = (town: Town) => town.jobs.now;
+export const jobIn = (town: Town) => town.systems.jobs.now;
+/** The people in the city who have a job for the group today, and did not give it out yet. */
+export const whoHasJobs = (town: Town) => town.systems.jobs.givers;
 /** The warehouse closest to a spot, and how its big door, its chain and the place for a van lie. */
 export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: Depot } {
   const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
@@ -696,7 +708,7 @@ export const waterOf = (town: Town) => ({
     return town.stands.moored;
   },
   get oil() {
-    return town.spills.oil;
+    return town.systems.oil;
   },
   get planks() {
     return town.ground.planks;
@@ -909,11 +921,12 @@ export type { TableView } from "../casino/table";
 export * as wheel from "../casino/wheel";
 export { searchSpot } from "../features/burglary/rules";
 export { HELP_TIME, HOSPITAL } from "../people/health";
-export { JOB_IDS, type JobId } from "../play/jobs";
+export { JOB_IDS } from "../play/joblist";
+export type { JobId } from "../play/jobsight";
 export { hasTill, isShut } from "../play/tills";
 export { game, type Scratch } from "../room/game";
 export type { Action, Head } from "../room/head";
-export { todayOf } from "../room/homes";
+export { todayOf } from "../room/round/jobs";
 export { tellsPage } from "../room/tells";
 export { bankDoor, banksOf } from "../shops/bank";
 export { across, denDoor, densOf } from "../shops/den";

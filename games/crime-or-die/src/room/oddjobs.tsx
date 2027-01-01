@@ -9,20 +9,8 @@ import { useBeat } from "../designer/beat";
 import { GIVERS } from "../play/givers";
 import type { Goal } from "../play/goal";
 import { TWO_STARS } from "../play/jobconsts";
-import {
-  A_DAY,
-  type Asked,
-  dealOf,
-  goalOf,
-  JOBS,
-  type JobBoard,
-  type JobId,
-  type JobNow,
-  listOf,
-  shutOf,
-  stepSays,
-} from "../play/jobs";
-import type { JobSight, JobStep } from "../play/jobsight";
+import { A_DAY, dealOf, goalOf, JOBS, listOf, shutOf, stepSays } from "../play/joblist";
+import type { Asked, JobBoard, JobId, JobNow, JobSight, JobStep } from "../play/jobsight";
 import { farText } from "../play/placewords";
 import { raised } from "../play/upgrades";
 import { mixer } from "../sound/mixer";
@@ -83,7 +71,7 @@ export function OddJobs({
   const world = page?.world ?? null;
   const says = toDo(deck.jobs, world?.job ?? null, deck.me, deck.name);
   const foot = (id: JobId) => {
-    const who = world?.town.givers.find((g) => g.id === id);
+    const who = world?.givers.find((g) => g.id === id);
     if (!world || !who) return null;
     const { x, y } = world.hero;
     const far = farText(Math.hypot(who.x - x, who.y - y));

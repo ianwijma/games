@@ -9,7 +9,7 @@
 //   names    Only walks that begin with one of these
 //
 // It goes through both builds with the browser and the clock of `scenes/pictures/`: see the README there. At every stop it takes each element
-// on the page, in its order, with all of its computed style, and that of what stands before and after it. It does so
+// on the page, in its order, with its words and attributes, all of its computed style, and that of what stands before and after it. It does so
 //
 // - at four widths, because the sheets change at 1330, 1000 and 560 pixels. A phone has only its own
 // - once more with everything lit up: as if the mouse, a finger and the keyboard were on every element at the same time
@@ -75,10 +75,16 @@ const looks = (lit) => {
     return known.get(text);
   };
   const all = [];
+  const says = [];
   const walk = (el, deep) => {
     if (el === plain || /^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(el.tagName)) return;
     const name = `${" ".repeat(deep)}${el.tagName.toLowerCase()}${[...el.classList].map((c) => `.${c}`).join("")}`;
     all.push([name, styleOf(el), styleOf(el, "::before"), styleOf(el, "::after")]);
+    // And what it says. React makes up an id for who asks, and that follows from where in the page it was asked.
+    const words = [...el.childNodes].map((one) => (one.nodeType === 3 ? one.data : "|")).join("");
+    const about = [...el.attributes].map((one) => `${one.name}=${one.value}`).sort();
+    const field = "value" in el ? `${el.value} ${el.checked ?? ""}` : "";
+    says.push([words, field, ...about].join(" ").replace(/_r_\w+_|«\w+»/g, "an id"));
     // A list of hundreds of the same buttons is about its first ones.
     const many = el.children.length > 60 ? [...el.children].slice(0, 12) : el.children;
     for (const child of many) walk(child, deep + 1);
@@ -86,7 +92,7 @@ const looks = (lit) => {
   walk(document.body, 0);
   plain.remove();
   for (const [rule, text] of changed) rule.selectorText = text;
-  return { all, known: [...known.keys()] };
+  return { all, says, known: [...known.keys()] };
 };
 /** Which sheets the page has, and how much is in them. */
 const sheets = () =>
@@ -535,6 +541,8 @@ for (const file of new Set([...before, ...after])) {
     continue;
   }
   was.all.forEach(([name, ...looks], i) => {
+    if (was.says[i] !== is.says[i])
+      say(`${name.trim()}  said ${was.says[i]}  says ${is.says[i]}`, file);
     looks.forEach((look, part) => {
       const [a, b] = [was.known[look] ?? "", is.known[is.all[i][part + 1]] ?? ""];
       if (a === b) return;

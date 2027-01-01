@@ -4,18 +4,13 @@
  * screen.
  */
 import { inBox, speedOf } from "../drive/car";
+import { between, type Spot } from "./between";
 import { carOf, type Guest } from "./guest";
 import { TICK } from "./jobconsts";
 import type { JobCrew } from "./jobdef";
 import type { Does, JobSight } from "./jobsight";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
-
-export interface Spot {
-  x: number;
-  y: number;
-}
-export const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Metres from what lies on the ground in which somebody can take it. */
 const PICKS = 1.9;

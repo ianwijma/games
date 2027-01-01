@@ -38,7 +38,7 @@ export class Waking extends Part {
       }
       const inBoat = carOf(hero) !== null;
       // Oil that burns hurts everybody, whoever lit it (row 485).
-      const heat = this.me.away || hero.z > 1 ? 0 : this.me.town.spills.heat(hero, inBoat);
+      const heat = this.me.away || hero.z > 1 ? 0 : this.me.town.systems.oil.heat(hero, inBoat);
       if (heat > 0) {
         if (!inBoat && !hero.swims) this.me.mess.ignite(hero, 2.5);
         this.me.hurt(heat * STEP, "fire");

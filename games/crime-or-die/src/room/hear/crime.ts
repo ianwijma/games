@@ -1,13 +1,7 @@
-/** The jobs of the group, and warehouses. */
-import { DOES } from "../../play/jobsight";
+/** Warehouses: their big door, and what somebody takes out of them. */
 import type { Handlers } from "../handler";
 
 export const CRIME = {
-  job(host, v, r) {
-    const { town } = host;
-    const what = DOES[r[1]];
-    if (what) town.jobDoes(v, what, r[2]);
-  },
   gate(host, v, r) {
     const { town } = host;
     const { hero } = v;

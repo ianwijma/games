@@ -6,7 +6,7 @@
 import type { ReactElement } from "react";
 import { APP_ICONS } from "../designer/phone";
 import type { Clue } from "../play/boxyards";
-import type { JobId, JobNow } from "../play/jobs";
+import type { JobId, JobNow } from "../play/jobsight";
 import { Clues, heard } from "./containerclues";
 
 export interface JobScreen {

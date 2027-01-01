@@ -5,6 +5,7 @@
  */
 import { HANDS_OFF, hang, type Steering, speedOf } from "../drive/car";
 import { diceForLoad, EMPTY, HITCH, paintOf, type Rgb, vehicleOf } from "../drive/vehicles";
+import { between, type Spot } from "./between";
 import {
   besideBox,
   type Clue,
@@ -17,7 +18,7 @@ import {
   type Yard,
   yardsOf,
 } from "./boxyards";
-import { between, isFree, type Spot } from "./cargo";
+import { isFree } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";

@@ -26,16 +26,18 @@
  * - What only a page has, such as `hears` for the news, gets the word `page` in `pagesystems.test.ts`.
  * - It takes nothing from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file, not even a type.
  */
-import { STEP } from "../drive/car";
 import { BanksOnPage } from "../features/banks/page";
 import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { DocksOnPage } from "../features/docks/page";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
+import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
+import { FerryCars } from "../play/ferrycars";
 import type { System, Systems } from "../play/systems";
+import { JobsOnPage } from "./mirror/jobs";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -57,7 +59,9 @@ export interface PageSystems extends Systems {
   readonly banks: BanksOnPage;
   readonly holdups: HoldupsOnPage;
   readonly burglaries: BurglariesOnPage;
+  readonly jobs: JobsOnPage;
   readonly helicopters: HelicoptersOnPage;
+  readonly oil: OilOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -79,7 +83,10 @@ export const PAGE_CLASSES: {
   banks: BanksOnPage,
   holdups: HoldupsOnPage,
   burglaries: BurglariesOnPage,
+  jobs: JobsOnPage,
   helicopters: HelicoptersOnPage,
+  oil: OilOnPage,
+  ferrycars: FerryCars,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
@@ -128,8 +135,7 @@ export const FOLLOWS: readonly PageStep[] = [
   (page) => page.rollsOn(),
   (page) => page.systems.shells.follows(),
   (page) => page.jetties.floatOn(),
-  // It gets wider and burns on, but where the fire goes the owner's device says.
-  (page) => page.spills.oil.step(STEP, false),
+  (page) => page.systems.oil.follows(),
   (page) => page.depths.follows(),
   // Not the people: where they are comes in. The bags of a page are in no list of its town.
   (page) => page.ships.drags([], page.bags),
