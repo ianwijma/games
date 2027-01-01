@@ -41,6 +41,7 @@ import { ShipsOnPage } from "../features/ships/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { CasinosOnPage } from "./mirror/casino";
+import { BoatsOnPage } from "./mirror/boats";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -68,6 +69,7 @@ export interface PageSystems extends Systems {
   readonly rafts: RaftsOnPage;
   readonly ships: ShipsOnPage;
   readonly casinos: CasinosOnPage;
+  readonly boats: BoatsOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -96,6 +98,7 @@ export const PAGE_CLASSES: {
   rafts: RaftsOnPage,
   ships: ShipsOnPage,
   casinos: CasinosOnPage,
+  boats: BoatsOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

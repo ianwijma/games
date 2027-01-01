@@ -88,8 +88,6 @@ type CarPage = AnyPage & {
   readonly byId: Map<number, Loose>;
   /** One as the town makes it, that nothing is known of yet. */
   puts(...given: Parameters<Town["free"]>): Loose;
-  /** The town says how a boat is held. */
-  holds(car: Loose, how: "tie" | "anchor" | null): void;
 };
 
 /** The news about one of them. */
@@ -138,7 +136,7 @@ export function hearsCar(page: CarPage, t: number, c: NearCar) {
   // Some of them can have fallen overboard since they heard of it.
   if (c.look) {
     [car.driven, car.mates] = [c.look.aboard > 0, c.look.mates];
-    page.holds(car, c.look.moor);
+    page.systems.boats.holds(car, c.look.moor);
   }
   const f = cars.get(car) as Followed;
   [f.driver, f.along, f.police] = [c.driver, c.along, c.police];

@@ -374,6 +374,7 @@
       "play/beats.ts",
       "play/blocks.ts",
       "play/blows.ts",
+      "play/boats.ts",
       "play/branches.ts",
       "play/casinos.ts",
       "play/concourse.ts",

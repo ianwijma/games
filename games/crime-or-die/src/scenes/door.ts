@@ -36,6 +36,7 @@ import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
 import { Blocks } from "../play/blocks";
+import { Boats } from "../play/boats";
 import { Casinos } from "../play/casinos";
 import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
@@ -191,6 +192,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.ferrycars": "passengers",
     ...{ "systems.rafts": "rafts", "systems.rafts.rafted": "rafted" },
     "systems.rafts.floats": "floats",
+    ...{ "systems.boats.moored": "moored", "systems.boats.sailed": "sailed" },
+    "systems.boats.heldAt": "heldAt",
     ...{ "systems.casinos": "casinos", "systems.casinos.table": "table" },
     ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
     // The rules have `eyes` of their own: those of each house.
@@ -336,7 +339,8 @@ const WITHOUT: Fields = [
 ];
 /** Maps and sets in which the game only looks things up. Of all others the order counts, because the game goes through them. */
 const UNORDERED: Fields = [
-  [Town, "brawls chains known sailed worn"],
+  [Town, "brawls chains known worn"],
+  [Boats, "sailed"],
   [Police, "stops"],
   [Sailing, "known"],
   [Flow, "known live out"],
