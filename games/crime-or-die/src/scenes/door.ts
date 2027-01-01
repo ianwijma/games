@@ -165,11 +165,12 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
   /** `Town`, and all that is in it: that of the host and that of every page. */
   town: {
     ...{ "systems.drivers": "drivers", "systems.shells": "shells", "systems.races": "races" },
+    "systems.callers": "callers",
+    "systems.burglaries": "burglaries",
     // What only a page has of it was a field of the page itself.
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
     ...{ "systems.docks.cranes": "cranes", "systems.docks.doubts": "doubts" },
     "systems.docks.had": "had",
-    "systems.burglaries": "burglaries",
     // The pieces of a page, in `room/mirror/`.
     ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
     ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },

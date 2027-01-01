@@ -1,5 +1,5 @@
 /** What lies on the plan of an island: its airport, main roads, rivers, hills and towns. `plan.ts` holds them together. */
-import type { AirPlan } from "./airplans";
+import type { AirPlan } from "./airplans/kinds";
 import type { Point } from "./extras";
 import type { Poly } from "./poly";
 import type { Water } from "./types";

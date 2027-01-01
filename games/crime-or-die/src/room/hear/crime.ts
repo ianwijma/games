@@ -1,7 +1,6 @@
 /** The jobs of the group, warehouses and the tills of shops. */
 import { tillOf } from "../../play/holdups";
 import { DOES } from "../../play/jobsight";
-import { HASTES } from "../../shops/comings";
 import type { Handlers } from "../handler";
 
 export const CRIME = {
@@ -39,14 +38,5 @@ export const CRIME = {
     host.robbed.push({ by: v, key, most: got.much >= tillOf(host.city, got.shop) / 2 });
     const { name } = got.shop.title;
     town.events.push({ k: "till", by: v.id, name, much: got.much });
-  },
-  leaves(host, v, r) {
-    const { town } = host;
-    const { hero } = v;
-    const [, shop, door, who, trip, how] = r;
-    // Only of a shop that they are in or look into.
-    const unit = host.shopBy(hero, shop);
-    const haste = HASTES[how];
-    if (unit && haste) town.callers.leaves(v, unit, { door, who, trip, haste });
   },
 } satisfies Partial<Handlers>;

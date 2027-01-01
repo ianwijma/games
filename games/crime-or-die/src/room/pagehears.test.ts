@@ -1208,7 +1208,7 @@ describe("after a night", () => {
     const [clean, overnight, forgets, back] = [
       vi.spyOn(mirror.mess, "clean"),
       vi.spyOn(mirror.dealers, "overnight"),
-      vi.spyOn(mirror.callers, "forgets"),
+      vi.spyOn(mirror.systems.callers, "forgets"),
       vi.spyOn(mirror.stands, "bringBack"),
     ];
     mirror.names.set("thing:1", { x: 1, y: 2, epoch: 0 }).set("thing:2", { x: 3, y: 4, epoch: -1 });

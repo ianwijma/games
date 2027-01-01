@@ -61,6 +61,23 @@ node --max-semi-space-size=64 scripts/refactor/same-screens.mjs --base <the base
 - **It does not see** the maps, the feedback form, the order of the style sheets (the guard does), and what a button does: that is in
   `room/board.test.tsx`.
 
+## Cut a big file of the map
+
+For part Q2. **The code of a city does not eat everything,** so a cut of the map is not proven by `map.test.ts` alone. `same-cities.mjs` makes
+141 cities on both sides and compares every field, also what `map/quays.ts` adds to them afterwards.
+
+```sh
+node scripts/refactor/map-parts.mjs <step>                         # the move. A commit of its own
+node scripts/refactor/map-parts.mjs <step> --verify <the commit before the move>
+node scripts/refactor/same-cities.mjs --base <the base>            # 5 minutes. Has to end with "The same:"
+node scripts/refactor/same-cities.mjs --misses lots                # which lines of that file and its folder does none of those cities run?
+taskset -c 3 node scripts/refactor/same-cities.mjs --base <the base> --time 8
+```
+
+- `<the base>` is another checkout with its own install.
+- **A line that no city comes by is not proven by this.** What `--misses` says goes in the text of the pull request.
+- `--bites` plants mistakes in fields that the code does not eat, one at a time. When you change what is compared, run it again.
+
 ## Move a part of the message to the folder of its feature
 
 **`same-bytes.mjs` of part N1 stays until all features have moved too.** It plays the scenes once, on the code of now, and gives everything that

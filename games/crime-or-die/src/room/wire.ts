@@ -23,8 +23,8 @@ export {
   parseControls,
   type Wheels,
 } from "./wire/controls";
-export type { Dressed, Mood, PlayerLook, TownEvent, Whereabouts } from "./wire/events";
-export { dressedAs, fleetAt, lookFrom } from "./wire/looks";
+export type { Mood, PlayerLook, TownEvent, Whereabouts } from "./wire/events";
+export { fleetAt } from "./wire/looks";
 export {
   type CarLook,
   type FolkState,

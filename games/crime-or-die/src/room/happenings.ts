@@ -7,6 +7,7 @@
 import type { Happenings, Happens } from "./happening";
 import type { HeadParts } from "./head";
 import { BURGLARY } from "./mirror/burglary";
+import { CALLERS } from "./mirror/callers";
 import { EVENTS } from "./mirror/events";
 import { HIT_NEWS } from "./mirror/hits";
 import type { ThisPage } from "./mirror/piece";
@@ -16,6 +17,7 @@ import type { TownEvent } from "./wire/events";
 const LIST = [
   // Each on a line of its own, so two features that come at the same time do not change the same one.
   EVENTS,
+  CALLERS,
   BURGLARY,
   HIT_NEWS,
 ] as const;

@@ -62,7 +62,7 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.supplies, "grab"],
   [({ town }) => town.dealers, "at wish"],
   [({ town }) => town.police, "crime"],
-  [({ town }) => town.callers, "leaves"],
+  [({ town }) => town.systems.callers, "leaves"],
   [({ live }) => live.flow.people, "alarm"],
 ];
 /** What it says then, when that is anything. A situation can have another answer. */
