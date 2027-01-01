@@ -175,6 +175,5 @@ export function paneTown() {
       ...{ shop, lives, bang, inside, flown },
     };
   }
-  type Start = ReturnType<typeof start>;
   return { city, TOWN, start };
 }

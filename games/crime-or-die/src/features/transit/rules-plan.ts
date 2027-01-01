@@ -8,7 +8,6 @@ import {
   type Journey,
   type Leg,
   leavingAt,
-  type Place,
   type Ride,
   type Walk,
 } from "../../map/journey";

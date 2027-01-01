@@ -7,7 +7,6 @@ import {
   one,
   PAPER,
   type Prop,
-  RED,
   STEEL,
   WARM,
   WOOD,

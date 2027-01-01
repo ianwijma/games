@@ -63,7 +63,8 @@ describe("the waves", () => {
     for (let x = -120; x < 0; x++) {
       expect(Math.abs(one.at(x, 50) - one.at(x + 1, 50))).toBeLessThan(0.05);
     }
-    const real = new Shelter(city);
+    // A whole city has one too, with rivers in it.
+    expect(() => new Shelter(city)).not.toThrow();
     const rivers = city.islands.flatMap((i) => i.waters.filter((w) => w.kind === "river"));
     expect(rivers.length).toBeGreaterThan(0);
   });

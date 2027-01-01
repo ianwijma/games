@@ -10,7 +10,6 @@ import { PRESETS } from "../map/presets";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { civicFloors, civicOf, civicRoom } from "./civic";
-import type { CivicPlan } from "./civicplan";
 import { civicPlanOf, civicSiteOf, DOORS, levelsIn } from "./civicsite";
 import { LIES } from "./duty";
 import { doorsOf, roomOf } from "./floors";

@@ -121,7 +121,7 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 | `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`, or of a boat `draw/hulls.ts`                             |
 | `marks.ts`           | Its marks on both maps: a `MarkPart`, `draw/markpart.ts`   | As `draw`                 | `draw/mapmarks.ts`, where its order says                                    |
 | `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                                                            |
-| `hud.tsx`, `hud.css` | Its part of the screen: `HudPart`, `LinePart`, `BoardPart` | As `designer`             | `designer/hudparts.ts`, or in `room/` one of `lines.ts` and `boardparts.ts` |
+| `hud.tsx`, `hud.css` | Its part of the screen: `HudPart`, `LinePart`, `BoardPart`. `hud.ts` when it only says something, without a picture | As `designer`             | `designer/hudparts.ts`, or in `room/` one of `lines.ts` and `boardparts.ts` |
 | `app.tsx`, `app.css` | Its app on the phone: `AppPart`, `designer/apppart.ts`     | As `designer`             | `room/apps.tsx`, or `designer/ownapps.tsx`                                  |
 
 - "As `play`" is from `play` and from whatever `play` may use. It counts for types too, but `page`, `hud` and `app` get theirs as `room`.

@@ -104,9 +104,9 @@ to run it yourself.
 - **The two sides play in opposite orders.** So a scene that changes because of one before it shows too. The log then says
   that it depends on other scenes, and not that the game changed.
 - The films of a base are kept for the next push. Without them the job plays the base again.
-- **Three minutes is the most it may take.** Measured with 34 made-up scenes of 11 seconds, for the whole job: 1:28 to 1:58,
-  and 2:32 to 2:51 when it has to play the base too. When something differs it plays once more, and takes over a minute
-  longer. Measure again when the real scenes are in.
+- **It takes about 5 minutes:** 3:37 to 6:18, and 5:06 in the middle, for the whole job in 24 pull requests of 1 and 2 January 2027,
+  with 55 scenes. It was meant to stay under three, but the tests beside it take longer, so nobody waits for it. When something
+  differs it plays once more, and a scene that is new made it 9 minutes. So look at the time of a new scene before you add it.
 
 ### The pictures: what it looks like against its base
 
