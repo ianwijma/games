@@ -4,7 +4,7 @@
  * `guests`, but not how they walk or drive. No screen, no keys and no dice of its own, so the device of one player
  * can run it for all of them.
  */
-import { STEP, drive, type Box, type Steering } from "../drive/car";
+import { type Box, drive, STEP, type Steering } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
@@ -26,53 +26,151 @@ import type { Flow } from "../traffic/flow";
 import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
-import { BOOM, type Bang } from "./bang";
+import { type Bang, BOOM } from "./bang";
 import { Blows } from "./blows";
 import { policeOf } from "./branches";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Depths } from "./depths";
-import { lastsFor, type Effect, type Sight } from "./effects";
+import { type Effect, lastsFor, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import type { Guest } from "./guest";
-import { APART, Floors, TRUCK_RAMP, type Ramp } from "./height";
+import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
 import type { Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { Stands, type Nearby } from "./nearby";
+import { type Nearby, Stands } from "./nearby";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
 import { Strays } from "./strays";
-import { AFTER, BEFORE, BEGINS, LENDS, SAILORS, STAYS, STEERS, TICKS, systemsOf, type Systems } from "./systems";
-import { board, crewed, empties, flee, hasSiren, heal, letOut, mend, respray, shootsInto } from "./town/aboard";
+import {
+  AFTER,
+  BEFORE,
+  BEGINS,
+  LENDS,
+  SAILORS,
+  STAYS,
+  STEERS,
+  type Systems,
+  systemsOf,
+  TICKS,
+} from "./systems";
+import {
+  board,
+  crewed,
+  empties,
+  flee,
+  hasSiren,
+  heal,
+  letOut,
+  mend,
+  respray,
+  shootsInto,
+} from "./town/aboard";
 import { bang, boom, burn, burst, tears } from "./town/blasts";
-import { keepOut, knockDown, mugs, punch, runDown, shove, strike, wayRound, waysRound } from "./town/blows";
+import {
+  keepOut,
+  knockDown,
+  mugs,
+  punch,
+  runDown,
+  shove,
+  strike,
+  wayRound,
+  waysRound,
+} from "./town/blows";
 import { berth, berthAt, boatsNear, marinas, mooringNear } from "./town/boats";
-import { again, allJump, batter, boards, derail, fallsIn, floaters, free, haulers, leaveAgain, number, offField, offLine, offRound, outOfTraffic, outOfYard, overboard, planes, refOf, remove, stays, tractors, unpark } from "./town/cars";
+import {
+  again,
+  allJump,
+  batter,
+  boards,
+  derail,
+  fallsIn,
+  floaters,
+  free,
+  haulers,
+  leaveAgain,
+  number,
+  offField,
+  offLine,
+  offRound,
+  outOfTraffic,
+  outOfYard,
+  overboard,
+  planes,
+  refOf,
+  remove,
+  stays,
+  tractors,
+  unpark,
+} from "./town/cars";
 import { crash, dent, meet, nick, rammed, wears } from "./town/crashing";
 import { fall, flames, kindles, scald, torch } from "./town/fire";
-import { around, cameFrom, closest, driverOf, earn, harms, hasPassenger, hasSeat, holdsOthers, isHeld, jumped, looseFrom, nearTo, numbered, putOut, rideAlong, roundOf, spares, tellsWhere, tuned } from "./town/guests";
+import {
+  around,
+  cameFrom,
+  closest,
+  driverOf,
+  earn,
+  harms,
+  hasPassenger,
+  hasSeat,
+  holdsOthers,
+  isHeld,
+  jumped,
+  looseFrom,
+  nearTo,
+  numbered,
+  putOut,
+  rideAlong,
+  roundOf,
+  spares,
+  tellsWhere,
+  tuned,
+} from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { crush, unstack } from "./town/lifting";
+import { tell } from "./town/minding";
 import { covered } from "./town/overhead";
-import { isAfloat, trample, type Spot } from "./town/piers";
+import { isAfloat, type Spot, trample } from "./town/piers";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
-import { fells, isOut, isSeen, paysOut, rubble, smash, tearDown, throwsDown, together } from "./town/rubble";
+import {
+  fells,
+  isOut,
+  isSeen,
+  paysOut,
+  rubble,
+  smash,
+  tearDown,
+  throwsDown,
+  together,
+} from "./town/rubble";
 import { dirty, flash, show, splash, unleash } from "./town/seeing";
-import { brawl, brawled, cut, isFloored, opens, reaches, remembers, runsDry, tally, welcomes } from "./town/shops";
+import {
+  brawl,
+  brawled,
+  cut,
+  isFloored,
+  opens,
+  reaches,
+  remembers,
+  runsDry,
+  tally,
+  welcomes,
+} from "./town/shops";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
 import type { Trains } from "./tracks";
 import type { Tune } from "./tuning";
 import type { SharedSteps } from "./upgrades";
 import type { Floating } from "./vessel";
-import { tell } from "./town/minding";
 
 /** Metres above or below the street from which something can be on the tracks of the railway. */
 const ON_STREET = 0.3;
@@ -544,8 +642,6 @@ export class Town {
   }
 
   readonly shadows = new WeakMap<Guest, Body>();
-
-
 
   tell() {
     return tell(this);
