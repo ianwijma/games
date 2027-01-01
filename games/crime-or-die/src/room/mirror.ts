@@ -333,7 +333,8 @@ export class Mirror extends Town {
    * numbers after those.
    *
    * **A feature that keeps the number of a report stands here and in `begins` by its name,** and not in a list. With one list for both,
-   * `casinos.sat` would get a new number too. It does not today, and that is a mistake (#420). Whoever repairs that can make the list.
+   * `systems.casinos.sat` would get a new number too. It does not today, and that is a mistake (#420). Whoever repairs that can make the
+   * list.
    */
   private renumber(ack: number) {
     if (ack < this.first + this.reports.length) return;

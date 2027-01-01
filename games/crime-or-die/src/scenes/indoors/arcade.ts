@@ -36,7 +36,7 @@ export const ARCADE: Scene = {
   play(on, door) {
     const { AT_ONCE, TAKES, PLAY, OUT } = door.claw;
     const { BUY, PULL, SKIP, SPINS, TICK } = door.slots;
-    throwsSecret(on);
+    throwsSecret(on, door);
     on.run(0.4);
     sitsAt(on, door, 0, "slots");
     sitsAt(on, door, 1, "claw");

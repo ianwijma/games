@@ -2,13 +2,13 @@
  * In a casino, on a page: the table or the machine where they play, and who watches them. What they do there goes up as a report. The
  * owner's device throws the dice, and says what came of it.
  */
-import type { Watched } from "../../casino/eyes";
 import type { TableView } from "../../casino/table";
-import { Casinos } from "../../play/casinos";
 import type { Guest } from "../../play/guest";
+import type { PageTown } from "../../room/pagetown";
+import type { Near } from "../../room/wire/near";
 import type { Unit } from "../../shops/unit";
-import type { PageTown } from "../pagetown";
-import type { Near } from "../wire/near";
+import { Casinos } from "./rules";
+import type { Watched } from "./types";
 
 export class CasinosOnPage extends Casinos {
   declare protected readonly town: PageTown;

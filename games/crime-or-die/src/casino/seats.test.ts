@@ -89,7 +89,7 @@ describe("the stools of every casino", () => {
       const spots = deals.length > 0 ? floorOf(inside) : [];
       for (const d of deals) {
         all++;
-        // Close enough to see the cards: see `BEHIND` in `play/casinos.ts`.
+        // Close enough to see the cards: see `BEHIND` in `features/casino/rules.ts`.
         if (!spots.some((p) => Math.hypot(p.a - d.a, p.b - d.b) < 1.1)) closed++;
       }
     }

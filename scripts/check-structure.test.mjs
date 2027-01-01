@@ -1525,8 +1525,10 @@ describe("the game itself", () => {
     const early = new Map(files).set(at, `import "./hints";\n${files.get(at)}`);
     const { problems } = judge(look(early, rules, manifest), rules, text);
     assert.equal(problems.length, 2);
+    // The first one behind `designer.css`: that is another one when the sheet of a feature moves.
+    const [, next] = rules.sheets["room/module.ts"];
     for (const one of problems) {
-      assert.match(one, /designer\/hints\.css loads before designer\/cardtable\.css/);
+      assert.ok(one.startsWith(`designer/hints.css loads before ${next} with `), one);
     }
   });
 

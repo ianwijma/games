@@ -1,8 +1,8 @@
 /** What somebody in a casino sees: their table, who watches them, and the doors that stay closed to them. */
-import type { Watched } from "../../casino/eyes";
 import type { TableView } from "../../casino/table";
-import type { WirePart } from "../part";
-import type { Near, NearReader, NearWriter } from "./near";
+import type { WirePart } from "../../room/part";
+import type { Near, NearReader, NearWriter } from "../../room/wire/near";
+import type { Watched } from "./types";
 
 function packTable(w: NearWriter, near: Pick<Near, "table">) {
   // Every game has another shape, and only who plays has one: so as text.
