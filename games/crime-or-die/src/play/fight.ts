@@ -3,28 +3,9 @@
  * on whom or what. What that does to the town is in `town.ts`, the weapons themselves are in `people/arms.ts`, and the
  * way of a bullet is in `shots.ts`. No screen.
  */
-import { inBox, STEP, turnTo } from "../drive/car";
+import { STEP, inBox, turnTo } from "../drive/car";
 import { hash, unit } from "../map/num";
-import {
-  ARMS,
-  ARMS_INSIDE,
-  type Arm,
-  type ArmId,
-  armOf,
-  type Carry,
-  comesDown,
-  FLOORS,
-  type Gear,
-  type Gun,
-  inOrder,
-  isThrown,
-  mostFor,
-  NONE,
-  numberOfArm,
-  START,
-  sharesWith,
-  takesBullets,
-} from "../people/arms";
+import { ARMS, ARMS_INSIDE, FLOORS, NONE, START, armOf, comesDown, inOrder, isThrown, mostFor, numberOfArm, takesBullets, type Arm, type ArmId, type Carry, type Gear, type Gun } from "../people/arms";
 import type { Friend } from "../people/health";
 import type { Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
@@ -34,7 +15,7 @@ import { BROAD } from "./airborne";
 import { CANNON, isTank, paddingOf, trains } from "./army";
 import { boxesOf } from "./boxes";
 import { CLOSE_BY, LINGERS, MOST_TRACES } from "./fight/numbers";
-import { groupOf, nextOf, type Only, pickOf } from "./groups";
+import { groupOf, nextOf, pickOf, type Only } from "./groups";
 import { carOf } from "./guest";
 import { APART } from "./height";
 import type { End } from "./lives";
@@ -42,12 +23,13 @@ import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb } from "./nearby";
 import { Part } from "./part";
-import { type Line, lineThrough } from "./seats";
-import { fuseOf, SPEED } from "./shells";
+import { lineThrough, type Line } from "./seats";
+import { SPEED, fuseOf } from "./shells";
 import { endOf, outOf, roundAhead, type Stop } from "./shots";
 import type { Shove } from "./shove";
 import { further, isAtStreet, leaves, wayOf } from "./ways";
 import type { Wish, World } from "./world";
+import { give, never, put, refill, wear } from "./fight/bullets";
 
 /**
  * How another player has to be for a blow to land on them. "inside" and "gown" are on their feet in a building, and
@@ -105,7 +87,7 @@ export class Fight extends Part {
   armed = 0;
   private before = 1;
   /** For every weapon the bullets they have, and `NONE` when it is not theirs. Those that share have the same number. */
-  private bullets: number[] = [...START];
+  bullets: number[] = [...START];
   /** What they had in their hands last of every group: see `groups.ts`. */
   readonly last: number[] = [];
   /** The blow they deal now: since how long, which way, and with which hand. `far`: metres that they throw something. */
@@ -156,31 +138,26 @@ export class Fight extends Part {
   get loads(): number | null {
     return this.arm.mounted ? 1 - Math.min(1, this.rests / this.arm.every) : null;
   }
-  /** What they came in with, after a reload. */
+
+  // --- Bullets: see `fight/bullets.ts` ---
+
   wear(gear: Gear) {
-    // Nobody carries the cannon of a tank, whatever they came in with.
-    this.bullets = ARMS.map((a, n) => (a.mounted ? NONE : (gear[n] ?? NONE)));
-    ARMS.forEach((_, n) => {
-      if (this.has(n)) this.put(n, this.pocket(n));
-    });
-    if (!this.has(this.armed)) this.armed = 0;
+    return wear(this, gear);
   }
-  /** The bullets they have for this weapon, also when they only have another one that uses those. */
-  private pocket(number: number): number {
-    return Math.max(0, ...sharesWith(number).map((n) => this.bullets[n] ?? NONE));
+  put(number: number, left: number) {
+    return put(this, number, left);
   }
-  /** So many are left, for this weapon and for all of theirs that use the same ones. */
-  private put(number: number, left: number) {
-    for (const n of sharesWith(number)) if (n === number || this.has(n)) this.bullets[n] = left;
+  never(on: boolean) {
+    return never(this, on);
+  }
+  give(id: ArmId): boolean {
+    return give(this, id);
+  }
+  refill(): boolean {
+    return refill(this);
   }
   /** Their guns never run out of bullets. Only a cheat does that: see `designer/cheats.tsx`. */
   endless = false;
-  never(on: boolean) {
-    this.endless = on;
-    if (!on) return;
-    const { carry } = this.me.town;
-    this.bullets = this.bullets.map((left, n) => (left < 0 ? left : mostFor(n, carry)));
-  }
   /**
    * Whether they can shoot from the car they sit in: whoever rides along can, and whoever drives only when they
    * play alone (row 150). In a tank only who drives does, with the cannon.
@@ -279,35 +256,9 @@ export class Fight extends Part {
     const to = same ? nextOf(armed, bullets, only) : pickOf(group, bullets, last, only);
     return to !== null && this.take(to);
   }
-  /**
-   * Bullets for a gun, up to what they can carry. False when there is no room for a single one. A gun that is new to them
-   * they get anyway.
-   */
-  private load(number: number): boolean {
-    const { gun } = armOf(number);
-    const now = this.pocket(number);
-    const most = mostFor(number, this.me.town.carry);
-    if (!gun || (this.has(number) && now >= most)) return false;
-    this.put(number, Math.min(most, now + gun.box));
-    return true;
-  }
   /** Whether a box of bullets is of any use to them. */
   get needs(): boolean {
     return needsBullets(this.bullets, this.me.town.carry);
-  }
-  /** They get a gun, with bullets. When they had fists or a bat in their hands, it goes there. */
-  give(id: ArmId): boolean {
-    const number = numberOfArm(id);
-    const fresh = !this.has(number);
-    if (!this.load(number)) return false;
-    if (fresh && !this.arm.gun) this.take(number);
-    return true;
-  }
-  /** A box of bullets: some for every gun they have, and once for those that share. */
-  refill(): boolean {
-    const own = ARMS.flatMap((a, n) => (takesBullets(a.gun) && this.has(n) ? [n] : []));
-    const first = own.filter((n) => own.find((o) => sharesWith(n).includes(o)) === n);
-    return first.map((n) => this.load(n)).some((done) => done);
   }
 
   // --- Hitting ---
