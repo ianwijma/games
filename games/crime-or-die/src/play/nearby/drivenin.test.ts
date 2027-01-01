@@ -8,7 +8,7 @@ import { levelsOf, roomOf } from "../../shops/floors";
 import { frontKey, type Piece, piecesOf } from "../../shops/pieces";
 import type { Mall, Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
-import { CLOSE, STRIP } from "../nearby";
+import { CLOSE, STRIP } from "./close";
 import { askew, begin, city, codeOf, isSolid, onHouse, square } from "./teststands";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

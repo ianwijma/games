@@ -35,6 +35,7 @@ import { AFLOAT } from "./afloat";
 import { type Bite, biteOf, blocksOf, holeOf } from "./bites";
 import { APART, EARTH_RAMP, type Ramp } from "./height";
 import type { Kerb, Panel, ParkedLook, Wall } from "./kerb";
+import { CLOSE, idOf, STILL, STRIP } from "./nearby/close";
 
 /** By the setting that counts them on the street, and by their name on a place of their own. */
 const MADE: Record<string, string> = {
@@ -147,11 +148,6 @@ const BREAKS = new Set([
   "planters",
   "trash-bags",
 ]);
-/** Metres round a spot where walls and parked cars are looked at. */
-export const CLOSE = 34;
-const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
-/** Metres: what of a building is thinner than this is a part of the wall beside it. */
-export const STRIP = 1.3;
 /** Shops whose furniture is kept ready. */
 const MOST_ROOMS = 48;
 
@@ -812,9 +808,6 @@ export class Stands {
     return [...out, ...this.piecesNear(x, y)];
   }
 }
-
-/** The name of a building, as `homeOf` gives it. */
-const idOf = (h: House): string => `${h.island}:${h.index}`;
 /** A name such as `cart:sand:0:3` in what it is and the rest. */
 const split = (name: string): [string, string] => {
   const at = name.indexOf(":");

@@ -2,7 +2,7 @@
 import { DESIGNS } from "../map/designs";
 import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
-import { STRIP } from "../play/nearby";
+import { STRIP } from "../play/nearby/close";
 import { type Belt, onBelt } from "../shops/belt";
 import { WALL } from "../shops/grid";
 import type { Inside } from "../shops/inside";
