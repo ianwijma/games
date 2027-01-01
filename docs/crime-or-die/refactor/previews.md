@@ -33,12 +33,12 @@ pull request.
 
 **The speed,** both versions in turns in processes of their own, 18 times each, the quickest time of every step:
 
-| One step, in milliseconds      | Before | Now   | Difference |
-| ------------------------------ | ------ | ----- | ---------- |
-| The host                       | 1.693  | 1.697 | +0.3%      |
-| The host makes a message       | 0.144  | 0.145 | +0.4%      |
-| The page of a guest            | 0.371  | 0.381 | +2.5%      |
-| A guest takes in a message     | 0.197  | 0.203 | +2.7%      |
+| One step, in milliseconds  | Before | Now   | Difference |
+| -------------------------- | ------ | ----- | ---------- |
+| The host                   | 1.693  | 1.697 | +0.3%      |
+| The host makes a message   | 0.144  | 0.145 | +0.4%      |
+| The page of a guest        | 0.371  | 0.381 | +2.5%      |
+| A guest takes in a message | 0.197  | 0.203 | +2.7%      |
 
 The machine was busy, and the old version differs up to 1.8% from itself. The limit is 5%.
 
