@@ -324,7 +324,8 @@ value of a feature. So there is a list, `room/cityparts.ts`, and the class stand
 | Needs the live city (`housesOn`, `parks`, `robbed`), and outlives a night | `CITY_PARTS` in `room/cityparts.ts` |
 
 - **It stays a field of `LiveCity` with its own name,** `live.aims`, made at the same moment. So the fingerprint, the door and the tests change nothing but an import.
-- **Both have to be so.** With only one of the two it is a system, and a page can have a class of its own for it. Here a page has nothing.
+- **A system gets the `Town`, and cannot reach the live city.** So what needs that goes in `cityparts.ts`. All else is a system, and then a page can have a class of its own for it. Here a page has nothing.
+- **It outlives a night, whether it needs that or not.** What is about one town has to look whether that is still the same one, as `Aims` does for its boats: `this.known?.of !== town`.
 - Safehouses (X25), garages (X30) and dealers (X31) may need it: `sendsOut`, `ownCar` and `hides` are methods of `LiveCity` today.
 - **A picture that two apps show goes down to `designer/`,** because an app takes no values from `room/`: that of a car is in `designer/carpicture.tsx`, for the hit list and the cars that somebody wants (X31).
 
