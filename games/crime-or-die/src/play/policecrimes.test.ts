@@ -4,7 +4,7 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
-import { hash } from "../map/num";
+import { hash, unit } from "../map/num";
 import { defaults } from "../map/settings";
 import { CREW, lookOf } from "../people/folk";
 import type { Walker } from "../traffic/walker";
@@ -624,7 +624,7 @@ describe("out of a station", () => {
     own.look(3);
     Object.assign(who, { shop: 0, away: false });
     own.look();
-    who.hero.x += 30;
+    who.hero.x += 100;
     own.look(11);
     expect(own.police.units).toHaveLength(0);
     // So far away that none of those who are close by is sent after them.
@@ -663,4 +663,21 @@ describe("out of a station", () => {
     full.look(20);
     expect(full.police.units).toHaveLength(0);
   });
+  test("nor when nobody wanted them any more in between, whatever they do after that", () => {
+    const own = start();
+    const who = own.player(0, 0, { shop: SHOP, away: true });
+    own.police.raided(who, 2);
+    own.police.forgives(who);
+    own.look();
+    own.police.accuse(who, 2);
+    Object.assign(who, { shop: 0, away: false });
+    own.look(20);
+    expect(own.police.units).toHaveLength(0);
+  });
+});
+
+test("their dice are a row of their own, the same on every device", () => {
+  const { police } = start();
+  const row = [0, 1, 2, 3].map((n) => unit(hash(n, 41, 7, 503)));
+  expect([police.dice(), police.dice(), police.dice(), police.dice()]).toEqual(row);
 });
