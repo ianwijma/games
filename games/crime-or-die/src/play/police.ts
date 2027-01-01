@@ -3,58 +3,20 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
+import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import { isHall } from "../shops/company";
 import { KNOWN } from "../shops/lawconsts";
-import { lightAt } from "../sky/day";
 import type { Walker } from "../traffic/walker";
 import { isTank } from "./army";
 import { between, type Spot } from "./between";
 import type { Branch, OpenCar, OwnCar } from "./branch";
-import { Floor } from "./floor";
+import type { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import {
-  ALL_OUT,
-  ALL_ROUND,
-  ARM,
-  ARMY,
-  BARE,
-  type Beat,
-  beatOf,
-  CALL,
-  CREEPS,
-  CRIMES,
-  type Crime,
-  crowdOf,
-  FACE,
-  FORCES,
-  type Force,
-  FROM_CAR,
-  FULL_BAG,
-  forHeat,
-  HIDES,
-  HOLD,
-  IN_STATION,
-  LASTS,
-  MOST_HEAT,
-  NEXT,
-  ONCE,
-  PAYS,
-  RUNS,
-  SLIPS,
-  type Strength,
-  TEAM,
-  UNLIT,
-  UNSEEN,
-  WAR,
-  WINDOW,
-  WORN,
-  WORSE,
-} from "./law";
+import { ALL_OUT, ALL_ROUND, ARM, ARMY, BARE, CALL, CREEPS, CRIMES, FACE, FORCES, FULL_BAG, HIDES, HOLD, IN_STATION, LASTS, MOST_HEAT, NEXT, ONCE, PAYS, RUNS, SLIPS, TEAM, UNSEEN, WAR, WINDOW, WORN, WORSE, beatOf, crowdOf, forHeat, type Beat, type Crime, type Force, type Strength } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { Patrol, type Place } from "./patrol";
@@ -65,10 +27,10 @@ import { follow, spots } from "./police/trail";
 import type { PatrolName, PoliceCar } from "./policecar";
 import type { Eye, File } from "./policefile";
 import type { Premises } from "./premises";
-import { boxAhead } from "./shots";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
+import { allEyes, bareIn, clear, hides, recognises, sees, spies } from "./police/eyes";
 
 /** Seconds until somebody calls for the same player again. */
 const QUIET = 6;
@@ -84,8 +46,6 @@ const SAME = 70;
 const FIRST_STRIP = 8;
 /** Seconds that somebody who aimed still has their turn. */
 const TURN = 0.5;
-/** Whoever goes this many metres below the street cannot be seen from there. */
-const BELOW = 1.2;
 /** The most players in the back of one car. */
 const SEATS = 2;
 /**
@@ -211,8 +171,8 @@ export class Police implements Office {
     const onStreet = victim !== null && victim.indoors === null;
     if (by.shop !== 0 && !onStreet && file.bare < this.now) return;
     const { hero } = by;
-    const saw = this.eyes().some(
-      (e) => this.spies(e, by, loud) || this.sees(e, { x, y }, hero.h, loud),
+    const saw = allEyes(this).some(
+      (e) => spies(this, e, by, loud) || this.sees(e, { x, y }, hero.h, loud),
     );
     if (!saw) {
       if (loud) this.hears(x, y);
@@ -228,14 +188,6 @@ export class Police implements Office {
   /** They shoot out of the shop they are in. For a moment everybody on the street sees them there. */
   bares(who: Guest) {
     if (this.force && !who.police) this.fileOf(who).bare = this.now + BARE;
-  }
-  /** The shop that they shoot out of now, so an officer on the street can see them and shoot back. */
-  private bareIn(who: Guest): Floor | null {
-    const until = this.files.get(who)?.bare ?? Number.NEGATIVE_INFINITY;
-    if (who.shop === 0 || until < this.now) return null;
-    const floor = this.floorOf(who);
-    // A station has no windows.
-    return floor instanceof Floor ? floor : null;
   }
   /** The police want somebody this much, or more than before. They know where they are. */
   accuse(who: Guest, heat: number) {
@@ -284,7 +236,7 @@ export class Police implements Office {
   fires(from: Spot & { h: number }, who: Guest, shaky: number, how: End, at: Shot = {}) {
     const { aims, guns } = this.force ?? { aims: 0, guns: 1 };
     const crowd = crowdOf(this.fileOf(who).guns.size, guns);
-    const into = at.floor ? null : this.bareIn(who);
+    const into = at.floor ? null : bareIn(this, who);
     this.town.shootsAt(from, who, aims * shaky * crowd, how, { ...at, into });
   }
   /**
@@ -298,7 +250,7 @@ export class Police implements Office {
       const free = !who.gone && !who.helpless && !who.law?.cuffs;
       if (file.heat < WAR || !file.seen || !free) continue;
       // On a train nobody gets at them, and in a shop only who is in there too. Unless they shoot out of the window.
-      const into = floor ? null : this.bareIn(who);
+      const into = floor ? null : bareIn(this, who);
       if (!into && ((floor?.id ?? 0) !== who.shop || (who.away && !floor))) continue;
       const at = carOf(who.hero) ?? who.hero;
       const far = between(from, at);
@@ -366,75 +318,19 @@ export class Police implements Office {
     if (!file.seen) file.looks = false;
   }
 
-  // --- Seeing ---
+  // --- Seeing: see `police/eyes.ts` ---
 
-  /**
-   * Whether they know somebody they search for from afar: by the car they sit in, or on foot by how they look. Somebody they
-   * lost only just now they still know, whatever that does.
-   */
   recognises(who: Guest): boolean {
-    const file = this.fileOf(who);
-    const car = carOf(who.hero);
-    if (!file.circle) return true;
-    return car ? car === file.car || this.known.has(car) : file.looks || this.faces.has(who);
+    return recognises(this, who);
   }
-
-  /** Everybody of the police who can see something, also who only drives by. */
-  private eyes(): Eye[] {
-    const out: Eye[] = [];
-    this.each((b) => out.push(...(b.eyes?.() ?? [])));
-    for (const b of this.town.flow.bodies) {
-      if (!this.isTheirs(b.vehicle?.name)) continue;
-      out.push({ x: b.x, y: b.y, h: b.h, dir: Math.atan2(b.dy, b.dx), sight: FROM_CAR });
-    }
-    return out;
-  }
-  /**
-   * Whether one of them sees somebody. A bag that is too full they see from further away (row 84), and in the dark a car without
-   * lamps only from close by (feedback 311).
-   */
-  private spies(e: Eye, who: Guest, loud = false): boolean {
-    const { hero, flashy } = who;
-    if (this.hides(who)) return false;
-    const dim = carOf(hero)?.dim ? 1 - UNLIT * lightAt(this.town.flow.hour).lamps : 1;
-    const more = (flashy ? FULL_BAG.sight : 1) * dim;
-    return this.sees(e, hero, hero.h, loud, more, this.bareIn(who));
-  }
-  /** They sit in a big bin, and nobody of the police saw them get in there. */
   hides(who: Guest): boolean {
-    return who.binned === true && this.files.get(who)?.bin !== "found";
+    return hides(this, who);
   }
   sees(e: Eye, at: Spot, h: number, loud = false, more = 1, into: Floor | null = null): boolean {
-    const [dx, dy] = [at.x - e.x, at.y - e.y];
-    const far = Math.hypot(dx, dy);
-    if (far > e.sight.far * more || Math.abs(e.h - h) > 6) return false;
-    // Down in a storm channel only who is there too sees them, or who stands at its edge.
-    if (h < -BELOW && e.h > -BELOW && far > ALL_ROUND) return false;
-    if (far > ALL_ROUND && !loud) {
-      const ahead = (dx * Math.cos(e.dir) + dy * Math.sin(e.dir)) / far;
-      if (ahead < Math.cos(e.sight.wide)) return false;
-    }
-    return this.clear(e, at, into);
+    return sees(this, e, at, h, loud, more, into);
   }
-  /** Whether no building stands between two spots. `into`: the second one lies in there, so they look through its window. */
   clear(a: Spot, b: Spot, into: Floor | null = null): boolean {
-    const { flow, stands } = this.town;
-    const far = between(a, b);
-    if (into && !into.clear(a, b)) return false;
-    if (far < 1) return true;
-    const [c, s] = [(b.x - a.x) / far, (b.y - a.y) / far];
-    const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
-    const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
-    const own = into?.unit.house;
-    for (const house of flow.finder.housesIn(x0, y0, x1, y1)) {
-      if (own && house.index === own.index && house.island === own.island) continue;
-      for (const w of stands.wallsOf(house)) {
-        if (w.low || w.bar) continue;
-        const at = boxAhead(w, a.x, a.y, c, s);
-        if (at !== null && at < far - 0.2) return false;
-      }
-    }
-    return true;
+    return clear(this, a, b, into);
   }
 
   // --- In a shop or a station: see `police/premises.ts` ---
@@ -541,7 +437,7 @@ export class Police implements Office {
       s.told = true;
       const { hero } = who;
       if (who.away || who.gone || between(hero, s) > HELD.far) continue;
-      if (!eyes.some((e) => this.spies(e, who))) continue;
+      if (!eyes.some((e) => spies(this, e, who))) continue;
       this.sought.delete(who);
       this.accuse(who, HELD.heat);
     }
@@ -561,7 +457,7 @@ export class Police implements Office {
       this.rest();
       return;
     }
-    const eyes = this.eyes();
+    const eyes = allEyes(this);
     for (const who of guests) this.search(this.fileOf(who), eyes);
     this.seeks(eyes);
     this.phones();
@@ -607,8 +503,8 @@ export class Police implements Office {
     else if (file.bin === "out") file.bin = file.heat > 0 && file.seen ? "found" : "hides";
     /** Whether one of them sees them from less than so many metres. */
     const within = (far: number) =>
-      (!who.away || this.bareIn(who) !== null) &&
-      eyes.some((e) => between(e, hero) < far && this.spies(e, who));
+      (!who.away || bareIn(this, who) !== null) &&
+      eyes.some((e) => between(e, hero) < far && spies(this, e, who));
     if (file.heat === 0) {
       const { car, rides } = hero;
       // They still know this car, or this face when it is not too far away.
