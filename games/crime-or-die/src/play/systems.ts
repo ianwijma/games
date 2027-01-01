@@ -11,6 +11,7 @@
  */
 import { STEP, type Steering } from "../drive/car";
 import { Banks } from "../features/banks/rules";
+import { Boats } from "../features/boats/rules";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Casinos } from "../features/casino/rules";
@@ -89,6 +90,7 @@ export const SYSTEM_CLASSES = {
   ships: Ships,
   casinos: Casinos,
   warehouses: Warehouses,
+  boats: Boats,
   desk: Desk,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
@@ -107,8 +109,11 @@ type Owner = (town: Town) => Pick<Required<System>, "has">;
 /** The same for who steers it. */
 type Driver = (town: Town) => Pick<Required<System>, "has" | "wishOf">;
 
-/** Before anybody moves, between the waves and the ramps. */
-export const BEGINS: readonly Step[] = [(town) => town.systems.ships.begin()];
+/** Before anybody moves, and before the town looks for ramps. First the boats: they tell the sea who sailed in the last step. */
+export const BEGINS: readonly Step[] = [
+  (town) => town.systems.boats.begin(),
+  (town) => town.systems.ships.begin(),
+];
 
 /** Ten times a second, at the end of a step of the traffic. Jobs and races are not here: they count their own tenths, in `step`. */
 export const TICKS: readonly Step[] = [

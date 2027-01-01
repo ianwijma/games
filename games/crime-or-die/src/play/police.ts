@@ -49,11 +49,6 @@ import { forgives, patience, search } from "./police/search";
 import { dispatch, follows, raided, sends } from "./police/sending";
 import { follow } from "./police/trail";
 import type { PatrolName, PoliceCar } from "./policecar";
-import { agents } from "./policecars/agents";
-import { boat } from "./policecars/boat";
-import { patrol } from "./policecars/patrol";
-import { riot } from "./policecars/riot";
-import { van } from "./policecars/van";
 import type { Eye, File } from "./policefile";
 import type { Premises } from "./premises";
 import type { Shot } from "./shove";
@@ -64,8 +59,6 @@ import { holdsSpikes } from "./tuning";
 
 /** The kinds of police that are of the police themselves. `branches.ts` puts them in their order, with the helicopter and the army. */
 export const KINDS = { blocks: Blocks, beats: Beats, patrols: Patrols, cutters: Cutters } as const;
-/** What the police and the FBI drive. `policecars.ts` puts them in their order, between those of the army. */
-export const CARS = { riot, van, agents, patrol, boat } as const;
 
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
 interface Lists {

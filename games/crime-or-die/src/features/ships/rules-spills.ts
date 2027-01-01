@@ -257,7 +257,8 @@ export class Spills {
       const [x, y] = onMap(a, b);
       if (town.ground.wet(x, y)) this.floats(x, y, k, { vx: -s * side * 4, vy: c * side * 4 });
     }
-    if (ship.by && !ship.by.police && town.systems.desk.policed()) town.police.accuse(ship.by, HEAT);
+    if (ship.by && !ship.by.police && town.systems.desk.policed())
+      town.police.accuse(ship.by, HEAT);
   }
   /** One of its containers comes up beside it. */
   private floats(x: number, y: number, k: number, goes: { vx: number; vy: number }) {

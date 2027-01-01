@@ -560,6 +560,9 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 - **A getter on `Indoors` or `World` that only hands on** what your part keeps can go: who asked it asks the part, as `me.rooms.kick`. The field of the part stays.
 - **Look whether the name of your new file is free, before you write it.** `play/docks.ts` was there already, about something else: where boats are sold.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
+- **You say that something has no test?** Search for the name of the function in all tests, and not for a file with its name. The wheel of a boat (X10) was tested in `wheel.test.ts`, with that of a car, and got the same tests twice.
+- **`UNORDERED` of `scenes/door.ts` asks where a field is shown.** State that `MOVED` puts back in the town keeps its word in the line of `Town`. A line for your own class does nothing there, and then the scenes are red by the order of a set.
+- **A private method of the town that `townstep.test.ts` listens to, as `waves`,** stands by name in `scripts/refactor/part-plans-town.mjs` and `part-out.test.mjs` too. Only `npm run check` sees that.
 - **Do not repair what you see.** An old bug is an issue on GitHub.
 
 ## Three that are not like the races
@@ -672,7 +675,6 @@ Which line is for whom:
 | `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                      |
 | `wayOut`, `waterDoors` | X25 safehouses |                                                                              |
 | `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                 |
-| `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                          |
 | `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                             |
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `pierholes.ts`: `viewground.ts` paints the holes |
 
@@ -683,7 +685,7 @@ Which line is for whom:
 the hook of who works one is in `me`, with whoever plays.
 
 **A drawing that a hub needs in the middle of its own (X07)** is no drawer. `loose.ts` lays a boat in the water, draws it, and goes on with the next. For the ships there is a list for that, `draw/hulls.ts`, asked by the name
-of the vehicle, and `draw/hullpart.ts` says what one is. **Such a list is right when two hubs ask for the same thing, and a next feature can use it too,** as the boats (X10) can. Only one place asks, and nobody comes after you? Then the file stays in
+of the vehicle, and `draw/hullpart.ts` says what one is. **Such a list is right when two hubs ask for the same thing, and a next feature can use it too.** Only one place asks, and nobody comes after you? Then the file stays in
 `draw/`, as with the cranes. It is a look-up and no walk along a list: it is asked in every picture, for each loose boat and for each container ship far away.
 
 ## What the pilot did not prove

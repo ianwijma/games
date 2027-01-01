@@ -59,12 +59,11 @@ function start() {
   return { town, flow, trailer, hears };
 }
 
-test("before anybody moves: the waves, the list, and then the ramps", () => {
+test("before anybody moves: the list, and then the ramps", () => {
   const { town, hears } = start();
-  hears("waves", "waves");
   hears("rampsNear", "ramps");
   town.begin();
-  expect(said).toEqual(["waves", "BEGINS", "ramps"]);
+  expect(said).toEqual(["BEGINS", "ramps"]);
 });
 
 test("a step: one list, the cars, another list, the trailers, and the cars again", () => {

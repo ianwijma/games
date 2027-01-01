@@ -125,6 +125,20 @@ const ON_A_PAGE: {
     ...{ scene: "same", forgets: "same", broken: "same" },
   },
   warehouses: { liftGate: "page", loadsUp: "page" },
+  boats: {
+    // How one is held goes up, and comes in again. A wreck goes down by itself there, and is only gone when the owner's device says so.
+    ...{ moors: "page", holds: "page", goesUnder: "page" },
+    // A page sails its own boat, and one that nobody steers glides and drifts there until there is news. So does what its wake does.
+    ...{ begin: "same", sails: "same", drifts: "same" },
+    // For the owner's device alone: what a boat was tied to comes loose there.
+    slips: "same",
+  },
+  desk: {
+    // There are no police on a page: how strong they are it heard, and what somebody does goes up.
+    ...{ forces: "page", suspects: "page", caught: "page", yields: "page", spikes: "page" },
+    // It asks `forces`, so that of the page.
+    policed: "same",
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */

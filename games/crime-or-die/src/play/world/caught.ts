@@ -52,7 +52,9 @@ export class Caught extends Part {
   /** They stand in a station of a city that has police. */
   private get guarded(): Inside | null {
     const { inside, town } = this.me;
-    return inside?.unit.mall?.civic?.site.what === "police" && town.systems.desk.policed() ? inside : null;
+    return inside?.unit.mall?.civic?.site.what === "police" && town.systems.desk.policed()
+      ? inside
+      : null;
   }
   /**
    * Something the police in a station do not like (row 322): `person` is who they hit, or null when they take something or

@@ -96,7 +96,8 @@ const REACHES: [
   [
     "strips",
     80,
-    ({ live }) => puts(live.town.systems.desk.strips, { id: 1, ...SEA, dir: 1, long: 5, out: true }),
+    ({ live }) =>
+      puts(live.town.systems.desk.strips, { id: 1, ...SEA, dir: 1, long: 5, out: true }),
   ],
   [
     "air",

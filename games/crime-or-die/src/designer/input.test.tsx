@@ -979,7 +979,9 @@ describe("what comes and goes", () => {
       };
       then("flat tyres", () => sitsIn(car("merrow", { flat: true })));
       then("another car with flat tyres", () => sitsIn(car("merrow", { flat: true })));
-      then("a bridge", () => me.town.systems.desk.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 }));
+      then("a bridge", () =>
+        me.town.systems.desk.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 }),
+      );
       const calm = () => {
         law({ heat: 0 });
         me.town.systems.desk.closed.push({ x: 0, y: 0, dx: 1, dy: 0, half: 9 });

@@ -27,6 +27,7 @@
  * - It takes nothing from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file, not even a type.
  */
 import { BanksOnPage } from "../features/banks/page";
+import { BoatsOnPage } from "../features/boats/page";
 import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { CasinosOnPage } from "../features/casino/page";
@@ -71,6 +72,7 @@ export interface PageSystems extends Systems {
   readonly ships: ShipsOnPage;
   readonly casinos: CasinosOnPage;
   readonly warehouses: WarehousesOnPage;
+  readonly boats: BoatsOnPage;
   readonly desk: DeskOnPage;
 }
 /**
@@ -101,6 +103,7 @@ export const PAGE_CLASSES: {
   ships: ShipsOnPage,
   casinos: CasinosOnPage,
   warehouses: WarehousesOnPage,
+  boats: BoatsOnPage,
   desk: DeskOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>

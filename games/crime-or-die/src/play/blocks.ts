@@ -98,7 +98,11 @@ export class Blocks implements Branch {
     const { town } = this.police;
     const all = [...this.closed.flatMap((c) => c.strip ?? []), ...this.traps.map((t) => t.strip)];
     town.systems.desk.strips.splice(0, town.systems.desk.strips.length, ...all);
-    town.systems.desk.closed.splice(0, town.systems.desk.closed.length, ...this.closed.map((c) => c.mouth));
+    town.systems.desk.closed.splice(
+      0,
+      town.systems.desk.closed.length,
+      ...this.closed.map((c) => c.mouth),
+    );
   }
 
   // --- Bridges ---

@@ -1,7 +1,7 @@
 /** The police at heat 3: how you get there, shots, ramming, closed bridges, spikes, and trams that still take you. */
 import { describe, expect, test, vi } from "vitest";
 import { drive, HANDS_OFF, parked, STEP, speedOf } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
+import { colourOf, vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
@@ -402,9 +402,13 @@ describe("a closed bridge", () => {
     // First the spikes, then the cars, and the officers behind those.
     expect(at(lies)[0]).toBeLessThan(-3);
     expect(at(me.hero)[0]).toBeLessThan(at(lies)[0]);
+    // Cars out of nowhere, with the looks of the police, and nothing before that.
+    const vehicle = vehicleOf("patrol");
+    const looks = { vehicle, colour: colourOf(vehicle, 0.5), dice: 0.5, from: "" };
     for (const u of posts) {
       expect(u.onStreet).toHaveLength(1);
       expect(u.manned).toBe(true);
+      expect(u.car).toMatchObject(looks);
     }
   });
 

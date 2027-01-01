@@ -12,6 +12,7 @@ import { Slots } from "../casino/slots";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { Army } from "../features/army/rules";
+import { Hopping, Mooring } from "../features/boats/player";
 import { Burgling } from "../features/burglary/player";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
@@ -78,8 +79,6 @@ import { Climbing } from "../play/world/climbing";
 import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
 import { Helping } from "../play/world/helping";
-import { Hopping } from "../play/world/hopping";
-import { Mooring } from "../play/world/mooring";
 import { Nitro } from "../play/world/nitro";
 import { Payouts } from "../play/world/payouts";
 import { Special } from "../play/world/special";
@@ -193,6 +192,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.ferrycars": "passengers",
     ...{ "systems.rafts": "rafts", "systems.rafts.rafted": "rafted" },
     "systems.rafts.floats": "floats",
+    ...{ "systems.boats.moored": "moored", "systems.boats.sailed": "sailed" },
+    "systems.boats.heldAt": "heldAt",
     ...{ "systems.casinos": "casinos", "systems.casinos.table": "table" },
     ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
     // The rules have `eyes` of their own: those of each house.
@@ -340,6 +341,7 @@ const WITHOUT: Fields = [
 ];
 /** Maps and sets in which the game only looks things up. Of all others the order counts, because the game goes through them. */
 const UNORDERED: Fields = [
+  // `sailed` is of the boats, but `MOVED` shows it in the town, and this asks where it is shown.
   [Town, "brawls chains known sailed worn"],
   [Police, "stops"],
   [Sailing, "known"],

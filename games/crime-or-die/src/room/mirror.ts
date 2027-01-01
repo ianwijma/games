@@ -4,7 +4,6 @@
  * version of the owner's device takes over. What they did goes there as reports. No screen.
  */
 import { knocked } from "../drive/boat";
-import { type Moor, ROPE } from "../drive/drift";
 import { crashTips, tiltOf } from "../drive/heft";
 import { isBoat, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
@@ -811,8 +810,6 @@ export class Mirror extends Town {
     if (homeOf(key)) this.send(["glass", key, x, y, vx, vy]);
     else this.send(["panel", key, vx, vy]);
   }
-  /** A wreck that goes down does that here as well, all of them in `step`. When it is gone the owner's device says. */
-  override goesUnder() {}
   /** What is below a car that comes down from a crane, the owner's device says. */
   override crush() {}
   override uncouple(car: Loose): boolean {
@@ -890,23 +887,6 @@ export class Mirror extends Town {
   override respray(car: Loose, colour: Loose["colour"]) {
     super.respray(car, colour);
     this.send(["paint", this.refTo(car), colour]);
-  }
-
-  // --- How a boat is held ---
-
-  override moors(who: Guest, car: Loose, moor: Moor | null) {
-    super.moors(who, car, moor);
-    this.send(["moor", this.refTo(car), moor?.rope ?? -1, car.x, car.y]);
-    // The news of now still says how it was.
-    this.heldAt.set(car, this.now);
-  }
-  /** When this page itself tied a boat up or let it go. */
-  private readonly heldAt = new WeakMap<Loose, number>();
-  /** The town says how a boat is held. Where its anchor lies is about where the boat is now. */
-  holds(car: Loose, how: "tie" | "anchor" | null) {
-    if (this.now - (this.heldAt.get(car) ?? Number.NEGATIVE_INFINITY) < 2) return;
-    if (how === null) car.moor = null;
-    else car.moor ??= { x: car.x, y: car.y, rope: how === "tie" ? 0 : ROPE };
   }
 
   override helpUp(friend: string) {
