@@ -3,14 +3,14 @@
  * off. There are always two cars of the team, with another step in each. On a real street: `tuning.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { driveOf, parked, STEP, speedOf } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { badgeOf } from "./garage";
-import type { Loose } from "./loose";
-import { FILLS, Tank } from "./nitrotank";
-import { BOOST, burstOf, PLAIN, type Tune, WILD } from "./tuning";
-import type { Wish, World } from "./world";
-import { Nitro } from "./world/nitro";
+import { driveOf, parked, STEP, speedOf } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { badgeOf } from "../../play/garage";
+import type { Loose } from "../../play/loose";
+import { BOOST, burstOf, PLAIN, type Tune, WILD } from "../../play/tuning";
+import type { Wish, World } from "../../play/world";
+import { Nitro } from "./player";
+import { FILLS, Tank } from "./rules-tank";
 
 const [SMALL, BIG]: Tune[] = [
   { nitro: 1, tyres: 0 },

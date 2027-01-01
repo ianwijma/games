@@ -1,7 +1,7 @@
 /** The cars of the team that stand somewhere in the city. */
-import type { PlacePart } from "../placepart";
-import { farFrom } from "../placewords";
-import type { World } from "../world";
+import type { PlacePart } from "../../play/placepart";
+import { farFrom } from "../../play/placewords";
+import type { World } from "../../play/world";
 
 export const ownCars: PlacePart<World["ownCars"][number]> = {
   list: ({ ownCars, hero }) => ({

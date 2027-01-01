@@ -37,6 +37,7 @@ import { Desk } from "./police";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";
+import { Safehouses } from "./waterdoor";
 
 /**
  * One part of the rules with a state of its own, such as the boat races. It has only those of these that it needs.
@@ -104,6 +105,7 @@ export const SYSTEM_CLASSES = {
   dealers: Dealers,
   finds: Finds,
   desk: Desk,
+  safehouses: Safehouses,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
