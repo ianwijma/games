@@ -43,7 +43,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings.ts`         |
 | A casino game           | `casino/gamedef.ts` says how. Lines in `games.ts`, `makers.ts`, and `designer/panels.ts`   |
-| A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`   |
+| A job for the group     | `play/jobcard.ts` says how. A file in `play/`, a line in `play/jobs.ts`, and its picture   |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`  |
 | A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                               |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`  |

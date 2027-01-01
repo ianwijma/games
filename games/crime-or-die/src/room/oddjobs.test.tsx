@@ -226,6 +226,15 @@ describe("the clues of a container", () => {
     expect(small(2, "lift")).toBe("Only you know of the next one");
     expect(small(5, "haul")).toBe("You know of the next one");
   });
+  test("only among the containers: another job shows no clue, and nobody hears anything", () => {
+    const job = sightOf({ said: 0, clues: [["pile", 1]] });
+    line(nowOf(), { job });
+    expect(texts("strong")).toEqual(["Load the van. More pays more"]);
+    expect(box.querySelector(".cod-job-clues")).toBeNull();
+    line(nowOf({ id: "swing-shift", step: "seek" }), { job });
+    expect(texts("strong")).toEqual(["Shoes! This is the one"]);
+    expect(texts(".cod-job-clues li")).toEqual(["It stands by itself"]);
+  });
   test("without any there is nothing", () => {
     expect(clues(FOUR, "seek", [])).toEqual([]);
     line(nowOf());
@@ -306,6 +315,9 @@ describe("the question to join", () => {
     line(null);
     expect(box.innerHTML).toBe("");
     line(nowOf(), { me: null });
+    expect(box.innerHTML).toBe("");
+    // Who does not play is not asked either.
+    line(nowOf({ phase: "asks", crew: ["bo"] }), { me: null });
     expect(box.innerHTML).toBe("");
     // One that goes on is only for who is in it.
     line(nowOf({ crew: ["bo"] }));
