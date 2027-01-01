@@ -41,6 +41,7 @@ import { RacesOnPage } from "../features/races/page";
 import { RaftsOnPage } from "../features/rafts/page";
 import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
+import { Ragdolls } from "../play/dolls";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { ShellsOnPage } from "./mirror/shells";
@@ -102,6 +103,7 @@ export const PAGE_CLASSES: {
   casinos: CasinosOnPage,
   warehouses: WarehousesOnPage,
   boats: BoatsOnPage,
+  ragdolls: Ragdolls,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

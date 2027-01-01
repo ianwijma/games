@@ -532,7 +532,7 @@ export class Fight extends Part {
     const { gun, swings } = this.arm;
     const cause = gun?.shot === "bullets" ? "shot" : swings ? "swing" : "blow";
     const who = walker ?? company?.people[person ?? -1];
-    if (who) town.dolls.because(who, cause);
+    if (who) town.systems.ragdolls.because(who, cause);
     if (walker) {
       town.punch(walker, much, blow.vx, blow.vy, me, blow.hurts);
     } else if (company && person !== undefined) town.brawl(company, person, much, blow, me);

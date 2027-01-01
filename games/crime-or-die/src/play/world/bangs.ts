@@ -55,7 +55,7 @@ export function quake(me: World, x: number, y: number, reach: number) {
     if (far >= reach || p.down > 0 || Math.abs(company.heightOf(p) - hero.h) > APART) return;
     const push = 5 * (1 - far / reach) + 1.5;
     const blow = { vx: (dx / far) * push, vy: (dy / far) * push, hurts: true };
-    town.dolls.because(p, "blast");
+    town.systems.ragdolls.because(p, "blast");
     town.brawl(company, n, 100, { ...blow, burns: far < reach / 2 }, me);
   });
 }

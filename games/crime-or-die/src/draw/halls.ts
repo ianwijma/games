@@ -14,7 +14,7 @@ const FAR_FOLK = 60;
 /** Everybody who walks through a station. */
 function drawHall(life: Life, s: Solids, hall: Concourse, world: World, clock: number) {
   const { mess, hero } = world;
-  const { dolls } = world.town;
+  const { ragdolls } = world.town.systems;
   for (const p of hall.people) {
     if (p.job === "gone" || Math.hypot(p.a - hero.x, p.b - hero.y) > FAR_FOLK) continue;
     const h = hall.heightOf(p);
@@ -22,7 +22,7 @@ function drawHall(life: Life, s: Solids, hall: Concourse, world: World, clock: n
     const up = h - hero.h;
     if (hall.deep && up > 2.4) continue;
     const own = hall.deep && up < -2.4 ? life.low : s;
-    const doll = dolls.of(p);
+    const doll = ragdolls.of(p);
     const at = { x: p.a, y: p.b, dx: p.da, dy: p.db, z: h, steps: p.steps, pace: p.v };
     if (doll) drawDoll(own, p.look, doll, false, doll.asleep && !p.hurt ? clock : null);
     else {

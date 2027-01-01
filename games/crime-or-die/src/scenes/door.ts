@@ -45,7 +45,7 @@ import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
 import { Dealers } from "../play/dealers";
-import { Dolls } from "../play/dolls";
+import { Ragdolls } from "../play/dolls";
 import { feels as feelsOf } from "../play/feels";
 import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
@@ -198,6 +198,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
     // The rules have `eyes` of their own: those of each house.
     "systems.casinos.sees": "eyes",
+    // Its counter had a name that the town calls in a system.
+    ...{ "systems.ragdolls": "dolls", "systems.ragdolls.steps": "dolls!.tick" },
     // The pieces of a page, in `room/mirror/`.
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
@@ -357,7 +359,7 @@ const UNORDERED: Fields = [
   [Callers, "free looks panics watched"],
   [Combos, "areas models"],
   [Burglaries, "rooms"],
-  [Dolls, "causes"],
+  [Ragdolls, "causes"],
   [Hoses, "known leaving"],
   [Jobs, "passed"],
   [Mess, "bled wet winces"],
@@ -838,7 +840,7 @@ export const firefightersIn = ({ flow }: Town) =>
 /** What flies now and did not come down yet. */
 export const inTheAir = ({ shells }: Town) => shells.all;
 /** The bodies that a page works out. */
-export const dollsOn = ({ town }: World) => town.dolls;
+export const dollsOn = ({ town }: World) => town.systems.ragdolls;
 /** Everything that is broken or gone, by its name. */
 export const goneIn = ({ stands }: Town): ReadonlySet<string> => stands.taken;
 /** Somebody gets this weapon with a box of bullets, has nothing else, and holds it. */

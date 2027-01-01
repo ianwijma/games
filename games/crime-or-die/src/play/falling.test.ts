@@ -55,7 +55,7 @@ const start = () => {
     hurt: vi.spyOn(me, "hurt").mockImplementation(nothing),
     aches: vi.spyOn(me.belts, "aches").mockImplementation(nothing),
     smear: vi.spyOn(town.mess, "smear").mockImplementation(nothing),
-    doll: vi.spyOn(town.dolls, "of").mockReturnValue(null),
+    doll: vi.spyOn(town.systems.ragdolls, "of").mockReturnValue(null),
   };
   me.climbs.leapt = false;
   const move = () => me.move(HANDS);
@@ -565,7 +565,7 @@ describe("where they lie", () => {
     const own = start();
     const rests = vi.spyOn(own.town.mess, "rests").mockImplementation(nothing);
     const gotUp = vi.spyOn(own.town.mess, "gotUp").mockImplementation(nothing);
-    const pool = vi.spyOn(own.town.dolls, "pool").mockReturnValue(null);
+    const pool = vi.spyOn(own.town.systems.ragdolls, "pool").mockReturnValue(null);
     Object.assign(own.hero, { down: 1, z: 0, vz: 0, vx: 0, vy: 0 });
     const all = { ...own, rests, gotUp, pool };
     so(all);
@@ -581,7 +581,7 @@ describe("where they lie", () => {
     expect(badly.rests.mock.lastCall?.[3]).toBeCloseTo(1, 9);
     // Under their head, when their ragdoll knows where that is.
     const own = start();
-    vi.spyOn(own.town.dolls, "pool").mockReturnValue({ x: 1, y: 2, size: 0.7 });
+    vi.spyOn(own.town.systems.ragdolls, "pool").mockReturnValue({ x: 1, y: 2, size: 0.7 });
     const under = vi.spyOn(own.town.mess, "rests").mockImplementation(nothing);
     own.hero.down = 1;
     own.move();
