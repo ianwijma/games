@@ -19,6 +19,7 @@
  */
 import { HELICOPTERS } from "../features/helicopters/draw";
 import { HOLDUPS } from "../features/holdups/draw";
+import { drawGivers, drawJob } from "../features/jobs/draw";
 import { OIL } from "../features/oil/draw";
 import { RACES } from "../features/races/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
@@ -30,7 +31,6 @@ import { drawBites, drawFronts } from "./fronts";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawHits } from "./hitlist";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";
-import { drawGivers, drawJob } from "./jobs";
 import { drawLasers, drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";

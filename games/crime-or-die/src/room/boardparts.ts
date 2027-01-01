@@ -20,7 +20,7 @@ import { bank } from "../features/banks/hud";
 import { till } from "../features/holdups/hud";
 // Its own row: in the folder of the jobs it stands here too, and then its sheet does so already.
 
-import { call, talk } from "./boardparts/jobs";
+import { call, talk } from "../features/jobs/hud";
 
 // The others.
 

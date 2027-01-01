@@ -8,7 +8,7 @@
 import type { Quit } from "../designer/phone";
 // Its own row: in the folder of the jobs it comes first too, and then its sheet stands here already.
 
-import { oddJobs } from "./apps/jobs";
+import { oddJobs } from "../features/jobs/app";
 
 // The others.
 

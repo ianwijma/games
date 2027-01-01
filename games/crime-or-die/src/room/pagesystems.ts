@@ -33,11 +33,11 @@ import { DocksOnPage } from "../features/docks/page";
 import { FerryCars } from "../features/ferrycars/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
+import { JobsOnPage } from "../features/jobs/page";
 import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { JobsOnPage } from "./mirror/jobs";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 

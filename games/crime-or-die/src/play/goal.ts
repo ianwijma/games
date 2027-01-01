@@ -1,5 +1,5 @@
 /** Where somebody goes: a place on the maps, or what their job is about. */
-import type { SPOTS } from "./jobsight";
+import type { SPOTS } from "../features/jobs/types";
 
 export interface Spot {
   x: number;

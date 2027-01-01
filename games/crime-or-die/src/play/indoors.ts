@@ -9,6 +9,8 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { deposit, teller } from "../features/banks/player";
 import { Burgling } from "../features/burglary/player";
 import type { Break, Haul } from "../features/burglary/types";
+import { offers, talks } from "../features/jobs/player";
+import type { Giver, JobId } from "../features/jobs/types";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import type { Gear } from "../people/arms";
@@ -63,7 +65,6 @@ import { Rooms } from "./indoors/rooms";
 import { Selling } from "./indoors/selling";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
-import type { Giver, JobId } from "./jobsight";
 import { noLaw } from "./law";
 import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
@@ -73,7 +74,6 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, noOwn, type OwnSteps } from "./upgrades";
 import type { WantedCar } from "./wanted";
-import { offers, talks } from "./world/chores";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];

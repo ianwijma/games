@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 // Its own row: in the folder of the jobs it comes first too.
 
-import { todayOf } from "./round/jobs";
+import { todayOf } from "../features/jobs/round";
 
 // The others.
 

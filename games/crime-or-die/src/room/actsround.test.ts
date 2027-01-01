@@ -5,10 +5,10 @@
 import { GameError } from "@games/game";
 import { describe, expect, test } from "vitest";
 import type { Rgb } from "../drive/vehicles";
+import { JOB_IDS } from "../features/jobs/rules-list";
+import { ASKED, NO_JOBS } from "../features/jobs/types";
 import { LATE, START } from "../people/arms";
 import { noGarage } from "../play/garage";
-import { JOB_IDS } from "../play/joblist";
-import { ASKED, NO_JOBS } from "../play/jobsight";
 import { NOTHING_WANTED } from "../play/wanted";
 import { tidyConfig } from "./config";
 import { game } from "./game";

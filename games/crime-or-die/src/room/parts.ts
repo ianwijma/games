@@ -14,6 +14,7 @@
  */
 import { CRANES } from "../features/docks/wire";
 import { AIR } from "../features/helicopters/wire";
+import { JOB, LOCKED } from "../features/jobs/wire";
 import { RACES } from "../features/races/wire";
 import type { Around } from "./around";
 import type { Hearing, Host, PageHost, WirePart } from "./part";
@@ -23,7 +24,6 @@ import { CARS, TRAILERS } from "./wire/cars";
 import { BARRED, TABLE, WATCHED } from "./wire/casino";
 import { BAGS, DROPS } from "./wire/finds";
 import { FIRES, HOSES, JETS, POOLS } from "./wire/fire";
-import { JOB, LOCKED } from "./wire/job";
 import { CLOSED, LAW, STRIPS } from "./wire/law";
 import type { Near, Packs } from "./wire/near";
 import { WALKERS } from "./wire/people";

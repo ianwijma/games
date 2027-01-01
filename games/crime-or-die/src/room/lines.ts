@@ -7,7 +7,7 @@
  */
 // Its own row: in the folder of the jobs it comes first too.
 
-import { JOBS } from "./boardparts/jobs";
+import { JOBS } from "../features/jobs/hud";
 
 // The others.
 
