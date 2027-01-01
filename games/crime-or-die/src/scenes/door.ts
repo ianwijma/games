@@ -194,6 +194,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.rafts.floats": "floats",
     ...{ "systems.boats.moored": "moored", "systems.boats.sailed": "sailed" },
     "systems.boats.heldAt": "heldAt",
+    // Who buys stolen things: a field of the town until it was a system.
+    "systems.dealers": "dealers",
     ...{ "systems.casinos": "casinos", "systems.casinos.table": "table" },
     ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
     // The rules have `eyes` of their own: those of each house.
@@ -203,6 +205,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.drivein.fronts": "fronts",
     ...{ "systems.fire.spread": "spread", "systems.fire.hoses": "hoses" },
     ...{ "systems.fire.all": "fires", "systems.fire.lines": "lines" },
+    "systems.glass": "shards",
     ...{ "systems.desk.strips": "strips", "systems.desk.closed": "closed" },
     ...{ "systems.desk.rolled": "rolled", "systems.desk.strength": "strength" },
     // The pieces of a page, in `room/mirror/`.
@@ -315,7 +318,6 @@ const WITHOUT: Fields = [
   [Floors, "decks garages highways hollows"],
   [Ground, "flow piers rivers shores world"],
   [Ferries, "lines"],
-  [Dealers, "works"],
   [Travels, "stations vehicles"],
   [Concourse, "trains walk"],
   [StationPlan, "walk"],
@@ -519,7 +521,7 @@ const arePiersWhole = ({ ground, systems }: Town): boolean =>
 function aboutPiers(town: Town): object | undefined {
   if (arePiersWhole(town)) return undefined;
   const [berths, doors, { sturdy }] = [town["berths"], town["byWater"], town.systems.rafts];
-  return { berths: Object.fromEntries(berths), doors, sturdy, docks: town.dealers["pads"] };
+  return { berths: Object.fromEntries(berths), doors, sturdy, docks: town.systems.dealers["pads"] };
 }
 /** When the next lorry can turn in at a gate. How a yard lies follows from the map, and is worked out at the first question. */
 function busyYards(freight: Freight): Readonly<Record<string, number>> {
@@ -636,7 +638,7 @@ export const beforeBay = (den: Unit, place: number): [x: number, y: number] => {
 export type { Dealer, Pad } from "../play/dealers";
 export type { Wanted } from "../play/wanted";
 /** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
-export const buyersIn = (town: Town) => town.dealers;
+export const buyersIn = (town: Town) => town.systems.dealers;
 export { temperOf, toolOf } from "../people/temper";
 /** Whoever sits in a car that somebody hit, and what they are up to now. */
 export const driversIn = (town: Town) => town.drivers;
@@ -728,7 +730,7 @@ export type { Plank } from "../traffic/planks";
  */
 export const waterOf = (town: Town) => ({
   get buyers() {
-    return town.dealers.all;
+    return town.systems.dealers.all;
   },
   get ferries() {
     return town.flow.ferries;

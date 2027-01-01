@@ -528,7 +528,9 @@ describe("what flies", () => {
       return `${spot(x, y)} size ${size ?? "usual"}`;
     });
     write("show", ({ kind, size }: { kind: string; size: number }) => `${kind} ${size}`);
-    write("throughWindow", (x: number, y: number) => spot(x, y));
+    vi.spyOn(town.systems.glass, "throughWindow").mockImplementation((x, y) => {
+      log.push(`throughWindow ${spot(x, y)}`);
+    });
     write("flash", (kind: string, x: number, y: number) => `${kind} ${spot(x, y)}`);
     write("throwsDown", (x: number, y: number) => spot(x, y));
     for (const name of ["catches", "light"] as const) {
@@ -577,6 +579,30 @@ describe("what flies", () => {
         }),
       ),
     );
+  });
+
+  test("a bottle and a firework go through a window as high as they came, for who threw them, and not in a shop", () => {
+    for (const [id, shop, many] of [
+      ["molotov", 0, 1],
+      ["fireworks", 0, 1],
+      ["rocket", 0, 0],
+      ["molotov", 77, 0],
+      ["fireworks", 77, 0],
+    ] as const) {
+      const { town, shells } = air(numberOfArm(id), shop);
+      const [shell] = shells.all;
+      if (!shell) throw new Error(`${id} does not fly`);
+      vi.spyOn(town, "closest").mockReturnValue(null);
+      // Off the deck of a ship: its fire falls down to the sea, and a window is still asked at the height where it was.
+      const under = vi.spyOn(town.systems.ships, "under");
+      under.mockImplementation((x) => (x === shell.x ? {} : null) as never);
+      const bob = { name: "bob" } as unknown as typeof shell.by;
+      Object.assign(shell, { h: 0.4, by: bob });
+      const through = vi.spyOn(town.systems.glass, "throughWindow").mockImplementation(() => {});
+      for (let k = 0; k < 400 && shells.all.length > 0; k++) shells.step();
+      const calls = through.mock.calls.map(([, , h, by]) => [h, by]);
+      expect([id, shop, calls]).toEqual([id, shop, many ? [[0.4, bob]] : []]);
+    }
   });
 
   test("how high each one is three metres on: what comes down goes up first, and the others fly straight", () => {

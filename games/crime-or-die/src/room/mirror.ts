@@ -10,7 +10,6 @@ import { hashText } from "../map/num";
 import { heightAt } from "../map/terrain";
 import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
-import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
 import { lastsFor, SWIMS } from "../play/effects";
 import { DEALS, type Deal } from "../play/garage";
@@ -819,16 +818,6 @@ export class Mirror extends Town {
     super.couple(car);
     const taken = before.find((t) => !this.trailers.includes(t));
     if (taken) this.send(["hook", taken.id]);
-  }
-  override sell(car: Loose, pad: Pad): number | null {
-    const price = super.sell(car, pad);
-    if (price !== null) this.paid = this.send(["sell"]);
-    return price;
-  }
-  override unloads(car: Loose, pad: Pad): number | null {
-    const price = super.unloads(car, pad);
-    if (price !== null) this.paid = this.send(["sell"]);
-    return price;
   }
   override mend(car: Loose) {
     super.mend(car);

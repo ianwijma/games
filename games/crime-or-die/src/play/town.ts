@@ -1,8 +1,8 @@
 /**
- * The town that everybody plays in: cars that came loose, trailers, wreckage, fire and who buys stolen
- * things. It works on top of the traffic: a car that is hit or taken leaves the traffic and becomes a real
- * one with weight. It knows who plays as `guests`, but not how they walk or drive. No screen, no keys and no
- * dice of its own, so the device of one player can run it for all of them.
+ * The town that everybody plays in: cars that came loose, trailers, wreckage and fire. It works on top of the
+ * traffic: a car that is hit or taken leaves the traffic and becomes a real one with weight. It knows who plays as
+ * `guests`, but not how they walk or drive. No screen, no keys and no dice of its own, so the device of one player
+ * can run it for all of them.
  */
 import { type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
 import type { Moor } from "../drive/drift";
@@ -30,9 +30,7 @@ import { Blows } from "./blows";
 import { policeOf } from "./branches";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
-import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
-import type { Dock } from "./docks";
 import type { BagMark, Drop } from "./drop";
 import { type Effect, lastsFor, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
@@ -48,7 +46,6 @@ import type { Muzzle } from "./muzzle";
 import { type Nearby, Stands } from "./nearby";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
-import { Shards } from "./shards";
 import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
@@ -89,7 +86,7 @@ import {
   wayRound,
   waysRound,
 } from "./town/blows";
-import { berth, berthAt, boatsNear, docks, marinas, mooringNear, waterDoors } from "./town/boats";
+import { berth, berthAt, boatsNear, marinas, mooringNear, waterDoors } from "./town/boats";
 import {
   again,
   allJump,
@@ -155,7 +152,6 @@ import {
   rubble,
   smash,
   tearDown,
-  throughWindow,
   throwsDown,
   together,
 } from "./town/rubble";
@@ -168,10 +164,7 @@ import {
   reaches,
   remembers,
   runsDry,
-  sell,
   tally,
-  trade,
-  unloads,
   welcomes,
 } from "./town/shops";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
@@ -193,7 +186,6 @@ export class Town {
   readonly stands: Stands;
   readonly ground: Ground;
   readonly floors: Floors;
-  readonly dealers: Dealers;
   /** What lies on the street to pick up. */
   readonly supplies: Supplies;
   /** Dogs that ran away from whoever walked them. */
@@ -243,12 +235,6 @@ export class Town {
       this.berths.clear();
     };
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
-    this.dealers = new Dealers(
-      flow.city,
-      flow.works,
-      () => flow.time,
-      () => this.docks(),
-    );
     this.supplies = new Supplies(this);
     this.systems = this.makesSystems();
     flow.rescue.avoids = (w) => this.police.army.inWar(w);
@@ -376,7 +362,7 @@ export class Town {
   }
   set shared(steps: SharedSteps | null) {
     this.steps = steps;
-    this.dealers.better = steps?.cars ?? 0;
+    this.systems.dealers.better = steps?.cars ?? 0;
     this.systems.jobs.better = steps?.jobs ?? 0;
   }
   /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
@@ -944,7 +930,7 @@ export class Town {
     { bruises: number; struck: number; paid: number; floored: number; until: number }
   >();
 
-  // --- People in shops, and selling: see `town/shops.ts` ---
+  // --- People in shops: see `town/shops.ts` ---
 
   isFloored(shop: number, n: number): boolean {
     return isFloored(this, shop, n);
@@ -983,15 +969,6 @@ export class Town {
   reaches(by: Guest | null, to: Guest): boolean {
     return reaches(this, by, to);
   }
-  sell(car: Loose, pad: Pad): number | null {
-    return sell(this, car, pad);
-  }
-  unloads(car: Loose, pad: Pad): number | null {
-    return unloads(this, car, pad);
-  }
-  trade() {
-    return trade(this);
-  }
   /** Who went down for good in a shop that no page had ready yet: they lie there when somebody comes in. By the shop. */
   readonly fallen = new Map<number, { n: number; until: number }[]>();
   /** Who runs around on fire, until when, and who did it. */
@@ -1029,9 +1006,6 @@ export class Town {
   isOut(who: Guest): boolean {
     return isOut(this, who);
   }
-  throughWindow(x: number, y: number, h: number, by: Guest | null) {
-    return throughWindow(this, x, y, h, by);
-  }
   tearDown(
     key: string,
     x: number,
@@ -1068,9 +1042,6 @@ export class Town {
     return trample(this, cart, vx, vy, by);
   }
 
-  /** What an explosion does to the shops round it: their windows, who is behind those, and fire. */
-  readonly shards = new Shards(this);
-
   // --- What an explosion does to walls, and what is not paid for yet: see `blows.ts` ---
 
   /**
@@ -1092,9 +1063,6 @@ export class Town {
   }
   get waterDoors(): readonly WaterDoor[] {
     return waterDoors(this);
-  }
-  docks(): Dock[] {
-    return docks(this);
   }
   mooringNear(x: number, y: number): Kerb | undefined {
     return mooringNear(this, x, y);

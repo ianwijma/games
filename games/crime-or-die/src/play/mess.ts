@@ -1,6 +1,9 @@
 /**
  * What a crash leaves behind: spots and trails of blood, pieces of wreckage that fly off burning, and
  * whoever is on fire. Only to look at: nothing here stops anybody. No screen.
+ *
+ * **It is one class on purpose, and no feature.** Everything in the game leaves its marks here, and one counter of dice runs through blood,
+ * pieces and sparks. Cut by subject, each half would have to share that counter, or the same crash would look different.
  */
 import { hash, unit } from "../map/num";
 

@@ -305,7 +305,7 @@ describe("the end", () => {
       expect(t.town.systems.ships.all.length, seed).toBe(1);
       const { quay } = (t.jobs as unknown as { run: { quay: { x: number; y: number } } }).run;
       expect(t.town.ground.wet(quay.x, quay.y), seed).toBe(true);
-      const cranes = t.town.dealers.all.filter((p) => p.what === "export");
+      const cranes = t.town.systems.dealers.all.filter((p) => p.what === "export");
       const close = cranes.map((p) => Math.hypot(p.x - quay.x, p.y - quay.y));
       expect(Math.min(...close), seed).toBeLessThan(125);
       const far = Math.hypot(quay.x - t.ship.car.x, quay.y - t.ship.car.y);

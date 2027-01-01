@@ -189,7 +189,7 @@ describe("fire in a shop", () => {
   test("a bottle through the window of a closed shop sets it on fire", () => {
     const pane = shop.pieces.find((p) => p.pane && p.outer && p.b0 < 0.1) as Piece;
     const [x, y] = onMapOf(SHOP, mid(pane).a, -0.2);
-    all.town.throughWindow(x, y, 0, all.me);
+    all.town.systems.glass.throughWindow(x, y, 0, all.me);
     expect(all.town.stands.taken.has(pane.key)).toBe(true);
     expect(all.town.systems.fire.spread.all.length).toBeGreaterThan(0);
     expect(all.town.stands.isOpen(SHOP)).toBe(false);

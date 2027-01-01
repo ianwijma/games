@@ -182,7 +182,7 @@ function packs(page: CarPage, { x, y }: { x: number; y: number }) {
 /** Where one of them is now. What was not in the last message before that, at `known`, is gone. */
 export function rolls(page: CarPage, car: Loose, f: Followed, now: number, known: number) {
   if (f.give.hard > 0 && page.now - f.pushed >= PUSH) passesOn(page, car, f);
-  if (page.me?.hero.car === car || f.own > now || page.dealers.has(car)) return;
+  if (page.me?.hero.car === car || f.own > now || page.systems.dealers.holds(car)) return;
   if (page.me?.holds(car)) return;
   const last = f.track.last;
   if (!last || (last.t < known && f.id > 0)) {

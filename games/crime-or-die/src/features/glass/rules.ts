@@ -1,19 +1,26 @@
 /**
- * What an explosion does to the shops round it (feedback 273 to 275). Every window within reach breaks, and the glass flies away
- * from the blast: from the street that is into the shop, further when it is bigger. Whoever stands close behind that window is
- * cut by it, and can die of it. A shop that is close enough begins to burn. Only the device that runs the town works it out, so it
- * is the same for everybody, and whoever caused it gets the money. No screen, and dice that always fall the same way.
+ * Shop windows that break, and what comes in through them. Three things that you see:
+ *
+ * - **An explosion on the street** (feedback 273 to 275): every window within reach breaks, and the glass flies away from the blast. From the
+ *   street that is into the shop, further when it is bigger. Whoever stands close behind that window is cut by it, and can die of it.
+ * - **A bottle** against a window goes in, and burns on the other side.
+ * - **Fire right before a shop,** of an explosion or of a wreck, goes in where its front is broken.
+ *
+ * Only the device that runs the town works this out, so it is the same for everybody, and whoever caused it gets the money. A window that
+ * somebody breaks by hand, with a bullet or with a car is `cracks`, on their own page. How anything breaks, and what that pays, is
+ * `play/town/rubble.ts`. No screen, and dice that always fall the same way.
  */
-import { hash, hashText, unit } from "../map/num";
-import { type Company, shopId } from "../shops/company";
-import { Inside } from "../shops/inside";
-import { BLOWN, blownKey, type Piece, paysFor } from "../shops/pieces";
-import type { Point, Rect } from "../shops/spots";
-import type { Unit } from "../shops/unit";
-import { inUnit, onMapOf } from "../shops/units";
-import { crosses } from "./detour";
-import type { Guest } from "./guest";
-import type { Town } from "./town";
+import { hash, hashText, unit } from "../../map/num";
+import { companyOf } from "../../play/companyof";
+import { crosses } from "../../play/detour";
+import type { Guest } from "../../play/guest";
+import type { Town } from "../../play/town";
+import { clamp } from "../../play/town/rubble";
+import { shopId } from "../../shops/company";
+import { BLOWN, blownKey, type Piece, paysFor } from "../../shops/pieces";
+import type { Point, Rect } from "../../shops/spots";
+import type { Unit } from "../../shops/unit";
+import { inUnit, onMapOf } from "../../shops/units";
 
 /** Windows break within this part of how far an explosion throws everything. */
 const PANES = 0.75;
@@ -51,7 +58,7 @@ const isFlat = (r: Rect): boolean => r.a1 - r.a0 > r.b1 - r.b0;
 const inward = (u: Unit, p: Rect, mid: Point): 1 | -1 =>
   (isFlat(p) ? mid.b < u.deep / 2 : mid.a < u.wide / 2) ? 1 : -1;
 
-export class Shards {
+export class Glass {
   private thrown = 0;
   private rests = LOOKS;
   constructor(private readonly town: Town) {}
@@ -164,7 +171,7 @@ export class Shards {
   private cuts(u: Unit, own: readonly Pane[], size: number, by: Guest | null, car: boolean) {
     const { town } = this;
     const id = idOf(u);
-    const place = this.placeOf(u, id);
+    const place = companyOf(town, u, id);
     place.people.forEach((p, n) => {
       // Who is at home now is not in there, and who lies there already feels nothing.
       if (p.down > 0 || p.duty?.here === false || town.isFloored(id, n)) return;
@@ -184,25 +191,33 @@ export class Shards {
       if (much >= FEELS) g.mugged(Math.min(MOST_OWN, much * OWN), vx, vy, "blast");
     }
   }
-  /**
-   * Who is in that shop. When no page here knows, they are where everybody finds them who comes in first: people in a shop only
-   * begin to walk when somebody is there.
-   */
-  placeOf(u: Unit, id: number): Company {
-    const { town } = this;
-    for (const g of town.guests) {
-      const own = g.knows?.(id);
-      if (own) return own;
-    }
-    const { room } = town.stands.roomIn(u);
-    const own = new Inside(u, room, town.stands.taken);
-    // Who has a round is somewhere on it, by the clock.
-    if (room.halls?.crew) own.step(0, null, town.flow.now, town.flow.hour);
-    return own;
-  }
 
   // --- Fire ---
 
+  /** A bottle breaks against the front of a shop. When that is a window it goes in, and burns on the other side. */
+  throughWindow(x: number, y: number, h: number, by: Guest | null) {
+    if (Math.abs(h) > 1) return;
+    const { town } = this;
+    const { stands } = town;
+    for (const u of town.nearTo(x, y)?.doors ?? []) {
+      const [dx, dy] = [x - u.x, y - u.y];
+      const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
+      if (a < -1 || a > u.wide + 1 || b < -1 || b > u.deep + 1 || stands.isOpen(u)) continue;
+      const pane = stands.roomIn(u).pieces.find((p) => {
+        const [ea, eb] = [a - clamp(a, p.a0, p.a1), b - clamp(b, p.b0, p.b1)];
+        return p.pane !== undefined && p.outer && Math.hypot(ea, eb) < 0.6;
+      });
+      if (!pane) continue;
+      const mid = { a: (pane.a0 + pane.a1) / 2, b: (pane.b0 + pane.b1) / 2 };
+      const [px, py] = onMapOf(u, mid.a, mid.b);
+      if (!stands.taken.has(pane.key)) town.tearDown(pane.key, px, py, 0, 0, "glass", by);
+      // A step further in, wherever that is from this side.
+      const [ia, ib] = [clamp(a, 1.2, u.wide - 1.2), clamp(b, 1.2, u.deep - 1.2)];
+      const [ix, iy] = onMapOf(u, ia, ib);
+      town.systems.fire.spread.catches(ix, iy, h, idOf(u), 6, by);
+      return;
+    }
+  }
   /**
    * Fire right before a shop goes in through a hole in its front. `most`: how likely that is when there is nothing in between.
    */
@@ -227,8 +242,8 @@ export class Shards {
       if (reach > 8) spread.light(ix, iy, h, idOf(u), reach / 5, 0.35, by);
     }
   }
-  /** One step of `dt` seconds: whatever burns on the street right before a shop. */
-  step(dt: number, fires: readonly { x: number; y: number; h: number; by: Guest | null }[]) {
+  /** One step of `dt` seconds: whatever burns on the street right before a shop. The fire asks it, in the middle of its own step. */
+  litBy(dt: number, fires: readonly { x: number; y: number; h: number; by: Guest | null }[]) {
     this.rests -= dt;
     if (this.rests > 0) return;
     this.rests = LOOKS;

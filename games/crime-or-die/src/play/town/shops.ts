@@ -1,17 +1,13 @@
 /**
  * People in shops, as the town knows them: how many blows somebody took and whether that pays again, who still lies there when somebody
- * comes in, and who walks in and out. Also who buys what somebody stole: a car, or a load. What they pay is in `play/dealers.ts`, and how
- * people behave in a shop in `shops/inside.ts`. No screen.
+ * comes in, and who walks in and out. How people behave in a shop is in `shops/inside.ts`. No screen.
  */
-import { STEP } from "../../drive/car";
 import type { Caller } from "../../shops/comings";
 import type { Company } from "../../shops/company";
 import { Inside } from "../../shops/inside";
 import { type Foe, HURT } from "../../shops/person";
-import type { Pad } from "../dealers";
 import type { Guest } from "../guest";
 import { SHOP_FLOOR } from "../limp";
-import type { Loose } from "../loose";
 import type { Shove } from "../shove";
 import type { Town } from "../town";
 import { FORGETS, IN_A_ROW, PAYS_AGAIN } from "./blows";
@@ -84,7 +80,7 @@ export function welcomes(town: Town, shop: number, caller: Caller, door: number)
 export function runsDry(town: Town, shop: number, x: number, y: number) {
   for (const g of town.guests) g.hearsOf?.(shop, x, y);
 }
-/** Glass flies into somebody in a shop: see `shards.ts`. */
+/** Glass flies into somebody in a shop: see `features/glass/rules.ts`. */
 export function cut(
   town: Town,
   place: Company,
@@ -142,32 +138,4 @@ export function brawled(
 /** Whether a weapon of this one does something to that one. */
 export function reaches(town: Town, by: Guest | null, to: Guest): boolean {
   return town.friendlyFire || !by || by === to || by.police === true;
-}
-
-// --- Who buys what they stole ---
-
-/** Hands a car to a buyer. Who still sat in it gets out. Gives back what it pays, or null. */
-export function sell(town: Town, car: Loose, pad: Pad): number | null {
-  const offer = town.dealers.offer(pad, car);
-  if ("no" in offer || town.dealers.on(pad)) return null;
-  while (car.aboard.length > 0) town.letOut(car, true);
-  town.putOut(car);
-  town.dealers.start(pad, car);
-  return offer.price;
-}
-/** What is on it is sold, and they keep the truck. Gives back what that pays, or null. */
-export function unloads(town: Town, car: Loose, pad: Pad): number | null {
-  const price = town.dealers.loadOf(pad, car);
-  if (price !== null) car.load = 0;
-  return price;
-}
-export function trade(town: Town) {
-  for (const { car, pad } of town.dealers.step(STEP)) {
-    town.remove(car);
-    if (pad.what !== "press") continue;
-    town.flash("glass", pad.x, pad.y, 2);
-    for (const g of town.guests) {
-      if (Math.hypot(g.hero.x - pad.x, g.hero.y - pad.y) < 25) g.shake = 0.4;
-    }
-  }
 }

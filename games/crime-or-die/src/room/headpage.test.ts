@@ -53,7 +53,12 @@ describe("what the town on a page hears of the head", () => {
     ...{ epoch: m.epoch, friendlyFire: m.friendlyFire, carry: m.carry, breaks: m.breaks },
     ...{ strength: m.systems.desk.strength, wallet: m.wallet, shared: m.shared },
     tellers: m.systems.banks.open,
-    ...{ garage: m.garage, today: m.systems.jobs.cards, wanted: m.dealers.wanted, hits: m.hits },
+    ...{
+      garage: m.garage,
+      today: m.systems.jobs.cards,
+      wanted: m.systems.dealers.wanted,
+      hits: m.hits,
+    },
   });
 
   test("with days, by day", () => {

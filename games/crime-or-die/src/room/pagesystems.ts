@@ -35,6 +35,7 @@ import { DocksOnPage } from "../features/docks/page";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { FiresOnPage } from "../features/fire/page";
+import { Glass } from "../features/glass/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { JobsOnPage } from "../features/jobs/page";
@@ -46,6 +47,7 @@ import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
+import { DealersOnPage } from "./mirror/dealers";
 import { DeskOnPage } from "./mirror/desk";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
@@ -77,6 +79,7 @@ export interface PageSystems extends Systems {
   readonly warehouses: WarehousesOnPage;
   readonly boats: BoatsOnPage;
   readonly fire: FiresOnPage;
+  readonly dealers: DealersOnPage;
   readonly desk: DeskOnPage;
 }
 /**
@@ -111,6 +114,8 @@ export const PAGE_CLASSES: {
   ragdolls: Ragdolls,
   drivein: DriveIn,
   fire: FiresOnPage,
+  glass: Glass,
+  dealers: DealersOnPage,
   desk: DeskOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
@@ -152,7 +157,7 @@ export type PictureStep = (
  * a car that is sold is gone.
  */
 export const FOLLOWS: readonly PageStep[] = [
-  (page) => page.trade(),
+  (page) => page.systems.dealers.follows(),
   (page) => page.leftWheel(),
   (page) => page.leftSeat(),
   (page) => page.systems.docks.follows(),
@@ -204,6 +209,6 @@ export const NIGHTS: readonly PageStep[] = [
   (page) => page.effects.splice(0),
   (page) => page.systems.shells.overnight(),
   (page) => page.mess.clean(),
-  (page) => page.dealers.overnight(),
+  (page) => page.systems.dealers.overnight(),
   (page) => page.systems.callers.forgets(),
 ];
