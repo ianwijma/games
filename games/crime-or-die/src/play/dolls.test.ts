@@ -110,6 +110,36 @@ describe("who is one", () => {
     expect(all.filter((w) => s.dolls.of(w) === null)).toHaveLength(1);
   });
 
+  test("and never whoever still flies, though that one is the oldest", () => {
+    const s = paperStreet();
+    const flies = s.thrown(30, 20, 0, 0);
+    s.step();
+    const own = s.dolls.of(flies);
+    const all = Array.from({ length: 59 }, (_, k) =>
+      lying(s, ((k % 10) - 5) * 4, (Math.floor(k / 10) - 3) * 4),
+    );
+    expect(s.dolls.all.size).toBe(60);
+    const last = s.thrown(1, 1, 3, 0);
+    s.step();
+    expect(s.dolls.of(last)).not.toBeNull();
+    expect(own).not.toBeNull();
+    expect(s.dolls.of(flies)).toBe(own);
+    expect(all.map((w) => s.dolls.of(w) === null).indexOf(true)).toBe(0);
+  });
+
+  test("two never share the body that somebody gave back", () => {
+    const s = paperStreet();
+    s.thrown(0, 0, 3, 0);
+    s.step();
+    s.walkers.length = 0;
+    s.step();
+    const [a, b] = [s.thrown(3, 0, 3, 0), s.thrown(3, 5, 3, 0)];
+    s.step();
+    expect(s.dolls.of(a)).not.toBeNull();
+    expect(s.dolls.of(b)).not.toBeNull();
+    expect(s.dolls.of(a)).not.toBe(s.dolls.of(b));
+  });
+
   test("whoever plays: off their feet, and not off a kerb, in a car, in the water or on a train", () => {
     const s = paperStreet();
     const { me } = s;
@@ -502,7 +532,10 @@ describe("what stands in their way", () => {
   test("a tree and a parked car: drops, and nothing stays on them", () => {
     const against = {
       "a tree": into((o) => o.me.near.kerbs.push(tree())),
-      "a parked car": into((o) => o.me.near.kerbs.push(tree({ what: "car", dx: 0, dy: 1 }))),
+      // Not at 3 metres: then a hand lies against it at exactly half a centimetre, and the last digit of a sine says to which side that goes.
+      "a parked car": into((o) =>
+        o.me.near.kerbs.push(tree({ what: "car", x: 3.003, dx: 0, dy: 1 })),
+      ),
     };
     for (const [name, { all, s }] of Object.entries(against)) {
       pinned(name, all);
@@ -650,18 +683,20 @@ describe("on each other, over them and under them", () => {
   test("somebody who lands on them wakes them, unless as many move as may move", () => {
     const wakes = (others: number) => {
       const s = paperStreet();
-      const w = lying(s, 0, 0);
-      for (let k = 0; k < others; k++) s.thrown(20, (k - 10) * 3, 0, 0);
-      s.run(1);
-      const d = s.dolls.of(w);
+      const d = s.dolls.of(lying(s, 0, 0));
+      // First the one who lands, so the others take none of their dice: they fall the same way every time.
       s.thrown(-1.6, 0.2, 9, 0, { vz: 0 });
-      let isAwake = false;
+      for (let k = 0; k < others; k++) s.thrown(20, (k - 10) * 3, 0, 0);
+      let [isAwake, isTouched] = [false, false];
       s.run(25, () => {
         isAwake ||= d?.asleep === false;
+        isTouched ||= (d as unknown as { touches: boolean }).touches;
       });
+      expect(isTouched, `with ${others} others they come down on them`).toBe(true);
       return isAwake;
     };
-    expect([0, MOST_AWAKE - 1].map(wakes)).toEqual([true, false]);
+    // The one who lands moves too.
+    expect([0, MOST_AWAKE - 2, MOST_AWAKE - 1].map(wakes)).toEqual([true, true, false]);
   });
 
   test("a deck takes along who lies on it, with the trail they leave, and nobody else", () => {
@@ -747,6 +782,23 @@ describe("on each other, over them and under them", () => {
     s.dolls.blast(0, 0, 40);
     expect(s.dolls.awake).toBe(MOST_AWAKE);
     expect(all.filter((w) => !s.dolls.of(w)?.asleep)).toHaveLength(MOST_AWAKE);
+  });
+
+  test("an explosion throws up all who just fell: they move already, so they take nobody's place", () => {
+    const s = paperStreet();
+    const all = Array.from({ length: 20 }, (_, k) =>
+      s.thrown((k % 5) * 3 - 6, 3 * (k >> 2) - 6, 0, 0),
+    );
+    s.run(20);
+    for (const w of all) Object.assign(w, { state: "lie", vz: 0 });
+    s.run(25);
+    expect(s.dolls.awake).toBe(20);
+    const up = () => all.map((w) => s.dolls.of(w)?.vz ?? 0);
+    expect(Math.max(...up())).toBeLessThan(1);
+    s.dolls.blast(0, 0, 60);
+    s.step();
+    expect(s.dolls.awake).toBe(20);
+    expect(Math.min(...up())).toBeGreaterThan(2);
   });
 
   test("a car that drives over them drags them along a bit, and leaves a mark", () => {
@@ -969,6 +1021,25 @@ describe("in a shop", () => {
       "a soft push",
       all.map((p) => s.lies(p)),
     );
+  });
+
+  test("down in a station they lie on that floor", () => {
+    const s = paperStreet();
+    const { inside, person } = s.shop(1, 2);
+    Object.defineProperty(inside, "heightOf", { value: () => -5 });
+    s.me.company = inside;
+    const p = person(2, 2, { down: 1 });
+    s.step();
+    expect(s.dolls.of(p)?.floor.z).toBeCloseTo(SHOP_FLOOR - 5, 8);
+  });
+
+  test("a friend who stands in there stays on their feet", () => {
+    const s = paperStreet();
+    s.me.company = s.shop(1, 2).inside;
+    const own = { id: "bo", name: "Bo", x: 3, y: 4, h: 0, shop: 200_000, state: "inside" };
+    s.me.friends = [own];
+    s.run(3);
+    expect(s.dolls.all.size).toBe(0);
   });
 
   test("who lay there when somebody came in is one at once, and an officer who followed them too", () => {
