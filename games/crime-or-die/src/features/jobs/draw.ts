@@ -1,0 +1,140 @@
+/** What a job for the whole group puts in the city: who has one, sacks on the ground and on pallets, and where to be. */
+import { drawPerson } from "../../draw/folk";
+import type { Life } from "../../draw/life";
+import type { Mark } from "../../draw/minimap";
+import { BERTH, LIGHT, ring, SEEN } from "../../draw/ring";
+import { type Looks, sack } from "../../draw/sack";
+import { type Colour, PATTERN, type Solids } from "../../draw/solids";
+import { APART } from "../../play/height";
+import { HELM, SHIP } from "../../play/vessel";
+import type { World } from "../../play/world";
+import { CAMERA } from "./rules-filming";
+import type { JobSight, SPOTS } from "./types";
+
+/** Where the sacks of a pile stand on their pallet: four below, and the fifth on top. */
+const ON_PALLET = [
+  [-0.34, -0.34, 0],
+  [0.34, -0.34, 0],
+  [-0.34, 0.34, 0],
+  [0.34, 0.34, 0],
+  [0, 0, 0.55],
+] as const;
+function pile(o: Solids, looks: Looks, many: number) {
+  o.box([-0.75, 0.75], [-0.75, 0.75], [0.04, 0.16], [156, 118, 74]);
+  for (const b of [-0.5, 0, 0.5]) {
+    o.box([-0.7, 0.7], [b - 0.12, b + 0.12], [0.16, 0.2], [186, 146, 96]);
+  }
+  for (const [a, b, up] of ON_PALLET.slice(0, many)) sack(o, looks, 0.2 + up, 1.15, a, b);
+}
+
+/** From how far you see who has a job, in metres, and from how far they look at you. */
+const [CLOSE, LOOKS] = [95, 7];
+/** The people who have one: on their feet in a ring of light, with a mark over their head. */
+export function drawGivers(life: Life, world: World, clock: number) {
+  const { hero, givers } = world;
+  for (const g of givers) {
+    const [ex, ey] = [hero.x - g.x, hero.y - g.y];
+    const far = Math.hypot(ex, ey);
+    if (far > CLOSE) continue;
+    const near = far < LOOKS && far > 0.3;
+    const [dx, dy] = near ? [ex / far, ey / far] : [g.dx, g.dy];
+    const pose = { x: g.x, y: g.y, dx, dy, z: 0, steps: 0, pace: 0, clock };
+    drawPerson(life.solids, g.look, { ...pose, state: near ? "stand" : "cross" });
+    const o = life.solids.at(g.x, g.y, 1, 0);
+    ring(o, 0.85, clock);
+    // An exclamation mark that lies flat over them, north of their head: seen from above anything upright is a dot.
+    const up = 2.4 + Math.sin(clock * 2.4) * 0.12;
+    o.round(0, -1.5, 0.62, [up, up + 0.06], [30, 22, 42]);
+    o.box([-0.13, 0.13], [-1.98, -1.4], [up + 0.06, up + 0.12], LIGHT, PATTERN.light);
+    o.box([-0.13, 0.13], [-1.28, -1.04], [up + 0.06, up + 0.12], LIGHT, PATTERN.light);
+    life.glow(g.x, g.y, 7, [...LIGHT, 40 + 60 * life.dark]);
+  }
+}
+/** How they look on the maps, and how wide the ring round them is in the city. What lies there has one already. */
+export const KINDS = {
+  goal: { kind: "haul", name: "What you are after", wide: 4.4 },
+  door: { kind: "haul", name: "What you are after", wide: 1.1 },
+  place: { kind: "hall", name: "This is where it is", wide: 0 },
+  prize: { kind: "haul", name: "One of them", wide: 3 },
+  drop: { kind: "drop", name: "Bring it here", wide: 4 },
+  loot: { kind: "bag", name: "Some of it", wide: 0 },
+  ship: { kind: "ship", name: "The “Unsinkable Debt”", wide: 0 },
+  foe: { kind: "spikes", name: "Rivals", wide: 0 },
+} as const satisfies Record<
+  (typeof SPOTS)[number],
+  { kind: Mark["kind"]; name: string; wide: number }
+>;
+
+const [REC, IDLE]: readonly Colour[] = [
+  [255, 70, 62],
+  [210, 226, 255],
+];
+/**
+ * What the camera sees, as dots along both sides of it and at its end. Red, and with a lamp on the van, as long as somebody
+ * who counts is in there.
+ */
+function picture(
+  life: Life,
+  { hero, flow, loose }: World,
+  [x, y, dir, on]: NonNullable<JobSight["cone"]>,
+  clock: number,
+) {
+  // Their own page knows better where the van is than the last message.
+  const van = loose.find((c) => Math.hypot(c.x - x, c.y - y) < 8 && c.vehicle.name === "packhorse");
+  const at = van ?? { x, y, dir };
+  if (Math.hypot(at.x - hero.x, at.y - hero.y) > SEEN) return;
+  const o = life.layer(flow, at.x, at.y, 0).at(at.x, at.y, Math.cos(at.dir), Math.sin(at.dir));
+  const colour = (on ? REC : IDLE) as Colour;
+  const dot = (far: number, way: number, half: number) => {
+    const [a, b] = [Math.cos(way) * far, Math.sin(way) * far];
+    o.box([a - half, a + half], [b - half, b + half], [0.05, 0.08], colour, PATTERN.light);
+  };
+  for (let far = 5; far <= CAMERA.far; far += 2.4) {
+    for (const side of [-1, 1]) dot(far, side * CAMERA.wide, 0.13);
+  }
+  for (let way = -CAMERA.wide; way <= CAMERA.wide; way += 0.065) dot(CAMERA.far, way, 0.13);
+  // The lamp on its roof blinks, as every camera does.
+  if (on && clock % 1 < 0.6) o.box([-0.3, 0.3], [-0.3, 0.3], [2.62, 2.8], colour, PATTERN.light);
+}
+/** The same for a job about a ship: a ring on the mat before its door, and a wide one on the water where it has to stop. */
+function onShip(life: Life, { job, hero, town }: World, clock: number) {
+  const vessel = town.systems.ships.all.find((v) => town.numbered(job?.ship?.[0] ?? 0) === v.car);
+  for (const [what, x, y] of job?.marks ?? []) {
+    if (what === "door" && vessel) {
+      // Their own page knows better where the ship is than the last message.
+      const [mx, my] = vessel.toMap(HELM.a, HELM.b);
+      ring(life.solids.at(mx, my, 1, 0, SHIP.deck), 1.7, clock);
+      life.glow(mx, my, 4, [255, 214, 92, 40 + 60 * life.dark], SHIP.deck);
+    } else if (what === "drop" && Math.hypot(x - hero.x, y - hero.y) < SEEN * 3) {
+      ring(life.solids.at(x, y, 1, 0), BERTH, clock);
+    } else if (what === "goal" && Math.hypot(x - hero.x, y - hero.y) < SEEN) {
+      ring(life.solids.at(x, y, 1, 0), 1.3, clock);
+    }
+  }
+}
+export function drawJob(life: Life, world: World, clock: number) {
+  const { job, hero, flow } = world;
+  if (job?.ship) onShip(life, world, clock);
+  if (!job || job.ship || Math.abs(hero.h) > APART * 3) return;
+  const { looks } = job;
+  const close = (x: number, y: number) => Math.hypot(x - hero.x, y - hero.y) < SEEN;
+  for (const [x, y] of job.lies) {
+    if (!close(x, y)) continue;
+    const o = life.layer(flow, x, y, 0).at(x, y, 1, 0);
+    sack(o, looks, 0.03);
+    ring(o, 0.62, clock);
+    life.glow(x, y, 4, [255, 214, 92, 60 + 70 * life.dark]);
+  }
+  for (const [x, y, many] of job.piles) {
+    const o = life.layer(flow, x, y, 0).at(x, y, 1, 0);
+    pile(o, looks, many);
+    ring(o, 1.3, clock);
+  }
+  if (job.cone) picture(life, world, job.cone, clock);
+  for (const [what, x, y] of job.marks) {
+    const { wide } = KINDS[what];
+    if (wide === 0 || !close(x, y)) continue;
+    ring(life.layer(flow, x, y, 0).at(x, y, 1, 0), wide, clock);
+    life.glow(x, y, wide * 1.8, [255, 214, 92, 40 + 60 * life.dark]);
+  }
+}

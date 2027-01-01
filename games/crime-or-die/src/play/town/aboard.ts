@@ -17,12 +17,12 @@ import type { Town } from "../town";
 /** How high the ground is for who gets out there, of a car that is `h` metres up: a highway, the deck of a ferry, or the street. */
 function floorBeside(town: Town, x: number, y: number, h: number): number {
   const { highways } = town.flow;
-  const holds = highways.carries(x, y, h) || town.ships.onFerry(x, y, h) !== null;
+  const holds = highways.carries(x, y, h) || town.systems.ships.onFerry(x, y, h) !== null;
   return holds ? h : Math.min(0, h);
 }
 /** Somebody who gets out there, or falls out. On a ferry the closest street can be far away. */
 function joins(town: Town, car: Loose, x: number, y: number, look: Look): Walker | null {
-  const far = town.ships.onFerry(car.x, car.y, car.h) ? 4000 : 60;
+  const far = town.systems.ships.onFerry(car.x, car.y, car.h) ? 4000 : 60;
   return town.flow.people.join(x, y, look, undefined, far);
 }
 
@@ -123,7 +123,7 @@ function fallsOut(
 export function empties(town: Town, car: Loose) {
   if (car.aboard.length === 0) return;
   const burns = car.scared || car.fuse !== Infinity;
-  if (!burns && (town.ships.has(car) || town.systems.ferrycars.keeps(car))) return;
+  if (!burns && (town.systems.ships.has(car) || town.systems.ferrycars.keeps(car))) return;
   if (speedOf(car) > (burns ? 3 : 1.4)) return;
   car.next -= STEP;
   if (car.next > 0) return;
@@ -161,7 +161,7 @@ export function board(town: Town, who: Guest, car: Loose) {
   }
   car.driven = false;
   town.allJump(car);
-  town.ships.letGo(car);
+  town.systems.ships.letGo(car);
   [car.idle, car.wild, car.by] = [0, false, who];
   // Who sees that runs off, or stands and looks.
   town.flow.people.alarm(car.x, car.y, 7, 0, "blow");

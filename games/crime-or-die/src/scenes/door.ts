@@ -19,9 +19,17 @@ import { Docks } from "../features/docks/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { Helicopters } from "../features/helicopters/rules";
 import { Robbing } from "../features/holdups/player";
+import { Rooms } from "../features/hotels/player";
+import { Chores } from "../features/jobs/player";
+import { Jobs } from "../features/jobs/rules";
+import { SwingShift } from "../features/jobs/rules-swing";
+import type { JobId } from "../features/jobs/types";
 import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
+import { OnDeck } from "../features/ships/player";
+import { Ships } from "../features/ships/rules";
+import { Spills } from "../features/ships/rules-spills";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
 import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
@@ -45,11 +53,8 @@ import { beforeDoor } from "../play/indoors/doors";
 import { Holes } from "../play/indoors/holes";
 import { Lifts } from "../play/indoors/lifts";
 import { Playing } from "../play/indoors/playing";
-import { Rooms } from "../play/indoors/rooms";
 import { Selling } from "../play/indoors/selling";
 import { Welcome } from "../play/indoors/welcome";
-import { Jobs } from "../play/jobs";
-import type { JobId } from "../play/jobsight";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
 import { Patrol } from "../play/patrol";
@@ -57,31 +62,26 @@ import { Police } from "../play/police";
 import { Sailing } from "../play/sailing";
 import { Samples } from "../play/samples";
 import { Sea } from "../play/sea";
-import { Ships } from "../play/ships";
-import { Spills } from "../play/spills";
 import { Spread } from "../play/spread";
 import { StationFloor } from "../play/stationfloor";
 import { StationPlan } from "../play/stationplan";
 import { StationWalk } from "../play/stationwalk";
 import { Supplies } from "../play/supplies";
-import { SwingShift } from "../play/swing";
 import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
 import { Caught } from "../play/world/caught";
-import { Chores } from "../play/world/chores";
 import { Climbing } from "../play/world/climbing";
 import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
 import { Helping } from "../play/world/helping";
+import { Hopping } from "../play/world/hopping";
 import { Mooring } from "../play/world/mooring";
 import { Nitro } from "../play/world/nitro";
-import { OnDeck } from "../play/world/ondeck";
 import { Payouts } from "../play/world/payouts";
 import { Special } from "../play/world/special";
 import { Transit } from "../play/world/transit";
-import { Visits } from "../play/world/visits";
 import { Waking } from "../play/world/waking";
 import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
@@ -181,7 +181,12 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.holdups": "holdups",
     ...{ "systems.jobs": "jobs", "systems.jobs.cards": "today" },
     ...{ "systems.jobs.job": "job", "systems.jobs.barred": "locked" },
-    // The oil was one half of what a lost ship does. The other half still stands there: see the `!` in README.md.
+    ...{
+      "systems.ships": "ships",
+      "systems.ships.crews": "crews",
+      "systems.ships.spills": "spills",
+    },
+    // The oil was one half of what a lost ship does, and goes back into the other half: see the `!` in README.md.
     ...{ "systems.oil": "spills!.oil", "systems.oil.charred": "spills!.charred" },
     "systems.oil.oiled": "oiled",
     "systems.ferrycars": "passengers",
@@ -207,10 +212,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "payouts.gained": "gained", "payouts.chain": "chain", "payouts.air": "air" },
     ...{ "helping.tending": "tending", "chores.works": "works" },
     ...{ "extras.jet": "jet", "extras.wasSpecial": "wasSpecial" },
-    ...{ "visits.sentTo": "sentTo" },
     ...{ "harm.lost": "lost", "harm.how": "how", "harm.bill": "bill", "harm.thrown": "thrown" },
     ...{ "waking.sentenced": "sentenced", "waking.woke": "woke" },
-    ...{ "deck.stood": "stood", "deck.crossing": "crossing" },
+    ...{ "deck.stood": "stood", "deck.sentTo": "sentTo", "hopping.crossing": "crossing" },
     ...{ "transit.halls": "halls", "transit.turns": "turns" },
     ...{ "custody.arrested": "arrested", "custody.givesIn": "givesIn", "custody.grab": "grab" },
     ...{ "custody.looks": "looks", "custody.shots": "shots", "finding.found": "found" },
@@ -267,10 +271,10 @@ const WITHOUT: Fields = [
   [Helping, "me"],
   [Chores, "me"],
   [Special, "me"],
-  [Visits, "me"],
   [Harm, "me"],
   [Waking, "me"],
   [OnDeck, "me"],
+  [Hopping, "me"],
   [Transit, "me"],
   [Caught, "me"],
   [Finding, "me"],
@@ -669,9 +673,7 @@ export function asksJob(live: LiveCity, who: string, id: JobId): string | null {
 }
 /** The job that the group does now, with its step and how much they brought. Null: none. */
 export const jobIn = (town: Town) => town.systems.jobs.now;
-/** The people in the city who have a job for the group today, and did not give it out yet. */
-export const whoHasJobs = (town: Town) => town.systems.jobs.givers;
-/** All of the jobs of a town: also which cars are a part of one, and which of those nobody else can have. */
+/** All of the jobs of a town: who has one, how theirs stands, which cars are a part of it, and which of those nobody else can have. */
 export const jobsOf = (town: Town): Jobs => town.systems.jobs;
 /** The warehouse closest to a spot, and how its big door, its chain and the place for a van lie. */
 export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: Depot } {
@@ -729,7 +731,7 @@ export const waterOf = (town: Town) => ({
     return town.flow.rounds;
   },
   get ships() {
-    return town.ships;
+    return town.systems.ships;
   },
   get taken() {
     return town.stands.taken;
@@ -929,13 +931,13 @@ export * as slots from "../casino/slots";
 export type { TableView } from "../casino/table";
 export * as wheel from "../casino/wheel";
 export { searchSpot } from "../features/burglary/rules";
+export { todayOf } from "../features/jobs/round";
+export { JOB_IDS } from "../features/jobs/rules-list";
+export type { JobId } from "../features/jobs/types";
 export { HELP_TIME, HOSPITAL } from "../people/health";
-export { JOB_IDS } from "../play/joblist";
-export type { JobId } from "../play/jobsight";
 export { hasTill, isShut } from "../play/tills";
 export { game, type Scratch } from "../room/game";
 export type { Action, Head } from "../room/head";
-export { todayOf } from "../room/round/jobs";
 export { tellsPage } from "../room/tells";
 export { bankDoor, banksOf } from "../shops/bank";
 export { across, denDoor, densOf } from "../shops/den";

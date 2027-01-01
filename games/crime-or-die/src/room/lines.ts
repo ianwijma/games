@@ -5,9 +5,9 @@
  *
  * These are no parts of `designer/hudparts.ts`: they stand beside `.cod-play` and not in it, and the page of the map maker has none.
  */
+import { JOBS } from "../features/jobs/hud";
 import { RACES } from "../features/races/hud";
-import { JOBS } from "./boardparts/jobs";
-import { HitLine } from "./hitlist";
+import { HITS } from "./boardparts/hits";
 import type { LinePart } from "./linepart";
 
-export const LINES: readonly LinePart[] = [JOBS, RACES, { id: "hit list", Line: HitLine }];
+export const LINES: readonly LinePart[] = [JOBS, RACES, HITS];

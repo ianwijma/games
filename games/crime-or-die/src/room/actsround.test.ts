@@ -1,14 +1,14 @@
 /**
  * What somebody asks of a round and not of the town: which of it is an action at all, who may do it and when, who comes and goes, and what
- * a device makes of the news. The jobs of the group have a test of their own: `jobsround.test.ts`.
+ * a device makes of the news. The jobs of the group have a test of their own: `features/jobs/round.test.ts`.
  */
 import { GameError } from "@games/game";
 import { describe, expect, test } from "vitest";
 import type { Rgb } from "../drive/vehicles";
+import { JOB_IDS } from "../features/jobs/rules-list";
+import { ASKED, NO_JOBS } from "../features/jobs/types";
 import { LATE, START } from "../people/arms";
 import { noGarage } from "../play/garage";
-import { JOB_IDS } from "../play/joblist";
-import { ASKED, NO_JOBS } from "../play/jobsight";
 import { NOTHING_WANTED } from "../play/wanted";
 import { tidyConfig } from "./config";
 import { game } from "./game";

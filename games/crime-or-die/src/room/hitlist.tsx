@@ -1,18 +1,19 @@
 /**
- * Their own three jobs of today on the screen (row 50): the app that shows them, and one line at the top as long as they are in
- * the middle of one. The rules are in `play/hitlist.ts`.
+ * Their own three jobs of today on the phone (row 50): three cards. The line at the top, for who is in the middle of one, is in
+ * `hitline.tsx`, and the rules are in `play/hitlist.ts`. The cards look like those of the cars that somebody wants, so that app loads the
+ * style sheet: `wanted.css`.
  */
-import "./wanted.css";
 import type { ReactElement } from "react";
 import { useBeat } from "../designer/beat";
+import { Picture } from "../designer/carpicture";
 import { countdown } from "../designer/clock";
 import { moneyText } from "../designer/moneytext";
 import type { Goal } from "../play/goal";
-import { cargoOf, goalOf, type Hit, type HitKind, saysOf } from "../play/hitlist";
+import { goalOf, type Hit, type HitKind, saysOf } from "../play/hitlist";
 import { farText } from "../play/placewords";
 import type { World } from "../play/world";
+import { placeOf } from "./hitwhere";
 import type { RoomPage } from "./page";
-import { Picture } from "./wanted";
 
 const PICTURES: Record<Exclude<HitKind, "wreck">, ReactElement> = {
   // A box with tape on it.
@@ -41,15 +42,6 @@ const PICTURES: Record<Exclude<HitKind, "wreck">, ReactElement> = {
     <path d="M5.500 16.500a6.500 6.500 0 0 1 13 0zM3 18h18v3H3zM11 3h2v4.500h-2zM3.300 6.700l1.500-1.400 3 3.200-1.400 1.400zM20.700 6.700l-1.500-1.400-3 3.200 1.400 1.400z" />
   ),
 };
-
-/** What that part of town is called, and the island when it is another one than they are on. */
-function placeOf({ flow, hero }: World, x: number, y: number): string {
-  const { finder } = flow;
-  const [there, here] = [finder.areaAt(x, y, true), finder.areaAt(hero.x, hero.y, true)];
-  if (!there) return "the waterside";
-  const abroad = here !== null && there.island !== here.island;
-  return abroad ? `${there.name} on ${there.island}` : there.name;
-}
 
 /** What to do for it, or how it stands. */
 function stepOf(hit: Hit, world: World, now: number): string {
@@ -140,38 +132,5 @@ export function YourHits({
         );
       })}
     </div>
-  );
-}
-
-/** Seconds left from which on the line warns. */
-const HURRY = 20;
-/** What they are in the middle of. The one with a clock first. */
-export function HitLine({ page }: { page: RoomPage }) {
-  useBeat();
-  const { world } = page;
-  const on = world?.hits.filter((h) => h.state === "on") ?? [];
-  const hit = on.find((h) => h.seconds !== undefined) ?? on[0];
-  if (!world || !hit) return null;
-  const { kind, to, pays, until, name = "" } = hit;
-  const left = until - page.now;
-  const where = kind === "supply" ? name : to ? placeOf(world, ...to) : "";
-  const line = to ? `Bring ${cargoOf(hit)} to ${where}` : "Lose the police";
-  const ways: Partial<Record<HitKind, string>> = {
-    ...{ parcel: `${countdown(left)} left`, boat: "By boat", supply: "No police" },
-  };
-  const about = ways[kind] ?? "All of them";
-  return (
-    <section
-      className="cod-job cod-errand"
-      data-hurry={(kind === "parcel" && left < HURRY) || undefined}
-      aria-label="Your hit list"
-    >
-      <p>
-        <strong>{line}</strong>
-        <span>
-          {about}, {moneyText(pays)}
-        </span>
-      </p>
-    </section>
   );
 }

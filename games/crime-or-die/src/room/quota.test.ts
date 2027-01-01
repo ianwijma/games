@@ -1,10 +1,10 @@
 /** The days on the whole runtime: how one begins and ends, and the night after it. */
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { cardsOf } from "../features/jobs/rules-list";
+import type { Asked } from "../features/jobs/types";
 import { makeCity } from "../map/generate";
 import { fromQuery } from "../map/link";
-import { cardsOf } from "../play/joblist";
-import type { Asked } from "../play/jobsight";
 import { noOwn, UPS } from "../play/upgrades";
 import { seedOf, tomorrow } from "./cities";
 import { hourAt } from "./clock";

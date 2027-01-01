@@ -7,19 +7,23 @@
  * whether the game itself is on the screen.
  */
 import "../designer/designer.css";
-import "./room.css";
 import { GameOver, useFeedback, useFeedbackSource, useHideChat } from "@games/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useComfort } from "../designer/comfort";
-import { PadMenus } from "../designer/padmenus";
 import { appsOf } from "../designer/phone";
 import { Play } from "../designer/play";
+
+// The sheets of all above are those of the map maker's page too, and the bundler joins them in one file. So whatever loads a sheet that only
+// a room has stands below this.
+
+import "./room.css";
+import { PadMenus } from "../designer/padmenus";
 import { detailOf } from "../draw/detail";
 import type { Other } from "../draw/other";
 import { rowOf, sees } from "../draw/others";
+import type { JobId, Wants } from "../features/jobs/types";
 import { fromQuery } from "../map/link";
 import { heightAt } from "../map/terrain";
-import type { JobId, Wants } from "../play/jobsight";
 import { mixer } from "../sound/mixer";
 import type { Props } from "./apppart";
 import { quitOf, ROOM_APPS } from "./apps";

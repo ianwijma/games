@@ -18,7 +18,6 @@ import { curve, mix, mixTurn, type Sample, Track } from "../../play/track";
 import { wishOf } from "../../play/wanted";
 import { isNewer } from "../wire";
 import type { NearCar } from "../wire/near";
-import { afloat } from "./decks";
 import type { AnyPage } from "./piece";
 
 /** Seconds to slide into the other version. */
@@ -195,7 +194,8 @@ export function rolls(page: CarPage, car: Loose, f: Followed, now: number, known
   const at = f.track.at(now);
   if (!at) return;
   const { part } = at;
-  const [a, b] = [afloat(page, at.a, now), afloat(page, at.b, now)];
+  const { ships } = page.systems;
+  const [a, b] = [ships.afloat(at.a, now), ships.afloat(at.b, now)];
   const t = Math.min(part, 2.5);
   const inside = Math.min(1, t);
   const long = Math.max(0.01, b.t - a.t);

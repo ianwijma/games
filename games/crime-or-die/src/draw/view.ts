@@ -387,7 +387,10 @@ export class CityView implements Viewed {
   /** How much of the screen lies under a panel, from its right side and from below: from 0 to 1. */
   covered = { right: 0, bottom: 0 };
 
-  /** The moment of the last step in a picture of this moment. Whoever stands on a ferry is drawn there: see `clock` in `play/ships.ts`. */
+  /**
+   * The moment of the last step in a picture of this moment. Whoever stands on a ferry is drawn there: see `clock` in
+   * `features/ships/rules.ts`.
+   */
   stepAt(moment: number): number {
     const from = Math.max(Math.min(this.played, moment), moment - 0.1);
     return from + Math.floor((moment - from) / STEP) * STEP;

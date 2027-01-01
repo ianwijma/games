@@ -92,6 +92,18 @@ const ON_A_PAGE: {
   },
   // They only move on the owner's device. A page knows of none, so there it says no about every car.
   ferrycars: { keeps: "same" },
+  ships: {
+    ...{ opens: "page", deckOf: "page", afloat: "page" },
+    // Where everything is on them, and how somebody gets on one: that is for who plays there.
+    ...{ begin: "same", of: "same", under: "same", now: "same", ladder: "same", drags: "same" },
+    ...{ ferryUnder: "same", onFerry: "same", atWheel: "same", stolenOne: "same" },
+    ...{ downs: "same", rampsOf: "same" },
+    // What comes off its round does so here too, at once. Who steers it then only the owner's device says.
+    ...{ offLine: "same", sailsOn: "same", letGo: "same" },
+    // For the owner's device alone. A bump is written down on a page too, and nobody asks for it there.
+    ...{ wake: "same", has: "same", wishOf: "same", courseOf: "same", bumped: "same" },
+    bumpOf: "same",
+  },
   rafts: {
     // A piece that breaks is seen at once, and goes up. What comes loose by that, or falls apart in two, the owner's device says.
     ...{ splinter: "page", hangsLoose: "page", comesOff: "page" },

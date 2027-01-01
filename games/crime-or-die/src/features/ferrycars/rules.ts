@@ -127,10 +127,10 @@ export class FerryCars {
   private staysAboard(w: Walker) {
     const { town } = this;
     const { flow } = town;
-    const on = town.ships.onFerry(w.x, w.y, w.low);
+    const on = town.systems.ships.onFerry(w.x, w.y, w.low);
     if (!on || w.state === "fly" || w.state === "lie") return;
     const s = on.car;
-    const open = town.ships.downs(on).map((down) => down > 0.9);
+    const open = town.systems.ships.downs(on).map((down) => down > 0.9);
     const [a, b] = onDeckFrom(s, w.x, w.y);
     const edge = CRAFT.long / 2 - 0.8;
     const [least, most] = [open[0] ? -Infinity : -edge, open[1] ? Infinity : edge];
@@ -194,7 +194,7 @@ class LineCars {
     if (!ship) return;
     ship.trip = "";
     ship.aboard = ship.aboard.filter(({ car }) => this.isOurs(car));
-    const it = town.ships.stolenOne(n);
+    const it = town.systems.ships.stolenOne(n);
     if (!it) {
       for (const { car } of ship.aboard) town.remove(car);
       ship.aboard = [];

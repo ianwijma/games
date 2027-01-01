@@ -13,7 +13,9 @@ import { BURGLARY } from "../features/burglary/host";
 import { CALLERS } from "../features/callers/host";
 import { HELICOPTERS } from "../features/helicopters/host";
 import { HOLDUPS } from "../features/holdups/host";
+import { JOBS } from "../features/jobs/host";
 import { RACES } from "../features/races/host";
+import { SHIPS } from "../features/ships/host";
 import type { Handlers, Hears } from "./handler";
 import { BOATS } from "./hear/boats";
 import { BREAKING } from "./hear/breaking";
@@ -21,7 +23,6 @@ import { CASINO } from "./hear/casino";
 import { CRIME } from "./hear/crime";
 import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";
-import { JOBS } from "./hear/jobs";
 import { LIFE } from "./hear/life";
 import { MONEY } from "./hear/money";
 import { POLICE } from "./hear/police";
@@ -34,6 +35,7 @@ const LIST = [
   // Each on a line of its own, so two features that come at the same time do not change the same one.
   DRIVING,
   BOATS,
+  SHIPS,
   RACES,
   BREAKING,
   FIGHT,

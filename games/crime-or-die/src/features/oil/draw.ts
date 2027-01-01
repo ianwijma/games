@@ -1,6 +1,6 @@
 /**
  * Oil on the sea, with the fire on that (feedback 317 and 318). What happens is up to `rules.ts`. The light that it throws on everything
- * round it is in `draw/oillight.ts`, and the ship that it comes out of in `draw/spill.ts`.
+ * round it is in `draw/oillight.ts`, and the ship that it comes out of in `features/ships/draw-wreck.ts`.
  */
 import { puff } from "../../draw/blast";
 import { smokeGoes } from "../../draw/breeze";

@@ -173,7 +173,9 @@ describe("a boat", () => {
     const ship = loose("debtor", -5);
     const [holds, helm, carries] = [vi.fn(() => true), vi.fn(() => true), vi.fn(() => true)];
     const vessel = { car: ship, holds, atHelm: helm, carries };
-    vi.spyOn(town.ships, "of").mockImplementation((c) => (c === ship ? vessel : null) as never);
+    vi.spyOn(town.systems.ships, "of").mockImplementation(
+      (c) => (c === ship ? vessel : null) as never,
+    );
     hero.h = SHIP.deck;
     expect(me.within()).toMatchObject({ helm: true, along: false, line: false });
     expect(me.within()?.get()).toBe(ship);
@@ -208,8 +210,8 @@ describe("a boat", () => {
 
   test("a ferry on its timetable: when they stand at its wheel", () => {
     const { me, hero, town, loose, could } = start();
-    const sails = vi.spyOn(town.ships, "ferryUnder").mockReturnValue({ n: 3 } as never);
-    const at = vi.spyOn(town.ships, "atWheel").mockReturnValue(true);
+    const sails = vi.spyOn(town.systems.ships, "ferryUnder").mockReturnValue({ n: 3 } as never);
+    const at = vi.spyOn(town.systems.ships, "atWheel").mockReturnValue(true);
     const taken = {} as Loose;
     const off = vi.spyOn(town, "offLine").mockReturnValue(taken);
     expect(me.within()).toMatchObject({ helm: true, along: false, line: false });
@@ -543,7 +545,7 @@ describe("where they come out", () => {
     const { me, town, car } = sits("debtor");
     const toMap = vi.fn((a: number, b: number) => [a * 2, b * 3]);
     const vessel = { plan: { helm: { a: 5, b: 7 }, deck: 6 }, toMap };
-    const of = vi.spyOn(town.ships, "of").mockReturnValue(vessel as never);
+    const of = vi.spyOn(town.systems.ships, "of").mockReturnValue(vessel as never);
     const bridge = { x: 10, y: 21, side: 1, swims: false, deck: 6 };
     expect(me.beside(car, true)).toEqual(bridge);
     expect(of).toHaveBeenLastCalledWith(car);

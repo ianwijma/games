@@ -20,7 +20,6 @@ import { Samples } from "../samples";
 import { isWeapon } from "../supplies";
 import { isShut } from "../tills";
 import { upgradesFor } from "../upgrades";
-import { hotelKey } from "./rooms";
 
 /** Seconds that a button waits when something else is for sale on it all of a sudden. */
 const REACH = 1;
@@ -33,12 +32,10 @@ export class Selling extends Part<Indoors> {
   /** What the shop or cart is called where they are. */
   place(): { name: string; slogan: string } | null {
     const { inside, hero } = this.me;
-    const { rented } = this.me.rooms;
     if (inside) {
-      const { title, key, mall } = inside.shopAt(inside.toRoom(hero.x, hero.y));
-      if (!mall?.hotel || !rented || rented.house !== hotelKey(key)) return title;
-      const floor = rented.floor === mall.level ? "this floor" : `floor ${rented.floor + 1}`;
-      return { name: title.name, slogan: `Your room is ${rented.number}, on ${floor}` };
+      const shop = inside.shopAt(inside.toRoom(hero.x, hero.y));
+      const slogan = this.me.rooms.saysWhere(shop);
+      return slogan === null ? shop.title : { name: shop.title.name, slogan };
     }
     return this.vendor();
   }

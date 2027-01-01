@@ -400,7 +400,7 @@ describe("what the signs say", () => {
     Object.assign(own.hero, { x: HERE.x, y: HERE.y });
     const islands = [{ name: "Main" }, { name: "Other" }];
     const { flow, me } = own;
-    const under = vi.spyOn(own.town.ships, "ferryUnder").mockReturnValue(null);
+    const under = vi.spyOn(own.town.systems.ships, "ferryUnder").mockReturnValue(null);
     /** With that ferry line, or with none. */
     const says = (sails = true) => {
       const { many, ...more } = ferries();

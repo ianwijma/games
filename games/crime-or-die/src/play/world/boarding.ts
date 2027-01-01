@@ -60,7 +60,7 @@ export function within(me: World): Door | null {
   };
   for (const c of me.loose) {
     if (isCargo(c.vehicle) || town.isHeld(c) || c.vehicle.name === TRAMCAR) continue;
-    const own = town.ships.of(c);
+    const own = town.systems.ships.of(c);
     if (isShip(c) || (own?.carries(h) && own.holds(x, y))) {
       // On its deck: only at its wheel, and with nobody there yet.
       const there = own?.carries(h) && own.atHelm(x, y);
@@ -80,7 +80,7 @@ export function within(me: World): Door | null {
   if (drovenIn) return best;
   // At the wheel of a ferry that sails by itself.
   const ferry = me.transit.ferry();
-  if (ferry && town.ships.atWheel(ferry.n, x, y)) {
+  if (ferry && town.systems.ships.atWheel(ferry.n, x, y)) {
     const { label } = vehicleOf(CRAFT.name);
     const get = () => town.offLine(ferry.n);
     return { label, get, along: false, line: false, helm: true };
@@ -173,7 +173,7 @@ export function beside(
 ): { x: number; y: number; side: number; swims: boolean; deck?: number } | null {
   const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
   const walls = me.near.wallsAt(car.h).filter((w) => !w.bar);
-  const ship = me.town.ships.of(car);
+  const ship = me.town.systems.ships.of(car);
   /** On its own deck, at the wheel. */
   const stays = () => {
     if (!ship) return null;

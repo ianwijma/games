@@ -8,6 +8,7 @@
  * The compiler says here what somebody forgot: a field of the head without a part, and a part that does something in a tick and is not in
  * `STEPS`. As names that are missing in `{}`.
  */
+import { JOBS } from "../features/jobs/round";
 import type { Town } from "../play/town";
 import type { Bag } from "./checks";
 import type { LiveCity } from "./city";
@@ -15,7 +16,6 @@ import type { Head, HeadParts } from "./head";
 import type { PageTown } from "./pagetown";
 import { GARAGE } from "./round/garage";
 import { HITS } from "./round/hits";
-import { JOBS } from "./round/jobs";
 import { WANTED } from "./round/wanted";
 import type { RoundPart, Tick } from "./roundpart";
 import type { Twice } from "./table";

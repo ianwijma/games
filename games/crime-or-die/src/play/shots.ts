@@ -19,7 +19,8 @@ import { APART } from "./height";
 import type { Kerb, Wall } from "./kerb";
 import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
-import { boxOfKerb, CLOSE } from "./nearby";
+import { boxOfKerb } from "./nearby";
+import { CLOSE } from "./nearby/close";
 import { HELM, isShip } from "./vessel";
 import type { World } from "./world";
 

@@ -1,13 +1,13 @@
 /** What there is to do in a day on the whole runtime, and what a save keeps. */
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { cardsOf, dealOf, JOB_IDS } from "../features/jobs/rules-list";
+import type { Asked, JobId } from "../features/jobs/types";
 import { seedFrom } from "../level/seeds";
 import { fromQuery } from "../map/link";
 import { NONE, numberOfArm, START } from "../people/arms";
 import { DEALS, STOCK } from "../play/garage";
 import type { Hit, HitKind } from "../play/hitlist";
-import { cardsOf, dealOf, JOB_IDS } from "../play/joblist";
-import type { Asked, JobId } from "../play/jobsight";
 import { AROUND } from "../play/wanted";
 import { seedOf } from "./cities";
 import { tidyConfig } from "./config";
@@ -87,7 +87,7 @@ describe("the days and the quota", () => {
     expect(await wants(bo, "go")).toBe("refused");
     // It begins at the table in a safehouse, or with somebody in the city. Not on the phone (row 402).
     expect(await wants(bo, "join"), "on the street").toBe("refused");
-    const who = must(city().town.givers.find((g) => g.id === id));
+    const who = must(city().town.systems.jobs.givers.find((g) => g.id === id));
     t.setControls(1, says(pose(who.x + 1, who.y)));
     await t.advance(300);
     expect(city().mayAsk(idOf(t, 1), id)).toBe(true);

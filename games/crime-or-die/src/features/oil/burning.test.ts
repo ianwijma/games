@@ -1,7 +1,6 @@
 /** What burning oil does to all that is in it: boats, people, wooden piers, and somebody who plays. On paper: see `testoil.ts`. */
 import { describe, expect, test } from "vitest";
 import type { Guest } from "../../play/guest";
-import { FIRES } from "../../play/shipwreck";
 import type { Patch } from "../../play/slick";
 import { SHIP } from "../../play/vessel";
 import { paperSea } from "./testoil";
@@ -98,9 +97,8 @@ describe("a boat in burning oil", () => {
     [high.h, low.h] = [1.51, 1.5];
     fire(sea, 0, 0, 8);
     sea.steps(LOOK);
-    // A ship has a rule of its own for what burns at its side: 2 a second.
-    expect(ship.damage).toBeCloseTo((2 * LOOK) / 60, 9);
-    expect([box.damage, wreck.damage, high.damage]).toEqual([0, 100, 0]);
+    // A ship has a rule of its own for what burns at its side: see `Spills`.
+    expect([ship.damage, box.damage, wreck.damage, high.damage]).toEqual([0, 0, 100, 0]);
     expect([ship.by, box.by, wreck.by, high.by]).toEqual([null, null, BOB, null]);
     // A car that fell in burns as well.
     expect([low.damage, car.damage]).toEqual([3, 3]);
@@ -408,31 +406,17 @@ describe("somebody who plays", () => {
     expect(sea.heat(-20, 0, deck)).toBe(0);
   });
 
-  test("on the deck of a container ship only its own fires count, one after the other", () => {
+  test("on the deck of a container ship only what burns on that deck counts, and that is up to the ship", () => {
     const sea = paperSea();
-    const { car, vessel } = sea.vessel("debtor", 300, 40, 2.1);
-    const at = (a: number, b: number) => sea.heat(...vessel.toMap(a, b), SHIP.deck);
+    const { vessel } = sea.vessel("debtor", 300, 40, 2.1);
+    const at = (a: number, h: number = SHIP.deck, inBoat = false) =>
+      sea.heat(...vessel.toMap(a, 2), h, inBoat);
     fire(sea, 300, 40, 90);
-    const [first, last] = [FIRES[0], FIRES.at(-1)];
-    if (!first || !last) throw new Error("It has fires");
-    const both = () => [at(first[0], first[1]), at(last[0], last[1])];
-    expect(both()).toEqual([0, 0]);
-    sea.catches(car);
-    expect(both()).toEqual([0, 0]);
-    // It comes up in three seconds, from its middle.
-    sea.town.now += 0.5;
-    expect([...both(), at(first[0] + 1, first[1])]).toEqual([14, 0, 0]);
-    sea.town.now += 2.5;
-    expect([...both(), at(first[0] + 1, first[1])]).toEqual([14, 0, 14]);
-    // As far as not quite half of how big it is.
-    const edge = first[2] * 0.45;
-    expect([at(first[0] + edge - 0.01, first[1]), at(first[0] + edge + 0.01, first[1])]).toEqual([
-      ...[14, 0],
+    // The ship of paper says how far along it that is.
+    expect([at(7), at(-20), at(7, SHIP.deck, true)]).toEqual([
+      ...[expect.closeTo(7, 6), expect.closeTo(-20, 6), expect.closeTo(7, 6)],
     ]);
-    expect([at(first[0], first[1] + edge - 0.01), at(first[0], first[1] + edge + 0.01)]).toEqual([
-      ...[14, 0],
-    ]);
-    sea.town.now += 20;
-    expect(both()).toEqual([14, 14]);
+    // In the water beside it that is no answer.
+    expect(at(7, 0)).toBe(16);
   });
 });

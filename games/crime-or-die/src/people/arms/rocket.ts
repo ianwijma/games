@@ -5,7 +5,7 @@ export const rocket = {
   id: "rocket",
   group: "heavy",
   ...{ label: "Rocket", verb: "Fire" },
-  // No further than walls are known: see `CLOSE` in `nearby.ts`.
+  // No further than walls are known: see `CLOSE` in `play/nearby/close.ts`.
   ...{ every: 1.2, lands: 0, reach: 32, wide: 0.08, most: 1 },
   ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
   found: { name: "Rockets", often: 1 },

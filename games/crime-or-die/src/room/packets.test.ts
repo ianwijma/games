@@ -4,12 +4,12 @@
  */
 import { describe, expect, test } from "vitest";
 import type { Flying } from "../features/helicopters/types";
+import { NO_SIGHT } from "../features/jobs/rules-consts";
+import type { JobSight } from "../features/jobs/types";
 import type { RaceSight } from "../features/races/types";
 import { asSent, inLines, pinsIn } from "../map/testpins";
 import { CREW, FOLK } from "../people/folk";
 import type { Kind } from "../people/look";
-import { NO_SIGHT } from "../play/jobconsts";
-import type { JobSight } from "../play/jobsight";
 import { MOST_HEAT, noLaw } from "../play/law";
 import { body, bytesOf, car, carLook, folkLook, near, quiet, seen, walker } from "./testnear";
 import { pose, REPORTS, rig, wheels } from "./testsays";

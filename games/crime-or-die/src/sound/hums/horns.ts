@@ -1,13 +1,11 @@
-/** Everybody who leans on their horn: players, a ship that burns, and who drives behind them. */
+/** Everybody who leans on their horn: players, and who drives behind them. That of a ship that burns: `features/ships/sound.ts`. */
 import { speedOf } from "../../drive/car";
 import { carOf } from "../../play/guest";
 import type { Loose } from "../../play/loose";
-import { isDoomed } from "../../play/shipwreck";
 import type { Body } from "../../traffic/body";
 import { hearFrom } from "../around";
 import type { SoundName } from "../bank";
 import type { Hum } from "../part";
-import { onHull } from "./hull";
 
 /** Metres from where it can be heard. */
 const REACH = 80;
@@ -15,7 +13,7 @@ const REACH = 80;
 const HONKS = { waits: 2.6, long: 0.5, rests: 2.2, near: 13 } as const;
 
 /** Every car has a horn of its own, a bit higher or lower. */
-function hornOf({ vehicle: { family, drive }, mass, dice }: Loose): {
+export function hornOf({ vehicle: { family, drive }, mass, dice }: Loose): {
   name: SoundName;
   rate: number;
 } {
@@ -24,20 +22,10 @@ function hornOf({ vehicle: { family, drive }, mass, dice }: Loose): {
   if (family === "bike") return { name: "hornSmall", rate };
   return { name: mass > 4000 ? "hornBig" : "horn", rate };
 }
-/**
- * The alarm on a ship that everybody has to leave, as it is at sea: seven short blasts and a long one, again and again. `t`: seconds
- * since it began.
- */
-export function abandons(t: number): boolean {
-  if (t < 0) return false;
-  const now = t % (SHORTS + LONG + 1);
-  return now < SHORTS ? now % 0.9 < 0.5 : now < SHORTS + LONG;
-}
-const [SHORTS, LONG] = [7 * 0.9, 2.6] as const;
 
 /** Whoever plays leans on their horn, and so do their friends. */
 export const horns = (): Hum => ({
-  listen({ world, here, mates, all, idOf }) {
+  listen({ world, here, mates, all }) {
     const { hero, horn, loose } = world;
     if (horn && hero.car) all.set("horn", hornOf(hero.car));
     for (const m of mates) {
@@ -46,12 +34,6 @@ export const horns = (): Hum => ({
       const car = loose.find((c) => c.id === m.car);
       const own = car ? hornOf(car) : { name: "horn" as const };
       if (how) all.set(`horn:${m.id}`, { ...how, ...own });
-    }
-    // A ship that burns tells everybody to leave it.
-    for (const c of loose) {
-      if (!isDoomed(c) || !abandons(world.town.spills.burnsFor(c))) continue;
-      const how = hearFrom(here, onHull(c, here), REACH * 2.5, 1, true);
-      if (how) all.set(`horn:${idOf(c)}`, { ...how, ...hornOf(c) });
     }
   },
 });
