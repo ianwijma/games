@@ -1,7 +1,7 @@
 /**
  * The ways of the cars of the game that take the ferry (row 496): off the road into the lanes of a landing, up the ramp to a place on
  * its deck, and on the other side off again and back into the traffic. Everything here is in metres to the right for who looks at the
- * sea, and metres from the shore, as in `ferryLanding` in `map/quays.ts`. Who drives them says `play/ferrycars.ts`. No screen.
+ * sea, and metres from the shore, as in `ferryLanding` in `map/quays/ferries.ts`. Who drives them says `play/ferrycars.ts`. No screen.
  */
 import type { Point } from "../map/extras";
 import { APRON, QUEUE } from "../map/quays/ferries";
