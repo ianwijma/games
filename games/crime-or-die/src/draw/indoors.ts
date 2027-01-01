@@ -1,10 +1,9 @@
 /**
- * What moves in the shop somebody is in or looks into, and the way out of a safehouse. The room itself is made in `viewrooms.ts`. The cars
- * that the team keeps in there: `features/garages/draw.ts`.
+ * What moves in the shop somebody is in or looks into, and which safehouse is in the picture. The room itself is made in `viewrooms.ts`. The
+ * cars that the team keeps in a safehouse: `features/garages/draw.ts`. Its door to the water: `features/safehouses/draw.ts`.
  */
-import type { Looking, Street } from "./part";
+import type { Looking } from "./part";
 import { drawInside } from "./room";
-import { drawHatch } from "./waterdoor";
 
 /** Metres outside of the screen that somebody in a shop still counts. */
 const ROUND = 5;
@@ -26,9 +25,3 @@ export function drawRooms({ life, clock, view, indoors, level }: Looking) {
 /** The safehouse that is in the picture now. */
 export const denIn = ({ shop, gone }: Looking["indoors"]) =>
   shop && gone > 0 && shop.unit.mall?.den ? shop.unit : null;
-
-/** The door to the water in there. */
-export function drawWayOut({ life, world, indoors }: Street) {
-  const den = denIn(indoors);
-  if (den) drawHatch(life.inner, den, world);
-}

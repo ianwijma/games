@@ -54,7 +54,7 @@ does. And a diff in which files move and code changes cannot be read.
 ## Before you begin: is it a feature, and what is in your way?
 
 **Ask first whether it is a feature at all.** Who makes it, and who asks it? What everybody asks, or what another feature takes values from, is the floor that features stand on. That is no failure of your
-part. Five of them came out smaller than the plan had them, or will:
+part. Six of them came out smaller than the plan had them:
 
 | Part            | A feature, with a folder                                  | The floor, that stays                                                                 |
 | --------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -63,6 +63,7 @@ part. Five of them came out smaller than the plan had them, or will:
 | Warehouses      | The big door, and supplies that go on a truck             | The building. The jobs and the drawing ask it                                         |
 | Glass           | Who breaks shop windows, and what comes in through them   | How anything breaks and what that pays, blood, bits and poles                         |
 | The day         | What somebody sees and does of it: morning, night, report | The days of a round themselves: 22 files ask what a day is                            |
+| Safehouses      | Coming home, and the door at the water                    | The building, the upgrades, and where a day begins: a number in every save            |
 
 **Then ask the guard.** Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names everybody who takes a value from you.
 
@@ -164,6 +165,9 @@ one: the town on paper was easier than the game.**
 | A spy gave its answer for everybody, or never said for whom          | Answer only for the one who is meant, and store who was asked         |
 | It gave new hands at the wheel at every look                         | Keep what the game keeps: a car that is stuck backs out after a while |
 | It looked at a list only before something changed                    | Look before, and again right after                                    |
+| Who went out had the first door of the list                          | Let two go out, each by their own, and let the doors look another way |
+| The page was always that of the first player                         | `Object.assign(page, { me: "bo" })`: then a seat of 0 is a mistake    |
+| The next call put back what the mistake had changed                  | Look right after the first one                                        |
 
 **A cut of a file into pieces makes the last two, the one about the clock, and "every throw of the dice gave the same":** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
 those by hand before you cut. For the people in shops nine of 15 such mistakes went through tests that saw 1,094 of the 1,128 of the planter. **Then plant the same ones against the code after the cut:** each has to be
@@ -348,6 +352,8 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
   any other list of `systems.ts`, and needs nothing for that: `SYSTEM_CLASSES` asks for `System & object`. Keep the `& object`, or TypeScript refuses a class that shares no name with `System`.
 - **It keeps nothing either?** Then the fingerprint has an empty `docks: {}` that the base has not. Your class goes under `KEEPS_NOTHING` in `scenes/door.ts`, with the reason: where is what it
   knows? From then on nobody sees a `#private` field of it. The banks keep one field, so they have a line in `MOVED` and need none there.
+- **It keeps only something that `WITHOUT` left out of the town already,** as the doors at the water of the safehouses (X25)? Then `WITHOUT` names it at your class, and that goes under
+  `KEEPS_NOTHING` too. Any other field of it is still in the fingerprint.
 - **What a break forgets is not the same for all.** The oil (X08) has no `forgets` and no line: it counts from the last message about each patch, and ends by itself after 9 seconds.
 - **A class that is two features** is cut first. `Spills` was the oil and how a ship is lost (X08). Count what each method is about, and let each half ask the other through the town:
   `this.town.systems.oil.spill(…)`. A line of `systems.ts` that did both becomes as many lines as it had halves, at the same place and in the order from inside. What moved goes back in the
@@ -369,7 +375,7 @@ value of a feature. So there is a list, `room/cityparts.ts`, and the class stand
 - **It stays a field of `LiveCity` with its own name,** `live.aims`, made at the same moment. So the fingerprint, the door and the tests change nothing but an import.
 - **A system gets the `Town`, and cannot reach the live city.** So what needs that goes in `cityparts.ts`. All else is a system, and then a page can have a class of its own for it. Here a page has nothing.
 - **It outlives a night, whether it needs that or not.** What is about one town has to look whether that is still the same one, as `Aims` does for its boats: `this.known?.of !== town`.
-- Safehouses (X25) may need it. The garages (X30) and the buyers (X31) did not: `sendsOut`, `ownCar` and `hides` need the live city, and it was agreed that they stay methods of `LiveCity`.
+- The safehouses (X25), the garages (X30) and the buyers (X31) did not need it: `denOf`, `sendsOut`, `ownCar` and `hides` need the live city, and it was agreed that they stay methods of `LiveCity`.
 - **A picture that two apps show goes down to `designer/`,** because an app takes no values from `room/`: that of a car is in `designer/carpicture.tsx`, for the hit list and the cars that somebody wants (X31).
 
 **Your part of the message.** Every stretch of it is a `WirePart` in `room/wire/` already, with all four, and stands in all three lists. So:
@@ -769,8 +775,8 @@ Which line is for whom:
 | Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too        |
 | ---------------------- | -------------- | ---------------------------------------------------------------------------- |
 | `rooms`                | Nobody: stays  | `drawRooms` draws the whole room, and says how high the floor is             |
-| `kept`                 | X30 garages    | `denSolids` in `den.ts`: the room itself. `denIn` in `indoors.ts`, for X25   |
-| `wayOut`, `waterDoors` | X25 safehouses |                                                                              |
+| `kept`                 | X30 garages    | `denSolids` in `den.ts`: the room itself                                     |
+| `wayOut`, `waterDoors` | X25 safehouses | `denIn` in `indoors.ts`: the garages ask it too                              |
 | `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                 |
 | `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                             |
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `pierholes.ts`: `viewground.ts` paints the holes |

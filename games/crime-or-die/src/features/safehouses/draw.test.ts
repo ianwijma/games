@@ -3,13 +3,13 @@
  * through the list of the drawers, so it stays as it is when that code moves.
  */
 import { expect, test } from "vitest";
-import { BOATS, BOTH, HALL } from "../play/testdens";
-import type { WaterDoor } from "../play/waterdoor";
-import type { Unit } from "../shops/unit";
-import { NAMED } from "./drawers";
-import type { Street } from "./part";
-import { PATTERN } from "./solids";
-import { Calls } from "./testcalls";
+import { NAMED } from "../../draw/drawers";
+import type { Street } from "../../draw/part";
+import { PATTERN } from "../../draw/solids";
+import { Calls } from "../../draw/testcalls";
+import type { Unit } from "../../shops/unit";
+import { BOATS, BOTH, HALL } from "./testdens";
+import type { WaterDoor } from "./types";
 
 const door = (unit: Unit, x: number, y: number): WaterDoor => ({ unit, x, y, dx: 0.8, dy: -0.6 });
 /** Where something is drawn, and which way it looks. */

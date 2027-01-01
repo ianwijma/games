@@ -97,4 +97,13 @@ describe("upgrades", () => {
       expect(() => readSteps(bad, noOwn()), JSON.stringify(bad)).toThrow();
     }
   });
+
+  test("a save opens as forgiving as it always did, and the next one begins with nothing again", () => {
+    const none = noOwn();
+    // From a version that knows more than this one.
+    expect(readSteps({ body: 2, wings: 3 }, none)).toEqual({ body: 2, vest: 0, aid: 0, bag: 0 });
+    expect(none, "right after one who had something").toEqual(noOwn());
+    expect(readSteps({ body: null }, none)).toEqual(noOwn());
+    expect(readSteps([], none)).toEqual(noOwn());
+  });
 });
