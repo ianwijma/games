@@ -19,7 +19,6 @@ import { indoorCity, must, payAt, type Way } from "./testindoors";
 vi.setConfig({ testTimeout: 60_000 });
 
 const { city, HERE, start, all, SHOPS, sells, sits, BUSY } = indoorCity();
-type Me = ReturnType<typeof start>;
 const TOWERS = all.flatMap((h) => {
   const tower = towerOf(city, h);
   return tower ? levelsOf(tower).slice(0, 1) : [];
