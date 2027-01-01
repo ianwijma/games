@@ -244,7 +244,7 @@ export class World extends Indoors implements Guest {
     return this.town.stands.garages;
   }
   get dealers() {
-    return this.town.dealers;
+    return this.town.systems.dealers;
   }
   get now(): number {
     return this.town.now;

@@ -60,7 +60,7 @@ describe("the order of the lines says nothing", () => {
   /** With a town that throws when it is read, a line that looks at what another one said would show here. */
   const blind = (says: (town: PageTown) => void) => {
     const town = new Proxy(
-      { flow: { city: day.live.city }, dealers: {}, systems: { banks: {}, jobs: {} } },
+      { flow: { city: day.live.city }, systems: { banks: {}, dealers: {}, jobs: {} } },
       {
         get(own, name) {
           if (name in own) return Reflect.get(own, name);

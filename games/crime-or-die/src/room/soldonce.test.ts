@@ -28,7 +28,7 @@ const PRESS = padOf("press", { x: 60, y: -30 });
 const SHED = padOf("loads", { x: 40, y: -70 });
 const DOCK = padOf("dock", { x: 200, y: 60, foot: { x: 85, y: 0 } });
 const buysHere = (town: Town) =>
-  Object.assign(town.dealers, { pads: [CHOP, OTHER, PRESS, SHED, DOCK] });
+  Object.assign(town.systems.dealers, { pads: [CHOP, OTHER, PRESS, SHED, DOCK] });
 
 /** Ann and Bo, with ten dollars each. */
 function start(mode: "roam" | "quota" = "roam") {
@@ -114,7 +114,7 @@ describe("one of them", () => {
     goes(1);
     says("ann", ["sell"]);
     goes(5);
-    expect([money(), town.dealers.sold.get("fulmine")]).toEqual([[840, 0], 1]);
+    expect([money(), town.systems.dealers.sold.get("fulmine")]).toEqual([[840, 0], 1]);
   });
 
   test("sells what is on the truck first, and then the truck, each once", () => {
@@ -134,7 +134,7 @@ describe("one of them", () => {
     says("ann", ["sell"]);
     goes(0.1);
     // The buyer is not done with it yet.
-    expect(town.dealers.deals).toHaveLength(1);
+    expect(town.systems.dealers.deals).toHaveLength(1);
     live.leave("ann");
     day.away.add("ann");
     expect(live.save().kept.ann?.money).toBe(850);
@@ -259,7 +259,7 @@ describe("while the buyer has it", () => {
     goes(2);
     expect([money(), car.damage, town.loose.includes(car)]).toEqual([[90 + BANG, 0], 100, true]);
     goes(3);
-    expect([money(), town.loose.includes(car), town.dealers.cubes.length]).toEqual([
+    expect([money(), town.loose.includes(car), town.systems.dealers.cubes.length]).toEqual([
       ...[[90 + BANG, 0], false, 1],
     ]);
   });
@@ -272,7 +272,7 @@ describe("while the buyer has it", () => {
     expect(money()).toEqual([0, 840]);
     boat.damage = 100;
     goes(6);
-    expect([money(), town.loose.includes(boat), town.dealers.deals]).toEqual([
+    expect([money(), town.loose.includes(boat), town.systems.dealers.deals]).toEqual([
       ...[[0, 840 + BANG], false, []],
     ]);
   });
@@ -283,7 +283,7 @@ test("the better deal of the team is for every one of them, and the money for wh
   const { wallet } = day.run;
   Object.assign(day.run.ups, { cars: 2 });
   goes(0.1);
-  expect(town.dealers.better).toBe(2);
+  expect(town.systems.dealers.better).toBe(2);
   for (const id of day.seats) day.guest(id).money = 10;
   drives("ann", "fulmine", CHOP);
   drives("bo", "flatbed", SHED, { load: 1 });
@@ -308,15 +308,17 @@ describe("what a page says of it", () => {
   test("a load goes up once, and the next one again. Nothing was on it: then it says nothing", () => {
     const { mirror, car, sent } = page();
     const [one, two] = [Object.assign(car(1), { load: 3 }), Object.assign(car(4), { load: 1 })];
-    expect([mirror.unloads(one, SHED), one.load]).toEqual([240, 0]);
+    expect([mirror.systems.dealers.unloads(one, SHED), one.load]).toEqual([240, 0]);
     const [[, first] = []] = sent();
     expect([sent().map(([kind]) => kind), mirror.paid]).toEqual([["sell"], first]);
     // There is nothing left, and this one does not buy it.
-    expect([mirror.unloads(one, SHED), mirror.unloads(two, PRESS), two.load]).toEqual([
-      ...[null, null, 1],
-    ]);
+    expect([
+      mirror.systems.dealers.unloads(one, SHED),
+      mirror.systems.dealers.unloads(two, PRESS),
+      two.load,
+    ]).toEqual([...[null, null, 1]]);
     expect([sent().length, mirror.paid]).toEqual([1, first]);
-    expect(mirror.unloads(two, SHED)).toBe(80);
+    expect(mirror.systems.dealers.unloads(two, SHED)).toBe(80);
     // News of their money from before the last of them is old.
     expect([sent().length, mirror.paid]).toEqual([2, sent()[1]?.[1]]);
     expect(mirror.paid).toBeGreaterThan(first ?? Number.NaN);
@@ -324,9 +326,12 @@ describe("what a page says of it", () => {
 
   test("a car goes up once, and the second one on that mat not", () => {
     const { mirror, car, sent } = page();
-    expect([mirror.sell(car(1), PRESS), mirror.sell(car(4), PRESS)]).toEqual([90, null]);
+    expect([
+      mirror.systems.dealers.sell(car(1), PRESS),
+      mirror.systems.dealers.sell(car(4), PRESS),
+    ]).toEqual([90, null]);
     expect([sent().map(([kind]) => kind), mirror.paid]).toEqual([["sell"], sent()[0]?.[1]]);
-    expect(mirror.sell(car(4), { ...PRESS })).toBeTypeOf("number");
+    expect(mirror.systems.dealers.sell(car(4), { ...PRESS })).toBeTypeOf("number");
     expect([sent().length, mirror.paid]).toEqual([2, sent()[1]?.[1]]);
   });
 });
@@ -346,7 +351,7 @@ describe("on two pages, through the real wire", () => {
     room.run(0.5);
     const [a, b] = room.pages as [Page, Page];
     for (const town of [room.live.town, a.mirror, b.mirror]) {
-      Object.assign(town.dealers, { pads: [mat] });
+      Object.assign(town.systems.dealers, { pads: [mat] });
     }
     const still = { h: 0, z: 0, vz: 0, vx: 0, vy: 0, down: 0, v: 0 };
     const cars = [a, b].map((page, n) => {

@@ -32,14 +32,14 @@ export function sell(me: World): boolean {
   const { car } = hero;
   const sale = me.sale();
   if (car && sale?.load) {
-    const paid = me.town.unloads(car, sale.pad);
+    const paid = me.town.systems.dealers.unloads(car, sale.pad);
     if (paid === null) return false;
     me.earned(paid);
     me.town.flash("money", hero.x, hero.y, 2);
     return true;
   }
   if (!car || !sale || sale.price === null || !me.getOut()) return false;
-  const price = me.town.sell(car, sale.pad);
+  const price = me.town.systems.dealers.sell(car, sale.pad);
   if (price === null) return false;
   // Who buys a boat gives them a hand onto the pier.
   if (sale.pad.foot) Object.assign(hero, { ...sale.pad.foot, h: 0, z: 0, v: 0, swims: false });

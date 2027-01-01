@@ -16,14 +16,14 @@ export const WANTED = {
   // Where the last ones were hidden says nothing about another city.
   travels: () => NOTHING_WANTED,
   tells(town, wanted) {
-    town.dealers.wanted = wanted;
+    town.systems.dealers.wanted = wanted;
   },
 
   /** `empty`: when the last car that somebody wanted was sold, on the clock of the city. The scenes know it by that name. */
   remembers: () => ({ empty: 0 }),
   steps(head, ctx, memory) {
     const { world: city, random } = ctx;
-    const { dealers } = city.town;
+    const { dealers } = city.town.systems;
     const before = head.wanted;
     // What was sold in the last moment.
     head.wanted = dealers.wanted;

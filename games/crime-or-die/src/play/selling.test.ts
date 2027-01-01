@@ -25,7 +25,7 @@ describe("on the mat of who buys", () => {
     const { me, town, seat } = own;
     const car = seat();
     const pad = { what, name: "", slogan: "", ...HERE, dx: 1, dy: 0, crane: null, ...more } as Pad;
-    const { dealers } = town;
+    const { dealers } = town.systems;
     const at = vi.spyOn(dealers, "at").mockReturnValue(pad);
     const on = vi.spyOn(dealers, "on").mockReturnValue(null);
     const loadOf = vi.spyOn(dealers, "loadOf").mockReturnValue(null);
@@ -76,8 +76,8 @@ describe("on the mat of who buys", () => {
 
   test("first the load is sold, and they stay at the wheel", () => {
     const { me, hero, town, car, pad, loadOf, flash } = mat();
-    const unloads = vi.spyOn(town, "unloads").mockReturnValue(1200);
-    const sells = vi.spyOn(town, "sell").mockReturnValue(5);
+    const unloads = vi.spyOn(town.systems.dealers, "unloads").mockReturnValue(1200);
+    const sells = vi.spyOn(town.systems.dealers, "sell").mockReturnValue(5);
     loadOf.mockReturnValue(1200);
     expect(me.sell()).toBe(true);
     expect(unloads.mock.calls).toEqual([[car, pad]]);
@@ -91,7 +91,7 @@ describe("on the mat of who buys", () => {
 
   test("then the car, and they get out for that", () => {
     const { me, hero, town, car, pad, offer, flash } = mat();
-    const sells = vi.spyOn(town, "sell").mockReturnValue(900);
+    const sells = vi.spyOn(town.systems.dealers, "sell").mockReturnValue(900);
     const out = vi.spyOn(me, "getOut").mockReturnValue(false);
     expect(me.sell()).toBe(false);
     expect(sells).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe("on the mat of who buys", () => {
 
   test("who buys a boat gives them a hand onto the pier", () => {
     const { me, hero, town } = mat("dock", { foot: { x: 7, y: 8 } });
-    vi.spyOn(town, "sell").mockReturnValue(900);
+    vi.spyOn(town.systems.dealers, "sell").mockReturnValue(900);
     vi.spyOn(me, "getOut").mockReturnValue(true);
     Object.assign(hero, { h: 1, z: 1, v: 1, swims: true });
     expect(me.sell()).toBe(true);

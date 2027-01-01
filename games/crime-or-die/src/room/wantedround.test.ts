@@ -32,7 +32,7 @@ function hunt(mode: "roam" | "quota" = "roam") {
 /** Somebody sells the ones with these numbers, or all of them, in the next step of the town. */
 const sells = (day: TestDay, ...which: number[]) =>
   day.during(() => {
-    const { dealers } = day.live.town;
+    const { dealers } = day.live.town.systems;
     for (const [k, { name }] of dealers.wanted.cars.entries()) {
       if (which.length === 0 || which.includes(k)) dealers.wanted = sellsOne(dealers.wanted, name);
     }
@@ -56,7 +56,7 @@ describe("a new list", () => {
       expect(car.price).toBeGreaterThan(1000);
     }
     expect(about(events, "wanted").map((e) => e.wanted)).toEqual([wanted]);
-    expect(day.live.town.dealers.wanted).toBe(wanted);
+    expect(day.live.town.systems.dealers.wanted).toBe(wanted);
     // The dice that hides a car is one from 0 to 1, in a million steps.
     day.sides.length = 0;
     expect(hides.mock.calls[0]?.[3]()).toBe(0.4);
@@ -141,7 +141,7 @@ describe("a new list", () => {
     expect(day.head.wanted.cars.map((c) => c.sold)).toEqual([false, false, false]);
     expect(about(events, "wanted").map((e) => e.wanted.nr)).toEqual([2]);
     // Another town, that buys the same.
-    expect(day.live.town.dealers.wanted).toBe(day.head.wanted);
+    expect(day.live.town.systems.dealers.wanted).toBe(day.head.wanted);
   });
 });
 
@@ -230,7 +230,7 @@ test("a town hears what is wanted before its step, and whatever it says after it
   const { town } = day.live;
   const step = town.step.bind(town);
   town.step = () => {
-    heard = town.dealers.wanted;
+    heard = town.systems.dealers.wanted;
     step();
   };
   expect(about(day.goes(), "wanted")).toEqual([]);
@@ -243,9 +243,11 @@ test("a page has the list and the better deal before whoever plays there is in t
   day.begins();
   const { city } = day.live;
   const [early, other] = ["ann", "bo"].map((id) => new Page(id, city)) as [Page, Page];
-  expect([early.world, early.mirror.dealers.wanted.nr, early.mirror.dealers.better]).toEqual([
-    ...[null, 0, 0],
-  ]);
+  expect([
+    early.world,
+    early.mirror.systems.dealers.wanted.nr,
+    early.mirror.systems.dealers.better,
+  ]).toEqual([...[null, 0, 0]]);
   Object.assign(day.run.ups, { cars: 2 });
   tellsPage(early.mirror, day.head, "ann");
   const first = day.head.wanted;
@@ -254,12 +256,12 @@ test("a page has the list and the better deal before whoever plays there is in t
   day.goes();
   day.run.ups = { ...day.run.ups, cars: 3 };
   tellsPage(other.mirror, day.head, "bo");
-  const knows = ({ mirror: { dealers } }: Page) => [dealers.wanted, dealers.better];
+  const knows = ({ mirror: { systems } }: Page) => [systems.dealers.wanted, systems.dealers.better];
   expect(knows(early)).toEqual([first, 2]);
   expect(knows(other)).toEqual([day.head.wanted, 3]);
   expect(day.head.wanted.cars.map((c) => c.sold)).toEqual([true, false, false]);
   // The one on the map is not the list of the rules itself: what is sold there stays with that page.
-  const { dealers } = early.mirror;
+  const { dealers } = early.mirror.systems;
   dealers.wanted = sellsOne(dealers.wanted, must(first.cars[1]).name);
   expect([first, day.head.wanted].map((list) => list.cars[1]?.sold)).toEqual([false, false]);
 });

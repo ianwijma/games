@@ -59,7 +59,10 @@ test("a car is sold on a page: it is told once, they get out of it, and nobody t
   const { mirror, me, car } = open();
   me.hero.rides = car(1);
   const send = vi.spyOn(mirror, "send");
-  expect([mirror.sell(car(1), PAD), mirror.sell(car(1), PAD)]).toEqual([90, null]);
+  expect([
+    mirror.systems.dealers.sell(car(1), PAD),
+    mirror.systems.dealers.sell(car(1), PAD),
+  ]).toEqual([90, null]);
   expect(send.mock.calls).toEqual([[["sell"]]]);
   expect([me.hero.rides, mirror.isHeld(car(1)), mirror.isHeld(car(4))]).toEqual([
     null,
@@ -71,9 +74,10 @@ test("a car is sold on a page: it is told once, they get out of it, and nobody t
 test("when a buyer is done the car is gone on a page, and so is the number that the page knew it by", () => {
   const { mirror, car } = open();
   const [sold, next] = [car(1), car(4)];
-  expect(mirror.sell(sold, PAD)).toBe(90);
+  expect(mirror.systems.dealers.sell(sold, PAD)).toBe(90);
   // A minute is longer than any buyer takes.
-  for (let k = 0; k < 3600 && mirror.loose.includes(sold); k++) mirror.trade();
+  const { dealers } = mirror.systems;
+  for (let k = 0; k < 3600 && mirror.loose.includes(sold); k++) dealers.follows();
   expect([mirror.loose.includes(sold), mirror.numbered(1)]).toEqual([false, null]);
   own.remove.call(mirror, next);
   expect([mirror.loose.includes(next), mirror.numbered(4)]).toEqual([false, next]);

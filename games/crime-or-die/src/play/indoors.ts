@@ -338,7 +338,7 @@ export abstract class Indoors {
   }
   /** The cars that somebody wants today, and what is not sold yet of those. */
   get wanted(): readonly WantedCar[] {
-    return this.town.dealers.wanted.cars.filter((c) => !c.sold);
+    return this.town.systems.dealers.wanted.cars.filter((c) => !c.sold);
   }
   /** What is still to do of their own jobs of today. */
   get hits(): readonly Hit[] {
@@ -351,7 +351,7 @@ export abstract class Indoors {
   /** What they pay for the car they sit in, as it is now. Null: nobody asks for one. */
   get wish(): number | null {
     const car = carOf(this.hero);
-    return car && this.town.dealers.wish(car);
+    return car && this.town.systems.dealers.wish(car);
   }
   /** Those that stand in the garage are in the way of who walks there. */
   protected keepsCars() {

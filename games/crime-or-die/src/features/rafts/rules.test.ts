@@ -47,7 +47,7 @@ test("a hatch and the foot of who buys boats hold the piece they are on, up to 1
   const sea = start();
   const { town, piece } = sea;
   const doors = vi.spyOn(town, "waterDoors", "get").mockReturnValue([]);
-  const pads = vi.spyOn(town.dealers, "all", "get").mockReturnValue([]);
+  const pads = vi.spyOn(town.systems.dealers, "all", "get").mockReturnValue([]);
   // From 9 to 12 metres out, and 3 metres wide.
   const p = piece(4);
   const holds = (hatches: object[], buyers: object[]) => {
@@ -78,7 +78,7 @@ test("a hatch and the foot of who buys boats hold the piece they are on, up to 1
 test("which those are is looked up once", () => {
   const { town, piece } = start();
   const doors = vi.spyOn(town, "waterDoors", "get").mockReturnValue([at(10.5, 1.5)] as never);
-  const pads = vi.spyOn(town.dealers, "all", "get").mockReturnValue([]);
+  const pads = vi.spyOn(town.systems.dealers, "all", "get").mockReturnValue([]);
   expect([4, 7, 4].map((n) => town.systems.rafts.isSturdy(piece(n)))).toEqual([true, false, true]);
   expect([doors.mock.calls.length, pads.mock.calls.length]).toEqual([1, 1]);
 });

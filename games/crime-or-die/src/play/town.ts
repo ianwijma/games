@@ -30,7 +30,6 @@ import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
-import type { Pad } from "./dealers";
 import { Depths } from "./depths";
 import type { BagMark, Drop } from "./drop";
 import { type Effect, lastsFor, type Sight } from "./effects";
@@ -282,9 +281,6 @@ export class Town {
   /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
   get shells(): Systems["shells"] {
     return this.systems.shells;
-  }
-  get dealers(): Systems["dealers"] {
-    return this.systems.dealers;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -966,7 +962,7 @@ export class Town {
     { bruises: number; struck: number; paid: number; floored: number; until: number }
   >();
 
-  // --- People in shops, and selling: see `town/shops.ts` ---
+  // --- People in shops: see `town/shops.ts` ---
 
   isFloored(shop: number, n: number): boolean {
     return isFloored(this, shop, n);
@@ -1004,15 +1000,6 @@ export class Town {
   }
   reaches(by: Guest | null, to: Guest): boolean {
     return reaches(this, by, to);
-  }
-  sell(car: Loose, pad: Pad): number | null {
-    return this.systems.dealers.sell(car, pad);
-  }
-  unloads(car: Loose, pad: Pad): number | null {
-    return this.systems.dealers.unloads(car, pad);
-  }
-  trade() {
-    this.systems.dealers.step();
   }
   /** Who went down for good in a shop that no page had ready yet: they lie there when somebody comes in. By the shop. */
   readonly fallen = new Map<number, { n: number; until: number }[]>();

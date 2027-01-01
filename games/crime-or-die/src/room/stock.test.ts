@@ -137,7 +137,7 @@ describe("in a yard", () => {
 
 test("the harbour buys what is on it, and then the truck too", () => {
   const { town } = room.live;
-  const pad = town.dealers.all.find((p) => p.what === "loads");
+  const pad = town.systems.dealers.all.find((p) => p.what === "loads");
   if (!pad) throw new Error("Nobody buys loads here");
   const car = truck("flatbed", pad.x, pad.y);
   car.load = 5;

@@ -68,8 +68,8 @@ function full() {
   me.machines.holds = must(mirror.numbered(7));
   mirror.step();
   hears(100.2);
-  const { shells, mess, dealers, effects, names } = mirror;
-  const { callers } = mirror.systems;
+  const { shells, mess, effects, names } = mirror;
+  const { callers, dealers } = mirror.systems;
   shells.launch(me, numberOfArm("rocket"), { ...HERE, h: 0, dir: -Math.PI / 2 }, 30, me.near, 0);
   mess.stains.push({} as never);
   dealers.sold.set("cab", 2);
@@ -202,7 +202,7 @@ describe("a night", () => {
     emptied(mirror.shells, "all", "rockets");
     emptied(mirror.shells, "pools", "burning bottles");
     called(mirror.mess, "clean", "mess");
-    called(mirror.dealers, "overnight", "buyers");
+    called(mirror.systems.dealers, "overnight", "buyers");
     called(mirror.systems.callers, "forgets", "phone calls");
     mirror.dawn();
     expect(said).toEqual([
