@@ -35,8 +35,19 @@ function within(u: Unit, x: number, y: number, more: number): boolean {
   return a > -more && a < u.wide + more && b > -more && b < u.deep + more;
 }
 
+/**
+ * What of a building or a fence gives way. Nobody asks it from `step`: `crash` of the town does for each car that moves, and an explosion.
+ * **Which walls are one blow is with the car,** in `broke` and `walled`, so nothing of that is kept here. A page has the same class: what
+ * its own car breaks goes up by way of `tearDown`.
+ */
+export class DriveIn {
+  /** Whether houses and offices break too. They have no inside, so for now they do not (row 373). */
+  fronts = false;
+  constructor(private readonly town: Town) {}
+
 /** Through the low wall of an upper floor, and down. Only at speed. */
-export function over(town: Town, car: Loose, w: Wall, driver: Guest | null): boolean {
+over(car: Loose, w: Wall, driver: Guest | null): boolean {
+  const { town } = this;
   const probe = { ...car };
   collide(probe, w);
   if (probe.x === car.x && probe.y === car.y) return false;
@@ -57,7 +68,8 @@ export function over(town: Town, car: Loose, w: Wall, driver: Guest | null): boo
  * Fast enough against the outside of something you can walk into: what the nose hits breaks, and from then on that shop is
  * open to the street (feedback 187). Everything after that goes by `ram`. See docs/crime-or-die/driving-in.md.
  */
-export function breakIn(town: Town, car: Loose, near: Nearby, driver: Guest | null) {
+breakIn(car: Loose, near: Nearby, driver: Guest | null) {
+  const { town } = this;
   const big = car.mass > 5000;
   /** Metres per second that it takes. A shop window, or the door, gives way sooner than a wall. */
   const weak = WEAK / (big ? 2 : 1);
@@ -112,7 +124,7 @@ export function breakIn(town: Town, car: Loose, near: Nearby, driver: Guest | nu
     opens.push({ u, hits, stone });
   }
   if (opens.length === 0) {
-    if (town.fronts && v >= wall) bitesInto(town, car, near, driver, nose, wall);
+    if (this.fronts && v >= wall) this.bitesInto(car, near, driver, nose, wall);
     return;
   }
   // With a storeroom that nobody gets into right behind it, a wall is as hard as that of a house.
@@ -158,9 +170,10 @@ export function breakIn(town: Town, car: Loose, near: Nearby, driver: Guest | nu
   near.look(car.x, car.y);
 }
 /** An explosion right before the front of such a building does the same. */
-function blowsOpen(town: Town, x: number, y: number, reach: number, by: Guest | null) {
+private blowsOpen(x: number, y: number, reach: number, by: Guest | null) {
+  const { town } = this;
   const { stands } = town;
-  const near = town.fronts ? town.nearTo(x, y) : null;
+  const near = this.fronts ? town.nearTo(x, y) : null;
   if (!near || near.doors.some((u) => within(u, x, y, 1))) return;
   for (const h of near.houses) {
     const round = (h.width + h.depth) / 2 + reach;
@@ -173,14 +186,14 @@ function blowsOpen(town: Town, x: number, y: number, reach: number, by: Guest | 
   }
 }
 /** The same against a building that nobody can walk into: a bite out of its front, and behind that it is solid. */
-function bitesInto(
-  town: Town,
+private bitesInto(
   car: Loose,
   near: Nearby,
   driver: Guest | null,
   nose: readonly (readonly [number, number])[],
   least: number,
 ) {
+  const { town } = this;
   const { stands } = town;
   // Where a shop is, that decides: see above. Well before it, or a fast car would be here first.
   const free = nose.filter(([x, y]) => !near.doors.some((u) => within(u, x, y, 1.2)));
@@ -210,13 +223,13 @@ function bitesInto(
 }
 
 /** A car against the fences. Fast enough it goes through, and otherwise it stops there. */
-export function ram(
-  town: Town,
+ram(
   car: Loose,
   near: Nearby,
   driver: Guest | null,
   hurt: (hard: number, other: number) => void,
 ) {
+  const { town } = this;
   for (const p of near.panels) {
     if (Math.abs(p.x - car.x) + Math.abs(p.y - car.y) > car.long + p.long + 2) continue;
     // Jumping, it can pass over a low one. Down in a storm drain it passes below.
@@ -264,8 +277,7 @@ export function ram(
  * An explosion takes what stands round it: in the shop it was in, or of the front of a shop when it was on the street. Then
  * that is open from now on, as if somebody drove into it.
  */
-export function wrecks(
-  town: Town,
+wrecks(
   x: number,
   y: number,
   h: number,
@@ -273,8 +285,10 @@ export function wrecks(
   size: number,
   by: Guest | null,
 ) {
+  const { town } = this;
   const { stands } = town;
   if (isHall(shop) || stands.isDen(shop) || (shop === 0 && Math.abs(h) > APART)) return;
-  if (shop === 0) blowsOpen(town, x, y, Math.min(3.9, size * 0.5) * 0.65, by);
+  if (shop === 0) this.blowsOpen(x, y, Math.min(3.9, size * 0.5) * 0.65, by);
   town.blows.blast(x, y, h, shop, size, by);
+}
 }
