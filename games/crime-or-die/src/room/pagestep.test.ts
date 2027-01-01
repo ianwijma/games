@@ -74,7 +74,8 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   Object.assign(hero, { car: null, rides: null });
   machines.holds = null;
 
-  const { shells, systems, effects } = mirror;
+  const { systems, effects } = mirror;
+  const { shells } = systems;
   // Away from the cars, so nothing stops it.
   shells.launch(me, numberOfArm("rocket"), { ...HERE, h: 0, dir: -Math.PI / 2 }, 30, me.near, 0);
   numbered(10).sunk = 0.1;
@@ -132,7 +133,7 @@ describe("a page only shows it", () => {
   test("a bottle that comes down leaves no fire, and a fire there does not go out by itself", () => {
     const pool = { ...near(5, 5), h: 0, left: 3, wide: 2.6, mine: false };
     const { mirror, me } = open({ pools: [pool] });
-    const { shells } = mirror;
+    const { shells } = mirror.systems;
     const left = shells.pools[0]?.left;
     shells.launch(null, numberOfArm("molotov"), { ...HERE, h: 0, dir: 0 }, 1, me.near, 0);
     let lay = 0;
@@ -169,13 +170,13 @@ test("what they send off in a shop flies in there, and out of its window on the 
   const flying: number[] = [];
   const { send } = mirror;
   vi.spyOn(mirror, "send").mockImplementation((r) => {
-    flying.push(mirror.shells.all.length);
+    flying.push(mirror.systems.shells.all.length);
     return send.call(mirror, r);
   });
-  mirror.launch(me, arm, from, 9);
-  mirror.launch(me, arm, from, 9, true);
+  mirror.systems.shells.shoots(me, arm, from, 9);
+  mirror.systems.shells.shoots(me, arm, from, 9, true);
   expect(flying).toEqual([1, 2]);
-  expect(mirror.shells.all.map((s) => s.shop)).toEqual([77, 0]);
+  expect(mirror.systems.shells.all.map((s) => s.shop)).toEqual([77, 0]);
   // The town knows where they are, so the report does not say it.
   const report = ["launch", arm, from.x, from.y, 1, 0.5, 9];
   expect(mirror.controls([60, 40]).r).toEqual([report, report]);
@@ -190,7 +191,7 @@ test("a rocket of somebody else only flies: nobody sends it again", () => {
   // Of the army, of themselves, and that one they saw already.
   mirror.happened({ k: "shell", by: "", arm, ...from, far: 9, shop: 0, car: 0 }, page.id);
   mirror.happened({ k: "shell", by: page.id, arm, ...from, far: 9, shop: 0, car: 0 }, page.id);
-  const { all } = mirror.shells;
+  const { all } = mirror.systems.shells;
   expect(all.map((s) => s.by?.police ?? null)).toEqual([null, true]);
   expect(all.map((s) => s.shop)).toEqual([77, 0]);
   expect(all.map((s) => s.out)).toEqual([numbered(7), null]);

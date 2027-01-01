@@ -54,7 +54,8 @@ So the work is split.
 | `play/fight.ts`       | What somebody has in their hands, and the order of a step of who fights                             |
 | `play/fight/`         | What they do with it: the button, who is there, bullets, what flies, a flame, and blows             |
 | `play/shots.ts`       | The way of a bullet: straight on, until something stops it                                          |
-| `play/shells.ts`      | Rockets and burning bottles on their way, and the fire they leave                                   |
+| `features/shells/`    | Rockets and burning bottles on their way, and the fire they leave                                   |
+| `play/flying.ts`      | How fast, how high and how wide each of those is: everybody asks that                               |
 | `features/finds/`     | What lies on the street to pick up, and who has it                                                  |
 | `room/wire.ts`        | Poses, reports and what is near, as small as possible, and the check of all that comes in           |
 | `room/wire/`          | Its parts. Up: `controls.ts`, `report.ts`. Down: `pose.ts`, `near.ts`, `events.ts`                  |

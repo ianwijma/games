@@ -37,8 +37,8 @@ const SOLDIERS: Readonly<Record<string, Shooter>> = {
   },
   // Helps the others up. Until then as an officer.
   warmedic: { ...OFFICER, far: 9, keeps: 6 },
-  // Takes the place of a rifle as soon as whom they are after sits in a tank (feedback 235). What a rocket does is in `shells.ts`.
-  // It flies so slowly that you see it come.
+  // Takes the place of a rifle as soon as whom they are after sits in a tank (feedback 235). What a rocket does is in
+  // `features/shells/rules.ts`. It flies so slowly that you see it come.
   rocketeer: {
     ...{ ...OFFICER, arm: "rocket", far: 34, near: 13, keeps: 20 },
     ...{ draws: 1.5, every: 6 },

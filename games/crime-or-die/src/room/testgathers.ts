@@ -2,7 +2,7 @@
 import { vi } from "vitest";
 import type { Rig } from "../features/docks/types";
 import type { Flying } from "../features/helicopters/types";
-import type { Pool } from "../play/shells";
+import type { Pool } from "../play/flying";
 import { SEA, type Sea } from "./testsea";
 
 export function must<T>(v: T | null | undefined): T {

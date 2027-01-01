@@ -9,7 +9,7 @@ import { type ArmId, armOf, NONE, numberOfArm } from "../people/arms";
 import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
-import { POOL } from "../play/shells";
+import { POOL } from "../play/flying";
 import { outOf, windowOf } from "../play/shots";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
@@ -220,10 +220,10 @@ describe("what the others see", () => {
     page(1).wish = {};
     room.run(0.15);
     expect(used(1, "rocket")).toBe(1);
-    const [shell] = room.live.town.shells.all;
+    const [shell] = room.live.town.systems.shells.all;
     // Faster than it flies from somebody who stands there.
     expect(shell?.rush).toBeGreaterThan(v * 0.7);
-    expect(page(0).mirror.shells.all[0]?.out).toBe(at(0).hero.car);
+    expect(page(0).mirror.systems.shells.all[0]?.out).toBe(at(0).hero.car);
     page(0).wish = { hand: true };
     // At the moment it goes off: a moment later they drive by there.
     let far: number | undefined;
@@ -303,10 +303,10 @@ describe("friendly fire", () => {
     room.run(3);
     const { health } = at(1).vitals;
     const pool = { x: HERE.x - 40, y: HERE.y, h: 0, left: 5, shop: 0, wide: POOL };
-    town.shells.pools.push({ ...pool, by: inTown(0) });
+    town.systems.shells.pools.push({ ...pool, by: inTown(0) });
     room.run(1);
     expect(at(1).vitals.health).toBe(health);
-    town.shells.pools.push({ ...pool, by: inTown(1) });
+    town.systems.shells.pools.push({ ...pool, by: inTown(1) });
     room.run(1);
     expect(at(1).vitals.health).toBeLessThan(health);
   });

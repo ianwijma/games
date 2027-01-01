@@ -9,6 +9,8 @@ import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import type { FenceKind } from "../drive/fencekind";
 import { Finds } from "../features/finds/rules";
+import { Shells, spotOf } from "../features/shells/rules";
+import type { Shell } from "../features/shells/types";
 import { makeCity } from "../map/generate";
 import { hashText } from "../map/num";
 import { defaults } from "../map/settings";
@@ -38,21 +40,10 @@ import { unitsOf } from "../shops/units";
 import type { Drop } from "./drop";
 import { OUT_FIRST } from "./fight";
 import { isWeapon, OFTEN } from "./findable";
+import { FLAME, fuseOf, highAt, POOL, POOL_BURNS, POOL_HURTS, wideOf } from "./flying";
 import { GROUPS, groupOf, nextOf, nextOfAll, ownIn } from "./groups";
 import type { Kerb, Panel, Wall } from "./kerb";
 import type { Loose } from "./loose";
-import {
-  FLAME,
-  fuseOf,
-  highAt,
-  POOL,
-  POOL_BURNS,
-  POOL_HURTS,
-  type Shell,
-  Shells,
-  spotOf,
-  wideOf,
-} from "./shells";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
 import type { Town } from "./town";
@@ -80,7 +71,6 @@ const ASKED = {
   smash: ["who", "push", "who"],
   tearDown: ["n", "at", "push", "n", "who"],
   trample: ["who", "push", "who"],
-  launch: ["who", "arm", "from", "n", "n"],
   torch: ["who", "push", "who"],
   scald: ["n", "n"],
   kindles: ["at", "n", "shop", "who"],
@@ -143,6 +133,9 @@ function stage(number: number) {
       if (name === "brawl") struck.push((all[0] as Inside).people[all[1] as number]);
     });
   }
+  vi.spyOn(town.systems.shells, "shoots").mockImplementation((...all) => {
+    log.push(`launch ${say(["who", "arm", "from", "n", "n"], all)}`);
+  });
   for (const [name, kinds] of Object.entries(LIT)) {
     vi.spyOn(town.systems.fire, name as "light").mockImplementation((...all: unknown[]) => {
       log.push(`${name} ${say(kinds, all)}`);

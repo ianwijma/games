@@ -8,6 +8,8 @@ import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
 import { FLEET, vehicleOf } from "../drive/vehicles";
 import { drawFinds } from "../features/finds/draw";
+import { drawShells } from "../features/shells/draw";
+import type { Shell } from "../features/shells/types";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
@@ -15,14 +17,13 @@ import { ARMS, type ArmId, armOf } from "../people/arms";
 import { FOLK, lookOf } from "../people/folk";
 import type { Kind } from "../people/look";
 import type { Tool } from "../people/temper";
-import type { Shell } from "../play/shells";
 import { PLAIN, testSpot } from "../play/testspot";
 import { sameStreet } from "../play/teststreet";
 import type { World } from "../play/world";
 import { FINDS } from "../shops/finds";
 import type { Flow } from "../traffic/flow";
 import { LOOKS } from "./armlooks";
-import { drawAim, drawFlame, drawPools, drawShells, drawShots } from "./arms";
+import { drawAim, drawFlame, drawPools, drawShots } from "./arms";
 import { gunner } from "./folk/armed";
 import { figure } from "./folk/figure";
 import type { Blow } from "./folk/pose";
@@ -206,7 +207,7 @@ test("everything that flies: just out of it, on its way, and while it lies there
         const own = { x: 5, y: 3, h: 1, dir: 0.6, far: 12, shop: 0, rests: 0 };
         const { life, code } = page(calm);
         const all = [{ ...own, what, ...moment }];
-        drawShells(life, flow, worldOf({ town: { shells: { all } } }), 2.2);
+        drawShells(life, flow, worldOf({ town: { systems: { shells: { all } } } }), 2.2);
         return code();
       }),
     );
@@ -219,7 +220,8 @@ test("the light of what lies there blinks faster and faster, and the fire of a t
   const shows = (what: Shell["what"], more: Partial<Shell>) => {
     const own = { x: 5, y: 3, h: 1, dir: 0.6, far: 12, shop: 0, rests: 0, gone: 12, lies: 0 };
     const { life, code } = page();
-    drawShells(life, flow, worldOf({ town: { shells: { all: [{ ...own, what, ...more }] } } }), 2);
+    const shells = { all: [{ ...own, what, ...more }] };
+    drawShells(life, flow, worldOf({ town: { systems: { shells } } }), 2);
     return code();
   };
   const blinks = (what: Shell["what"], until: number) =>

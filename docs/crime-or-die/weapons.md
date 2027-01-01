@@ -187,7 +187,7 @@ in `designer/gunwheel.tsx`.
 
 ## Fire and rockets, as built
 
-What flies and what burns on the street is in `play/shells.ts`.
+What flies and what burns on the street is in `features/shells/`. How fast and how wide each of them is, is in `play/flying.ts`.
 
 |                    | Molotov                        | Flamethrower              | Rocket launcher           |
 | ------------------ | ------------------------------ | ------------------------- | ------------------------- |

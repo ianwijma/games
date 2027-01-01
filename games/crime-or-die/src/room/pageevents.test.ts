@@ -50,7 +50,7 @@ function open() {
   // Of the class: a page may ask the town below it for this one.
   hears(Town.prototype, "show");
   hears(mirror, "brawled", "remembers");
-  hears(mirror.shells, "launch", "over");
+  hears(mirror.systems.shells, "launch", "over");
   hears(mirror.systems.callers, "fled", "met");
   /** What comes of it. */
   const makes = (e: TownEvent) => {
@@ -122,7 +122,7 @@ test("a page without anybody on it yet does not mind", () => {
     { k: "caller", shop: 5, door: 1, slot: 2, trip: 3, ...dressed },
   ];
   for (const e of all) mirror.happened(e, "ann");
-  expect(mirror.shells.all).toEqual([]);
+  expect(mirror.systems.shells.all).toEqual([]);
   expect(mirror.effects).toEqual([]);
   mirror.happened({ k: "stats", to: "ann", stats }, "ann");
   expect(mirror.stats).toBe(stats);

@@ -4,6 +4,7 @@ import type { Haul } from "../features/burglary/types";
 import type { Rig } from "../features/docks/types";
 import { armOf, type Gear, mostFor, NONE, numberOfArm, threatOf } from "../people/arms";
 import { FULL } from "../people/health";
+import { isTank } from "../play/army";
 import type { Gain } from "../play/combo";
 import type { Drop } from "../play/drop";
 import { needsBullets } from "../play/fight";
@@ -127,6 +128,10 @@ export class Visitor implements Guest {
   /** They have something with them to shoot with, so they can hold up a shop (row 110). Also when it is empty: nobody sees that. */
   get hasGun(): boolean {
     return this.gear.some((bullets, n) => bullets !== NONE && threatOf(n) >= 2);
+  }
+  /** They have this weapon, by its number. What is part of a tank is only theirs as long as they drive one. */
+  hasArm(arm: number): boolean {
+    return armOf(arm).mounted ? isTank(this.hero.car) : (this.gear[arm] ?? NONE) >= 0;
   }
   get sitsIn(): Loose | null {
     return carOf(this.hero);
