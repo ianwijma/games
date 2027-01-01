@@ -423,28 +423,32 @@
     "teddy": "after 1.9 2.3"
   },
   "ten thousand parts": {
-    "bullets": 1248,
-    "smg": 115,
-    "-": 5037,
-    "pistol": 315,
-    "health": 1068,
-    "crate": 611,
-    "launcher": 31,
-    "rocket": 49,
-    "armour": 460,
-    "molotov": 268,
-    "shotgun": 188,
-    "revolver": 146,
-    "sniper": 33,
-    "grenade": 219,
-    "flamer": 37,
-    "fireworks": 104,
-    "rifle": 61,
-    "minigun": 10
+    "health": 850,
+    "bullets": 999,
+    "crate": 494,
+    "-": 5999,
+    "pistol": 253,
+    "launcher": 28,
+    "armour": 379,
+    "molotov": 217,
+    "shotgun": 146,
+    "revolver": 113,
+    "sniper": 30,
+    "grenade": 178,
+    "rifle": 56,
+    "fireworks": 91,
+    "smg": 85,
+    "rocket": 41,
+    "minigun": 9,
+    "flamer": 32
   },
   "where": {
-    "first": "bullets smg - pistol - health bullets health - health health bullets crate120 - - crate90 - health - bullets crate150 bullets - pistol launcher rocket health health - - crate100 - - - bullets bullets - health crate110 armour",
-    "all": 3527767935
+    "first": "health bullets crate120 - - crate90 - health - bullets - - - pistol launcher - health health - - - - - - bullets - - - - armour crate150 armour - molotov - crate140 - - - bullets",
+    "all": 1647190337
   },
-  "close to home": "shotgun flamer shotgun shotgun fireworks fireworks grenade pistol fireworks molotov shotgun pistol"
+  "the spots": {
+    "first": ["822.321 15.230 40", "898.730 62.644 40", "1012.327 16.750 40"],
+    "all": 1616616054
+  },
+  "close to home": "shotgun flamer shotgun shotgun fireworks fireworks grenade pistol molotov shotgun pistol"
 }

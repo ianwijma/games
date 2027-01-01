@@ -184,6 +184,25 @@ test("everything that flies: just out of it, on its way, and while it lies there
   holds("in the air", Object.fromEntries(drawn));
 });
 
+test("the light of what lies there blinks faster and faster, and the fire of a tank goes out", () => {
+  const shows = (what: Shell["what"], more: Partial<Shell>) => {
+    const own = { x: 5, y: 3, h: 1, dir: 0.6, far: 12, shop: 0, rests: 0, gone: 12, lies: 0 };
+    const { life, code } = page();
+    drawShells(life, flow, worldOf({ town: { shells: { all: [{ ...own, what, ...more }] } } }), 2);
+    return code();
+  };
+  const blinks = (what: Shell["what"], until: number) =>
+    Array.from({ length: 48 }, (_, k) =>
+      shows(what, { lies: ((k + 1) / 48) * until }).includes("lights") ? "*" : ".",
+    ).join("");
+  expect(blinks("grenade", 1.2)).toBe("***********.......****....****...**...**...**..*");
+  // A bear lies there twice as long, and does the same in that time.
+  expect(blinks("teddy", 2.4)).toBe(blinks("grenade", 1.2));
+  expect([12, 16.1].map((gone) => shows("shell", { gone }).split(" ")[0])).toEqual(["8", "2"]);
+  // What flies in a shop is only seen in there.
+  expect(shows("rocket", { shop: 77 })).toBe("nothing");
+});
+
 test("its flame, and where it would hit or come down", () => {
   const from = { x: 5, y: 3, h: 1, dir: 0.6 };
   const hero = { ...from, car: null, rides: null };

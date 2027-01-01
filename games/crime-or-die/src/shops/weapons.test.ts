@@ -65,6 +65,14 @@ test("what the button says: without it, with a few, with one box less than fits,
     return [id, [null, 1, most - box, most].map((has) => says(does, has, number))];
   });
   holds("words", Object.fromEntries(words));
+  const pistol = numberOfArm("pistol");
+  expect([0, 192, 193, 239].map((has) => says("pistol", has, pistol))).toEqual([
+    "gun +48 bullets. You have 0",
+    "gun +48 bullets. You have 192",
+    "gun +47 bullets. You have 193",
+    "gun +1 bullets. You have 239",
+  ]);
+  expect(says("bat" as Goods["does"], 0, 1)).toBe("gun Something to hit with");
   // And a box of bullets names every gun that takes them, in a row of its own.
   const gear = ARMS.map((a) => (a.gun ? 1 : 0));
   holds("bullets", doesFor({ does: "bullets", price: 60 }, { ...plain, gear })?.text);
@@ -74,6 +82,17 @@ test("what the button says: without it, with a few, with one box less than fits,
     return a.gun && !use?.idle ? [use?.text] : [];
   });
   holds("bullets for one", each);
+  const box = (...own: [id: string, has: number][]) => {
+    const of = new Map(own);
+    const gear = ARMS.map((a) => of.get(a.id) ?? -1);
+    const use = doesFor({ does: "bullets", price: 60 }, { ...plain, gear });
+    return `${use?.text}${use?.idle ? " (idle)" : ""}`;
+  };
+  expect(box()).toBe("You have no gun for them (idle)");
+  expect(box(["smg", 0])).toBe("Bullets for your SMG");
+  expect(box(["smg", 449], ["rifle", 360])).toBe("Bullets for your SMG");
+  expect(box(["smg", 0], ["rifle", 0])).toBe("Bullets for your SMG and rifle");
+  expect(box(["smg", 450], ["rifle", 360])).toBe("No more bullets fit (idle)");
 });
 
 test("who has all of them already gets what goes in, or nothing", () => {
