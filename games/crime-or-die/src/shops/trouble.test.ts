@@ -458,7 +458,7 @@ describe("as time goes on", () => {
   });
 });
 
-describe("who comes to look", () => {
+describe("on the way to have a look", () => {
   const comes = (metres: number, plan: Plan = {}): [Inside, Person] => {
     const s = paperShop({ staff: 1, ...plan });
     const p = put(who.staff(s)[0] as Person, A - metres, B);

@@ -17,7 +17,7 @@ import type { ShopKind } from "./kind";
 import type { Duty, Foe, Person } from "./person";
 import type { Halls, Room } from "./room";
 import type { Crew } from "./roomparts";
-import type { Point, Rect, Side, Stand } from "./spots";
+import type { Placed, Point, Rect, Side, Stand } from "./spots";
 import type { Unit } from "./unit";
 import { busyAt, PLACES, visitAt } from "./visits";
 
@@ -42,6 +42,8 @@ export interface Plan {
   /** Walls in the middle of it. And what stands there, as a shelf: nobody walks through it, and everybody looks over it. */
   walls?: Side[];
   shelves?: Rect[];
+  /** Things that can break. The grid does not know them. */
+  things?: Placed[];
   /** What is broken in the city, by name. */
   taken?: Set<string>;
 }
@@ -49,6 +51,11 @@ export interface Plan {
 export const across = (a: number, glass?: string): Side => ({
   ...{ a0: a, a1: a + 0.3, b0: 0, b1: DEEP },
   ...(glass !== undefined && { glass }),
+});
+/** Something that stands there, two metres long and one deep. */
+export const thing = (what: Placed["thing"], a: number, b: number): Placed => ({
+  ...{ thing: what, turn: 0, high: 1, dice: 0, tone: undefined, behind: false },
+  ...{ a0: a - 1, a1: a + 1, b0: b - 0.5, b1: b + 0.5 },
 });
 /** The four walls of a small closet round a spot. */
 export const closet = ({ a, b }: Point): Side[] => [
@@ -73,7 +80,7 @@ function kindOf({ guests = 0, staff = 0 }: Plan): ShopKind {
 }
 
 function roomOf(kind: ShopKind, plan: Plan): Room {
-  const { hall, staff = 0, guards = 0, walls = [], shelves = [] } = plan;
+  const { hall, staff = 0, guards = 0, walls = [], shelves = [], things = [] } = plan;
   const split = hall ? DEEP : SPLIT;
   const grid = new Grid(WIDE, DEEP);
   const outer: Side[] = [
@@ -101,7 +108,7 @@ function roomOf(kind: ShopKind, plan: Plan): Room {
   });
   return {
     ...{ kind, wide: WIDE, deep: DEEP, door: DOOR, half: 1, split, inner: INNER, grid, tills },
-    ...{ walls: [...outer, ...back, ...walls], counters: [], things: [], spots: SPOTS },
+    ...{ walls: [...outer, ...back, ...walls], counters: [], things, spots: SPOTS },
     tables: { rugs: [], dealers: [], players: [], guards: posts(guards, 2.3) },
     ...(hall && {
       halls: {
