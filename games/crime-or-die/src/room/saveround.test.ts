@@ -7,6 +7,7 @@
 import type { SaveContext } from "@games/game";
 import { beforeAll, describe, expect, test } from "vitest";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
+import { NOTHING_WANTED } from "../features/dealers/rules-wanted";
 import { NO_JOBS } from "../features/jobs/types";
 import { packLevel } from "../level/index";
 import { testCity } from "../level/testcity";
@@ -14,8 +15,8 @@ import { fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
+import { MODELS } from "../play/models";
 import type { Run } from "../play/run";
-import { MODELS, NOTHING_WANTED } from "../play/wanted";
 import { seedOf } from "./cities";
 import { LiveCity } from "./city";
 import { game, lobbyOf } from "./game";

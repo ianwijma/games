@@ -5,7 +5,7 @@ import { expect } from "vitest";
 import { hashText } from "../map/num";
 import type { City } from "../map/types";
 import { aimed } from "../play/aimed";
-import { whichOf } from "../play/wanted";
+import { whichOf } from "../play/wished";
 import { shopId } from "../shops/company";
 import { across, densOf } from "../shops/den";
 import { onMapOf } from "../shops/units";

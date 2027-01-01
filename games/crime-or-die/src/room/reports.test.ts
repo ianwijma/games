@@ -7,9 +7,9 @@
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
+import { Dealers } from "../features/dealers/rules";
 import { numberOfArm } from "../people/arms";
 import { FOLK } from "../people/folk";
-import { Dealers } from "../play/dealers";
 import type { Drop } from "../play/drop";
 import type { Loose } from "../play/loose";
 import type { Shove } from "../play/shove";

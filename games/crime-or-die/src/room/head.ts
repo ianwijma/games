@@ -3,13 +3,13 @@
  *
  * They are apart because what a feature brings for a round knows them, and `game.ts` loads those features: see `roundpart.ts`.
  */
+import type { Wanted } from "../features/dealers/types";
 import type { HitList } from "../features/hitlist/types";
 import type { Asked, JobBoard, JobId } from "../features/jobs/types";
 import type { Carry } from "../people/arms";
 import type { Garage } from "../play/garage";
 import type { Strength } from "../play/law";
 import type { Run } from "../play/run";
-import type { Wanted } from "../play/wanted";
 import type { Breaks } from "../shops/pieces";
 import type { Incoming } from "./levels";
 import type { Took } from "./saved";

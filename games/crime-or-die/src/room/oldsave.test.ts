@@ -17,7 +17,7 @@ import { STRENGTHS } from "../play/law";
 import { COUNTS } from "../play/lives";
 import { DIFFICULTIES, GROWTHS, LENGTHS } from "../play/quota";
 import { PHASES } from "../play/run";
-import { wishOf } from "../play/wanted";
+import { wishOf } from "../play/wished";
 import { BREAKS } from "../shops/pieces";
 import { OWN, SHARED } from "../shops/upids";
 import { WAITS } from "./acts/rules";
