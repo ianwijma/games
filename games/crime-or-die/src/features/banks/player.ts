@@ -1,6 +1,6 @@
 /** Somebody who brings their cash to safety: at the teller of a bank, or at the pig of a safehouse. No screen. */
+import type { Indoors } from "../../play/indoors";
 import { isAtPig } from "../../shops/den";
-import type { Indoors } from "../indoors";
 
 /** What they can hand to the teller they stand at, or feed to the pig of a safehouse. Null: there is none here, or not now. */
 export function teller(me: Indoors): number | null {
