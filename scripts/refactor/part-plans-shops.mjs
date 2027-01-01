@@ -226,6 +226,7 @@ export const PLANS = {
       ...elsewhere("gap", "metres between two places on a map", [
         "score/places.ts",
         "spots.sort((a, b) => b.gap - a.gap);",
+        2,
       ]),
     ],
     head: "  // --- Where somebody is: see `inside/where.ts` ---",
