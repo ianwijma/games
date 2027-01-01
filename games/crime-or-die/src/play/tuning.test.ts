@@ -150,6 +150,34 @@ describe("at the wheel", () => {
     expect(me.nitro).toBeNull();
   });
 
+  test("two cars of the team: each lets go of its own, and the one that nobody sits in fills up too", () => {
+    const { car: first, me, run, seat, town } = start({ nitro: 3, tyres: 0 });
+    const garage = town.garage?.places ?? [];
+    const van = { name: "packhorse", colour: [9, 9, 9], stands: "out" } as const;
+    const places = [garage[0] ?? null, garage[1] ?? null, { ...van, tune: { nitro: 1, tyres: 0 } }];
+    town.garage = { places, day: true };
+    run(0.3, { gas: 1, special: true });
+    expect(first.burst).toBe(true);
+    const second = seat("packhorse");
+    second.from = badgeOf(2);
+    run(0.1);
+    // The flames of the first one are gone with who drove it, and the second one is still full.
+    expect([first.burst, second.burst ?? false, me.nitro]).toEqual([
+      ...[false, false, { full: 1, burns: false, wait: 0 }],
+    ]);
+    run(1.4, { gas: 1, special: true });
+    // A small burst is over by now, and it only just began to fill.
+    expect(me.nitro).toMatchObject({ burns: false, wait: 18 });
+    expect(me.nitro?.full).toBeLessThan(0.05);
+    run(3);
+    const later = me.nitro?.full ?? 0;
+    me.hero.car = first;
+    // It burned on for over two seconds with nobody in it, and began to fill after that.
+    expect(me.nitro?.burns).toBe(false);
+    expect(me.nitro?.full).toBeGreaterThan(0);
+    expect(me.nitro?.full).toBeLessThan(later);
+  });
+
   test("better tyres hold in a corner, and the best ones do not mind spikes", () => {
     /** How far it came round, in radians, with the wheel all the way over. */
     const turns = (tyres: number) => {

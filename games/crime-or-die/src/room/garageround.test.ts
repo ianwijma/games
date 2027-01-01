@@ -5,6 +5,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { badgeOf, type Deal, type Garage, noGarage, type Owned, STOCK } from "../play/garage";
+import { travelled } from "./roundparts";
 import { about, kindsOf, TestDay } from "./testday";
 
 const VAN = STOCK.findIndex((s) => s.name === "packhorse");
@@ -298,6 +299,15 @@ describe("the evening and the morning", () => {
     expect(saw).toEqual([
       ["rests", "out", 0],
       ["sends out", "out", 0],
+    ]);
+  });
+
+  test("to another city they all come along inside, wherever they were. A wreck comes along as a wreck", () => {
+    const { day } = begun();
+    const tune = { nitro: 0, tyres: 2 };
+    day.head.garage = [van("out", { at: [40, 5], tune }), van("wreck"), van("in", { paid: 3000 })];
+    expect(travelled(day.head).garage).toStrictEqual([
+      ...[van("in", { tune }), van("wreck"), van("in")],
     ]);
   });
 
