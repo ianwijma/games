@@ -8,6 +8,8 @@
  *
  * **With something to remember it is a `Piece`,** and a field of `Mirror` that is made once. Without that it is functions, that get the page
  * first. What replaces a method of the town is not in here: that is still in `Mirror`, and looks at the piece.
+ *
+ * **Who needs more of the page than most has a type of its own in here,** such as `SeatPage`: then nobody else can write which report was the last.
  */
 import type { Stats } from "../../play/lives";
 import type { Loose } from "../../play/loose";

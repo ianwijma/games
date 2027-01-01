@@ -298,7 +298,7 @@ the big door of the warehouse, and its own test stayed green.
   you name it in your report. A notice at the top about something that just happened does have a list: `says` of a `BoardPart`.
 - **A method of `Town` with a version for the owner's device stays on `Town`.** `OpenTown` in `room/opentown.ts` replaces it to push an event, and a system has a class for the town and one for
   a page, and none for that device. So `welcomes` and `runsDry` stayed, and `features/callers/rules.ts` calls them as `this.town.welcomes(…)`.
-- **`take` in `room/city.ts` and `controls` in `room/mirror.ts` go on naming their features,** with one call each on `town.systems.<f>`. That is no mistake for part X7 to
+- **`take` in `room/city.ts` and `controls` in `room/mirror/saying.ts` go on naming their features,** with one call each on `town.systems.<f>`. That is no mistake for part X7 to
   repair. What they share is one question about the pose of somebody, and a list with two moments in it would hide why each stands where it stands:
 
   | In `take`, in this order | Part                       | Why there                                                                                            |
