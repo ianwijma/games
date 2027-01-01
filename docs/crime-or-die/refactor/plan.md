@@ -1094,7 +1094,7 @@ Each one waits for W1, X0, F5, F6 and F7, and for what the table adds. **The fir
 | X30  | garages     | Garages and tuning        | —              | —       |
 | X31  | dealers     | Buyers and wanted cars    | —              | —       |
 | X32  | day         | The day, quota and saves  | —              | X32 (5) |
-| X33  | snow        | Snow and cash bags        | —              | —       |
+| X33  | finds       | Finds and cash bags       | —              | X33 (8) |
 | X34  | hitlist     | The hit list              | —              | X34 (6) |
 
 The notes:
@@ -1104,8 +1104,9 @@ The notes:
 3. **X19:** `fight.ts` (966 lines) is cut here.
 4. **X22:** `shops/inside.ts` (937 lines) is cut here, by subject, into `shops/inside/`. **It has no folder in `features/`:** people in shops belong to the building. Everybody indoors asks `Inside`, and `features/callers/` takes values from `visits.ts` and `comings.ts`, which a feature may not do from a feature. What was left for a folder was one file of 61 lines, `play/scuffles.ts`, and that is a part of who plays. Row 42 of [the decisions](decisions.md).
 5. **X32:** Jobs and the quota meet in the same lines of a tick: the owner of `game.ts` merges them one after the other.
-6. **X34:** Found by part F6 on 1 January 2027: it has marks, an app, a line at the top and a part of the round, and stood nowhere in this plan. Its drawing, `drawHits`, is in `draw/jobs.ts`, and `room/aims.ts` finds the places for it.
+6. **X34:** Found by part F6 on 1 January 2027: it has marks, an app, a line at the top and a part of the round, and stood nowhere in this plan. All of it is in `features/hitlist/` now.
 7. **X04:** It was called "Phone callers" here. It is everybody who walks in and out of the shops, and who runs out of one and calls the police.
+8. **X33:** It was called "Snow and cash bags" here, with a folder `snow`. The snow was the job Snow Day, and that moved with the jobs (X03). What is left is what lies on the street to pick up, and the bags with cash.
 
 The order, from the pilot:
 
@@ -1151,7 +1152,7 @@ Big files that few PRs touch. Each file is one PR, so this runs with whoever is 
 #### Q1 · Shops
 
 - `streets.ts` 1,929; `games.ts` 1,040; `stationbig.ts` 935; `layout.ts` 856.
-- `inside.ts` is cut with its feature, in stage 6.
+- `inside.ts` is cut by subject in part X22, in stage 6.
 
 Owns: Those four files
 
