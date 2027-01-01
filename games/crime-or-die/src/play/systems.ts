@@ -34,6 +34,7 @@ import { Safehouses } from "../features/safehouses/rules";
 import { Ships } from "../features/ships/rules";
 import { Warehouses } from "../features/warehouses/rules";
 import { Drivers } from "./drivers";
+import { FirstAid } from "./firstaid";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
@@ -111,6 +112,7 @@ export const SYSTEM_CLASSES = {
   finds: Finds,
   desk: Desk,
   safehouses: Safehouses,
+  health: FirstAid,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {

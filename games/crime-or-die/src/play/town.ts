@@ -376,8 +376,6 @@ export class Town {
     this.police.forgetsLooks(who);
     this.systems.casinos.forgets(who);
   }
-  /** They helped this friend long enough. Whoever keeps count lets them get up. */
-  helpUp(_friend: string) {}
 
   // --- What you see: see `town/seeing.ts` ---
 

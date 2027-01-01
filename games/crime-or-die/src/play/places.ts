@@ -24,9 +24,8 @@ import { warehouses } from "../features/warehouses/places";
 import type { Spot } from "./goal";
 import type { PlaceGroup, PlacePart } from "./placepart";
 import { friends } from "./places/friends";
-import { hospitals } from "./places/health";
+import { hospitals, prison } from "./places/health";
 import { malls } from "./places/malls";
-import { prison } from "./places/prison";
 import { carts, guns, shops } from "./places/shops";
 import type { World } from "./world";
 

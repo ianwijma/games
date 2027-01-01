@@ -23,7 +23,7 @@ const start = () => {
   const lies = (id: string, x = 1, more: Partial<Friend> = {}): Friend => ({
     ...{ id, name: id, x: hero.x + x, y: hero.y, h: hero.h, shop: 0, state: "down", ...more },
   });
-  const helps = vi.spyOn(me.town, "helpUp").mockImplementation(() => {});
+  const helps = vi.spyOn(me.town.systems.health, "helpUp").mockImplementation(() => {});
   return { ...own, lies, helps };
 };
 
