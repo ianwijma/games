@@ -164,6 +164,30 @@ taskset -c 9 node --max-semi-space-size=64 scripts/refactor/same-police.mjs --ba
   places, and play again: it has to say `NOT THE SAME`, with the evening and the look. Then put the base back with `git checkout`.
 - **It does not see a page,** nor what is drawn and heard.
 
+## Cut a big test file
+
+**`cut-by-subject.mjs` of part Q7.** It puts the tests of one file into more files, word for word, with what each of them uses. What more
+than one uses goes to a shared file. A list for each pull request stands in `cuts/`. What the words in it mean is at the top of the program.
+
+```sh
+node scripts/refactor/cut-by-subject.mjs scripts/refactor/cuts/q7-1.mjs                     # the cut. A commit of its own
+node_modules/.bin/biome check --write <the files that it names>                             # a commit of its own
+node scripts/refactor/cut-by-subject.mjs scripts/refactor/cuts/q7-1.mjs --verify <commit>   # against the commit before the cut
+```
+
+- **Name a test by the first words of its title,** or a row of them by the first and the last one: what somebody adds in between goes along.
+  It stops when a title is not there exactly once, and when a test goes nowhere or to two files.
+- **The proof** reads both sides, and takes only the list from the cut. Every test is there once, with the same titles above it and the same
+  code. Every name in it stands for the same, as deep as it goes. What does something for the whole file is in every piece, in the same order.
+  No comment is gone. Nothing else is there.
+- **It only knows plain tests.** At a `for` with tests in it, or a function that makes one, it stops. Give the name of such a function under
+  `tests` in the list.
+- **Then ask Vitest, and not only this program:** `--played <a checkout of before, with its own install>` in the place of `--verify`. The names
+  of all tests that it really plays, before and after, each as often.
+- **Each piece makes its own city and town.** On CI that is 4 to 7 seconds for each, so cut such a file in as few as you can.
+- **It does not see** whether a test leaned on one that is in another file now. Run each piece alone, and all of them in another order:
+  `--sequence.shuffle.tests --sequence.seed=1`.
+
 ## Cut a section out of the player
 
 For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`part-out.mjs` and `plant.mjs` have one owner: part H9.**

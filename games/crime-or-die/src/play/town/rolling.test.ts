@@ -28,7 +28,7 @@ const beside = (o: { x: number; y: number; dir: number }, a: number, b = 0) => (
   y: o.y + Math.sin(o.dir) * a + Math.cos(o.dir) * b,
 });
 
-/** One for all tests, as in `crashing.test.ts`. */
+/** One for all tests, as in `testcrash.ts`. */
 const TOWN = policeTown(city, HERE);
 
 /** Flat ground, nobody around but the player, and a town that writes down what it is asked. As new every time. */
