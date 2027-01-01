@@ -7,7 +7,7 @@ import { describe, expect, test } from "vitest";
 import type { Find } from "../shops/finds";
 import type { Drop } from "./drop";
 import type { Guest, Hero } from "./guest";
-import { MOST_DROPPED, Supplies } from "./supplies";
+import { Finds, MOST_DROPPED } from "./supplies";
 import type { Town } from "./town";
 import { earn } from "./town/guests";
 
@@ -32,7 +32,7 @@ function paper(pavement: (x: number, y: number) => Spot = NOWHERE, root = "a cit
       handed: (who: Guest) => told.push(["handed", who.id]),
     },
   } as unknown as Town;
-  const supplies = new Supplies(town);
+  const supplies = new Finds(town);
   /** They put down so much there, or lose it. */
   const leaves = (who: Guest, much: number, x = who.hero.x, y = who.hero.y) =>
     supplies.leaveBag(who, much, x, y);

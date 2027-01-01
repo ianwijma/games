@@ -438,7 +438,7 @@ test("what lies on one: blood, fire, what is there to pick up, people, and cars 
   stepping(sea);
   const raft = fakeRaft(40, 0, (x) => x > at(40).x);
   rafts.all.push(raft);
-  const { mess, shells, supplies } = town;
+  const { mess, shells } = town;
   // Too high, too low, just not on it, and then one that is.
   const each = <T>(make: (a: number, h: number) => T): T[] => {
     for (const [a, h] of [
@@ -458,7 +458,7 @@ test("what lies on one: blood, fire, what is there to pick up, people, and cars 
       return o;
     });
   };
-  const lists = [mess.stains, shells.pools, supplies.all] as object[][];
+  const lists = [mess.stains, shells.pools, town.systems.finds.all] as object[][];
   const things = lists.flatMap(puts);
   // Also whoever was knocked down there.
   const people = [...each((a, low) => walks(a, 0, { low })), walks(41, 0, { state: "lie" })];

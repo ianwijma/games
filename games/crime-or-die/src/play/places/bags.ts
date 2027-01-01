@@ -7,7 +7,7 @@ type Bag = World["town"]["bags"][number];
 
 const bags = (mine: boolean): PlacePart<Bag> => ({
   list({ town, hero }) {
-    const places = town.bags
+    const places = town.systems.finds.marks
       .filter((b) => b.mine === mine)
       .map((b) => ({ ...b, far: Math.hypot(b.x - hero.x, b.y - hero.y) }))
       .sort((a, b) => a.far - b.far)
@@ -16,7 +16,8 @@ const bags = (mine: boolean): PlacePart<Bag> => ({
   },
   own: {
     begins: ["bag-"],
-    find: (me, id) => me.town.bags.find((b) => b.mine === mine && `bag-${b.id}` === id),
+    find: (me, id) =>
+      me.town.systems.finds.marks.find((b) => b.mine === mine && `bag-${b.id}` === id),
     spot: (_, bag) => ({ x: bag.x, y: bag.y, bag: bag.id }),
     visit: (me, bag) => me.visitPavement(bag.x, bag.y),
   },

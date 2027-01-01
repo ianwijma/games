@@ -134,7 +134,7 @@ describe("a rocket", () => {
     room.run(8);
     expect(at(1).vitals.condition).toBe("down");
     expect(inTown(1).money).toBe(money);
-    expect(room.live.town.bags).toHaveLength(0);
+    expect(room.live.town.systems.finds.marks).toHaveLength(0);
   });
 
   test("the town does not believe who has none", () => {
@@ -207,7 +207,7 @@ describe("a molotov", () => {
     at(1).giveUp();
     room.run(0.5);
     expect(inTown(1).money).toBe(0);
-    expect(room.live.town.supplies.bags).toMatchObject([{ much: money }]);
+    expect(room.live.town.systems.finds.bags).toMatchObject([{ much: money }]);
   });
 
   test("the water of a fire engine puts it out", () => {

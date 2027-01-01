@@ -52,7 +52,7 @@ export const FIRST_AID = 40;
 /** The most of what somebody dropped that stays. After that the one with the least in it goes. */
 export const MOST_DROPPED = 40;
 
-export class Supplies {
+export class Finds {
   readonly all: Drop[] = [];
   /** What lies in a part of the city, or null for nothing, and until when somebody has it. */
   private readonly parts = new Map<string, Omit<Drop, "id"> | null>();

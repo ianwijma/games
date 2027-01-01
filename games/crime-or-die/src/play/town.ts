@@ -33,7 +33,6 @@ import { Combos, type Hit } from "./combo";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import type { Dock } from "./docks";
-import type { BagMark, Drop } from "./drop";
 import { type Effect, lastsFor, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
@@ -287,9 +286,12 @@ export class Town {
   get shells(): Systems["shells"] {
     return this.systems.shells;
   }
-  /** What lies on the street to pick up, and the bags with cash. Left behind for the scenes. */
+  /** What lies on the street to pick up, and where the bags with cash lie. Left behind for the scenes: nobody else asks here. */
   get supplies(): Systems["finds"] {
     return this.systems.finds;
+  }
+  get bags(): Systems["finds"]["marks"] {
+    return this.systems.finds.marks;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -345,15 +347,6 @@ export class Town {
   earn(who: Guest | null, much: number, x: number, y: number, found = false) {
     return earn(this, who, much, x, y, found);
   }
-  leaveBag(who: Guest, much: number, x: number, y: number, _lost = false) {
-    return this.systems.finds.leaveBag(who, much, x, y, _lost);
-  }
-  grab(who: Guest, bag: Drop) {
-    return this.systems.finds.picksUp(who, bag);
-  }
-  get bags(): readonly BagMark[] {
-    return this.systems.finds.marks;
-  }
   tuneOf(car: Loose): Tune {
     return tuned(this, car);
   }
@@ -388,7 +381,7 @@ export class Town {
   /** What damage pays by now: see `combo.ts`. */
   readonly combos = new Combos<Guest>();
 
-  // The town itself does nothing with these seven: they are for whoever keeps count of everybody, and a guest's page reports them.
+  // The town itself does nothing with these six: they are for whoever keeps count of everybody, and a guest's page reports them.
 
   /** Somebody bought something, or has other clothes or hair now. */
   pay(_price: number) {}
@@ -396,10 +389,6 @@ export class Town {
   lose(_much: number) {}
   /** An ambulance or the police take them: this life is over. For who counts what everybody did: see `lives.ts`. */
   ends(_how: End) {}
-  /** What a friend who is down has on them falls beside them, in a bag. */
-  rob(friend: string) {
-    this.systems.finds.rob(friend);
-  }
   /** Somebody buys something with the money of the team: see `wallet`. */
   spends(_price: number) {}
   /** Somebody wants something with a place in the garage. */

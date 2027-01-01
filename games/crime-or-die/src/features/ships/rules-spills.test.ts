@@ -405,7 +405,7 @@ describe("the end of it", () => {
     const bag = (b: number, h: number) => {
       const [x, y] = on(-4, b);
       const own = { x, y, h };
-      sea.supplies.all.push(own as never);
+      sea.finds.all.push(own as never);
       return own;
     };
     const bags = [bag(0, 6), bag(11.9, 7.49), bag(0, 4.51), bag(0, 7.51), bag(12.1, 6), bag(0, 4)];

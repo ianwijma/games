@@ -12,7 +12,8 @@ type Names<Of> = { [K in keyof Of & string]: Called<Of, K> }[keyof Of & string];
 export type Question =
   | Names<World>
   | `hideout.${Names<World["hideout"]>}`
-  | `town.${Names<World["town"]>}`;
+  | `town.${Names<World["town"]>}`
+  | `town.systems.finds.${Names<World["town"]["systems"]["finds"]>}`;
 export type Answer = readonly [Question, unknown];
 
 /** These only stand there. To look at one is no question. */

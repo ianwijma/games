@@ -31,7 +31,7 @@ import { Warehouses } from "../features/warehouses/rules";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
-import { Supplies } from "./supplies";
+import { Finds } from "./supplies";
 import type { Day } from "./theday";
 import type { Town } from "./town";
 
@@ -97,7 +97,7 @@ export const SYSTEM_CLASSES = {
   ragdolls: Ragdolls,
   drivein: DriveIn,
   fire: Fires,
-  finds: Supplies,
+  finds: Finds,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {

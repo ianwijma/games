@@ -42,7 +42,7 @@ function readBags(r: NearReader, near: Pick<Near, "bags">) {
 export const DROPS: WirePart<"drops", "ack"> = {
   near({ town }, v, near, around) {
     // On the street they hear of the street, and in a shop of that shop.
-    const here = town.supplies.all.filter((o) => o.shop === v.shop);
+    const here = town.systems.finds.all.filter((o) => o.shop === v.shop);
     near.drops = around.closest(here, 4, MOST_DROPS);
   },
   pack: packDrops,
@@ -53,7 +53,7 @@ export const DROPS: WirePart<"drops", "ack"> = {
 };
 export const BAGS: WirePart<"bags"> = {
   near({ town }, v, near) {
-    near.bags = town.supplies.bagsFor(v);
+    near.bags = town.systems.finds.bagsFor(v);
   },
   pack: packBags,
   read: readBags,

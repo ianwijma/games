@@ -1,7 +1,7 @@
 /** What lies about on a page: things to pick up, and bags with cash. What somebody does with a bag goes up as a report. */
 import type { Drop } from "../../play/drop";
 import type { Guest } from "../../play/guest";
-import { Supplies } from "../../play/supplies";
+import { Finds } from "../../play/supplies";
 import type { PageTown } from "../pagetown";
 import type { Near } from "../wire/near";
 
@@ -10,7 +10,7 @@ interface Places {
   onDeck<T extends { x: number; y: number; h?: number }>(o: T): T;
 }
 
-export class FindsOnPage extends Supplies {
+export class FindsOnPage extends Finds {
   declare protected readonly town: PageTown;
   /** Bags they picked up here, and the report of it. Until the town knows that they still come in. */
   readonly grabbed = new Map<number, number>();

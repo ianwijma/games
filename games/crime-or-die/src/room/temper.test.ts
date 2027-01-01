@@ -206,7 +206,7 @@ describe("after a punch", () => {
     expect(w.state).not.toBe("fight");
     // Somebody can still help them up, so the cash stays with them.
     expect(room.live.guests.get("p0")?.money).toBe(money);
-    expect(room.live.town.supplies.all.some((d) => d.what === "cash")).toBe(false);
+    expect(room.live.town.systems.finds.all.some((d) => d.what === "cash")).toBe(false);
   });
 
   test("knocked out with fists they get up, and some come back at you", () => {

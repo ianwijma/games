@@ -193,7 +193,7 @@ export class Aims {
     const [least, most] = ROUTES[what];
     let from = somewhere();
     // Not on top of a first aid kit.
-    for (let n = 0; n < 9 && from && !live.town.supplies.isFree(from.x, from.y, CLEAR); n++) {
+    for (let n = 0; n < 9 && from && !live.town.systems.finds.isFree(from.x, from.y, CLEAR); n++) {
       from = somewhere();
     }
     for (let n = 0; n < TRIES; n++) {

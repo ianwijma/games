@@ -6,7 +6,7 @@ import type { Visitor } from "../visitor";
 
 /** All they have on them lies there now, in a bag. */
 function empty({ town }: Host, v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {
-  town.leaveBag(v, v.money, x, y);
+  town.systems.finds.leaveBag(v, v.money, x, y);
   if (lost) v.tally.lost += Math.round(v.money);
   v.money = 0;
 }
@@ -20,7 +20,7 @@ export const FINDS = {
     empty(host, v, near ? { x, y } : hero, lost);
   },
   grab({ town }, v, r) {
-    town.supplies.grab(v, r[1]);
+    town.systems.finds.grab(v, r[1]);
   },
   rob(host, v, r) {
     const { hero } = v;

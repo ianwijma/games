@@ -354,8 +354,8 @@ export class Ships {
   ) {
     const { decks, town } = this;
     if (decks.length === 0) return;
-    const { mess, shells, supplies } = town;
-    const things = [...bags, ...supplies.all, ...shells.pools, ...mess.stains];
+    const { mess, shells } = town;
+    const things = [...bags, ...town.systems.finds.all, ...shells.pools, ...mess.stains];
     for (const v of decks) {
       const isOn = (x: number, y: number, h: number) => v.carries(h) && v.held(x, y);
       // Whoever drives or sails says themselves where they are.

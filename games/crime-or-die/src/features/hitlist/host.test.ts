@@ -433,7 +433,7 @@ describe("from one door to another one", () => {
       { x: far, y: 0 },
     ] as House[]);
     vi.spyOn(live.town.ground, "pavement").mockImplementation((x, y) => ({ x, y }));
-    vi.spyOn(live.town.supplies, "isFree").mockReturnValue(true);
+    vi.spyOn(live.town.systems.finds, "isFree").mockReturnValue(true);
     const from = vi.fn(() => (way === null ? null : [0, 0, 300, 0, 300, way - 300]));
     const to = vi.fn(() => ({ from }));
     aims["streets"] = { of: live.city, all: { to } as never };
@@ -481,7 +481,7 @@ describe("from one door to another one", () => {
     // The text, where it begins, and then every goal.
     expect(dice.times).toBe(1 + 1 + 120);
     between(t, 900, 1000);
-    const free = vi.spyOn(t.live.town.supplies, "isFree").mockReturnValue(false);
+    const free = vi.spyOn(t.live.town.systems.finds, "isFree").mockReturnValue(false);
     free.mockClear();
     expect(parcel(t, throws(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.9))).toMatchObject({ x: 0 });
     expect(free.mock.calls).toEqual(Array(9).fill([0, 0, 5]));
