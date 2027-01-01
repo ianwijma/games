@@ -266,9 +266,11 @@ const ROWS: Row[] = [
   },
   {
     does: (m, { me }) =>
-      m.leaves(me, { id: SHOP } as never, { door: 1, who: 2, trip: 3, haste: "runs" }),
+      m.systems.callers.sees(me, { id: SHOP } as never, {
+        ...{ door: 1, who: 2, trip: 3, haste: "runs" },
+      }),
     sends: ["leaves", SHOP, 1, 2, 3, 1],
-    town: ["callers.leaves", "ann", "0:12", { door: 1, who: 2, trip: 3, haste: "runs" }],
+    town: ["systems.callers.leaves", "ann", "0:12", { door: 1, who: 2, trip: 3, haste: "runs" }],
   },
   {
     does: (m, { me }) => m.holdsUp(me, unit, 3),
@@ -525,7 +527,7 @@ describe("what comes of a report", () => {
       const lift = goes(
         (m, { me }) => {
           me.near.kerbs.push(what);
-          expect(m.liftable(what.x, what.y, h)?.from).toBe(what.key);
+          expect(m.systems.docks.liftable(what.x, what.y, h)?.from).toBe(what.key);
         },
         ({ ann }) => ann.near.kerbs.push(what),
       );

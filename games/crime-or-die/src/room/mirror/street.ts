@@ -1,6 +1,6 @@
 /** Everybody on the street who does not play, on a page: what was heard of them, and where they are at a moment between two messages. */
+import { mix, mixTurn } from "../../play/track";
 import { Line } from "../../traffic/line";
-import { mix, mixTurn } from "../tempo";
 import type { Near, NearWalker } from "../wire/near";
 import { afloat } from "./decks";
 import { Shown } from "./flow";

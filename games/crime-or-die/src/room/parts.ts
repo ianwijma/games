@@ -12,6 +12,7 @@
  * **Something new goes in all three:** the compiler says so when a name of `Near` is in one of them and not in another, or twice. When it
  * gives out no numbers and looks at nothing else on the page, the end is a good place in each.
  */
+import { CRANES } from "../features/docks/wire";
 import { RACES } from "../features/races/wire";
 import type { Around } from "./around";
 import type { Hearing, Host, PageHost, WirePart } from "./part";
@@ -20,7 +21,6 @@ import { AFLOAT } from "./wire/afloat";
 import { AIR } from "./wire/air";
 import { CARS, TRAILERS } from "./wire/cars";
 import { BARRED, TABLE, WATCHED } from "./wire/casino";
-import { CRANES } from "./wire/cranes";
 import { BAGS, DROPS } from "./wire/finds";
 import { FIRES, HOSES, JETS, POOLS } from "./wire/fire";
 import { JOB, LOCKED } from "./wire/job";

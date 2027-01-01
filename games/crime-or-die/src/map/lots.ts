@@ -61,7 +61,9 @@ import {
   type Terrain,
   type Widths,
 } from "./types";
-import { dressAlley, dressYard, fillLot, Yard } from "./yards";
+import { dressAlley, dressYard } from "./yards";
+import { fillLot } from "./yards/open";
+import { Yard } from "./yards/yard";
 
 export { polyAt };
 

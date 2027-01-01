@@ -30,7 +30,7 @@ our own code and docs. I = my own idea or first guess. All jobs, names, seconds 
 | A closed bridge and spike strips                                  | `play/blocks.ts`                                                 | Toll Free, and a harder way home                |
 | The helicopter with its light                                     | `play/chopper.ts`                                                | Comes by itself from heat 4 on                  |
 | Bags with cash that anybody can pick up                           | `play/supplies.ts`                                               | The start of every thing you carry              |
-| Cranes, forklifts and the Boxgrabber lift cars and containers     | `play/machines.ts`, `liftable` in `play/town.ts`                 | Swing Shift                                     |
+| Cranes, forklifts and the Boxgrabber lift cars and containers     | `player.ts` and `rules.ts` in `features/docks/`                  | Swing Shift                                     |
 | Buyers with a mat: ship crane, press, shed, 60 to 70 chop shops   | `play/dealers.ts`, `play/chops.ts`                               | The drop-off                                    |
 | Lorries that go in and out of the harbour                         | `traffic/freight.ts`                                             | A way in that looks normal                      |
 | Trailers: box, container, tank, cars, low loader, logs, livestock | `drive/vehicles.ts`, `drive/car.ts`                              | Heavy loads                                     |
@@ -429,7 +429,7 @@ _One of four hundred containers is full of fake designer shoes. Nobody knows whi
 - **Greed.** One container is enough. A second and a third stand higher and further away. Every fall costs a fifth of the value.
 - **Police.** 1. Guards come to look at every loud bang. After the third one they call.
 - **Scales.** More stacks to search and more clues. One guard for each player, and one more on hard.
-- **Uses** `machines.ts`, containers that come loose, trailers, the gates of `freight.ts`. **Missing:** clues on phones, a box that stays on a
+- **Uses** `features/docks/player.ts`, containers that come loose, trailers, the gates of `freight.ts`. **Missing:** clues on phones, a box that stays on a
   truck. That can be simple: a box that comes down on an empty low loader turns it into a container trailer. **Medium.**
 
 ### 5. Guilty Pleasure
@@ -710,7 +710,7 @@ A job is a list of steps. Every step has a place, a thing to do, and what makes 
 | I. Rivals in cars                         | 2, 9, 18                                     | `play/chase.ts`                           | Small  | Snow Day      |
 | J. A hall you drive into                  | 2                                            | `play/garages.ts`                         | Medium | Snow Day      |
 | K. Another clue on every phone            | 1, 4, 15, 17                                 | `near` in `room/wire.ts`                  | Small  | Swing Shift   |
-| L. A load that stays on a truck           | 4, 9, 10, 12                                 | `carry` in `play/machines.ts`             | Medium | Swing Shift   |
+| L. A load that stays on a truck           | 4, 9, 10, 12                                 | `carry` in `features/docks/player.ts`     | Medium | Swing Shift   |
 | M. Boats you steer                        | 1                                            | `drive/car.ts`, `traffic/rounds.ts`       | Large  | Boats         |
 | N. A ship you walk on while it sails      | 1                                            | `play/height.ts`, riding a tram           | Large  | Ship Happens  |
 | O. The same people inside for everybody   | 11, and better for 5 and 13                  | `shops/shift.ts`                          | Large  | Interest Free |

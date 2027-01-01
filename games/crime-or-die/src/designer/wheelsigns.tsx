@@ -8,6 +8,7 @@
  * them shows, such as the sack, stays here.
  */
 import type { ReactElement } from "react";
+import { crane, down } from "../features/docks/icons";
 import { race } from "../features/races/icons";
 import type { Sign } from "../play/actions";
 
@@ -47,8 +48,8 @@ const SIGNS: Record<Sign, ReactElement> = {
       <path d="M1 12l5-5v3h5v4H6v3z" />
     </>
   ),
-  crane: <path d="M4 21V3h4l13 3v3H8v12zM4 8h4M4 14h4M16 9h2v4h2v3a3 3 0 0 1-6 0v-3h2z" />,
-  down: <path d="M4 2h2v3h5V2h2v20h-2v-3H6v3H4zM6 8v3h5V8zM6 14v2h5v-2zM17 4h3v9h3l-5 6-4-6h3z" />,
+  crane,
+  down,
   trailer: (
     <>
       <path d="M2 5h14v9h6v2H2z" />

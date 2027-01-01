@@ -64,7 +64,7 @@ import {
   type Report,
   type Seen,
 } from "./wire";
-import type { Rig, Wheels } from "./wire/controls";
+import type { Wheels } from "./wire/controls";
 import type { Pose } from "./wire/pose";
 
 /** Seconds before somebody whose page does not play any more has left the table. */
@@ -268,7 +268,7 @@ export class LiveCity {
     this.town.casinos.stand(v);
     this.town.jobs.leave(v);
     this.gone.set(id, this.keep(v));
-    this.lifts(v, null);
+    this.town.systems.docks.lifts(v, null, () => null);
     this.guests.delete(id);
     this.town.guests.splice(this.town.guests.indexOf(v), 1);
     this.town.stands.leave(v.near);
@@ -497,6 +497,11 @@ export class LiveCity {
     const w = ferries.sailed({ ...own, t }, now);
     Object.assign(hero.car, { x: w.x, y: w.y, dir: w.dir, vx: w.vx, vy: w.vy });
   }
+  /**
+   * How they are now, as their page says. It calls five features by their name, and that is on purpose: what they share is one question about
+   * the pose, and each stands where it has to. A list would hide why. `loud` comes after `bang`, that says it too, and the last one counts.
+   * It and `forgives` need what was there before this pose. `ignite` and `lifts` need where they stand now, and `lifts` their car too.
+   */
   private take(v: Visitor, c: Controls) {
     v.see = [Math.min(260, Math.max(20, c.see[0])), Math.min(260, Math.max(20, c.see[1]))];
     c.r.forEach((r, i) => {
@@ -523,7 +528,7 @@ export class LiveCity {
       if (out) this.town.bang(out.x, out.y, v);
       else if (heard) this.town.bang(p.x, p.y, v);
       // And everybody in that shop knows who it was.
-      if (p.shop !== 0) this.town.callers.loud(v, p.shop, p.x, p.y);
+      if (p.shop !== 0) this.town.systems.callers.loud(v, p.shop, p.x, p.y);
     }
     // Some guns shoot more often than their page tells how they are.
     if (gun?.shot === "bullets" && v.pose?.arm === p.arm) {
@@ -558,41 +563,9 @@ export class LiveCity {
         v.tally.crashes++;
       }
     }
-    this.lifts(v, c.k);
+    this.town.systems.docks.lifts(v, c.k, (ref) => this.find(v, ref));
   }
 
-  /** What they do with a crane or a forklift now. Null: nothing any more. */
-  private lifts(v: Visitor, rig: Rig | null) {
-    const { town, flow } = this;
-    const { mine } = flow.works;
-    const before = v.rig?.crane;
-    if (before && before !== rig?.crane) {
-      const own = mine.get(before);
-      if (own) mine.set(before, { hook: own.hook, left: flow.time });
-      v.rig = null;
-    }
-    const key = rig?.crane;
-    if (key && before !== key) {
-      // Somebody else was first, or there is no crane here with that name. Then nothing hangs on it either.
-      const { x, y } = v.hero;
-      const { machines } = flow.works.near(x - 25, y - 25, x + 25, y + 25);
-      const free = mine.get(key)?.left !== null;
-      if (!free || !machines.some((m) => m.key === key)) rig = null;
-    }
-    v.rig = rig;
-    if (rig?.crane) {
-      const { turn, out, high } = rig;
-      mine.set(rig.crane, { hook: { turn, out, high, load: null }, left: null });
-    }
-    const wish = rig?.load ?? null;
-    const found = wish && this.find(v, wish.ref);
-    const free = found && (found === v.load || (!town.isHeld(found) && !town.driverOf(found)));
-    // What they let go of falls from there, and goes on the way it went.
-    v.load = free ? found : null;
-    if (!v.load || !wish) return;
-    const { x, y, h, dir, vx, vy } = wish;
-    Object.assign(v.load, { x, y, h, dir, vx, vy, vh: 0, spin: 0, idle: 0, trailer: null, by: v });
-  }
   /** One in the traffic, by the number that pages know it by. */
   body(name: string): Body | undefined {
     return this.flow.bodies.find((o) => this.handleOf(o) === Number(name));

@@ -283,12 +283,12 @@ describe("a fingerprint", () => {
       ["town.police.thrown", town.police],
       ["town.police.beats.turn", town.police.beats],
       ["town.casinos.secret", town.casinos],
-      ["town.callers.turn", town.callers],
+      ["town.callers.turn", town.systems.callers],
       ["guests.p0.idle", on.guest(0)],
       ["host.ticks", live],
       ["players.p0.fight.rests", on.me(0).fight],
-      // It moved to a piece of the page, and has its old name: see `MOVED` in `door.ts`.
-      ["sees.p0.doubts", on.page(0).mirror.hooks],
+      // It moved to a system of the page, and has its old name: see `MOVED` in `door.ts`.
+      ["sees.p0.doubts", on.page(0).mirror.systems.docks],
       ["pages.p0.played", on.page(0)],
     ];
     for (const [field, of] of hidden) {
@@ -311,7 +311,7 @@ describe("a fingerprint", () => {
     const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));
     // In `room/mirror/`. One that becomes a system of the page goes out of this list.
     expect(pieces.map(([name]) => name).sort()).toEqual([
-      ...["chopper", "finds", "gambling", "hooks", "jetties", "oils", "street", "traffic", "work"],
+      ...["chopper", "finds", "gambling", "jetties", "oils", "street", "traffic", "work"],
     ]);
     const before = look(on);
     for (const [name, piece] of pieces) {
@@ -319,6 +319,23 @@ describe("a fingerprint", () => {
       const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
       expect(seen, name).toEqual([expect.stringMatching(`^sees\\.p0\\.${name}\\b`)]);
       Reflect.deleteProperty(piece, "added");
+    }
+    expect([...fieldsOf(before, look(on))]).toEqual([]);
+  });
+
+  test("has whatever somebody adds to a system that keeps nothing today", () => {
+    const on = busy();
+    const before = look(on);
+    const page = on.page(0).mirror;
+    for (const [systems, field] of [
+      [on.town.systems, "town"],
+      [page.systems, "sees.p0"],
+    ] as const) {
+      const docks = systems.docks as unknown as Record<string, unknown>;
+      docks.added = 1;
+      const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
+      expect(seen).toEqual([expect.stringMatching(new RegExp(`^${field}\\.systems\\b`))]);
+      Reflect.deleteProperty(docks, "added");
     }
     expect([...fieldsOf(before, look(on))]).toEqual([]);
   });

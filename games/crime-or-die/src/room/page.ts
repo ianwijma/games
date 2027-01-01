@@ -15,6 +15,7 @@ import { diceOf } from "../map/spotdice";
 import type { City, Step } from "../map/types";
 import { armOf, isThrown } from "../people/arms";
 import type { Stats } from "../play/lives";
+import { mix, mixTurn, type Sample, Track } from "../play/track";
 import { World } from "../play/world";
 import { densOf } from "../shops/den";
 import type { Unit } from "../shops/unit";
@@ -25,7 +26,7 @@ import { homesOf } from "./homes";
 import { Mirror } from "./mirror";
 import { MirrorFlow } from "./mirror/flow";
 import { tellsPage } from "./tells";
-import { mix, mixTurn, type Sample, Tempo, Track } from "./tempo";
+import { Tempo } from "./tempo";
 import {
   type Controls,
   NEUTRAL,

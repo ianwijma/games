@@ -6,6 +6,8 @@
  */
 import { type Box, type Help, STEP, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
+import { Hideout } from "../features/bins/player";
+import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import type { System } from "../map/types";
@@ -21,7 +23,6 @@ import type { Vehicles } from "../traffic/departures";
 import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/walker";
-import { Hideout } from "./bins";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
@@ -35,7 +36,6 @@ import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
 import type { Safety } from "./safety";
@@ -53,7 +53,6 @@ import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
 import {
   beside,
   canTakeWheel,
-  craneHere,
   type Door,
   drives,
   drop,
@@ -61,7 +60,6 @@ import {
   getOut,
   takeWheel,
   within,
-  workCrane,
 } from "./world/boarding";
 import { Caught } from "./world/caught";
 import { Chores } from "./world/chores";
@@ -124,7 +122,7 @@ export class World extends Indoors implements Guest {
   /** The time on the clock of the trams and trains. Who shows the world sets it. */
   time = 0;
   /** Cranes they work themselves, and what a forklift carries. */
-  readonly machines: Machines;
+  readonly machines = new Machines(yardOf(this));
   // Their parts, in the order they are made: see `part.ts`. Which of them does something, and when, is in `move`.
   /** What is in their hands, and what they do with it. */
   readonly fight = new Fight(this);
@@ -182,15 +180,6 @@ export class World extends Indoors implements Guest {
     town: Town = new Town(flow, look, diceOf),
   ) {
     super(town);
-    this.machines = new Machines({
-      works: flow.works,
-      time: () => flow.time,
-      // Not what somebody drives, or has on a hook already.
-      loose: () => town.loose.filter((c) => !town.driverOf(c) && !town.isHeld(c)),
-      by: this,
-      free: (px, py, h) => town.liftable(px, py, h),
-      ground: (px, py) => town.floors.at(px, py, 0.5)?.z ?? 0,
-    });
     const low = (px: number, py: number) => -(flow.hollows.at(px, py)?.z ?? 0);
     this.travels = vehicles && new Travels(flow.city, vehicles, low);
     town.trains ??= vehicles;

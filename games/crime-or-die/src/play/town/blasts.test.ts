@@ -88,7 +88,7 @@ function start() {
     oil: vi.spyOn(town.spills.oil, "light").mockImplementation(nothing as never),
     holed: vi.spyOn(town.spills, "hit").mockImplementation(nothing),
     ignite: vi.spyOn(town.mess, "ignite").mockImplementation(nothing),
-    loud: vi.spyOn(town.callers, "loud").mockImplementation(nothing),
+    loud: vi.spyOn(town.systems.callers, "loud").mockImplementation(nothing),
     bares: vi.spyOn(police, "bares").mockImplementation(nothing),
     crime: vi.spyOn(police, "crime").mockImplementation(nothing),
     owns: vi.spyOn(police, "owns").mockReturnValue(false),

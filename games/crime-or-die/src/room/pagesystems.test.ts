@@ -51,6 +51,18 @@ const ON_A_PAGE: {
     // A page hears nothing of the day, and has no town of yesterday.
     ...{ stop: "same", today: "same", inherits: "same" },
   },
+  docks: {
+    ...{ hears: "page", forgets: "page", overnight: "page", swings: "page", rig: "page" },
+    // What a hook finds comes loose there by `unpark` and the like, and those send. What `lifts` is for, no page is told.
+    ...{ liftable: "same", lifts: "same" },
+  },
+  callers: {
+    sees: "page",
+    // What a page remembers of the shops, and throws away in the night.
+    ...{ met: "same", fled: "same", forgets: "same", opens: "same" },
+    // Nobody asks a page who shot last, so there it does not matter that it is written down.
+    ...{ leaves: "same", loud: "same" },
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
@@ -62,7 +74,7 @@ const replacedIn = (name: keyof Systems): string[] => {
 
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
-    ...["trade", "leftWheel", "leftSeat", "hooks.letsDown", "rollsOn", "shells.follows"],
+    ...["trade", "leftWheel", "leftSeat", "docks.follows", "rollsOn", "shells.follows"],
     ...[
       "jetties.floatOn",
       "spills.oil.step(STEP, false)",
@@ -80,13 +92,13 @@ test("a picture, a break and a night of a page go in the order of the game", () 
     called(PICTURES.map((go) => (page: Parameters<typeof go>[0]) => go(page, ...moment))),
   ).toEqual([
     ...["traffic.goes(now, known)", "street.goes(now, known, passed)", "slides(now, known)"],
-    ...["chopper.flies(passed)", "hooks.swings(now)"],
+    ...["chopper.flies(passed)", "docks.swings(now)"],
   ]);
   expect(called(BREAKS)).toEqual([
-    ...["traffic.forgets", "street.forgets", "hooks.forgets", "jetties.forgets"],
+    ...["traffic.forgets", "street.forgets", "docks.forgets", "jetties.forgets"],
   ]);
   expect(called(NIGHTS)).toEqual([
-    ...["hooks.overnight", "fires.splice(0)", "effects.splice(0)", "shells.overnight"],
+    ...["docks.overnight", "fires.splice(0)", "effects.splice(0)", "shells.overnight"],
     ...["mess.clean", "dealers.overnight", "callers.forgets"],
   ]);
 });

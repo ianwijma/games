@@ -7,7 +7,7 @@ import type { GardenName, SmallName } from "./mansiondesigns";
 import { SMALL } from "./mansiondesigns";
 import { cos, type Rng, sin, TAU } from "./num";
 import { PATH, SPORT, type SpotName } from "./types";
-import type { Yard } from "./yards";
+import type { Yard } from "./yards/yard";
 
 /** The land behind a house, in the directions of its plot: `u` along the street, `v` away from it. */
 export interface Garden {

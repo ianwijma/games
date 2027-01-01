@@ -12,7 +12,7 @@ import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
-import type { Caller, Leaver } from "../shops/comings";
+import type { Caller } from "../shops/comings";
 import type { Company } from "../shops/company";
 import { asksSide } from "../shops/den";
 import type { Inside } from "../shops/inside";
@@ -32,7 +32,6 @@ import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { Burglaries } from "./burglary";
-import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
@@ -191,7 +190,7 @@ import {
 } from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
-import { crush, liftable, unstack } from "./town/lifting";
+import { crush, unstack } from "./town/lifting";
 import {
   comesOff,
   goesAdrift,
@@ -222,7 +221,6 @@ import {
   brawled,
   cut,
   isFloored,
-  leaves,
   loadsUp,
   opens,
   reaches,
@@ -274,8 +272,6 @@ export class Town {
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
-  /** Who walks into a shop, and who comes out of it. */
-  readonly callers = new Callers(this);
   readonly holdups = new Holdups(this);
   readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
@@ -833,11 +829,8 @@ export class Town {
   /** Where every car of a player was a moment ago: it can go a few metres between two reports. */
   readonly rolled = new WeakMap<Loose, { x: number; y: number }>();
 
-  // --- What a hook or a fork takes: see `town/lifting.ts` ---
+  // --- Off a pile, and what is below something that falls: see `town/lifting.ts` ---
 
-  liftable(x: number, y: number, h: number): Loose | null {
-    return liftable(this, x, y, h);
-  }
   unstack(k: Kerb): Loose {
     return unstack(this, k);
   }
@@ -1197,9 +1190,6 @@ export class Town {
   }
   opens(place: Inside) {
     return opens(this, place);
-  }
-  leaves(by: Guest, place: Inside, who: Leaver) {
-    return leaves(this, by, place, who);
   }
   welcomes(shop: number, caller: Caller, door: number) {
     return welcomes(this, shop, caller, door);

@@ -1,5 +1,6 @@
 /** A player as the owner's device knows them. */
 import type { Box } from "../drive/car";
+import type { Rig } from "../features/docks/types";
 import { armOf, type Gear, mostFor, NONE, numberOfArm, threatOf } from "../people/arms";
 import { FULL } from "../people/health";
 import type { Gain } from "../play/combo";
@@ -19,7 +20,7 @@ import { isShip, lookoutOf } from "../play/vessel";
 import { cm } from "./rounded";
 import type { Tally } from "./run";
 import type { Kept } from "./saved";
-import type { Rig, Wheels } from "./wire/controls";
+import type { Wheels } from "./wire/controls";
 import type { TownEvent } from "./wire/events";
 import { type Pose, soundsOf } from "./wire/pose";
 

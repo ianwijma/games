@@ -1,6 +1,6 @@
 /** What happened, for every page at once. */
 import type { Rgb } from "../../drive/vehicles";
-import type { Look } from "../../people/look";
+import type { Dressed } from "../../people/dressed";
 import type { Gain } from "../../play/combo";
 import type { Sight } from "../../play/effects";
 import type { Garage } from "../../play/garage";
@@ -29,11 +29,6 @@ export interface PlayerLook {
   top: Rgb | null;
   hair: Rgb | null;
   legs: Rgb | null;
-}
-/** How somebody looks, with the name of what kind of person that is. */
-export interface Dressed {
-  kind: string;
-  look: Omit<Look, "kind">;
 }
 /**
  * - see: something to look at. `by`: who made it, and saw it already. `of`: whose rocket it was.

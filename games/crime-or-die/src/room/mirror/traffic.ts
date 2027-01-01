@@ -1,7 +1,7 @@
 /** What drives by itself, on a page: what was heard of it, and where that is at a moment between two messages. */
 import { FLEET } from "../../drive/vehicles";
 import { hashText } from "../../map/num";
-import { curve, mix, mixTurn } from "../tempo";
+import { curve, mix, mixTurn } from "../../play/track";
 import type { Near, NearBody } from "../wire/near";
 import { Puppet } from "./flow";
 import { Piece } from "./piece";

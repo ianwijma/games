@@ -4,7 +4,7 @@
  */
 import { inBox, STEP } from "../../drive/car";
 import { blast, hasHeft } from "../../drive/heft";
-import { isBoat, TRAMCAR } from "../../drive/vehicles";
+import { isBoat, isCargo, TRAMCAR } from "../../drive/vehicles";
 import { LOUD, PANIC } from "../../people/arms";
 import { isSoldier, isTank } from "../army";
 import { type Bang, BOOM, bangOf } from "../bang";
@@ -13,7 +13,6 @@ import { wreckOf } from "../combo";
 import type { Guest } from "../guest";
 import { APART } from "../height";
 import type { Loose } from "../loose";
-import { Machines } from "../machines";
 import { ARMOUR, STEEL } from "../policecars";
 import type { Town } from "../town";
 import { isShip, SHIP } from "../vessel";
@@ -23,7 +22,7 @@ import { CHAIN } from "./rubble";
 export function bang(town: Town, x: number, y: number, by: Guest | null = null) {
   if (by && by.shop !== 0) town.police.bares(by);
   town.police.crime(by, "shots", x, y);
-  if (by) town.callers.loud(by, 0, x, y);
+  if (by) town.systems.callers.loud(by, 0, x, y);
   town.lastBang = { x, y, at: town.now };
   // A whole burst is one fright.
   if (town.now - town.banged < 0.25) return;
@@ -66,7 +65,7 @@ export function tears(
 
 export function burn(town: Town, car: Loose) {
   // Steel does not burn. And a ship only burns when its oil does: see `spills.ts`.
-  if (Machines.isBox(car)) car.damage = 0;
+  if (isCargo(car.vehicle)) car.damage = 0;
   if (isShip(car)) return;
   if (car.damage < 85) return;
   if (car.fuse === Infinity) {
@@ -183,7 +182,7 @@ export function burst(
       c.damage = 100;
       // One after the other, so you see it roll on.
       c.fuse = Math.min(c.fuse, 0.4 + far / 40 + c.dice * 0.6);
-    } else if (spreads && !steel && !town.driverOf(c) && !Machines.isBox(c)) {
+    } else if (spreads && !steel && !town.driverOf(c) && !isCargo(c.vehicle)) {
       // It flies away on fire. A moment later it goes too, somewhere else.
       c.by = by ?? c.by;
       c.damage = Math.max(c.damage, 92);
