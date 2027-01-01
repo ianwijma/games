@@ -1,6 +1,6 @@
 /**
- * A container ship that is lost, for who looks at it (feedback 316 to 318): the fire on its deck, its two halves that go down, and its
- * containers that float. What happens is up to `play/spills.ts`. The oil that it leaves on the sea is a feature: `features/oil/`.
+ * A container ship that is lost, for who looks at it (feedback 316 to 318): the smoke, the fire on its deck, and its two halves that go
+ * down. Its containers that float are drawn with the other loose ones: `loose.ts`. What happens is up to `play/spills.ts`. The oil that it leaves on the sea is a feature: `features/oil/`.
  */
 import type { Rgb } from "../drive/vehicles";
 import type { Loose } from "../play/loose";
@@ -9,7 +9,7 @@ import type { Spills } from "../play/spills";
 import { HOUSE, leftOf, SHIP, stacksOf } from "../play/vessel";
 import { puff } from "./blast";
 import { smokeGoes } from "./breeze";
-import type { Life } from "./life";
+import type { Layers } from "./layers";
 import { drawHalf, HALVES } from "./ship";
 import type { Solids } from "./solids";
 import { lay, seatOn } from "./water";
@@ -17,7 +17,7 @@ import { lay, seatOn } from "./water";
 const { cos, min, sin, sqrt } = Math;
 
 /** Fire on a deck, `z` metres up. */
-function burns(life: Life, x: number, y: number, z: number, size: number, clock: number) {
+function burns(life: Layers, x: number, y: number, z: number, size: number, clock: number) {
   if (size < 0.15) return;
   const [wx, wy] = smokeGoes();
   const o = life.solids.at(x, y, 1, 0);
@@ -39,7 +39,7 @@ function burns(life: Life, x: number, y: number, z: number, size: number, clock:
   life.glow(x, y, size * 3.2 + beat, [255, 134, 46, 90 + 110 * life.dark], z);
 }
 /** Everything that burns on the deck of a ship that is still whole. */
-export function drawDeckFires(life: Life, spills: Spills, ship: Loose, clock: number) {
+export function drawDeckFires(life: Layers, spills: Spills, ship: Loose, clock: number) {
   const [c, s] = [cos(ship.dir), sin(ship.dir)];
   FIRES.forEach(([a, b, size], k) => {
     const much = spills.fireOf(ship, k);
@@ -49,7 +49,7 @@ export function drawDeckFires(life: Life, spills: Spills, ship: Loose, clock: nu
   });
 }
 /** A ship with holes in it: smoke out of its funnel that gets blacker. */
-export function drawHoles(life: Life, ship: Loose, clock: number) {
+export function drawHoles(life: Layers, ship: Loose, clock: number) {
   const [c, s] = [cos(ship.dir), sin(ship.dir)];
   const a = HOUSE.a0 + 2;
   const o = life.solids.at(ship.x + c * a, ship.y + s * a, 1, 0);
@@ -64,7 +64,7 @@ export function drawHoles(life: Life, ship: Loose, clock: number) {
 
 /** Its two halves, and what still burns on them. `foam`: draws the white water round something that long. */
 export function drawHalves(
-  life: Life,
+  life: Layers,
   layer: Solids,
   ship: Loose,
   { colour, gone, clock }: { colour: Rgb; gone: number; clock: number },
@@ -94,10 +94,3 @@ export function drawHalves(
 /** How black it is by now: before it breaks it only just began. */
 export const sootOf = (c: Loose): number =>
   timeOf(c) > 0 ? 0.25 + 0.25 * (timeOf(c) / BREAKS) : 0;
-
-/** How a container lies in the water: a bit of it comes out, and it rocks. */
-export const bobbing = ({ dice }: Pick<Loose, "dice">, clock: number) => ({
-  z: -1.55 + 0.12 * sin(clock * 0.9 + dice * 20),
-  pitch: 0.05 * sin(clock * 0.7 + dice * 31) + (dice - 0.5) * 0.12,
-  roll: 0.07 * sin(clock * 1.1 + dice * 17),
-});

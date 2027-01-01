@@ -57,6 +57,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | Something in a picture  | A drawer: `draw/part.ts` says how, a line in `draw/drawers.ts`. The steps: `passes.ts`                               |
 | Something on the screen | `designer/hudparts.ts`. What only a room has: `room/lines.ts`, or `room/boardparts.ts`                               |
 | An app on the phone     | `designer/apppart.ts` says how. A line in `room/apps.tsx`, or without a room `ownapps.tsx`                           |
+| A boat with own looks   | `draw/hullpart.ts` says how, and a line in `draw/hulls.ts`. For one on its round too                                 |
 | A mark on the maps      | `draw/markpart.ts` says how, and a line in `SMALL`, `BIG` or both of `draw/mapmarks.ts`                              |
 | A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`                             |
 
@@ -116,7 +117,7 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 | `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                                                          |
 | `round.ts`           | What it keeps in the save of a round, and its actions      | As `room`, without screen | `room/roundparts.ts`, `room/acts.ts`                                        |
 | `page.ts`            | What a page sends instead of doing it, and its events      | As `play`                 | `room/pagesystems.ts` in place of `rules`, `room/happenings.ts`             |
-| `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                                                           |
+| `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`, or of a boat `draw/hulls.ts`                             |
 | `marks.ts`           | Its marks on both maps: a `MarkPart`, `draw/markpart.ts`   | As `draw`                 | `draw/mapmarks.ts`, where its order says                                    |
 | `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                                                            |
 | `hud.tsx`, `hud.css` | Its part of the screen: `HudPart`, `LinePart`, `BoardPart` | As `designer`             | `designer/hudparts.ts`, or in `room/` one of `lines.ts` and `boardparts.ts` |

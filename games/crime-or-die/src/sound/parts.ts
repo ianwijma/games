@@ -27,6 +27,7 @@ import { caller, cuffs, guards, halts, heat } from "./ears/police";
 import { arms, clicks, shells, shots, swings } from "./ears/shots";
 import { bells, thunder } from "./ears/sky";
 import { jets, sirens } from "./hums/air";
+import { alarm } from "./hums/alarm";
 import { engines } from "./hums/engines";
 import { barrels, burning, flamers, hoses } from "./hums/fire";
 import { honks, horns } from "./hums/horns";
@@ -48,6 +49,6 @@ export const EARS: readonly (() => Ear)[] = [
 export const HUMS: readonly (() => Hum)[] = [
   ...[engines, sirens, rotor, jets],
   ...[burning, hoses, flamers, barrels],
-  ...[horns, honks],
+  ...[horns, alarm, honks],
   ...[places, rain, storm, rails, train],
 ];
