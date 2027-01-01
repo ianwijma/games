@@ -1,7 +1,7 @@
 /**
- * The cars that take the ferry, on a sea of paper: see `testferrycars.ts`. First whole stories, with in `ferrywait.json` what happened and
- * a code of every number in every tick. Then each rule by itself, right before and right behind the point where it begins to count. What
- * has to be true of them in a real city is in `ferrycars.test.ts`.
+ * The cars that take the ferry, on a sea of paper: see `testferrycars.ts`. First whole stories, with in `rules.json` what happened and a
+ * code of every number in every tick. Then each rule by itself, right before and right behind the point where it begins to count. What
+ * has to be true of them in a real city is in `crossing.test.ts`.
  */
 // biome-ignore-all lint/complexity/useLiteralKeys: what is private there, and this is how TypeScript lets a test in.
 import { describe, expect, test, vi } from "vitest";

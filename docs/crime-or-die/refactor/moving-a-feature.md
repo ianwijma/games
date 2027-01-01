@@ -96,6 +96,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 - **What was missed comes at the very end.** When the time is up before that, you see nothing of it. Give it more, or do it in two halves: `--part 1/2`.
 - **Tests on paper are worth it.** `testrace.ts` is a town with only what a race asks of it. 46 tests take a second, and somebody can stand exactly where
   it just counts. They found what the scenes missed: of a sample of 32 mistakes the scenes missed 12.
+- **Make up the map, and nothing else.** `features/ferrycars/testferrycars.ts` has two shores with a road each, and on it the traffic, the town and the player of the game. Then no fake can be easier than
+  the game, and a minute of it takes a second. A road needs a point every few metres, and three ways from one end to the other, or the traffic does not find it.
 - **Write that test first, and plant against it alone.** For hiding in bins the full run took 22 seconds so, with 112 of 119 seen. Against the old test, that
   makes a town each time, it had no end after 11 minutes: without `--fast` everything that it misses gets a process of its own. So ask the old test only
   about what the new one missed.
@@ -237,6 +239,9 @@ What goes with it, and which test tells you:
 | Something that a scene pretends, as `town.raceOf` | First a function in the door, in a pull request before this one. Then the scene uses it, then the code moves                                                                                                                 |
 | A method of `Town` that `Mirror` replaces         | It becomes a method of the system, the class of the page replaces it there, and who called it calls the system. When the host uses the rule behind it, those are two methods: `holdsUp` for who plays, `begins` for the host |
 | A thin method on `Town` or `World`                | It goes when nobody calls it. The compiler finds who still does                                                                                                                                                              |
+
+- **The names in `System` are taken:** `begin`, `step`, `tick`, `has`, `wishOf`, `today` and `inherits`. `has` means that it steers this car, and `systems.test.ts` then asks for a line in `STEERS`. The cars on the
+  ferry had a `has` that meant something else, so that became `keeps`, in a commit before the system.
 
 Two more, from the burglary:
 

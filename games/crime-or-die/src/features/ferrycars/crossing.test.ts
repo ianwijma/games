@@ -166,7 +166,7 @@ describe("cars that take the ferry", () => {
     run(0.2);
     const people = new Map(deck(n).map(({ car }) => [car, car.aboard.length]));
     for (const car of people.keys()) expect(town.systems.ferrycars.keeps(car)).toBe(true);
-    // Whoever is off because somebody hit them does not go with the ferry any more: see `drivers.ts`.
+    // Whoever is off because somebody hit them does not go with the ferry any more: see `play/drivers.ts`.
     const drives = vi.spyOn(town.drivers, "has").mockReturnValue(true);
     try {
       for (const car of people.keys()) expect(town.systems.ferrycars.keeps(car)).toBe(false);
