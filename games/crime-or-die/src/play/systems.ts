@@ -25,6 +25,7 @@ import { Ships } from "../features/ships/rules";
 import { Warehouses } from "../features/warehouses/rules";
 import { Casinos } from "./casinos";
 import { Drivers } from "./drivers";
+import { Fires } from "./fires";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
@@ -88,6 +89,7 @@ export const SYSTEM_CLASSES = {
   ships: Ships,
   casinos: Casinos,
   warehouses: Warehouses,
+  fire: Fires,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -127,7 +129,7 @@ export const BEFORE: readonly Step[] = [
   (town) => town.systems.ships.spills.step(),
   (town) => town.systems.oil.burns(),
   (town) => town.fall(),
-  (town) => town.spread.step(STEP),
+  (town) => town.systems.fire.spread.step(STEP),
   (town) => town.blows.step(),
   (town) => town.paysOut(),
   (town) => town.systems.drivers.step(STEP),

@@ -197,6 +197,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
     // The rules have `eyes` of their own: those of each house.
     "systems.casinos.sees": "eyes",
+    ...{ "systems.fire.spread": "spread", "systems.fire.hoses": "hoses" },
     // The pieces of a page, in `room/mirror/`.
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },

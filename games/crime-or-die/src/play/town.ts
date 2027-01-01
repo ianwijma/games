@@ -41,7 +41,7 @@ import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import { type HoseLine, Hoses } from "./hoses";
+import type { HoseLine } from "./hoses";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
@@ -57,7 +57,6 @@ import { Shards } from "./shards";
 import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
-import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { Supplies } from "./supplies";
 import {
@@ -313,7 +312,7 @@ export class Town {
     flow.duty = () => {
       for (const go of TICKS) go(this);
     };
-    flow.brigade.hosing = this.hoses;
+    flow.brigade.hosing = this.systems.fire.hoses;
   }
   /** A page makes its own class of some of them: see `room/pagesystems.ts`. The constructor calls this, so it only makes them. */
   protected makesSystems(): Systems {
@@ -329,6 +328,13 @@ export class Town {
   /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
   get shells(): Systems["shells"] {
     return this.systems.shells;
+  }
+  /** Fire in a building, and the firefighters in there. By their old names, until everybody asks the system. */
+  get spread(): Systems["fire"]["spread"] {
+    return this.systems.fire.spread;
+  }
+  get hoses(): Systems["fire"]["hoses"] {
+    return this.systems.fire.hoses;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -1169,13 +1175,8 @@ export class Town {
     return trample(this, cart, vx, vy, by);
   }
 
-  // --- Fire in a building: see `spread.ts` ---
-
-  readonly spread = new Spread(this);
   /** What an explosion does to the shops round it: their windows, who is behind those, and fire. */
   readonly shards = new Shards(this);
-  /** Firefighters who go in there with a hose: see `hoses.ts`. */
-  readonly hoses = new Hoses(this);
 
   // --- Through walls and glass: see `town/walls.ts` ---
 

@@ -125,6 +125,8 @@ const ON_A_PAGE: {
     ...{ scene: "same", forgets: "same", broken: "same" },
   },
   warehouses: { liftGate: "page", loadsUp: "page" },
+  // What is in it, `spread` and `hoses`, only the owner's device moves.
+  fire: {},
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
