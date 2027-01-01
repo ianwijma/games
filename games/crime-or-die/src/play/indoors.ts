@@ -429,7 +429,7 @@ export abstract class Indoors {
   /** They are the one who empties it. */
   abstract readonly busyAtTill: boolean;
 
-  // --- Banks: see `indoors/tellers.ts` ---
+  // --- Banks: see `features/banks/player.ts` ---
 
   teller(): number | null {
     return teller(this);

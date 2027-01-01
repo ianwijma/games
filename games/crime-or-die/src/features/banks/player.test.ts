@@ -1,6 +1,6 @@
 /**
- * Who takes their cash, on paper: somebody at a till, and a town that only writes down what it was asked. In a real bank: `bank.test.ts`.
- * The pig of a safehouse: `den.test.ts`.
+ * Who takes their cash, on paper: somebody at a till, and a town that only writes down what it was asked. In a real bank: `visit.test.ts`.
+ * The pig of a safehouse: `play/den.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import type { Indoors } from "../../play/indoors";

@@ -260,10 +260,10 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **Who somebody is, in an event about people:** `lookFrom`, `dressedAs` and the type `Dressed` stand in `people/dressed.ts`, for the same reason. The order of `KINDS` in there is on the
   wire. **Another value of `room` that your `page.ts` needs?** When it knows nothing of a room, it goes down in a small file, in a commit before the lists.
 - **You need another question?** Add it to `PageTown` and to `Mirror`, with a name that says what it asks, and not who asks it.
-- **The rules of the town can be very few.** The docks have two methods, and a page replaces neither. A class without a line in any list of `systems.ts` does not compile, because it shares no
-  word with `System`. `declare readonly step?: never` in it says that this is meant. It is only a type: there is no such field.
-  Then the fingerprint has an empty `docks: {}` that the base has not. Your class goes under `KEEPS_NOTHING` in `scenes/door.ts`, with the reason: where is what it
-  knows? From then on nobody sees a `#private` field of it.
+- **The rules of the town can be very few.** The docks have two methods, and a page replaces neither. The banks have one that does nothing, and a page replaces it. Such a class has no line in
+  any other list of `systems.ts`, and needs nothing for that: `SYSTEM_CLASSES` asks for `System & object`. Keep the `& object`, or TypeScript refuses a class that shares no name with `System`.
+- **It keeps nothing either?** Then the fingerprint has an empty `docks: {}` that the base has not. Your class goes under `KEEPS_NOTHING` in `scenes/door.ts`, with the reason: where is what it
+  knows? From then on nobody sees a `#private` field of it. The banks keep one field, so they have a line in `MOVED` and need none there.
 - **What a break forgets is not the same for all.** The oil (X08) has no `forgets` and no line: it counts from the last message about each patch, and ends by itself after 9 seconds.
 - **The rafts (X11) only forget `floats`** after a break, so where the town has them. The rafts themselves stay where they are until there is news.
 - **What lends something to a part keeps its shape.** `Machines` of a player holds a `yard`, and that is in the fingerprint with all that is in it. `MOVED` cannot put back what is gone. So
@@ -314,6 +314,9 @@ night is one in `NIGHTS`. Do not make another way.
 - **The compiler names what you forgot,** as a name that is missing in `{}`: a field without a part, a part with `steps` that is not in `DOES`, an action that
   nobody does, an event that nobody takes. An event that a page does nothing with goes in `QUIET` of `room/happenings.ts`.
 - **For that it is `{ … } satisfies RoundPart<"farm">`,** and no type before the `=`. The lists refuse the other way.
+- **Your half of a line in `TELLS` or `SHOWS`** is a function in your `page.ts`, at the same place in the list, and the other half stays. An example is `opensBanks`: the wallet stood in that
+  line too, and is of the day.
+- **Only `says`, and nothing to show?** Then there is no picture in it, and the file is `hud.ts`: `features/banks/hud.ts`. `boardparts.test.ts` looks at both endings.
 - **It does not say that you forgot the news.** A part that changes its field and emits nothing is green, and then only the owner sees it. A test asks for that event.
 - **`KEEPS` and `DOES` are two orders,** and not the same one. The first is that of the fields in every save. The second is who throws the dice first, and pays
   first. Leave your lines where they are. `roundparts.test.ts` has both.
@@ -389,6 +392,15 @@ diff -r <the one folder> <the other> && echo the same
 | Sounds and the screen | A test that writes down what the mixer is told, and the HTML of every state: `hud.test.tsx` |
 
 **For the bytes, name scenes in which yours is there, and plant one mistake with `--plant`.** In a scene with nobody on the street it found none in how people look.
+
+**The long evening and the bots play two processes of 3 GB side by side,** so behind a limit of 6 GB the kernel stops them halfway. Behind a pipe, as `| tail`, that even ends with 0. Play them
+one at a time, and only believe a line that says `the same`:
+
+```sh
+for s in evening bots/1 bots/2 bots/3 bots/4 bots/5 bots/6 bots/7 bots/8; do
+  $P node src/scenes/play-long.mjs $s --against <the commit of that checkout> --base <a checkout of it, with its install>
+done   # it replaces the scenes in that checkout: put them back with `git checkout -- .`
+```
 
 ## Traps
 

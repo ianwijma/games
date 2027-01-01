@@ -58,7 +58,8 @@ export interface System {
  * To stand here does nothing by itself: what it does needs its line in a list below. A test is red when one is missing. And a page needs
  * its line in `PAGE_CLASSES`: without that nothing compiles.
  *
- * `& object`: one that does nothing by itself, such as the banks, has none of the names in `System`, and TypeScript refuses it otherwise.
+ * `& object`: one that does nothing by itself, such as the docks and the banks, has none of the names in `System`, and TypeScript refuses it
+ * otherwise.
  */
 export const SYSTEM_CLASSES = {
   drivers: Drivers,
