@@ -35,7 +35,8 @@ its rows in [decisions.md](decisions.md).
 ## A day
 
 The rules are without a screen and with tests: how a day goes on is in `room/run.ts`, and what others may ask of it in `play/run.ts`. What
-somebody sees and does of it is in `features/day/`: the morning, the app, what comes up by itself, the night and its report.
+somebody sees, hears and does of it is in `features/day/`: the morning, the app, what comes up by itself, the two sounds, the night and its
+report.
 
 | What          | How it works                                                                                               | Rows     |
 | ------------- | ---------------------------------------------------------------------------------------------------------- | -------- |

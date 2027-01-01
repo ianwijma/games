@@ -719,6 +719,8 @@ For the army (X15) and the police (X13). The helicopters were the first, and the
 The rotor (X14) was the first one with a line in `sound/parts.ts`:
 
 - **First it gets a file of its own, `sound/hums/<f>.ts` or `sound/ears/<f>.ts`.** Most stand in a file with others, and share a table of distances such as `REACH`. Its own number goes along.
+  One that shares nothing in there can go in step 3 at once: `moves` of your plan takes it out by name, as `feature-day.mjs` does.
+- **Read both lists of `sound/parts.ts` for one that is yours.** What you hear of a day was `bells` in the file of the sky, so no search for the day found it.
 - **It keeps its name,** `rotor`, because a list of sounds takes functions and a feature can have more than one. Its place stays: only the import changes.
 - **The loop itself stays in `sound/motors.ts`,** and its name in `sound/bank.ts`. That is a recording and no rule.
 - **`sound/order.test.ts` has the order,** in a real city. What it does not have is from how far something is heard, and what of it changes. A test of a `Hum` on paper needs no more than
