@@ -9,26 +9,26 @@
  *
  * It knows nothing about drawing, so the game can run it as it is.
  */
-import { colourOf, type Rgb, TRAILERS, type Vehicle, vehicleOf } from "../drive/vehicles";
-import { type Finder, finderOf } from "../map/finder";
-import { hash, Rng, unit } from "../map/num";
+import { TRAILERS, type Rgb, type Vehicle } from "../drive/vehicles";
+import { finderOf, type Finder } from "../map/finder";
+import { Rng, hash, unit } from "../map/num";
 import type { ZoneName } from "../map/settings";
 import { DIRT_ROAD } from "../map/trails";
 import type { City } from "../map/types";
 import { Carts } from "../shops/carts";
-import { type Area, together, wider, within } from "./areas";
+import { together, type Area, wider, within } from "./areas";
 import { board, layWay, nextPhase, wayOf } from "./boarding";
 import { Body, busId, type Obstacle, type Phase, type Piece, type Service, type Way } from "./body";
-import { type Blaze, Brigade } from "./brigade";
+import { Brigade, type Blaze } from "./brigade";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
 import { Ferries } from "./ferries";
-import { fill, populate, topOf } from "./filling";
+import { fill, populate } from "./filling";
 import { Freight } from "./freight";
 import { Hollows } from "./hollows";
-import { type Crossing, Junctions, type Light, lightOf } from "./junctions";
+import { Junctions, lightOf, type Crossing, type Light } from "./junctions";
 import type { Junction, Lane, Stretch, Turn } from "./lanes";
-import { type Dot, Line } from "./line";
+import { Line, type Dot } from "./line";
 import { Overpasses } from "./overpasses";
 import { BUSY, LONGEST, PACE, SPEED, TICK } from "./pace";
 import { People } from "./people";
@@ -37,6 +37,7 @@ import { Roads } from "./roads";
 import { Rounds } from "./rounds";
 import type { Walker } from "./walker";
 import { Works } from "./works";
+import { detour, dispatch, joins, turnOff } from "./sending";
 
 /** Metres round the screen where everything still drives. */
 const ROUND = 90;
@@ -385,82 +386,28 @@ export class Flow {
     }
     return true;
   }
-  /** Sends something with a siren along a way of its own. */
-  dispatch(name: string, { lane, s, turns, stop }: Route): Body {
-    const vehicle = vehicleOf(name);
-    const b = new Body(-1e9 - ++this.sent, "car", vehicle.long, vehicle.wide, 0.5);
-    b.vehicle = vehicle;
-    b.colour = colourOf(vehicle, 0.5);
-    b.pieces = [{ line: lane.line, start: 0, skip: 0, lane }];
-    [b.s, b.was, b.v, b.top] = [s, s, 9, 17];
-    for (const turn of turns) this.append(b, turn);
-    b.stop = (b.pieces[b.pieces.length - 1] as Piece).start + stop;
-    this.extend(b);
-    this.bodies.push(b);
-    this.put(b);
-    return b;
-  }
-  private sent = 0;
 
-  /**
-   * Sends a car off its lane, `at` metres along it, over a way of its own, and back on at `back`. Says where
-   * on its way that begins, or null when it is not in that lane or is there too soon.
-   */
+  // --- With a way of their own: see `sending.ts` ---
+
+  dispatch(name: string, route: Route): Body {
+    return dispatch(this, name, route);
+  }
   detour(b: Body, lane: Lane, at: number, way: Line, back: number): number | null {
-    const i = b.pieces.findIndex(
-      (p, k) => p.start <= b.s && b.s < (b.pieces[k + 1]?.start ?? Infinity),
-    );
-    const own = b.pieces[i];
-    if (own?.lane !== lane) return null;
-    const start = own.start + at - own.skip;
-    if (start - b.s < b.long / 2 + 22) return null;
-    b.pieces.length = i + 1;
-    b.pieces.push({ line: way, start, skip: 0 });
-    b.pieces.push({ line: lane.line, start: start + way.long, skip: back, lane });
-    for (const c of b.crossings) this.junctions.leave(b, c);
-    b.crossings = [];
-    this.extend(b);
-    return start;
+    return detour(this, b, lane, at, way, back);
   }
-  /** The same, but it does not come back: at the end of that way something else happens to it. */
   turnOff(b: Body, lane: Lane, at: number, way: Line): number | null {
-    // It can still be before the junction where it comes into that lane.
-    const i = b.pieces.findIndex(
-      (p) => p.lane === lane && p.start + at - p.skip - b.s >= b.long / 2 + 22,
-    );
-    const own = b.pieces[i];
-    if (!own) return null;
-    const start = own.start + at - own.skip;
-    b.pieces.length = i + 1;
-    b.pieces.push({ line: way, start, skip: 0 });
-    for (const c of b.crossings) if (c.from >= start) this.junctions.leave(b, c);
-    b.crossings = b.crossings.filter((c) => c.from < start);
-    return start;
+    return turnOff(this, b, lane, at, way);
   }
-  /** A car that stood somewhere joins the traffic: over a way of its own, `s` metres along it, and then into a lane at `back`. */
   joins(
-    { vehicle, colour, dice }: { vehicle: Vehicle; colour: Rgb; dice: number },
+    what: { vehicle: Vehicle; colour: Rgb; dice: number },
     /** A lane: then it is there already. */
     way: Line | Lane,
     s: number,
     then: { lane: Lane; back: number } | null,
   ): Body {
-    const b = new Body(-1e9 - ++this.sent, "car", vehicle.long, Math.min(vehicle.wide, 2.6), dice);
-    [b.vehicle, b.colour, b.s, b.was] = [vehicle, colour, s, s];
-    b.top = topOf(this, vehicle, 4, dice);
-    if ("line" in way) {
-      b.pieces = [{ line: way.line, start: 0, skip: 0, lane: way }];
-      this.extend(b);
-    } else b.pieces = [{ line: way, start: 0, skip: 0 }];
-    if (then && !("line" in way)) {
-      const { lane, back } = then;
-      b.pieces.push({ line: lane.line, start: way.long, skip: back, lane });
-      this.extend(b);
-    }
-    this.bodies.push(b);
-    this.put(b);
-    return b;
+    return joins(this, what, way, s, then);
   }
+  sent = 0;
   /** Whether a piece of a lane is empty, but for one. */
   isFree(b: Body | null, line: Line, from: number, to: number): boolean {
     for (let s = from; s < to; s += 1.6) {
@@ -686,7 +633,7 @@ export class Flow {
     while (b.pieces.length > 1 && (b.pieces[1] as Piece).start < b.s - b.long) b.pieces.shift();
   }
 
-  private append(b: Body, turn: Turn) {
+  append(b: Body, turn: Turn) {
     const from = b.end;
     const to = from + turn.line.long;
     b.pieces.push({ line: turn.line, start: from, skip: 0 });
