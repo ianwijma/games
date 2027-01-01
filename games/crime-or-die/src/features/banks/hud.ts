@@ -1,6 +1,6 @@
 /** Somebody was at the bank: the words for that, on the screen of a room. */
 import { moneyText } from "../../designer/moneytext";
-import type { BoardPart } from "../boardpart";
+import type { BoardPart } from "../../room/boardpart";
 
 /** Who roams free has none. */
 export const bank: BoardPart = {

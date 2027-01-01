@@ -1,16 +1,16 @@
 /** In at the front, cash to a teller, and out again. Unless the police want you: then no teller takes it. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { TestRoom } from "../room/testroom";
-import type { Inside } from "../shops/inside";
-import type { Point } from "../shops/spots";
-import { Flow } from "../traffic/flow";
-import { PLAIN } from "./testspot";
-import { type Wish, World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { PLAIN } from "../../play/testspot";
+import { type Wish, World } from "../../play/world";
+import { TestRoom } from "../../room/testroom";
+import type { Inside } from "../../shops/inside";
+import type { Point } from "../../shops/spots";
+import { Flow } from "../../traffic/flow";
 
 vi.setConfig({ testTimeout: 60_000 });
 const settings = { ...defaults(), ...PLAIN, "more-centres": "none" };

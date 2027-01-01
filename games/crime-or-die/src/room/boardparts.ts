@@ -16,8 +16,8 @@
  *
  * It loads style sheets, so `Board.tsx` has to import this one below its others.
  */
+import { bank } from "../features/banks/hud";
 import type { BoardPart, Says } from "./boardpart";
-import { bank } from "./boardparts/bank";
 import { till, wish } from "./boardparts/crime";
 import { message, morning, nightLine, notices, report, saves } from "./boardparts/day";
 import { friendlyFire } from "./boardparts/friendly";
