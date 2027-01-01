@@ -31,10 +31,10 @@ import { BanksOnPage } from "../features/banks/page";
 import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { DocksOnPage } from "../features/docks/page";
+import { HoldupsOnPage } from "../features/holdups/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { HoldupsOnPage } from "./mirror/holdups";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 

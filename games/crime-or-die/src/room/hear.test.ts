@@ -13,10 +13,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { tillOf } from "../features/holdups/rules";
 import { asSent, pinsIn } from "../map/testpins";
 import { numberOfArm } from "../people/arms";
 import { TANK } from "../play/army";
-import { tillOf } from "../play/holdups";
 import { endOf } from "../play/lives";
 import type { Loose } from "../play/loose";
 import { SHIP } from "../play/vessel";

@@ -1,17 +1,19 @@
 /** Store hold-ups in a room (rows 63, 126 and 135): who gets what, when a shop closes, and what the others see. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { stateIn } from "../draw/room";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "../play/holdups";
-import { freeShops, outside } from "../play/testshops";
-import { PLAIN } from "../play/testspot";
-import type { Inside } from "../shops/inside";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import { type Page, TestRoom } from "./testroom";
-import type { TownEvent } from "./wire";
+import { stateIn } from "../../draw/room";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Hit } from "../../play/hitlist";
+import { freeShops, outside } from "../../play/testshops";
+import { PLAIN } from "../../play/testspot";
+import { hasTill, isShut } from "../../play/tills";
+import { type Page, TestRoom } from "../../room/testroom";
+import type { TownEvent } from "../../room/wire";
+import type { Inside } from "../../shops/inside";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import { ALONE, HELPED, stallOf, tillOf } from "./rules";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
@@ -141,6 +143,22 @@ describe("holding up a shop", () => {
     });
     expect(up).toBe(true);
     expect(inTown(0).money).toBe(money + tillOf(city, SHOP));
+  });
+
+  test("a job about this shop is there as long as they are busy with it, and then it is theirs", () => {
+    toTill(0, SHOP);
+    at(0).fight.give("pistol");
+    room.run(0.2);
+    const hit = { kind: "store", key: SHOP.key, x: SHOP.x, y: SHOP.y } as Hit;
+    const fates = () => [0, 1].map((n) => room.live.aims.facts(hit, inTown(n), true).fate);
+    expect(fates()).toEqual(["there", "there"]);
+    const during = new Set<string>();
+    holds(0, ALONE + 0.4, () => {
+      if ((at(0).holdup?.part ?? 0) > 0.1) during.add(fates().join());
+    });
+    // For a friend with the same job it is closed at once.
+    expect([...during]).toEqual(["there,gone"]);
+    expect(fates()).toEqual(["mine", "gone"]);
   });
 
   test("a page that says it was faster than two of them gets no more than they could", () => {

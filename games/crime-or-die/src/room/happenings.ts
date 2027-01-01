@@ -6,11 +6,11 @@
  */
 import { BURGLARY } from "../features/burglary/page";
 import { CALLERS } from "../features/callers/page";
+import { HOLDUPS } from "../features/holdups/page";
 import type { Happenings, Happens } from "./happening";
 import type { HeadParts } from "./head";
 import { EVENTS } from "./mirror/events";
 import { HIT_NEWS } from "./mirror/hits";
-import { HOLDUPS } from "./mirror/holdups";
 import type { ThisPage } from "./mirror/piece";
 import type { NamesIn, Some, WrongFor } from "./table";
 import type { TownEvent } from "./wire/events";
