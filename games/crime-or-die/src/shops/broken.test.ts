@@ -66,6 +66,16 @@ describe("what is broken", () => {
     lists();
     expect(asked).not.toHaveBeenCalled();
   });
+  test("is the same list too when only one thing still stands", () => {
+    const taken = new Set<string>();
+    const s = paperShop({ taken });
+    const [last, ...rest] = s.pieces as [Piece, ...Piece[]];
+    for (const p of rest) taken.add(p.key);
+    const were = s.pieces;
+    expect(were).toEqual([last]);
+    taken.add("wall:0:2:1_1");
+    expect(s.pieces).toBe(were);
+  });
   test("or burned, which leaves ash", () => {
     const taken = new Set<string>();
     const s = paperShop({ taken, things: [thing("oven", 40, 6)] });
@@ -140,6 +150,15 @@ describe("a weapon on something", () => {
       ...[false, false, true, true],
     ]);
     expect(s.wears(q, 49)).toBe(false);
+  });
+  test("is for that one alone: not for another, and not for the same one in another shop", () => {
+    const things = [thing("oven", 40, 6), thing("oven", 50, 6)];
+    const [s, other] = [paperShop({ things }), paperShop({ things })];
+    const [p, q] = [pieceAt(s, 40, 6), pieceAt(s, 50, 6)];
+    expect(s.wears(p, 30)).toBe(false);
+    expect(s.wears(q, 30)).toBe(false);
+    expect(other.wears(pieceAt(other, 40, 6), 30)).toBe(false);
+    expect([s.wears(p, 20), s.wears(q, 20)]).toEqual([true, true]);
   });
   test("finds what stands within reach, the closest first", () => {
     const s = paperShop({

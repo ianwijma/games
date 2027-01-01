@@ -71,9 +71,9 @@ describe("a blow", () => {
       hits();
       const { hurts, push } = BRAWLS[tool];
       const [c, d] = onMap(off);
-      expect(said.beaten).toEqual([[hurts, close(c * push), close(d * push), "street"]]);
-      expect(said.noise).toEqual([[noise, me.hero.x, me.hero.y]]);
-      expect([said.seen, s.nerves.blows]).toEqual([[], []]);
+      expect(said.beaten, tool).toEqual([[hurts, close(c * push), close(d * push), "street"]]);
+      expect(said.noise, tool).toEqual([[noise, me.hero.x, me.hero.y]]);
+      expect([said.seen, s.nerves.blows], tool).toEqual([[], []]);
     }
   });
   test("of a guard is less, because they know when to stop", () => {
@@ -147,19 +147,21 @@ describe("a shot", () => {
         sides.add(Math.sign(beside));
         const dir = straight + beside;
         const [from] = said.seen[n] as [{ x: number; y: number; h: number; dir: number }];
-        expect(Math.cos(from.dir - dir)).toBeCloseTo(1, 9);
-        expect([from.x, from.y, from.h]).toEqual([
+        const which = `shot ${n} with a ${tool} of a ${by}`;
+        expect(Math.cos(from.dir - dir), which).toBeCloseTo(1, 9);
+        expect([from.x, from.y, from.h], which).toEqual([
           ...[close(x + Math.cos(dir) * 0.6), close(y + Math.sin(dir) * 0.6), me.hero.h],
         ]);
         if (!lands) continue;
         const how = by === "guard" ? "guard" : "street";
-        expect(said.beaten[landed]).toEqual([hurts, close(c * push), close(d * push), how]);
+        expect(said.beaten[landed], which).toEqual([hurts, close(c * push), close(d * push), how]);
         landed++;
       }
-      expect(said.beaten).toHaveLength(landed);
-      expect([...sides].sort()).toEqual([-1, 0, 1]);
-      expect(new Set(said.seen.map(([, arm]) => arm))).toEqual(new Set([numberOf(number)]));
-      expect(said.noise).toEqual([]);
+      const all = `a ${tool} of a ${by}`;
+      expect(said.beaten, all).toHaveLength(landed);
+      expect([...sides].sort(), all).toEqual([-1, 0, 1]);
+      expect(new Set(said.seen.map(([, arm]) => arm)), all).toEqual(new Set([numberOf(number)]));
+      expect(said.noise, all).toEqual([]);
     }
   });
   test("is harder on who runs", () => {

@@ -591,9 +591,17 @@ describe("who goes after somebody", () => {
       vi.spyOn(s.rng, "next").mockReturnValue(dice);
       s.nerves.hit(p, you);
       run(s, 0.5);
-      expect(p.nerve?.rests).toBeCloseTo(0.9 * much, 9);
-      expect(p.nerve?.swung).toBe(0);
+      expect(p.nerve?.rests, `dice: ${dice}`).toBeCloseTo(0.9 * much, 9);
+      expect(p.nerve?.swung, `dice: ${dice}`).toBe(0);
     }
+    // And they fall again for every blow.
+    const { s, p, you } = fight(() => one(FISTS), 1);
+    vi.spyOn(s.rng, "next").mockReturnValueOnce(0).mockReturnValueOnce(1);
+    s.nerves.hit(p, you);
+    const waits = [0.5, 0.9 * 0.85, 0.9 * 1.15].map(steps) as [number, number, number];
+    expect(blows(s, 2.5).slice(0, 3)).toEqual([
+      ...[waits[0], waits[0] + waits[1], waits[0] + waits[1] + waits[2]],
+    ]);
   });
   test("guards take turns, and customers do not wait for each other", () => {
     for (const [what, least] of [

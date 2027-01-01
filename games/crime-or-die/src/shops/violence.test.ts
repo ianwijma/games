@@ -14,8 +14,10 @@ import {
   across,
   DOOR,
   foe,
+  HOUR,
   isCalm,
   lookLike,
+  nowIn,
   type Plan,
   paperShop,
   put,
@@ -49,6 +51,8 @@ function hall(crew: Parameters<typeof works>[], plan: Plan = {}): [Inside, ...Wo
   return [s, ...who.crew(s)];
 }
 const numberOf = (s: Inside, p: Person) => s.people.indexOf(p);
+/** A step in which no time goes by: nobody walks, and only who stands in somebody else makes room. */
+const noTime = (s: Inside) => s.step(0, null, nowIn(s), HOUR);
 
 describe("who goes down", () => {
   test("slides the way they were pushed, in the directions of the shop", () => {
@@ -491,6 +495,20 @@ describe("officers in a station", () => {
     ]);
     expect(p.duty.aims).toBe(3);
   });
+  test("throw the dice again for every shot", () => {
+    const [s, p] = row([4]) as [Inside, Worker];
+    vi.spyOn(s.rng, "next").mockReturnValueOnce(0).mockReturnValueOnce(1);
+    const all = [GUN.draws, GUN.every * 0.8, GUN.every * 1.3].map(steps) as [
+      number,
+      number,
+      number,
+    ];
+    expect(shots(s, [p], 3)).toEqual([
+      [0, all[0]],
+      [0, all[0] + all[1]],
+      [0, all[0] + all[1] + all[2]],
+    ]);
+  });
   test("only who sees them, close enough, and not too many at once", () => {
     const [s, ...all] = row([9.98, 10.02, 3, 4, 5]) as [Inside, ...Worker[]];
     (all[2] as Worker).duty.hold = 9;
@@ -531,7 +549,7 @@ describe("officers in a station", () => {
     s.lowers();
     s.calm();
     s.dismiss();
-    (s as unknown as { apart(): void }).apart();
+    noTime(s);
     expect([c.a, d.a, c.duty, d.duty]).toEqual([A + 1, A + 1.1, undefined, undefined]);
   });
   test("who has a gun out goes first", () => {
@@ -566,9 +584,9 @@ describe("officers in a station", () => {
   });
   test("do not stand in each other, and not in a shelf", () => {
     const [s, p, q] = row([20, 20.5]) as [Inside, Worker, Worker];
-    const apart = () => {
-      (s as unknown as { apart(): void }).apart();
-    };
+    // They stand still for a moment, so this is all that moves them.
+    for (const { duty } of [p, q]) duty.hold = 9;
+    const apart = () => noTime(s);
     Object.assign(q, { b: B + 0.1 });
     const [da, db] = [0.5, 0.1].map((v) => v / Math.hypot(0.5, 0.1)) as [number, number];
     apart();
@@ -604,7 +622,8 @@ describe("officers in a station", () => {
     }
     const shelf = { a0: A + 20.5, a1: A + 22, b0: 0.3, b1: 12.3 };
     const [t, o, r] = row([20.2, 20.49], { shelves: [shelf] }) as [Inside, Worker, Worker];
-    (t as unknown as { apart(): void }).apart();
+    for (const { duty } of [o, r]) duty.hold = 9;
+    noTime(t);
     expect([o.a, r.a]).toEqual([A + 20.2, A + 20.49]);
     // And in every step of the game.
     const [u, v, w] = row([20, 20.1]) as [Inside, Worker, Worker];
@@ -652,6 +671,15 @@ describe("the guards of a hospital", () => {
       Object.assign(p.duty, { shot: 0, hold });
       expect(hits(), JSON.stringify(not)).toBeNull();
     }
+  });
+  test("throw the dice again for every blow", () => {
+    const [s, p] = hall([guard(A)]) as [Inside, Worker];
+    vi.spyOn(s.rng, "next").mockReturnValueOnce(0).mockReturnValueOnce(1).mockReturnValue(0.5);
+    p.duty.hunts = 9;
+    const hits: number[] = [];
+    for (let k = 1; k <= 6 / STEP; k++) if (s.strikes(left(1), STEP, 1.5, 2, true)) hits.push(k);
+    const waits = [2 * 0.9, 2 * 1.3].map((v) => Math.ceil(v / STEP)) as [number, number];
+    expect(hits).toEqual([1, 1 + waits[0], 1 + waits[0] + waits[1]]);
   });
   test("never hit through a wall or from too far", () => {
     const cases: [off: number, plan: Plan, lands: boolean][] = [
