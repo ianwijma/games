@@ -7,6 +7,7 @@ import { Bill } from "./bill";
 import { Key } from "./ownkeys";
 import type { HudNow, HudPart } from "./part";
 import type { Vitals } from "./vitals";
+import "./down.css";
 
 /** Seconds before they wake up that their eyes close. That takes half a second, and then the bill is there. */
 const CLOSES = BLACK + 0.5;

@@ -399,6 +399,46 @@ async function theMapMaker(eye) {
   await eye.run(1);
   await sees(eye, "maker, play");
   await everyApp(eye, "maker");
+  await goesDown(eye, "maker", "cityView");
+}
+
+/**
+ * Somebody goes down. Alone nobody can help them up, so they are on their way to the hospital at once: it gets black, then there is the bill, and
+ * then they lie in a bed and go outside. Time goes on while this looks, so how long a stop takes is why each waits for its own element. `where`:
+ * what of this page knows who plays. That of a friend who helps, and of the police, is in `same-sheets.mjs`.
+ */
+async function goesDown(eye, name, where) {
+  const me = (does) =>
+    eye.page.evaluate(
+      ([from, what]) => {
+        const world = window[from].world ?? window[from].play;
+        if (what === "hurt") world.hurt(500, "fall");
+        // The clock of the ambulance stands still while somebody looks, or a look at four widths takes longer than the way there.
+        else if (what === "waits") world.vitals.step = () => false;
+        else {
+          delete world.vitals.step;
+          world.vitals.left = what;
+        }
+      },
+      [where, does],
+    );
+  await me("waits");
+  await me("hurt");
+  await eye.until(".cod-down");
+  await eye.run(1);
+  await sees(eye, `${name}, on the way to the hospital`);
+  await me(3);
+  await me("waits");
+  await eye.until(".cod-eyes[data-shut]");
+  await eye.run(1);
+  await sees(eye, `${name}, it is black, with the bill`);
+  await me(0.1);
+  await eye.until(".cod-bed");
+  await eye.run(3);
+  await sees(eye, `${name}, in a bed`);
+  await eye.tap(".cod-bed [data-first]");
+  await eye.until(".cod-bed", { gone: true });
+  await eye.run(1);
 }
 
 async function theRoom(eye) {
@@ -481,6 +521,7 @@ async function theRound(eye) {
   await eye.tap(".cod-places button >> nth=0");
   await eye.run(1);
   await sees(eye, "round, on the street");
+  await goesDown(eye, "round", "codRoom");
   // To somebody who has a job for them: in the list of places that is a name, and behind it what it is. In a test version one can do it alone.
   await phone(eye);
   await eye.tap(".cod-apps button:has-text('Cheats')");

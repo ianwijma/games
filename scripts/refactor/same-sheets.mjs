@@ -76,7 +76,8 @@ const { ROOM_APPS } = await load("room/apps.tsx");
 const { BESIDE, OVER } = await load("room/boardparts.ts");
 const HitLine = LINES.find((line) => line.id === "hit list").Line;
 const appOf = (id) => ROOM_APPS.find((one) => one.id === id).Screen;
-const partOf = (id) => [...BESIDE, ...OVER].find((one) => one.id === id).Show;
+const { HUD } = await load("designer/hudparts.ts");
+const partOf = (id) => [...BESIDE, ...OVER, ...HUD].find((one) => one.id === id).Show;
 const { RACES } = await load("features/races/hud.tsx");
 const { NO_SIGHT } = await load("features/jobs/rules-consts.ts");
 
@@ -253,6 +254,28 @@ const today = (run) =>
       page: { now: 100, world: { town: { sea: { air: [3, 1] } } } },
     }),
   );
+// --- Who is down, on the way to the hospital, and in a bed. With what lies over each other there: the black, the bill and the box at the bottom.
+
+const LIFE = {
+  ...{ people: 12, police: 3, fbi: 1, army: 1, bullets: 456, damage: 7890, seconds: 754, heat: 2 },
+  how: "fall",
+};
+const WELL = {
+  ...{ health: 100, armour: 0, condition: "up", left: 0, blows: 0, lost: 0, holds: null, helper: null },
+  ...{ bed: null, gown: null, arrested: false, sentenced: false, kept: false, woke: 0, bill: null },
+};
+const CUFFED = { cuffs: true, arrested: false };
+/** `law`: what the police do, for who sits in the back of their car: that has the same box. */
+const ill = (more, fingers = false, law = {}) => {
+  const given = { seen: { vitals: { ...WELL, ...more }, law, sinking: null }, world: {}, fingers };
+  return ["eyelids", "handcuffs", "on the ground", "hospital bed"].map((id) =>
+    h(partOf(id), { ...given, key: id }),
+  );
+};
+/** The name of a street: that one goes as long as the box is there. */
+const sign = h("p", { className: "cod-play-enter" }, h("strong", null, "Mint Row"));
+const gone = { condition: "gone", health: 0, left: 2, lost: 450 };
+
 const LOOKS = [
   sight({ clues, said: null }),
   sight({ carries: true, can: "load", into: "van", loaded: 2 }),
@@ -325,6 +348,24 @@ const SCENES = {
   "today, with the quota": [[play(today(runOf({ yes: ["bo"] }))), buzz]],
   "today, and not enough": [[play(today(runOf({ banked: 100 })))]],
   "today, at night": [[play(today(atNight())), night(null)]],
+  "down, and somebody helps": [
+    [play(sign, ...ill({ condition: "down", left: 12, helper: "bo" })), rule, hit],
+  ],
+  "down, with a thumb": [[play(sign, ...ill({ condition: "down", left: 12 }, true))]],
+  "on the way, before it is black": [[play(sign, ...ill({ ...gone, left: 5.4 })), rule]],
+  "on the way, and it gets black": [[play(...ill({ ...gone, left: 4.4 })), rule]],
+  "the bill": [[play(car, ...ill({ ...gone, bill: LIFE })), rule, buzz]],
+  "the bill of the police": [
+    [play(...ill({ ...gone, arrested: true, kept: true, bill: { ...LIFE, how: "arrest", army: 0 } }))],
+  ],
+  "in a bed": [
+    [play(sign, ...ill({ bed: { of: "Saint Relapse", left: null }, gown: "gown", lost: 9, woke: 1 }))],
+  ],
+  "in a bed, with a thumb": [
+    [play(...ill({ bed: { of: "Saint Relapse", left: null }, gown: "gown", woke: 2 }, true)), rule],
+  ],
+  "patched up": [[play(sign, ...ill({ bed: { of: "Saint Relapse", left: 7.5 } })), hit]],
+  "in the back of a patrol car": [[play(sign, ...ill({}, false, CUFFED)), rule]],
 };
 /** What only comes up after a while, such as the button of the owner who waited long enough, and the names of friends on the map. */
 const LATER = new Set([

@@ -54,6 +54,7 @@
     "room/module.ts": [
       "designer/designer.css",
       "features/casino/hud.css",
+      "designer/down.css",
       "designer/cardtable.css",
       "designer/bettable.css",
       "designer/dice/table.css",
@@ -92,6 +93,7 @@
     "maker/Designer.tsx": [
       "designer/designer.css",
       "features/casino/hud.css",
+      "designer/down.css",
       "designer/cardtable.css",
       "designer/bettable.css",
       "designer/dice/table.css",
