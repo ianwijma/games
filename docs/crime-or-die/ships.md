@@ -135,4 +135,5 @@ You can walk about on three more, wherever they are: at their pier, on their rou
 - **On the wire** a patch comes when something about it is new, and again every three seconds. A page lets it grow and burn by itself,
   and forgets it after nine seconds without a word. A container that floats is a loose one that lies lower than any street
   (`bobs`).
-- **On the screen** `draw/ship.ts` draws one half by cutting every box where the ship breaks, between two rows of containers.
+- **On the screen** `draw/ships.ts` says which picture there is when. It has a line in `draw/hulls.ts`, where `draw/loose.ts` and
+  `draw/rounds.ts` ask for it. `draw/ship.ts` draws one half by cutting every box where the ship breaks, between two rows of containers.

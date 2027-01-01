@@ -184,7 +184,7 @@ export class OnDeck extends Part {
     if (!sentTo) return;
     const off = (v: Vessel) => Math.hypot(v.car.x - sentTo.x, v.car.y - sentTo.y);
     const ship = town.systems.ships.all.find((v) => isShip(v.car) && off(v) < SHIP.long);
-    // Somebody who died there, or got into something, does not want to go any more.
+    // Until it is there, or it took too long. Whoever got into something by then does not go. Whoever is down does, and stands up there.
     if (!ship && town.now < sentTo.until && !carOf(hero)) return;
     this.sentTo = null;
     if (!ship || carOf(hero)) return;

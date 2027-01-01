@@ -219,6 +219,12 @@ describe("fire", () => {
     expect(sea.told.filter(([what]) => what === "burst")).toHaveLength(1);
   });
 
+  test("it explodes in the step in which nothing is left of that time, and not in the one after it", () => {
+    const { sea, car } = start({ damage: 90, fuse: STEP });
+    steps(sea);
+    expect(car).toMatchObject({ damage: 100, fuse: -2 });
+  });
+
   test("nobody steers it any more from then on", () => {
     const sea = paperShips();
     sea.courses.set("s1", { long: 100, at: () => 0, spot: () => [0, 0] });
