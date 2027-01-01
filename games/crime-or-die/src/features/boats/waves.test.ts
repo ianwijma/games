@@ -1,8 +1,9 @@
 /** What the town tells the sea at the beginning of every step: which boats there are, who sails one, and what of it somebody can see. */
 import { expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../../drive/car";
-import type { Loose } from "../loose";
-import { at, guest, start } from "./testsea";
+import type { Loose } from "../../play/loose";
+import { SYSTEM_CLASSES } from "../../play/systems";
+import { at, guest, start } from "../../play/town/testsea";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -51,12 +52,12 @@ test("who went over the water since the last step, and of the step before nobody
   step.mockImplementation((_time, boats, _near, _rounds, steered) => {
     says.push(boats.map((b) => steered(b)));
   });
-  town.sails(two, HANDS_OFF);
+  town.systems.boats.sails(two, HANDS_OFF);
   for (let k = 0; k < 2; k++) tells();
-  town.sails(one, { ...HANDS_OFF, gas: 1 });
+  town.systems.boats.sails(one, { ...HANDS_OFF, gas: 1 });
   tells();
   // One that only lies there and goes with the wind is not one of them.
-  town.drifts(one);
+  town.systems.boats.drifts(one);
   tells();
   expect(says).toEqual([
     [false, true],
@@ -64,6 +65,17 @@ test("who went over the water since the last step, and of the step before nobody
     [true, false],
     [false, false],
   ]);
+});
+
+test("every town has its own boats: who sailed and who tied one up in the one is nothing in the other", () => {
+  const { town, me, boat } = open();
+  const { boats } = town.systems;
+  const other = new SYSTEM_CLASSES.boats(town);
+  const own = boat(60, 5) as Loose;
+  boats.sails(own, HANDS_OFF);
+  town.moors(me, own, { x: 1, y: 2, rope: 0 });
+  expect([boats.sailed.size, boats.moored.size]).toEqual([1, 1]);
+  expect([other.sailed.size, other.moored.size]).toEqual([0, 0]);
 });
 
 test("what is close to anybody who plays", () => {

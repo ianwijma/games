@@ -293,7 +293,7 @@ describe("whoever plays", () => {
 
   test("lies still until the start, whatever they want, and burns no nitro. A friend who races does not hold them", () => {
     const { me, town, now, run } = sees(null);
-    const sails = vi.spyOn(town, "sails");
+    const sails = vi.spyOn(town.systems.boats, "sails");
     const burns = vi.spyOn(me.bottles, "burns").mockReturnValue({} as never);
     const wants = (race: Partial<RaceSight> | null) => {
       now(race);

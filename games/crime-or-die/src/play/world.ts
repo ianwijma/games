@@ -7,6 +7,7 @@
 import { type Box, type Help, STEP, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { Hideout } from "../features/bins/player";
+import { Hopping, Mooring } from "../features/boats/player";
 import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
 import { Robbing } from "../features/holdups/player";
 import { Chores } from "../features/jobs/player";
@@ -72,8 +73,6 @@ import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/fa
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
 import { Helping } from "./world/helping";
-import { Hopping } from "./world/hopping";
-import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
@@ -957,7 +956,7 @@ export class World extends Indoors implements Guest {
     return this.deck.pullsOpen();
   }
 
-  // --- From boat to boat: see `world/hopping.ts` ---
+  // --- From boat to boat: see `features/boats/player.ts` ---
 
   alongside(): { label: string; get: () => Loose } | null {
     return this.hopping.alongside();
@@ -1037,7 +1036,7 @@ export class World extends Indoors implements Guest {
     return sinking(this);
   }
 
-  // --- Tied up, and at anchor: see `world/mooring.ts` ---
+  // --- Tied up, and at anchor: see `features/boats/player.ts` ---
 
   get ownBoat(): { x: number; y: number; name: string } | null {
     return this.mooring.ownBoat;

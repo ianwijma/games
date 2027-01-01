@@ -3,15 +3,15 @@
  * on a street, so everything stands exactly where a test wants it. At a real pier, with others: the scene `water/moor`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { ROPE } from "../drive/drift";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { LEAPS } from "./afloat";
-import type { Loose } from "./loose";
-import { PLAIN, testSpot } from "./testspot";
-import { asked, sameStreet } from "./teststreet";
-import { when } from "./testwhen";
+import { ROPE } from "../../drive/drift";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { LEAPS } from "../../play/afloat";
+import type { Loose } from "../../play/loose";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { asked, sameStreet } from "../../play/teststreet";
+import { when } from "../../play/testwhen";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

@@ -7,6 +7,7 @@
  */
 import { deposits } from "../features/banks/actions";
 import { climbsOut, hides } from "../features/bins/actions";
+import { climbsUp, jumpsOver, moors, stepsOff, walksOn } from "../features/boats/actions";
 import { coughs, plays } from "../features/casino/actions";
 import { climbsDown, worksCrane } from "../features/docks/actions";
 import { lifts, putsDown, talks, works } from "../features/jobs/actions";
@@ -15,7 +16,6 @@ import { pullsOpen } from "../features/ships/actions";
 import { loads, opensGate } from "../features/warehouses/actions";
 import type { ActionOf, ActionPart, HoldPart, Look, Place } from "./actionpart";
 import { drops, picksUp, robs } from "./actions/bags";
-import { climbsUp, jumpsOver, moors, stepsOff, walksOn } from "./actions/boats";
 import { reads } from "./actions/day";
 import { sells } from "./actions/dealers";
 import { dropsTrailer, getsIn, getsOut, takesWheel, wears } from "./actions/driving";

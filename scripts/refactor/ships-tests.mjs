@@ -1,10 +1,12 @@
-// Part X07 of the refactor of Crime or Die: two test files are about the container ships and about something else. This takes one `describe`
-// out of each, word for word, with what it uses of the rest of its file. Run it once, and then the formatter on the four files:
+// Two test files are about one feature and about something else. This takes the tests of that feature out of each, word for word, with what they
+// use of the rest of their file. Part X07 made it for the ships, and here it does the boats of part X10. Run it once, and then the formatter on
+// the four files:
 //
 //   node scripts/refactor/ships-tests.mjs
 //
-// What stands outside of the tests goes to whoever uses it, or to both: a helper of five lines is not worth a file that two features share. It
-// stops when a `describe` is not there, and it counts the tests before and after.
+// `takes` is the title of one `describe`, or those of all tests that go. What stands outside of the tests goes to whoever uses it, or to both:
+// a helper of five lines is not worth a file that two features share. It stops when a title is not there exactly once, and it counts the tests
+// before and after.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -12,22 +14,49 @@ import ts from "typescript";
 const PLAY = path.join(import.meta.dirname, "../../games/crime-or-die/src/play");
 const CUTS = [
   {
-    from: "ondeck.test.ts",
-    to: "hopping.test.ts",
-    takes: "from boat to boat",
+    from: "wheel.test.ts",
+    to: "boatwheel.test.ts",
+    takes: "at the wheel of a boat",
     about: [
       "/**",
-      " * How they jump from boat to boat. The boats lie on a street, so everything stands exactly where a test wants it. Real boats at sea:",
-      " * `decks.test.ts`.",
+      " * At the wheel of a boat: what whoever sails it does to it, and what that does to them. The town only writes down here what it is asked. In",
+      " * which order, and for two players: `helm.test.ts`. How a boat sails: `rules.test.ts`.",
       " */",
     ].join("\n"),
   },
   {
-    from: "visits.test.ts",
-    to: "shipvisits.test.ts",
-    takes: "container ships",
-    about:
-      "/** Straight onto a container ship, to try it: which ones there are, and how they wait for the real one. */",
+    from: "town/boats.test.ts",
+    to: "town/looseboats.test.ts",
+    takes: [
+      "a wreck that is gone is taken away, with a splash where it was",
+      "the water puts its fire out once, and no other one",
+      "one that is tied up stays where it is, whatever comes by",
+      "without a rope it goes with the wind behind houses, and at anchor it stays close to that",
+      "then the shore, what sails its round and every raft push it, in that order",
+      "other loose boats give way like two hulls do, and one that is tied up does not",
+      "one that hangs on a hook, and a wreck that goes down itself, push nobody",
+      "the boats that still lie at a pier are walls, when they are about as high",
+      "whoever ties a boat up has that one, and only who had it lets go of it",
+      "a second boat does not let go of the first, and one that two of them tied up is of both",
+      "one step on the water, as whoever steers it wants and with its nitro",
+      "a rope does not stop one that sails, and stays on it",
+      "a wave takes a boat along only when somebody holds the wheel",
+      "nobody at the wheel and a container ship break no pier. All others do that before they move",
+      "one that goes over backwards has a dent of fourteen, and whoever is in it shouts",
+      "a boat on its round that feels a bump comes off it, unless it is much bigger. The bump itself comes later",
+      "the hardest of the shore, of what sails there and of every raft is what counts",
+      "a hard one hurts the boat and shakes who steers it, and above seven something breaks",
+      "a ship that hits something can lose its load. And what others hit does not end it for them",
+      "whoever is thrown off by the crash feels nothing of the bump after it",
+      "back on the water after a jump it shakes, by how hard that was",
+    ],
+    about: [
+      "/**",
+      " * Loose boats, on the town alone: a wreck that goes down, one that lies still in the wind, who tied which one up, and one that sails and runs",
+      " * into things. The sea is made by hand: see `testsea.ts`. How a boat moves by itself is in `drive/boat.test.ts` and `play/afloat.test.ts`:",
+      " * here the same is done to a copy, and the town has to come to the same.",
+      " */",
+    ].join("\n"),
   },
 ];
 
@@ -65,8 +94,11 @@ for (const { from, to, takes, about } of CUTS) {
   const imports = source.statements.filter(ts.isImportDeclaration);
   const tests = source.statements.filter((s) => titleOf(s) !== null);
   const rest = source.statements.filter((s) => !imports.includes(s) && !tests.includes(s));
-  const goes = tests.filter((s) => titleOf(s) === takes);
-  if (goes.length !== 1) throw new Error(`${from} has ${goes.length} times: ${takes}`);
+  const goes = [takes].flat().map((title) => {
+    const [own, ...more] = tests.filter((s) => titleOf(s) === title);
+    if (!own || more.length > 0) throw new Error(`${from} does not have this once: ${title}`);
+    return own;
+  });
 
   /** These tests with all that they need, in the order of the file. */
   const fileOf = (own, top) => {
