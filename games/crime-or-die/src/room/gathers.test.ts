@@ -10,7 +10,6 @@ import { vehicleOf } from "../drive/vehicles";
 import type { Rig } from "../features/docks/types";
 import type { Flying } from "../features/helicopters/types";
 import { hashText } from "../map/num";
-import type { Raft } from "../play/rafts";
 import type { Pool } from "../play/shells";
 import { SHIP } from "../play/vessel";
 import { drives, floats, openSea, pose, SEA, type Sea, stands, walks } from "./testsea";
@@ -295,7 +294,7 @@ describe("the most of each, and those are the closest", () => {
     // A long one, whose side is closer than those of all others.
     const long = floats(room, 60);
     long.place({ ...at(50, 0), dir: 0 });
-    const others = east(13, 3).map((spot): Raft => {
+    const others = east(13, 3).map((spot): ReturnType<typeof floats> => {
       const raft = floats(room);
       raft.place({ ...spot, x: spot.x + 40, dir: 0 });
       return raft;

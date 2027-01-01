@@ -369,7 +369,6 @@
       "play/world/*",
       "play/indoors.ts",
       "play/indoors/*",
-      "play/armyrules.ts",
       "play/beats.ts",
       "play/blocks.ts",
       "play/blows.ts",
@@ -390,7 +389,6 @@
       "play/patrol.ts",
       "play/patrols.ts",
       "play/police.ts",
-      "play/rafts.ts",
       "play/scuffles.ts",
       "play/security.ts",
       "play/shards.ts",
@@ -406,7 +404,6 @@
       "play/systems.ts",
       "play/tills.ts",
       "play/travel.ts",
-      "play/turret.ts",
       "play/ways.ts"
     ],
     [

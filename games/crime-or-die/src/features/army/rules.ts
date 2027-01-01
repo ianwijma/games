@@ -1,47 +1,66 @@
 /**
  * The army, that comes at heat 6 instead of the police and the FBI (feedback 228 to 235): who it sends and when, who of a squad takes a
  * rocket launcher, whom its medic helps, and how its tank drives. It comes in the cars of the police, so each of them is a `Patrol`: what a
- * squad does like any officer is in `patrol.ts`. The gun of its tank is in `turret.ts`, and what others ask about a soldier or a tank in
- * `army.ts`. Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
+ * squad does like any officer is in `play/patrol.ts`. The gun of its tank is in `rules-turret.ts`, its numbers are in `rules-numbers.ts`, and
+ * what others ask about a soldier or a tank is in `play/army.ts`. See docs/crime-or-die/army.md. No screen.
  */
-import { HANDS_OFF, type Steering, speedOf } from "../drive/car";
-import { CREW, lookOf } from "../people/folk";
-import type { Walker } from "../traffic/walker";
-import { between, isAble, towards } from "./afoot";
+import { HANDS_OFF, type Steering, speedOf } from "../../drive/car";
+import { CREW, lookOf } from "../../people/folk";
+import { between, isAble, towards } from "../../play/afoot";
+import { isSoldier, isTank, TANK } from "../../play/army";
+import type { Branch } from "../../play/branch";
+import { steer, stopsIn } from "../../play/chase";
+import { carOf } from "../../play/guest";
+import { ARMY, type Force, forHeat, NEXT } from "../../play/law";
+import type { Loose } from "../../play/loose";
+import type { Officer, Patrol } from "../../play/patrol";
+import { TICK } from "../../play/patroltick";
+import type { Police } from "../../play/police";
+import type { PoliceCar } from "../../play/policecar";
+import type { File } from "../../play/policefile";
+import type { Spot } from "../../play/premises";
+import type { Walker } from "../../traffic/walker";
 import {
   CALLED,
   CARRIER,
   FIRST_TANK,
-  isSoldier,
-  isTank,
   MENDS,
   NEXT_SQUAD,
   NEXT_TANK,
   ROLLS,
+  SQUAD,
   STANDS_OFF,
-  TANK,
   TANKS,
   WAR_ZONE,
-} from "./army";
-import type { Branch } from "./branch";
-import { steer, stopsIn } from "./chase";
-import { carOf } from "./guest";
-import { ARMY, type Force, forHeat, NEXT } from "./law";
-import type { Loose } from "./loose";
-import type { Officer, Patrol } from "./patrol";
-import { TICK } from "./patroltick";
-import type { Police } from "./police";
-import type { File } from "./policefile";
-import type { Spot } from "./premises";
-import { type Gun, Turret } from "./turret";
+} from "./rules-numbers";
+import { Turret } from "./rules-turret";
+import type { Gun } from "./types";
 
+/** The tank. It has a clock of its own, one at a time and not without end: see `rollsOut`. */
+export const tank = {
+  name: TANK,
+  side: "army",
+  // A bullet is of no use against a tank.
+  armour: 0.03,
+  // Five rockets, or three shells of another tank.
+  blast: 0.16,
+  crew: ["soldier", "soldier"],
+} as const satisfies PoliceCar;
+/** The armoured carrier, with its squad (feedback 232). From heat 6 on nothing else is sent: see `mobilises`. */
+export const carrier = {
+  name: CARRIER,
+  side: "army",
+  armour: 0.25,
+  crew: SQUAD,
+  many: (heat) => (heat >= ARMY ? Number.POSITIVE_INFINITY : 0),
+} as const satisfies PoliceCar;
 const OURS: ReadonlySet<string | undefined> = new Set([TANK, CARRIER]);
 /** Something that the army drives, by its name. The same as `ofArmy` of the list of all police cars, which a feature may not ask. */
 export const isOurs = (name: string | undefined): boolean => OURS.has(name);
 
 /**
  * All of the army, as one kind of police. It has no turn of its own in a look: the police and every patrol call it by name, each at the
- * moment where that counts. `branches.ts` says which calls there are. It keeps nothing: how a war goes is in the `File` of who it is after,
+ * moment where that counts. `play/branches.ts` says which calls there are. It keeps nothing: how a war goes is in the `File` of who it is after,
  * and what a soldier is busy with, and the gun of a tank, are with their `Patrol`.
  */
 export class Army implements Branch {
@@ -175,7 +194,7 @@ export class Army implements Branch {
   }
   /**
    * A tank stops a bit away from whom they are after, as soon as it sees them, and goes on when they leave. Its crew stays in it,
-   * and its gun follows them: see `turret.ts`.
+   * and its gun follows them: see `rules-turret.ts`.
    */
   rolls(unit: Patrol, car: Loose, file: File): Steering {
     const { police } = this;

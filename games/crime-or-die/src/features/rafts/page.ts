@@ -4,10 +4,11 @@
  */
 import { STEP, turnTo } from "../../drive/car";
 import type { Guest } from "../../play/guest";
-import { type Raft, Rafts } from "../../play/rafts";
+import type { PageTown } from "../../room/pagetown";
+import type { NearRaft } from "../../room/wire/near";
 import type { Plank } from "../../traffic/planks";
-import type { PageTown } from "../pagetown";
-import type { NearRaft } from "../wire/near";
+import { Rafts } from "./rules";
+import type { Raft } from "./rules-raft";
 
 export class RaftsOnPage extends Rafts {
   declare protected readonly town: PageTown;

@@ -36,9 +36,9 @@ import { HoldupsOnPage } from "../features/holdups/page";
 import { JobsOnPage } from "../features/jobs/page";
 import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
+import { RaftsOnPage } from "../features/rafts/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { RaftsOnPage } from "./mirror/rafts";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 

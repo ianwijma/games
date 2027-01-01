@@ -107,7 +107,7 @@ export interface NearTrailer {
   y: number;
   dir: number;
 }
-/** A part of a pier that floats: see `play/rafts.ts`. */
+/** A part of a pier that floats: see `features/rafts/rules-raft.ts`. */
 export interface NearRaft {
   id: number;
   x: number;

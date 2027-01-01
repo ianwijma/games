@@ -1,6 +1,6 @@
 /**
  * What somebody stands on out at sea, and whether that is still there. A boat that is tied to nothing any more. And somebody who drives
- * through a food cart. How a pier breaks is in `play/rafts.ts`. No screen.
+ * through a food cart. How a pier breaks is in `features/rafts/rules.ts`. No screen.
  */
 import type { Cart } from "../../shops/carts";
 import type { Guest } from "../guest";

@@ -1,10 +1,10 @@
 /** The red lines of the army: of a sharpshooter who aims, and of a tank that holds still. They say that a shot comes, and where from. */
-import { shooterFor } from "../play/army";
-import { outOf, trace } from "../play/shots";
-import type { World } from "../play/world";
-import type { Layers } from "./layers";
-import type { Drawer, Drawing } from "./part";
-import { PATTERN } from "./solids";
+import type { Layers } from "../../draw/layers";
+import type { Drawer, Drawing } from "../../draw/part";
+import { PATTERN } from "../../draw/solids";
+import { shooterFor } from "../../play/army";
+import { outOf, trace } from "../../play/shots";
+import type { World } from "../../play/world";
 
 /**
  * The red line of a sharpshooter who aims (feedback 232): it says that a shot comes, and where from. It stops at the first wall,

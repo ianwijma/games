@@ -11,6 +11,7 @@ import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { Army } from "../features/army/rules";
 import { Burgling } from "../features/burglary/player";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
@@ -24,12 +25,12 @@ import { SwingShift } from "../features/jobs/rules-swing";
 import type { JobId } from "../features/jobs/types";
 import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
+import { Rafts } from "../features/rafts/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
 import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
-import { Army } from "../play/armyrules";
 import { Blocks } from "../play/blocks";
 import { Casinos } from "../play/casinos";
 import { Combos } from "../play/combo";
@@ -55,7 +56,6 @@ import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
 import { Patrol } from "../play/patrol";
 import { Police } from "../play/police";
-import { Rafts } from "../play/rafts";
 import { Sailing } from "../play/sailing";
 import { Samples } from "../play/samples";
 import { Sea } from "../play/sea";
@@ -754,7 +754,7 @@ export function walkedThere(me: World) {
 
 // --- Crime and police (`law/`) ---
 
-export { SQUAD } from "../play/army";
+export { SQUAD } from "../features/army/rules-numbers";
 export { Patrol, type Walker };
 
 /** There is police in this world. The town and every page have to know it. */

@@ -1,10 +1,10 @@
 /** A carrier of the army with its squad in it, for the tests. */
-import { vehicleOf } from "../drive/vehicles";
-import { CREW, lookOf } from "../people/folk";
-import { CARRIER, SQUAD } from "./army";
-import { Patrol } from "./patrol";
-import type { Police } from "./police";
-import type { Town } from "./town";
+import { vehicleOf } from "../../drive/vehicles";
+import { CREW, lookOf } from "../../people/folk";
+import { Patrol } from "../../play/patrol";
+import type { Police } from "../../play/police";
+import type { Town } from "../../play/town";
+import { CARRIER, SQUAD } from "./rules-numbers";
 
 export function ownOf({ town, police }: { town: Town; police: Police }, x: number, y: number) {
   const car = town.free(vehicleOf(CARRIER), [94, 104, 62], 0.4, x, y, 0);
