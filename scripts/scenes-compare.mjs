@@ -133,8 +133,12 @@ function prepare(root, base) {
   );
 }
 
-/** Plays all scenes of a side in fresh processes. Undefined: one of them went wrong. A scene that stops is no error, its film says so. */
-export async function play(name, side, out, { reverse = false, log = console.log } = {}) {
+/**
+ * Plays all scenes of a side in fresh processes. Undefined: one of them went wrong. A scene that stops is no error, its film says so. `dies`
+ * hears of each process that did not end well by itself, and how: without memory it is killed, or gives exit code 134.
+ */
+export async function play(name, side, out, options = {}) {
+  const { reverse = false, log = console.log, dies = () => {} } = options;
   rmSync(out, { recursive: true, force: true });
   const parts = Array.from({ length: PARTS }, (_, k) => `${k + 1}/${PARTS}`);
   const ends = await Promise.all(
@@ -150,7 +154,11 @@ export async function play(name, side, out, { reverse = false, log = console.log
       }
       return new Promise((done, fail) => {
         child.on("error", fail);
-        child.on("close", done);
+        child.on("close", (code, signal) => {
+          const how = signal ? `was killed by ${signal}` : `ended with exit code ${code}`;
+          if (code !== 0) dies(`process ${part} ${how}`);
+          done(code);
+        });
       });
     }),
   );
@@ -172,9 +180,12 @@ async function namesOf(base, log) {
   }
 }
 
-async function playBase(root, base, out, made, log) {
+async function playBase(root, base, out, made, { log, dies }) {
   prepare(root, base);
-  const [record, own] = await Promise.all([play("base", base, out, { log }), namesOf(base, log)]);
+  const [record, own] = await Promise.all([
+    play("base", base, out, { log, dies }),
+    namesOf(base, log),
+  ]);
   if (!record || !own) return undefined;
   fs.writeFileSync(join(out, "made.json"), JSON.stringify({ made, own, sizes: sizesIn(out) }));
   return { ...record, own };
@@ -307,25 +318,35 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
   const made = madeOf(root, base);
   const kept = keptIn(was, made);
   if (kept) log("The films of the base were kept.");
+  /** How the processes of each side died, if they did. */
+  const died = { base: [], head: [], again: [] };
+  const dies = (side) => (how) => died[side].push(how);
   const [kit, head, old] = await Promise.all([
     loadKit(),
-    play("head", root, is, { reverse: true, log }),
-    kept ?? playBase(root, base, was, made, log),
+    play("head", root, is, { reverse: true, log, dies: dies("head") }),
+    kept ?? playBase(root, base, was, made, { log, dies: dies("base") }),
   ]);
   const wrong = [];
-  const ending = "did not come to a good end. Its last lines in the log say why.";
-  if (!old) wrong.push(["The base", `BROKEN: a process of the base ${ending}`]);
-  if (!head) wrong.push(["The pull request", `BROKEN: a process of the pull request ${ending}`]);
+  const ending = (side) => {
+    const how = died[side].length > 0 ? ` (${died[side].join(", ")})` : "";
+    return `did not come to a good end${how}. Its last lines in the log say why.`;
+  };
+  if (!old) wrong.push(["The base", `BROKEN: a process of the base ${ending("base")}`]);
+  if (!head)
+    wrong.push(["The pull request", `BROKEN: a process of the pull request ${ending("head")}`]);
 
   const first = compareFolders(kit, was, is);
   const again = first.some(isOpen);
   if (again) {
     log("\nNot everything is the same. Once more, in the order of the base:");
-    const third = await play("again", root, extra, { log });
+    const third = await play("again", root, extra, { log, dies: dies("again") });
     const why = "So nobody knows whether a scene depends on others.";
     const other = (head?.scenes ?? []).filter((name) => !third?.scenes.includes(name));
     if (!third) {
-      wrong.push(["The extra play", `BROKEN: a process of the extra play ${ending} ${why}`]);
+      wrong.push([
+        "The extra play",
+        `BROKEN: a process of the extra play ${ending("again")} ${why}`,
+      ]);
     } else if (other.length > 0 || third.scenes.length !== head?.scenes.length) {
       const text = `BROKEN: the extra play did not play the same scenes as the first one. ${why}`;
       wrong.push(["The extra play", [text, ...other.map((n) => `  not played: ${n}`)].join("\n")]);
@@ -340,7 +361,17 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
       return { ...v, fine: false, text: `${v.scene}: NOT COMPARED. ${why} ${how}` };
     },
   );
-  wrong.push(...all.filter((v) => !v.fine).map((v) => [v.scene, v.text]));
+  // A side that died played less. That is one thing to say, and not one for each scene that it did not come to: it is red already.
+  const isUnplayed = (v) => v.says === "missing" && died[v.side].length > 0;
+  wrong.push(...all.filter((v) => !v.fine && !isUnplayed(v)).map((v) => [v.scene, v.text]));
+  for (const [side, who] of [
+    ["base", "The base"],
+    ["head", "The pull request"],
+  ]) {
+    const less = all.filter((v) => isUnplayed(v) && v.side === side).map((v) => v.scene);
+    if (less.length > 0)
+      wrong.push([who, `Not played, because of that: ${less.length}. ${less.join(", ")}`]);
+  }
   const played = { base: filmsIn(was).length, head: filmsIn(is).length };
   if (played.base === 0) wrong.push(["The base", "No scene was played on the base."]);
   if (played.head === 0) wrong.push(["The pull request", "No scene was played on it."]);

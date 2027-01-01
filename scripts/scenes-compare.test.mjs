@@ -248,6 +248,7 @@ for (const s of values.reverse ? mine.toReversed() : mine) {
   const money = game.rule + (s.reads && game.leaks ? left : 0);
   if (s.leaves) left = 1;
   writeFileSync(values.out + "/" + file(s), JSON.stringify({ scene: s.name, ...lacks }) + "\\n" + JSON.stringify({ step: 60, money }));
+  if (how === "is killed" && part === 1) process.kill(process.pid, "SIGKILL");
 }
 if (how !== "no record") {
   const scenes = Object.fromEntries(mine.map((s) => [s.name, file(s)]));
@@ -337,7 +338,29 @@ whole("a process that fails is red, also when all of its films are the same", as
       new RegExp(`a process of the ${side === "base" ? "base" : "pull request"}`),
     );
     assert.equal(r.keep, side === "head");
+    // How it ended, and only when it did not end well by itself.
+    const fails = (how.forward ?? how.reverse) === "fails";
+    assert.equal(r.text.includes("(process 2/2 ended with exit code 3)"), fails);
   }
+});
+
+whole("a side that dies says so, and not that each scene after it is missing", async () => {
+  for (const [side, how, who, less] of [
+    ["base", { forward: "is killed" }, "base", "law/c"],
+    ["head", { reverse: "is killed" }, "pull request", "road/a"],
+  ]) {
+    const at = sides();
+    put(side === "base" ? at.base : at.root, { [`${GAME}/game.json`]: { rule: 1, ...how } });
+    const r = await result(at);
+    assert.deepEqual([r.red, r.same], [true, 2]);
+    const why = `BROKEN: a process of the ${who} did not come to a good end (process 1/2 was killed by SIGKILL).`;
+    assert.ok(r.text.startsWith(why), r.text);
+    assert.match(r.text, new RegExp(`\nNot played, because of that: 1\\. ${less}$`));
+    assert.doesNotMatch(r.text, /MISSING/);
+  }
+  // One that only the other side has is missing all the same when nobody died.
+  const gone = await result(sides({ head: { scenes: [A, C] } }));
+  assert.match(gone.text, /road\/b: REMOVED/);
 });
 
 whole("an extra play that finds something, or that fails, is red", async () => {

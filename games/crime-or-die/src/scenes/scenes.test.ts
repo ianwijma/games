@@ -800,6 +800,32 @@ describe("the files", () => {
     expect([pastTheDoor(line("kit.ts")).length, pastTheDoor(line("door.ts"))]).toEqual([1, []]);
   });
 
+  /**
+   * What the door takes from this folder that is no part of it. Another commit gets that from the pull request, so a rule in there counts for
+   * both sides, and whatever it hides is hidden on both. Only the walk itself may be one: `snap.ts` goes through everything that it is given, and
+   * decides nothing.
+   */
+  const besideTheDoor = (given: { file: string; text: string }) =>
+    takes(given).filter(({ file, to }) => {
+      const isHere = !to.startsWith("..") && !to.startsWith("@") && !to.startsWith("node:");
+      return DOOR.includes(file) && isHere && to !== "snap" && !DOOR.includes(`${to}.ts`);
+    });
+
+  test("the door takes nothing from this folder but its own parts and the walk", () => {
+    expect(files.flatMap(besideTheDoor)).toEqual([]);
+    for (const line of [
+      'import { MORE } from "./hidden";',
+      'import type { More } from "./hidden";',
+      'export * from "./hidden";',
+      'import more from "./hidden.json";',
+      'import { MORE } from "./snap/hidden";',
+      'const { MORE } = await import("./road/hidden");',
+    ]) {
+      expect(besideTheDoor({ file: "shape.ts", text: line }), line).toHaveLength(1);
+      expect(besideTheDoor({ file: "kit.ts", text: line }), line).toEqual([]);
+    }
+  });
+
   test("only the door imports the game", () => {
     expect(files.flatMap(fromTheGame)).toEqual([]);
     // And this would find it, in any way to write it.
