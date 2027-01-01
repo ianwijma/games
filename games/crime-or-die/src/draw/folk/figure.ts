@@ -45,6 +45,7 @@ function workingArms(
   if (state === "cuffs") o.box([-0.33, -0.23], [-0.13, 0.13], [0.96, 1.02], [222, 228, 240]);
 }
 
+/** Somebody upright, on the spot where `o` was put and looking along its direction. */
 export function figure(
   o: Solids,
   l: Look,

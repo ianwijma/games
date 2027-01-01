@@ -7,7 +7,6 @@ import type { Colour, Solids } from "../solids";
 import { BLACK, dark } from "./parts";
 import type { Blow } from "./pose";
 
-/** Somebody upright, on the spot where `o` was put and looking along its direction. */
 /** Hands that hit: one fist shoots out while the other covers the chin. */
 export function boxer(o: Solids, l: Look, { part, side }: Blow, knife = false) {
   const w = 0.5 * l.size;
@@ -69,7 +68,7 @@ export function batter(o: Solids, l: Look, blow: Blow | null, swing: number) {
   }
 }
 
-/** Both hands on a gun, straight ahead. It jumps back with every shot. How each is held is in `armlooks.ts`. */
+/** Both hands on a gun, straight ahead. It jumps back with every shot. How each is held is in `draw/armlooks.ts`. */
 export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
   const w = 0.5 * l.size;
   const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];

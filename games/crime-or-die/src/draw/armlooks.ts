@@ -1,6 +1,6 @@
 /**
  * What every weapon looks like, and how somebody holds it: the sister of the list in `people/arms.ts`. The compiler says when one is missing
- * here. Who draws it where is in `arms.ts`, and the arms of who holds it in `gunner` of `folk.ts`. How it looks while it flies is in `FLIES`
+ * here. Who draws it where is in `arms.ts`, and the arms of who holds it in `gunner` of `folk/armed.ts`. How it looks while it flies is in `FLIES`
  * of `arms.ts`: that goes by its shot, and the compiler asks for that too.
  */
 import type { ArmId } from "../people/arms";
@@ -48,7 +48,7 @@ export interface ArmLook {
   worn?: (o: Solids) => void;
 }
 
-/** Null: there is nothing of it to hold. Fists and a bat are arms and hands (`boxer` and `batter` in `folk.ts`), and a cannon is on its tank. */
+/** Null: there is nothing of it to hold. Fists and a bat are arms and hands (`boxer` and `batter` in `folk/armed.ts`), and a cannon is on its tank. */
 export const LOOKS: { readonly [A in ArmId]: ArmLook | null } = {
   fists: null,
   bat: null,

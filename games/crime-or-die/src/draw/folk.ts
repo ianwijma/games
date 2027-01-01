@@ -1,6 +1,8 @@
 /**
  * What people look like from above: shoulders, a head with hair or a hat, and what they carry. Boxes, so
  * arms and legs really move and somebody who flies through the air turns over.
+ *
+ * Here is only which drawing is for which pose. The drawings are in `folk/`, and the poses in `folk/pose.ts`.
  */
 import type { Look } from "../people/look";
 import { figure } from "./folk/figure";
