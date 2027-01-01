@@ -90,17 +90,17 @@ still have it.
 
 ## How it is made
 
-| File                     | What                                                                                                     |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `play/army.ts`           | Who is in a squad, how each of them shoots, and the other numbers. `trains` turns a turret               |
-| `play/patrol.ts`         | A carrier is a patrol: how it stops, who gets out, what the medic does. `rolls`: how a tank drives       |
-| `play/turret.ts`         | The gun of their tank: turning, holding still and firing                                                 |
-| `features/helicopters/`  | Their helicopter, and that of the police: `rules.ts` is how both fly, `rules-gun.ts` the gun of theirs   |
-| `play/police.ts`         | `mobilises`: the others leave and carriers come. `rollsOut`: tanks. `casualty`: who the medic helps      |
-| `play/fight.ts`          | `mans`: your own cannon. It is a weapon with `mounted`, so nobody carries, buys or finds it              |
-| `play/shells.ts`         | How fast a shell flies and what it does. What of that gets through a tank: `play/policecars/tank.ts`     |
-| `draw/law.ts`            | The red lines. The marks on the minimap: `draw/mapmarks/army.ts`                                         |
-| `play/army.test.ts`      | Plays the squads. `play/tanks.test.ts` and `room/tank.test.ts`: the tanks, in one town and over the wire |
+| File                    | What                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `play/army.ts`          | Who is in a squad, how each of them shoots, and the other numbers. `trains` turns a turret               |
+| `play/patrol.ts`        | A carrier is a patrol: how it stops, who gets out, what the medic does. `rolls`: how a tank drives       |
+| `play/turret.ts`        | The gun of their tank: turning, holding still and firing                                                 |
+| `features/helicopters/` | Their helicopter, and that of the police: `rules.ts` is how both fly, `rules-gun.ts` the gun of theirs   |
+| `play/police.ts`        | `mobilises`: the others leave and carriers come. `rollsOut`: tanks. `casualty`: who the medic helps      |
+| `play/fight.ts`         | `mans`: your own cannon. It is a weapon with `mounted`, so nobody carries, buys or finds it              |
+| `play/shells.ts`        | How fast a shell flies and what it does. What of that gets through a tank: `play/policecars/tank.ts`     |
+| `draw/law.ts`           | The red lines. The marks on the minimap: `draw/mapmarks/army.ts`                                         |
+| `play/army.test.ts`     | Plays the squads. `play/tanks.test.ts` and `room/tank.test.ts`: the tanks, in one town and over the wire |
 
 - **What somebody has in their hands follows from who they are** (`toolOf` in `people/temper.ts`), so a page needs no word more
   about it. The red line too: a page draws it for every sharpshooter who aims.
