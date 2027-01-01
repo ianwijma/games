@@ -26,8 +26,10 @@ import { count, isBag, list, num, oneOf, text } from "./checks";
 
 /** Seconds that are left when everybody hears that the day is almost over. */
 export const LAST_CALL = 120;
-/** The hours a day begins and ends on the clock of the city, however long it lasts. */
-export const [MORNING, EVENING] = [8, 23];
+/** The hour a day begins on the clock of the city, however long it lasts. */
+export const MORNING = 8;
+/** The hour a day ends on the clock of the city, however long it lasts. */
+export const EVENING = 23;
 /** Minutes that a whole day and night on that clock take, for the light in the city. */
 export const clockFor = (minutes: Length): number => (24 * minutes) / (EVENING - MORNING);
 /** Seconds after which the owner can begin the next day without who is not ready. */
@@ -36,8 +38,10 @@ export const PATIENCE = 60;
 export const GOES = 3;
 /** The most seconds that the first day waits for a device that still makes the city. */
 const [LATEST, SAMPLE] = [60, 30];
-/** Seconds to say where the day begins (row 55), and how many are left once everybody said so. */
-export const [VOTE, SETTLED] = [15, 2];
+/** Seconds to say where the day begins (row 55). */
+export const VOTE = 15;
+/** Seconds that are left of a vote once everybody said where the day begins. */
+export const SETTLED = 2;
 /** The most players a report can be about, and the most half minutes. */
 const [ROWS, HALVES] = [40, (Math.max(...LENGTHS) * 60) / SAMPLE + 2];
 
