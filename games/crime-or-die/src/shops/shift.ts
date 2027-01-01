@@ -8,6 +8,7 @@ import type { Duty, Person } from "./person";
 import type { Room } from "./room";
 import type { Crew } from "./roomparts";
 import type { Point } from "./spots";
+import { walled } from "./walled";
 
 /** Where they are when nobody sees them. */
 const NOWHERE = -999;
@@ -31,6 +32,8 @@ const [COVER, AT_ONCE, SHY] = [18, 16, 90];
 const STAYS: ReadonlySet<JobName> = new Set<JobName>(["patient", "newface"]);
 /** Metres per second of an officer who goes after somebody, between those of who walks and who runs, and for how long. */
 const [HUNTS, KEEN] = [5.4, 14];
+/** Seconds from one look for the way to who they go after to the next, and the least of it when a wall came in between. */
+const [AGAIN, SOON] = [0.4, 0.05];
 /** Metres from which they hold on to somebody. */
 export const ARM = 1.05;
 /** Who of a station or a hospital goes after somebody. All the others only look up. */
@@ -151,7 +154,7 @@ export class Shift {
     const far = Math.hypot(ha, hb) || 1;
     if (duty.again <= 0 || p.path.length === 0) {
       p.path = this.way(p, hero);
-      duty.again = 0.4;
+      duty.again = AGAIN;
     }
     // Straight there, so nothing stands in between.
     const close = p.path.length < 2 && far < this.range;
@@ -161,8 +164,17 @@ export class Shift {
       return;
     }
     const there = (q: Point | undefined) => q && Math.hypot(q.a - p.a, q.b - p.b) < 0.1;
-    while (p.path.length > 1 && there(p.path[0])) p.path.shift();
-    const next = p.path[0] ?? hero;
+    const ahead = () => {
+      while (p.path.length > 1 && there(p.path[0])) p.path.shift();
+      return p.path[0] ?? hero;
+    };
+    let next = ahead();
+    // Pushed aside by another one, the corner they were going to can lie behind a wall. Then they look for a way from here (feedback 366).
+    if (duty.again < AGAIN - SOON && walled(this.room.walls, p, next, true)) {
+      p.path = this.way(p, hero);
+      duty.again = AGAIN;
+      next = ahead();
+    }
     const [da, db] = [next.a - p.a, next.b - p.b];
     const long = Math.hypot(da, db) || 1;
     const move = Math.min(long, HUNTS * dt);

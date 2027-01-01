@@ -73,3 +73,8 @@ one from before the refactor. What the refactor did is repaired before it is cal
 | Drive into the side of a moving train, and the car flies off and burns     | No. `takesAlong` in `play/tracks.ts` is the same, word for word     |
 | The police lose you at once when you get away                              | No. That is decision 58 of the game. A cooldown there is a wish now |
 | A car that goes down the tracks of the train looks as if it is upside down | No. It does the same on the site from before the refactor           |
+| A shot in a police station, and everybody in the building looks at you     | No. The same shot has the same answer in 0.7.0, line by line        |
+| Police who cannot reach you walk through a wall                            | No. Every step of the same chases is the same in 0.7.0              |
+| From heat 3 on some police still come as if to arrest you                  | No. The same chases, and in 0.7.0 no more than two of them shoot    |
+
+Each has an issue and a row in [feedback.md](../feedback.md), from 362 on.

@@ -131,11 +131,13 @@ export class Walk {
     if (c !== undefined && !SOLID.includes(c)) {
       return { cell: line * across + column, inside: true };
     }
-    // Before a door they come in by that door.
+    // Before a door they come in by that door. Measured from where they really stand: from the middle of the wall they lean against, the
+    // floor behind it is just as close, and then they went right through (feedback 366).
+    const [own, beside] = this.onPlan(p);
     let [best, least] = [0, Number.POSITIVE_INFINITY];
     for (let l = 0; l < down; l++) {
       for (let k = 0; k < across; k++) {
-        const far = Math.hypot(l - line, k - column);
+        const far = Math.hypot(l - own, k - beside);
         if (far < least && this.open(l, k)) [best, least] = [l * across + k, far];
       }
     }

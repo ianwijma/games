@@ -244,6 +244,26 @@ describe("officers in a station", () => {
     run(u, STEP);
     expect(w.a - v.a).toBeCloseTo(0.16, 9);
   });
+  test("are not pushed into a wall that the floor does not know, as the post of a door (feedback 366)", () => {
+    for (const glass of [undefined, "1"]) {
+      // The wall begins 0.4 metres past the second one.
+      const plan = { walls: [across(A + 20.8, glass)] };
+      const [s, p, q] = row([20.3, 20.4], plan) as [Inside, Worker, Worker];
+      s.room.grid.cells.fill(0);
+      for (const { duty } of [p, q]) duty.hold = 9;
+      for (let k = 0; k < 20; k++) noTime(s);
+      expect(q.a).toBeGreaterThan(A + 20.4);
+      expect(q.a).toBeLessThanOrEqual(A + 20.8 - 0.25);
+      // Nor is a customer by who plays, who walks on against them.
+      const t = paperShop({ guests: 1, ...plan });
+      const [c] = who.guests(t) as [Person];
+      t.room.grid.cells.fill(0);
+      put(c, A + 20.3, B);
+      for (let k = 0; k < 40; k++) t.push({ a: c.a - 0.3, b: c.b }, 0.3);
+      expect(c.a).toBeGreaterThan(A + 20.3);
+      expect(c.a).toBeLessThan(A + 20.8);
+    }
+  });
   test("make room after they walked, and not before", () => {
     // In one step the second one walks up to 0.7 metres from the first. Where they stood before, neither was in the way.
     const walks = 5.4 * STEP;

@@ -8,12 +8,15 @@ import { GUN } from "../lawconsts";
 import { hasDuty, type Person } from "../person";
 import { ARM, isHunter, sendAfter } from "../shift";
 import type { Point } from "../spots";
+import { walled } from "../walled";
 import type { ThisShop } from "./shop";
 
 /** Metres from which an officer in a station sees what somebody does. */
 const NOTICES = 14;
 /** Metres that those who go after the same one keep between them. */
 const ELBOWS = 0.75;
+/** And what each of them needs to a wall, when somebody pushes them that way. */
+const SHOULDERS = 0.25;
 
 /**
  * Somebody who plays does something wrong here, or is wanted already. Every officer who sees it goes after them, and of a
@@ -90,6 +93,9 @@ export function apart(inside: ThisShop) {
       const [ua, ub] = far > 0.01 ? [da / far, db / far] : [Math.cos(n), Math.sin(n)];
       const by = Math.min(0.06, ELBOWS - far);
       const [a, b] = [p.a + ua * by, p.b + ub * by];
+      // The floor knows a wall by the half metre. Beside a door that is too coarse, and they went into the post (feedback 366).
+      const side = { a: a + ua * SHOULDERS, b: b + ub * SHOULDERS };
+      if (walled(inside.room.walls, p, side, true)) continue;
       if (grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
     }
   });
