@@ -7,7 +7,6 @@ import type { Asked, JobId } from "../features/jobs/types";
 import { NONE, numberOfArm, START } from "../people/arms";
 import { DEALS, STOCK } from "../play/garage";
 import { AROUND } from "../play/wished";
-import { tidyConfig } from "./config";
 import { game } from "./game";
 import type { Head } from "./head";
 import { begun, type Handle, idOf, inDen, looseIn, must, pose, runOf, says } from "./testtable";
@@ -363,21 +362,5 @@ describe("the days and the quota", () => {
     // Both of them tapped, and it is there once.
     expect(runOf(t, 0).wallet).toBe(4000);
     expect(runOf(t, 1).wallet).toBe(4000);
-  });
-
-  test("a save goes on in the middle of the day it was", async () => {
-    const { t, city } = await begun(1);
-    const world = must(game.world);
-    must(city().guests.get(idOf(t, 0))).money = 333;
-    await t.advance(5000);
-    const { game: head } = must(t.hostGame());
-    const data = JSON.parse(JSON.stringify(world.toSave(head, city())));
-    const back = world.fromSave(data, {} as never);
-    expect(back.head.run).toEqual(JSON.parse(JSON.stringify(head.run)));
-    expect(back.head.later).toBe(head.later);
-    expect(world.meta(back.head)).toMatchObject({ day: 1, mode: "Quota", money: 0 });
-    const again = world.create({ config: tidyConfig({}), seed: 5, save: back.world });
-    expect(again.join(idOf(t, 0)).money).toBe(333);
-    expect(must(back.head.run).until - again.time).toBeCloseTo(runOf(t).until - city().time, 3);
   });
 });

@@ -19,6 +19,7 @@ import { chops, docks, wanted, yards } from "../features/dealers/marks";
 import { landings } from "../features/ferrycars/marks";
 import { bags } from "../features/finds/marks";
 import { ownCars } from "../features/garages/marks";
+import { hospitals } from "../features/health/marks";
 import { helicopter } from "../features/helicopters/marks";
 import { hits } from "../features/hitlist/marks";
 import { givers, job } from "../features/jobs/marks";
@@ -26,7 +27,6 @@ import { officers, patrols, shut, sirens, spikes } from "../features/police/mark
 import { race, start } from "../features/races/marks";
 import { dens, waterDoors } from "../features/safehouses/marks";
 import { ships } from "../features/ships/marks";
-import { hospitals } from "./mapmarks/health";
 import type { BigPart, SmallPart } from "./markpart";
 
 export const SMALL: readonly SmallPart[] = [

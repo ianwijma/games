@@ -132,7 +132,7 @@
     opacity: 0;
   }
 }
-/* You lie there, and this says for how long. In a bed it has another colour, and what comes before that: `down.css`. */
+/* You lie there, and this says for how long. In a bed it has another colour, and what comes before that: `features/health/hud.css`. */
 .cod-down {
   z-index: 2;
   position: absolute;

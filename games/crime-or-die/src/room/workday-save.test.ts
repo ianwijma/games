@@ -8,7 +8,7 @@ import { tidyConfig } from "./config";
 import { game, lobbyOf } from "./game";
 import type { Head } from "./head";
 import type { Took } from "./saved";
-import { idOf, looseIn, must, open } from "./testtable";
+import { begun, idOf, looseIn, must, open, runOf } from "./testtable";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -28,6 +28,24 @@ test("the seeds of a world with Random never change", () => {
       "cobalt-5750 cherry-6250 gravel-6750 lantern-7250 magnet-7750 pepper-8250 rocket-8750 saddle-9250 tunnel-9750",
   );
   expect(calls).toBe(2 * seeds.length);
+});
+
+describe("the days and the quota", () => {
+  test("a save goes on in the middle of the day it was", async () => {
+    const { t, city } = await begun(1);
+    const world = must(game.world);
+    must(city().guests.get(idOf(t, 0))).money = 333;
+    await t.advance(5000);
+    const { game: head } = must(t.hostGame());
+    const data = JSON.parse(JSON.stringify(world.toSave(head, city())));
+    const back = world.fromSave(data, {} as never);
+    expect(back.head.run).toEqual(JSON.parse(JSON.stringify(head.run)));
+    expect(back.head.later).toBe(head.later);
+    expect(world.meta(back.head)).toMatchObject({ day: 1, mode: "Quota", money: 0 });
+    const again = world.create({ config: tidyConfig({}), seed: 5, save: back.world });
+    expect(again.join(idOf(t, 0)).money).toBe(333);
+    expect(must(back.head.run).until - again.time).toBeCloseTo(runOf(t).until - city().time, 3);
+  });
 });
 
 describe("a save", () => {

@@ -229,7 +229,6 @@ export const APP_ICONS = {
     />
   ),
   navigate: <path d="M22 2 1.500 10.300l9 3.200 3.200 9z" />,
-  // A car in the marks of a camera.
   transit: (
     <path
       fillRule="evenodd"

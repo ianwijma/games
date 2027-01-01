@@ -1,13 +1,13 @@
 /**
  * What somebody sees who cannot get up, who is brought away and who wakes up in a bed, as parts of the screen. The bill that they get on
- * the way: `bill.tsx`. How they are doing, as the whole screen knows it, and the bar at the top: `vitals.tsx`.
+ * the way: `hud-bill.tsx`. How they are doing, as the whole screen knows it, and the bar at the top: `designer/vitals.tsx`.
  */
-import { BLACK } from "../people/health";
-import { Bill } from "./bill";
-import { Key } from "./ownkeys";
-import type { HudNow, HudPart } from "./part";
-import type { Vitals } from "./vitals";
-import "./down.css";
+import { Key } from "../../designer/ownkeys";
+import type { HudNow, HudPart } from "../../designer/part";
+import type { Vitals } from "../../designer/vitals";
+import { BLACK } from "../../people/health";
+import { Bill } from "./hud-bill";
+import "./hud.css";
 
 /** Seconds before they wake up that their eyes close. That takes half a second, and then the bill is there. */
 const CLOSES = BLACK + 0.5;

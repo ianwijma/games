@@ -136,7 +136,9 @@ burns. Taking something is not.
 | `shops/hospitalscenes.ts`                                                 | What people do in more than one hospital, such as an operation                                |
 | `shops/hospitalkit.ts`                                                    | What every sign stands for                                                                    |
 | `draw/hospitalthings/`                                                    | The 43 things that only stand in a hospital                                                   |
-| `play/indoors.ts`, "Hospitals"                                            | The bed, the gown, being patched up, and the way outside                                      |
+| `features/health/player.ts`                                               | Going down, helping a friend up, waking up, the bed, being patched up, and the way outside    |
+| `features/health/`, the other files                                       | Its button, its places on the phone (the prison too), the pins, the report, and the screen    |
+| `people/health.ts`, `play/world/harm.ts`                                  | How healthy somebody is, and what hurts them. Half of the game asks that                      |
 | `play/security.ts`                                                        | The guards: when they come after you, call for more, and call the police                      |
 | `shops/jobs.ts`, `draw/folk/`                                             | What everybody wears, how somebody lies in a bed or on a table, and what a porter pushes      |
 

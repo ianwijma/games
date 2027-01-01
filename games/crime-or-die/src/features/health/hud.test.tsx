@@ -2,15 +2,15 @@
 /**
  * The parts of the screen for who is down, drawn again and again with everything new, as the game does eight times a second. What stands there
  * has to stay the same element, or it comes in anew at every picture: the bill would fade in all the time, and a button would lose its
- * focus. What they say: `hud.test.tsx`.
+ * focus. What they say: `designer/hud.test.tsx`.
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { newLife } from "../play/lives";
-import { EYELIDS, HOSPITAL_BED, ON_THE_GROUND } from "./healthparts";
-import type { HudNow, HudPart } from "./part";
-import type { Vitals } from "./vitals";
+import type { HudNow, HudPart } from "../../designer/part";
+import type { Vitals } from "../../designer/vitals";
+import { newLife } from "../../play/lives";
+import { EYELIDS, HOSPITAL_BED, ON_THE_GROUND } from "./hud";
 
 let root: Root;
 let box: HTMLElement;

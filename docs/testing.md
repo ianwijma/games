@@ -136,7 +136,8 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
   can write on an import. Its last test also needs every story in one file. `designer/casino` has such a stage too.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
-  the city: `{ ...city }`.
+  the city: `structuredClone(city)`, as a page gets one from its worker. It takes a few milliseconds. With `{ ...city }` only what hangs on the
+  city itself is new: a `Station`, an `Island` or a `Transit` in it is still the same one, and things hang on those too.
 - **One city for a file**, made at the top. Making one takes about a second and a half.
 - **On the whole runtime too:** `room/testtable.ts` keeps the map of the last table, and with the same settings the next one gets a copy of it.
   The game made it again for each test before that, and that was half of the time of the three slowest files. So ask for other settings only when

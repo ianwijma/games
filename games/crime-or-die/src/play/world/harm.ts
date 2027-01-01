@@ -1,6 +1,6 @@
 /**
  * What hurts them, and what it is called when it is the last bit: a blow, a fall, and what burns them in every step. And how they were when
- * they come back to the game. What happens at zero: `Fallen`, in `health.ts`. How much something hurts: `people/health.ts`. No screen.
+ * they come back to the game. What happens at zero: `Fallen`, in `features/health/player.ts`. How much something hurts: `people/health.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
 import type { Gear } from "../../people/arms";

@@ -12,6 +12,7 @@ import { closestDealer, saleHere, sell, visitDealer } from "../features/dealers/
 import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "../features/finds/player";
 import { Nitro } from "../features/garages/player";
+import { Fallen, Helping, Waking } from "../features/health/player";
 import { Robbing } from "../features/holdups/player";
 import { Chores } from "../features/jobs/player";
 import type { JobSight } from "../features/jobs/types";
@@ -75,7 +76,6 @@ import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
-import { Fallen, Helping, Waking } from "./world/health";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Special } from "./world/special";
@@ -408,7 +408,7 @@ export class World extends Indoors implements Guest {
     return this.harm.comeBack(health, armour, gear);
   }
 
-  // --- Down, and giving up: see `world/health.ts` ---
+  // --- Down, and giving up: see `features/health/player.ts` ---
 
   get lost(): number {
     return this.fallen.lost;
@@ -493,7 +493,7 @@ export class World extends Indoors implements Guest {
     return this.vitals.condition !== "up";
   }
 
-  // --- Getting better, and waking up: see `world/health.ts` ---
+  // --- Getting better, and waking up: see `features/health/player.ts` ---
 
   getUp() {
     return this.waking.getUp();
@@ -520,7 +520,7 @@ export class World extends Indoors implements Guest {
     return this.waking.arrive(x, y);
   }
 
-  // --- A friend who cannot get up alone: see `world/health.ts` ---
+  // --- A friend who cannot get up alone: see `features/health/player.ts` ---
 
   get tending(): Helping["tending"] {
     return this.helping.tending;
