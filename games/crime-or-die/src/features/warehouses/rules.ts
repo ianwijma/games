@@ -2,14 +2,14 @@
  * What the town does for who is in a warehouse or in a yard: the big door that goes up, and a thing that goes on a truck. It keeps nothing
  * itself: what is gone is in `Stands`, and how much is on a truck is with the truck. What fits: `stock.ts`. No screen.
  */
-import { frontKey, liftKey } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import type { Guest } from "./guest";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
-import type { Town } from "./town";
+import type { Guest } from "../../play/guest";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Town } from "../../play/town";
+import { frontKey, liftKey } from "../../shops/pieces";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import { hasRoom, stockOf, TRUCK_NEAR } from "./rules-stock";
 
 export class Warehouses {
   constructor(protected readonly town: Town) {}

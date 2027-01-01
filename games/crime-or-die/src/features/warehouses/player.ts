@@ -3,13 +3,13 @@
  * close by. What the town does then: `play/warehouses.ts`. No screen.
  */
 import { speedOf } from "../../drive/car";
+import { carOf } from "../../play/guest";
+import type { Indoors } from "../../play/indoors";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { World } from "../../play/world";
 import type { Unit } from "../../shops/unit";
-import { carOf } from "../guest";
-import type { Indoors } from "../indoors";
-import type { Kerb } from "../kerb";
-import type { Loose } from "../loose";
-import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "../stock";
-import type { World } from "../world";
+import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./rules-stock";
 
 /** How close to the chain of a big door. */
 const CHAIN = 1.3;

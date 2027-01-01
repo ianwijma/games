@@ -15,6 +15,7 @@ import { canRace, enters, nextMark, waitsForStart } from "../features/races/play
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { OnDeck } from "../features/ships/player";
 import type { Way } from "../features/ships/types";
+import { loadsUp, stockHere } from "../features/warehouses/player";
 import type { System } from "../map/types";
 import { ARMS, type Gear, threatOf } from "../people/arms";
 import { type Friend, painOf } from "../people/health";
@@ -37,7 +38,6 @@ import { Fight } from "./fight";
 import { carOf, type Guest, type Hero } from "./guest";
 import { Indoors } from "./indoors";
 import type { Before } from "./indoors/doors";
-import { loadsUp, stockHere } from "./indoors/gates";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";

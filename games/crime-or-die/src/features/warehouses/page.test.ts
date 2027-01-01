@@ -1,6 +1,6 @@
 /** A warehouse and a yard on the page of a player: what it sends, what is gone there at once, and what it waits for. */
 import { expect, test, vi } from "vitest";
-import { open, SHOP, thing, unit } from "./testreports";
+import { open, SHOP, thing, unit } from "../../room/testreports";
 
 /** A page with what it sent, and whether the thing was gone by then. */
 function begin() {

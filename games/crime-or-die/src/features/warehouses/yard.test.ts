@@ -1,15 +1,15 @@
 /** Putting supplies out of a yard on a truck, in a real city: what the button says, and what happens then. */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-import { AT_HAND, stockOf, TRUCK_NEAR } from "./stock";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
-import { when } from "./testwhen";
+import { STEP } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { when } from "../../play/testwhen";
+import { AT_HAND, stockOf, TRUCK_NEAR } from "./rules-stock";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

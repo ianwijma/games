@@ -1,6 +1,7 @@
 /** Supplies out of a yard, onto a truck and sold (L7), in a real room. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { VEHICLES, vehicleOf } from "../drive/vehicles";
+import { bedOf, stockOf } from "../features/warehouses/rules-stock";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
@@ -8,7 +9,6 @@ import { actionsOf } from "../play/actions";
 import { EACH } from "../play/dealers";
 import type { Kerb } from "../play/kerb";
 import type { Loose } from "../play/loose";
-import { bedOf, stockOf } from "../play/stock";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

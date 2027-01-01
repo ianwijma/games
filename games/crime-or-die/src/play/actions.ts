@@ -11,6 +11,7 @@ import { climbsDown, worksCrane } from "../features/docks/actions";
 import { lifts, putsDown, talks, works } from "../features/jobs/actions";
 import { races } from "../features/races/actions";
 import { pullsOpen } from "../features/ships/actions";
+import { loads, opensGate } from "../features/warehouses/actions";
 import type { ActionOf, ActionPart, HoldPart, Look, Place } from "./actionpart";
 import { drops, picksUp, robs } from "./actions/bags";
 import { climbsUp, jumpsOver, moors, stepsOff, walksOn } from "./actions/boats";
@@ -21,7 +22,6 @@ import { dropsTrailer, getsIn, getsOut, takesWheel, wears } from "./actions/driv
 import { helps } from "./actions/health";
 import { usesWaterDoor } from "./actions/safehouses";
 import { boards, boardsLater } from "./actions/transit";
-import { loads, opensGate } from "./actions/warehouses";
 import type { Does } from "./keys";
 import type { World } from "./world";
 

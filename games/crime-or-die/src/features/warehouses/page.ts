@@ -3,10 +3,10 @@ import { hashText } from "../../map/num";
 import type { Guest } from "../../play/guest";
 import type { Kerb } from "../../play/kerb";
 import type { Loose } from "../../play/loose";
-import { Warehouses } from "../../play/warehouses";
+import type { PageTown } from "../../room/pagetown";
 import { shopId } from "../../shops/company";
 import type { Unit } from "../../shops/unit";
-import type { PageTown } from "../pagetown";
+import { Warehouses } from "./rules";
 
 export class WarehousesOnPage extends Warehouses {
   declare protected readonly town: PageTown;

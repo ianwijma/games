@@ -3,18 +3,18 @@
  * ask the town then. What the town does with it: `warehouses.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { speedOf } from "../drive/car";
-import { roomOf } from "../shops/floors";
-import { Inside } from "../shops/inside";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import type { Indoors } from "./indoors";
-import { gateHere, loadsUp, openGate, stockHere } from "./indoors/gates";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
+import { speedOf } from "../../drive/car";
+import type { Indoors } from "../../play/indoors";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import { when } from "../../play/testwhen";
+import type { World } from "../../play/world";
+import { roomOf } from "../../shops/floors";
+import { Inside } from "../../shops/inside";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import { gateHere, loadsUp, openGate, stockHere } from "./player";
 import { CITY, depotOf, gateOf, HALL, hallOn, standsOn, thing, truck } from "./testwarehouse";
-import { when } from "./testwhen";
-import type { World } from "./world";
 
 describe("the chain of the big door", () => {
   const { chain } = depotOf(HALL);

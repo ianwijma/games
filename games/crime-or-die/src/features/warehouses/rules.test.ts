@@ -3,17 +3,17 @@
  * truck, and who the police look at for it. With whoever plays: `loading.test.ts`. In a real city: `warehouse.test.ts` and `yard.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { FLEET } from "../drive/vehicles";
-import { SPOT } from "../map/types";
-import { frontKey, liftKey } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import type { Guest } from "./guest";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-import { bedOf, hasRoom, stockOf } from "./stock";
+import { FLEET } from "../../drive/vehicles";
+import { SPOT } from "../../map/types";
+import type { Guest } from "../../play/guest";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Town } from "../../play/town";
+import { frontKey, liftKey } from "../../shops/pieces";
+import type { Unit } from "../../shops/unit";
+import { Warehouses } from "./rules";
+import { bedOf, hasRoom, stockOf } from "./rules-stock";
 import { CITY, gateOf, HALL, hallOn, standsOn, thing, truck } from "./testwarehouse";
-import type { Town } from "./town";
-import { Warehouses } from "./warehouses";
 
 const [ANN, BOB] = [{ id: "ann" }, { id: "bob" }] as unknown as [Guest, Guest];
 

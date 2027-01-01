@@ -12,6 +12,7 @@ import type { Break, Haul } from "../features/burglary/types";
 import { Rooms } from "../features/hotels/player";
 import { offers, talks } from "../features/jobs/player";
 import type { Giver, JobId } from "../features/jobs/types";
+import { gateHere, openGate } from "../features/warehouses/player";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import type { Gear } from "../people/arms";
@@ -57,7 +58,6 @@ import {
 import { Buying } from "./indoors/buying";
 import { Care } from "./indoors/care";
 import { type Before, doorTo } from "./indoors/doors";
-import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { canRead, comeHome, goesInto, reads, waitsAtGo } from "./indoors/home";
 import { Lifts } from "./indoors/lifts";

@@ -2,9 +2,9 @@
  * Supplies out of yards and off building sites (L7 of the feedback): pallets, cable drums and the like, that somebody puts on a
  * truck of their own and sells. Machines somebody drives away themselves: see `dealers.ts`. Pure.
  */
-import type { Vehicle } from "../drive/vehicles";
-import { type City, SPOT } from "../map/types";
-import type { Loose } from "./loose";
+import type { Vehicle } from "../../drive/vehicles";
+import { type City, SPOT } from "../../map/types";
+import type { Loose } from "../../play/loose";
 
 /** What is worth taking, and what it is called. */
 const THINGS: Readonly<Partial<Record<number, string>>> = {

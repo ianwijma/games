@@ -2,16 +2,16 @@
  * A warehouse and a yard with supplies on paper, for the tests of the warehouses. Only where they are is made up: the hall is furnished by
  * the game, its big door has the pieces of the game, and what is taken counts as in `Stands`.
  */
-import { vehicleOf } from "../drive/vehicles";
-import type { House } from "../map/finder";
-import { type City, SPOT } from "../map/types";
-import { roomOf } from "../shops/floors";
-import { type Piece, piecesOf } from "../shops/pieces";
-import type { Depot } from "../shops/roomparts";
-import type { Mall, Unit } from "../shops/unit";
-import { warehouseFloor } from "../shops/warehouse";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
+import { vehicleOf } from "../../drive/vehicles";
+import type { House } from "../../map/finder";
+import { type City, SPOT } from "../../map/types";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import { roomOf } from "../../shops/floors";
+import { type Piece, piecesOf } from "../../shops/pieces";
+import type { Depot } from "../../shops/roomparts";
+import type { Mall, Unit } from "../../shops/unit";
+import { warehouseFloor } from "../../shops/warehouse";
 
 /** A hall at a slant. Every building with a number of its own stands at the same spot, so only its name says which one it is. */
 export function hallOn({ island = 0, index = 12 } = {}): Unit {

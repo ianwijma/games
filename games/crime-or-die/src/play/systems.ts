@@ -22,13 +22,13 @@ import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
 import { Ships } from "../features/ships/rules";
+import { Warehouses } from "../features/warehouses/rules";
 import { Casinos } from "./casinos";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";
-import { Warehouses } from "./warehouses";
 
 /**
  * One part of the rules with a state of its own, such as the boat races. It has only those of these that it needs.

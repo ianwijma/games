@@ -1,5 +1,5 @@
 /** Warehouses: their big door, and what somebody takes out of them. */
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
 
 export const WAREHOUSES = {
   gate(host, v, r) {
