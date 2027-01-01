@@ -51,7 +51,8 @@ So the work is split.
 | `play/indoors.ts`     | Shops, malls, hotels and food carts for one character                                               |
 | `people/health.ts`    | Health and armour, what hurts how much, and being down                                              |
 | `people/arms.ts`      | Every weapon as data: how fast, how far, and what it does                                           |
-| `play/fight.ts`       | What somebody has in their hands, and on whom or what a blow lands                                  |
+| `play/fight.ts`       | What somebody has in their hands, and the order of a step of who fights                             |
+| `play/fight/`         | What they do with it: the button, who is there, bullets, what flies, a flame, and blows             |
 | `play/shots.ts`       | The way of a bullet: straight on, until something stops it                                          |
 | `play/shells.ts`      | Rockets and burning bottles on their way, and the fire they leave                                   |
 | `features/finds/`     | What lies on the street to pick up, and who has it                                                  |
