@@ -8,7 +8,7 @@ import { STEP } from "../../drive/car";
 import { type Rgb, vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
-import type { Walker } from "../../traffic/people";
+import type { Walker } from "../../traffic/walker";
 import type { Fire } from "../effects";
 import type { Guest } from "../guest";
 import type { Kerb } from "../kerb";

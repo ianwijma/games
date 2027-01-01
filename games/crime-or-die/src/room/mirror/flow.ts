@@ -7,8 +7,9 @@
 import { FLEET, HITCH } from "../../drive/vehicles";
 import type { City } from "../../map/types";
 import { type Area, wider } from "../../traffic/areas";
-import { Body, Flow, type Service } from "../../traffic/flow";
-import { Walker } from "../../traffic/people";
+import { Body, type Service } from "../../traffic/body";
+import { Flow } from "../../traffic/flow";
+import { Walker } from "../../traffic/walker";
 import { type Sample, Track } from "../tempo";
 import type { Near, NearBody, NearWalker } from "../wire/near";
 

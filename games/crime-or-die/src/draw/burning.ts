@@ -6,7 +6,7 @@ import type { Spot } from "../play/cargo";
 import type { HoseLine } from "../play/hoses";
 import type { Pool } from "../play/shells";
 import type { Flow } from "../traffic/flow";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { type Flare, puff } from "./blast";
 import { smokeGoes } from "./breeze";
 import type { Layers } from "./layers";

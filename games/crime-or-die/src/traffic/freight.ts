@@ -5,7 +5,8 @@
  */
 import { together } from "./areas";
 import type { Machine } from "./atwork";
-import type { Body, Flow } from "./flow";
+import type { Body } from "./body";
+import type { Flow } from "./flow";
 import type { Lane } from "./lanes";
 import { type Line, rounded } from "./line";
 

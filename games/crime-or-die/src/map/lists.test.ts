@@ -1,6 +1,7 @@
 /**
  * The lists of the map that are stored as numbers: building 12 is the twelfth one in `DESIGNS`. A map code, a link and a level file
- * count on them. Red here means that a number means something else now. A new name goes at the end of its list, and here too.
+ * count on them. Red here means that a number means something else now. A new name goes at the end of its list, and here too. Of a spot
+ * only the number is the last one, and the name stands in its own group: see `spots.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { DESIGNS } from "./designs";
@@ -42,7 +43,13 @@ const holds = pinsIn(new URL("./lists.json", import.meta.url));
 /** The names by their number. Every number has one name, and none is left out. */
 function inOrder(numbers: Readonly<Record<string, number>>): string[] {
   const all = Object.entries(numbers).sort(([, a], [, b]) => a - b);
-  expect(all.map(([, n]) => n)).toEqual(all.map((_, i) => i));
+  const wrong = all.flatMap(([name, n], i) => {
+    const before = all[i - 1];
+    if (before?.[1] === n) return `${n} is ${before[0]} and ${name}`;
+    const next = (before?.[1] ?? -1) + 1;
+    return n === next ? [] : `${name} is ${n}, and the next free number is ${next}`;
+  });
+  expect(wrong).toEqual([]);
   return all.map(([name]) => name);
 }
 
@@ -56,6 +63,12 @@ describe("the numbers in a map", () => {
     ["sports", SPORT],
     ["spots", SPOT],
   ])("%s", (name, numbers) => holds(name, inOrder(numbers)));
+
+  test("the names of the spots come from low to high, and all fit in a byte", () => {
+    // `draw/meshes.ts` and `traffic/works.ts` look the name of a number up by its place in `Object.keys(SPOT)`.
+    expect(Object.values(SPOT)).toEqual(Object.values(SPOT).sort((a, b) => a - b));
+    expect(Math.max(...Object.values(SPOT))).toBeLessThan(256);
+  });
 
   test.each<[string, readonly string[]]>([
     ["zones", ZONES],

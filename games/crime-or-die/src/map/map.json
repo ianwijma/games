@@ -1,0 +1,67 @@
+{
+  "the default city": {
+    "Amber Sound (main island)": {
+      "shore": "6Z9W2B",
+      "ground": "8XARVN",
+      "built": "AZGMND"
+    },
+    "Cinder Holm": {
+      "shore": "2GNR4D",
+      "ground": "5XKAC4",
+      "built": "KLZH2G"
+    },
+    "Orla Holm": {
+      "shore": "AZMCPK",
+      "ground": "3MXDME",
+      "built": "3N4TEC"
+    },
+    "Flint Reach": {
+      "shore": "CFD8CE",
+      "ground": "MGSZ89",
+      "built": "DH47XT"
+    },
+    "Low Holm": {
+      "shore": "JN3BDY",
+      "ground": "M27H49",
+      "built": "4YMSQJ"
+    },
+    "Tarn Haven (nature)": {
+      "shore": "ZSVSLL",
+      "ground": "3SW8DF",
+      "built": "DPMLYR"
+    },
+    "Soot Reach (mansions and casino)": {
+      "shore": "43TGBL",
+      "ground": "ZMT2GC",
+      "built": "HX2BL9"
+    },
+    "Vesper Holm (prison)": {
+      "shore": "V6X2WT",
+      "ground": "6THA8S",
+      "built": "JXL96Z"
+    },
+    "all islands together": {
+      "bridges": "BENCQF",
+      "terrain": "YCV7TP"
+    }
+  },
+  "without the prison island": {},
+  "without any island that has no bridge": {
+    "all islands together": {
+      "terrain": "M6ZZZ4"
+    }
+  },
+  "of generator 12": {
+    "Amber Sound (main island)": {
+      "ground": "PTFRP5",
+      "built": "HZEAFP"
+    },
+    "Orla Holm": {
+      "ground": "3DECDB",
+      "built": "6CT8FT"
+    },
+    "all islands together": {
+      "terrain": "F8PKM5"
+    }
+  }
+}

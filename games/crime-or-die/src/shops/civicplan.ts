@@ -1,5 +1,5 @@
 /** What a drawing of a public building is made of: its floors, its signs, and who goes round in it. */
-import type { Item } from "../people/folk";
+import type { Item } from "../people/look";
 import type { Hours, Pose } from "./duty";
 import type { JobName } from "./jobs";
 import type { Goods, ShopKind, ThingName } from "./kind";

@@ -7,6 +7,7 @@ import {
   type City,
   type Coast,
   type Ground,
+  type Island,
   type Terrain,
 } from "./types";
 
@@ -82,15 +83,39 @@ export class Code {
 export const diceOf = ({ root, code }: Pick<City, "root" | "code">): number =>
   hashText(root ?? code);
 
+interface Part {
+  /** Not given: it belongs to all islands together. */
+  island?: Island;
+  layer: "shore" | "bridges" | "terrain" | "ground" | "built";
+  eat: (code: Code) => void;
+}
+/** Every part of a city, in the order of its code. That is the order in which `generate` makes them, so never sort this. */
+const partsOf = ({ islands, bridges, terrain }: Omit<City, "code">): Part[] => [
+  ...islands.map((island): Part => ({ island, layer: "shore", eat: (c) => c.coast(island) })),
+  {
+    layer: "bridges",
+    eat: (c) => {
+      for (const bridge of bridges) c.bridge(bridge);
+    },
+  },
+  { layer: "terrain", eat: (c) => c.terrain(terrain) },
+  ...islands.flatMap((island): Part[] => [
+    { island, layer: "ground", eat: (c) => c.ground(island) },
+    { island, layer: "built", eat: (c) => c.built(island) },
+  ]),
+];
+
 /** The code of a finished city, worked out from its numbers: the same one as the map maker gives. */
 export function codeOf(city: Omit<City, "code">): string {
   const code = new Code();
-  for (const island of city.islands) code.coast(island);
-  for (const bridge of city.bridges) code.bridge(bridge);
-  code.terrain(city.terrain);
-  for (const island of city.islands) {
-    code.ground(island);
-    code.built(island);
-  }
+  for (const { eat } of partsOf(city)) eat(code);
   return code.text;
 }
+
+/** A code for each part by itself, for the tests: so they can say what it is that changed. */
+export const partCodesOf = (city: Omit<City, "code">) =>
+  partsOf(city).map(({ island, layer, eat }) => {
+    const code = new Code();
+    eat(code);
+    return { island, layer, code: code.text };
+  });

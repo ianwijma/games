@@ -3,7 +3,8 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { Viaduct } from "../map/types";
 import { DECK_HIGH, Highline, RAISED } from "../map/viaducts";
-import { type Body, Flow } from "./flow";
+import type { Body } from "./body";
+import { Flow } from "./flow";
 import { feetOf } from "./highways";
 
 vi.setConfig({ testTimeout: 60_000 });

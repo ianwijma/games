@@ -2,9 +2,9 @@
 import type { Box } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type Cart, cartSize } from "../shops/carts";
-import type { Body } from "../traffic/flow";
+import type { Hauler } from "../traffic/atwork";
+import type { Body } from "../traffic/body";
 import type { Rounder } from "../traffic/rounds";
-import type { Hauler } from "../traffic/works";
 import { TRUCK_RAMP } from "./height";
 import type { Loose } from "./loose";
 

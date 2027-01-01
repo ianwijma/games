@@ -9,7 +9,7 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { CREW, lookOf } from "../people/folk";
 import { KNOWN } from "../shops/lawconsts";
-import type { Body } from "../traffic/flow";
+import type { Body } from "../traffic/body";
 import { Cutter } from "./cutters";
 import type { Guest } from "./guest";
 import { QUIET_BEAT, type Strength } from "./law";

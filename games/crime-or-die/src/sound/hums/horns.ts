@@ -3,7 +3,7 @@ import { speedOf } from "../../drive/car";
 import { carOf } from "../../play/guest";
 import type { Loose } from "../../play/loose";
 import { isDoomed } from "../../play/shipwreck";
-import type { Body } from "../../traffic/flow";
+import type { Body } from "../../traffic/body";
 import { hearFrom } from "../around";
 import type { SoundName } from "../bank";
 import type { Hum } from "../part";

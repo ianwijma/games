@@ -5,7 +5,7 @@ import type { Turned } from "../../drive/heft";
 import type { Rgb, TrailerName } from "../../drive/vehicles";
 import type { RaceSight } from "../../features/races/types";
 import type { Gear } from "../../people/arms";
-import type { Look } from "../../people/folk";
+import type { Look } from "../../people/look";
 import type { Mouth, Strip } from "../../play/blocks";
 import type { Flying } from "../../play/chopper";
 import type { BagMark, Drop } from "../../play/drop";
@@ -15,7 +15,7 @@ import type { Law } from "../../play/law";
 import type { Patch } from "../../play/oil";
 import type { Pool } from "../../play/shells";
 import type { OwnSteps } from "../../play/upgrades";
-import type { State } from "../../traffic/people";
+import type { State } from "../../traffic/walker";
 import { Reader, Writer } from "../bytes";
 
 export type FolkState = State | "kneel";
