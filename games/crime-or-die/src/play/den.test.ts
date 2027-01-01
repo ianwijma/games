@@ -227,7 +227,7 @@ describe("walking in", () => {
       if (arm.gun) expect(me.fight.left, name).toBeLessThan(bullets);
       expect(me.fight.blows, name).toBeGreaterThan(0);
       expect(me.vitals.health, name).toBe(FULL);
-      expect(town.spread.all, name).toHaveLength(0);
+      expect(town.systems.fire.spread.all, name).toHaveLength(0);
       expect(town.stands.taken.size, name).toBe(gone);
       expect(
         me.inside?.people.every((p) => p.down <= 0),

@@ -38,7 +38,7 @@ function start() {
   town.loose.length = 0;
   town.fires.length = 0;
   town.shells.pools.length = 0;
-  town.spread.all.length = 0;
+  town.systems.fire.spread.all.length = 0;
   town.mess.fires.clear();
   flow.bodies = [];
   const { people } = flow;
@@ -52,8 +52,8 @@ function start() {
     heal: vi.spyOn(town, "heal").mockImplementation(nothing),
     takes: vi.spyOn(town.stands, "take").mockImplementation(nothing),
     glass: vi.spyOn(town.shards, "step").mockImplementation(nothing),
-    spreads: vi.spyOn(town.spread, "light").mockImplementation(nothing),
-    quench: vi.spyOn(town.spread, "quench").mockImplementation(nothing),
+    spreads: vi.spyOn(town.systems.fire.spread, "light").mockImplementation(nothing),
+    quench: vi.spyOn(town.systems.fire.spread, "quench").mockImplementation(nothing),
     oil: vi.spyOn(town.systems.oil, "light").mockImplementation(nothing as never),
   };
   const make = (name = "merrow", dir = 0.6, more: Partial<Loose> = {}): Loose => {
@@ -177,7 +177,7 @@ test("a flamethrower lights a shop, and on the street the oil too", () => {
 test("the hoses that somebody sees, and a tree that begins to burn", () => {
   const { town } = start();
   const lines = [{ line: [], spray: null }];
-  const seenBy = vi.spyOn(town.hoses, "seenBy").mockReturnValue(lines);
+  const seenBy = vi.spyOn(town.systems.fire.hoses, "seenBy").mockReturnValue(lines);
   expect(town.hosesFor(ME)).toBe(lines);
   expect(seenBy.mock.calls).toEqual([[ME]]);
   const kindle = vi.spyOn(town, "kindle").mockImplementation(() => {});
@@ -194,10 +194,10 @@ test("all fire on the ground: that of bottles, and then the floors", () => {
   town.shells.pools.push(bottle);
   // It is asked in every picture, so without a floor that burns it is no new list.
   expect(town.flames).toBe(town.shells.pools);
-  town.spread.all.push(floor as never);
+  town.systems.fire.spread.all.push(floor as never);
   expect(town.flames).toEqual([bottle, floor]);
   expect(town.shells.pools).toEqual([bottle]);
-  town.spread.all.length = 0;
+  town.systems.fire.spread.all.length = 0;
 });
 
 // --- Trees and wrecks that burn ---
@@ -310,7 +310,7 @@ test("the shops round a fire on the street can catch it, and whoever broke that 
 test("the fire brigade hears of all that still burns: trees, wrecks and buildings", () => {
   const { town, flow, blazes } = start();
   const house = { x: 9 } as never;
-  vi.spyOn(town.spread, "blazes", "get").mockReturnValue([house]);
+  vi.spyOn(town.systems.fire.spread, "blazes", "get").mockReturnValue([house]);
   town.fires.push(fire({ tree: tree("tree:1") }), fire({ tree: tree("tree:2"), left: 0 }));
   blazes();
   expect(flow.blazes).toEqual([town.fires[0], house]);

@@ -44,11 +44,11 @@ export function light(town: Town, tree: Kerb) {
 export function scald(town: Town, _friend: string, _much: number) {}
 /** What somebody sees of those hoses. */
 export function hosesFor(town: Town, who: Pick<Guest, "shop" | "hero">): readonly HoseLine[] {
-  return town.hoses.seenBy(who);
+  return town.systems.fire.hoses.seenBy(who);
 }
 /** All fire on the ground: where bottles broke, and the floors that burn. */
 export function flames(town: Town): Pool[] {
-  const { all } = town.spread;
+  const { all } = town.systems.fire.spread;
   if (all.length === 0) return town.shells.pools;
   return [...town.shells.pools, ...all];
 }
@@ -61,7 +61,7 @@ export function kindles(
   shop: number,
   by: Guest | null,
 ) {
-  town.spread.light(x, y, h, shop, 1.1, 0.4, by);
+  town.systems.fire.spread.light(x, y, h, shop, 1.1, 0.4, by);
   if (shop === 0) town.systems.oil.light(x, y, 1.1, by);
 }
 
@@ -92,7 +92,7 @@ export function blaze(town: Town) {
     STEP,
     town.fires.filter((f) => Math.abs(f.h) <= APART).map((f) => ({ ...f, by: f.car?.by ?? null })),
   );
-  town.flow.blazes = [...town.fires, ...town.spread.blazes];
+  town.flow.blazes = [...town.fires, ...town.systems.fire.spread.blazes];
 }
 
 /** Where the water of a fire engine goes: straight ahead. */
@@ -125,6 +125,6 @@ export function spray(town: Town, car: Loose): Jet {
   }
   for (const f of town.fires) if (inJet(f.x, f.y, f.size / 2)) f.water -= STEP * 2;
   for (const p of town.shells.pools) if (inJet(p.x, p.y, 1.5)) p.left -= STEP * 5;
-  town.spread.quench((x, y) => inJet(x, y, 1.2));
+  town.systems.fire.spread.quench((x, y) => inJet(x, y, 1.2));
   return from;
 }

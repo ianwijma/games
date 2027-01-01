@@ -75,7 +75,7 @@ export function burn(town: Town, car: Loose) {
   if (car.fuse < -1) return;
   if (isBoat(car)) town.systems.oil.light(car.x, car.y, car.long / 2, car.by);
   // In a shop it does not burn alone.
-  town.spread.light(car.x, car.y, car.h, 0, car.long / 2 + 0.7, 0.2 * STEP, car.by);
+  town.systems.fire.spread.light(car.x, car.y, car.h, 0, car.long / 2 + 0.7, 0.2 * STEP, car.by);
   car.fuse -= STEP;
   if (car.damage >= 100 && car.fuse > 2.5) car.fuse = 2.5;
   if (car.fuse > 0) return;

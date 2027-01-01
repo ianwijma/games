@@ -83,7 +83,7 @@ test("the end of a flamethrower's flame goes up four times a second at most, whe
     ["kindle", ...at(1)],
     ["kindle", ...at(3)],
   ]);
-  expect(mirror.spread.all).toEqual([]);
+  expect(mirror.systems.fire.spread.all).toEqual([]);
 });
 
 test("the water of their own engine is only to look at: it puts nothing out here", () => {

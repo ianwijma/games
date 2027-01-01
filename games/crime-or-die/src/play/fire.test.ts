@@ -80,7 +80,7 @@ describe("fire", () => {
     const all = squaresOf(ward, town.stands.roomIn(ward).room);
     const mid = all[Math.floor(all.length / 2)];
     if (!mid) throw new Error("No floor");
-    town.spread.catches(
+    town.systems.fire.spread.catches(
       ...onMapOf(ward, (mid.a0 + mid.a1) / 2, (mid.b0 + mid.b1) / 2),
       ...([0, shopId(hashText(ward.key)), 9, null] as const),
     );
@@ -97,7 +97,7 @@ describe("fire", () => {
         water = seconds;
         crew = flow.people.walkers.filter((w) => w.state === "work").map((w) => w.kind.name);
       }
-      if (town.spread.all.length === 0) out = seconds;
+      if (town.systems.fire.spread.all.length === 0) out = seconds;
     }
     // Not at once: there is something to see first.
     expect(called).toBeGreaterThan(70);

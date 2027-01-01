@@ -516,7 +516,11 @@ describe("what flies", () => {
     write("flash", (kind: string, x: number, y: number) => `${kind} ${spot(x, y)}`);
     write("throwsDown", (x: number, y: number) => spot(x, y));
     for (const name of ["catches", "light"] as const) {
-      vi.spyOn(town.spread, name).mockImplementation(((x: number, y: number, ...all: number[]) => {
+      vi.spyOn(town.systems.fire.spread, name).mockImplementation(((
+        x: number,
+        y: number,
+        ...all: number[]
+      ) => {
         log.push(`spread ${name} ${spot(x, y)} ${all.slice(0, 4).map(round).join(" ")}`);
       }) as never);
     }

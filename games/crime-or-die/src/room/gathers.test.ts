@@ -51,7 +51,7 @@ const puts = <T>(list: unknown[], one: T): T => {
 };
 /** What the fire of a building looks like from the street: that follows from the building, and there is none out here. */
 const outside = ({ live }: Sea, what: "smoke" | "walls", all: unknown[]) =>
-  vi.spyOn(live.town.spread, what, "get").mockReturnValue(all as never);
+  vi.spyOn(live.town.systems.fire.spread, what, "get").mockReturnValue(all as never);
 
 /** So many metres outside of the picture of a player they still hear of it. */
 const REACHES: [

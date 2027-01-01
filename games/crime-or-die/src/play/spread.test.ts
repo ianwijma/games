@@ -66,15 +66,15 @@ const idOf = (u: Unit) => shopId(hashText(u.key));
 function lights() {
   const first = shop.pieces.filter(wood)[Math.floor(shop.pieces.filter(wood).length / 2)] as Piece;
   const [x, y] = spotOf(SHOP, first);
-  all.town.spread.light(x, y, 0, shop.id, 0.5, 1, all.me);
-  expect(all.town.spread.all.length).toBeGreaterThan(0);
+  all.town.systems.fire.spread.light(x, y, 0, shop.id, 0.5, 1, all.me);
+  expect(all.town.systems.fire.spread.all.length).toBeGreaterThan(0);
 }
 /** The same clock, without a step of the whole town for a few minutes. Gives back how long it burned. */
 function burns(town: Town, most: number): number {
   let t = 0;
-  while (t < most && town.spread.all.length > 0) {
+  while (t < most && town.systems.fire.spread.all.length > 0) {
     town.now += STEP;
-    town.spread.step(STEP);
+    town.systems.fire.spread.step(STEP);
     t += STEP;
   }
   return t;
@@ -92,8 +92,8 @@ function buildings(fits: (tower: NonNullable<ReturnType<typeof towerOf>>) => boo
 }
 function burnsAt(town: Town, u: Unit, r: Rect) {
   const [x, y] = spotOf(u, r);
-  town.spread.catches(x, y, 0, idOf(u), 9, all.me);
-  expect(town.spread.all).toHaveLength(1);
+  town.systems.fire.spread.catches(x, y, 0, idOf(u), 9, all.me);
+  expect(town.systems.fire.spread.all).toHaveLength(1);
 }
 
 describe("fire in a shop", () => {
@@ -135,9 +135,9 @@ describe("fire in a shop", () => {
       );
       if (beside.length === 0) continue;
       const [x, y] = spotOf(SHOP, p);
-      const { length } = town.spread.all;
-      town.spread.catches(x, y, 0, shop.id, 4.5, all.me);
-      expect(town.spread.all.length, p.key).toBe(length + 1);
+      const { length } = town.systems.fire.spread.all;
+      town.systems.fire.spread.catches(x, y, 0, shop.id, 4.5, all.me);
+      expect(town.systems.fire.spread.all.length, p.key).toBe(length + 1);
       tried++;
     }
     expect(tried).toBeGreaterThan(5);
@@ -147,7 +147,7 @@ describe("fire in a shop", () => {
     const { town } = all;
     lights();
     all.run(30);
-    const { walls } = town.spread;
+    const { walls } = town.systems.fire.spread;
     expect(walls.length).toBeGreaterThan(1);
     for (const w of walls) {
       const out = w.out ?? 0;
@@ -162,7 +162,7 @@ describe("fire in a shop", () => {
     if (height < 9) expect(roofs.length).toBe(walls.length / 2);
     expect(roofs.every((w) => w.h > 0 && w.h <= height + 0.01)).toBe(true);
     burns(town, 400);
-    expect(town.spread.walls).toEqual([]);
+    expect(town.systems.fire.spread.walls).toEqual([]);
   });
 
   test("it pays who lit it, but one fire never pays for a whole day", () => {
@@ -178,12 +178,12 @@ describe("fire in a shop", () => {
     });
     const [ground] = buildings((t) => !t.hotel && !t.bank && !t.civic && !t.warehouse && !t.den);
     if (!ground) throw new Error("No mall");
-    town.spread.quench(() => true);
+    town.systems.fire.spread.quench(() => true);
     burnsAt(town, ground, squares(town, ground)[400] as Square);
     burns(town, 400);
     expect(paid).toBeGreaterThan(30);
     expect(paid).toBeLessThanOrEqual(40);
-    expect(me.town.spread.all.length).toBeGreaterThan(0);
+    expect(me.town.systems.fire.spread.all.length).toBeGreaterThan(0);
   });
 
   test("a bottle through the window of a closed shop sets it on fire", () => {
@@ -191,7 +191,7 @@ describe("fire in a shop", () => {
     const [x, y] = onMapOf(SHOP, mid(pane).a, -0.2);
     all.town.throughWindow(x, y, 0, all.me);
     expect(all.town.stands.taken.has(pane.key)).toBe(true);
-    expect(all.town.spread.all.length).toBeGreaterThan(0);
+    expect(all.town.systems.fire.spread.all.length).toBeGreaterThan(0);
     expect(all.town.stands.isOpen(SHOP)).toBe(false);
   });
 
@@ -208,13 +208,13 @@ describe("fire in a shop", () => {
     const far = outside(SHOP, 6);
     Object.assign(me.hero, { x: far.x, y: far.y });
     all.run(5);
-    expect(town.spread.all.length).toBeGreaterThan(0);
+    expect(town.systems.fire.spread.all.length).toBeGreaterThan(0);
   });
 
   test("whoever stands in it burns, and on the street not as long as the shop is closed", () => {
     lights();
     const { me, town } = all;
-    const [f] = town.spread.all;
+    const [f] = town.systems.fire.spread.all;
     if (!f) throw new Error("Nothing burns");
     const { x, y } = f;
     expect(town.shells.holds(x, y, 0, shop.id)).toBe(true);
@@ -227,13 +227,13 @@ describe("fire in a shop", () => {
   test("water puts it out, and what still stands stays", () => {
     lights();
     const { town } = all;
-    const [f] = town.spread.all;
+    const [f] = town.systems.fire.spread.all;
     if (!f) throw new Error("Nothing burns");
-    town.spread.quench(() => true);
-    expect(town.spread.all).toHaveLength(0);
-    expect(town.spread.burnsIn(SHOP.house)).toBe(false);
+    town.systems.fire.spread.quench(() => true);
+    expect(town.systems.fire.spread.all).toHaveLength(0);
+    expect(town.systems.fire.spread.burnsIn(SHOP.house)).toBe(false);
     all.run(20);
-    expect(town.spread.all).toHaveLength(0);
+    expect(town.systems.fire.spread.all).toHaveLength(0);
     for (const p of f.at.holds.filter((o) => !o.wall)) {
       expect(town.stands.taken.has(p.key)).toBe(false);
     }
@@ -299,15 +299,15 @@ describe("fire in a whole building", () => {
     let most = 0;
     for (const [n, u] of [...all.me.malls.slice(0, 2), ...all.me.hospitals.slice(0, 1)].entries()) {
       const [x, y] = spotOf(u, squares(town, u)[300] as Square);
-      town.spread.light(x, y, 0, idOf(u), 30, 0.5, null);
-      const own = town.spread.all.filter((f) => f.in.house === u.house).length;
+      town.systems.fire.spread.light(x, y, 0, idOf(u), 30, 0.5, null);
+      const own = town.systems.fire.spread.all.filter((f) => f.in.house === u.house).length;
       expect(own, `${n}`).toBeGreaterThan(15);
       expect(own, `${n}`).toBeLessThanOrEqual(60);
     }
     for (let k = 0; k < 90 / STEP; k++) {
       town.now += STEP;
-      town.spread.step(STEP);
-      most = Math.max(most, town.spread.all.length);
+      town.systems.fire.spread.step(STEP);
+      most = Math.max(most, town.systems.fire.spread.all.length);
     }
     expect(most).toBeLessThanOrEqual(100);
   });
@@ -354,11 +354,11 @@ describe("fire in a whole building", () => {
     Object.assign(me.hero, { x: ground.x + 900, y: ground.y });
     const now = me.flow.now;
     let t = 0;
-    while (town.spread.all.length > 0 && t < 400) {
+    while (town.systems.fire.spread.all.length > 0 && t < 400) {
       t += STEP;
       Object.assign(me.flow, { now: now + t });
       town.now += STEP;
-      town.spread.step(STEP);
+      town.systems.fire.spread.step(STEP);
     }
     expect(t).toBeGreaterThan(120);
     expect(t).toBeLessThan(260);

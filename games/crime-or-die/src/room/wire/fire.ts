@@ -97,11 +97,11 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
   };
   const flames = around.closest(town.flames, 9, Number.POSITIVE_INFINITY);
   const burns = flames.filter((p) => seenAs(p) === "fire").slice(0, MOST_FLAMES);
-  const roofs = v.shop === 0 ? around.closest(town.spread.smoke, 9, MOST_SMOKE) : [];
+  const roofs = v.shop === 0 ? around.closest(town.systems.fire.spread.smoke, 9, MOST_SMOKE) : [];
   const smokes = [...flames.filter((p) => seenAs(p) === "smoke"), ...roofs]
     .slice(0, MOST_SMOKE)
     .map(({ x, y, h }) => ({ x, y, h, behind: "smoke" as const }));
-  const walls = v.shop === 0 ? around.closest(town.spread.walls, 9, MOST_WALLS) : [];
+  const walls = v.shop === 0 ? around.closest(town.systems.fire.spread.walls, 9, MOST_WALLS) : [];
   near.pools = [
     ...burns.map(({ x, y, h, wide, left, by }) => {
       return { x, y, h, left: Math.min(7, left), wide, mine: by === v };

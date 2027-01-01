@@ -820,12 +820,12 @@ export const crewOf = ({ officers }: Patrol) =>
 /** The helicopter over the town, or null. */
 export const flyingOver = ({ systems }: Town) => systems.helicopters.flying;
 /** What burns: bottles on the street, squares of a floor, and the fires that the fire brigade knows. */
-export const burning = ({ shells, spread }: Town) => ({
-  ...{ pools: shells.pools, floors: spread.all, blazes: spread.blazes },
+export const burning = ({ shells, systems }: Town) => ({
+  ...{ pools: shells.pools, floors: systems.fire.spread.all, blazes: systems.fire.spread.blazes },
 });
 /** Every building that burns does so for so many seconds more already. How long it takes until somebody calls stays as it is. */
-export function burnsLonger({ spread }: Town, seconds: number) {
-  for (const b of spread.blazes) b.since -= seconds;
+export function burnsLonger({ systems }: Town, seconds: number) {
+  for (const b of systems.fire.spread.blazes) b.since -= seconds;
 }
 /** Somebody on the street is on fire. */
 export const isOnFire = ({ mess }: Town, w: Walker): boolean => mess.burns(w);

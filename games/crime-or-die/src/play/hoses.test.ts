@@ -51,21 +51,21 @@ function lights(u: Unit, part: number, many = 6) {
   const mid = all[Math.floor(all.length * part)];
   if (!mid) throw new Error("No floor");
   const [x, y] = onMapOf(u, (mid.a0 + mid.a1) / 2, (mid.b0 + mid.b1) / 2);
-  for (let k = 0; k < many; k++) town.spread.catches(x, y, 0, idOf(u), 9, null);
+  for (let k = 0; k < many; k++) town.systems.fire.spread.catches(x, y, 0, idOf(u), 9, null);
   return { x, y };
 }
 const crew = (): Walker[] => flow.people.walkers.filter((w) => w.kind.name === "firefighter");
 /** Until an engine stands before the building. */
 function comes() {
   // Nobody has to wait for the call in a test.
-  for (const b of world.town.spread.blazes) b.calls = 0;
+  for (const b of world.town.systems.fire.spread.blazes) b.calls = 0;
   for (let t = 0; t < 60 && crew().length === 0; t += 0.5) {
     run(0.5);
-    for (const b of world.town.spread.blazes) b.calls = 0;
+    for (const b of world.town.systems.fire.spread.blazes) b.calls = 0;
   }
   expect(crew()).toHaveLength(2);
 }
-const flames = () => world.town.spread.all.length;
+const flames = () => world.town.systems.fire.spread.all.length;
 
 beforeEach(() => {
   now = 100;

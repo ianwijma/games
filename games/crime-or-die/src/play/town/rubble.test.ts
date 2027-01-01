@@ -275,7 +275,7 @@ test("whoever is inside is only out in a shop that is open", () => {
 
 test("the street and a ground floor are one picture, and every other floor is its own", () => {
   const { town, me } = start();
-  const isUp = vi.spyOn(town.hoses, "isUp").mockReturnValue(false);
+  const isUp = vi.spyOn(town.systems.fire.hoses, "isUp").mockReturnValue(false);
   const sees = (shop: number, indoors: { id: number; level: number } | null) =>
     town.isSeen({ shop, hero: me.hero }, { indoors } as Walker);
   expect([sees(0, null), sees(7, { id: 9, level: 0 })]).toEqual([true, true]);
@@ -333,7 +333,7 @@ function shops(turn: number, all: { key: string; pieces?: object[]; open?: boole
     return { pieces: pieces.map((p) => ({ ...pane, ...p })) as Piece[], room: null as never };
   });
   const torn = vi.spyOn(town, "tearDown").mockImplementation(() => {});
-  const catches = vi.spyOn(town.spread, "catches").mockImplementation(() => {});
+  const catches = vi.spyOn(town.systems.fire.spread, "catches").mockImplementation(() => {});
   const throws = (a: number, b: number, h = 0) => {
     torn.mockClear();
     catches.mockClear();

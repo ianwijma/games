@@ -329,13 +329,6 @@ export class Town {
   get shells(): Systems["shells"] {
     return this.systems.shells;
   }
-  /** Fire in a building, and the firefighters in there. By their old names, until everybody asks the system. */
-  get spread(): Systems["fire"]["spread"] {
-    return this.systems.fire.spread;
-  }
-  get hoses(): Systems["fire"]["hoses"] {
-    return this.systems.fire.hoses;
-  }
 
   // --- Who is here: see `town/guests.ts` ---
 

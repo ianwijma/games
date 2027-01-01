@@ -187,7 +187,7 @@ export class Hoses implements Hosing {
     if (floor === there && (this.isStuck(t) || (between(w, f) < SPRAYS && floor.clear(w, f)))) {
       [w.v, w.dx, w.dy] = [0, ...towards(w, f)];
       [t.sprays, t.path, t.end] = [true, [], null];
-      this.town.spread.soak(f, TICK);
+      this.town.systems.fire.spread.soak(f, TICK);
       return;
     }
     const to = this.next(t, there, f);
@@ -204,11 +204,11 @@ export class Hoses implements Hosing {
   private pick(t: Team): Flame | null {
     const { town, now } = this;
     const { house } = t.run.blaze;
-    const burns = t.target !== null && town.spread.all.includes(t.target);
+    const burns = t.target !== null && town.systems.fire.spread.all.includes(t.target);
     if (burns && (t.sprays || now - t.picked < PICKS)) return t.target;
     const theirs = new Set(this.teams.filter((o) => o !== t && !o.w.hurt).map((o) => o.target));
     let [best, least] = [null as Flame | null, Number.POSITIVE_INFINITY];
-    for (const f of town.spread.all) {
+    for (const f of town.systems.fire.spread.all) {
       if (!isSame(house, f.in.house)) continue;
       const there = this.floorOf(f.in);
       const steps = Math.abs(levelOf(there) - levelOf(t.floor));

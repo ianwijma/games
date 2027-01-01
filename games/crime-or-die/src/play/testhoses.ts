@@ -33,7 +33,7 @@ export function paperHoses() {
   const people = { walkers: [] as Walker[] };
   Object.assign(p.flow, { people });
   const town = Object.assign(p.town, {
-    ...{ loose, spread: p.spread },
+    ...{ loose, systems: { fire: { spread: p.spread } } },
     around: () => near as unknown as Nearby,
     wayRound: (w: Spot & Walker, to: Spot, by: Nearby | null): Spot | null =>
       wayRound(town as unknown as Town, w, to, by),
