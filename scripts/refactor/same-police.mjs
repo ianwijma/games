@@ -8,7 +8,8 @@
 //   --seconds   How long the police are after them. After that they go off for two seconds, and on again for five.
 //   --part      Half of the evenings, for two processes side by side.
 //   --at        Only the evenings at one place: street, bridge, shop, station or tank.
-//   --speed     Only measures the police: each side nine times in a process of its own, in turns. On one core: `taskset -c 9`.
+//   --speed     Only measures the police, in the bundle of the site: each side nine times in a process of its own, in turns. On one core:
+//               `taskset -c 9`.
 //
 // It plays in a real town with traffic and people, without a room and without pages. The first player is on foot, the second in a car, the
 // third on foot and the fourth in a boat far out on the sea. By chance they run, drive, shoot, stand still, and do something wrong. A car
@@ -51,6 +52,12 @@ const STEP = 1 / 60;
 /** Steps of the town in one look of the police. */
 const LOOK = 6;
 
+const FILES = [
+  ...["play/testpolice.ts", "play/testspot.ts", "play/world.ts", "drive/car.ts", "map/num.ts"],
+  ...["drive/parked.ts", "drive/vehicles.ts", "map/generate.ts", "map/settings.ts"],
+  ...["play/testshops.ts", "play/patrol.ts", "play/stationplan.ts", "people/folk.ts"],
+  ...["traffic/flow.ts", "traffic/rides.ts", "shops/company.ts"],
+];
 /** The files of the game in one checkout. */
 async function opens(root) {
   const game = join(resolve(root), "games/crime-or-die");
@@ -61,14 +68,27 @@ async function opens(root) {
     server: { middlewareMode: true, hmr: false, watch: null, ws: false },
     optimizeDeps: { noDiscovery: true },
   });
-  const files = [
-    ...["play/testpolice.ts", "play/testspot.ts", "play/world.ts", "drive/car.ts", "map/num.ts"],
-    ...["drive/parked.ts", "drive/vehicles.ts", "map/generate.ts", "map/settings.ts"],
-    ...["play/testshops.ts", "play/patrol.ts", "play/stationplan.ts", "people/folk.ts"],
-    ...["traffic/flow.ts", "traffic/rides.ts", "shops/company.ts"],
-  ];
   const all = {};
-  for (const file of files) Object.assign(all, await server.ssrLoadModule(`/src/${file}`));
+  for (const file of FILES) Object.assign(all, await server.ssrLoadModule(`/src/${file}`));
+  return sideOf(all, () => server.close());
+}
+/**
+ * The same as a player gets it, in one small piece. For `--speed`: what `opens` gives looks up every function of another file by its name, so a
+ * file that is cut in ten would seem slower than it is.
+ */
+async function bundled(root) {
+  const src = join(resolve(root), "games/crime-or-die/src");
+  const { build } = createRequire(join(resolve(root), "package.json"))("esbuild");
+  const contents = FILES.map((file, k) => `export * as file${k} from "./${file}";`).join("\n");
+  const made = await build({
+    stdin: { contents, resolveDir: src, loader: "ts" },
+    ...{ bundle: true, write: false, format: "esm", platform: "node", minify: true },
+  });
+  const code = Buffer.from(made.outputFiles[0].contents).toString("base64");
+  const files = await import(`data:text/javascript;base64,${code}`);
+  return sideOf(Object.assign({}, ...FILES.map((_, k) => files[`file${k}`])), () => {});
+}
+function sideOf(all, close) {
   const city = all.makeCity({ ...all.defaults(), ...all.PLAIN });
   let [shops, under] = [null, null];
   return {
@@ -77,7 +97,7 @@ async function opens(root) {
     /** Only made when an evening is there. */
     shops: () => (shops ??= all.freeShops(city, 6)),
     under: () => (under ??= all.makeCity({ ...all.defaults(), ...UNDER })),
-    close: () => server.close(),
+    close,
   };
 }
 /** A city with stations below the street. */
@@ -495,10 +515,12 @@ function speed() {
   const none = () => Object.fromEntries(MEASURED.map((what) => [what, []]));
   const took = { base: none(), head: none() };
   for (let turn = 0; turn < 9; turn++) {
-    for (const [name, root] of [
+    const both = [
       ["base", values.base],
       ["head", HEAD],
-    ]) {
+    ];
+    // Now the one goes first and then the other, for a machine that gets busier.
+    for (const [name, root] of turn % 2 ? both.reverse() : both) {
       const args = ["--max-semi-space-size=64", fileURLToPath(import.meta.url), "--time", root];
       const says = execFileSync(process.execPath, args, { encoding: "utf8" });
       const one = JSON.parse(says.trim().split("\n").at(-1));
@@ -562,7 +584,7 @@ function measured(side, seed) {
 }
 
 if (values.time) {
-  const side = await opens(values.time);
+  const side = await bundled(values.time);
   console.log(JSON.stringify(times(side)));
   await side.close();
 } else if (values.speed) speed();
