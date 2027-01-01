@@ -198,6 +198,27 @@ describe("at the wheel", () => {
     expect([0, 2, 3].map(spiked)).toEqual([true, true, false]);
   });
 
+  test("the police want nothing for a car of theirs that the team owns, at whichever of the three places", () => {
+    const { me, town, police, seat } = policeTown(city, HERE);
+    /** Somebody gets into a patrol car that is called this. */
+    const takes = (from: string) => {
+      const car = seat("patrol");
+      car.from = from;
+      const stolen = police.stolen(car, me);
+      town.remove(car);
+      return [stolen, police.fileOf(me).heat];
+    };
+    expect([0, 1, 2].map((place) => takes(badgeOf(place)))).toEqual([
+      ...[
+        [false, 0],
+        [false, 0],
+        [false, 0],
+      ],
+    ]);
+    // There is no fourth one, so that is only a name.
+    expect(takes(badgeOf(3))).toEqual([true, 2]);
+  });
+
   test("a car that is not of the team has nothing in it", () => {
     const { town, car } = start({ nitro: 3, tyres: 3 });
     expect(town.tuneOf(car)).toEqual({ nitro: 3, tyres: 3 });

@@ -193,6 +193,32 @@ describe("a deal", () => {
     expect(day.head.garage[1]?.colour).toEqual(colours.at(-1)?.[0]);
   });
 
+  test("who buys nothing throws for a colour too, and by the number in what they asked, not by the car that stands there", () => {
+    const { day } = begun(20_000);
+    const cars = ["thrumm", "fulmine", "packhorse"] as const;
+    const [first, second, third] = cars;
+    day.head.garage = [
+      { name: first, colour: GREY, stands: "in" },
+      { name: second, colour: GREY, stands: "wreck" },
+      { name: third, colour: GREY, stands: "out" },
+    ];
+    out(day, 2, 40, 5);
+    wants(day, "ann", 0, "out");
+    wants(day, "bo", 1, "mend");
+    wants(day, "ann", 2, "tyres", 1);
+    day.goes();
+    const sidesOf = (name = "") => vehicleOf(name).colours.length;
+    const thrown = [STOCK[0], STOCK[0], STOCK[1]].map((s) => sidesOf(s?.name));
+    expect(day.sides.slice(0, 3)).toEqual(thrown);
+    // Or this says nothing: with the colours of those cars it would be another throw.
+    expect(thrown).not.toEqual(cars.map(sidesOf));
+    // All three went through, each in its own colour.
+    expect(day.head.garage.map((o) => [o?.stands, o?.colour])).toEqual(
+      cars.map(() => ["out", GREY]),
+    );
+    expect(day.head.garage[2]?.tune).toEqual({ nitro: 0, tyres: 1 });
+  });
+
   test("comes before a look at the wrecks: what they paid for in that tick is in it", () => {
     const { day } = begun(9000);
     // It is out, and it is not in the city any more.

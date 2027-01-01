@@ -369,6 +369,13 @@ describe("a save, field by field", () => {
     expect(() => readGarage(many(21))).toThrow("no garage");
   });
 
+  test("opens one with a field and a part that this version does not know, and leaves those out", () => {
+    const tune = { ...TUNE, brakes: 3 };
+    expect(readGarage(car({ paint: "matt", tune }))).toStrictEqual([
+      ...[null, thrumm("in", { tune: TUNE }), null],
+    ]);
+  });
+
   test("forgives what it does not know about the money", () => {
     const paid = (much: unknown) => readGarage(car({ paid: much }))[1];
     for (const fine of [0.5, 1, 999_999])
