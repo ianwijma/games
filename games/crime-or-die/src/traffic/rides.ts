@@ -5,7 +5,7 @@ import { floorOfLine, isSeen } from "../map/floors";
 import type { Run, Sails, Timetable } from "../map/journey";
 import { heightAt } from "../map/terrain";
 import { COACH } from "../map/trainstation";
-import { DRIVE, rideAt, rideTime } from "../map/transit";
+import { DRIVE, rideAt, rideTime } from "../map/transit/drive";
 import type { Bridge, City, System, Terrain, Transit, TransitLine } from "../map/types";
 import type { Service as StreetLine } from "./body";
 import type { Departure, Passing, Standing, Vehicles } from "./departures";

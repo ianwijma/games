@@ -1,7 +1,8 @@
 /** The map of every preset, with all of it where it belongs. */
 import { afterAll, describe, expect, test, vi } from "vitest";
 import { makeCity } from "./generate";
-import { pavementOf, polyAt } from "./lots";
+import { polyAt } from "./lots";
+import { pavementOf } from "./lots/rules";
 import { area, holds, inset } from "./poly";
 import { PRESETS } from "./presets";
 import type { Settings } from "./settings";

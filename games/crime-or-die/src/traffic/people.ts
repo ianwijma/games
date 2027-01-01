@@ -567,7 +567,7 @@ export class People {
     w.state = "back";
   }
 
-  // --- When somebody hurts them ---
+  // --- Hurt, scared or pushed: what the town fills in for that, and what `hurting.ts` does ---
 
   /** One of them hits back. Whoever keeps the town knows what that does. */
   onBlow: ((w: Walker, foe: Foe) => void) | null = null;
@@ -579,8 +579,6 @@ export class People {
   keepOut: ((w: Walker) => void) | null = null;
   /** Where to go first when cars stand in between, apart from `but`. Null: straight on. */
   detour: ((w: Walker, to: Spot, but: Ride | null) => Spot | null) | null = null;
-
-  // --- Hurt and scared: see `hurting.ts` ---
 
   provoke(w: Walker, foe: Foe) {
     return provoke(this, w, foe);

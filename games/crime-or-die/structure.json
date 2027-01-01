@@ -289,8 +289,6 @@
         "Setting",
         "Settings",
         "SUBURBS",
-        "TextSetting",
-        "ToggleSetting",
         "ULTRA",
         "Value",
         "ZONE_LABELS",
@@ -432,13 +430,16 @@
     ["room/pagesystems.ts", "room/part.ts"],
     [
       "traffic/belonging.ts",
+      "traffic/boarding.ts",
       "traffic/brigade.ts",
+      "traffic/filling.ts",
       "traffic/flow.ts",
       "traffic/freight.ts",
       "traffic/hurting.ts",
       "traffic/joining.ts",
       "traffic/people.ts",
-      "traffic/rescue.ts"
+      "traffic/rescue.ts",
+      "traffic/sending.ts"
     ],
     ["scenes/bots.ts", "scenes/evening.ts", "scenes/long.ts"],
     ["designer/navigate.tsx", "designer/transit.tsx"],
