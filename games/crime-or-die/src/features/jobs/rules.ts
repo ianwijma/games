@@ -28,8 +28,6 @@ export class Jobs implements JobCrew {
   day: number | null = null;
   /** Dollars of a first day for so many players: see `quotaOf`. */
   firstDay: (crew: number) => number = (crew) => 5000 * (1 + 0.25 * (crew - 1));
-  /** How many times the team got better contacts: see `upgrades.ts`. */
-  better = 0;
   /** Which were done today, and which one comes back at what time for who roams free. */
   done: JobId[] = [];
   /** Those they passed the last time they did them. */
@@ -47,6 +45,10 @@ export class Jobs implements JobCrew {
   private asking: { key: string; all: Giver[] } | null = null;
   constructor(protected readonly town: Town) {}
 
+  /** How many times the team got better contacts: see `play/upgrades.ts`. */
+  get better(): number {
+    return this.town.shared?.jobs ?? 0;
+  }
   today({ quota, nr, first }: Day) {
     [this.quota, this.day, this.firstDay] = [quota, nr, first];
   }

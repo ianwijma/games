@@ -110,6 +110,12 @@ export class Ships {
     this.crews = new Crews(town);
     this.spills = new Spills(town);
   }
+  /** A deck carries whoever is on it, and who walks there asks how high that is. */
+  lends() {
+    const { town } = this;
+    town.ground.carries = (x, y, h) => town.systems.ships.under(x, y, h) !== null;
+    town.flow.people.deckAt = (x, y, h) => town.systems.ships.under(x, y, h)?.plan.deck ?? null;
+  }
 
   get all(): Vessel[] {
     return [...this.vessels.values()];

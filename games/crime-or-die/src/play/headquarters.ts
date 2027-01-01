@@ -89,6 +89,7 @@ export interface Headquarters {
 export interface Soldiers {
   begins(file: File, wait: number): void;
   mobilises(file: File, force: Force): void;
+  lends(): void;
   inWar(at: Spot): boolean;
   gun(): Gun;
   arms(unit: Patrol): void;

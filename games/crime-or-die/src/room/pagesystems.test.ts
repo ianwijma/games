@@ -96,6 +96,8 @@ const ON_A_PAGE: {
     ...{ opens: "page", deckOf: "page", afloat: "page" },
     // Where everything is on them, and how somebody gets on one: that is for who plays there.
     ...{ begin: "same", of: "same", under: "same", now: "same", ladder: "same", drags: "same" },
+    // A page has a ground and people of its own, and those ask the same: what a deck carries, and here also what is dry and who has a hose.
+    lends: "same",
     ...{ ferryUnder: "same", onFerry: "same", atWheel: "same", stolenOne: "same" },
     ...{ downs: "same", rampsOf: "same" },
     // What comes off its round does so here too, at once. Who steers it then only the owner's device says.
@@ -111,7 +113,7 @@ const ON_A_PAGE: {
     // Their own boat breaks a pier on the page, and asks there what holds: each piece it breaks is a `splinter`.
     ...{ ploughs: "same", isSturdy: "same" },
     // Which of them is where: of those that the page knows of.
-    ...{ of: "same", under: "same", plankAt: "same", near: "same" },
+    ...{ of: "same", under: "same", plankAt: "same", near: "same", lends: "same" },
     // `comes` is for the news. The others make and move them in the town, and `back` is for a pier that is whole again.
     ...{ comes: "same", drop: "same", back: "same" },
     ...{ launch: "same", loses: "same", drift: "same" },
@@ -144,7 +146,7 @@ const ON_A_PAGE: {
   fire: {
     ...{ light: "page", spray: "page", hosesFor: "page", hears: "page" },
     // Where that water goes is the same everywhere.
-    jetOf: "same",
+    ...{ jetOf: "same", lends: "same" },
     // For the owner's device alone, as all that moves in its `spread` and `hoses`. Of a tree a page hears that it burns, and of a wreck it sees
     // that by the car.
     ...{ kindle: "same", blaze: "same" },

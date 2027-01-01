@@ -131,7 +131,7 @@ export function harms(
   for (const hit of all) if (hit.who) who.kills?.(hit.who);
   const name = area ? `${area.island} ${area.name}` : "";
   const gain = town.combos.pays(who, all, town.now, who.law?.heat ?? 0, name);
-  const much = raised(gain.much, town.steps?.damage ?? 0);
+  const much = raised(gain.much, town.shared?.damage ?? 0);
   if (much <= 0) return;
   town.earn(who, much, x, y);
   who.gains?.({ ...gain, much }, x, y);

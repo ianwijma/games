@@ -213,6 +213,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.desk.strips": "strips", "systems.desk.closed": "closed" },
     // And so with `strength`.
     ...{ "systems.desk.rolled": "rolled", "systems.desk.strength": "strength" },
+    // What the team had made better. Who buys and who works had a copy of their own of it: see `also`.
+    shared: "steps",
     // The pieces of a page, in `room/mirror/`.
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
@@ -491,6 +493,8 @@ export const SHAPE: Shape = {
     if (o instanceof Works) return workedOut(o);
     // What its dice begin with was a field, and is asked of the city now.
     if (o instanceof Finds) return { seed: o["seed"] };
+    // The same: how much better their deals are was a field, and is asked of the town now.
+    if (o instanceof Dealers || o instanceof Jobs) return { better: o.better };
     // Which pieces of the piers are gone, the first one first.
     if (o instanceof Ground) return { holes: [...(o["pieces"]?.holes.keys() ?? [])] };
     // How far they are with a station, and where you can go from every spot. With `exits` and `ready` that says when its people
@@ -652,7 +656,7 @@ export type { Dealer, Pad } from "../play/pads";
 export const buyersIn = (town: Town) => town.systems.dealers;
 export { temperOf, toolOf } from "../people/temper";
 /** Whoever sits in a car that somebody hit, and what they are up to now. */
-export const driversIn = (town: Town) => town.drivers;
+export const driversIn = (town: Town) => town.systems.drivers;
 export { pointAt } from "../map/along";
 export { onMap } from "../map/stations";
 export { RAIL_STRIDE, type Station } from "../map/types";

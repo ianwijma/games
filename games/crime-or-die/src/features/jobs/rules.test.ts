@@ -183,8 +183,9 @@ describe("it begins", () => {
 
 describe("what there is in it", () => {
   /** What two of them would get for all of it. */
-  const paysOf = (change: Partial<Jobs>) => {
-    const { jobs, all } = paper(3);
+  const paysOf = (change: Partial<Jobs>, shared: object | null = null) => {
+    const { jobs, town, all } = paper(3);
+    Object.assign(town, { shared });
     Object.assign(jobs, change);
     jobs.join(all[0], ID as JobId);
     return jobs.now?.pay;
@@ -199,7 +200,7 @@ describe("what there is in it", () => {
     expect(paysOf({ done: ["swing-shift"] })).toBe(2800);
   });
   test("is more with better contacts", () => {
-    expect(paysOf({ quota: 10_000, better: 3 })).toBe(5880);
+    expect(paysOf({ quota: 10_000 }, { cars: 1, jobs: 3, damage: 2 })).toBe(5880);
   });
   test("a day says how much, and which cards there are", () => {
     const { jobs } = paper();

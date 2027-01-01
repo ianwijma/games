@@ -8,7 +8,6 @@ import { type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
-import type { Sits } from "../features/casino/types";
 import type { Hit as Errand } from "../features/hitlist/types";
 import type { WaterDoor } from "../features/safehouses/types";
 import type { Carry } from "../people/arms";
@@ -19,6 +18,7 @@ import { asksSide } from "../shops/den";
 import type { Inside } from "../shops/inside";
 import type { Foe } from "../shops/person";
 import type { Breaks } from "../shops/pieces";
+import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import { Body } from "../traffic/body";
@@ -54,6 +54,7 @@ import {
   AFTER,
   BEFORE,
   BEGINS,
+  LENDS,
   SAILORS,
   STAYS,
   STEERS,
@@ -217,11 +218,10 @@ export class Town {
     for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, c.wall);
     this.ground = new Ground(flow);
     this.sea = new Sea(flow.city);
-    this.ground.carries = (x, y, h) => this.systems.ships.under(x, y, h) !== null;
-    this.ground.floats = (x, y, h) => this.systems.rafts.under(x, y, h) !== null;
     this.mess.isSea = (x, y) => this.ground.at(x, y).water;
     this.stands.onPier = (key, gone) => {
       if (!this.ground.planks.tell(key, gone)) return;
+      // By its name: the pier is whole again, and the ground forgets where that was only after this.
       if (!gone) this.systems.rafts.back(key);
       // Where somebody can stand is another place now.
       this.ground.forget();
@@ -229,7 +229,7 @@ export class Town {
     };
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.systems = this.makesSystems();
-    flow.rescue.avoids = (w) => this.police.army.inWar(w);
+    for (const lend of LENDS) lend(this);
     flow.people.glide = (w, dt) => {
       const { indoors } = w;
       if (!indoors) return glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
@@ -240,7 +240,6 @@ export class Town {
       if (indoors.lands) w.low = indoors.lands(w);
       return 0;
     };
-    flow.people.deckAt = (x, y, h) => this.systems.ships.under(x, y, h)?.plan.deck ?? null;
     flow.people.onClash = (o, vx, vy) => this.splash(o.x, o.y, vx, vy, o.low);
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
@@ -250,20 +249,15 @@ export class Town {
     flow.duty = () => {
       for (const go of TICKS) go(this);
     };
-    flow.brigade.hosing = this.systems.fire.hoses;
   }
   /** A page makes its own class of some of them: see `room/pagesystems.ts`. The constructor calls this, so it only makes them. */
   protected makesSystems(): Systems {
     return systemsOf(this);
   }
   /**
-   * Whoever drives a car that was hit, and does not get out at once. A name that is left behind for who still asks here. When nobody does
+   * Rockets and burning bottles in the air, and the fire they leave. A name that is left behind for who still asks here. When nobody does
    * any more it goes, and the compiler finds who was forgotten: no test can tell the two names apart, because they give the same.
    */
-  get drivers(): Systems["drivers"] {
-    return this.systems.drivers;
-  }
-  /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
   get shells(): Systems["shells"] {
     return this.systems.shells;
   }
@@ -338,16 +332,8 @@ export class Town {
   }
   /** Dollars the team has, for what is on sale in a safehouse. Null: there is no team, and everybody pays with their own cash. */
   wallet: number | null = null;
-  steps: SharedSteps | null = null;
   /** How far what the team earns got better: see `upgrades.ts`. Null: there is no team. */
-  get shared(): SharedSteps | null {
-    return this.steps;
-  }
-  set shared(steps: SharedSteps | null) {
-    this.steps = steps;
-    this.systems.dealers.better = steps?.cars ?? 0;
-    this.systems.jobs.better = steps?.jobs ?? 0;
-  }
+  shared: SharedSteps | null = null;
   /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
   garage: { places: Garage; day: boolean } | null = null;
   /** The jobs of today of whoever looks at this town: see `features/hitlist/`. The device that runs it for everybody has none. */
@@ -375,7 +361,7 @@ export class Town {
   // --- In a casino: see `systems.casinos` ---
 
   /** Somebody won so much. Everybody in there sees it: with others that is an event, see `OpenTown`. */
-  wins(_by: Guest, much: number, { x, y }: Sits & { x: number; y: number }) {
+  wins(_by: Guest, much: number, { x, y }: { unit: Unit; x: number; y: number }) {
     this.show({ kind: "money", x, y, h: 0, size: much });
   }
   /** Other clothes or other hair, so nobody knows them any more (row 344). Here only one plays. */
@@ -740,11 +726,12 @@ export class Town {
         list.push({ x: b.x + c * a, y: b.y + s * a, r, who, h });
       }
     };
-    const { highways } = flow;
+    /** Whether the traffic is up there too: on a highway, or on a ferry with its cars. */
+    const isAmongThem = (o: { x: number; y: number; h: number }) =>
+      flow.highways.carries(o.x, o.y, o.h) || this.systems.ships.ferryUnder(o) !== null;
     for (const c of this.loose) {
       // On a ramp or down in a storm drain nobody on the street minds them.
-      const high = Math.abs(c.h) > 0.25;
-      if (high && !highways.carries(c.x, c.y, c.h) && !this.systems.ships.ferryUnder(c)) continue;
+      if (Math.abs(c.h) > 0.25 && !isAmongThem(c)) continue;
       const driver = this.driverOf(c);
       const who = driver ? this.shadowOf(driver) : new Body(-2e9, "car", c.long, c.wide, 0);
       const v = speedOf(c);
@@ -756,10 +743,7 @@ export class Town {
     for (const t of this.trailers) put(t, new Body(-2e9, "car", t.long, t.wide, 0));
     for (const { hero, away } of this.guests) {
       // Drivers brake for them, but no harder than a car can. In the air nobody can do a thing.
-      const stands =
-        Math.abs(hero.h) < 0.25 ||
-        highways.carries(hero.x, hero.y, hero.h) ||
-        this.systems.ships.ferryUnder(hero) !== null;
+      const stands = Math.abs(hero.h) < 0.25 || isAmongThem(hero);
       if (carOf(hero) || away || hero.z > 0 || !stands) continue;
       const who = new Body(-2e9, "car", 0.7, 0.7, 0);
       [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];

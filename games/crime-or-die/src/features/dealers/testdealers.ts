@@ -67,7 +67,9 @@ export function dealersOn({ machines = [], clear, islands = [], sea, ...more }: 
     },
   };
   const dealers = new Dealers(town as unknown as Town);
-  return { dealers, at, mine, said };
+  /** How many times the team made a better deal. */
+  const deals = (cars: number) => Object.assign(town, { shared: { cars, jobs: 0, damage: 0 } });
+  return { dealers, at, mine, said, deals };
 }
 /** With these mats, and no others: then nobody looks at the map. */
 export function dealersAt(...pads: Pad[]) {

@@ -44,6 +44,11 @@ export class Rafts {
   readonly rafted: { raft: Raft; was: Pose }[] = [];
 
   constructor(protected readonly town: Town) {}
+  /** On one of them it is dry. */
+  lends() {
+    const { town } = this;
+    town.ground.floats = (x, y, h) => town.systems.rafts.under(x, y, h) !== null;
+  }
 
   private next(): [id: number, stamp: number] {
     this.stamps = (this.stamps % 65535) + 1;
