@@ -113,6 +113,11 @@ const DOES: Record<string, [puts: (on: On) => unknown, does: (on: On) => unknown
     shot,
     "put look shoot rivals mates way upTo smashes harm bang",
   ],
+  "shoots out of a pocket that two guns share": [
+    (on) => on.holds("pistol"),
+    shot,
+    "put has look shoot rivals mates way upTo smashes bang",
+  ],
   "shoots a thing in a shop": [
     (on) => [on.holds("sniper"), thing(on)],
     shot,
