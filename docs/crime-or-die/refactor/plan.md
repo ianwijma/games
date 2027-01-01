@@ -14,6 +14,34 @@ This is the plan of the refactor of Crime or Die. The decisions are in [`decisio
 
 Sizes, circles and CI times are measured on the day of go, 31 December, on develop `038914f0`: 635 source files with 191,935 lines, 263 test files with 2,672 tests, 5 circles of values, and eight CI runs. The two numbers about PRs are from 117 merged PRs, up to `51cea139`. The target for CI is an estimate.
 
+### What came of it
+
+Measured on 2 January 2027, on develop `01ce94f4`, in the same way as on the day of go (part C7).
+
+| Goal                                                             | Before          | Aim       | Now                                                              |
+| ---------------------------------------------------------------- | --------------- | --------- | ---------------------------------------------------------------- |
+| Files of the game of 1,000 lines or more                         | 29              | 0         | 0. The biggest is `play/world.ts`, with 993                      |
+| Files in a circle of values                                      | 48              | 0         | 0                                                                |
+| Shared files that a new casino game edits                        | 10 to 17        | 3         | 5, one line in each. The compiler names the ones that you forget |
+| The checks of a pull request that changes the game and documents | 9 to 11 minutes | under 7.5 | 6.6 in the middle of 22, and 18 of them under 7.5                |
+| Pull requests that edit four or more hub files                   | 46%             | under 5%  | To be counted on the first 20 features after this                |
+
+- **The same game in more files:** 627 became 1,412, with 167,681 lines of code where it was 161,043 (+4%). Comments went from 19,977 to 23,502 lines, and imports from 4,027 to 8,314. 32 features have a folder of their own.
+- **What counts as a file of the game:** every `ts` and `tsx` in `src`, without the tests, their helpers and the scenes of the lock. Of the helpers one is bigger: `draw/testworlds.ts`, with 1,090 lines.
+- **The price is in the tests:** 263 test files became 632. All of them together were 58 minutes of work on CI and are 80 now. The ones from before take as long as they did.
+- **A pull request that changes `scripts/` too** takes 10.3 minutes in the middle, of 51: then the tests of all games run.
+
+**The speed of the game,** in milliseconds. The long evening on the version of 30 December (`f457ae17a`) and on `a64c6ecb`, in turns, 12 rounds on one machine. Of every step the quickest counts. The old version was in it twice, and differs at most 0.8% from itself. The limit is 5%.
+
+| What                          | Before | Now   | Middle | Mean  |
+| ----------------------------- | ------ | ----- | ------ | ----- |
+| The host, one step            | 0.943  | 0.946 | +0.4%  | +1.3% |
+| The host makes a message      | 0.084  | 0.083 | -0.2%  | -0.3% |
+| The page of a guest, one step | 0.238  | 0.240 | +1.0%  | +1.7% |
+| A guest takes a message in    | 0.149  | 0.154 | +3.3%  | +3.0% |
+
+Drawing was only measured against the stored numbers of `cli/speed.json`, and not in turns: +2.6%. The machine can be a part of that. On the same day and machine the step of the host was 4.1% over its stored number, and in turns it is 0.4%.
+
 ### A new feature, after
 
 ```
@@ -1254,15 +1282,16 @@ Done when: Four of the five goals show a measured number.
 _Needs you._
 
 - A preview of the last commit, with the label `preview`.
-- A problem you find gets a follow-up PR.
+- What you find is compared with release 0.7.0, the last one from before the refactor. What the refactor did gets a follow-up PR. The rest
+  becomes an issue on GitHub, for after it (decision 45).
 
 Owns: Nothing.
 
-Done when: You played, and each thing you found has a PR.
+Done when: You played, and say that it counts as done.
 
 #### D1 · Done: nothing is open
 
-- Every follow-up from the two previews is merged. Nothing from the refactor is left to fix.
+- Every follow-up from the two previews for something that the refactor did is merged. Nothing from the refactor is left to fix.
 - The lead tells you. You start feature threads again, yourself.
 - The lead reminds you of two things: the refactor standards you want to set, and the new map version.
 - The list of old bugs is on GitHub as issues.
@@ -1364,6 +1393,11 @@ The part ids of each level:
    - Part S4 (PR 308), 2026-12-31: the build now reads `designer.css`, because it has `@import` lines, and adds a fallback to one rule, the rim of the police lights (`.cod-lights svg[data-on]`). A browser without `color-mix` (older than Chrome 111, Safari 16.2 or Firefox 113) kept the grey rim before and now gets a rim in the colour of the light. All others show the same. It is the only difference in the built CSS of the whole site.
    - Part U5 (PR 298), 2026-12-31: no change for a player, but one edit that is no pure move: the seed of a Random world is made by `seedFrom`, with the dice as a required argument. The seeds are pinned by a test.
    - Part K1 (PR 327), 2026-12-31: one step of the host takes about 1.5% longer, measured on the PC against the baseline of part L8, where the limit is 5%. It is the price of walking the lists. It is paid once: a feature that moves behind them adds nothing that can be measured. No rule changed.
+   - Part F5 (PR 438), 2027-01-01: `spotOf` and `teleport` ask only the kind of place that an id begins like, and not every kind in turn. So the cheat no longer makes a player forget where they left a boat that is gone (`ownBoat`). The small map asks the same every 90 ms, so it is forgotten anyway.
+   - Part F6 (PRs 456, 464 and 467), 2027-01-01: a notice no longer draws the whole board again, so the line of the hit list can be half a second late. The big map asks once for a picture what it asked twice. With the chat open, the jobs of the day are not worked out.
+   - Part N4 (PR 517), 2027-01-01: after a night a guest's page empties two of its own lists, `had` and `doubts`, at another place in the row. Nobody asks for them in between, and a test holds that.
+   - Part F4 (PR 519), 2027-01-01: the kinds of police rest in the order of their list. Each only touches its own, and only the cars throw dice. A step of the host takes about 3 microseconds more.
+   - Parts S7 and F7, 2027-01-01: a picture takes 3 to 7 microseconds more, and somebody with a weapon up to 90 nanoseconds more, which is 0 to 3% of what they take.
 3. **Moves, not rewrites.** A cut moves code. It does not make it nicer on the way. Moves are done by codemods: they read the code as a tree, and each one is in its PR. The formatter may run on the files a PR changed, as a commit of its own. Your word, for this refactor only.
 4. **The town keeps a thin method.** A guest's page replaces 103 methods of the town. What moves out leaves a method with the same name behind.
 5. **Lists are written by hand, in today's order.** Nothing adds itself when a file loads. Lists that travel as numbers only grow at the end.

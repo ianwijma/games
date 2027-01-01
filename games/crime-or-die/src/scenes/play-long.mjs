@@ -330,6 +330,12 @@ async function main() {
   await server.close();
   if (names.length === 0) throw new Error("No long scene like that");
   if (values.kept && positionals.length > 0) throw new Error("--kept is for all of them");
+  // That plays this commit twice, and no other one. So it says nothing about another commit, and is nothing to keep.
+  if (values.twice && (values.kept || values.against))
+    throw new Error("--twice compares this commit with itself: not with --against or --kept");
+  // Without this it only plays this commit, and ends green.
+  if (values.base && !values.against && !values.kept)
+    throw new Error("--base says where the other commit is. Which one it is: --against <commit>");
 
   const [commit, made] = [git("rev-parse", "HEAD"), madeOf()];
   const file = values.kept && join(resolve(values.kept), "long.json");
@@ -385,7 +391,12 @@ async function main() {
     );
   // A scene that stops here is no difference, so nobody can accept that.
   const stops = (v) => v.says === "broken" && v.side === "head";
-  const differs = [...told(verdicts.filter((v) => !isFine(v) && !stops(v))), ...gone];
+  // One new scene is a warning. When all of them are, nobody compared anything, and that is not "the same".
+  const nothing =
+    verdicts.length > 0 && verdicts.every((v) => v.says === "new")
+      ? ["NOT COMPARED: the other commit can play none of these scenes, its door lacks something."]
+      : [];
+  const differs = [...nothing, ...told(verdicts.filter((v) => !isFine(v) && !stops(v))), ...gone];
   const wrong = [...told(verdicts.filter(stops)), ...(values.accept ? [] : differs), ...fresh];
   const accepted = values.accept ? differs : [];
   const since = other && wrong.length + accepted.length > 0 ? mergesSince(against) : [];
