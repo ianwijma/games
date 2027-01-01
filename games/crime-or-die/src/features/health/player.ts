@@ -6,7 +6,7 @@
  * - `Waking`: a friend helped them, they wake up in a hospital, a cell or the prison, or another day begins.
  * - `Care`: the bed in there, being patched up, the gown or the suit, and the way outside.
  *
- * What hurts them: `harm.ts`. How much they have left: `people/health.ts`. Who works and lies in a hospital: `shops/`. No screen.
+ * What hurts them: `play/world/harm.ts`. How much they have left: `people/health.ts`. Who works and lies in a hospital: `shops/`. No screen.
  */
 import { STEP } from "../../drive/car";
 import { BESIDE, type Friend, FULL, HELP_WINDOW, PATCH_TIME } from "../../people/health";

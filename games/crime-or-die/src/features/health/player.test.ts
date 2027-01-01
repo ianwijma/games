@@ -1,6 +1,7 @@
 /**
  * What hurts a player, how they go down and give up, and where they wake up. Each thing stands right where it just counts, and where it
- * just does not. How it plays from begin to end: `hospital.test.ts`, `prison.test.ts` and `lives.test.ts`.
+ * just does not. Helping a friend and the bed: `player-helping.test.ts` and `player-bed.test.ts`. How it plays from begin to end:
+ * `visit.test.ts`, `prison.test.ts`, `together.test.ts` and `room/lives.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";

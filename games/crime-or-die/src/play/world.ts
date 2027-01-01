@@ -408,7 +408,7 @@ export class World extends Indoors implements Guest {
     return this.harm.comeBack(health, armour, gear);
   }
 
-  // --- Down, and giving up: see `world/health.ts` ---
+  // --- Down, and giving up: see `features/health/player.ts` ---
 
   get lost(): number {
     return this.fallen.lost;
@@ -493,7 +493,7 @@ export class World extends Indoors implements Guest {
     return this.vitals.condition !== "up";
   }
 
-  // --- Getting better, and waking up: see `world/health.ts` ---
+  // --- Getting better, and waking up: see `features/health/player.ts` ---
 
   getUp() {
     return this.waking.getUp();
@@ -520,7 +520,7 @@ export class World extends Indoors implements Guest {
     return this.waking.arrive(x, y);
   }
 
-  // --- A friend who cannot get up alone: see `world/health.ts` ---
+  // --- A friend who cannot get up alone: see `features/health/player.ts` ---
 
   get tending(): Helping["tending"] {
     return this.helping.tending;

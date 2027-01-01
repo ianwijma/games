@@ -544,7 +544,7 @@ export abstract class Indoors {
     this.score -= much;
   }
 
-  // --- Hospitals: see `world/health.ts` ---
+  // --- Hospitals: see `features/health/player.ts` ---
 
   get inBed(): Care["inBed"] {
     return this.care.inBed;

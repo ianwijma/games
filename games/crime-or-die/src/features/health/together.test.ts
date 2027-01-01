@@ -1,7 +1,7 @@
 /**
  * Going down with others in the city, through the real wire: two who are down, two who help, two in the beds of one hospital, and somebody
  * who leaves the game in the middle of it. What each of them has after it: their health, their cash, their bag and their bill.
- * One at a time and on paper: `play/goingdown.test.ts`, `play/helping.test.ts` and `play/indoors/care.test.ts`.
+ * One at a time and on paper: `player.test.ts`, `player-helping.test.ts` and `player-bed.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";
