@@ -26,7 +26,7 @@ import { drawPerson } from "./folk";
 import { fleeOf } from "./folk/figure";
 import type { Pose } from "./folk/pose";
 import { boxesIn, type Lost, meets, NOTHING } from "./room/boxes";
-import { ASH, PANE, rubble, shards } from "./room/left";
+import { ASH, PANE, rubble, shards } from "./room/broken";
 import { drawThing, MOVES } from "./shopthings";
 import { dotsOf } from "./signs";
 import { type Colour, PATTERN, Solids } from "./solids";

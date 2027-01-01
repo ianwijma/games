@@ -3,7 +3,7 @@ import type { Piece } from "../../shops/pieces";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
 import type { Solids } from "../solids";
-import { PANE, rubble, shards } from "./left";
+import { PANE, rubble, shards } from "./broken";
 
 /**
  * The same from the street: dark holes in the front of the building, with stones before them where a wall was. The rest of it
