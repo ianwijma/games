@@ -1,6 +1,18 @@
 /**
  * What a job for the group is to the town, and what it may ask of `Jobs`: a contract. Only types, and it knows no list, so the file of a job
- * does not lean on the list that has it. How to make one is at the top of `jobcard.ts`.
+ * does not lean on the list that has it.
+ *
+ * A new job:
+ * 1. A file of its own in this folder, such as `rules-cashvan.ts`: a class that is `Running`, and at the end of the file its definition, a
+ *    `JobDef`. With `as const` behind its `id`: without that the compiler is red in `rules-list.ts`, and does not say why. Its `to` begins with
+ *    "to the ", and `says` has words for two steps at least, without those in `aside`: `quick.test.ts` wants both.
+ *    **Every step that its class can be at needs words in `says`.** Without them the screen shows the name of the job, and nobody tells you.
+ * 2. Its name in `JobId` of `types.ts`, and a line at the end of `LIST` in `rules-list.ts`. The compiler asks for the one when you have the
+ *    other. **Nobody tells you when you forget both:** the job is just not in the game.
+ * 3. Its picture in `app-screens.tsx`, and what only this one shows. The compiler asks for it.
+ * 4. Does it have a step with a new name? Then that word goes in `JobStep` of `types.ts`.
+ *
+ * A new one gives other cards on every day. So store the days in `cards.json` again, and only those, and add its name to `room/lists.json`.
  */
 import type { Steering } from "../drive/car";
 import type { Guest } from "./guest";
