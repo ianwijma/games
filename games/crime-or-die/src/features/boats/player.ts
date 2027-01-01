@@ -1,17 +1,17 @@
 /**
  * What somebody does with a boat: at its wheel, tying it up and dropping its anchor (row 479), and jumping over to the wheel of the one right
- * beside it. How one sails is a rule of the town: see `boats.ts`. No screen.
+ * beside it. How one sails is a rule of the town: see `rules.ts`. No screen.
  */
 import { type Box, HANDS_OFF, inBox, speedOf } from "../../drive/car";
 import { ROPE } from "../../drive/drift";
 import { isBoat, ON_ROUND, vehicleOf } from "../../drive/vehicles";
 import { painOf } from "../../people/health";
-import { ashore, boxOfRound, LEAPS } from "../afloat";
-import { carOf } from "../guest";
-import type { Loose } from "../loose";
-import { Part } from "../part";
-import { HELM, isShip, SHIP } from "../vessel";
-import type { Wish } from "../world";
+import { ashore, boxOfRound, LEAPS } from "../../play/afloat";
+import { carOf } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { Part } from "../../play/part";
+import { HELM, isShip, SHIP } from "../../play/vessel";
+import type { Wish } from "../../play/world";
 
 /** Metres per second from which on nobody ties a boat up or drops its anchor. */
 const MOORS = 2.5;

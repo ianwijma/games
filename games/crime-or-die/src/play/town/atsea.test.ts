@@ -1,6 +1,6 @@
 /**
- * What is in `piers.ts`, on the town alone: whether what somebody stands on is still there, a boat that is tied to nothing any more, and
- * somebody who drives through a food cart. The sea is made by hand: see `testsea.ts`. How a pier breaks is in `features/rafts/rules.test.ts`.
+ * What is in `piers.ts`, on the town alone: whether what somebody stands on is still there, and somebody who drives through a food cart. The
+ * sea is made by hand: see `testsea.ts`. How a pier breaks is in `features/rafts/rules.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import type { Cart } from "../../shops/carts";
@@ -16,27 +16,6 @@ test("somebody can stand on a ship and on a part of a pier, for as long as those
   expect([ship, first, raft].map((on) => town.isAfloat(on))).toEqual([true, true, true]);
   rafts.drop(raft);
   expect([town.isAfloat(raft), town.isAfloat({} as never)]).toEqual([false, false]);
-});
-
-test("a boat that slips is nobody's any more, and all others stay tied up", () => {
-  const { town, boat } = start();
-  const tied = { x: 1, y: 2, rope: 0 };
-  const [own, next] = [boat(5, 5, { moor: tied }), boat(9, 9, { moor: tied })];
-  const [a, b, c] = [guest(), guest(), guest()];
-  for (const [who, car] of [
-    [a, own],
-    [b, next],
-    [c, own],
-  ] as const) {
-    town.systems.boats.moored.set(who, car);
-  }
-  town.slips(own);
-  expect([...town.systems.boats.moored]).toEqual([[b, next]]);
-  expect([own.moor, next.moor]).toEqual([null, tied]);
-  // One that is on nobody's list, because whoever tied it up has another one by now.
-  const first = boat(12, 12, { moor: tied });
-  town.slips(first);
-  expect([first.moor, [...town.systems.boats.moored]]).toEqual([null, [[b, next]]]);
 });
 
 test("somebody drives through a food cart: it pays once, and flies in three sorts of pieces", () => {

@@ -96,7 +96,7 @@ are in the list. `play/systems.ts` and `room/pagesystems.ts` keep their own.
 - A list that travels as a number only grows at the end.
 - Until a feature has moved, it goes the old way. In a list that is full it has its line there already, and changes that one, at the
   same place, when it moves.
-- `room/handlers.ts` is another one: there the order does not count, and its lines are subjects, such as `BOATS` in `room/hear/boats.ts`.
+- `room/handlers.ts` is another one: there the order does not count, and its lines are subjects, such as `DRIVING` in `room/hear/driving.ts`.
   A feature that moves takes its reports out of those, and adds a line of its own. `room/acts.ts` and `room/happenings.ts` are the same.
 - `room/roundparts.ts` has two orders: that of the fields in a save, and that of a tick.
 
