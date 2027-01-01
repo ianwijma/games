@@ -10,6 +10,7 @@
  * its name.
  */
 import { STEP, type Steering } from "../drive/car";
+import { Docks } from "../features/docks/rules";
 import { Races } from "../features/races/rules";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
@@ -59,6 +60,7 @@ export const SYSTEM_CLASSES = {
   drivers: Drivers,
   shells: Shells,
   races: Races,
+  docks: Docks,
 } satisfies Readonly<Record<string, new (town: Town) => System>>;
 /** Those of one town. */
 export type Systems = {

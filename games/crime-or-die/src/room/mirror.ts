@@ -47,7 +47,6 @@ import { happened } from "./happenings";
 import type { Gone } from "./head";
 import { type Followed, followed, hearsCar, nothing, PUSH, passesOn, rolls } from "./mirror/cars";
 import { CasinoOnPage } from "./mirror/casino";
-import { CranesOnPage } from "./mirror/cranes";
 import { FindsOnPage } from "./mirror/finds";
 import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
@@ -116,8 +115,6 @@ const STRANGER: Guest = {
 export class Mirror extends Town {
   /** Who plays on this page. */
   me: World | null = null;
-  /** The cranes, and what hangs on them. */
-  readonly hooks: CranesOnPage = new CranesOnPage(this);
   /** What it heard of the oil on the sea. */
   readonly oils: OilOnPage = new OilOnPage(this);
   /** Where the loose parts of piers are in the town. */
@@ -214,8 +211,11 @@ export class Mirror extends Town {
   }
   /** What a car is called on the owner's device. */
   refTo(car: Loose): string {
-    const id = this.cars.get(car)?.id ?? 0;
+    const id = this.numberOf(car);
     return id > 0 ? `c:${id}` : car.from;
+  }
+  numberOf(car: Loose): number {
+    return this.cars.get(car)?.id ?? 0;
   }
 
   /** Where the player is and what they did, for the owner's device. */
@@ -272,7 +272,7 @@ export class Mirror extends Town {
     const r = this.fresh ? [] : this.reports;
     // Before the town said what they had, this page would only take it away from them.
     const g = this.arrives ? null : me.fight.gear;
-    const own = { p: pose, w: wheels, k: this.hooks.rig(me), g, want: false };
+    const own = { p: pose, w: wheels, k: this.systems.docks.rig(me), g, want: false };
     // On a ferry it has to say when they were there: a tenth of a second later that is three metres further.
     const { ships } = this;
     const moment = ships.ferryUnder(car ?? hero) ? { at: ships.clock ?? this.flow.time } : {};
@@ -391,7 +391,7 @@ export class Mirror extends Town {
     for (const car of [...this.loose]) if (!own.includes(car)) this.remove(car);
     this.byId.clear();
     // Their numbers stay: after a short break in the connection it is still the same car there, and also after
-    // a save in which they sat in it. If not, then `whose` or `seated` gets them out, and `hooks` lets go of a
+    // a save in which they sat in it. If not, then `whose` or `seated` gets them out, and `docks` lets go of a
     // load. A car that somebody else drives does not move by itself.
     for (const car of own) {
       const id = this.cars.get(car)?.id ?? 0;
@@ -515,6 +515,13 @@ export class Mirror extends Town {
   /** From now on it moves by itself for so many seconds. */
   hand(f: Pick<Followed, "own">, seconds: number) {
     f.own = this.shownAt + seconds;
+  }
+  /** The same for a feature, that knows the car and not what is known of it: see `pagetown.ts`. */
+  releases(car: Loose, seconds: number) {
+    const f = this.cars.get(car);
+    if (!f) return;
+    f.held = false;
+    this.hand(f, seconds);
   }
 
   override free(...args: Parameters<Town["free"]>): Loose {

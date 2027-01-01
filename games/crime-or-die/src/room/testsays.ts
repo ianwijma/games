@@ -1,5 +1,6 @@
 /** For tests of the wire: everything that a page can say, made by hand. Where it is, what it drives, and one report of every kind. */
-import type { Pose, Report, Rig, Wheels } from "./wire";
+import type { Rig } from "../features/docks/types";
+import type { Pose, Report, Wheels } from "./wire";
 
 export const pose: Pose = {
   ...{ x: 12.34567, y: -89.01234, h: 1.5, z: 0.25, dir: 3.33333, v: 4.4444, state: "along" },

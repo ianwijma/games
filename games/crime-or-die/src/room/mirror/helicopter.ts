@@ -1,6 +1,6 @@
 /** The helicopter of the police or the army, on a page. */
 import type { Flying } from "../../play/chopper";
-import { mixTurn } from "../tempo";
+import { mixTurn } from "../../play/track";
 import type { Near } from "../wire/near";
 import { Piece } from "./piece";
 

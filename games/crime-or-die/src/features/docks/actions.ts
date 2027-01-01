@@ -1,5 +1,5 @@
 /** Into the cab of a crane, and down again. */
-import type { ActionPart } from "../actionpart";
+import type { ActionPart } from "../../play/actionpart";
 
 export const worksCrane: ActionPart<"crane"> = (me) => {
   const crane = me.crane();
