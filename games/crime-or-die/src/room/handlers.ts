@@ -8,12 +8,13 @@
  * whose it is and in which shop they are. All of a message are heard before anybody looks at where that same message says they are. In
  * `hear`: in handcuffs nobody gets in or out of a car.
  */
+import { CALLERS } from "../features/callers/host";
 import { RACES } from "../features/races/host";
 import type { Handlers, Hears } from "./handler";
+import { BANKS } from "./hear/bank";
 import { BOATS } from "./hear/boats";
 import { BREAKING } from "./hear/breaking";
 import { BURGLARY } from "./hear/burglary";
-import { CALLERS } from "./hear/callers";
 import { CASINO } from "./hear/casino";
 import { CRIME } from "./hear/crime";
 import { DRIVING } from "./hear/driving";
@@ -34,6 +35,7 @@ const LIST = [
   BREAKING,
   FIGHT,
   MONEY,
+  BANKS,
   CRIME,
   CALLERS,
   BURGLARY,

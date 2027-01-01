@@ -58,21 +58,32 @@ export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holder, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
+export { ferriesOf, ferryOf, isBuiltOver, piersOf, quaysOf, withQuays } from "./quays";
+export { SIZES } from "./quays/builder";
+export type { Ferry, Landing, Pier, Quay, QuayKind } from "./quays/kinds";
 export {
-  type Ferry,
-  ferriesOf,
-  ferryOf,
-  isBuiltOver,
-  type Landing,
-  type Pier,
-  piersOf,
-  type Quay,
-  type QuayKind,
-  quaysOf,
-  SIZES,
-  withQuays,
-} from "./quays";
-export * from "./settings";
+  AIRPORT,
+  ALL_SETTINGS,
+  type ChoiceSetting,
+  defaults,
+  findSetting,
+  MAP_SETTINGS,
+  type NumberSetting,
+  numberOf,
+  PARKS,
+  type Setting,
+  type Settings,
+  SUBURBS,
+  type TextSetting,
+  type ToggleSetting,
+  tidy,
+  ULTRA,
+  type Value,
+  ZONE_LABELS,
+  ZONES,
+  type ZoneName,
+} from "./settings";
+export { LOOK_SETTINGS, VIEW_SETTINGS } from "./settings/look";
 export { hasAwning } from "./shops";
 export {
   HALF_METRO,

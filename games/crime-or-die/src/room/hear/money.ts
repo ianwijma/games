@@ -4,9 +4,6 @@ import { DEALS } from "../../play/garage";
 import { UPS } from "../../play/upgrades";
 import type { Handlers, Hears } from "../handler";
 
-/** Metres from the middle of a bank to somebody at one of its tellers. */
-const BANKS = 60;
-
 const pays: Hears<"pay" | "lose"> = (_host, v, r) => {
   const much = Math.min(v.money, r[1]);
   v.money -= much;
@@ -47,14 +44,6 @@ export const MONEY = {
     if (what && host.denOf(v)) {
       host.deals.push({ by: v.id, place: r[1], deal: { what, stock: r[3] } });
     }
-  },
-  bank(host, v) {
-    const { hero } = v;
-    // Where its tellers are only the pages know. Inside of something, and close to a bank, it has to be.
-    const near = host.city.islands.some(({ places }) =>
-      places.some((p) => p.kind === "bank" && Math.hypot(p.x - hero.x, p.y - hero.y) < BANKS),
-    );
-    if ((v.shop !== 0 && near) || host.denOf(v)) host.tellers.push(v.id);
   },
   bag(host, v, r) {
     const { hero } = v;

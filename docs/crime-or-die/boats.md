@@ -257,7 +257,7 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 - `Ground.wet` says where the water is, by the metre, and remembers it.
 - `map/moorings.ts` has the boats that follow from what is there, such as those at the safehouses. The map does not change for them,
   so a city that somebody has already gets them too. `play/marinas.ts` finds where many lie together, from the boats themselves.
-- `map/quays.ts` builds the three harbours. The map maker knows nothing of them: `withQuays` gives the finished city again with
+- `map/quays.ts` builds the three harbours, that are drawn in `map/quays/harbours.ts`. The map maker knows nothing of them: `withQuays` gives the finished city again with
   their decks, things and berths at the end of every list. So the code of a map stays the same, and every number in a save too. The
   owner's device (`LiveCity`) and every page (`draw/view.ts`) both do that. `Built.later` says where the new part begins, and
   `isBuiltOver` which things of the old shore are gone. The plans to scale are in

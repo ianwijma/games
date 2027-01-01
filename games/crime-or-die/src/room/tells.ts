@@ -7,6 +7,7 @@
  */
 import type { Town } from "../play/town";
 import type { Head } from "./head";
+import { opensBanks } from "./mirror/banks";
 import type { PageTown } from "./pagetown";
 import { partsShow, partsTell } from "./roundparts";
 
@@ -28,9 +29,8 @@ export const SHOWS: readonly ((page: PageTown, head: Head) => void)[] = [
   (page, { police }) => {
     page.strength = police;
   },
-  // The bank is open by day. Without days there is none.
+  opensBanks,
   (page, { run }) => {
-    page.tellers = run?.phase === "day";
     page.wallet = run?.wallet ?? null;
   },
   // What the team had made better.

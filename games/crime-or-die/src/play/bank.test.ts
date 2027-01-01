@@ -31,7 +31,7 @@ function start(name = "Mutual Distrust") {
   const run = (seconds: number, wish: Partial<Wish> = {}) => {
     for (let t = 0; t < seconds; t += STEP) world.step({ ...HANDS_OFF, run: false, ...wish });
   };
-  world.town.tellers = true;
+  world.town.systems.banks.open = true;
   expect(world.visitMall(unit.key)).toBe(true);
   run(0.3);
   const walkIn = (seconds = 2.5) => {
@@ -67,17 +67,21 @@ describe("in a bank", () => {
 
   test("without a quota nobody asks for your cash", () => {
     const { world, walkIn, toTeller } = start();
-    world.town.tellers = false;
+    world.town.systems.banks.open = false;
     world.score = 500;
     walkIn();
     toTeller();
     expect(world.teller()).toBeNull();
     expect(world.deposit()).toBe(false);
     expect(world.score).toBe(500);
+    world.law.heat = 4;
+    expect(world.unwanted, "nor says that they have heat").toBeNull();
+    world.town.systems.banks.open = true;
+    expect(world.unwanted).toBe("wary");
   });
 
   test("with heat you walk in, but no teller takes your cash until the police forgot you", () => {
-    const { world, run, walkIn, toTeller } = start();
+    const { world, hero, run, walkIn, toTeller } = start();
     world.score = 300;
     world.law.heat = 4;
     expect(walkIn()).not.toBeNull();
@@ -89,9 +93,14 @@ describe("in a bank", () => {
     run(0.1);
     expect(world.unwanted).toBeNull();
     expect(world.deposit()).toBe(true);
-    // With empty pockets there is nothing to say about it.
+    // With empty pockets there is nothing to say about it, and not to somebody on the floor.
     world.law.heat = 1;
-    world.score = 0;
+    world.score = 1;
+    expect(world.unwanted).toBe("wary");
+    hero.down = 1;
+    expect(world.unwanted).toBeNull();
+    hero.down = 0;
+    world.score = 0.9;
     expect(world.unwanted).toBeNull();
   });
 
@@ -125,11 +134,11 @@ describe("with others", () => {
     room.run(0.5);
     const [a, b] = room.pages;
     if (!a || !b) throw new Error("Nobody there");
-    for (const p of [a, b]) p.mirror.tellers = true;
+    for (const p of [a, b]) p.mirror.systems.banks.open = true;
     room.live.guests.get(b.id)?.earned(900);
     room.run(0.5);
     expect(b.me.score).toBeGreaterThan(0);
-    b.mirror.deposit();
+    b.mirror.systems.banks.deposit();
     room.run(0.5);
     expect(room.live.tellers, "from the street").toEqual([]);
 
