@@ -34,7 +34,15 @@ export function wheels(o: Solids, l: number, d: number) {
       o.box([a - 0.05, a + 0.05], [b - 0.05, b + 0.05], [0, 0.14], DARK);
 }
 /** Something round and flat with a rim. */
-export function dish(o: Solids, a: number, b: number, r: number, z: number, rim: Colour, inner: Colour) {
+export function dish(
+  o: Solids,
+  a: number,
+  b: number,
+  r: number,
+  z: number,
+  rim: Colour,
+  inner: Colour,
+) {
   o.round(a, b, r, [z, z + 0.03], rim);
   o.round(a, b, r * 0.74, [z + 0.03, z + 0.04], inner);
 }

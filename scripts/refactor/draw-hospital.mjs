@@ -36,8 +36,7 @@ const COLOURS = [
 ];
 const HELPERS = ["roll", "pick", "by", "wheels", "dish"];
 
-const shown = (file, names, why) =>
-  names.map((name) => ({ file: `${FILE}/${file}`, name, why }));
+const shown = (file, names, why) => names.map((name) => ({ file: `${FILE}/${file}`, name, why }));
 const part = (file, about, names) => ({ from: FILE, to: `${FILE}/${file}`, about, names });
 
 const PLAN = {
