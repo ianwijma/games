@@ -3,7 +3,8 @@ import { num, type Setting, ZONE_LABELS, type ZoneName } from "./kinds";
 
 /** Starting values per zone, from docs/crime-or-die/map.md section 1. */
 type Shared = Exclude<ZoneName, "airport" | "ultra-rich">;
-export const isShared = (zone: ZoneName): zone is Shared => zone !== "airport" && zone !== "ultra-rich";
+export const isShared = (zone: ZoneName): zone is Shared =>
+  zone !== "airport" && zone !== "ultra-rich";
 const ZONE_START: Record<Shared, number[]> = {
   // share, floors min, floors max, block depth, block length, lot width, lot depth, cover, setback,
   // alleys between lots, empty, alley behind the lots, hidden courts
