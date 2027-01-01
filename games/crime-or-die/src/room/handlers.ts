@@ -9,12 +9,12 @@
  * `hear`: in handcuffs nobody gets in or out of a car.
  */
 import { BANKS } from "../features/banks/host";
+import { BURGLARY } from "../features/burglary/host";
 import { CALLERS } from "../features/callers/host";
 import { RACES } from "../features/races/host";
 import type { Handlers, Hears } from "./handler";
 import { BOATS } from "./hear/boats";
 import { BREAKING } from "./hear/breaking";
-import { BURGLARY } from "./hear/burglary";
 import { CASINO } from "./hear/casino";
 import { CRIME } from "./hear/crime";
 import { DRIVING } from "./hear/driving";

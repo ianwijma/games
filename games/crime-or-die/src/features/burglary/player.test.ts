@@ -1,15 +1,17 @@
 /**
  * Somebody at a door of a hotel that is not theirs, on paper: from where they can pick it and go through the room, how long they have to
- * hold the button, and when they begin again. What the town does with it: `play/burglary.test.ts`.
+ * hold the button, and when they begin again. What the town does with it: `rules.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { STEP } from "../../drive/car";
+import type { Indoors } from "../../play/indoors";
+import { Rooms } from "../../play/indoors/rooms";
 import { Inside } from "../../shops/inside";
 import type { Lock } from "../../shops/roomparts";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
-import { searchSpot } from "../burglary";
-import type { Indoors } from "../indoors";
+import { Burgling } from "./player";
+import { searchSpot } from "./rules";
 import {
   FLOOR,
   floorOf,
@@ -21,9 +23,7 @@ import {
   RIGHT,
   roomWith,
   SLANT,
-} from "../testburglary";
-import { Burgling } from "./breaking";
-import { Rooms } from "./rooms";
+} from "./testburglary";
 
 /** Somebody on that floor, with both feet on the ground and nothing in their hands. */
 function begin(locks: readonly Lock[] = LOCKS, floor: Unit = FLOOR) {

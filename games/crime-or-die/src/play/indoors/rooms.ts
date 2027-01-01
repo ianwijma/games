@@ -1,6 +1,6 @@
 /**
  * The rooms of a hotel that are open for somebody: one that they rent, and one of which they kick the door in or pick the lock. How they
- * pick it, and what they find in there, is in `breaking.ts`. No screen.
+ * pick it, and what they find in there, is in `features/burglary/player.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
 import { levelsOf, roomOf } from "../../shops/floors";

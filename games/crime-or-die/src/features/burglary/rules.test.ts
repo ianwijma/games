@@ -1,12 +1,11 @@
 /**
  * Breaking into the rooms of a hotel, on paper: from where it is just possible and where it just is not, what is in which room, who hears
- * it, and when a room is worth something again. In a real motel, with a page for each player: `room/burglary.test.ts`.
+ * it, and when a room is worth something again. In a real motel, with a page for each player: `motel.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { pinsIn } from "../map/testpins";
-import type { HotelStyle } from "../shops/hotelsite";
-import { lootOf, lootText, searchSpot } from "./burglary";
-import { LOOT } from "./loot";
+import { pinsIn } from "../../map/testpins";
+import type { HotelStyle } from "../../shops/hotelsite";
+import { lootOf, lootText, searchSpot } from "./rules";
 import {
   FLOOR,
   floorOf,
@@ -19,8 +18,9 @@ import {
   SLANT,
   type Spot,
 } from "./testburglary";
+import { LOOT } from "./types";
 
-const holds = pinsIn(new URL("./burglary.json", import.meta.url));
+const holds = pinsIn(new URL("./rules.json", import.meta.url));
 /** A corridor with so many rooms, all locked. */
 const ROOMS = Array.from({ length: 16 }, (_, k) => lockAt(201 + k, 2 + k, 9));
 const [LOCK_101, LOOT_101] = ["lock:0:12:1#101", "loot:0:12:1#101"];
@@ -238,13 +238,15 @@ describe("who hears it", () => {
   });
 
   test("counts all floors of one hotel, whoever it was, and not those of another", () => {
-    const [up, far] = [floorOf({ level: 2 }), floorOf({ house: 13 })];
     const same = paperHotel(ROOMS);
-    same.robs(other, same.guest("bo"), up);
+    same.robs(other, same.guest("bo"), floorOf({ level: 2 }));
     expect(isHeard(same.robs(soon))).toBe(true);
-    const apart = paperHotel(ROOMS);
-    apart.robs(other, apart.ann, far);
-    expect(isHeard(apart.robs(soon))).toBe(false);
+    // The second one has the same number as this hotel, and is on another island.
+    for (const where of [{ house: 13 }, { island: 1 }]) {
+      const apart = paperHotel(ROOMS);
+      apart.robs(other, apart.ann, floorOf(where));
+      expect(isHeard(apart.robs(soon)), JSON.stringify(where)).toBe(false);
+    }
   });
 
   test("forgets it as soon as a room is worth something again", () => {

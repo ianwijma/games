@@ -1,5 +1,5 @@
 /** A door of a hotel that somebody broke open, and a room that they went through. */
-import type { Handlers, Hears } from "../handler";
+import type { Handlers, Hears } from "../../room/handler";
 
 const hotelRoom: Hears<"door" | "search"> = (host, v, r) => {
   const { town } = host;

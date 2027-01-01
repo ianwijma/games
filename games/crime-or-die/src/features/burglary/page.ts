@@ -3,12 +3,12 @@
  * who heard it, comes back from the owner's device.
  */
 import { hashText } from "../../map/num";
-import { Burglaries } from "../../play/burglary";
 import type { Guest } from "../../play/guest";
+import type { Happenings } from "../../room/happening";
+import type { PageTown } from "../../room/pagetown";
 import { shopId } from "../../shops/company";
 import type { Unit } from "../../shops/unit";
-import type { Happenings } from "../happening";
-import type { PageTown } from "../pagetown";
+import { Burglaries } from "./rules";
 
 export class BurglariesOnPage extends Burglaries {
   declare protected readonly town: PageTown;
