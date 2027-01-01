@@ -1,4 +1,4 @@
-/** All patrol cars together: from where their crews look, and which way. Their turns and how they go home are in `play/policelists.test.ts`. */
+/** All patrol cars together: from where their crews look, and which way. Their turns and how they go home are in `play/policelists-look.test.ts`. */
 import { expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
