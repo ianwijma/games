@@ -50,14 +50,18 @@ const read = (text) => {
     const from = own[0]?.pos ?? node.getStart();
     return text.slice(from, node.end);
   };
+  /** What it takes from outside: not what it makes itself, such as a parameter with the name of a helper, and not `o.box`. */
   const namesIn = (node) => {
-    const all = new Set();
+    const [all, own] = [new Set(), new Set()];
     const walk = (n) => {
-      if (ts.isIdentifier(n)) all.add(n.text);
+      if (ts.isIdentifier(n)) {
+        if (n.parent.name !== n) all.add(n.text);
+        else if (!ts.isPropertyAccessExpression(n.parent)) own.add(n.text);
+      }
       ts.forEachChild(n, walk);
     };
     walk(node);
-    return all;
+    return all.difference(own);
   };
   const things = new Map();
   /** In the order of the file: each top-level constant or function that is no import and no list of things. */
