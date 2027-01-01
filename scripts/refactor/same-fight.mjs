@@ -270,9 +270,10 @@ function seen(all, town, flow, asked) {
       s.far,
       s.gone,
       s.lies,
+      s.shop,
       all.indexOf(s.by),
     ]),
-    burns: shells.pools.map((p) => [...spot(p), p.left, all.indexOf(p.by)]),
+    burns: shells.pools.map((p) => [...spot(p), p.left, p.shop, p.wide, all.indexOf(p.by)]),
     trees: fire.all.length,
     hit: helicopters.flying?.whole ?? null,
   });
