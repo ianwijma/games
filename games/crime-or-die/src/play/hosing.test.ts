@@ -28,6 +28,7 @@ interface Team {
 interface Inside {
   teams: Team[];
   floorOf(u: Unit): Floor;
+  doorsTo(floor: Floor, to: { x: number; y: number }, burns: boolean): readonly unknown[];
 }
 let p: PaperHoses;
 let units: PaperHoses["units"];
@@ -42,6 +43,12 @@ const team = (k: number) => inside().teams[k] as Team;
 function lights(u: Unit, a: number, b: number): Flame {
   p.spread.catches(...p.at(u, a, b), 0, p.numberOf(u), 1, null);
   return p.spread.all.at(-1) as Flame;
+}
+/** The same, and the flame exactly there. */
+function flameAt(u: Unit, a: number, b: number): Flame {
+  const f = lights(u, a, b);
+  const [x, y] = p.at(u, a, b);
+  return Object.assign(f, { x, y });
 }
 const called = (f: Flame | null) => f && p.called(f.at.key);
 /** An engine before the building of this shop. It stands left of the middle. */
@@ -298,14 +305,40 @@ describe("a firefighter picks", () => {
     expect(picks(M2, 10, 7)).toBe(above);
   });
 
-  test("from the street a ground floor costs nothing extra, and one upstairs does", () => {
+  /** What one of them picks who stands there. */
+  const from = (run: Run, w: { x: number; y: number }, u: Unit | null) => {
+    Object.assign(team(0), { floor: u && inside().floorOf(u), target: null, picked: 0 });
+    Object.assign(team(0).w, { x: w.x, y: w.y, indoors: team(0).floor });
+    p.hoses.works(run);
+    return team(0).target;
+  };
+  test("rather 23 metres away on their own floor than right above their head", () => {
     const { M0, M1 } = units;
-    const above = lights(M1, 6, 1);
-    const ground = lights(M0, 19, 13);
+    const own = flameAt(M0, 19.7, 13.7);
+    flameAt(M1, 0.5, 0.5);
     const run = engine(M0, 1);
     p.hoses.works(run);
-    expect(team(0).target).toBe(ground);
-    expect(above).not.toBe(ground);
+    const [x, y] = p.at(M0, 0.5, 0.5);
+    expect(from(run, { x, y }, M0)).toBe(own);
+  });
+  test("in their own shop rather than behind the wall of the one beside it", () => {
+    const { A, B } = units;
+    const own = flameAt(A, 1, 1);
+    flameAt(B, 1, 3);
+    const run = engine(A, 1);
+    p.hoses.works(run);
+    const [x, y] = p.at(A, 9, 3);
+    expect(from(run, { x, y }, A)).toBe(own);
+  });
+  test("from the street a ground floor costs nothing extra, and one upstairs does", () => {
+    const { M0, M1 } = units;
+    // 6.1 metres, and the stairs. And 30.1 metres on the ground.
+    flameAt(M1, 0.2, 0.2);
+    const ground = flameAt(M0, 19.9, 13.9);
+    const run = engine(M0, 1);
+    p.hoses.works(run);
+    const [x, y] = p.inHouse(M0.house, -5, -3);
+    expect(from(run, { x, y }, null)).toBe(ground);
   });
 
   test("nothing in another building: then they stand still", () => {
@@ -374,14 +407,54 @@ describe("the water", () => {
     expect([team(0).sprays, team(0).target]).toEqual([true, f]);
   });
 
-  test("keeps them at the same flame until it is out, whatever burns closer", () => {
+  test("keeps them at the same flame, but not when another one is more than four metres closer", () => {
     const { f, run } = before(5);
     const close = lights(units.H, 11, 15);
-    p.flow.now += 5;
-    p.hoses.works(run);
-    expect(team(0).target).toBe(f);
+    const stands = (a: number) => {
+      const [x, y] = p.at(units.H, a, 15);
+      Object.assign(close, { x, y });
+      p.flow.now += 5;
+      p.hoses.works(run);
+      return called(team(0).target);
+    };
+    // They stand at 12, and the first one is at 17. An old bug, issue #618: `pick` asks whether they spray, but by then that is off for
+    // this tick. Who repairs it changes the second line.
+    expect(stands(10.9)).toBe(called(f));
+    expect(stands(11.1)).toBe(called(close));
+    Object.assign(team(0), { target: f });
+    // Once it is out they go on to the next one at once.
     p.spread.quench((x, y) => x === f.x && y === f.y);
     p.hoses.works(run);
+    expect(team(0).target).toBe(close);
+  });
+
+  test("does not come sooner because the way through a building is long", () => {
+    const { H } = units;
+    // A wall from the right side to two metres from the left one, and the flame right behind it.
+    const room = p.rooms.get(H.key);
+    const wall = { a0: 2, a1: 32, b0: 14.9, b1: 15.1, wall: true, high: 9, key: "a wall" };
+    room?.pieces.push(wall as never);
+    const grid = gridOf(H);
+    grid.fill(grid.col(2), grid.row(14.9), grid.cols, grid.row(15.1) + 1, 1);
+    lights(H, 29, 17);
+    const run = engine(H, 1);
+    p.hoses.works(run);
+    put(0, H, 29, 12);
+    const seconds = p.works(run, 30, () => team(0).sprays);
+    expect(seconds).toBeGreaterThan(10);
+    expect(between(team(0).w, team(0).target as Flame)).toBeLessThan(5.2);
+  });
+
+  test("a closer flame does not make them wait again: they stood still all the same", () => {
+    const { A } = units;
+    lights(A, 8.6, 7);
+    const run = engine(A, 1);
+    p.hoses.works(run);
+    put(0, A, 2.88, 2);
+    gridOf(A).cells.fill(1);
+    p.works(run, 1.3);
+    const close = lights(A, 2.88, 5);
+    expect(p.works(run, 5, () => team(0).sprays)).toBeLessThan(1.5);
     expect(team(0).target).toBe(close);
   });
 
@@ -482,18 +555,19 @@ describe("on the way in", () => {
     const run = engine(H, 1);
     // Round the left side of the building, 2.4 metres from its walls.
     expect(corners(run, H)).toEqual([
-      ...["to street -2.4,-2.4", "to street -2.4,32.4", "to street 16,31.1", "H 16,29"],
+      ...["0.1: to street -2.4,-2.4", "2.6: to street -2.4,32.4", "10.1: to street 16,31.1"],
+      "13.9: H 16,29",
     ]);
   });
   /** Where they are each time they look for another corner, and where they get in. */
   function corners(run: Run, { house }: Unit) {
     const all: string[] = [];
     let last: unknown = null;
-    p.works(run, 60, () => {
+    p.works(run, 60, (after) => {
       const { floor, via, w } = team(0);
       const now = via && street(via.x, via.y, house);
-      if (floor) all.push(p.where(w, house));
-      else if (now && now !== last) all.push(`to ${now}`);
+      if (floor) all.push(`${after.toFixed(1)}: ${p.where(w, house)}`);
+      else if (now && now !== last) all.push(`${after.toFixed(1)}: to ${now}`);
       last = now;
       return floor !== null;
     });
@@ -509,11 +583,13 @@ describe("on the way in", () => {
     const [x, y] = p.inHouse(H.house, 30, -5);
     Object.assign(run.crew?.[0] ?? {}, { x, y });
     expect(corners(run, H)).toEqual([
-      ...["to street 34.4,-2.4", "to street 34.4,32.4", "to street 30,31.1", "H 30,29"],
+      ...["0.1: to street 34.4,-2.4", "0.6: to street 34.4,32.4", "7.6: to street 30,31.1"],
+      "8.5: H 30,29",
     ]);
   });
 
-  test("the hose does not go round a building: it is pulled straight at once, as it always was", () => {
+  // An old bug, issue #617: who repairs it changes the number at the end.
+  test("the hose does not go round a building: it is pulled straight at once", () => {
     const { H } = units;
     doors(H, [16, 0, 0, -1], [16, 30, 0, 1]);
     blocks(H, 14, 16);
@@ -531,18 +607,28 @@ describe("on the way in", () => {
     const { H } = units;
     doors(H, [16, 0, 0, -1], [16, 30, 0, 1]);
     blocks(H, 14, 16);
-    lights(H, 16, 25);
+    lights(H, 16, 19);
     const run = engine(H, 1);
     p.hoses.works(run);
-    put(0, H, 16, 8);
+    put(0, H, 16, 5);
     const places: string[] = [];
-    p.works(run, 40, () => {
+    p.works(run, 60, () => {
       const now = team(0).floor ? "inside" : "street";
       if (places.at(-1) !== now) places.push(now);
       return team(0).sprays;
     });
+    // From the back door they walk on to it: what was shut from the other side is not from here.
     expect(places).toEqual(["inside", "street", "inside"]);
-    expect(p.where(team(0).w, H.house)).toMatch(/^H 1\d(\.\d)?,2\d/);
+    expect(p.where(team(0).w, H.house)).toMatch(/^H 1\d(\.\d)?,2[3-5]/);
+  });
+
+  test("what a door leads to is known for each floor by itself", () => {
+    const { M0, M1 } = units;
+    const f = flameAt(M0, 17, 11);
+    const [low, high] = [inside().floorOf(M0), inside().floorOf(M1)];
+    gridOf(M1).cells.fill(1);
+    expect(inside().doorsTo(low, f, true)).toHaveLength(1);
+    expect(inside().doorsTo(high, f, true)).toHaveLength(0);
   });
 
   test("when there is no way at all they spray from where they are", () => {
@@ -600,6 +686,74 @@ describe("on the way in", () => {
     expect(goes(M0, 16, 4, M2, 17, 11)).toEqual(["M0 17,3", "M2 3,11"]);
     expect(goes(M2, 14, 5, M0, 19, 11)).toEqual(["M2 15,3", "M1 11,5", "M1 13,3", "M0 5,5"]);
     expect(goes(M2, 5, 5, M0, 19, 11)).toEqual(["M2 3,3", "M0 15,11"]);
+    // In the middle there are stairs both ways, and each time the wrong ones are closer.
+    expect(goes(M1, 13, 4, M2, 17, 5)).toEqual(["M1 7,9", "M2 15,9"]);
+    expect(goes(M1, 7, 8, M0, 8, 11)).toEqual(["M1 13,3", "M0 5,5"]);
+    expect(goes(M2, 4, 3, M1, 19, 11)).toEqual(["M2 15,3", "M1 11,5"]);
+  });
+
+  test("the door is the one that is closest to the stairs, and not to the flame upstairs", () => {
+    const { M0 } = units;
+    const enters =(change: () => void = () => {}) => {
+      p = paperHoses();
+      ({ units } = p);
+      doors(units.M0, [4, 0, 0, -1], [17, 0, 0, -1]);
+      change();
+      lights(units.M1, 19, 3);
+      const run = engine(units.M0, 1);
+      const [x, y] = p.inHouse(M0.house, 11, -4);
+      Object.assign(run.crew?.[0] ?? {}, { x, y });
+      p.works(run, 20, () => team(0).floor !== null);
+      // Which door that was: how far along the front.
+      return Number(p.where(team(0).w, M0.house).split(/[ ,]/)[1]);
+    };
+    // The stairs up are at 5,5.
+    expect(enters()).toBe(4);
+    // Behind that door somebody only sees them, and does not get there.
+    const shuts = () => {
+      const grid = gridOf(units.M0);
+      grid.fill(0, grid.row(2), grid.col(9), grid.row(3), 1);
+      grid.fill(grid.col(8.5), 0, grid.col(9), grid.row(3), 1);
+    };
+    expect(enters(shuts)).toBe(17);
+    // No stairs at all: then the closest door.
+    const halls = () => p.rooms.get(M0.key)?.room.halls;
+    expect(enters(() => halls()?.lifts.splice(0))).toBe(17);
+  });
+
+  test("they look where they go, on the street and inside, and go on looking there when they stand still", () => {
+    const { A } = units;
+    lights(A, 1, 7);
+    const run = engine(A, 1);
+    const { w } = (p.hoses.works(run), team(0));
+    let [x, y] = [w.x, w.y];
+    let [street_, indoors] = [0, 0];
+    p.works(run, 20, () => {
+      const [ex, ey] = [w.x - x, w.y - y];
+      const far = Math.hypot(ex, ey);
+      // Not the step through the door, nor one round a corner.
+      if (far > 0.46 && far < 0.48) {
+        expect(w.dx).toBeCloseTo(ex / far, 5);
+        expect(w.dy).toBeCloseTo(ey / far, 5);
+        if (w.indoors) indoors++;
+        else street_++;
+      }
+      [x, y] = [w.x, w.y];
+      return team(0).sprays;
+    });
+    expect([street_ > 5, indoors > 3]).toEqual([true, true]);
+    // Nowhere to go: they do not lose where they looked.
+    p = paperHoses();
+    ({ units } = p);
+    lights(units.C, 5, 13);
+    const other = engine(units.C, 1);
+    p.works(other, 1);
+    const { w: still } = team(0);
+    const looked = [still.dx, still.dy];
+    p.town.wayRound = (o) => ({ x: o.x, y: o.y });
+    p.tick();
+    p.hoses.works(other);
+    expect([still.dx, still.dy]).toEqual(looked);
   });
 
   test("out of one shop and into the one beside it", () => {
@@ -759,13 +913,15 @@ describe("when it is out", () => {
     const run = engine(H, 1);
     p.works(run, 3);
     p.back(run, 30);
-    // Meanwhile nobody gets through behind the front door.
-    blocks(H, 1, 6);
+    // Meanwhile nobody gets through any more behind the front door.
+    const grid = gridOf(H);
+    grid.fill(grid.col(12), 0, grid.col(20), grid.row(1.5) + 1, 1);
+    grid.fill(grid.col(12), 0, grid.col(20), grid.row(6), 1);
     const again = engine(H, 1);
     again.blaze = run.blaze;
-    const asked = vi.spyOn(inside().floorOf(H), "doors");
-    p.hoses.works(again);
-    expect(asked).toHaveBeenCalled();
+    p.works(again, 30, () => team(0).floor !== null);
+    // Through the one in the side.
+    expect(p.where(team(0).w, H.house)).toMatch(/^H 1,/);
   });
 });
 
