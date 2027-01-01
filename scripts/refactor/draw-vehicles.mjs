@@ -47,8 +47,7 @@ const LISTS = [
   { name: "BIKES", keys: ["fairway-robbery", "zizzer", "gravelgrin"] },
 ];
 
-const shown = (file, names, why) =>
-  names.map((name) => ({ file: `${FILE}/${file}`, name, why }));
+const shown = (file, names, why) => names.map((name) => ({ file: `${FILE}/${file}`, name, why }));
 const part = (file, about, names) => ({ from: FILE, to: `${FILE}/${file}`, about, names });
 
 const PLAN = {
