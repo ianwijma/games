@@ -69,7 +69,7 @@ export type SeatPage = AnyPage & {
 /** For what goes up with every message, in `saying.ts`. */
 export type SayingPage = AnyPage & {
   /** What the owner's device did not confirm yet, and the number of the first of those. */
-  readonly reports: readonly Report[];
+  readonly reports: Report[];
   readonly first: number;
   /** Nothing came in yet, or not since a break. And the page is new, so it does not know what they have. */
   readonly fresh: boolean;
