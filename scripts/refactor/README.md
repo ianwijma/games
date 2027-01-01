@@ -70,7 +70,7 @@ For part Q2. **The code of a city does not eat everything,** so a cut of the map
 node scripts/refactor/map-parts.mjs <step>                         # the move. A commit of its own
 node scripts/refactor/map-parts.mjs <step> --verify <the commit before the move>
 node scripts/refactor/same-cities.mjs --base <the base>            # 5 minutes. Has to end with "The same:"
-node scripts/refactor/same-cities.mjs --misses lots.ts             # which lines of that file does none of those cities run?
+node scripts/refactor/same-cities.mjs --misses lots                # which lines of that file and its folder does none of those cities run?
 taskset -c 3 node scripts/refactor/same-cities.mjs --base <the base> --time 8
 ```
 

@@ -3,11 +3,12 @@
 //
 //   node scripts/refactor/same-cities.mjs --base <folder> [--dice 110]   both sides, all cities
 //   node scripts/refactor/same-cities.mjs --bites                        does it see a mistake? Plants one at a time, here
-//   node scripts/refactor/same-cities.mjs --misses lots.ts --misses quays.ts     what code of these do its cities never run?
+//   node scripts/refactor/same-cities.mjs --misses lots --misses quays   what code of these files and folders do its cities never run?
 //   taskset -c 3 node scripts/refactor/same-cities.mjs --base <folder> --time 8
 //
 //   --base   Another checkout, with its own install: how it was.
 //   --dice   How many cities with settings by dice, on top of all presets and a few by hand.
+//   --only   Only the cities whose name begins with this, to try something: "Dusk City", "dice 7".
 //   --time   So many turns of each side, each in a process of its own, and how long a city takes. It compares nothing.
 //
 // The code of a city does not eat everything: not the kind of a shore, the labels, the exits of a station or the harbours of `quays.ts`.
@@ -21,7 +22,7 @@
 // **What it does not see:** whether two things in a city are the same object, and code that none of these cities comes by: `--misses`.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { Session } from "node:inspector/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -36,6 +37,7 @@ const { values } = parseArgs({
     dice: { type: "string", default: "110" },
     bites: { type: "boolean", default: false },
     misses: { type: "string", multiple: true },
+    only: { type: "string", default: "" },
     time: { type: "string" },
     // For the processes that this one starts: which checkout makes its cities, and which one is timed.
     make: { type: "string" },
@@ -128,14 +130,17 @@ function rolled(k, { defaults, MAP_SETTINGS, RAISED }) {
   // Highways on legs are switched off and have no setting, but their code is there.
   return k % 8 === 0 ? { ...settings, ...RAISED } : settings;
 }
-function* citiesOf(program, dice) {
+function* citiesOf(program) {
+  for (const one of allCities(program)) if (one[0].startsWith(values.only)) yield one;
+}
+function* allCities(program) {
   const { defaults, PRESETS, RAISED, fromQuery } = program;
   for (const { name, settings } of PRESETS) yield [name, { ...defaults(), ...settings }];
   const without = { "nature-island": false, "boat-islands": "none", "prison-island": false };
   yield ["without islands that have no bridge", { ...defaults(), ...without }];
   yield ["of generator 12", fromQuery("?generator=12").settings];
   yield ["with highways on legs", { ...defaults(), ...RAISED }];
-  for (let k = 1; k <= dice; k++) yield [`dice ${k}`, rolled(k, program)];
+  for (let k = 1; k <= Number(values.dice); k++) yield [`dice ${k}`, rolled(k, program)];
 }
 
 /** A code for every field, by its path. Of a list all in one: `islands[0].transit.stops[].name`. */
@@ -245,7 +250,7 @@ const othersOf = (was, is) =>
 
 async function compares(base) {
   const [old, now] = [resolve(base), ROOT].map((root) =>
-    linesOf("--make", root, "--dice", values.dice),
+    linesOf("--make", root, "--dice", values.dice, "--only", values.only),
   );
   let [many, others, fields] = [0, 0, 0];
   for (;;) {
@@ -327,14 +332,14 @@ async function bites() {
 
 // --- What no city comes by ---
 
-/** The code of these files that none of the cities runs, with the lines as they stand in the program that was made of it. */
+/** The code of these files and their folders that none of the cities runs, as it stands in the program that was made of it. */
 async function misses(names) {
   const session = new Session();
   session.connect();
   await session.post("Profiler.enable");
   await session.post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
   const program = await programOf(ROOT);
-  for (const [, settings] of citiesOf(program, Number(values.dice))) {
+  for (const [, settings] of citiesOf(program)) {
     fieldsOf(program, settings);
     await new Promise((done) => setImmediate(done));
   }
@@ -348,19 +353,26 @@ async function misses(names) {
   for (const { startOffset, endOffset, count } of ranges) {
     ran.fill(count > 0 ? 1 : 0, Math.max(0, startOffset - shift), Math.max(0, endOffset - shift));
   }
-  let [at, file, never] = [0, "", 0];
+  let [at, file, never, looked] = [0, "", 0, 0];
+  const found = new Set();
   for (const line of program.text.split("\n")) {
     const from = at;
     at += line.length + 1;
-    file = /^\/\/#region (.*)/.exec(line)?.[1] ?? file;
-    if (!names.some((name) => file.endsWith(`map/${name}`))) continue;
-    // Brackets and comments are no code.
-    const isMissed = [...line].some((c, k) => /\w/.test(c) && !ran[from + k]);
-    if (!isMissed || /^\s*(\/?\*|\/\/)/.test(line)) continue;
+    // The line that the bundler writes above the code of each file.
+    file = /^\s*\/\/(?:#region)? (\S+\.\w+)$/.exec(line)?.[1] ?? file;
+    const own = file.split("src/map/")[1];
+    const name = own && names.find((one) => own === `${one}.ts` || own.startsWith(`${one}/`));
+    if (!name || /^\s*(\/?\*|\/\/)/.test(line)) continue;
+    found.add(name);
+    looked++;
+    // Brackets are no code.
+    if (![...line].some((c, k) => /\w/.test(c) && !ran[from + k])) continue;
     never++;
-    console.log(`${file.split("map/").at(-1)}: ${line.trim()}`);
+    console.log(`${own}: ${line.trim()}`);
   }
-  console.log(`${never} lines that no city comes by`);
+  const gone = names.filter((name) => !found.has(name));
+  if (gone.length > 0) throw new Error(`Not in the program: ${gone.join(", ")}`);
+  console.log(`${never} of ${looked} lines that no city comes by`);
 }
 
 // --- How long it takes ---
@@ -403,7 +415,7 @@ async function times(base, turns) {
 if (values.make) {
   const program = await programOf(values.make, { all: true });
   console.log(JSON.stringify({ name: "exports", codes: exportsOf(program) }));
-  for (const [name, settings] of citiesOf(program, Number(values.dice))) {
+  for (const [name, settings] of citiesOf(program)) {
     console.log(JSON.stringify({ name, codes: fieldsOf(program, settings) }));
     // Without a pause every city stays in memory.
     await new Promise((done) => setImmediate(done));
