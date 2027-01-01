@@ -84,7 +84,7 @@ import {
   wayRound,
   waysRound,
 } from "./town/blows";
-import { berth, berthAt, boatsNear, marinas, mooringNear, waterDoors } from "./town/boats";
+import { berth, berthAt, boatsNear, marinas, mooringNear } from "./town/boats";
 import {
   again,
   allJump,
@@ -1040,8 +1040,9 @@ export class Town {
   berth(k: Kerb): Spot | null {
     return berth(this, k);
   }
+  /** The doors of the safehouses at the water. A line here, because the rafts ask it too: they stay clear of those. */
   get waterDoors(): readonly WaterDoor[] {
-    return waterDoors(this);
+    return this.systems.safehouses.waterDoors;
   }
   mooringNear(x: number, y: number): Kerb | undefined {
     return mooringNear(this, x, y);
@@ -1061,7 +1062,6 @@ export class Town {
   }
 
   readonly berths = new Map<string, Spot | null>();
-  byWater: readonly WaterDoor[] | null = null;
   havens: readonly Marina[] | null = null;
   /** When a car of a tram exploded last. */
   lastTram = -9;

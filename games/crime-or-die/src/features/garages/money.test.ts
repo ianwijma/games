@@ -4,12 +4,12 @@
  * from their page. Everything else is the game itself, over a tiny city of which one door leads to a safehouse that is only there on paper.
  */
 import { describe, expect, test } from "vitest";
-import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { badgeOf, DEALS, type Deal, type Garage, type Owned, STOCK } from "../play/garage";
-import { game } from "./game";
-import { about, TestDay } from "./testday";
-import type { Visitor } from "./visitor";
-import { NEUTRAL, type Report } from "./wire";
+import { type Rgb, vehicleOf } from "../../drive/vehicles";
+import { badgeOf, DEALS, type Deal, type Garage, type Owned, STOCK } from "../../play/garage";
+import { game } from "../../room/game";
+import { about, TestDay } from "../../room/testday";
+import type { Visitor } from "../../room/visitor";
+import { NEUTRAL, type Report } from "../../room/wire";
 
 const numberOf = (name: string) => STOCK.findIndex((s) => s.name === name);
 const [BIKE, VAN, BOAT] = [numberOf("gravelgrin"), numberOf("packhorse"), numberOf("splashback")];

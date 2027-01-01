@@ -11,6 +11,7 @@ import { Hopping, Mooring } from "../features/boats/player";
 import { closestDealer, saleHere, sell, visitDealer } from "../features/dealers/player";
 import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "../features/finds/player";
+import { Nitro } from "../features/garages/player";
 import { Robbing } from "../features/holdups/player";
 import { Chores } from "../features/jobs/player";
 import type { JobSight } from "../features/jobs/types";
@@ -74,9 +75,9 @@ import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/fa
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
 import { Fallen, Helping, Waking } from "./world/health";
-import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
+import { usesWaterDoor, waterDoor } from "./world/safehouse";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, rivalIn, shares, visitors } from "./world/strangers";
@@ -95,7 +96,6 @@ import {
   visitStop,
 } from "./world/visits";
 import { around, walk } from "./world/walking";
-import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
 
 export { boxesOf } from "./boxes";
@@ -681,7 +681,7 @@ export class World extends Indoors implements Guest {
     return visitStop(this, system);
   }
 
-  // --- The door of a safehouse at the water: see `world/waterdoor.ts` ---
+  // --- The door of a safehouse at the water: see `world/safehouse.ts` ---
 
   waterDoor(): WaterDoor | null {
     return waterDoor(this);
@@ -1054,7 +1054,7 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- Nitro: see `world/nitro.ts` ---
+  // --- Nitro: see `features/garages/player.ts` ---
 
   get wild(): boolean {
     return this.bottles.wild;

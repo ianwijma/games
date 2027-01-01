@@ -1,15 +1,12 @@
 /**
- * What lies at the piers, from the map: where somebody can step into a boat, the closest ones and the marinas, and the hatches of the safehouses
- * by the water. Many ask these. A boat that came loose is in `features/boats/`, and who buys one in `features/dealers/`. No screen.
+ * What lies at the piers, from the map: where somebody can step into a boat, the closest ones and the marinas. Many ask these. A boat that
+ * came loose is in `features/boats/`, who buys one in `features/dealers/`, and the hatch of a safehouse in `play/waterdoor.ts`. No screen.
  */
-import type { House } from "../../map/finder";
-import { denDoor, densOf } from "../../shops/den";
 import { ashore } from "../afloat";
 import type { Kerb } from "../kerb";
 import { type Marina, marinasOf } from "../marinas";
 import { boxOfKerb } from "../nearby";
 import type { Town } from "../town";
-import { type WaterDoor, waterDoorsOf } from "../waterdoor";
 import type { Spot } from "./piers";
 
 /** Where somebody stands dry who wants to get in a boat at a pier. Null: only from the water. */
@@ -69,31 +66,4 @@ export function berthAt(
     if (at) return { ...at, key: k.key };
   }
   return null;
-}
-
-/** The hatches by the water that go to a safehouse. */
-export function waterDoors(town: Town): readonly WaterDoor[] {
-  if (town.byWater) return town.byWater;
-  const { flow, ground, stands } = town;
-  const inHouse = ({ x: hx, y: hy, ux, uy, width, depth }: House, x: number, y: number) => {
-    const [ex, ey] = [x - hx, y - hy];
-    const [along, deep] = [Math.abs(ex * ux + ey * uy), Math.abs(ey * ux - ex * uy)];
-    return along < width / 2 + 0.6 && deep < depth / 2 + 0.6;
-  };
-  const blocked = (x: number, y: number) =>
-    [...flow.finder.housesIn(x, y, x, y)].some((h) => inHouse(h, x, y)) ||
-    stands
-      .kerbsNear(x, y)
-      .some((k) => k.what !== "car" && Math.hypot(k.x - x, k.y - y) < (k.round ?? 0.5) + 0.3) ||
-    flow.roads
-      .stretchesIn(x - 60, y - 60, x + 60, y + 60)
-      .some((s) => s.line.nearest(x, y).off < s.half);
-  const doors = densOf(flow.city).map((unit) => {
-    const [x, y] = denDoor(unit);
-    return [unit, { x, y }] as const;
-  });
-  const { moored } = stands;
-  const shore = { moored, wet: ground.wet, blocked, berth: (k: Kerb) => town.berth(k) };
-  town.byWater = waterDoorsOf(doors, shore);
-  return town.byWater;
 }

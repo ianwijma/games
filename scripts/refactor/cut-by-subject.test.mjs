@@ -342,6 +342,41 @@ test("what Vitest plays is counted by name, and not only how many there are", ()
   assert.deepEqual(otherNames(["a", "b", "b"], ["b", "c", "a"]), ["-1 b", "+1 c"]);
 });
 
+test("the rows of a test.each go over two files: together they are the old ones, each once", () => {
+  const old = `import { expect, test } from "vitest";
+
+const PARTS = 3;
+test.each(Array.from({ length: PARTS }, (_, part) => part))("part %i", (part) => {
+  expect(part).toBeLessThan(PARTS);
+}, 9_000);
+`;
+  const rows = (...both) => ({
+    from: "cli/all.test.ts",
+    into: both.map((own, k) => ({
+      file: ["all.test.ts", "more.test.ts"][k],
+      about: "/** Some. */",
+      takes: [{ each: "part", rows: own }],
+    })),
+  });
+  const plan = rows([0, 2], [1]);
+  const files = cut(old, plan);
+  assert.deepEqual(problems(old, files, plan), []);
+  assert.match(files.get("cli/all.test.ts"), /const PARTS = 3;\ntest\.each\(\[0,2\]\)\("part %i"/);
+  for (const wrong of [rows([0], [1]), rows([0, 1], [1, 2]), rows([0, 2], [3])])
+    assert.match(problems(old, cut(old, wrong), wrong).join(), /Other rows: part %i/);
+  const change = (before, after) => {
+    const text = files.get("cli/more.test.ts");
+    assert.ok(text.includes(before));
+    const now = new Map(files).set("cli/more.test.ts", text.replace(before, after));
+    return problems(old, now, plan).join("\n");
+  };
+  assert.match(change("[1]", "[1, 0]"), /Other rows/);
+  assert.match(change("toBeLessThan", "toBeGreaterThan"), /more\.test\.ts, part %i/);
+  assert.match(change("9_000", "9_001"), /more\.test\.ts, part %i/);
+  assert.match(change("PARTS = 3", "PARTS = 4"), /in PARTS/);
+  assert.match(change("test.each([1])", "test"), /./);
+});
+
 test("a thing that is made once for all files, and not for each, is seen", () => {
   const files = cut(OLD, PLAN);
   const shared = files.get("src/testall.ts");

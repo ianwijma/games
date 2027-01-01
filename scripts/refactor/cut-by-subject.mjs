@@ -12,7 +12,8 @@
 //            `twice` names what is too small to share.
 //   into     The pieces. `file`, `about` for its top (without it: what the old file has there), and `takes`: first words of a title at the
 //            top of the file, of a `test` or of a whole `describe`, or `[first, last]` for all from the one to the other. For some tests of
-//            one `describe`: `{ of: "its first words", takes: [...] }`.
+//            one `describe`: `{ of: "its first words", takes: [...] }`. For some rows of a `test.each` at the top of the file:
+//            `{ each: "its first words", rows: [0, 1] }`. All rows together have to be the old ones, each once.
 //   tests    Names of functions in the file that make a test, and take its title first: `story("…", …)`.
 //
 // It stops when those words are not there exactly once, when a test goes nowhere, and when one goes to two files. And at every statement that it
@@ -233,9 +234,15 @@ function oneOf(list, words) {
 function taken(tests, takes) {
   const whole = [];
   const some = new Map();
+  const rows = new Map();
   for (const one of takes) {
     if (typeof one === "string") whole.push(oneOf(tests, one));
-    else if (Array.isArray(one)) {
+    else if (one.each) {
+      const own = oneOf(tests, one.each);
+      if (!rowsIn(own)) fail(`${one.each} is no test.each`);
+      whole.push(own);
+      rows.set(own, one.rows);
+    } else if (Array.isArray(one)) {
       const [first, last] = one.map((words) => tests.indexOf(oneOf(tests, words)));
       if (first >= last) fail(`The last one does not come after the first: ${one.join(" … ")}`);
       whole.push(...tests.slice(first, last + 1));
@@ -247,10 +254,27 @@ function taken(tests, takes) {
         one.takes,
       );
       if (inner.some.size > 0) fail(`${one.of}: only one describe deep`);
+      if (inner.rows.size > 0) fail(`${one.of}: only a test.each at the top of the file`);
       some.set(group, inner.whole);
     }
   }
-  return { whole, some };
+  return { whole, some, rows };
+}
+/** The rows of `test.each(rows)("…", …)`, as code. Undefined for any other test. */
+function rowsIn({ expression: { expression: called } }) {
+  const isEach = ts.isCallExpression(called) && /\.each$/.test(called.expression.getText());
+  return isEach ? called.arguments[0] : undefined;
+}
+/** The rows themselves: this code is run, with the constants of its file that it names. */
+function rowsOf(test, { maker }, checker) {
+  const node = rowsIn(test);
+  if (!node) return [];
+  const kept = new Set([node]);
+  for (const one of kept)
+    for (const symbol of named(checker, one)) if (maker.has(symbol)) kept.add(maker.get(symbol));
+  const before = [...kept].slice(1).sort((a, b) => a.pos - b.pos);
+  const code = `${before.map((s) => s.getText()).join("\n")}\nreturn ${node.getText()};`;
+  return new Function(ts.transpile(code, { target: ts.ScriptTarget.ES2022 }))();
 }
 
 /** The new files of one cut: their names and their text, as the program writes them. */
@@ -271,6 +295,8 @@ export function cut(text, { from, shared, into, tests: testers }) {
     const parts = pieces.flatMap((p) => p.some.get(t) ?? []);
     const wants =
       wholes === 0 && parts.length > 0 ? inside(t).statements.filter((s) => titled(s)) : [];
+    const inRows = pieces.filter((p) => p.rows.has(t)).length;
+    if (inRows > 0 && inRows === wholes && parts.length === 0) continue;
     if (wholes + (parts.length > 0 ? 1 : 0) !== 1) fail(`In ${wholes} files: ${titled(t).title}`);
     for (const s of wants) {
       const times = parts.filter((p) => p === s).length;
@@ -410,6 +436,11 @@ export function cut(text, { from, shared, into, tests: testers }) {
     const at = calls.length > 0 ? body.findIndex((s) => s.pos > made[0].pos) : -1;
     const code = body.map((s, k) => {
       const before = k === at ? call : "";
+      if (p.rows.has(s)) {
+        const old = rowsIn(s);
+        const own = JSON.stringify(p.rows.get(s));
+        return `${before}${text.slice(s.getFullStart(), old.getStart())}${own}${text.slice(old.getEnd(), s.getEnd())}`;
+      }
       if (!p.some.has(s)) return before + copy(s);
       const block = inside(s);
       const mine = block.statements.filter((i) => p.kept.has(i));
@@ -621,6 +652,19 @@ export function problems(before, now, { from, shared, into, tests: testers }) {
     return found;
   };
 
+  /** A test whose rows are in more than one file. */
+  const inRows = (title) =>
+    into.some((p) => p.takes.some((t) => t.each && title.startsWith(t.each)));
+  /** The same as `differs`. Of such a test without its rows: those are looked at together. */
+  const differsAsTest = (a, b, file) => {
+    if (!inRows(titled(a).title)) return differs(a, b, file);
+    if (!rowsIn(a) || !rowsIn(b)) return "it is no test.each";
+    const partsIn = ({ expression: call }) => [call.expression.expression, ...call.arguments];
+    const [x, y] = [partsIn(a), partsIn(b)];
+    if (x.length !== y.length) return "it takes something else";
+    return x.map((part, k) => differs(part, y[k], file)).find(Boolean) ?? null;
+  };
+
   // Every test is there once.
   const old1 = testsOf(was.source);
   const new1 = into.flatMap((p) =>
@@ -632,9 +676,15 @@ export function problems(before, now, { from, shared, into, tests: testers }) {
     if (!names.includes(name)) say(`${file} has a new test: ${name}`);
   for (const { name, node } of old1) {
     const own = new1.filter((t) => t.name === name);
-    if (own.length !== 1) say(`${own.length} times there: ${name}`);
+    if (inRows(name)) {
+      const all = own.flatMap((t) => rowsOf(t.node, is.get(t.file), fresh.checker));
+      const [then, today] = [rowsOf(node, was, old.checker), all].map((rows) =>
+        rows.map((row) => JSON.stringify(row)).sort(),
+      );
+      if (JSON.stringify(then) !== JSON.stringify(today)) say(`Other rows: ${name}`);
+    } else if (own.length !== 1) say(`${own.length} times there: ${name}`);
     for (const t of own) {
-      const what = differs(node, t.node, t.file);
+      const what = differsAsTest(node, t.node, t.file);
       if (what) say(`${t.file}, ${name}: ${what}`);
     }
   }
@@ -676,7 +726,7 @@ export function problems(before, now, { from, shared, into, tests: testers }) {
           `${what}, ${own.title}`,
         );
       } else {
-        const more = differs(o, s, file);
+        const more = own ? differsAsTest(o, s, file) : differs(o, s, file);
         if (more) say(`${what}: ${more}`);
         if (!sameComments(o, s)) say(`${what} has other comments: ${shortOf(s)}`);
       }
