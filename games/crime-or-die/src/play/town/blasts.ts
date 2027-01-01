@@ -97,7 +97,7 @@ function explode(town: Town, car: Loose) {
   const tank = car.trailer?.kind === "tank";
   car.damage = 100;
   car.fuse = -2;
-  town.kindle(null, car);
+  town.systems.fire.kindle(null, car);
   const { x, y } = car.trailer && tank ? car.trailer : car;
   if (tank) car.trailer = null;
   town.burst({ x, y, h: car.h }, bang, car.by, car);
@@ -133,7 +133,7 @@ export function burst(
     if (far > pushes) continue;
     if (k.what === "car") town.unpark(k);
     else if (k.what === "tree") {
-      if (far < wrecks * 1.3) town.kindle(k, null);
+      if (far < wrecks * 1.3) town.systems.fire.kindle(k, null);
     } else if (k.what === "loose") {
       town.stands.take(k.key, k.x, k.y);
       if (k.pole) town.show({ kind: "topple", x: k.x, y: k.y, h: k.h, vx: nx, vy: ny });

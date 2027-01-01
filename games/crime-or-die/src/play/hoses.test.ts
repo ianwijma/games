@@ -92,7 +92,7 @@ describe("firefighters inside", () => {
     while (flames() > 0 && seconds < 90) {
       run(0.1);
       seconds += 0.1;
-      const lines = world.town.hosesFor(viewer(null));
+      const lines = world.town.systems.fire.hosesFor(viewer(null));
       inside = Math.max(inside, crew().filter((w) => w.indoors).length);
       for (const { line, spray } of lines) {
         expect(line.length).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ describe("firefighters inside", () => {
       least = Math.min(least, ...crew().map((w) => (w.indoors ? 1 : 0)));
     }
     expect(crew()).toHaveLength(0);
-    expect(world.town.hosesFor(viewer(null))).toEqual([]);
+    expect(world.town.systems.fire.hosesFor(viewer(null))).toEqual([]);
     expect(flow.brigade.runs).toHaveLength(0);
   });
 
@@ -135,7 +135,7 @@ describe("firefighters inside", () => {
         for (let t = 0; t < 150 && flames() > 0; t += 0.2) {
           run(0.2);
           for (const v of [viewer(null), viewer(floor)]) {
-            for (const { line, spray } of world.town.hosesFor(v)) {
+            for (const { line, spray } of world.town.systems.fire.hosesFor(v)) {
               const end = line.at(-1);
               if (!spray || !end) continue;
               sprays++;
@@ -167,7 +167,9 @@ describe("firefighters inside", () => {
       expect(world.town.isSeen(viewer(up), w)).toBe(true);
       expect(world.town.isSeen(viewer(ward), w)).toBe(false);
       expect(world.town.isSeen(viewer(null), w)).toBe(false);
-      const [own, below] = [viewer(up), viewer(null)].map((v) => world.town.hosesFor(v));
+      const [own, below] = [viewer(up), viewer(null)].map((v) =>
+        world.town.systems.fire.hosesFor(v),
+      );
       expect(below?.every(({ spray }) => spray === null) || above.length === 1).toBe(true);
       seen ||= own?.some(({ spray }) => spray !== null) ?? false;
     }
@@ -184,7 +186,9 @@ describe("firefighters inside", () => {
     for (const w of first) flow.people.hit(w, 9, 0, false, true);
     run(2);
     expect(first.every((w) => w.hurt)).toBe(true);
-    expect(world.town.hosesFor(viewer(null)).every(({ spray }) => spray === null)).toBe(true);
+    expect(
+      world.town.systems.fire.hosesFor(viewer(null)).every(({ spray }) => spray === null),
+    ).toBe(true);
     let others = false;
     for (let t = 0; t < 120 && flames() > 0; t += 0.5) {
       run(0.5);

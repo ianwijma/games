@@ -190,7 +190,7 @@ export const BREAKS: readonly PageStep[] = [
  */
 export const NIGHTS: readonly PageStep[] = [
   (page) => page.systems.docks.overnight(),
-  (page) => page.fires.splice(0),
+  (page) => page.systems.fire.all.splice(0),
   (page) => page.effects.splice(0),
   (page) => page.systems.shells.overnight(),
   (page) => page.mess.clean(),

@@ -93,7 +93,7 @@ export const NAMED = {
   pools: { street: pools, below: inHall(pools) },
   hoses: {
     street: ({ life, world, clock }) =>
-      drawHoses(life, world.flow, world.town.hosesFor(world), clock),
+      drawHoses(life, world.flow, world.town.systems.fire.hosesFor(world), clock),
   },
   till: HOLDUPS,
   strips: {

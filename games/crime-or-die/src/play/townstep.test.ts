@@ -71,7 +71,13 @@ test("a step: one list, the cars, another list, the trailers, and the cars again
   const { town, trailer, hears } = start();
   hears("roll", "a car rolls");
   hears("slide", "a trailer slides", trailer);
-  for (const name of ["burn", "empties", "blaze", "dirty", "tell"]) hears(name, name);
+  for (const name of ["burn", "empties", "dirty", "tell"]) hears(name, name);
+  const { fire } = town.systems;
+  const blaze = fire.blaze.bind(fire);
+  fire.blaze = () => {
+    says("blaze");
+    blaze();
+  };
   const drags = town.depths.drags.bind(town.depths);
   town.depths.drags = () => {
     says("trailers sink");

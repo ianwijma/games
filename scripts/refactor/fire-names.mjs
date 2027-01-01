@@ -3,6 +3,8 @@
 //
 //   town.spread   ->  town.systems.fire.spread
 //   town.hoses    ->  town.systems.fire.hoses
+//   town.fires    ->  town.systems.fire.all
+//   town.kindle() ->  town.systems.fire.kindle(), and so for light, blaze, jetOf, spray and hosesFor
 //
 //   node scripts/refactor/fire-names.mjs           run it once, and then the formatter on what it names
 //
@@ -17,6 +19,11 @@ const GAME = path.join(import.meta.dirname, "../../games/crime-or-die");
 const NOW = new Map([
   ["spread", "systems.fire.spread"],
   ["hoses", "systems.fire.hoses"],
+  ["fires", "systems.fire.all"],
+  ...["kindle", "light", "blaze", "jetOf", "spray", "hosesFor"].map((n) => [
+    n,
+    `systems.fire.${n}`,
+  ]),
 ]);
 
 const config = ts.getParsedCommandLineOfConfigFile(

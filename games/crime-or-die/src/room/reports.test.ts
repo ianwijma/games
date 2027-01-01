@@ -220,7 +220,11 @@ const ROWS: Row[] = [
     sends: ["glass", "glass:0:12:3", 3001, 2002, 3, 4],
     town: ["tearDown", "glass:0:12:3", 3001, 2002, 3, 4, "glass", "ann"],
   },
-  { does: (m) => m.light(TREE), sends: ["light", "thing:23"], town: ["light", "thing:23"] },
+  {
+    does: (m) => m.systems.fire.light(TREE),
+    sends: ["light", "thing:23"],
+    town: ["systems.fire.light", "thing:23"],
+  },
   {
     does: (m) => m.kindles(3001, 2002),
     sends: ["kindle", 3001, 2002],

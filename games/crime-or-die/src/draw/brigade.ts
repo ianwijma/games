@@ -1,4 +1,5 @@
 /** A tree on fire, and the water that puts a fire out. */
+import type { Fire } from "../play/effects";
 import type { World } from "../play/world";
 import type { Jet } from "../traffic/brigade";
 import { flames } from "./blast";
@@ -6,7 +7,7 @@ import type { Life } from "./life";
 import type { Colour } from "./solids";
 
 /** A tree on fire: flames all over its crown, black smoke, and light on the street around it. */
-function burningTree(life: Life, f: World["fires"][number], clock: number) {
+function burningTree(life: Life, f: Fire, clock: number) {
   const s = life.solids;
   const less = Math.min(1, f.water / 3, f.left / 4);
   for (let k = 0; k < 7; k++) {
@@ -49,7 +50,7 @@ function water(life: Life, j: Jet, clock: number) {
 
 /** Of all fires only those of a tree: a car on fire is drawn with the car. */
 export function drawTreeFires(life: Life, world: World, clock: number) {
-  for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
+  for (const f of world.town.systems.fire.all) if (f.tree) burningTree(life, f, clock);
 }
 /** The water of the fire brigade, and that of whoever plays, out of the cannon of their own car. */
 export function drawJets(life: Life, world: World, clock: number) {

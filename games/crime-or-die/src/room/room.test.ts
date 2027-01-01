@@ -693,7 +693,7 @@ describe("when a connection breaks", () => {
     expect(town.uncouple(other)).toBe(true);
     const saved = room.save();
     room.reload(saved);
-    const { loose, trailers, fires, stands } = room.live.town;
+    const { loose, trailers, systems, stands } = room.live.town;
     const like = ({ id, vehicle, colour, dice, damage, mends }: Loose) => ({
       ...{ id, colour, dice, damage, mends },
       name: vehicle.name,
@@ -709,7 +709,7 @@ describe("when a connection breaks", () => {
     if (taken) expect(stands.taken.has(taken.from)).toBe(true);
     expect(trailers.map((t) => t.kind)).toEqual(["box"]);
     // It still burns.
-    expect(fires.some((f) => f.car?.id === wreck.id)).toBe(true);
+    expect(systems.fire.all.some((f) => f.car?.id === wreck.id)).toBe(true);
     // A new one never gets the number of one that is known somewhere.
     const ids = [...loose, ...trailers].map((c) => c.id);
     expect(ids).not.toContain(put(room, "merrow", HERE.x, HERE.y + 9).id);

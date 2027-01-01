@@ -17,7 +17,7 @@ export const burning = (): Hum => ({
       const how = hearFrom(here, o, REACH, much, inside);
       if (how && (how.loud ?? 0) > (near?.loud ?? 0)) near = how;
     };
-    if (shop === 0) for (const f of town.fires) burns(f, 1);
+    if (shop === 0) for (const f of town.systems.fire.all) burns(f, 1);
     for (const p of town.flames) if (p.shop === shop) burns(p, 0.9, true);
     for (const c of loose) if (c.damage >= 85 && c.fuse > -1.5) burns(onHull(c, here), 1);
     // And oil on the sea, from its edge.
@@ -35,7 +35,7 @@ export const burning = (): Hum => ({
 export const hoses = (): Hum => ({
   listen({ world, here, all }) {
     let wet: Hear | null = null;
-    for (const { line, spray } of world.town.hosesFor(world)) {
+    for (const { line, spray } of world.town.systems.fire.hosesFor(world)) {
       const end = line.at(-1);
       const how = spray && end ? hearFrom(here, end, REACH, 0.9, true) : null;
       if (how && (how.loud ?? 0) > (wet?.loud ?? 0)) wet = how;

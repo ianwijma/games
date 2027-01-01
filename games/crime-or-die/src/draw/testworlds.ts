@@ -105,7 +105,7 @@ function crash(s: Studio, city: City): Picture {
   lorry.trailer = town.trailers.shift() ?? null;
 
   const burns = { x: x + 5, y: y + 6, h: 0, high: 2, size: 2, since: town.now, left: 9, water: 9 };
-  town.fires.push({ ...burns, tree: { x: burns.x, y: burns.y } as never, car: null });
+  town.systems.fire.all.push({ ...burns, tree: { x: burns.x, y: burns.y } as never, car: null });
   shows(me, { jet: { x: x + 9, y: y + 6, tx: x + 5, ty: y + 6 } });
   const now = (kind: Effect["kind"], dx: number, dy: number, ago: number, size = 1) =>
     town.effects.push({ kind, x: x + dx, y: y + dy, since: town.now - ago, size });
@@ -161,7 +161,7 @@ function fight(s: Studio, city: City): Picture {
     ],
     spray: { x: x + 1, y: y + 7 },
   };
-  Object.defineProperty(town, "hosesFor", { value: () => [hose] });
+  Object.defineProperty(town.systems.fire, "hosesFor", { value: () => [hose] });
   const sits = car("merrow", 10, -2, 1);
   car("army-tank", 13, 3, 3, { locks: true, arm: 0.3 });
   const trace = { x: x - 5, y: y - 2, h: 0, dir: 0.5, arm: 1, far: 9, car: null, hard: false };
@@ -346,7 +346,7 @@ function shop(s: Studio): Picture {
     { x: x - 2, y },
     { x: x + 2, y: y + 1 },
   ];
-  s.pretend(town, "hosesFor", () => [{ line, spray: null }]);
+  s.pretend(town.systems.fire, "hosesFor", () => [{ line, spray: null }]);
   // It lights up the street, and not the shop.
   const [ox, oy] = onMapOf(unit, unit.wide / 2, -6);
   town.effects.push({ kind: "blast", x: ox, y: oy, since: town.now - 0.1, size: 6 });
@@ -752,7 +752,7 @@ function everything(s: Studio, city: City): Picture {
   car("merrow", 0, 6, 0, { from: "wanted:1" });
   car("army-tank", 13, 3, 3, { locks: true, arm: 0.3 });
   const burns = { x: x + 4, y: y + 5, h: 0, high: 2, size: 2, since: town.now, left: 9, water: 9 };
-  town.fires.push({ ...burns, tree: { x: burns.x, y: burns.y } as never, car: null });
+  town.systems.fire.all.push({ ...burns, tree: { x: burns.x, y: burns.y } as never, car: null });
   town.leaveAgain({ id: 900, kind: "low", x: x - 7, y: y - 1, dir: 1.4 });
   town.effects.push({ kind: "money", x: x + 1, y: y + 1, since: town.now - 0.4, size: 1 });
   town.supplies.drop("cash", { x: x - 4, y: y - 4, h: 0 }, { much: 50 });
@@ -769,7 +769,7 @@ function everything(s: Studio, city: City): Picture {
     { x: x - 7, y: y + 3 },
     { x: x - 3, y: y + 3 },
   ];
-  s.pretend(town, "hosesFor", () => [{ line, spray: null }]);
+  s.pretend(town.systems.fire, "hosesFor", () => [{ line, spray: null }]);
   const trace = { x: x - 5, y: y - 2, h: 0, dir: 0.5, arm: 1, far: 9, car: null, hard: false };
   me.fight.traces.push({ ...trace, first: true, since: town.now - 0.01 });
   const courier = { x: x + 5, y: y - 2, dx: 1, dy: 0, look: lookOf(CREW.courier, 4) };

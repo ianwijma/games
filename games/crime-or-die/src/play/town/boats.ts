@@ -46,7 +46,7 @@ export function goesUnder(town: Town, car: Loose) {
   } else if (!burnt && isUnder(car)) {
     // The water puts it out.
     car.doused = true;
-    for (const f of town.fires) if (f.car === car) f.left = 0;
+    for (const f of town.systems.fire.all) if (f.car === car) f.left = 0;
   }
 }
 /** Where somebody stands dry who wants to get in a boat at a pier. Null: only from the water. */

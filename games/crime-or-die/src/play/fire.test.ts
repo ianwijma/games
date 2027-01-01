@@ -52,10 +52,11 @@ describe("fire", () => {
     Object.assign(world.hero, { x: tree.x + 16, y: tree.y });
     Object.assign(car, { damage: 100, fuse: STEP });
     run(0.2);
-    expect(world.fires.some((f) => f.tree)).toBe(true);
-    expect(world.fires.some((f) => f.car === car)).toBe(true);
+    const { all } = world.town.systems.fire;
+    expect(all.some((f) => f.tree)).toBe(true);
+    expect(all.some((f) => f.car === car)).toBe(true);
     let [came, sprayed, seconds] = [false, false, 0];
-    while (world.fires.length > 0 && seconds < 80) {
+    while (all.length > 0 && seconds < 80) {
       run(0.5);
       seconds += 0.5;
       came ||= flow.bodies.some((b) => b.vehicle?.name === "fire-engine" && b.stop !== null);
@@ -93,7 +94,7 @@ describe("fire", () => {
       if (called === 0 && runs.length > 0) called = seconds;
       // Out of a hose in there, and not against the wall from the street (feedback 267).
       expect(jets).toHaveLength(0);
-      if (water === 0 && town.hosesFor(world).some(({ spray }) => spray)) {
+      if (water === 0 && town.systems.fire.hosesFor(world).some(({ spray }) => spray)) {
         water = seconds;
         crew = flow.people.walkers.filter((w) => w.state === "work").map((w) => w.kind.name);
       }

@@ -95,7 +95,7 @@ export function start(decks: readonly (readonly [string, Poly])[] = JETTY) {
   town.moored.clear();
   town.sailed.clear();
   town.loose.length = 0;
-  town.fires.length = 0;
+  town.systems.fire.all.length = 0;
   rafts.all.length = 0;
   rafts.floated.clear();
   town.guests.splice(0, 9, me);

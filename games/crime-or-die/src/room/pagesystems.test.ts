@@ -163,7 +163,7 @@ test("a picture, a break and a night of a page go in the order of the game", () 
     ...["traffic.forgets", "street.forgets", "docks.forgets", "rafts.forgets"],
   ]);
   expect(called(NIGHTS)).toEqual([
-    ...["docks.overnight", "fires.splice(0)", "effects.splice(0)", "shells.overnight"],
+    ...["docks.overnight", "fire.all.splice(0)", "effects.splice(0)", "shells.overnight"],
     ...["mess.clean", "dealers.overnight", "callers.forgets"],
   ]);
 });

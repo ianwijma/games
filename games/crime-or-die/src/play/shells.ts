@@ -298,7 +298,7 @@ export class Shells {
     const kerbs = town.closest(p.x, p.y)?.guest.near.kerbs ?? [];
     for (const k of [...kerbs]) {
       if (Math.abs(k.h - p.h) > 1) continue;
-      if (k.what === "tree" && near(k, 0.5)) town.light(k);
+      if (k.what === "tree" && near(k, 0.5)) town.systems.fire.light(k);
       else if (k.what === "car" && near(k, 0.6)) town.unpark(k);
     }
     for (const b of [...town.flow.bodies]) {

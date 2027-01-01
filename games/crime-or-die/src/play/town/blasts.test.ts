@@ -61,7 +61,7 @@ function start() {
   Object.assign(town, { now: 50, friendlyFire: true, lastBang: null });
   Object.assign(town, { banged: Number.NEGATIVE_INFINITY, lastTram: -9 });
   town.loose.length = 0;
-  town.fires.length = 0;
+  town.systems.fire.all.length = 0;
   town.chains.clear();
   town.guests.splice(0, 9, me);
   flow.bodies = [];
@@ -75,7 +75,7 @@ function start() {
     unpark: vi.spyOn(town, "unpark").mockReturnValue(null as never),
     outOfTraffic: vi.spyOn(town, "outOfTraffic").mockReturnValue(null),
     derail: vi.spyOn(town, "derail").mockReturnValue([]),
-    kindle: vi.spyOn(town, "kindle").mockImplementation(nothing),
+    kindle: vi.spyOn(town.systems.fire, "kindle").mockImplementation(nothing),
     wrecks: vi.spyOn(town, "wrecks").mockImplementation(nothing),
     fells: vi.spyOn(town, "fells").mockImplementation(nothing),
     flee: vi.spyOn(town, "flee").mockImplementation(nothing),

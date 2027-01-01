@@ -75,7 +75,7 @@ const REACHES: [
   [
     "fires",
     20,
-    ({ live }) => puts(live.town.fires, { ...SEA, h: 2, left: 20, water: 1, tree: {} }),
+    ({ live }) => puts(live.town.systems.fire.all, { ...SEA, h: 2, left: 20, water: 1, tree: {} }),
   ],
   ["jets", 20, ({ live }) => puts(live.flow.brigade.jets, { ...SEA, tx: 3000, ty: 2000 })],
   ["cranes", 60, ({ bo }) => Object.assign(bo, { rig: rig("spot:0:1") }).rig],
@@ -89,7 +89,7 @@ const REACHES: [
     ({ live }) => {
       const end = { ...SEA };
       const line = [at(900, 900), end];
-      vi.spyOn(live.town, "hosesFor").mockReturnValue([{ line, spray: null }]);
+      vi.spyOn(live.town.systems.fire, "hosesFor").mockReturnValue([{ line, spray: null }]);
       return end;
     },
   ],
@@ -619,7 +619,10 @@ describe("what lies, burns and hangs there", () => {
     const { town } = room.live;
     town.leaveAgain({ id: 40, kind: "tank", ...at(3, 4), dir: 1 });
     const fire = { ...at(5, 6), h: 2.5, left: 21, water: 1.5 };
-    town.fires.push({ ...fire, tree: {} } as never, { ...fire, ...SEA, tree: null } as never);
+    town.systems.fire.all.push(
+      { ...fire, tree: {} } as never,
+      { ...fire, ...SEA, tree: null } as never,
+    );
     const { trailers, fires } = room.hears();
     expect(trailers).toEqual([{ id: 40, kind: "tank", ...at(3, 4), dir: expect.closeTo(1, 3) }]);
     expect(fires).toEqual([fire]);
@@ -631,7 +634,7 @@ describe("what lies, burns and hangs there", () => {
     const jet = (dx: number) => ({ ...at(dx, 1), tx: SEA.x + dx, ty: SEA.y + 9 });
     bo.hero.car = stands(room, "fire-engine", 3);
     bo.pose = pose({ sprays: true, state: "drive" });
-    const spray = vi.spyOn(live.town, "spray").mockReturnValue(jet(3));
+    const spray = vi.spyOn(live.town.systems.fire, "spray").mockReturnValue(jet(3));
     live.step([]);
     live.flow.brigade.jets.push(jet(-7), jet(400));
     expect(room.hears().jets).toEqual([jet(3), jet(-7)]);
@@ -671,7 +674,7 @@ describe("what lies, burns and hangs there", () => {
 
   test("a hose as soon as one bend of it is close, with all of it", () => {
     const room = openSea();
-    const hosesFor = vi.spyOn(room.live.town, "hosesFor").mockReturnValue([
+    const hosesFor = vi.spyOn(room.live.town.systems.fire, "hosesFor").mockReturnValue([
       { line: [at(70, 0), at(20, 0)], spray: at(1, 2) },
       { line: [at(70, 0), at(80, 0)], spray: null },
     ]);

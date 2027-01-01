@@ -20,7 +20,6 @@ import type { Breaks } from "../shops/pieces";
 import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import { Body } from "../traffic/body";
-import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
@@ -36,12 +35,11 @@ import { Depths } from "./depths";
 import type { Dock } from "./docks";
 import { Dolls } from "./dolls";
 import type { BagMark, Drop } from "./drop";
-import { type Effect, type Fire, lastsFor, type Sight } from "./effects";
+import { type Effect, lastsFor, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import type { HoseLine } from "./hoses";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
@@ -740,7 +738,8 @@ export class Town {
       // Whoever plays feels it on their own page.
       if (Math.abs(c.h) > ON_STREET && !this.driverOf(c)) this.rammed(c);
     }
-    this.blaze();
+    // By its name and in no list: every car of this step that explodes has by now, and what it set on fire counts from this step on.
+    this.systems.fire.blaze();
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i] as Effect;
@@ -1066,7 +1065,7 @@ export class Town {
   /** Who runs around on fire, until when, and who did it. */
   readonly torched = new Map<Walker, { until: number; by: Guest | null }>();
 
-  // --- Fire and water: see `town/fire.ts` ---
+  // --- Fire that is everybody's: see `town/fire.ts`. A building, trees and wrecks are in `systems.fire` ---
 
   torch(w: Walker, dx: number, dy: number, by: Guest | null) {
     return torch(this, w, dx, dy, by);
@@ -1082,30 +1081,6 @@ export class Town {
   }
   kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
     return kindles(this, x, y, h, shop, by);
-  }
-
-  // Trees and wrecks that burn, and the water. By their old names, until everybody asks the system.
-
-  get fires(): Fire[] {
-    return this.systems.fire.all;
-  }
-  light(tree: Kerb) {
-    return this.systems.fire.light(tree);
-  }
-  hosesFor(who: Pick<Guest, "shop" | "hero">): readonly HoseLine[] {
-    return this.systems.fire.hosesFor(who);
-  }
-  kindle(tree: Kerb | null, car: Loose | null) {
-    return this.systems.fire.kindle(tree, car);
-  }
-  blaze() {
-    return this.systems.fire.blaze();
-  }
-  jetOf(car: Loose): Jet {
-    return this.systems.fire.jetOf(car);
-  }
-  spray(car: Loose): Jet {
-    return this.systems.fire.spray(car);
   }
 
   // --- What breaks, and what that pays: see `town/rubble.ts` ---

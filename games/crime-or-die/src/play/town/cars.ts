@@ -87,7 +87,7 @@ export function again(
   town.made = Math.max(town.made, id);
   const car = Object.assign(add(town, id, vehicle, colour, dice, x, y, dir, from), state);
   car.driven = false;
-  if (car.damage >= 100 && car.fuse < 0 && !car.doused) town.kindle(null, car);
+  if (car.damage >= 100 && car.fuse < 0 && !car.doused) town.systems.fire.kindle(null, car);
   return car;
 }
 /** The same for a trailer that nobody pulls. */

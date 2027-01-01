@@ -85,10 +85,11 @@ const ASKED = {
   kindles: ["at", "n", "shop", "who"],
   shootsInto: ["who", "many", "who"],
   brawl: ["who", "n", "n", "blow", "who"],
-  light: ["who"],
   flash: ["n", "at"],
   bang: ["at", "who"],
 } as const satisfies Partial<Record<keyof Town, readonly string[]>>;
+/** And the fire in it. */
+const LIT = { light: ["who"] } as const;
 /** The same for whoever plays. */
 const OWN = { cracks: ["at", "n", "push"], booms: ["at"], offends: ["who", "n", "n"] } as const;
 
@@ -133,6 +134,11 @@ function stage(number: number) {
   };
   for (const [name, kinds] of Object.entries(ASKED)) {
     vi.spyOn(town, name as "bang").mockImplementation((...all: unknown[]) => {
+      log.push(`${name} ${say(kinds, all)}`);
+    });
+  }
+  for (const [name, kinds] of Object.entries(LIT)) {
+    vi.spyOn(town.systems.fire, name as "light").mockImplementation((...all: unknown[]) => {
       log.push(`${name} ${say(kinds, all)}`);
     });
   }
