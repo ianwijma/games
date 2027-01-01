@@ -5,20 +5,20 @@
  * Ships, how one is lost, and its crew are those of the game. What the town does for them here follows the rules of the real one, and where
  * it is easier it says so.
  */
-import { parked, STEP } from "../drive/car";
-import { type Rgb, type Vehicle, vehicleOf } from "../drive/vehicles";
-import type { Look } from "../people/look";
-import type { Sailing } from "../traffic/ferries";
-import type { Course, Rounder } from "../traffic/rounds";
-import type { Walker } from "../traffic/walker";
-import type { Drop } from "./drop";
-import type { Guest, Hero } from "./guest";
-import type { Kerb, Wall } from "./kerb";
-import type { Loose } from "./loose";
-import { Ships } from "./ships";
-import type { Patch } from "./slick";
-import type { Town } from "./town";
-import { SHIP, type Vessel } from "./vessel";
+import { parked, STEP } from "../../drive/car";
+import { type Rgb, type Vehicle, vehicleOf } from "../../drive/vehicles";
+import type { Look } from "../../people/look";
+import type { Drop } from "../../play/drop";
+import type { Guest, Hero } from "../../play/guest";
+import type { Kerb, Wall } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Patch } from "../../play/slick";
+import type { Town } from "../../play/town";
+import { SHIP, type Vessel } from "../../play/vessel";
+import type { Sailing } from "../../traffic/ferries";
+import type { Course, Rounder } from "../../traffic/rounds";
+import type { Walker } from "../../traffic/walker";
+import { Ships } from "./rules";
 
 type Spot = { x: number; y: number };
 /** Metres round a spot in which the real lists also give what is not asked for. */

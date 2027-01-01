@@ -1,12 +1,12 @@
 /** A container ship with several players: over the wire, with the town on the device of the owner. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { speedOf } from "../drive/car";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { testSpot } from "../play/testspot";
-import { HELM, isShip, LADDER, SHIP, type Vessel } from "../play/vessel";
-import { type Page, TestRoom } from "./testroom";
+import { speedOf } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { testSpot } from "../../play/testspot";
+import { HELM, isShip, LADDER, SHIP, type Vessel } from "../../play/vessel";
+import { type Page, TestRoom } from "../../room/testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

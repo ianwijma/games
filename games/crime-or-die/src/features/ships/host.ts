@@ -1,5 +1,5 @@
 /** What they do with what fell off a container ship. */
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
 
 export const SHIPS = {
   unbox(host, v, r) {

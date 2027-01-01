@@ -3,16 +3,16 @@
  * a ship that burns. See `testships.ts`. In a real city: `crew.test.ts`, and for two players `room/crew.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { hash, hashText, unit } from "../map/num";
-import { CREW, lookOf } from "../people/folk";
-import type { Walker } from "../traffic/walker";
-import { toSide, wayTo } from "./crew";
-import type { Guest } from "./guest";
-import type { Loose } from "./loose";
-import { BREAKS } from "./shipwreck";
-import { sinksFor } from "./sinking";
+import { hash, hashText, unit } from "../../map/num";
+import { CREW, lookOf } from "../../people/folk";
+import type { Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { BREAKS } from "../../play/shipwreck";
+import { sinksFor } from "../../play/sinking";
+import { halfAt, POSTS, SHIP, type Vessel } from "../../play/vessel";
+import type { Walker } from "../../traffic/walker";
+import { toSide, wayTo } from "./rules-crew";
 import { paperShips } from "./testships";
-import { halfAt, POSTS, SHIP, type Vessel } from "./vessel";
 
 const DIR = -2.2;
 const [X, Y] = [40, -30] as const;

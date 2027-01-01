@@ -1,13 +1,13 @@
 /** The horn of a ship that burns: which ships sound it, when, and from how far. And its place between the other sounds. */
 import { expect, test } from "vitest";
-import { parked } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { hearFrom } from "./around";
-import { alarm } from "./hums/alarm";
-import { honks, horns } from "./hums/horns";
-import type { Keeps } from "./mixer";
-import type { Humming } from "./part";
-import { HUMS } from "./parts";
+import { parked } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { hearFrom } from "../../sound/around";
+import { honks, horns } from "../../sound/hums/horns";
+import type { Keeps } from "../../sound/mixer";
+import type { Humming } from "../../sound/part";
+import { HUMS } from "../../sound/parts";
+import { alarm } from "./sound";
 
 const HERE = { x: 10, y: 20, indoors: true };
 /** One that lies beside them, so many metres from its side. */

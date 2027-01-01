@@ -1,13 +1,13 @@
 /** The sailors of a container ship over the wire (feedback 338 to 340): the cheat that puts you there, what a friend sees, and a save. */
 import { expect, test, vi } from "vitest";
-import { makeCity } from "../map/generate";
-import { withQuays } from "../map/quays";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import type { Loose } from "../play/loose";
-import { shipsOf, teleport } from "../play/places";
-import { isShip, SHIP } from "../play/vessel";
-import { type Page, TestRoom } from "./testroom";
+import { makeCity } from "../../map/generate";
+import { withQuays } from "../../map/quays";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Loose } from "../../play/loose";
+import { shipsOf, teleport } from "../../play/places";
+import { isShip, SHIP } from "../../play/vessel";
+import { type Page, TestRoom } from "../../room/testroom";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const settings = {

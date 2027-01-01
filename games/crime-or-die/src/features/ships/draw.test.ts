@@ -3,21 +3,21 @@
  * `frames.test.ts`, with a real city round it. Here every state is one step from the next.
  */
 import { expect, test } from "vitest";
-import { parked } from "../drive/car";
-import { colourOf, vehicleOf } from "../drive/vehicles";
-import type { Loose } from "../play/loose";
-import { BREAKS, LEAKS } from "../play/shipwreck";
-import { sinksFor } from "../play/sinking";
-import { leftOf, SHIP, stacksOf } from "../play/vessel";
-import { swell } from "./afloat";
-import { hullOf } from "./hulls";
-import { drawLoose } from "./loose";
-import { drawRound } from "./rounds";
-import { drawShip, LAMPS, type ShipDress } from "./ship";
-import { SHIPS } from "./ships";
-import { bubbles } from "./sinks";
-import { Solids } from "./solids";
-import { drawDeckFires, drawHalves, drawHoles } from "./spill";
+import { swell } from "../../draw/afloat";
+import { hullOf } from "../../draw/hulls";
+import { drawLoose } from "../../draw/loose";
+import { drawRound } from "../../draw/rounds";
+import { bubbles } from "../../draw/sinks";
+import { Solids } from "../../draw/solids";
+import { parked } from "../../drive/car";
+import { colourOf, vehicleOf } from "../../drive/vehicles";
+import type { Loose } from "../../play/loose";
+import { BREAKS, LEAKS } from "../../play/shipwreck";
+import { sinksFor } from "../../play/sinking";
+import { leftOf, SHIP, stacksOf } from "../../play/vessel";
+import { SHIPS } from "./draw";
+import { drawShip, LAMPS, type ShipDress } from "./draw-hull";
+import { drawDeckFires, drawHalves, drawHoles } from "./draw-wreck";
 
 const [X, Y, DIR] = [40, -30, -2.2] as const;
 const RED = [200, 60, 50] as const;

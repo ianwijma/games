@@ -1,21 +1,21 @@
 /** Container ships: their round, the deck that carries people, the ladder, the wheel, and what stands in the way there. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP, speedOf } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { CREW, lookOf } from "../people/folk";
-import { Flow } from "../traffic/flow";
-import { Rides } from "../traffic/rides";
-import type { Rounder } from "../traffic/rounds";
-import { carOf } from "./guest";
-import type { Loose } from "./loose";
-import { trace } from "./shots";
-import { testSpot } from "./testspot";
-import { BOX, HELM, HOUSE, halfAt, LADDER, SHIP, stacksOf, type Vessel } from "./vessel";
-import { World } from "./world";
+import { HANDS_OFF, STEP, speedOf } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { CREW, lookOf } from "../../people/folk";
+import { carOf } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { trace } from "../../play/shots";
+import { testSpot } from "../../play/testspot";
+import { BOX, HELM, HOUSE, halfAt, LADDER, SHIP, stacksOf, type Vessel } from "../../play/vessel";
+import { World } from "../../play/world";
+import { Flow } from "../../traffic/flow";
+import { Rides } from "../../traffic/rides";
+import type { Rounder } from "../../traffic/rounds";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());

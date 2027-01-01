@@ -1,9 +1,9 @@
 /** The horn of a container ship that burns: it tells everybody to leave it. */
 import { isDoomed } from "../../play/shipwreck";
-import { hearFrom } from "../around";
-import type { Hum } from "../part";
-import { hornOf } from "./horns";
-import { onHull } from "./hull";
+import { hearFrom } from "../../sound/around";
+import { hornOf } from "../../sound/hums/horns";
+import { onHull } from "../../sound/hums/hull";
+import type { Hum } from "../../sound/part";
 
 /** Metres from where it can be heard. */
 const REACH = 200;

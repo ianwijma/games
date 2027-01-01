@@ -3,17 +3,16 @@
  * containers that float. See `testships.ts`. In a real city: `spills.test.ts`, and for two players `room/spills.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import { BOX_PAINT } from "../drive/vehicles";
-import { hash, unit } from "../map/num";
-import type { Bang } from "./bang";
-import type { Guest } from "./guest";
-import type { Loose } from "./loose";
-import { BLASTS, BREAKS, FIRES, FLOATS, HOLES, JUMPS, LEAKS } from "./shipwreck";
-import { sinksFor } from "./sinking";
-import { bobs } from "./spills";
+import { STEP } from "../../drive/car";
+import { BOX_PAINT } from "../../drive/vehicles";
+import { hash, unit } from "../../map/num";
+import type { Bang } from "../../play/bang";
+import type { Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { BLASTS, BREAKS, bobs, FIRES, FLOATS, HOLES, JUMPS, LEAKS } from "../../play/shipwreck";
+import { sinksFor } from "../../play/sinking";
+import { SHIP } from "../../play/vessel";
 import { paperShips } from "./testships";
-import { SHIP } from "./vessel";
 
 type Sea = ReturnType<typeof paperShips>;
 const DIR = -2.2;

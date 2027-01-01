@@ -1,21 +1,21 @@
 /** The sailors of a container ship (feedback 338 to 340): calm until you climb on board, never more than there were, and off it when it burns. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { Flow } from "../traffic/flow";
-import { Rides } from "../traffic/rides";
-import type { Walker } from "../traffic/walker";
-import { ARMED, PLAIN, toSide, wayTo } from "./crew";
-import type { Effect } from "./effects";
-import type { Loose } from "./loose";
-import { shipsOf, teleport } from "./places";
-import { isClear } from "./shipdeck";
-import { testSpot } from "./testspot";
-import { BOX, HELM, HOUSE, halfAt, LADDER, SHIP, stacksOf, type Vessel } from "./vessel";
-import { World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Effect } from "../../play/effects";
+import type { Loose } from "../../play/loose";
+import { shipsOf, teleport } from "../../play/places";
+import { isClear } from "../../play/shipdeck";
+import { testSpot } from "../../play/testspot";
+import { BOX, HELM, HOUSE, halfAt, LADDER, SHIP, stacksOf, type Vessel } from "../../play/vessel";
+import { World } from "../../play/world";
+import { Flow } from "../../traffic/flow";
+import { Rides } from "../../traffic/rides";
+import type { Walker } from "../../traffic/walker";
+import { ARMED, PLAIN, toSide, wayTo } from "./rules-crew";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());

@@ -3,21 +3,17 @@
  * it becomes a real one: it keeps its course by itself, carries everybody on its deck, and somebody can take the wheel. See
  * docs/crime-or-die/ships.md. No screen.
  */
-import { HANDS_OFF, parked, STEP, type Steering, turnTo } from "../drive/car";
-import { colourOf, isBoat, ON_ROUND, vehicleOf } from "../drive/vehicles";
-import { CRAFT, RAMP, rampsOf, type Sailing } from "../traffic/ferries";
-import type { Course, Rounder } from "../traffic/rounds";
-import { Crews } from "./crew";
-import { gateAt, planOf } from "./decks";
-import type { Guest } from "./guest";
-import type { Ramp } from "./height";
-import type { Wall } from "./kerb";
-import type { Loose } from "./loose";
-import { skipper } from "./riders";
-import { isBroken } from "./shipwreck";
-import { isSinking } from "./sinking";
-import { Spills } from "./spills";
-import type { Town } from "./town";
+import { HANDS_OFF, parked, STEP, type Steering, turnTo } from "../../drive/car";
+import { colourOf, isBoat, ON_ROUND, vehicleOf } from "../../drive/vehicles";
+import { gateAt, planOf } from "../../play/decks";
+import type { Guest } from "../../play/guest";
+import type { Ramp } from "../../play/height";
+import type { Wall } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import { skipper } from "../../play/riders";
+import { isBroken } from "../../play/shipwreck";
+import { isSinking } from "../../play/sinking";
+import type { Town } from "../../play/town";
 import {
   boardsAt,
   deckFor,
@@ -27,7 +23,12 @@ import {
   SHIP,
   STILL,
   Vessel,
-} from "./vessel";
+} from "../../play/vessel";
+import { CRAFT, RAMP, rampsOf, type Sailing } from "../../traffic/ferries";
+import type { Course, Rounder } from "../../traffic/rounds";
+import { Crews } from "./rules-crew";
+import { Spills } from "./rules-spills";
+import type { Way } from "./types";
 
 /** Metres from a player at which one becomes real, and at which it goes back to its round when nobody needs it any more. */
 const [WAKES, SLEEPS] = [190, 430] as const;
@@ -48,17 +49,6 @@ interface Sails {
   /** Metres ahead that it steers for, and metres per second. */
   ahead: number;
   v: number;
-}
-
-/** A way on board: where they come down, how high that is, and the boat itself. */
-export interface Way {
-  x: number;
-  y: number;
-  h: number;
-  label: string;
-  /** Just over the side, and not up a ladder. */
-  low: boolean;
-  get: () => Loose;
 }
 /** A ferry on its timetable, or one that somebody took: a deck like the others, with a gate and a ramp at both ends. */
 interface Crossing {

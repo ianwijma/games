@@ -6,13 +6,13 @@
 import { inBox } from "../../drive/car";
 import { isBoat } from "../../drive/vehicles";
 import type { Friend } from "../../people/health";
-import { LEAPS } from "../afloat";
-import { carOf } from "../guest";
-import type { Loose } from "../loose";
-import { Part } from "../part";
-import type { Way } from "../ships";
-import { BODY } from "../shove";
-import { type Floating, isShip, LADDER, SHIP, type Vessel } from "../vessel";
+import { LEAPS } from "../../play/afloat";
+import { carOf } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { Part } from "../../play/part";
+import { BODY } from "../../play/shove";
+import { type Floating, isShip, LADDER, SHIP, type Vessel } from "../../play/vessel";
+import type { Way } from "./types";
 
 /** Metres from the edge of a low deck that they can step off it. */
 const SIDE = 1.3;

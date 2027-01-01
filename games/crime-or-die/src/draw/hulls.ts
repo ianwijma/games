@@ -5,9 +5,9 @@
  * It is asked in every picture, for each loose boat and for each container ship far away. So it is a look-up and no walk along a list.
  * Whatever is not in here is drawn as every vehicle.
  */
+import { SHIPS } from "../features/ships/draw";
 import { SHIP } from "../play/vessel";
 import type { HullPart } from "./hullpart";
-import { SHIPS } from "./ships";
 
 const HULLS: ReadonlyMap<string, HullPart> = new Map([[SHIP.name as string, SHIPS]]);
 

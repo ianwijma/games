@@ -1,7 +1,7 @@
 /** A container ship, as `play/vessel.ts` has its plan: somebody can walk between all of this. */
-import { BOX_PAINT, type Rgb } from "../drive/vehicles";
-import { BOX, HELM, HOUSE, halfAt, LADDER, RAILS, SHIP, stacksOf } from "../play/vessel";
-import { type Colour, PATTERN, type Solids } from "./solids";
+import { type Colour, PATTERN, type Solids } from "../../draw/solids";
+import { BOX_PAINT, type Rgb } from "../../drive/vehicles";
+import { BOX, HELM, HOUSE, halfAt, LADDER, RAILS, SHIP, stacksOf } from "../../play/vessel";
 
 const [DECK, HATCH, RAIL, PAPER, GLASS, DARK]: Colour[] = [
   [96, 88, 96],

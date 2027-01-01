@@ -1,7 +1,7 @@
 /** The container ships on the big map: those that sail their round, and those somebody is close to. */
-import type { Pin } from "../bigmap";
-import type { MarkPart } from "../markpart";
-import { HULL } from "../minimap";
+import type { Pin } from "../../draw/bigmap";
+import type { MarkPart } from "../../draw/markpart";
+import { HULL } from "../../draw/minimap";
 
 export const ships = {
   id: "container ships",

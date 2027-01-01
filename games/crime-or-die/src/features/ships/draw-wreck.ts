@@ -2,17 +2,17 @@
  * A container ship that is lost, for who looks at it (feedback 316 to 318): the smoke, the fire on its deck, and its two halves that go
  * down. Its containers that float are drawn with the other loose ones: `loose.ts`. What happens is up to `play/spills.ts`. The oil that it leaves on the sea is a feature: `features/oil/`.
  */
-import type { Rgb } from "../drive/vehicles";
-import type { Loose } from "../play/loose";
-import { BREAKS, FIRES, FLOATS, halfDown, timeOf } from "../play/shipwreck";
-import type { Spills } from "../play/spills";
-import { HOUSE, leftOf, SHIP, stacksOf } from "../play/vessel";
-import { puff } from "./blast";
-import { smokeGoes } from "./breeze";
-import type { Layers } from "./layers";
-import { drawHalf, HALVES } from "./ship";
-import type { Solids } from "./solids";
-import { lay, seatOn } from "./water";
+import { puff } from "../../draw/blast";
+import { smokeGoes } from "../../draw/breeze";
+import type { Layers } from "../../draw/layers";
+import type { Solids } from "../../draw/solids";
+import { lay, seatOn } from "../../draw/water";
+import type { Rgb } from "../../drive/vehicles";
+import type { Loose } from "../../play/loose";
+import { BREAKS, FIRES, FLOATS, halfDown, timeOf } from "../../play/shipwreck";
+import { HOUSE, leftOf, SHIP, stacksOf } from "../../play/vessel";
+import { drawHalf, HALVES } from "./draw-hull";
+import type { Spills } from "./rules-spills";
 
 const { cos, min, sin, sqrt } = Math;
 

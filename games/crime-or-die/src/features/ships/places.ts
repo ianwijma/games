@@ -2,8 +2,8 @@
  * Where a cheat puts them, and nobody finds the way to: onto a container ship that sails (feedback 338). The closest one first. It has
  * no spot, so whoever asks for that hears that nothing is called that.
  */
-import type { PlacePart } from "../placepart";
-import { farText } from "../placewords";
+import type { PlacePart } from "../../play/placepart";
+import { farText } from "../../play/placewords";
 
 /** How many container ships are in the list. */
 const MOST_SHIPS = 3;

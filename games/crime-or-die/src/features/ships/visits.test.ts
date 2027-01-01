@@ -1,14 +1,14 @@
 /** Straight onto a container ship, to try it: which ones there are, and how they wait for the real one. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Friend } from "../people/health";
-import type { Loose } from "./loose";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
-import { LADDER, SHIP, type Vessel } from "./vessel";
+import { STEP } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { Friend } from "../../people/health";
+import type { Loose } from "../../play/loose";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { LADDER, SHIP, type Vessel } from "../../play/vessel";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

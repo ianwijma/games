@@ -21,10 +21,10 @@ import { Jobs } from "../features/jobs/rules";
 import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
+import { Ships } from "../features/ships/rules";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
-import { Ships } from "./ships";
 import type { Day } from "./theday";
 import type { Town } from "./town";
 

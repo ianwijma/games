@@ -6,17 +6,17 @@
  * They are people in the crowd, so every page sees them, and whatever hurts somebody on the street hurts them too. Only the owner's
  * device moves them. The ship of a job has guards of its own: see `rules-hijack.ts` of the jobs. No screen.
  */
-import { hash, hashText, unit } from "../map/num";
-import { CREW } from "../people/folk";
-import type { Walker } from "../traffic/walker";
-import { SWIMS } from "./effects";
-import { type Guard, guardAt, type Minds } from "./guards";
-import type { Guest } from "./guest";
-import type { Loose } from "./loose";
-import { isAboard, isClear, isOpen, type OnDeck, type Spot } from "./shipdeck";
-import { isBroken, isDoomed } from "./shipwreck";
-import type { Town } from "./town";
-import { halfAt, isShip, POSTS, SHIP, type Vessel } from "./vessel";
+import { hash, hashText, unit } from "../../map/num";
+import { CREW } from "../../people/folk";
+import { SWIMS } from "../../play/effects";
+import { type Guard, guardAt, type Minds } from "../../play/guards";
+import type { Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { isAboard, isClear, isOpen, type OnDeck, type Spot } from "../../play/shipdeck";
+import { isBroken, isDoomed } from "../../play/shipwreck";
+import type { Town } from "../../play/town";
+import { halfAt, isShip, POSTS, SHIP, type Vessel } from "../../play/vessel";
+import type { Walker } from "../../traffic/walker";
 
 /** Seconds of one look: that of the traffic. */
 const TICK = 0.1;

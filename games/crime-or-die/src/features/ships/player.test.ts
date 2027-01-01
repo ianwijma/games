@@ -3,19 +3,19 @@
  * street, so everything stands exactly where a test wants it. Real boats at sea: `decks.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { APART } from "./height";
-import type { Wall } from "./kerb";
-import type { Loose } from "./loose";
-import type { Way } from "./ships";
-import { BODY } from "./shove";
-import { PLAIN, testSpot } from "./testspot";
-import { asked, sameStreet } from "./teststreet";
-import { when } from "./testwhen";
-import type { Floating, Vessel } from "./vessel";
-import type { Wish } from "./world";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { APART } from "../../play/height";
+import type { Wall } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import { BODY } from "../../play/shove";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { asked, sameStreet } from "../../play/teststreet";
+import { when } from "../../play/testwhen";
+import type { Floating, Vessel } from "../../play/vessel";
+import type { Wish } from "../../play/world";
+import type { Way } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
