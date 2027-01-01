@@ -11,7 +11,6 @@ import {
   type Arm,
   type ArmId,
   armOf,
-  CANNON,
   type Carry,
   comesDown,
   FLOORS,
@@ -32,7 +31,7 @@ import type { Inside } from "../shops/inside";
 import type { Piece } from "../shops/pieces";
 import type { Walker } from "../traffic/walker";
 import { BROAD } from "./airborne";
-import { isTank, paddingOf, trains } from "./army";
+import { CANNON, isTank, paddingOf, trains } from "./army";
 import { boxesOf } from "./boxes";
 import { groupOf, nextOf, type Only, pickOf } from "./groups";
 import { carOf } from "./guest";

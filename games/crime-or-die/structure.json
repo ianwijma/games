@@ -362,6 +362,7 @@
       "play/world/*",
       "play/indoors.ts",
       "play/indoors/*",
+      "play/armyrules.ts",
       "play/beats.ts",
       "play/blocks.ts",
       "play/blows.ts",

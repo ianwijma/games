@@ -5,18 +5,20 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF } from "../drive/car";
-import { type Rgb, vehicleOf } from "../drive/vehicles";
+import { FLEET, type Rgb, vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { CREW, lookOf } from "../people/folk";
 import type { Walker } from "../traffic/walker";
 import { CARRIER, MENDS, SQUAD, TANK } from "./army";
+import { isOurs } from "./armyrules";
 import type { Guest } from "./guest";
 import { ALL_OUT, ARMY, FORCES, QUIET_BEAT } from "./law";
 import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { TICK } from "./patroltick";
 import { Police } from "./police";
+import { ofArmy } from "./policecars";
 import type { File } from "./policefile";
 import type { Premises } from "./premises";
 import { PLAIN, testSpot } from "./testspot";
@@ -664,4 +666,12 @@ describe("a war", () => {
     expect(nobody.map(({ heat }) => heat)).toEqual([0, 0]);
     expect([0, 1000].map(at)).toEqual([false, false]);
   });
+});
+
+test("the army knows its own cars without the list of them, and that one says the same of everything that drives", () => {
+  const ours = FLEET.map(({ name }) => name).filter(isOurs);
+  expect(ours.sort()).toEqual([CARRIER, TANK]);
+  for (const name of [...FLEET.map((v) => v.name), undefined, "", "constructor"]) {
+    expect(isOurs(name), name).toBe(ofArmy(name));
+  }
 });

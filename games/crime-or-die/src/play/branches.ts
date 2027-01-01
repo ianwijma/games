@@ -4,8 +4,23 @@
  * **The order is that of their turns in a look:** first the bridges and the spikes, then who walks a beat, every car, and the boats. They
  * throw the same dice, so another order is another evening. It is also who is asked first whose car it is. The helicopter has no turn in a
  * look: it flies in every step.
+ *
+ * **The army has no turn either, and its place says nothing.** It comes in the cars of the police, so it is called by name, each time at the
+ * one moment where that counts. These are all of those calls:
+ *
+ * | Who            | Where          | What                                                              |
+ * | -------------- | -------------- | ----------------------------------------------------------------- |
+ * | `police.ts`    | `accuse`       | `army.begins`: somebody gets heat 6                               |
+ * | `police.ts`    | `sends`        | `army.mobilises`: who is sent for them then, in place of a car    |
+ * | `town.ts`      | `constructor`  | `police.army.inWar`: where no ambulance goes                      |
+ * | `patrol.ts`    | `constructor`  | `army.gun`: the turret that every patrol has                      |
+ * | `patrol.ts`    | `tick`         | `army.arms`: who takes a rocket launcher, before anybody does     |
+ * |                |                | something                                                         |
+ * | `patrol.ts`    | `walks`        | `army.tends`: a medic who helps somebody does nothing else        |
+ * | `patrol.ts`    | `drives`       | `army.rolls`: how a tank goes after somebody                      |
  */
 import { Chopper } from "../features/helicopters/rules";
+import { Army } from "./armyrules";
 import { Beats } from "./beats";
 import { Blocks } from "./blocks";
 import type { Branch } from "./branch";
@@ -20,6 +35,7 @@ const BRANCH_CLASSES = {
   patrols: Patrols,
   cutters: Cutters,
   chopper: Chopper,
+  army: Army,
 } satisfies Readonly<Record<string, new (police: Police) => Branch>>;
 
 type Classes = typeof BRANCH_CLASSES;
