@@ -323,6 +323,19 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **What lends something to a part keeps its shape.** `Machines` of a player holds a `yard`, and that is in the fingerprint with all that is in it. `MOVED` cannot put back what is gone. So
   the yard stayed, and only who makes it moved: `new Machines(yardOf(this))`.
 
+**What only the owner's device has of it, beside the town.** The hit list (X34) was the first with that: `Aims` finds the places of the jobs. `LiveCity` in `room/city.ts` made it by name, and a hub may take no
+value of a feature. So there is a list, `room/cityparts.ts`, and the class stands in `host.ts` of your folder:
+
+| Your class                                                                | Its list                            |
+| ------------------------------------------------------------------------- | ----------------------------------- |
+| Gets the town, and may begin again after every night                      | `SYSTEM_CLASSES` in `systems.ts`    |
+| Needs the live city (`housesOn`, `parks`, `robbed`), and outlives a night | `CITY_PARTS` in `room/cityparts.ts` |
+
+- **It stays a field of `LiveCity` with its own name,** `live.aims`, made at the same moment. So the fingerprint, the door and the tests change nothing but an import.
+- **Both have to be so.** With only one of the two it is a system, and a page can have a class of its own for it. Here a page has nothing.
+- Safehouses (X25), garages (X30) and dealers (X31) may need it: `sendsOut`, `ownCar` and `hides` are methods of `LiveCity` today.
+- **A picture that two apps show goes down to `designer/`,** because an app takes no values from `room/`: that of a car is in `designer/carpicture.tsx`, for the hit list and the cars that somebody wants (X31).
+
 **Your part of the message.** Every stretch of it is a `WirePart` in `room/wire/` already, with all four, and stands in all three lists. So:
 
 1. **Your piece in `room/mirror/` becomes the class of your page.** Its `hears` goes along as it is, `this.page` becomes `this.town`.
