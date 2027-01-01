@@ -1,4 +1,4 @@
-/** Weapons: what is shot and thrown, and what whoever plays does with their own. */
+/** Weapons: what is shot, and what whoever plays does with their own. What flies by itself: `features/shells/sound.ts`. */
 import { type ArmId, armOf, type ShootingArm } from "../../people/arms";
 import { carOf } from "../../play/guest";
 import type { SoundName } from "../bank";

@@ -1,7 +1,7 @@
 /**
  * What burns until somebody puts it out, and the water for that: trees and wrecks here, a building in `rules-spread.ts`, and who goes into
  * that with a hose in `rules-hoses.ts`. How a fire engine gets there is in `traffic/brigade.ts`. Somebody who burns themselves, and the fire of
- * a bottle on the street, are everybody's: see `play/town/fire.ts` and `play/shells.ts`. No screen.
+ * a bottle on the street, are everybody's: see `play/town/fire.ts` and `play/flying.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
 import type { Guest } from "../../play/guest";

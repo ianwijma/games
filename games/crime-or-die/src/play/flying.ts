@@ -1,4 +1,8 @@
-/** How everything goes that flies for a while, how wide it is where it comes down, and the fire of a bottle. Who lets it fly, and what it does there: `features/shells/`. No screen. */
+/**
+ * How everything goes that flies for a while, how wide it is where it comes down, and what a fire on the ground is. Only questions and numbers:
+ * who fights, the fire, who wakes up, the message and who draws all ask them. Who lets it fly, and what it does there: `features/shells/`. No
+ * screen.
+ */
 import { ARMS, armOf, type Gun } from "../people/arms";
 import type { Bang } from "./bang";
 import type { Guest } from "./guest";

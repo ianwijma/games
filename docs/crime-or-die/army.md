@@ -103,7 +103,7 @@ still have it.
 | `play/patrol.ts`        | A carrier is a patrol. How it stops, and when all get out: `play/patrol/driving.ts`                     |
 | `features/helicopters/` | Their helicopter, and that of the police: `rules.ts` is how both fly, `rules-gun.ts` the gun of theirs  |
 | `play/fight/trigger.ts` | `mans`: your own cannon. It is a weapon with `mounted`, so nobody carries, buys or finds it             |
-| `play/shells.ts`        | How fast a shell flies and what it does. What of that gets through a tank: `tank` in `rules.ts`         |
+| `features/shells/`      | How a shell flies and what it does. What of that gets through a tank: `tank` in `rules.ts`              |
 
 - **What somebody has in their hands follows from who they are** (`toolOf` in `people/temper.ts`), so a page needs no word more
   about it. The red line too: a page draws it for every sharpshooter who aims.

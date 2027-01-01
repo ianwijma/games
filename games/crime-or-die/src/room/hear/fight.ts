@@ -1,4 +1,4 @@
-/** Blows, shots and fire: on people, on cars, on each other and on whoever is in a shop. What flies by itself: `shells.ts`. */
+/** Blows, shots and fire: on people, on cars, on each other and on whoever is in a shop. What flies by itself: `features/shells/host.ts`. */
 import { ARMS_INSIDE, armOf } from "../../people/arms";
 import type { Line } from "../../play/seats";
 import type { Handlers } from "../handler";

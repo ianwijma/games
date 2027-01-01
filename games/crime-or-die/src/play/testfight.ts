@@ -43,7 +43,7 @@ export function paperFighter() {
   const own = { carry: "normal", now: 100 };
   const asked = ["strike", "scald", "shootsInto", "kindles", "bang", "splash"];
   Object.assign(town, own, Object.fromEntries(asked.map((name) => [name, tells(name)])));
-  // Out of the list, as a feature may be in a folder of its own. What it does up there: `shells.test.ts`.
+  // Out of the list, because it is a feature with a folder of its own. What it does up there: `features/shells/rules.test.ts`.
   const shells = new SYSTEM_CLASSES.shells(town);
   const { shoots } = shells;
   Object.assign(town.systems, { shells });

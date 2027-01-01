@@ -1,6 +1,6 @@
 /**
  * What leaves their hands and flies on by itself, such as a rocket or a bottle, and the flame of a flamethrower. What happens once it flies is
- * in `shells.ts`. No screen.
+ * in `features/shells/rules.ts`. No screen.
  */
 import { comesDown, isThrown } from "../../people/arms";
 import type { Fight } from "../fight";

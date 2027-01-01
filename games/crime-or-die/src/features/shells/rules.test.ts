@@ -1,7 +1,7 @@
 /**
  * What flies for a while, and the fire of a bottle, on a street of paper: how it gets there, what stops it and what does not, what the town is
  * asked when it lands, and who burns in a pool. Everything stands right before or right behind the point where it begins to count, and of
- * nearly everything there are two. Each weapon one by one: `weapons.test.ts`. On a page: `room/mirror/shells.test.ts`.
+ * nearly everything there are two. Each weapon one by one: `play/weapons.test.ts`. On a page: `page.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { STEP } from "../../drive/car";

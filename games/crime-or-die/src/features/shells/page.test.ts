@@ -1,7 +1,7 @@
 /**
  * What flies and burns on a page: it only flies there, and lies where it came down until there is news of the bang. What somebody sends off goes
- * up as a report, and what others send off does not. The rules behind it, on the owner's device: `play/shells.test.ts`. Who calls these in a step
- * and in a night: `pagestep.test.ts` and `dawn.test.ts`.
+ * up as a report, and what others send off does not. The rules behind it, on the owner's device: `rules.test.ts`. Who calls these in a step and in a
+ * night: `pagestep.test.ts` and `dawn.test.ts` of `room/`.
  */
 import { expect, test } from "vitest";
 import { STEP } from "../../drive/car";

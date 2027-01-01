@@ -1,4 +1,7 @@
-/** What comes out of guns, and fire on the street. One gun: `gun.ts`. What lies there to pick up: `features/finds/draw.ts`. */
+/**
+ * What comes out of guns, where they aim, and fire on the street. One gun: `gun.ts`. What flies by itself, such as a rocket:
+ * `features/shells/draw.ts`. What lies there to pick up: `features/finds/draw.ts`.
+ */
 import { ARMS, type ArmId, armOf, comesDown, numberOfArm } from "../people/arms";
 import { FLASH, MUZZLE } from "../play/fight/numbers";
 import { highAt, POOL, wideOf } from "../play/flying";

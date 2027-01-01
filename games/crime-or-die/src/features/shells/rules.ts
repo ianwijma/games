@@ -1,6 +1,7 @@
 /**
  * What flies for a while before it does something: a rocket and a bottle that burns. And the fire that a bottle
- * leaves on the street. On every page they only fly; what they do is for the town to say. No screen.
+ * leaves on the street. On every page they only fly; what they do is for the town to say. How fast, how high and how wide each of them is stands in
+ * `play/flying.ts`, because others ask that too. No screen.
  */
 import { inBox, STEP } from "../../drive/car";
 import { BROAD } from "../../play/airborne";
