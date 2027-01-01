@@ -327,6 +327,20 @@ describe("container ships", () => {
     run(0.2);
     expect(isUp()).toBe(false);
   });
+  test("up there they do not swim, and whoever sits in something is not touched at all", () => {
+    for (const sits of [false, true]) {
+      own = start();
+      const { me, hero, town } = own;
+      vi.spyOn(town.ships, "all", "get").mockReturnValue([
+        Object.assign(ship(4, 300), { toMap: () => [310, 205] }),
+      ]);
+      expect(me.visitShip("c4")).toBe(true);
+      Object.assign(hero, { swims: true, car: sits ? ({} as Loose) : null });
+      me.deck.getsAboard();
+      const up = { x: 310, y: 205, h: SHIP.deck, swims: false };
+      expect(hero).toMatchObject(sits ? { x: 300, y: 200, h: 0, swims: true } : up);
+    }
+  });
   test("from the one to the other: the first does not take them along any more", () => {
     const { me, hero, town, run, comes, isUp, other } = goes();
     const first = comes();

@@ -70,6 +70,7 @@ import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/fa
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
 import { Helping } from "./world/helping";
+import { Hopping } from "./world/hopping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
@@ -80,7 +81,22 @@ import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
 import { Transit } from "./world/transit";
-import { Visits } from "./world/visits";
+import {
+  airportSpot,
+  boatAt,
+  boatsHere,
+  closestDealer,
+  marinaAt,
+  marinasHere,
+  visitAirport,
+  visitBoat,
+  visitDealer,
+  visitHighway,
+  visitMarina,
+  visitPavement,
+  visitSpot,
+  visitStop,
+} from "./world/visits";
 import { Waking } from "./world/waking";
 import { around, walk } from "./world/walking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
@@ -149,13 +165,11 @@ export class World extends Indoors implements Guest {
   readonly chores = new Chores(this);
   /** What their vehicle does besides driving. */
   readonly extras = new Special(this);
-  /** Straight to a place, to try it. */
-  readonly visits = new Visits(this);
   /** What hurts them, and how they went down. */
   readonly harm = new Harm(this);
   /** Getting better, and waking up. */
   readonly waking = new Waking(this);
-  /** What floats under them, and the boat that they jump to. */
+  /** What floats under them, and the ship that they are sent to. */
   readonly deck = new OnDeck(this);
   /** The stations round them, and the trains that they are in the way of. */
   readonly transit = new Transit(this);
@@ -163,6 +177,8 @@ export class World extends Indoors implements Guest {
   readonly custody = new Caught(this);
   /** What they picked up last. */
   readonly finding = new Finding(this);
+  /** The boat that they jump to. */
+  readonly hopping = new Hopping(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -619,52 +635,52 @@ export class World extends Indoors implements Guest {
   // --- Straight to a place, to try it: see `world/visits.ts` ---
 
   visitPavement(x: number, y: number): boolean {
-    return this.visits.visitPavement(x, y);
+    return visitPavement(this, x, y);
   }
   visitSpot(x: number, y: number): boolean {
-    return this.visits.visitSpot(x, y);
+    return visitSpot(this, x, y);
   }
   airportSpot(): Before | null {
-    return this.visits.airportSpot();
+    return airportSpot(this);
   }
   visitAirport(): boolean {
-    return this.visits.visitAirport();
+    return visitAirport(this);
   }
   visitHighway(): boolean {
-    return this.visits.visitHighway();
+    return visitHighway(this);
   }
   closestDealer(what: Dealer, beyond = -1): Pad | null {
-    return this.visits.closestDealer(what, beyond);
+    return closestDealer(this, what, beyond);
   }
   visitDealer(what: Dealer): boolean {
-    return this.visits.visitDealer(what);
+    return visitDealer(this, what);
   }
   boats(most = 4): ReturnType<Town["boatsNear"]> {
-    return this.visits.boats(most);
+    return boatsHere(this, most);
   }
   get marinas(): { n: number; name: string; x: number; y: number; left: number; far: number }[] {
-    return this.visits.marinas;
+    return marinasHere(this);
   }
   marinaAt(n: number): { x: number; y: number } | null {
-    return this.visits.marinaAt(n);
+    return marinaAt(this, n);
   }
   visitMarina(n: number): boolean {
-    return this.visits.visitMarina(n);
+    return visitMarina(this, n);
   }
   boatAt(key: string): { x: number; y: number } | null {
-    return this.visits.boatAt(key);
+    return boatAt(this, key);
   }
   get cargoShips(): { id: string; x: number; y: number; far: number }[] {
-    return this.visits.cargoShips;
+    return this.deck.cargoShips;
   }
   visitShip(id: string): boolean {
-    return this.visits.visitShip(id);
+    return this.deck.visitShip(id);
   }
   visitBoat(key: string): boolean {
-    return this.visits.visitBoat(key);
+    return visitBoat(this, key);
   }
   visitStop(system: System): boolean {
-    return this.visits.visitStop(system);
+    return visitStop(this, system);
   }
 
   // --- The door of a safehouse at the water: see `world/waterdoor.ts` ---
@@ -794,8 +810,8 @@ export class World extends Indoors implements Guest {
   /** One step of `STEP` seconds for them and for the town. */
   step(wish: Wish) {
     this.town.begin();
-    this.deck.crosses();
-    this.visits.getsAboard();
+    this.hopping.crosses();
+    this.deck.getsAboard();
     this.move(wish);
     this.town.step();
   }
@@ -930,12 +946,6 @@ export class World extends Indoors implements Guest {
   overTheSide(): boolean {
     return this.deck.overTheSide();
   }
-  alongside(): { label: string; get: () => Loose } | null {
-    return this.deck.alongside();
-  }
-  jumpsOver(): boolean {
-    return this.deck.jumpsOver();
-  }
   climbAboard(): boolean {
     return this.deck.climbAboard();
   }
@@ -944,6 +954,15 @@ export class World extends Indoors implements Guest {
   }
   pullsOpen(): boolean {
     return this.deck.pullsOpen();
+  }
+
+  // --- From boat to boat: see `world/hopping.ts` ---
+
+  alongside(): { label: string; get: () => Loose } | null {
+    return this.hopping.alongside();
+  }
+  jumpsOver(): boolean {
+    return this.hopping.jumpsOver();
   }
 
   // --- Which way they want to go, and how fast: see `world/pace.ts` ---

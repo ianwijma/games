@@ -75,13 +75,13 @@ import { Climbing } from "../play/world/climbing";
 import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
 import { Helping } from "../play/world/helping";
+import { Hopping } from "../play/world/hopping";
 import { Mooring } from "../play/world/mooring";
 import { Nitro } from "../play/world/nitro";
 import { OnDeck } from "../play/world/ondeck";
 import { Payouts } from "../play/world/payouts";
 import { Special } from "../play/world/special";
 import { Transit } from "../play/world/transit";
-import { Visits } from "../play/world/visits";
 import { Waking } from "../play/world/waking";
 import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
@@ -181,7 +181,12 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.holdups": "holdups",
     ...{ "systems.jobs": "jobs", "systems.jobs.cards": "today" },
     ...{ "systems.jobs.job": "job", "systems.jobs.barred": "locked" },
-    // The oil was one half of what a lost ship does. The other half still stands there: see the `!` in README.md.
+    ...{
+      "systems.ships": "ships",
+      "systems.ships.crews": "crews",
+      "systems.ships.spills": "spills",
+    },
+    // The oil was one half of what a lost ship does, and goes back into the other half: see the `!` in README.md.
     ...{ "systems.oil": "spills!.oil", "systems.oil.charred": "spills!.charred" },
     "systems.oil.oiled": "oiled",
     "systems.ferrycars": "passengers",
@@ -207,10 +212,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "payouts.gained": "gained", "payouts.chain": "chain", "payouts.air": "air" },
     ...{ "helping.tending": "tending", "chores.works": "works" },
     ...{ "extras.jet": "jet", "extras.wasSpecial": "wasSpecial" },
-    ...{ "visits.sentTo": "sentTo" },
     ...{ "harm.lost": "lost", "harm.how": "how", "harm.bill": "bill", "harm.thrown": "thrown" },
     ...{ "waking.sentenced": "sentenced", "waking.woke": "woke" },
-    ...{ "deck.stood": "stood", "deck.crossing": "crossing" },
+    ...{ "deck.stood": "stood", "deck.sentTo": "sentTo", "hopping.crossing": "crossing" },
     ...{ "transit.halls": "halls", "transit.turns": "turns" },
     ...{ "custody.arrested": "arrested", "custody.givesIn": "givesIn", "custody.grab": "grab" },
     ...{ "custody.looks": "looks", "custody.shots": "shots", "finding.found": "found" },
@@ -267,10 +271,10 @@ const WITHOUT: Fields = [
   [Helping, "me"],
   [Chores, "me"],
   [Special, "me"],
-  [Visits, "me"],
   [Harm, "me"],
   [Waking, "me"],
   [OnDeck, "me"],
+  [Hopping, "me"],
   [Transit, "me"],
   [Caught, "me"],
   [Finding, "me"],
@@ -729,7 +733,7 @@ export const waterOf = (town: Town) => ({
     return town.flow.rounds;
   },
   get ships() {
-    return town.ships;
+    return town.systems.ships;
   },
   get taken() {
     return town.stands.taken;

@@ -118,7 +118,7 @@ export class Crews {
   /** Once in every step of the traffic. */
   tick() {
     const { town, ships } = this;
-    for (const ship of town.ships.all) {
+    for (const ship of town.systems.ships.all) {
       const car = ship.car as Loose;
       if (!isShip(car) || ships.has(car) || isDoomed(car)) continue;
       const minds = { calm: true, told: true };

@@ -667,7 +667,7 @@ test("the container beside their boat, that they can pull open", () => {
   const { me, town } = start();
   const box = {} as Loose;
   const beside = vi.spyOn(town.spills, "beside").mockReturnValue(null);
-  const opens = vi.spyOn(town, "unboxes").mockImplementation(() => {});
+  const opens = vi.spyOn(town.systems.ships, "opens").mockImplementation(() => {});
   expect([me.floating(), me.pullsOpen()]).toEqual([null, false]);
   expect(opens).not.toHaveBeenCalled();
   beside.mockReturnValue(box);

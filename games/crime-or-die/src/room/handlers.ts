@@ -25,6 +25,7 @@ import { JOBS } from "./hear/jobs";
 import { LIFE } from "./hear/life";
 import { MONEY } from "./hear/money";
 import { POLICE } from "./hear/police";
+import { SHIPS } from "./hear/ships";
 import type { Host } from "./part";
 import type { Some, WrongFor } from "./table";
 import type { Visitor } from "./visitor";
@@ -34,6 +35,7 @@ const LIST = [
   // Each on a line of its own, so two features that come at the same time do not change the same one.
   DRIVING,
   BOATS,
+  SHIPS,
   RACES,
   BREAKING,
   FIGHT,

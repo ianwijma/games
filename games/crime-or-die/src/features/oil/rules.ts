@@ -95,12 +95,12 @@ export class Oil {
   }
   /** How much health the fire costs somebody there, a second. */
   heat({ x, y, h }: { x: number; y: number; h: number }, inBoat: boolean): number {
-    const { ships, spills } = this.town;
+    const { ships } = this.town.systems;
     const ship = ships.under(x, y, h);
     // On the deck of a yacht or a ferry it is as in any other boat.
     if (ship && !isShip(ship.car)) return this.fireAt(x, y) ? SWEATS : 0;
     // So high up only what burns on the deck itself counts.
-    if (ship) return spills.roasts(ship, x, y);
+    if (ship) return ships.spills.roasts(ship, x, y);
     // On a bridge nobody feels it.
     if (h > 1.5 || !this.fireAt(x, y)) return 0;
     return inBoat ? SWEATS : BURNS;

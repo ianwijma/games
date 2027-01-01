@@ -7,13 +7,16 @@ import { HANDS_OFF, parked, STEP, type Steering, turnTo } from "../drive/car";
 import { colourOf, isBoat, ON_ROUND, vehicleOf } from "../drive/vehicles";
 import { CRAFT, RAMP, rampsOf, type Sailing } from "../traffic/ferries";
 import type { Course, Rounder } from "../traffic/rounds";
+import { Crews } from "./crew";
 import { gateAt, planOf } from "./decks";
+import type { Guest } from "./guest";
 import type { Ramp } from "./height";
 import type { Wall } from "./kerb";
 import type { Loose } from "./loose";
 import { skipper } from "./riders";
 import { isBroken } from "./shipwreck";
 import { isSinking } from "./sinking";
+import { Spills } from "./spills";
 import type { Town } from "./town";
 import {
   boardsAt,
@@ -108,8 +111,15 @@ export class Ships {
   /** Those that came off their round, whoever steers them now. */
   private readonly woken = new Set<Loose>();
   private looks = 0;
+  /** The sailors of the container ships. */
+  readonly crews: Crews;
+  /** How one is lost. */
+  readonly spills: Spills;
 
-  constructor(private readonly town: Town) {}
+  constructor(protected readonly town: Town) {
+    this.crews = new Crews(town);
+    this.spills = new Spills(town);
+  }
 
   get all(): Vessel[] {
     return [...this.vessels.values()];
@@ -196,10 +206,10 @@ export class Ships {
     const { vessel } = own;
     Object.assign(vessel.car, { x: s.x, y: s.y, dir: s.dir, vx: dx * s.v, vy: dy * s.v });
     vessel.follow();
-    this.follows(own);
+    this.goesAlong(own);
   }
   /** Its gates and its ramps go along with it. */
-  private follows({ vessel, gates, ramps }: Crossing) {
+  private goesAlong({ vessel, gates, ramps }: Crossing) {
     const { x, y, dir } = vessel.car;
     const [dx, dy] = [Math.cos(dir), Math.sin(dir)];
     for (const [k, end] of ENDS.entries()) {
@@ -217,7 +227,7 @@ export class Ships {
       if (car.vehicle.name !== CRAFT.name) continue;
       const own = stolen.get(car) ?? newCrossing(vessel);
       stolen.set(car, own);
-      this.follows(own);
+      this.goesAlong(own);
       const still = Math.hypot(car.vx, car.vy) < STILL_ENOUGH;
       for (const [k, end] of ENDS.entries()) {
         const [x, y] = vessel.toMap(end * (CRAFT.long / 2 + RAMP.long - 0.5), 0);
@@ -295,9 +305,10 @@ export class Ships {
     return null;
   }
 
-  /** Before anybody moves: every ship that is there, with its deck and its walls where it is now. */
+  /** Before anybody moves: every ship that is there, with its deck and its walls where it is now. How long each burns comes first. */
   begin() {
     const { town, vessels } = this;
+    this.spills.begin();
     for (const [car, v] of vessels) {
       // Then it carries nobody any more, and the blood on it goes down with it.
       if (isLost(car)) {
@@ -313,7 +324,7 @@ export class Ships {
     }
     for (const v of vessels.values()) v.follow();
     // Off a ship that burns they can jump anywhere: its railing is the first thing that goes.
-    const wallsOf = (v: Vessel) => (town.spills.burnsFor(v.car as Loose) < 0 ? v.walls : v.inner);
+    const wallsOf = (v: Vessel) => (this.spills.burnsFor(v.car as Loose) < 0 ? v.walls : v.inner);
     this.crosses();
     this.lowers();
     town.stands.floating = [
@@ -334,6 +345,14 @@ export class Ships {
       this.goBack();
     }
     this.drags(this.town.flow.people.walkers);
+  }
+  /** Ten times a second: what the sailors do. */
+  tick() {
+    this.crews.tick();
+  }
+  /** Somebody pulls a container open that floats beside their boat. */
+  opens(by: Guest, box: Loose) {
+    this.spills.opens(by, box);
   }
   /**
    * What is on a deck goes along with it: people who do not play, bodies, fires, what somebody dropped, and blood. Whoever plays does
@@ -444,7 +463,7 @@ export class Ships {
       woken.delete(car);
       sails.delete(car);
       town.stands.gone(`back:${car.from}`, car.x, car.y);
-      if (!isThere) town.crews.renews(car.from, car);
+      if (!isThere) this.crews.renews(car.from, car);
     }
   }
 

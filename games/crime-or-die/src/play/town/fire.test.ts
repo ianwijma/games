@@ -55,7 +55,6 @@ function start() {
     spreads: vi.spyOn(town.spread, "light").mockImplementation(nothing),
     quench: vi.spyOn(town.spread, "quench").mockImplementation(nothing),
     oil: vi.spyOn(town.systems.oil, "light").mockImplementation(nothing as never),
-    opens: vi.spyOn(town.spills, "opens").mockImplementation(nothing),
   };
   const make = (name = "merrow", dir = 0.6, more: Partial<Loose> = {}): Loose => {
     const car = town.free(vehicleOf(name), RED, 0.5, HERE.x, HERE.y, dir);
@@ -175,15 +174,12 @@ test("a flamethrower lights a shop, and on the street the oil too", () => {
   expect(oil.mock.calls).toEqual([[3, 4, 1.1, ME]]);
 });
 
-test("the hoses that somebody sees, a container that they open, and a tree that begins to burn", () => {
-  const { town, make, opens } = start();
+test("the hoses that somebody sees, and a tree that begins to burn", () => {
+  const { town } = start();
   const lines = [{ line: [], spray: null }];
   const seenBy = vi.spyOn(town.hoses, "seenBy").mockReturnValue(lines);
   expect(town.hosesFor(ME)).toBe(lines);
   expect(seenBy.mock.calls).toEqual([[ME]]);
-  const box = make();
-  town.unboxes(ME, box);
-  expect(opens.mock.calls).toEqual([[ME, box]]);
   const kindle = vi.spyOn(town, "kindle").mockImplementation(() => {});
   const oak = tree("tree:1");
   town.light(oak);
