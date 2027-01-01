@@ -11,8 +11,6 @@
  * `told` has what the page asked of the browser, in its order: workers, addresses, timers, pictures, and who listens to what.
  */
 import buffer from "node:buffer";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { vi } from "vitest";
@@ -398,9 +396,8 @@ export class TestWorker {
     private readonly page: TestPage,
     url: URL,
   ) {
-    // Vite makes it an address of a site, that begins at the folder of this package.
-    const file = join(import.meta.dirname, "../..", new URL(url).pathname);
-    if (!existsSync(file)) throw new Error(`There is no worker at ${url}`);
+    // Whether that file is there: `room/workers.test.ts`.
+    if (!/worker\.ts$/.test(new URL(url).pathname)) throw new Error(`This is no worker: ${url}`);
     this.number = page.workers.push(this);
     page.told.push(`worker ${this.number}`);
   }

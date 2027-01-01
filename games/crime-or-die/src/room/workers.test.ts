@@ -6,10 +6,11 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 
-const files: Readonly<Record<string, string>> = import.meta.glob(
-  ["../**/*.{ts,tsx}", "!../**/*.test.{ts,tsx}"],
-  { query: "?raw", import: "default", eager: true },
-);
+const files: Readonly<Record<string, string>> = import.meta.glob("../**/*.{ts,tsx}", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
 test("every path of a worker is that of a file", () => {
   const paths = Object.entries(files).flatMap(([from, text]) =>
