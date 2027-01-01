@@ -7,7 +7,7 @@ import { doorOf } from "../shops/layout";
 import type { Rect } from "../shops/spots";
 import { onMapOf, unitsOf } from "../shops/units";
 import { between, type Spot } from "./cargo";
-import type { Jobs } from "./jobs";
+import type { JobCrew } from "./jobdef";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
@@ -39,7 +39,7 @@ export function crosses(
   return from <= to;
 }
 /** How close the closest of the crew is to a spot. */
-export function leastOf(jobs: Jobs): (s: Spot) => number {
+export function leastOf(jobs: JobCrew): (s: Spot) => number {
   const crew = jobs.members.map((g) => g.hero);
   return (s) => Math.min(...crew.map((h) => between(h, s)));
 }
@@ -55,7 +55,7 @@ export function parks(
   return Object.assign(car, { driven: false, aboard: [] });
 }
 /** Somewhere close by, but not in sight. Null: nothing is parked there. */
-export function parksNear(town: Town, jobs: Jobs, what: readonly [Vehicle, Rgb]): Loose | null {
+export function parksNear(town: Town, jobs: JobCrew, what: readonly [Vehicle, Rgb]): Loose | null {
   const { stands } = town;
   const least = leastOf(jobs);
   const { x = 0, y = 0 } = jobs.members[0]?.hero ?? {};

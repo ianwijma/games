@@ -365,6 +365,7 @@
       "play/hijack.ts",
       "play/holdups.ts",
       "play/hoses.ts",
+      "play/jobdef.ts",
       "play/jobs.ts",
       "play/machines.ts",
       "play/part.ts",
