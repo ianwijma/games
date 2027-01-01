@@ -1,6 +1,6 @@
 /**
  * Officers on foot, two by two, along the busy streets (decision 567): how many there are, and where they come from and go to
- * without anybody seeing it. They belong to nobody's car. What they do when something happens is in `patrol.ts`. No screen.
+ * without anybody seeing it. They belong to nobody's car. What they do when something happens is in `patrol/onfoot.ts`. No screen.
  */
 import type { ZoneName } from "../map/settings";
 import { CREW, lookOf } from "../people/folk";

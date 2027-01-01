@@ -5,14 +5,14 @@ import { cardsOf } from "../features/jobs/rules-list";
 import type { Asked } from "../features/jobs/types";
 import { makeCity } from "../map/generate";
 import { fromQuery } from "../map/link";
+import { homesOf } from "../play/homes";
+import type { Run } from "../play/run";
 import { noOwn, UPS } from "../play/upgrades";
 import { seedOf, tomorrow } from "./cities";
 import { hourAt } from "./clock";
 import { tidyConfig } from "./config";
 import { game } from "./game";
 import type { Gone } from "./head";
-import { homesOf } from "./homes";
-import type { Run } from "./run";
 import {
   begun,
   type Handle,

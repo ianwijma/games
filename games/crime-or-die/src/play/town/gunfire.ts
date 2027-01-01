@@ -12,7 +12,7 @@ import { CREEPS, chanceOf } from "../law";
 import type { End } from "../lives";
 import type { Loose } from "../loose";
 import type { Muzzle } from "../muzzle";
-import { PATROL } from "../patrol";
+import { PATROL } from "../officer";
 import { boxAhead, trace } from "../shots";
 import type { Shot } from "../shove";
 import type { Town } from "../town";

@@ -8,7 +8,8 @@
 //   --seconds   How long the police are after them. After that they go off for two seconds, and on again for five.
 //   --part      Half of the evenings, for two processes side by side.
 //   --at        Only the evenings at one place: street, bridge, shop, station or tank.
-//   --speed     Only measures the police: each side nine times in a process of its own, in turns. On one core: `taskset -c 9`.
+//   --speed     Only measures the police, in the bundle of the site: the old one, the old one once more, and the new one, in turns. On one
+//               core: `taskset -c 9`.
 //
 // It plays in a real town with traffic and people, without a room and without pages. The first player is on foot, the second in a car, the
 // third on foot and the fourth in a boat far out on the sea. By chance they run, drive, shoot, stand still, and do something wrong. A car
@@ -27,7 +28,8 @@
 //   - what they asked the town in between, in its order, and with what
 //
 // It stops at the first difference.
-import { execFileSync } from "node:child_process";
+import { fork } from "node:child_process";
+import { once } from "node:events";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -51,6 +53,12 @@ const STEP = 1 / 60;
 /** Steps of the town in one look of the police. */
 const LOOK = 6;
 
+const FILES = [
+  ...["play/testpolice.ts", "play/testspot.ts", "play/world.ts", "drive/car.ts", "map/num.ts"],
+  ...["drive/parked.ts", "drive/vehicles.ts", "map/generate.ts", "map/settings.ts"],
+  ...["play/testshops.ts", "play/patrol.ts", "play/stationplan.ts", "people/folk.ts"],
+  ...["traffic/flow.ts", "traffic/rides.ts", "shops/company.ts"],
+];
 /** The files of the game in one checkout. */
 async function opens(root) {
   const game = join(resolve(root), "games/crime-or-die");
@@ -61,14 +69,27 @@ async function opens(root) {
     server: { middlewareMode: true, hmr: false, watch: null, ws: false },
     optimizeDeps: { noDiscovery: true },
   });
-  const files = [
-    ...["play/testpolice.ts", "play/testspot.ts", "play/world.ts", "drive/car.ts", "map/num.ts"],
-    ...["drive/parked.ts", "drive/vehicles.ts", "map/generate.ts", "map/settings.ts"],
-    ...["play/testshops.ts", "play/patrol.ts", "play/stationplan.ts", "people/folk.ts"],
-    ...["traffic/flow.ts", "traffic/rides.ts", "shops/company.ts"],
-  ];
   const all = {};
-  for (const file of files) Object.assign(all, await server.ssrLoadModule(`/src/${file}`));
+  for (const file of FILES) Object.assign(all, await server.ssrLoadModule(`/src/${file}`));
+  return sideOf(all, () => server.close());
+}
+/**
+ * The same as a player gets it, in one small piece. For `--speed`: what `opens` gives looks up every function of another file by its name, so a
+ * file that is cut in ten would seem slower than it is.
+ */
+async function bundled(root) {
+  const src = join(resolve(root), "games/crime-or-die/src");
+  const { build } = createRequire(join(resolve(root), "package.json"))("esbuild");
+  const contents = FILES.map((file, k) => `export * as file${k} from "./${file}";`).join("\n");
+  const made = await build({
+    stdin: { contents, resolveDir: src, loader: "ts" },
+    ...{ bundle: true, write: false, format: "esm", platform: "node", minify: true },
+  });
+  const code = Buffer.from(made.outputFiles[0].contents).toString("base64");
+  const files = await import(`data:text/javascript;base64,${code}`);
+  return sideOf(Object.assign({}, ...FILES.map((_, k) => files[`file${k}`])), () => {});
+}
+function sideOf(all, close) {
   const city = all.makeCity({ ...all.defaults(), ...all.PLAIN });
   let [shops, under] = [null, null];
   return {
@@ -77,7 +98,7 @@ async function opens(root) {
     /** Only made when an evening is there. */
     shops: () => (shops ??= all.freeShops(city, 6)),
     under: () => (under ??= all.makeCity({ ...all.defaults(), ...UNDER })),
-    close: () => server.close(),
+    close,
   };
 }
 /** A city with stations below the street. */
@@ -242,8 +263,9 @@ function evening(side, { place, strength, heat, players, seed }) {
     for (const [k, who] of all.entries()) {
       if (!town.guests.includes(who)) continue;
       who.time += STEP;
-      who.deck.crosses();
-      who.visits.getsAboard();
+      // As in a step of `World`: from one boat to another, onto a ship, and then they move.
+      who.hopping.crosses();
+      who.deck.getsAboard();
       who.move(wishes[k]);
     }
     town.step();
@@ -484,42 +506,67 @@ const middle = (list) => [...list].sort((p, q) => p - q)[Math.floor(list.length 
  * that last one the town also asks for every car whether it is theirs.
  */
 const MEASURED = ["tick", "fly", "step"];
-/** In a process of its own, with everybody out. */
-function times(side) {
+/** Seconds of an evening, and looks of the police in one turn of a process: about a tenth of a second of work. */
+const [LASTS, TURN] = [25, 10];
+/** In a process of its own: it plays on for one turn every time somebody asks, and says how long that took. */
+function takesTurns(side) {
   // The first one warms it up.
-  const all = [0, 0, 1, 2, 3].map((seed) => measured(side, seed)).slice(1);
-  return Object.fromEntries(MEASURED.map((what, k) => [what, middle(all.map((one) => one[k]))]));
-}
-/** Two versions in one process disturb each other, so each has its own, in turns. The middle one of each. */
-function speed() {
-  const none = () => Object.fromEntries(MEASURED.map((what) => [what, []]));
-  const took = { base: none(), head: none() };
-  for (let turn = 0; turn < 9; turn++) {
-    for (const [name, root] of [
-      ["base", values.base],
-      ["head", HEAD],
-    ]) {
-      const args = ["--max-semi-space-size=64", fileURLToPath(import.meta.url), "--time", root];
-      const says = execFileSync(process.execPath, args, { encoding: "utf8" });
-      const one = JSON.parse(says.trim().split("\n").at(-1));
-      for (const what of MEASURED) took[name][what].push(one[what]);
+  const evenings = [0, 0, 1, 2, 3].map((seed) => () => measured(side, seed));
+  let now = evenings.shift()();
+  process.on("message", () => {
+    let turn = now.next();
+    while (turn.done && evenings.length > 0) {
+      now = evenings.shift()();
+      turn = now.next();
     }
+    process.send(turn.value ?? null);
+  });
+  process.send("ready");
+}
+/**
+ * Two versions in one process disturb each other, so each has its own. They play the same evenings, one turn each and then the next one, so a
+ * moment in which this machine is busy hits all of them. The old one plays twice: what that differs from itself says what a difference is
+ * worth. Of all turns the middle one counts.
+ */
+async function speed() {
+  const sides = { was: values.base, again: values.base, is: HEAD };
+  const names = Object.keys(sides);
+  const all = {};
+  for (const name of names) {
+    const options = { execArgv: ["--max-semi-space-size=64"] };
+    all[name] = fork(fileURLToPath(import.meta.url), ["--time", sides[name]], options);
+    await once(all[name], "message");
   }
-  for (const what of MEASURED) {
-    const [was, is] = [took.base[what], took.head[what]];
-    // How far the base lies from itself says what a difference is worth.
-    const halves = [was.filter((_, k) => k % 2 === 0), was.filter((_, k) => k % 2 === 1)].map(
-      middle,
-    );
-    const off = (Math.abs(halves[0] - halves[1]) / middle(was)) * 100;
-    const more = (middle(is) / middle(was) - 1) * 100;
-    console.log(
-      `${what}: ${middle(was).toFixed(2)} µs was, ${middle(is).toFixed(2)} is: ${more.toFixed(1)}%. The base differs ${off.toFixed(1)}% from itself`,
-    );
+  const took = { was: [], again: [], is: [] };
+  for (let n = 0; ; n++) {
+    const turn = {};
+    // Another one goes first every time.
+    for (let k = 0; k < names.length; k++) {
+      const name = names[(n + k) % names.length];
+      const says = once(all[name], "message");
+      all[name].send("go");
+      [turn[name]] = await says;
+    }
+    if (names.some((name) => turn[name] === null)) break;
+    // The first evening only warms them up.
+    if (n * TURN >= LASTS * 10) for (const name of names) took[name].push(turn[name]);
+  }
+  for (const name of names) all[name].kill();
+  console.log(`${took.was.length} turns of ${TURN} looks each`);
+  for (const [k, what] of MEASURED.entries()) {
+    const [was, again, is] = names.map((name) => took[name].map((turn) => turn[k]));
+    const more = (list) => list.map((v, n) => (v / was[n] - 1) * 100).sort((p, q) => p - q);
+    const says = (list) => {
+      const at = (part) => `${list[Math.floor(list.length * part)].toFixed(1)}%`;
+      return `${at(0.5)} (half of the turns: ${at(0.25)} to ${at(0.75)})`;
+    };
+    console.log(`${what}: ${middle(was).toFixed(1)} µs was, ${middle(is).toFixed(1)} is`);
+    console.log(`  new against old: ${says(more(is))}`);
+    console.log(`  old against old: ${says(more(again))}`);
   }
 }
-/** An evening at heat 5 and 6 with four players, where only the time of the police counts. */
-function measured(side, seed) {
+/** An evening at heat 5 and 6 with four players, where only the time of the police counts. It stops after every turn. */
+function* measured(side, seed) {
   const { city, policeTown, testSpot, World, parkedIn } = side;
   const spot = testSpot(city);
   const { me, police, town, flow } = policeTown(city, spot, true);
@@ -545,8 +592,12 @@ function measured(side, seed) {
     flies.call(this, dt);
     fly += process.hrtime.bigint() - from;
   };
-  const steps = 25 * 60;
-  for (let k = 0; k < steps; k++) {
+  const steps = TURN * LOOK;
+  for (let k = 0; k < LASTS * 60; k++) {
+    if (k > 0 && k % steps === 0) {
+      yield [Number(tick) / TURN, Number(fly) / steps, Number(step) / steps].map((ns) => ns / 1000);
+      [tick, fly, step] = [0n, 0n, 0n];
+    }
     const { x, y } = me.hero;
     now += STEP;
     flow.advance(now, { x0: x - 60, y0: y - 45, x1: x + 60, y1: y + 45 });
@@ -556,16 +607,10 @@ function measured(side, seed) {
     town.step();
     step += process.hrtime.bigint() - from;
   }
-  return [Number(tick) / (steps / LOOK), Number(fly) / steps, Number(step) / steps].map(
-    (ns) => ns / 1000,
-  );
 }
 
-if (values.time) {
-  const side = await opens(values.time);
-  console.log(JSON.stringify(times(side)));
-  await side.close();
-} else if (values.speed) speed();
+if (values.time) takesTurns(await bundled(values.time));
+else if (values.speed) await speed();
 else {
   const [base, head] = [await opens(values.base), await opens(HEAD)];
   if (!compares(base, head)) process.exitCode = 1;

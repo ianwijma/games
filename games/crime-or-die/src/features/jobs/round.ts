@@ -4,12 +4,12 @@
  */
 import { GameError } from "@games/game";
 import type { City } from "../../map/types";
+import { homesOf, type Spot } from "../../play/homes";
 import type { Strength } from "../../play/law";
+import { isDay, type Run } from "../../play/run";
 import type { Acts } from "../../room/act";
 import { isBag } from "../../room/checks";
-import { homesOf, type Spot } from "../../room/homes";
 import type { RoundPart } from "../../room/roundpart";
-import { isDay, type Run } from "../../room/run";
 import { JOB_IDS, jobsOf } from "./rules-list";
 import { ASKED, type JobBoard, type JobId, NO_JOBS } from "./types";
 

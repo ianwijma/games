@@ -3,10 +3,10 @@
  * list and what it pays: `play/wanted.ts`. Where a car is hidden in the city: `hides` in `city.ts`.
  */
 import { drivable } from "../../map/farislands";
+import { isDay } from "../../play/run";
 import { NOTHING_WANTED, picksOf, readWanted, type WantedCar } from "../../play/wanted";
 import { NEW_LIST } from "../clock";
 import type { RoundPart } from "../roundpart";
-import { isDay } from "../run";
 
 export const WANTED = {
   name: "wanted",

@@ -1,7 +1,7 @@
 /**
  * The army, that comes at heat 6 instead of the police and the FBI (feedback 228 to 235): who it sends and when, who of a squad takes a
  * rocket launcher, whom its medic helps, and how its tank drives. It comes in the cars of the police, so each of them is a `Patrol`: what a
- * squad does like any officer is in `play/patrol.ts`. The gun of its tank is in `rules-turret.ts`, its numbers are in `rules-numbers.ts`, and
+ * squad does like any officer is in `play/patrol/`. The gun of its tank is in `rules-turret.ts`, its numbers are in `rules-numbers.ts`, and
  * what others ask about a soldier or a tank is in `play/army.ts`. See docs/crime-or-die/army.md. No screen.
  */
 import { HANDS_OFF, type Steering, speedOf } from "../../drive/car";
@@ -13,7 +13,8 @@ import { steer, stopsIn } from "../../play/chase";
 import { carOf } from "../../play/guest";
 import { ARMY, type Force, forHeat, NEXT } from "../../play/law";
 import type { Loose } from "../../play/loose";
-import type { Officer, Patrol } from "../../play/patrol";
+import type { Officer } from "../../play/officer";
+import type { Patrol } from "../../play/patrol";
 import { TICK } from "../../play/patroltick";
 import type { Police } from "../../play/police";
 import type { PoliceCar } from "../../play/policecar";

@@ -83,7 +83,7 @@ of police:
 - **They see what you do** from 32 metres, as every officer, and then they go after you. They come on top of the cars.
 - **When it bangs** within 58 metres and nothing stands in between, they go and look.
 - When they lose you they walk on. Out of sight they go, and others come.
-- **How it works:** `play/beats.ts` says how many there are, and `play/patrol.ts` what they do.
+- **How it works:** `play/beats.ts` says how many there are, and `play/patrol/onfoot.ts` what they do.
 
 ## The chase
 
@@ -195,8 +195,8 @@ Whoever they see go into a station of the metro, the train or the elevated train
 - **What they do is the same as in a shop:** at heat 1 and 2 they hold on to you, from heat 3 on they shoot, also over the rails.
   Caught down there you are in a cell at once, also with friends: nobody carries you up all those stairs.
 
-How it works: `play/floor.ts` knows what an officer sees in a shop and how they walk there, `play/patrol.ts` what they do, and
-`play/raid.test.ts` plays it.
+How it works: `play/floor.ts` knows what an officer sees in a shop and how they walk there, `play/patrol/inside.ts` what they do,
+and `play/raid.test.ts` plays it.
 
 ## What they know of you (rows 122, 143, 344 and 346)
 
@@ -267,7 +267,8 @@ A world that was saved before there were police has them at normal.
 | -------------------- | ------------------------------------------------------------------------------------ |
 | `play/law.ts`        | The numbers, and what somebody's own screen has to know: heat, the circle, the bar   |
 | `play/police.ts`     | Who saw what, who calls, heat, the search, the arrest, and how many patrol cars come |
-| `play/patrol.ts`     | One patrol car with its two officers: driving, running, shooting, standing guard     |
+| `play/patrol.ts`     | One patrol car with its two officers: its orders, in and out, and to the station     |
+| `play/patrol/`       | What they do in a look: `onfoot.ts`, `inside.ts`, `shooting.ts` and `driving.ts`     |
 | `play/policecars.ts` | What they drive, in the order in which it comes. A file for each: `play/policecars/` |
 | `play/branches.ts`   | The kinds of police, in the order of their turns. What one can do: `play/branch.ts`  |
 | `play/blocks.ts`     | Which bridge is closed, and where spikes lie                                         |

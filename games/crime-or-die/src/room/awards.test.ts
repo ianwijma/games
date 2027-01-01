@@ -1,6 +1,7 @@
 /** Who did best and worst on a day, and what everybody is remembered by when it is all over. */
 import { describe, expect, test } from "vitest";
-import { type Award, best, highlights, noTally, type Row, worst } from "./run";
+import type { Row } from "../play/run";
+import { type Award, best, highlights, noTally, worst } from "./run";
 
 const row = (id: string, more: Partial<Row>): Row => {
   return { id, name: id.toUpperCase(), ...noTally(), ...more };

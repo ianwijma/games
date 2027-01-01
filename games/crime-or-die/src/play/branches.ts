@@ -8,16 +8,15 @@
  * **The army has no turn either, and its place says nothing.** It comes in the cars of the police, so it is called by name, each time at the
  * one moment where that counts. These are all of those calls:
  *
- * | Who            | Where          | What                                                              |
- * | -------------- | -------------- | ----------------------------------------------------------------- |
- * | `police.ts`    | `accuse`       | `army.begins`: somebody gets heat 6                               |
- * | `police.ts`    | `sends`        | `army.mobilises`: who is sent for them then, in place of a car    |
- * | `town.ts`      | `constructor`  | `police.army.inWar`: where no ambulance goes                      |
- * | `patrol.ts`    | `constructor`  | `army.gun`: the turret that every patrol has                      |
- * | `patrol.ts`    | `tick`         | `army.arms`: who takes a rocket launcher, before anybody does     |
- * |                |                | something                                                         |
- * | `patrol.ts`    | `walks`        | `army.tends`: a medic who helps somebody does nothing else        |
- * | `patrol.ts`    | `drives`       | `army.rolls`: how a tank goes after somebody                      |
+ * | Who                 | Where         | What                                                                     |
+ * | ------------------- | ------------- | ------------------------------------------------------------------------ |
+ * | `police.ts`         | `accuse`      | `army.begins`: somebody gets heat 6                                      |
+ * | `police.ts`         | `sends`       | `army.mobilises`: who is sent for them then, in place of a car           |
+ * | `town.ts`           | `constructor` | `police.army.inWar`: where no ambulance goes                             |
+ * | `patrol.ts`         | `constructor` | `army.gun`: the turret that every patrol has                             |
+ * | `patrol.ts`         | `tick`        | `army.arms`: who takes a rocket launcher, before anybody does something  |
+ * | `patrol/onfoot.ts`  | `walks`       | `army.tends`: a medic who helps somebody does nothing else               |
+ * | `patrol/driving.ts` | `drives`      | `army.rolls`: how a tank goes after somebody                             |
  */
 import { Army } from "../features/army/rules";
 import { Chopper } from "../features/helicopters/rules";

@@ -184,6 +184,8 @@ describe("shop windows", () => {
   test("nobody breaks one from far away, and a page cannot make up names", () => {
     const { hero } = at(0);
     at(0).town.tearDown("glass:0:1:2:f0", hero.x + 500, hero.y, 0, 0, "glass");
+    // On their own page it breaks at once: that waits for nobody.
+    expect(at(0).town.stands.taken.has("glass:0:1:2:f0")).toBe(true);
     room.run(0.5);
     expect([...room.live.town.stands.taken].some((k) => k.startsWith("glass:"))).toBe(false);
     at(0).town.tearDown("glass:0:1:not a name", hero.x, hero.y, 0, 0, "glass");

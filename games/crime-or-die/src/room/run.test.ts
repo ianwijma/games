@@ -1,28 +1,31 @@
 /** The rules of the days and the quota, without a city. Who did best and worst: `awards.test.ts`. */
 import { describe, expect, test } from "vitest";
 import { LENGTHS, quotaOf } from "../play/quota";
+import {
+  canForce,
+  EVENING,
+  GOES,
+  isDay,
+  isWaiting,
+  LAST_CALL,
+  PATIENCE,
+  PHASES,
+  type Row,
+  type Run,
+  VOTE,
+} from "../play/run";
 import { noOwn, noShared } from "../play/upgrades";
 import {
   bank,
   best,
   better,
-  canForce,
   clockFor,
-  EVENING,
   elected,
-  GOES,
-  isDay,
-  isWaiting,
-  LAST_CALL,
   type Member,
   MORNING,
   newRun,
   noTally,
-  PATIENCE,
-  PHASES,
   pick,
-  type Row,
-  type Run,
   readRun,
   readTally,
   reseat,
@@ -30,7 +33,6 @@ import {
   say,
   spend,
   step,
-  VOTE,
 } from "./run";
 
 const NORMAL = { difficulty: "normal", growth: "step", minutes: 15 } as const;
