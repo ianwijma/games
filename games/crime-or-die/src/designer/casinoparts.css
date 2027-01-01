@@ -1,0 +1,180 @@
+/* What the games have in common below their picture: the line that says how it goes, chips, the big button, the clock, a card on paper. */
+.cod-casino-says {
+  min-height: 24px;
+  color: #c4b8d4;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+.cod-casino-says[data-won] {
+  color: #ffe08a;
+  font-size: 20px;
+}
+.cod-chips,
+.cod-chips fieldset {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.cod-chips fieldset {
+  flex: 1;
+}
+.cod-designer .cod-play .cod-casino .cod-chips fieldset button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+/* Which key it is, without a frame: there is not much room. */
+.cod-designer .cod-play .cod-casino .cod-chips kbd {
+  margin-left: 5px;
+  padding: 0;
+  border: 0;
+  color: #c4b8d4;
+  background: none;
+  font-size: 13px;
+}
+.cod-designer .cod-play .cod-casino .cod-chips button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #5c4b14;
+}
+.cod-designer .cod-play .cod-casino .cod-chips button[data-poor] {
+  color: #a7a1bb;
+}
+.cod-designer .cod-play .cod-casino .cod-casino-paper {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.cod-designer .cod-play .cod-casino .cod-casino-go {
+  min-height: 60px;
+  border-color: #ffe6a8;
+  color: #2a1c04;
+  background: #f0b13c;
+  font-size: 21px;
+  font-weight: 800;
+}
+.cod-designer .cod-play .cod-casino .cod-casino-go:disabled {
+  border-color: var(--edge);
+  color: #c4b8d4;
+  background: #352a4a;
+  opacity: 1;
+}
+.cod-casino kbd {
+  margin-left: 6px;
+}
+.cod-casino footer kbd {
+  margin: 0 4px 0 0;
+}
+
+/* --- A card on paper: the one that a friend behind the dealer sees. The card games have a real table, see `cardtable.css` --- */
+.cod-card {
+  position: relative;
+  display: grid;
+  flex: none;
+  gap: 2px;
+  align-content: start;
+  justify-items: start;
+  box-sizing: border-box;
+  width: var(--card);
+  height: calc(var(--card) * 1.38);
+  padding: 3px 5px;
+  border: 1px solid #d8cba9;
+  border-radius: 6px;
+  color: #2b211a;
+  background: #fdf8ec;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35);
+  font-style: normal;
+  animation: cod-card 0.24s ease-out both;
+}
+@keyframes cod-card {
+  from {
+    opacity: 0;
+    translate: 60px -40px;
+    rotate: 14deg;
+  }
+}
+.cod-play .cod-casino .cod-card b {
+  padding: 0;
+  color: inherit;
+  background: none;
+  font-size: calc(var(--card) * 0.4);
+  line-height: 1;
+}
+.cod-card svg {
+  width: calc(var(--card) * 0.42);
+  height: calc(var(--card) * 0.42);
+  fill: currentcolor;
+}
+.cod-card[data-red] {
+  color: #b8261f;
+}
+.cod-card[data-back] {
+  border: 3px solid #fdf8ec;
+  background: repeating-linear-gradient(45deg, #7a2432 0 5px, #9b3443 5px 10px);
+}
+/* The time that is left to bet or to choose. Without friends there is none. */
+.cod-casino-clock {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--gold), var(--gold)) no-repeat 0 / calc(var(--part) * 100%) 100%,
+    #352a4a;
+}
+.cod-casino-clock[data-late] {
+  --gold: #ff7a5c;
+}
+.cod-casino-clock time {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  color: #c4b8d4;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-card {
+    animation: none;
+  }
+}
+
+.cod-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* The last chip back, beside the main button. */
+.cod-bets-go {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+}
+/* Whose bet that is, with the first letter of their name on it. */
+.cod-tokens {
+  position: absolute;
+  bottom: -6px;
+  left: 2px;
+  display: flex;
+}
+.cod-tokens i {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  margin-right: -5px;
+  border: 2px solid #17101f;
+  border-radius: 50%;
+  color: #17101f;
+  background: var(--own);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+}

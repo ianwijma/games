@@ -9,7 +9,7 @@ import { gained } from "../winwords";
 import { type News, newsText, placeOf } from "./news";
 import type { Table } from "./useDome";
 import "../cardtable.css";
-import "../roulette/table.css";
+import "../bettable.css";
 import "../dice/table.css";
 import "./table.css";
 

@@ -5,10 +5,12 @@
  * (feedback 231): see `gunship.ts`. No screen.
  */
 import { speedOf } from "../drive/car";
+import type { Branch } from "./branch";
 import { carOf, type Guest } from "./guest";
 import { Gunship } from "./gunship";
 import { AIR, ARMY } from "./law";
-import type { File, Police } from "./police";
+import type { Police } from "./police";
+import type { File } from "./policefile";
 
 type Spot = { x: number; y: number };
 /** What a page has to know of it. */
@@ -54,7 +56,7 @@ export const BROAD = 1.9;
 
 const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export class Chopper {
+export class Chopper implements Branch {
   /** Null: there is none. */
   flying: Flying | null = null;
   private file: File | null = null;
@@ -84,7 +86,7 @@ export class Chopper {
     return this.police.recognises(who) && !this.police.town.covered(who, x, y, h);
   }
 
-  tick(files: readonly File[], dt: number) {
+  fly(files: readonly File[], dt: number) {
     const { police } = this;
     const [file = null] = files.filter((f) => f.heat >= AIR).sort((a, b) => b.heat - a.heat);
     if (file && !this.wanted) this.next = Math.max(this.next, police.now + FIRST);

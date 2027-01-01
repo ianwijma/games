@@ -1,13 +1,13 @@
 /**
  * Hiding in a big bin with a lid (feedback 356, decision 565): which one they can get into, where they get out again, and whether
- * it is still there. What the police know about it is in `police.ts`. No screen.
+ * it is still there. What the police know about it is in `play/police.ts`. No screen.
  */
-import { inBox } from "../drive/car";
-import { SPOT } from "../map/types";
-import type { Kerb } from "./kerb";
-import { pushOut } from "./nearby";
-import { Part } from "./part";
-import { BODY } from "./shove";
+import { inBox } from "../../drive/car";
+import { SPOT } from "../../map/types";
+import type { Kerb } from "../../play/kerb";
+import { pushOut } from "../../play/nearby";
+import { Part } from "../../play/part";
+import { BODY } from "../../play/shove";
 
 /** Metres from the side of a bin to who can climb into it. */
 const AT_HAND = 0.75;

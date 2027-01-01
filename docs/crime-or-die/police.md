@@ -162,7 +162,7 @@ You cannot steal one: they never get out of it.
   night a patrol car sees you from 25 metres then, instead of 55. By day it makes no difference, and the helicopter does not care.
 - **Hide in a big bin** (row 565): the long ones with a lid, in alleys and behind buildings. E, and you climb in. Only your head
   peeks out, and officers walk past. But when one of them saw you climb in, they arrest you there, and from heat 3 on they shoot.
-  In there you cannot walk or shoot. E again, and you climb out. See `play/bins.ts`.
+  In there you cannot walk or shoot. E again, and you climb out. See `features/bins/`.
 - **Do they see you?** Below the lights it says "They see you" in red, or "Hidden" in blue with a crossed-out eye (row 425).
 - **Leave the circle** unseen and your heat is 0 at once (row 58).
 - **Or stay hidden** (row 423). "Hidden" fills up from the left, and when it is full they give up. Being seen for a moment
@@ -269,6 +269,7 @@ A world that was saved before there were police has them at normal.
 | `play/police.ts`     | Who saw what, who calls, heat, the search, the arrest, and how many patrol cars come |
 | `play/patrol.ts`     | One patrol car with its two officers: driving, running, shooting, standing guard     |
 | `play/policecars.ts` | What they drive, in the order in which it comes. A file for each: `play/policecars/` |
+| `play/branches.ts`   | The kinds of police, in the order of their turns. What one can do: `play/branch.ts`  |
 | `play/blocks.ts`     | Which bridge is closed, and where spikes lie                                         |
 | `play/chopper.ts`    | The helicopter and its light                                                         |
 | `play/cutters.ts`    | Their boats: when they come, how they steer, who they hold on to and shoot at        |

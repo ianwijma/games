@@ -4,6 +4,7 @@
  */
 import type { ZoneName } from "../map/settings";
 import { CREW, lookOf } from "../people/folk";
+import type { Branch } from "./branch";
 import type { Strength } from "./law";
 import { Patrol } from "./patrol";
 import type { Police } from "./police";
@@ -29,7 +30,7 @@ export function pairsIn(zone: ZoneName | null, hour: number, strength: Strength)
   return Math.round((zone ? (PAIRS[zone] ?? 0) : 0) * by * MORE[strength]);
 }
 
-export class Beats {
+export class Beats implements Branch {
   private next = Number.NEGATIVE_INFINITY;
   private turn = 0;
   constructor(private readonly police: Police) {}

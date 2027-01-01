@@ -1,5 +1,5 @@
 /** Hiding in a bin. */
-import type { ActionPart } from "../actionpart";
+import type { ActionPart } from "../../play/actionpart";
 
 export const hides: ActionPart<"hatch"> = (me) => {
   if (!me.hideout.here()) return null;
