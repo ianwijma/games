@@ -6,9 +6,9 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Look } from "../people/look";
 import { dares, reactionTo, temperOf, toolOf } from "../people/temper";
-import { DAZED, HURT, type Inside } from "./inside";
+import type { Inside } from "./inside";
 import { GUN } from "./lawconsts";
-import type { Person } from "./person";
+import { DAZED, HURT, type Person } from "./person";
 import type { Point } from "./spots";
 import {
   across,

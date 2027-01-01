@@ -104,6 +104,9 @@ are in the list. `play/systems.ts` and `room/pagesystems.ts` keep their own.
 name at its own place in the step. Without state of its own it is no part, but functions that get `me` first. The first one is
 `play/world/climbing.ts`. In a feature it is `player.ts`, and those fields are its list.
 
+**Who is in a shop is no feature either.** That is the building itself: `Inside` in `shops/inside.ts`, with its subjects as functions in
+`shops/inside/`. What a feature does to somebody in there, such as a hold-up, it asks of `Inside`.
+
 ## Families: many things of one kind
 
 Some things are not a feature but one more of a kind. They get a list of their own (stage 5), so two people can add two of
