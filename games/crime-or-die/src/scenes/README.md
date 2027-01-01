@@ -277,7 +277,8 @@ your own machine. When it runs and when it is red: [docs/testing.md](../../../..
 
 A pull request brings its own scenes, kit and script. So it could change what "the same" means, and the job cannot judge that. It
 says **`THE LOCK ITSELF CHANGED`** as the first thing, with the files: the workflow, `scripts/scenes-compare*`, and all in this
-folder but the scenes in the four lists. So `door.ts`, `shape.ts` and every `index.ts` count too.
+folder but the scenes in the four lists. So `door.ts`, `shape.ts` and every `index.ts` count too. And in the lists everything that is no `.ts` and
+no `.md`: an import of `./chase` takes a `chase.mjs` before `chase.ts`. So does a scene with another file beside it that goes by the same name.
 
 **Then a green job is not enough. Whoever reviews it reads the changes in those files by hand,** and is told so.
 
@@ -285,5 +286,6 @@ Nearly every move changes a path in one of those first two. For that there is on
 says that when all `import … from` and `export … from` together still give exactly the same names, and nothing else in the file
 changed. A new name, `WITHOUT`, `MOVED`, `UNORDERED`, code, or a comment: that is the lock.
 
-**`scene changed: road/crash`** is a quiet line too, one for every file with scenes that was there and changed. A scene plays the same
-on both sides, so when it does less than before, nothing differs. So whoever reviews it looks at those by hand as well.
+**`scene changed: road/crash`** stands right under that warning, or at the top when there is none: one for every file with scenes that was there
+and changed. A scene plays the same on both sides, so when it does less than before, nothing differs. So whoever reviews it looks at those by
+hand as well.

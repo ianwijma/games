@@ -193,14 +193,29 @@ async function playBase(root, base, out, made, { log, dies }) {
 
 // --- Compare ---
 
-/** Two folders with films against each other. Films are big, so there are never more than two in memory. */
-export function compareFolders({ compareAll, fromLines }, base, head) {
+/** The film in a file. `mayBeCut`: it is of a side that died, maybe while it wrote this. Then a half one is none. */
+function filmIn(fromLines, path, mayBeCut) {
+  if (!existsSync(path)) return [];
+  try {
+    const film = fromLines(readFileSync(path, "utf8"));
+    // Only the end of it can be missing, so only the last line can be a half one.
+    if (mayBeCut) JSON.parse(film.prints.at(-1) ?? "");
+    return [film];
+  } catch (e) {
+    if (mayBeCut) return [];
+    throw e;
+  }
+}
+/**
+ * Two folders with films against each other. Films are big, so there are never more than two in memory. `died`: which of these folders are
+ * of a side that died.
+ */
+export function compareFolders({ compareAll, fromLines }, base, head, died = []) {
   const files = [...new Set([...filmsIn(base), ...filmsIn(head)])].sort();
   return files.flatMap((file) => {
-    const [was, is] = [base, head].map((folder) => {
-      const path = join(folder, file);
-      return existsSync(path) ? [fromLines(readFileSync(path, "utf8"))] : [];
-    });
+    const [was, is] = [base, head].map((folder) =>
+      filmIn(fromLines, join(folder, file), died.includes(folder)),
+    );
     return compareAll(was, is).map((verdict) => ({ ...verdict, file }));
   });
 }
@@ -210,13 +225,15 @@ const stops = (v) => v?.says === "broken" && v.side === "head";
 
 /**
  * What there is to say about every scene, and whether it is fine. `again`: the films of the pull request in the order of the base, when
- * it played once more. Then that counts for every scene, also for one that was the same the first time. `first`: what came out of
- * the base against the pull request.
+ * it played once more. Then that counts for every scene, also for one that was the same the first time. `died`: which of these folders
+ * are of a side that died. `first`: what came out of the base against the pull request.
  */
-export function judge(kit, { base, head, again }, first = compareFolders(kit, base, head)) {
+export function judge(kit, sides, first) {
   const { isFine, tell } = kit;
+  const { base, head, again, died = [] } = sides;
+  first ??= compareFolders(kit, base, head, died);
   const by = (was, is) =>
-    new Map(again ? compareFolders(kit, was, is).map((v) => [v.file, v]) : []);
+    new Map(again ? compareFolders(kit, was, is, died).map((v) => [v.file, v]) : []);
   const [orders, sameOrder] = [by(again, head), by(base, again)];
   return first.map((v) => {
     const [other, there] = [orders.get(v.file), sameOrder.get(v.file)];
@@ -242,13 +259,30 @@ export function judge(kit, { base, head, again }, first = compareFolders(kit, ba
   });
 }
 
-/** Whether this file is a part of the lock itself: it can change what "the same" means. Only the scenes themselves are not. */
-export const isLock = (file) =>
-  file === ".github/workflows/crime-or-die.yml" ||
-  file.startsWith("scripts/scenes-compare") ||
-  (file.startsWith(`${SCENES}/`) &&
-    (!/^(road|water|law|indoors)\//.test(file.slice(SCENES.length + 1)) ||
-      file.endsWith("/index.ts")));
+/**
+ * Whether an import of this file, `./chase` without an ending, can be one of another file too: `chase.mjs`, or `chase/index.ts`. Only one of
+ * them plays then, and nobody sees which. `all`: what is in the folder of the scenes.
+ */
+function hasTwin(file, all) {
+  const stem = file.replace(/\.ts$/, "");
+  return all.some((other) => {
+    if (other === file || !other.startsWith(stem) || /\.(md|test\.ts)$/.test(other)) return false;
+    return /^(\.[^/]+|\/index\.[^/]+)$/.test(other.slice(stem.length));
+  });
+}
+/**
+ * Whether this file is a part of the lock itself: it can change what "the same" means. Only the scenes themselves are not, and what there is
+ * to read about them. `all`: every file in the folder of the scenes, of both sides.
+ */
+export function isLock(file, all = []) {
+  if (file === ".github/workflows/crime-or-die.yml") return true;
+  if (file.startsWith("scripts/scenes-compare")) return true;
+  if (!file.startsWith(`${SCENES}/`)) return false;
+  const isOfAList = /^(road|water|law|indoors)\//.test(file.slice(SCENES.length + 1));
+  if (!isOfAList || file.endsWith("/index.ts")) return true;
+  // `chase.mjs` beside `chase.ts` goes before it, and no scene says that it changed.
+  return !/\.(ts|md)$/.test(file) || hasTwin(file, all);
+}
 
 /**
  * Whether only paths changed in a door, in its `import … from` and `export … from`. Nearly every move does that. Those have to give
@@ -298,9 +332,11 @@ async function changesIn(root, base, commit) {
   const diff = git(root, "diff", "--name-status", "--no-renames", "-z", commit).split("\0");
   // By turns how a file changed, and which one.
   const all = diff.flatMap((how, k) => (k % 2 === 0 && how ? [{ how, file: diff[k + 1] }] : []));
-  const files = all.map(({ file }) => file).filter(isLock);
+  const here = readdirSync(join(root, SCENES), { recursive: true }).map((f) => `${SCENES}/${f}`);
+  const there = [...new Set([...here, ...all.map(({ file }) => file)])];
+  const files = all.map(({ file }) => file).filter((file) => isLock(file, there));
   const edited = all
-    .filter(({ how, file }) => how !== "A" && file.startsWith(`${SCENES}/`) && !isLock(file))
+    .filter(({ how, file }) => how !== "A" && file.startsWith(`${SCENES}/`) && !isLock(file, there))
     .map(({ file }) => file.slice(SCENES.length + 1).replace(/\.ts$/, ""));
   const quiet = [];
   for (const name of DOOR) {
@@ -335,7 +371,11 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
   if (!head)
     wrong.push(["The pull request", `BROKEN: a process of the pull request ${ending("head")}`]);
 
-  const first = compareFolders(kit, was, is);
+  const deadOnes = () =>
+    Object.entries({ base: was, head: is, again: extra }).flatMap(([side, folder]) =>
+      died[side].length > 0 ? [folder] : [],
+    );
+  const first = compareFolders(kit, was, is, deadOnes());
   const again = first.some(isOpen);
   if (again) {
     log("\nNot everything is the same. Once more, in the order of the base:");
@@ -352,15 +392,14 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
       wrong.push(["The extra play", [text, ...other.map((n) => `  not played: ${n}`)].join("\n")]);
     }
   }
-  const all = judge(kit, { base: was, head: is, again: again ? extra : undefined }, first).map(
-    (v) => {
-      // The base has this scene itself, so it is not new. Otherwise every scene could be taken out of the comparison like this.
-      if (!v.fine || v.says !== "new" || !old?.own.includes(v.scene)) return v;
-      const why = `The base has this scene, but it now needs ${v.lacks} and the door of the base lacks that.`;
-      const how = "Put that in the door first, in a pull request of its own.";
-      return { ...v, fine: false, text: `${v.scene}: NOT COMPARED. ${why} ${how}` };
-    },
-  );
+  const sides = { base: was, head: is, again: again ? extra : undefined, died: deadOnes() };
+  const all = judge(kit, sides, first).map((v) => {
+    // The base has this scene itself, so it is not new. Otherwise every scene could be taken out of the comparison like this.
+    if (!v.fine || v.says !== "new" || !old?.own.includes(v.scene)) return v;
+    const why = `The base has this scene, but it now needs ${v.lacks} and the door of the base lacks that.`;
+    const how = "Put that in the door first, in a pull request of its own.";
+    return { ...v, fine: false, text: `${v.scene}: NOT COMPARED. ${why} ${how}` };
+  });
   // A side that died played less. That is one thing to say, and not one for each scene that it did not come to: it is red already.
   const isUnplayed = (v) => v.says === "missing" && died[v.side].length > 0;
   wrong.push(...all.filter((v) => !v.fine && !isUnplayed(v)).map((v) => [v.scene, v.text]));
@@ -426,11 +465,12 @@ export function tellAll({ wrong, open, played, same, fresh, lock, quiet, edited 
       : `The same as the base: ${same} scenes${fresh > 0 ? `. New, so NOT compared: ${fresh}` : ""}`;
   const lines = [`Played: ${played.base} on the base, ${played.head} on the pull request.`];
   for (const name of quiet) lines.push(`${name}: only import paths changed.`);
-  for (const name of edited) lines.push(`scene changed: ${name}`);
   if (wrong.length > 0 && !strict) {
     lines.push("This branch has no `refactor` in its name, so this only reports.");
   }
-  return { notice, title, lines, details: [...wrong, ...open].map(([, text]) => text) };
+  // For the reader too, so right under that first thing: a scene can hide what it does itself.
+  const changed = edited.map((name) => `scene changed: ${name}`);
+  return { notice, changed, title, lines, details: [...wrong, ...open].map(([, text]) => text) };
 }
 
 async function main() {
@@ -460,15 +500,16 @@ async function main() {
   const result = await check({ base, films });
   if (result.keep) append(GITHUB_OUTPUT, "keep=true");
   const { wrong, open, lock } = result;
-  const { notice, title, lines, details } = tellAll(result, values.strict);
+  const { notice, changed, title, lines, details } = tellAll(result, values.strict);
   const seconds = Math.round((performance.now() - begun) / 1000);
-  const first = notice ? [notice, ""] : [];
+  const top = [...(notice ? [notice] : []), ...changed];
+  const first = top.length > 0 ? [...top, ""] : [];
   console.log(`\n${[...first, title, ...lines, ...details].join("\n")}\n\nIn ${seconds} seconds.`);
   if (notice) note("warning", "The lock itself changed", lock.join("\n"));
   for (const [name, text] of wrong) note(values.strict ? "error" : "warning", name, text);
   for (const [name, text] of open) note("warning", name, text);
   const block = (texts) => (texts.length > 0 ? ["````", ...texts, "````", ""] : []);
-  const summary = [...block(notice ? [notice] : []), `### ${title}`, "", ...lines, ""];
+  const summary = [...block(top), `### ${title}`, "", ...lines, ""];
   append(GITHUB_STEP_SUMMARY, [...summary, ...block(details)].join("\n"));
   if (wrong.length > 0 && values.strict) process.exitCode = 1;
 }

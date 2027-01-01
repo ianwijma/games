@@ -10,13 +10,21 @@ import { join } from "node:path";
 /** The first one is the door itself, that the scenes take everything from. Who has that one has a door. */
 export const DOOR = ["door.ts", "shape.ts"];
 
+/** The list in the text of this file as another commit has it. Nothing when that commit has no such file. */
+export function doorIn(text = "") {
+  const [, list = ""] = /const DOOR = \[([^\]]*)\]/.exec(text) ?? [];
+  return [...list.matchAll(/"([^"]+)"/g)].map(([, file]) => file);
+}
+
 /**
- * Puts the own door of another commit back in a folder that has all scenes of the pull request. `textOf`: a file of the door as that commit has
- * it, or undefined. One that it does not have goes: its own door has never heard of it. And from before there was a door, the one of the pull
- * request stays as a whole.
+ * Puts the own door of another commit back in a folder that has all scenes of the pull request. `textOf`: a file of this folder as that commit
+ * has it, or undefined. What is in its list counts as well as what is in this one: whoever takes a file out of the list here does not give
+ * theirs to the other commit. One that it does not have goes: its own door has never heard of it. And from before there was a door, the one of
+ * the pull request stays as a whole.
  */
 export function keepsDoor(folder, textOf) {
-  const own = DOOR.map((file) => ({ file, text: textOf(file) }));
+  const all = new Set([...DOOR, ...doorIn(textOf("doorfiles.mjs"))]);
+  const own = [...all].map((file) => ({ file, text: textOf(file) }));
   if (own[0].text === undefined) return;
   for (const { file, text } of own) {
     if (text === undefined) rmSync(join(folder, file), { force: true });
