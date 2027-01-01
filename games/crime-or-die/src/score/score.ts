@@ -2,7 +2,8 @@
  * How good a map is to play on, from docs/crime-or-die/map.md section 11. Musts are yes or no. The
  * others give 1 on target and fall in a straight line to 0 where a value is off by half its target.
  *
- * Here they are asked, in the order in which the map maker shows them. The checks are beside this file, by subject.
+ * Here they are asked. The map maker shows the weakest first, and keeps this order between equals. The checks are beside this file, by
+ * subject.
  */
 import { numberOf, type Settings, type ZoneName } from "../map/settings";
 import type { City } from "../map/types";

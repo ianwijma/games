@@ -1,4 +1,7 @@
-/** Everything that floats. Each list is a group of `FLEET` in `drive/vehicles.ts`, and the order counts. */
+/**
+ * Everything that floats. Each list is a group of `FLEET` in `drive/vehicles.ts`, and the order counts. **Only the last group of `FLEET` may
+ * grow: a new boat goes in a group of its own behind it.** One more in a list here gives all that stands behind it another number.
+ */
 import { type ColourName, make, type Vehicle } from "./kind";
 
 /** What lies at the piers. Not in `VEHICLES`, because it belongs on no road. */
