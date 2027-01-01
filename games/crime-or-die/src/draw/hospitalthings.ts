@@ -3,11 +3,10 @@
  * steel doors is the morgue, a white sheet out of a roll is the laundry. Sizes are in `THING_SIZE`, the ideas in research 48.
  */
 import { VEHICLES } from "../drive/vehicles";
-import type { Ask } from "./gamethings";
 import { type Colour, PATTERN, type Solids } from "./solids";
+import type { Ask, Drawing } from "./thing";
 import { drawVehicle } from "./vehicles";
 
-type Drawing = (ask: Ask) => void;
 const WHITE: Colour = [242, 244, 248];
 const LINEN: Colour = [226, 234, 240];
 const STEEL: Colour = [178, 184, 198];
