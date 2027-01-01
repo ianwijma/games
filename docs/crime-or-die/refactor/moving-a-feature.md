@@ -463,6 +463,20 @@ night is one in `NIGHTS`. Do not make another way.
 - **Something that has to happen between two things that are no system** stays a call by name in `Town.step`, with the reason in a comment. In `BEFORE` or `AFTER` it would change places.
 - **Look who shares a list.** No test saw it when two towns had one list of burning trees: make two towns, and light something in one.
 
+**From the day (X32), that is half the core:**
+
+- **Is it a guest in the round, or is it the round?** Put all of it in the folder once, with the program, and count who the guard names: for the day 30 imports in 22 files. Then what it is stays in the core, and only what somebody sees and does
+  of it is the feature. That is no smaller answer.
+- **A screen in a folder takes no value from `room/`,** and a screen nearly always asks a small question, as `madeIt(run)`. What others may ask goes to a file of its own in `play/`, a contract: types, questions, and the numbers that those are made
+  of. What only the core asks stays where it was. `play/run.ts` is the example, and `scripts/refactor/day-contract.mjs` cut it.
+- **Who takes a whole file, as `import * as days`, stops the program.** Give it the names first, by hand, in a commit of its own.
+- **Cut the screens before they move, by a program too:** `day-screens.mjs`. One file for each layer, and then the folder is only whole files.
+- **A hook that the whole board asks stays in `room/`,** as `buzz.tsx` and `jobcall.tsx`. Its card goes along. Its type stands where both can see it.
+- **What the app and a notice both say** is a second file of `app`, `app-words.ts`: `hud` may use that one, and not the other way round.
+- **Your line in `boardparts.ts` can need a row of its own** for good, between two comments: the formatter sorts `../features/…` to the front, and then your sheets load before those of others. `node scripts/check-structure.mjs` says where they went.
+- **Draw every part twice in a test,** with everything that it gets made anew, and ask for the same element. A component that is made inside a function is another one at every picture: what somebody tapped is gone, and a clock begins again.
+- **Ask every test for the second one:** two players, two days, two messages. The planter had 307 of 375 in the rules of the day, and eight mistakes about a second one still went through.
+
 ## Step 3: into the folder
 
 Copy `scripts/refactor/feature-races.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:
