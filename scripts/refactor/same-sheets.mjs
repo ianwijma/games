@@ -66,7 +66,11 @@ const load = (file) => server.ssrLoadModule(`/src/${file}`);
 const { JobLine, JobTalk } = await load("features/jobs/hud-line.tsx");
 const { OddJobs } = await load("features/jobs/app-oddjobs.tsx");
 const { JobCallCard } = await load("features/jobs/app-next.tsx");
-const { HitLine, YourHits } = await load("room/hitlist.tsx");
+// These come out of their lists, so it does not matter in which file they are.
+const { LINES } = await load("room/lines.ts");
+const { ROOM_APPS } = await load("room/apps.tsx");
+const HitLine = LINES.find((line) => line.id === "hit list").Line;
+const appOf = (id) => ROOM_APPS.find((one) => one.id === id).Screen;
 const { NightLine } = await load("room/night.tsx");
 const { BuzzCard } = await load("room/buzz.tsx");
 const { RACES } = await load("features/races/hud.tsx");
@@ -145,6 +149,37 @@ const call = h(JobCallCard, {
 });
 const sea = (more) => h(RACES.Line, { page: pageOf({ sea: race(more) }), name, me: "me" });
 const hit = h(HitLine, { page: pageOf({ hits: [parcel] }) });
+/** In a hurry, which looks different. */
+const late = h(HitLine, { page: pageOf({ hits: [{ ...parcel, until: 105 }] }) });
+const wreck = { ...parcel, kind: "wreck", name: "skarn", colour: [9, 9, 9], to: undefined };
+/** One that they have with them, one that waits, one with a picture of a car, and one that is done. */
+const hitApp = h(appOf("hits"), {
+  head: {
+    hits: {
+      me: {
+        hits: [
+          parcel,
+          { ...parcel, kind: "boat", state: "open" },
+          { ...wreck, state: "open" },
+          { ...parcel, state: "done" },
+        ],
+      },
+    },
+  },
+  ...{ me: "me", run: {}, page: pageOf(), lead: never },
+});
+const wish = { name: "merrow", colour: [1, 2, 3], price: 1000, area: "Mint Row", x: 1, y: 2 };
+const wantedApp = h(appOf("wanted"), {
+  head: {
+    wanted: {
+      cars: [
+        { ...wish, sold: false },
+        { ...wish, name: "skarn", sold: true },
+      ],
+    },
+  },
+  ...{ me: "me", run: null, page: pageOf(), lead: never },
+});
 const night = (making) =>
   h(NightLine, {
     ...{ run: { day: 2, yes: [], until: 0, patience: 0 }, page: pageOf(), me: "me" },
@@ -184,6 +219,7 @@ const SCENES = {
     [play(), sea({ end: { pay: 50, place: 1, medal: "none", time: 42, record: true } })],
   ],
   "their own list": [[play(), hit, rule]],
+  "their own list, nearly too late": [[play(), late]],
   "the night": [[play(), night(null), rule], []],
   "the night, and a city": [[play(), night(0.4)]],
   "all at once": [
@@ -210,9 +246,8 @@ const SCENES = {
     [play(phone(app(null, { won: ["snow-day"], done: ["snow-day"] })))],
   ],
   "the app, somebody asks": [[play(phone(app(nowOf({ phase: "asks", crew: ["bo"] }))))]],
-  "the app of their own list": [
-    [play(phone(h(YourHits, { hits: [parcel], days: true, page: pageOf(), lead: never })))],
-  ],
+  "the app of their own list": [[play(phone(hitApp))]],
+  "the app with the cars that somebody wants": [[play(phone(wantedApp))]],
   "the table": [[play(), job(nowOf())], [talk(null)]],
   "the table, one goes on": [[play()], [talk(nowOf())]],
   "the table at night": [[play(), night(null)], [talk(null, { tomorrow: true })]],
