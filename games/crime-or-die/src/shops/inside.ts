@@ -11,12 +11,12 @@ import { WALL } from "./grid";
 import { lockKey } from "./hotel";
 import { stallAt } from "./mall";
 import { Nerves } from "./nerves";
-import { hasDuty, type Duty, type Foe, type Haste, type Person } from "./person";
+import { hasDuty, type Foe, type Haste, type Person } from "./person";
 import { BLOWN, ashKey, blownKey, frontKey, liftKey, piecesOf, shutIn, type Piece } from "./pieces";
 import type { Lift, Room } from "./room";
 import type { Crew, Lock } from "./roomparts";
 import { tastingsOf } from "./samples";
-import { Shift, newDuty, sendAfter } from "./shift";
+import { Shift, newDuty } from "./shift";
 import type { Point, Rect, Side, Stand } from "./spots";
 import { squaresOf, type Square } from "./squares";
 import type { Unit } from "./unit";
@@ -25,6 +25,7 @@ import { PLACES, lookAt } from "./visits";
 import { floor, hear, lay, leavers, lies, panic, stagger } from "./inside/violence";
 import { clerkAt, handsUp } from "./inside/holdup";
 import { alert, apart, calm, holdsOn, lowers, shoots } from "./inside/station";
+import { callsHelp, dismiss, guards, strikes } from "./inside/guards";
 
 /** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
 export type Opened = "key" | "picked" | "kicked";
@@ -32,8 +33,6 @@ export type Opened = "key" | "picked" | "kicked";
 const [PACE, SPACE] = [1.25, 0.72];
 /** Metres per second of who runs for their life. */
 const FLEES = 4.2;
-/** Whoever has no hours at all only comes when somebody calls. */
-const isReserve = ({ crew }: Duty): boolean => crew.when?.length === 0;
 
 export class Inside implements Company, ShopFloor {
   /**
@@ -221,45 +220,19 @@ export class Inside implements Company, ShopFloor {
     return calm(this);
   }
 
-  // --- The guards of a hospital: see `play/security.ts` ---
+  // --- The guards of a hospital: see `inside/guards.ts` ---
 
-  private get security(): (Person & { duty: Duty })[] {
-    return this.people.filter(hasDuty).filter((p) => p.duty.crew.who === "guard" && p.duty.here);
-  }
-  /** How many guards of this floor are on their feet, and how many are not. */
   get guards(): { up: number; down: number } {
-    const all = this.security;
-    const down = all.filter((p) => p.down > 0).length;
-    return { up: all.length - down, down };
+    return guards(this);
   }
-  /**
-   * One step of `dt` seconds in which those who go after somebody hit them. Who does now, one at a time. Not `free`: nobody
-   * does yet.
-   */
   strikes(at: Point, dt: number, reach: number, every: number, free: boolean): Person | null {
-    let now: Person | null = null;
-    for (const p of this.people.filter(hasDuty)) {
-      const { duty } = p;
-      duty.swung += dt;
-      duty.shot = Math.max(0, duty.shot - dt);
-      if (!free || now || duty.shot > 0 || duty.hunts <= 0 || duty.hold > 0 || p.down > 0) continue;
-      if (Math.hypot(p.a - at.a, p.b - at.b) > reach || !this.sees(p, at)) continue;
-      [duty.shot, duty.swung] = [every * (0.9 + this.rng.next() * 0.4), 0];
-      now = p;
-    }
-    return now;
+    return strikes(this, at, dt, reach, every, free);
   }
-  /** One more comes in, by the stairs or the door, and knows where to go. */
   callsHelp() {
-    const next = this.people.filter(hasDuty).find(({ duty }) => isReserve(duty) && !duty.called);
-    if (!next) return;
-    next.duty.called = true;
-    sendAfter(next.duty);
+    return callsHelp(this);
   }
-  /** It is over. Who came to help goes home, and the others go on with their round. */
   dismiss() {
-    this.calm();
-    for (const p of this.people) if (p.duty) p.duty.called = false;
+    return dismiss(this);
   }
 
   browse(): Stand {
