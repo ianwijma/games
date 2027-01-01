@@ -1,9 +1,9 @@
 /** Bridges: the deck with its road lines, and per kind of bridge what stands on it. */
 import { BRIDGES, type Bridge, type Coast, type Crossing, ROAD, type Widths } from "../map/types";
-import { SURFACE } from "./art";
 import { Packer } from "./gl";
 import { OVER, quad } from "./ground";
 import { type Colour, PATTERN, Solids } from "./solids";
+import { SURFACE } from "./surfaces";
 
 interface LinePoint {
   x: number;

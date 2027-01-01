@@ -1,15 +1,15 @@
 /**
  * A hold-up as whoever does it sees it, on paper: which till they could empty, how long that takes, what ends it, and whose hands go up. There
- * is no shop and no town, only what a hold-up asks of them. What the town makes of it: `holdups.test.ts`.
+ * is no shop and no town, only what a hold-up asks of them. What the town makes of it: `rules.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { ZONES } from "../../map/settings";
 import type { City } from "../../map/types";
+import type { Wish, World } from "../../play/world";
 import type { Inside } from "../../shops/inside";
 import type { Unit } from "../../shops/unit";
-import { tillOf } from "../holdups";
-import type { Wish, World } from "../world";
-import { Robbing } from "./robbing";
+import { Robbing } from "./player";
+import { tillOf } from "./rules";
 
 const CITY = { islands: [{ buildingZone: ZONES.map((_, n) => n) }] } as unknown as City;
 const unitOf = (key: string, more: object = {}): Unit =>

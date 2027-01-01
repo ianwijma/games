@@ -59,13 +59,3 @@ export function FoundThing({ seen: { found } }: HudNow) {
     </p>
   );
 }
-
-/** What was in a room of a hotel. */
-export function RoomHaul({ seen: { haul } }: HudNow) {
-  if (!haul) return null;
-  return (
-    <p className="cod-play-found" data-haul key={`haul ${haul.times}`} role="status">
-      {haul.text}
-    </p>
-  );
-}

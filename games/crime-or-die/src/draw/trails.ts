@@ -5,9 +5,9 @@
 import { hash, unit } from "../map/num";
 import { cutAt, type Isle, type Meeting, TRAIL, type Trails, trailsIn } from "../map/trails";
 import { PARK, type Terrain, type Widths } from "../map/types";
-import { PARK_SURFACE, SURFACE } from "./art";
 import { type Tile, tilesOf } from "./gl";
 import { fill, NO_ZONE, POINT } from "./ground";
+import { PARK_SURFACE, SURFACE } from "./surfaces";
 
 /** Metres from one cut to the next. In between its sides are straight. */
 const STEP = 5;

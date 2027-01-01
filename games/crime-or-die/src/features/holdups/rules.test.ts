@@ -1,16 +1,17 @@
 /**
  * Hold-ups as the town sees them, on paper: what is in a till, who may begin, what they get when they let go, and when a shop opens again.
  * There is no city, only what a hold-up asks of it, so somebody can stand exactly where it just counts and just does not. In a real shop,
- * with pages: `room/holdup.test.ts`.
+ * with pages: `till.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { ZONES } from "../map/settings";
-import type { City } from "../map/types";
-import type { Room } from "../shops/room";
-import type { Unit } from "../shops/unit";
-import type { Guest } from "./guest";
-import { Holdups, hasTill, isShut, stallOf, tillOf } from "./holdups";
-import type { Town } from "./town";
+import { ZONES } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Guest } from "../../play/guest";
+import { hasTill, isShut } from "../../play/tills";
+import type { Town } from "../../play/town";
+import type { Room } from "../../shops/room";
+import type { Unit } from "../../shops/unit";
+import { Holdups, stallOf, tillOf } from "./rules";
 
 /** The building with this number is in the part of town with that number. */
 const CITY = { islands: [{ buildingZone: ZONES.map((_, n) => n) }] } as unknown as City;
@@ -62,11 +63,16 @@ function begin() {
     stands: {
       taken,
       roomIn: (u: Unit) => ({ room: ROOMS[u.key] }),
+      // As in `play/nearby.ts`: what is gone already is no news, and what is back can go again.
       take(key: string, x: number, y: number) {
+        if (taken.has(key)) return;
         taken.add(key);
         said.push(["take", key, x, y]);
       },
-      gone: says("gone"),
+      gone(name: string, x: number, y: number) {
+        taken.delete(name.replace(/^back:/, ""));
+        said.push(["gone", name, x, y]);
+      },
     },
     police: { heldUp: says("heldUp") },
     earn: says("earn"),
@@ -314,13 +320,39 @@ describe("somebody lets go", () => {
     expect(holdups.ends(by, 0)).toBeNull();
     expect(hears()).toEqual([mall]);
     expect(isShut(taken, FLOOR, shopOf("another"))).toBe(true);
+    town.now += 20;
     expect(holdups.ends(other, 1)).toEqual({ shop: SOUTH, much: SOUTHS });
-    expect(hears()).toEqual([mall, ["earn", other, SOUTHS, other.hero.x, other.hero.y]]);
+    // It was closed already.
+    expect(hears()).toEqual([["earn", other, SOUTHS, other.hero.x, other.hero.y]]);
+    // Ten minutes after the last one of them it opens, and not after the first.
+    const back = (now: number) => {
+      town.now = now;
+      holdups.step(1);
+      return hears().map(([, name]) => name);
+    };
+    expect(back(670)).toEqual(["back:shut:0:6:1:0", "back:shut:0:6:1:1"]);
+    expect(back(690)).toEqual([`back:${mall[1]}`]);
     // And the first one would have had their own.
     const again = busy(FLOOR, 0);
     again.town.now += 20;
     expect(again.holdups.ends(again.by, 1)).toEqual({ shop: NORTH, much: NORTHS });
   });
+});
+
+/** Who plays alone has no page, so what they do goes straight to the town. */
+test("somebody alone holds up that shop of the mall, and has what they had when they let go", () => {
+  const { town, holdups, joins, hears } = begin();
+  const by = joins(FLOOR);
+  holdups.holdsUp(by, FLOOR, 0);
+  expect(hears().map(([what, key]) => [what, key])).toEqual([
+    ["take", "shut:0:6:1:0"],
+    ["heldUp", by],
+  ]);
+  expect(holdups.isBusy(by, NORTH.key)).toBe(true);
+  town.now += 20;
+  holdups.letsTillGo(by, 0.5);
+  expect(hears().at(-1)).toEqual(["earn", by, NORTHS / 2, by.hero.x, by.hero.y]);
+  expect(holdups.isBusy(by, NORTH.key)).toBe(false);
 });
 
 describe("a step", () => {
@@ -344,16 +376,21 @@ describe("a step", () => {
     expect(guests).toEqual([by]);
   });
 
-  test("opens a shop again after ten minutes, once", () => {
-    const { town, holdups, hears } = busy();
+  test("opens a shop again after ten minutes, once, and then somebody can empty it again", () => {
+    const { town, holdups, by, hears } = busy();
+    holdups.ends(by, 0);
     const at = (now: number) => {
       town.now = now;
       holdups.step(1);
       return hears();
     };
     expect([at(51), at(649.99)]).toEqual([[], []]);
+    expect(holdups.begins(by, SHOP, -1)).toBe(false);
     expect(at(650)).toEqual([["gone", "back:shut:0:6", 100, 200]]);
     expect([at(651), at(1500)]).toEqual([[], []]);
+    expect(holdups.begins(by, SHOP, -1)).toBe(true);
+    town.now += 20;
+    expect(holdups.ends(by, 1)?.much).toBe(MUCH);
   });
 
   test("opens the mall ten minutes after they let go, and that shop ten minutes after they began", () => {

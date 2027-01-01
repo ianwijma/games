@@ -75,20 +75,20 @@ node scripts/refactor/same-styles.mjs --base <the base> --out <a folder> maker  
 - **A rule for something that no stop has on the screen is not proven by this.** It says which classes of the map maker those are. What is drawn on a
   canvas is for the pictures.
 
-## Cut a big file of the map
+## Change code of the map
 
-For part Q2. **The code of a city does not eat everything,** so a cut of the map is not proven by `map.test.ts` alone. `same-cities.mjs` makes
-141 cities on both sides and compares every field, also what `map/quays.ts` adds to them afterwards.
+**`same-cities.mjs` of part Q2 stays until the end of the refactor.** The code of a city does not eat everything, so a change that should
+change nothing is not proven by `map.test.ts` alone. This makes 141 cities on both sides and compares every field, also of the whole city
+with what `map/quays.ts` adds to it afterwards. The programs that cut the nine big files are done: #533, #534, #536, #549 and #550.
 
 ```sh
-node scripts/refactor/map-parts.mjs <step>                         # the move. A commit of its own
-node scripts/refactor/map-parts.mjs <step> --verify <the commit before the move>
 node scripts/refactor/same-cities.mjs --base <the base>            # 5 minutes. Has to end with "The same:"
 node scripts/refactor/same-cities.mjs --misses lots                # which lines of that file and its folder does none of those cities run?
 taskset -c 3 node scripts/refactor/same-cities.mjs --base <the base> --time 8
 ```
 
 - `<the base>` is another checkout with its own install.
+- **Take all presets for a change in `map/lots/`, never the default city alone:** of ten mistakes planted there that one saw three.
 - **A line that no city comes by is not proven by this.** What `--misses` says goes in the text of the pull request.
 - `--bites` plants mistakes in fields that the code does not eat, one at a time. When you change what is compared, run it again.
 
@@ -298,6 +298,9 @@ review takes longer. It is the same for all three. What would go wrong otherwise
 | U1   | A new file that takes `Loose` from `./town`. The types are red on develop                                  |
 
 ## When develop moved
+
+This is about the three codemods above. For a feature that moves into its folder,
+[the guide](../../docs/crime-or-die/refactor/moving-a-feature.md) says what to do before and after the pull request is open.
 
 Do not merge develop into a finished run, and solve no conflict by hand. Start again with "Run one", from the first line: a run takes
 five seconds. This was tried three times: the codemods were written on `a6af94e5`, and ran on `41621113`, `be17b163` and `a3112cb7`

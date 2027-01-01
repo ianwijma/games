@@ -169,7 +169,7 @@ Nobody can walk into these, so there is no shop behind the front. A car or an ex
 - **It pays $60** a bite, and it is the same crime as driving into a shop.
 - **Car parks** have walls of their own, and those stay.
 - **How:** `play/bites.ts` works out where a bite is from its name alone, `bite:<building>:<part>:<side>:<number>`. The building
-  itself is not made anew: its shader leaves out what lies in one of the closest 16 (`draw/shaders.ts`), and `draw/bites.ts`
+  itself is not made anew: its shader leaves out what lies in one of the closest 16 (`draw/shaders/building.ts`), and `draw/bites.ts`
   draws the room.
 
 ## How it is made
