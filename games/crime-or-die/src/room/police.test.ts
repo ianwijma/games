@@ -36,7 +36,7 @@ function open(players = 2) {
   room = new TestRoom(city, settings, players);
   room.live.police = "normal";
   pages = room.pages as Page[];
-  for (const p of pages) p.mirror.strength = "normal";
+  for (const p of pages) p.mirror.systems.desk.strength = "normal";
   pages.forEach((_, n) => {
     const v = visitor(n);
     Object.assign(v.hero, { x: HERE.x + n * 12, y: HERE.y - n * 9 });
@@ -191,16 +191,16 @@ describe("the police in a room", () => {
     vi.spyOn(town.police.blocks, "tick").mockImplementation(() => {});
     const strip = { id: 3, x: HERE.x + 14, y: HERE.y, dir: 0, long: 8, out: true };
     const mouth = { x: HERE.x + 700, y: HERE.y - 300, dx: 0.6, dy: 0.8, half: 9 };
-    town.strips.push(strip);
-    town.closed.push(mouth);
+    town.systems.desk.strips.push(strip);
+    town.systems.desk.closed.push(mouth);
     const car = town.free(vehicleOf("merrow"), [214, 70, 58], 0.4, HERE.x + 2, HERE.y, 0);
     car.driven = false;
     room.run(0.5);
     for (const { mirror } of pages) {
-      expect(mirror.strips).toHaveLength(1);
-      expect(mirror.strips[0]).toMatchObject({ id: 3, long: 8, out: true });
-      expect(Math.abs((mirror.strips[0]?.x ?? 0) - strip.x)).toBeLessThan(0.1);
-      const [far] = mirror.closed;
+      expect(mirror.systems.desk.strips).toHaveLength(1);
+      expect(mirror.systems.desk.strips[0]).toMatchObject({ id: 3, long: 8, out: true });
+      expect(Math.abs((mirror.systems.desk.strips[0]?.x ?? 0) - strip.x)).toBeLessThan(0.1);
+      const [far] = mirror.systems.desk.closed;
       expect(Math.hypot((far?.x ?? 0) - mouth.x, (far?.y ?? 0) - mouth.y)).toBeLessThan(2);
       expect(far?.half).toBeCloseTo(9, 1);
       expect(mirror.numbered(car.id)?.flat).toBe(false);
@@ -312,9 +312,9 @@ describe("the police in a room", () => {
 test("without police in the world the officers in a station do not mind either", () => {
   open(1);
   const { mirror } = pages[0] as Page;
-  expect(mirror.policed()).toBe(true);
-  mirror.strength = "off";
-  expect(mirror.policed()).toBe(false);
+  expect(mirror.systems.desk.policed()).toBe(true);
+  mirror.systems.desk.strength = "off";
+  expect(mirror.systems.desk.policed()).toBe(false);
 });
 
 test("what somebody knows about the police survives the wire", () => {

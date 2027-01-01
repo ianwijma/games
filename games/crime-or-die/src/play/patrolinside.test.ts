@@ -254,7 +254,7 @@ describe("two of them in there, and only one is", () => {
   const both = (one: Partial<Officer>, more: Parameters<typeof inside>[1] = {}) => {
     const away = { ...on(30), in: on(29), out: on(31) };
     return [0, 1].map((k) => {
-      const own = inside(9, { ...more, place: { door: () => away } });
+      const own = inside(9, { ...more, place: { door: () => away, corner: () => on(40) } });
       const second = own.someone(9, 1);
       own.unit.enlist(second.look, Object.assign(second, { duty: true, indoors: own.floor }));
       for (const [n, o] of own.unit.officers.entries()) {
@@ -273,6 +273,7 @@ describe("two of them in there, and only one is", () => {
     [one, other],
     [one, other],
   ];
+  const LOST = { file: { seen: false, hidden: 1 } };
 
   test("out of breath: the other one still sprints", () => {
     const slow = { ...runs, v: expect.closeTo(TIRED, 6), tired: true };
@@ -288,7 +289,11 @@ describe("two of them in there, and only one is", () => {
   });
   test("on the way out: the other one still looks for who was there", () => {
     const back = { ...runs, way: 1, leaves: true };
-    expect(both({ leaves: true }, { file: { seen: false, hidden: 1 } })).toEqual(twice(back, runs));
+    expect(both({ leaves: true }, LOST)).toEqual(twice(back, runs));
+  });
+  test("at a spot to look round, or past the first of them: the other one still goes where they were last", () => {
+    expect(both({ waits: 0.5, to: on(40) }, LOST)).toEqual(twice({ ...runs, v: 0, way: 1 }, runs));
+    expect(both({ looked: 1 }, LOST)).toEqual(twice({ ...runs, way: 1 }, runs));
   });
 });
 

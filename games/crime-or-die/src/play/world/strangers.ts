@@ -1,6 +1,6 @@
 /**
- * Who they and their friends are for the people of a shop, and who of the street came into the same place. A raid of the police is one of
- * those: part X13 may take that along. No screen.
+ * Who they and their friends are for the people of a shop, and who of the street came into the same place. Which of those are officers after
+ * them says the folder of the police. No screen.
  */
 import { threatOf } from "../../people/arms";
 import type { Company } from "../../shops/company";
@@ -38,16 +38,6 @@ export function rivalIn(me: World, place: Company, id: string): Foe | null {
       return threatOf(who()?.arm ?? 0);
     },
   };
-}
-/**
- * Officers who came into the shop or the station they are in, and are not upstairs or on the street over a safehouse (feedback
- * 257).
- */
-export function raiders(me: World): Walker[] {
-  const { inside, hall } = me;
-  if (!inside && hall) return me.flow.people.walkers.filter((w) => hall.hosts(w));
-  if (!inside || me.safe || (inside.unit.mall?.level ?? 0) !== 0) return [];
-  return visitors(me, inside);
 }
 /** Everybody of the street who is in this shop now. */
 export function visitors(me: World, place: Inside): Walker[] {

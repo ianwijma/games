@@ -1,8 +1,10 @@
-/** What only a safehouse has: its garage, the screens, the pig, and what takes everybody to the next day. */
-import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { floats, type Garage } from "../play/garage";
+/**
+ * What only a safehouse has: its garage, the screens, the pig, and what takes everybody to the next day. The cars of the team in that
+ * garage: `kept.ts`.
+ */
+import { vehicleOf } from "../drive/vehicles";
 import type { DenStyle } from "../shops/buildingsites";
-import { across, BAYS, BOARD, CONTROL, GO, inBay, mirrored, noseOf, PIG, RIDE } from "../shops/den";
+import { across, BAYS, BOARD, CONTROL, GO, mirrored, noseOf, PIG, RIDE } from "../shops/den";
 import type { Room } from "../shops/room";
 import type { Den } from "../shops/roomparts";
 import type { Rect } from "../shops/spots";
@@ -19,7 +21,6 @@ const YELLOW: Colour = [236, 194, 64];
 const BLACK: Colour = [38, 36, 44];
 const STEEL: Colour = [150, 156, 172];
 const LIT: Colour = [255, 214, 92];
-const BEAM: Colour = [138, 100, 66];
 const around = (r: Rect, by: number): Rect => ({
   ...{ a0: r.a0 - by, a1: r.a1 + by, b0: r.b0 - by, b1: r.b1 + by },
 });
@@ -86,28 +87,6 @@ function garage(box: Box, high: number) {
     box({ a0: 0.3, a1: 0.46, b0, b1 }, [0, 0.3], YELLOW);
   }
   hazard(box, { a0: 9.1, a1: 9.4, b0: 1.9, b1: 14.9 });
-}
-/** The cars that stand in there now. A wreck is black, and has seen better days. */
-export function drawGarage(s: Solids, unit: Unit, garage: Garage) {
-  for (const [k, own] of garage.entries()) {
-    if (!own || own.stands === "out") continue;
-    const vehicle = vehicleOf(own.name);
-    const r = inBay(unit, k, vehicle);
-    const [x, y] = onMapOf(unit, (r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2);
-    const wreck = own.stands === "wreck";
-    const colour: Rgb = wreck ? [58, 54, 56] : own.colour;
-    const nose = noseOf(unit);
-    const [dx, dy] = [unit.ux * nose, unit.uy * nose];
-    // A boat stands on two beams that are wider than it is.
-    const up = floats(own.name) ? 0.3 : 0;
-    const [under, half] = [s.at(x, y, dx, dy), vehicle.wide / 2 + 0.25];
-    for (const a of up > 0 ? [-2, 1.2] : []) {
-      under.box([a - 0.2, a + 0.2], [-half, half], [0, up], BEAM);
-    }
-    drawVehicle(s.at(x, y, dx, dy, up), vehicle, {
-      ...{ colour, dice: 0.4, damage: wreck ? 100 : 0 },
-    });
-  }
 }
 /** Yellow and black, along the longest side. */
 function hazard(box: Box, r: Rect, z = 0.05) {

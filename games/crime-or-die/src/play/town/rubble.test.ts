@@ -118,7 +118,7 @@ test("a slot machine has coins in it, and an alarm where there are police", () =
   const coins = vi.spyOn(town.systems.casinos, "broken").mockReturnValue(1);
   const earn = vi.spyOn(town, "earn").mockImplementation(() => {});
   const raided = vi.spyOn(police, "raided").mockImplementation(() => {});
-  const policed = vi.spyOn(town, "policed").mockReturnValue(true);
+  const policed = vi.spyOn(town.systems.desk, "policed").mockReturnValue(true);
   const breaks = (key: string, by: Guest | null) => {
     for (const spy of [coins, earn, raided]) spy.mockClear();
     town.tearDown(key, X, Y, 5, 6, "metal", by);

@@ -343,13 +343,18 @@ const ROWS: Row[] = [
     town: ["systems.races.asks", "ann", "clock"],
   },
   {
-    does: (m, { me }) => m.suspects(me, 4),
+    does: (m, { me }) => m.systems.desk.suspects(me, 4),
     sends: ["wanted", 4],
-    town: ["suspects", "ann", 4],
+    town: ["systems.desk.suspects", "ann", 4],
     when: inShop,
   },
-  { does: (m) => m.caught(), sends: ["caught"], town: ["caught", "ann"], when: inShop },
-  { does: (m) => m.yields(), sends: ["yield"] },
+  {
+    does: (m) => m.systems.desk.caught(),
+    sends: ["caught"],
+    town: ["systems.desk.caught", "ann"],
+    when: inShop,
+  },
+  { does: (m) => m.systems.desk.yields(), sends: ["yield"] },
   { does: (m) => m.ends("drown"), sends: ["end", 15] },
   { does: (m) => m.asksStats(), sends: ["stats"] },
 ];

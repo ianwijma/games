@@ -149,8 +149,8 @@ export class Security extends Part {
     if (this.worse === 0 || this.here < WARNED) return;
     this.told = true;
     const { town } = this.me;
-    if (!town.policed()) return;
-    town.suspects(this.me, WANTED);
+    if (!town.systems.desk.policed()) return;
+    town.systems.desk.suspects(this.me, WANTED);
     this.says("police");
   }
 }

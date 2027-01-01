@@ -540,6 +540,77 @@ describe("where it lands", () => {
   });
 });
 
+describe("what changes in the middle of a step, or while it flies", () => {
+  test("a helicopter that the first rocket brought down is none for the second one", () => {
+    const { helicopters, sends, lands, heard } = start();
+    Object.assign(helicopters, { flying: { x: 9, y: 0, h: 30, falls: null }, lasts: 50 });
+    sends("rocket", { far: 20 });
+    sends("rocket", { far: 20 });
+    lands();
+    const all = heard("hit", "burst");
+    expect([whats(all), eastOf(all.slice(1))]).toEqual([["hit", "burst"], 20]);
+  });
+
+  test("a car that the first bang throws into its way stops the second one", () => {
+    const { town, car, sends, lands, heard } = start();
+    const { burst } = town;
+    Object.assign(town, {
+      burst(...all: Parameters<typeof burst>) {
+        burst(...all);
+        if (town.loose.length === 0) car("thrown", 4.9, 0, { long: 4, wide: 2 });
+      },
+    });
+    // Both land in the same step: the second one behind where that car comes.
+    sends("rocket", { from: { y: 50 }, far: 3.1 });
+    sends("rocket", { far: 3.1 });
+    lands();
+    expect(heard("burst").map((one) => eastOf([one]))).toEqual([3.1, near(2.9)]);
+  });
+
+  test("friendly fire counts as it is now, and not as it was when it was sent", () => {
+    const ends = (before: boolean) => {
+      const { town, guest, sends, steps, lands, heard } = start();
+      guest("bob", 9, 0);
+      town.friendlyFire = before;
+      sends("rocket", { far: 20 });
+      steps(1);
+      town.friendlyFire = !before;
+      lands();
+      return eastOf(heard("burst"));
+    };
+    expect([ends(false), ends(true)]).toEqual([near(8.55), 20]);
+  });
+
+  test("a car in two fires gets a dent of each, and it is the second one that ends it", () => {
+    const { car, pool, steps, heard, guest } = start();
+    const c = car("c", 0, 0, { damage: 96 });
+    pool();
+    pool({ by: guest("bob", 50, 0) });
+    pool();
+    steps(6);
+    expect(heard("dent").map(([, , , , , by]) => by)).toEqual(["ann", "bob"]);
+    expect(c.damage).toBe(100);
+  });
+
+  test("a shop that opens to the street while it burns in there burns nobody on the street by itself", () => {
+    const { pool, open, walker, steps, heard } = start();
+    pool({ shop: 77 });
+    walker("w", 0, 0);
+    steps(6);
+    open.set(77, { x: 0, y: 0 });
+    steps(6);
+    expect(whats(heard("throwsDown", "torch"))).toEqual(["throwsDown", "throwsDown"]);
+  });
+
+  test("the fires in a shop count for how many there can be", () => {
+    const { shells, pool, sends, lands } = start();
+    for (let k = 0; k < 24; k++) pool({ x: 100 + k, shop: 77 });
+    sends("molotov", { shop: 77 });
+    lands();
+    expect([shells.pools.length, shells.pools[0]?.x]).toEqual([24, 101]);
+  });
+});
+
 describe("a fire on the street", () => {
   test("burns on ten times a second, in the order in which they came, and the last of it still finds something", () => {
     const { shells, pool, steps, heard, guest } = start();

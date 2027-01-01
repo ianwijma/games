@@ -13,8 +13,7 @@ export const STEAL: Scene = {
     const me = on.me(1);
     const { spot, room } = on;
     // Taking a car is a crime, and who saw it says so.
-    room.live.police = "normal";
-    for (const { mirror } of room.pages) mirror.strength = "normal";
+    door.policed(room);
     const far = (o: { x: number; y: number }) => Math.hypot(o.x - spot.x, o.y - spot.y);
     const [near] = me.flow.bodies
       .filter((b) => b.vehicle && b.service === undefined && !b.trailer && b.v > 4)

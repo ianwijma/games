@@ -13,9 +13,10 @@
  */
 import { BURGLARY } from "../features/burglary/hud";
 import { CASINO } from "../features/casino/hud";
+import { HANDCUFFS } from "../features/police/hud";
 import { DEPARTURES, NEXT_STOPS } from "../features/transit/hud";
 import { EYELIDS, HOSPITAL_BED, ON_THE_GROUND } from "./healthparts";
-import { Handcuffs, Police, Sinks } from "./lawparts";
+import { Police, Sinks } from "./lawparts";
 import type { HudPart } from "./part";
 import { CasinoTable, ForSale, WhichColour } from "./shopparts";
 import { EnterSign, FoundThing, ShutDoor } from "./signs";
@@ -24,7 +25,7 @@ export const HUD: readonly HudPart[] = [
   EYELIDS,
   { id: "sinks", Show: Sinks },
   { id: "police", Show: Police },
-  { id: "handcuffs", Show: Handcuffs },
+  HANDCUFFS,
   ON_THE_GROUND,
   HOSPITAL_BED,
   { id: "enter sign", Show: EnterSign },

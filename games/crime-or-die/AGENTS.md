@@ -40,7 +40,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                                             |
 | A thing on the map      | Its name and number: `map/spots.ts` says how. Its looks: `SPOT_PROPS` in `draw/props.ts`                             |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles/`                                    |
-| A car of the police     | A vehicle first. Then a file in `play/policecars/`, or `rules.ts` of its feature, and a line in `play/policecars.ts` |
+| A car of the police     | A vehicle first. Then its name in `play/policecar.ts`, that says what comes next, and a line in `play/policecars.ts` |
 | A kind of police        | `play/branch.ts` says how, and a line in `play/branches.ts`: the order of their turns                                |
 | A weapon                | A file in `people/arms/`, and a line in `people/arms.ts`. `people/arm.ts` says how                                   |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings/`                                     |
@@ -205,6 +205,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `play/testspot.ts`    | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts`  | One player in an empty street, with police where you put them. No network                       |
 | `play/teststreet.ts`  | The same street for a whole file of short tests, put back after each. One takes 40 MB and 0.5 s |
+| `town/testcrash.ts`   | In `play/`: cars that drive into things made by hand, in a town that writes down what it hears  |
 | `play/testshops.ts`   | Shops with room for a car in front. `testshore.ts`: the edge of the water                       |
 | `play/testasked.ts`   | A list that only asks a player: somebody who answers, and writes down what they were asked      |
 | `level/testcity.ts`   | A tiny city that uses every field, for level files. **Never change it:** add a second one       |

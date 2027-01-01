@@ -1,10 +1,9 @@
-/** The police, who calls them, and the guards of a hospital. */
-import type { Ear } from "../part";
-import { changes, from, isUp, REACH } from "./say";
+/** What you hear of the police: an officer who shouts, the heat that goes up or is gone, somebody who calls them, and the handcuffs. */
+import { changes, from, isUp, REACH } from "../../sound/ears/say";
+import type { Ear } from "../../sound/part";
 
 /** Seconds between two times that an officer shouts, and metres from which one does. */
 const [HALT_GAP, HALTS] = [9, 13];
-const GUARDS = { after: "halt", calls: "dials", police: "static" } as const;
 
 /** Officers who see them. */
 export const halts = (): Ear => {
@@ -34,13 +33,6 @@ export const caller = changes(
   (at, now, was) => {
     const { law } = at.world;
     if (now && !was && law.caller) from(at, "dials", law.caller, REACH.voice);
-  },
-);
-/** What the guards of a hospital did last. */
-export const guards = changes(
-  ({ security }) => security.news,
-  ({ out }, now, was) => {
-    if (now && now !== was) out.play(GUARDS[now.what]);
   },
 );
 export const cuffs = changes(

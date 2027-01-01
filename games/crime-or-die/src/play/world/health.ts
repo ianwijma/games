@@ -110,7 +110,7 @@ export class Fallen extends Part {
   giveUp(): boolean {
     if (this.me.law.cuffs && !this.me.givesIn) {
       this.me.givesIn = true;
-      this.me.town.yields();
+      this.me.town.systems.desk.yields();
       return true;
     }
     if (this.me.vitals.condition !== "down") return false;
