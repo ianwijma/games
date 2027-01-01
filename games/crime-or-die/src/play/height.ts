@@ -29,7 +29,7 @@ export interface Ramp {
   z1: number;
   half: number;
 }
-/** The back of a ramp truck, as `draw/vehicles.ts` draws it, and a smooth heap of earth. */
+/** The back of a ramp truck, as `draw/vehicles/trucks.ts` draws it, and a smooth heap of earth. */
 export const TRUCK_RAMP = { a0: -8.25, a1: 5.25, z0: 0.3, z1: 3.2, half: 1.6 } as const;
 export const EARTH_RAMP = { a0: -6, a1: 3.4, z0: 0.1, z1: 2.45, half: 3 } as const;
 
