@@ -58,8 +58,8 @@ export function walk(me: World, wish: Wish) {
     const { ux, uy } = shop.unit;
     const lift = push > 0 ? shop.liftAt(p, ax * ux + ay * uy, ay * ux - ax * uy) : null;
     if (lift && me.inside) me.ride(shop, lift);
-    if (push > 0.3) me.force(shop, ax * ux + ay * uy, ay * ux - ax * uy);
-    else me.kick = 0;
+    if (push > 0.3) me.rooms.force(shop, ax * ux + ay * uy, ay * ux - ax * uy);
+    else me.rooms.kick = 0;
     return;
   }
   me.inside = null;

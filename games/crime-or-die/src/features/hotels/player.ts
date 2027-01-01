@@ -3,16 +3,17 @@
  * pick it, and what they find in there, is in `features/burglary/player.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
+import type { Indoors } from "../../play/indoors";
+import { Part } from "../../play/part";
 import { levelsOf, roomOf } from "../../shops/floors";
 import type { Inside, Opened } from "../../shops/inside";
 import type { Lock } from "../../shops/roomparts";
-import type { Indoors } from "../indoors";
-import { Part } from "../part";
+import type { Unit } from "../../shops/unit";
 
 /** Seconds against a locked door before it gives way. */
 const KICK = 0.8;
 /** The building of a floor, without the number of the floor. */
-export const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
+const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
 
 export class Rooms extends Part<Indoors> {
   /** Rooms they rented or broke into: the floor and the number, for as long as they play. */
@@ -39,9 +40,23 @@ export class Rooms extends Part<Indoors> {
     this.rented = { house: hotelKey(key), floor: one.floor, number: one.number };
     return true;
   }
+  /** What their hotel says of itself on this floor: the number of their room, and where it is. Null: they have none in this building. */
+  saysWhere({ key, mall }: Unit): string | null {
+    const { rented } = this;
+    if (!mall?.hotel || !rented || rented.house !== hotelKey(key)) return null;
+    const floor = rented.floor === mall.level ? "this floor" : `floor ${rented.floor + 1}`;
+    return `Your room is ${rented.number}, on ${floor}`;
+  }
   private unlock(floor: string, number: number, how: Opened) {
     this.keys.set(`${floor}#${number}`, how);
     this.me.shops.get(floor)?.opened.set(number, how);
+  }
+  /** A floor that is furnished again: the doors that were open for them are so again. */
+  reopens({ unit, opened }: Inside) {
+    for (const [key, how] of this.keys) {
+      const [floor, number] = key.split("#");
+      if (floor === unit.key) opened.set(Number(number), how);
+    }
   }
   /** Whoever keeps walking against a locked door kicks it in. */
   force(shop: Inside, da: number, db: number) {

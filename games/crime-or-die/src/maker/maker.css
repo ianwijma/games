@@ -1,7 +1,7 @@
 /*
  * The map maker's page. Who only plays never loads this: a room gets it when somebody opens the map maker over the lobby, and then it stays.
- * It comes behind all others, and `designer/designer.css` before all others, as in a room. **That order has to be the same on both pages:**
- * when two pages do not agree the bundler takes it that the order makes no difference, puts the sheets in one file, and gives that to both.
+ * It comes behind all others, and `designer/designer.css` before all others, as in a room. **What both pages load stands together, in the same
+ * order, and what only one of them has comes behind it:** the bundler puts what they share in one file, and gives that to both.
  * The order counts in here too: a later rule wins from an earlier one that is as strong.
  */
 

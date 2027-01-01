@@ -14,6 +14,7 @@
 //
 // - at four widths, because the sheets change at 1330, 1000 and 560 pixels. A phone has only its own
 // - once more with everything lit up: as if the mouse, a finger and the keyboard were on every element at the same time
+// - lit up like that and with a controller, which has a sheet of its own in a room
 // - once more for who asks their device for less movement
 //
 // What it cannot ask the browser for is the inside of a `<progress>`. So it sees a rule that is gone, and one that wins where it did not. It does not see what is drawn on a canvas, which the pictures do, nor
@@ -29,7 +30,9 @@ import { parseArgs } from "node:util";
 const ROOT = resolve(import.meta.dirname, "../..");
 const GAME = join(ROOT, "games/crime-or-die");
 const { shootAll } = await import(pathToFileURL(join(GAME, "src/scenes/pictures/shoot.mjs")).href);
-const { TRIPS } = await import(pathToFileURL(join(GAME, "src/scenes/pictures/trips.mjs")).href);
+const { playTheGames, TRIPS } = await import(
+  pathToFileURL(join(GAME, "src/scenes/pictures/trips.mjs")).href
+);
 const { values, positionals: names } = parseArgs({
   allowPositionals: true,
   options: {
@@ -42,8 +45,12 @@ if (!values.base || !values.out) throw new Error("Say --base <a built checkout> 
 const WIDTHS = [1400, 1280, 900, 500];
 
 /** Runs in the page. Every element with what the browser makes of it, each look only once. */
-const looks = (lit) => {
-  const STATES = /:(hover|active|focus-visible)\b/g;
+const looks = ({ lit = false, pad = false } = {}) => {
+  const STATES = /:(hover|active|focus-visible|focus)(?![\w-])/g;
+  // The sheet of a controller goes by this alone: see `uses` in `designer/pads.ts`.
+  const page = document.documentElement;
+  const had = page.hasAttribute("data-pad");
+  if (pad) page.toggleAttribute("data-pad", true);
   const changed = [];
   const visit = (rules) => {
     for (const rule of rules) {
@@ -108,6 +115,7 @@ const looks = (lit) => {
   walk(document.body, 0);
   plain.remove();
   for (const [rule, text] of changed) rule.selectorText = text;
+  page.toggleAttribute("data-pad", had);
   return { all, says, known: [...known.keys()] };
 };
 /** Which sheets the page has, and how much is in them. */
@@ -132,15 +140,18 @@ async function sees(eye, name, { hurry = false } = {}) {
     }
     // What lights up is in no rule for a width of its own.
     for (const lit of width === null || width === size.width ? [false, true] : [false]) {
-      const found = await eye.page.evaluate(looks, lit);
+      const found = await eye.page.evaluate(looks, { lit });
       const file = `${eye.screen}/${name}${width ? ` ${width} wide` : ""}${lit ? ", lit" : ""}.json`;
       eye.keep(file, JSON.stringify(found));
     }
   }
   // And for who asks their device for less movement.
   if (!hurry) {
+    // And with a controller: then every button that somebody is at has a ring.
+    const pad = await eye.page.evaluate(looks, { lit: true, pad: true });
+    eye.keep(`${eye.screen}/${name}, lit, with a controller.json`, JSON.stringify(pad));
     await eye.page.emulateMedia({ reducedMotion: "reduce" });
-    const still = await eye.page.evaluate(looks, false);
+    const still = await eye.page.evaluate(looks, {});
     eye.keep(`${eye.screen}/${name}, still.json`, JSON.stringify(still));
     await eye.page.emulateMedia({ reducedMotion: null });
   }
@@ -503,10 +514,68 @@ async function theRound(eye) {
   await sees(eye, "round, it is over");
 }
 
+/** A controller that is not there. The game reads it as any other. `down`: what is pressed on it, by number. Null: it is pulled out. */
+const controller = (down) => {
+  const buttons = Array.from({ length: 17 }, (_, n) => ({
+    pressed: n === down,
+    value: n === down ? 1 : 0,
+  }));
+  const pad = { id: "Xbox", index: 0, connected: true, mapping: "standard", axes: [0, 0, 0, 0] };
+  const all = down === null ? [] : [{ ...pad, buttons }];
+  Object.defineProperty(navigator, "getGamepads", { value: () => all, configurable: true });
+  window.dispatchEvent(new Event("gamepadconnected"));
+};
+/** Down on its cross: that walks over the buttons of a screen. Only for this look, because a tap or a key puts it aside. */
+async function seesWithOne(eye, name) {
+  for (const down of [13, -1]) {
+    await eye.page.evaluate(controller, down);
+    await eye.run(0.2, 20);
+  }
+  if (!(await eye.page.locator("html[data-pad]").count())) throw new Error("No controller is on");
+  await sees(eye, `table, ${name}, a controller`);
+  await eye.page.evaluate(controller, null);
+  await eye.run(0.2, 20);
+}
+/** With a controller in a room: two apps, and the games of the casino and the arcade. The page of the map maker has no sheet for one. */
+async function atATable(eye) {
+  await eye.go("/crime-or-die/");
+  await eye.type("#games-name", "Robin");
+  await eye.tap(button("Create a room"));
+  await eye.until(".cod-lobby-map");
+  await eye.tap(".cod-lobby-modes label:has-text('Quota')");
+  await eye.run(1);
+  await eye.tap(".sticky-bar button:text('Start')");
+  await eye.until(".cod-morning", { seconds: 60 });
+  await eye.run(1);
+  await eye.tap(".cod-home");
+  await eye.until(".cod-play");
+  await eye.run(1);
+  await phone(eye);
+  for (const app of ["Radio", "Settings"]) {
+    await eye.tap(`.cod-apps button:has-text('${app}')`);
+    await eye.run(0.5);
+    await seesWithOne(eye, app);
+    await eye.tap(".cod-phone-bar button >> nth=0");
+    await eye.run(0.5);
+  }
+  await eye.tap(".cod-phone-x");
+  // The trip of the pictures asks the page of the map maker who plays. A room has that somewhere else.
+  await eye.page.evaluate(() => {
+    window.cityView = {
+      get play() {
+        return window.codRoom.world;
+      },
+    };
+  });
+  eye.shoot = (name) => seesWithOne(eye, name.replaceAll("/", ", "));
+  await playTheGames(eye);
+}
+
 const STOPS = [
   { name: "maker", go: theMapMaker },
   { name: "room", go: theRoom },
   { name: "player", go: aPlayer },
+  { name: "table", go: atATable },
   // And where the pictures are taken: every casino game, a shop and a car, on the page of the map maker.
   ...TRIPS.filter(({ name }) => name === "city").map(({ go }) => ({
     name: "pictures",

@@ -560,9 +560,35 @@ describe("the order of the style sheets", () => {
       problems[0],
       /base\.css loads before designer\/casino\.css with room\/page\.tsx, and behind it with room\/map\.tsx/,
     );
-    // What only one of them has may stand anywhere.
+    // What only one of them has may stand before or behind all that they share.
     files.set("room/map.tsx", 'import "./map.css";\nimport "../designer/hints.css";');
     assert.deepEqual(judged(["room/map.css", "designer/hints.css"]), []);
+  });
+
+  test("a sheet of one page between two that both have is red, and says what has to stand together", () => {
+    const [BASE, CASINO, HINTS] = TODAY;
+    const judged = (room, map) => {
+      const load = (all) => all.map((sheet) => `import "../${sheet}";`).join("\n");
+      const files = new Map(
+        Object.entries({
+          ...{ "room/worker.ts": "", "room/page.tsx": load(room), "room/map.tsx": load(map) },
+        }),
+      );
+      const rules = { ...RULES, sheets: { "room/page.tsx": room, "room/map.tsx": map } };
+      return judge(look(files, rules), rules, "").problems;
+    };
+    const [one, ...more] = judged([BASE, "room/room.css", CASINO, HINTS], TODAY);
+    assert.deepEqual(more, []);
+    assert.match(
+      one,
+      /^room\/page\.tsx loads room\/room\.css between two sheets that room\/map\.tsx has too\./,
+    );
+    assert.match(one, /designer\/base\.css up to designer\/hints\.css/);
+    // Whichever of the two it is, and behind them it is fine. So it is between two that only one page has.
+    assert.equal(judged(TODAY, [BASE, CASINO, "room/map.css", HINTS]).length, 1);
+    assert.deepEqual(judged([...TODAY, "room/room.css"], [...TODAY, "room/map.css"]), []);
+    assert.deepEqual(judged([BASE, CASINO, "room/room.css", HINTS], [BASE, CASINO]), []);
+    assert.deepEqual(judged([BASE], [CASINO, HINTS]), []);
   });
 
   test("an entry that is gone is red, or that rule would stop without a word", () => {

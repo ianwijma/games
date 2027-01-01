@@ -1,13 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import type { Inside } from "../shops/inside";
-import type { Point } from "../shops/spots";
-import { Flow } from "../traffic/flow";
-import { type Wish, World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { type Wish, World } from "../../play/world";
+import type { Inside } from "../../shops/inside";
+import type { Point } from "../../shops/spots";
+import { Flow } from "../../traffic/flow";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), "more-centres": "none" });
@@ -103,8 +103,7 @@ describe("in a hotel", () => {
     expect(world.buy(goods.findIndex((g) => g.does === "room"))).toBe(true);
     expect(world.score).toBeLessThan(5000);
     expect(world.place()?.slogan).toMatch(/Your room is \d+, on/);
-    const keys = (world as unknown as { keys: Map<string, string> }).keys;
-    expect([...keys.values()]).toEqual(["key"]);
+    expect([...world.rooms.keys.values()]).toEqual(["key"]);
   });
 
   test("a locked door gives way when you keep pushing, and stays broken", () => {

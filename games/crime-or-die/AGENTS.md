@@ -279,5 +279,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do. Behind it the
   map maker loads `maker/maker.css`, and **who only plays never does:** so no screen of the game may use a class that only that one has.
 - **The order of your imports is the order of the style sheets.** It is pinned under `sheets` in `structure.json`, and the guard
-  is red when a sheet moves. A new sheet gets its line there. **Both pages need the same order,** or the bundler may join sheets in the order
-  of one page and give that to the other: then a room looks different, and only the built site shows it.
+  is red when a sheet moves. A new sheet gets its line there. **What both pages load stands together, in the same order, and what only one
+  page has comes behind it.** That is our rule, because the bundler can join what they share in one file, depending on the size: then a sheet in between
+  lands elsewhere, or one page gets the order of the other, and only the built site shows it. **The guard holds less:** it is red for another
+  order and for a sheet in between. It lets one page's own sheet stand before the shared ones, and it looks at no `import()` and at no page
+  that is not in the list.

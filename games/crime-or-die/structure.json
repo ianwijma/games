@@ -53,8 +53,6 @@
   "sheets": {
     "room/module.ts": [
       "designer/designer.css",
-      "room/room.css",
-      "designer/pads.css",
       "designer/cardtable.css",
       "designer/bettable.css",
       "designer/dice/table.css",
@@ -76,6 +74,8 @@
       "designer/arcade.css",
       "designer/hints.css",
       "designer/radio.css",
+      "room/room.css",
+      "designer/pads.css",
       "features/jobs/app.css",
       "room/wanted.css",
       "room/buzz.css",

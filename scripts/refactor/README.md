@@ -88,15 +88,16 @@ node scripts/refactor/same-sheets.mjs --base <commit> --swap room/line.css,featu
 ### `same-styles.mjs`
 
 **It is of part Q6 and stays until the last sheet has moved.** It opens two finished builds in a browser, goes through the page of the map maker
-with every casino game, and a round in a room with a job in it, and compares the computed style of every element at every stop, with its words: at four
-widths and on a phone, and once more with everything lit up as if a mouse were on it.
+with every casino game, a round in a room with a job in it, and the casino of a room with a controller. It compares the computed style of every element at
+every stop, with its words: at four widths and on a phone, and twice more with everything lit up as if a mouse were on it, without and with a controller.
 
 ```sh
-node scripts/refactor/same-styles.mjs --build --base <the base> --out <a folder>      # 20 minutes. Behind it: maker, room, player or pictures
+node scripts/refactor/same-styles.mjs --build --base <the base> --out <a folder>   # 20 minutes. Behind it: maker, room, player, table or pictures
 ```
 
 - **Only the built site shows this.** In part Q6 every rule was right in the source and a room looked different. The two pages loaded their sheets in another
-  order, and then the bundler joined them in one file for both. The guard is red when two pages disagree, and this sees what else can happen there.
+  order, and then the bundler joined them in one file for both. Later they agreed, and two sheets of a room stood between shared ones: those were joined,
+  and the two came behind all of them. The guard is red for both, and this sees what else can happen there.
 - `--build` builds both sides. Without it each has to have a build already, as `.github/workflows/crime-or-die-pictures.yml` makes it.
 - It ends with "The same: every element, in every look", or says which element got which value. It also says how much CSS a player loads.
 - **A rule for something that no stop has on the screen is not proven by this.** It says which classes of the map maker those are. What is drawn on a
