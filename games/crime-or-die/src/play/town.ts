@@ -55,7 +55,6 @@ import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
 import { dogsOf, Strays } from "./strays";
-import { Supplies } from "./supplies";
 import {
   AFTER,
   BEFORE,
@@ -121,19 +120,16 @@ import { crash, dent, meet, nick, rammed, wears } from "./town/crashing";
 import { fall, flames, kindles, scald, torch } from "./town/fire";
 import {
   around,
-  bags,
   cameFrom,
   closest,
   driverOf,
   earn,
-  grab,
   harms,
   hasPassenger,
   hasSeat,
   holdsOthers,
   isHeld,
   jumped,
-  leaveBag,
   looseFrom,
   nearTo,
   numbered,
@@ -196,8 +192,6 @@ export class Town {
   readonly ground: Ground;
   readonly floors: Floors;
   readonly dealers: Dealers;
-  /** What lies on the street to pick up. */
-  readonly supplies: Supplies;
   /** Dogs that ran away from whoever walked them. */
   readonly strays = new Strays();
   /** Off, until whoever runs this town says how strong they are. */
@@ -254,7 +248,6 @@ export class Town {
       () => flow.time,
       () => this.docks(),
     );
-    this.supplies = new Supplies(this);
     this.systems = this.makesSystems();
     flow.rescue.avoids = (w) => this.police.army.inWar(w);
     flow.people.glide = (w, dt) => {
@@ -293,6 +286,10 @@ export class Town {
   /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
   get shells(): Systems["shells"] {
     return this.systems.shells;
+  }
+  /** What lies on the street to pick up, and the bags with cash. Left behind for the scenes. */
+  get supplies(): Systems["finds"] {
+    return this.systems.finds;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -349,13 +346,13 @@ export class Town {
     return earn(this, who, much, x, y, found);
   }
   leaveBag(who: Guest, much: number, x: number, y: number, _lost = false) {
-    return leaveBag(this, who, much, x, y, _lost);
+    return this.systems.finds.leaveBag(who, much, x, y, _lost);
   }
   grab(who: Guest, bag: Drop) {
-    return grab(this, who, bag);
+    return this.systems.finds.picksUp(who, bag);
   }
   get bags(): readonly BagMark[] {
-    return bags(this);
+    return this.systems.finds.marks;
   }
   tuneOf(car: Loose): Tune {
     return tuned(this, car);
@@ -400,7 +397,9 @@ export class Town {
   /** An ambulance or the police take them: this life is over. For who counts what everybody did: see `lives.ts`. */
   ends(_how: End) {}
   /** What a friend who is down has on them falls beside them, in a bag. */
-  rob(_friend: string) {}
+  rob(friend: string) {
+    this.systems.finds.rob(friend);
+  }
   /** Somebody buys something with the money of the team: see `wallet`. */
   spends(_price: number) {}
   /** Somebody wants something with a place in the garage. */

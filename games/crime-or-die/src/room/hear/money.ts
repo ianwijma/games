@@ -1,5 +1,4 @@
-/** What they earn, pay, lose and leave behind, and what they have done to a car for it. */
-import { BESIDE } from "../../people/health";
+/** What they earn, pay and lose, and what they have done to a car for it. */
 import { DEALS } from "../../play/garage";
 import { UPS } from "../../play/upgrades";
 import type { Handlers, Hears } from "../handler";
@@ -44,25 +43,6 @@ export const MONEY = {
     if (what && host.denOf(v)) {
       host.deals.push({ by: v.id, place: r[1], deal: { what, stock: r[3] } });
     }
-  },
-  bag(host, v, r) {
-    const { hero } = v;
-    const [, x, y, lost] = r;
-    // From where they are, and no further than they can throw it out of a car.
-    const near = Math.hypot(x - hero.x, y - hero.y) < host.armOf(v);
-    host.empty(v, near ? { x, y } : hero, lost);
-  },
-  grab(host, v, r) {
-    const { town } = host;
-    town.supplies.grab(v, r[1]);
-  },
-  rob(host, v, r) {
-    const { hero } = v;
-    const o = host.guests.get(r[1]);
-    // Only of who cannot do a thing about it, and it is not theirs yet: it falls between the two of them.
-    if (!o || o === v || o.pose?.state !== "down" || o.shop !== v.shop) return;
-    if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > BESIDE * 2) return;
-    host.empty(o, { x: (o.hero.x + hero.x) / 2, y: (o.hero.y + hero.y) / 2 }, true);
   },
   mend(host, v, r) {
     const { town } = host;

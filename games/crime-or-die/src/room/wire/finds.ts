@@ -47,8 +47,8 @@ export const DROPS: WirePart<"drops", "ack"> = {
   },
   pack: packDrops,
   read: readDrops,
-  hear({ finds }, { drops, ack }, hearing) {
-    finds.hears(drops, ack, hearing);
+  hear({ systems }, { drops, ack }, hearing) {
+    systems.finds.hears(drops, ack, hearing);
   },
 };
 export const BAGS: WirePart<"bags"> = {
@@ -57,7 +57,7 @@ export const BAGS: WirePart<"bags"> = {
   },
   pack: packBags,
   read: readBags,
-  hear({ finds }, { bags }, hearing) {
-    finds.sacks = bags.map((b) => hearing.onDeck(b));
+  hear({ systems }, { bags }, hearing) {
+    systems.finds.sacks = bags.map((b) => hearing.onDeck(b));
   },
 };

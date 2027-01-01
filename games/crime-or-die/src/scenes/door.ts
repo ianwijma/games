@@ -203,8 +203,10 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.drivein.fronts": "fronts",
     ...{ "systems.fire.spread": "spread", "systems.fire.hoses": "hoses" },
     ...{ "systems.fire.all": "fires", "systems.fire.lines": "lines" },
+    // The last two only a page has.
+    ...{ "systems.finds": "supplies", "systems.finds.grabbed": "grabbed" },
+    "systems.finds.sacks": "sacks",
     // The pieces of a page, in `room/mirror/`.
-    ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
   /** `Visitor`: a player as the host knows them. */
@@ -473,6 +475,8 @@ export const SHAPE: Shape = {
     if (o instanceof LiveCity) return { settings: digest(o.settings) };
     if (o instanceof Rounds) return madeBy(o);
     if (o instanceof Works) return workedOut(o);
+    // What its dice begin with was a field, and is asked of the city now.
+    if (o instanceof Supplies) return { seed: o["seed"] };
     // Which pieces of the piers are gone, the first one first.
     if (o instanceof Ground) return { holes: [...(o["pieces"]?.holes.keys() ?? [])] };
     // How far they are with a station, and where you can go from every spot. With `exits` and `ready` that says when its people

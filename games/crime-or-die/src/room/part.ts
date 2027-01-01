@@ -67,8 +67,6 @@ export interface Host {
   denOf(v: Visitor): Unit | null;
 
   // What a report does outside of the town. The rules of the round look at these lists after the step.
-  /** All they have on them lies there now, in a bag. */
-  empty(v: Visitor, at: { x: number; y: number }, lost: boolean): void;
   readonly robbed: { by: Visitor; key: string; most: boolean }[];
   readonly wishes: { by: string; id: UpId; step: number }[];
   readonly deals: { by: string; place: number; deal: Deal }[];
@@ -88,11 +86,6 @@ export type PageHost = PageTown &
  * `page.systems.races.hears(near.race)`.
  */
 interface Itself {
-  // The pieces in `mirror/`. Each gets its own news, and nothing else of the message.
-  readonly finds: {
-    hears(drops: Near["drops"], ack: number, hearing: Hearing): void;
-    sacks: Near["bags"];
-  };
   /** Buses somebody drove off with. */
   readonly flow: { absent: Near["missing"] };
 

@@ -640,12 +640,6 @@ export class LiveCity {
     if (v.law.cuffs && (r[0] === "in" || r[0] === "along" || r[0] === "off")) return;
     handle(this, v, r);
   }
-  /** All they have on them lies there now, in a bag. */
-  empty(v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {
-    this.town.leaveBag(v, v.money, x, y);
-    if (lost) v.tally.lost += Math.round(v.money);
-    v.money = 0;
-  }
   /** Metres from where somebody is here to where they were when they hit. In a fast car that is a lot more. */
   armOf({ hero }: Visitor): number {
     const car = carOf(hero);
