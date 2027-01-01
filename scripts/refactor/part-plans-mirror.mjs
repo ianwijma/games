@@ -5,6 +5,8 @@
 // of its system: `room/pagesystems.ts`. And no piece knows `Mirror`: it gets a `ThisPage`, see `room/mirror/piece.ts`.
 import { HELPERS } from "./part-others.mjs";
 
+const LISTENS =
+  "vi.spyOn(o, name as never).mockImplementation(function (this: unknown, ...given: unknown[]) {";
 /** Lines that `part-out.mjs` stops at for every piece of the page: see the top of `part-others.mjs`. */
 const OTHERS = [
   ...HELPERS,
@@ -19,6 +21,64 @@ const OTHERS = [
     "room/pageevents.test.ts",
     "vi.spyOn(o, name as never).mockImplementation(((...given: unknown[]) => {",
     "the names stand below it, and none of those moves",
+  ],
+  // Since part X7.
+  ...[
+    "const { constructor: _, ...all } = Object.getOwnPropertyDescriptors(Mirror.prototype);",
+    'if (!Object.hasOwn(this, "cars")) asked.push(name);',
+    "Object.defineProperty(Mirror.prototype, name, { ...own, ...more });",
+    "undo.push(() => Object.defineProperty(Mirror.prototype, name, own));",
+  ].map((line) => [
+    ...["?", "room/pagesystems.test.ts", line],
+    "listens to what a page is asked while it is made, and that is only `makesSystems`",
+  ]),
+  ...[
+    [
+      "room/pagesystems.test.ts",
+      "const pieces = Object.entries(atSea().mirror).filter(([, v]) => v instanceof Piece);",
+    ],
+    [
+      "room/pagesystems.test.ts",
+      "expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(1);",
+    ],
+    [
+      "scenes/scenes.test.ts",
+      "const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));",
+    ],
+  ].map(([file, line]) => [
+    ...["?", file, line],
+    "asks which fields of a page are a piece of it, and functions are none",
+  ]),
+  ...[
+    ["room/pagebreaks.test.ts", LISTENS],
+    ["room/pagebreaks.test.ts", "Object.defineProperty(o, name, {"],
+    [
+      "room/pagebreaks.test.ts",
+      "Object.defineProperty(o, name, { configurable: true, value: list });",
+    ],
+    ["room/pagehears.test.ts", LISTENS],
+    ["room/pagehears.test.ts", "Object.defineProperty(o, name, {"],
+  ].map(([file, line]) => [
+    ...["?", file, line],
+    "the names stand below it: what of those is a method of the page keeps its line, and lets the call through",
+  ]),
+  [
+    ...["?", "features/health/page.test.ts"],
+    "const mirror = Object.create(Mirror.prototype) as Mirror;",
+    "a page on paper, with every method of the class: so also with the lines that stay",
+  ],
+  [
+    ...["?", "play/town/seeing.test.ts", "[name]: (...given: unknown[]) => {"],
+    "the blood of a town, and no page",
+  ],
+  [
+    ...["?", "draw/testview.ts"],
+    "if (!Object.is(Reflect.get(of, name), v)) Object.assign(of, { [name]: v });",
+    "puts back numbers and words in fields of the traffic, two steps deep: no page is in there",
+  ],
+  [
+    ...["?", "features/hitlist/round.ts", "own[id] = list;"],
+    "the list of one player in the head of a round, by who they are",
   ],
 ];
 /** Lines of one file with something else that has the same name: `[name, line, how often]`. */
@@ -58,7 +118,7 @@ export const PLANS = {
  * because that replaces a rule of the town.
  */`,
     names: [
-      ...["getsNumber", "sits", "whose", "seated", "stepOut", "leftWheel", "leftSeat", "left"],
+      ...["getsNumber", "sits", "whose", "seated", "stepOut", "leftWheel", "leftSeat", "gotOut"],
       "leave",
     ],
     ...lines("getsNumber", "sits", "stepOut", "leftWheel", "leftSeat"),
