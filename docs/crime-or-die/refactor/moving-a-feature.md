@@ -110,7 +110,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
   story exactly on a tick, nor with two things that are exactly as far away: then that digit decides at once.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
   mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
-- **Two small things that stop a test:** `away` and `shop` of `World` are getters, so `vi.spyOn(me, "shop", "get")`. And a helper that is called `after` is a hook for the lint: call it `later`.
+- **Two small things that stop a test:** `away` and `shop` of `World` are getters, so a test that gives its own answer says `vi.spyOn(me, "shop", "get")`. And when the lint takes a helper that is called
+  `after` for a hook of the test, call it `later`.
 - The pilot used the planter of #400 before its repairs, for most of it. What it lists now can be longer.
 
 **What the planter does not think of.** Reviewers planted mistakes by hand after the planter was done, 89 in the pilot and a dozen or more in each feature after it. These went through. **The most common
@@ -444,7 +445,8 @@ git cherry-pick <by hand> <the guide>                    # what came after the r
 
 **Develop moved while it is open?** Then one merge commit is enough, and no new run: the proof of the run stays true for its own commit. In each list both lines stay, in the order of the game. A
 pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs. **Run the
-types and the lint after every merge,** also after one without a conflict: an import of a name that moved is still there then, and one that nobody uses any more is seen by neither.
+types and the lint after every merge,** also after one without a conflict. The types see an import of a name that moved. An import that nobody uses any more is an error of the lint only in the lists that
+`biome.json` names, and in all other files a warning: so for the files that you changed, read the warnings too.
 
 **The order of the imports changes with the folder,** because `../features/…` sorts before `./…`. With a style sheet behind it that is another order of sheets, and then the
 proof is red. So before the run that import gets a row of its own at its new place, between two empty lines with a comment, and the sheets get their new order in `structure.json`. After the
@@ -512,9 +514,10 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
   and a limit of 8 GB. With 5000 it was too little for a reviewer.
 - **The run stops and writes nothing?** Then it says why, such as a glob that would find one file less. When every feature will meet it, repair the tool
   with a test, in a commit before your run. The pilot had to do that more than once.
-- **`part-out.mjs` says why it stops below a long list of "No harm".** Look at its exit code, and not at the first lines.
-- **You compare old and new with `serialize` of Node?** It writes the same 1 in two ways. Compare values as text, or equal things look different.
-- **A table that is joined from lists has no compiler against a name in two of them.** For what is drawn that is `draw/listed.test.ts`: a new list needs a line there.
+- **`part-out.mjs` ends with 1 when it stops, and says why.** That can stand below a long list of "No harm": so look at the exit code, and not at the first lines.
+- **You compare old and new with `serialize` of Node?** Equal values can become other bytes, as a 1 that was worked out. Compare the values with `assert.deepStrictEqual`.
+- **A table that is joined from lists has no compiler against a name in two of them.** When you cut the list of things in a room, of vehicles or of the colours of buildings, give the new list a line in
+  `draw/listed.test.ts`: it asks that each name is there exactly once.
 - **After `npm ci` look whether `node_modules/.bin/biome` is there.** On one machine it left 19 packages out without an error, and then the lint said nothing.
 - **Look whether the name of your new file is free, before you write it.** `play/docks.ts` was there already, about something else: where boats are sold.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
