@@ -8,7 +8,7 @@ import { act, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { BET, DEAL, SEEN, STAND } from "../casino/blackjack";
-import type { GameName } from "../casino/games";
+import { GAMES, type GameName } from "../casino/games";
 import { takingsOf } from "../casino/moments";
 import { entryOf, IN, STAY } from "../casino/poker";
 import { PRIZES } from "../casino/prizes";
@@ -393,7 +393,7 @@ describe("the coins when they win", () => {
       expect(panel().querySelector(":scope > .cod-party")).toBeNull();
     },
   );
-  // Roulette is not in here: it waits for its ball, and that never comes to lie still without a graphics card.
+  // Roulette has a test of its own: it waits for its ball, and that never comes to lie still without a graphics card.
   test.each([
     ["dice", "backroom", "sicbo", { round, won: 900, bet: 5 }, "+$895"],
     ["dice", "slothall", "sicbo", { round, won: 900, bet: 5 }, "+$895"],
@@ -411,6 +411,13 @@ describe("the coins when they win", () => {
       expect(panel().querySelectorAll(".cod-party")).toHaveLength(1);
     },
   );
+  test("and at roulette, when it is told what the round brought while the bets are down", () => {
+    const table = seatAt("roulette");
+    shows(table);
+    vi.spyOn(GAMES.roulette, "takings").mockReturnValue({ round, won: 180, bet: 5 });
+    shows({ ...table, round } as TableView);
+    expect(says()).toBe("+$175");
+  });
   test("and at the cards what came on top of all that they had put in", () => {
     const hall = new PaperHouse("casino", ["blackjack", "poker"]);
     const [ann, bob] = [hall.comes("ann"), hall.comes("bob")];

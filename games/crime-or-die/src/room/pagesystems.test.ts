@@ -8,7 +8,15 @@ import { AFTER, BEFORE, BEGINS, SYSTEM_CLASSES, type Systems, TICKS } from "../p
 import { called, paper } from "../play/testpaper";
 import { Mirror } from "./mirror";
 import { Piece } from "./mirror/piece";
-import { FOLLOWS, PAGE_CLASSES, type PageSystem, type PageSystems } from "./pagesystems";
+import {
+  BREAKS,
+  FOLLOWS,
+  NIGHTS,
+  PAGE_CLASSES,
+  type PageSystem,
+  type PageSystems,
+  PICTURES,
+} from "./pagesystems";
 import type { PageHost } from "./part";
 import { car, HERE, pierCity, quiet } from "./testnear";
 import { Page } from "./testroom";
@@ -36,7 +44,7 @@ const ON_A_PAGE: {
   readonly [Name in keyof Systems]: Words<Does<PageSystems[Name]>>;
 } = {
   drivers: { has: "same", wishOf: "same", moodOf: "same", upset: "same" },
-  shells: { shoots: "page", launch: "same", over: "same", holds: "same" },
+  shells: { shoots: "page", overnight: "page", launch: "same", over: "same", holds: "same" },
   races: {
     ...{ asks: "page", sight: "page", hears: "page" },
     ...{ inRing: "same", has: "same", wishOf: "same", holds: "same" },
@@ -65,13 +73,70 @@ test("the step of a page goes in the order of the game", () => {
   ]);
 });
 
-test("every system of a page has one line for its own step, and none when it has no such step", () => {
-  const lines = called(FOLLOWS).map((line) => line.split("(")[0]);
+/** What each does, and that the order is right with everything there: `pagebreaks.test.ts`. */
+test("a picture, a break and a night of a page go in the order of the game", () => {
+  const moment = ["now", "passed", "known"] as unknown as [number, number, number];
+  expect(
+    called(PICTURES.map((go) => (page: Parameters<typeof go>[0]) => go(page, ...moment))),
+  ).toEqual([
+    ...["traffic.goes(now, known)", "street.goes(now, known, passed)", "slides(now, known)"],
+    ...["chopper.flies(passed)", "hooks.swings(now)"],
+  ]);
+  expect(called(BREAKS)).toEqual([
+    ...["traffic.forgets", "street.forgets", "hooks.forgets", "jetties.forgets"],
+  ]);
+  expect(called(NIGHTS)).toEqual([
+    ...["hooks.overnight", "fires.splice(0)", "effects.splice(0)", "shells.overnight"],
+    ...["mess.clean", "dealers.overnight", "callers.forgets"],
+  ]);
+});
+
+/** What a system or a piece of a page is called for by a line of its own. In a picture everybody has another name, so nobody can ask that. */
+const OWN_LINES = { follows: FOLLOWS, forgets: BREAKS, overnight: NIGHTS };
+/**
+ * What `own` has for one of those lists without a line in it, and the other way round. The compiler only knows that the method is there, so
+ * without this nobody would hear of it: what they heard before a break simply stays.
+ *
+ * `rules`: what the class of the town has. Under such a name that can be about something else, as `forgets(car)` of the police is.
+ */
+const withoutLine = (name: string, own: object, rules: object = {}): string[] =>
+  Object.entries(OWN_LINES).flatMap(([does, list]) => {
+    if (does in rules) return [];
+    const lines = called(list).filter((line) => line.split("(")[0] === `${name}.${does}`);
+    const has = does in own ? 1 : 0;
+    return lines.length === has ? [] : [`${name}.${does}: ${lines.length} lines and not ${has}`];
+  });
+const atSea = () => new Page("ann", withQuays(pierCity(HERE.x + 20, HERE.y)));
+
+test("every system and every piece of a page has its line in the lists, and no line is about nothing", () => {
   for (const name of NAMES) {
     const own: PageSystem = new PAGE_CLASSES[name](paper<PageHost>().town);
-    const its = lines.filter((line) => line === `${name}.follows`);
-    expect(its.length, `lines for ${name}.follows`).toBe(own.follows ? 1 : 0);
+    expect(withoutLine(name, own, SYSTEM_CLASSES[name].prototype)).toEqual([]);
   }
+  const pieces = Object.entries(atSea().mirror).filter(([, v]) => v instanceof Piece);
+  expect(pieces.length).toBeGreaterThan(5);
+  for (const [name, piece] of pieces) expect(withoutLine(name, piece)).toEqual([]);
+});
+
+test("whoever forgets that line is called by name here", () => {
+  class DriversOnPage extends PAGE_CLASSES.drivers {
+    forgets() {}
+    overnight() {}
+  }
+  const made = new DriversOnPage(paper<PageHost>().town);
+  expect(withoutLine("drivers", made, SYSTEM_CLASSES.drivers.prototype)).toEqual([
+    ...["drivers.forgets: 0 lines and not 1", "drivers.overnight: 0 lines and not 1"],
+  ]);
+  const chopper = Object.assign(Object.create(atSea().mirror.chopper), {
+    ...{ follows() {}, forgets() {}, overnight() {} },
+  });
+  expect(withoutLine("chopper", chopper)).toEqual([
+    ...["chopper.follows: 0 lines and not 1", "chopper.forgets: 0 lines and not 1"],
+    "chopper.overnight: 0 lines and not 1",
+  ]);
+  // A line that stayed behind, and a word that the rules had first.
+  expect(withoutLine("jetties", {})).toEqual(["jetties.forgets: 1 lines and not 0"]);
+  expect(withoutLine("police", { forgets() {} }, { forgets() {} })).toEqual([]);
 });
 
 /** As in `systems.test.ts`. The constructor of the town asks for them, and then a page has nothing of its own yet. */

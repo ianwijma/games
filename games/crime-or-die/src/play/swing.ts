@@ -21,7 +21,7 @@ import { between, isFree, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { Jobs, Running } from "./jobs";
+import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
@@ -57,7 +57,7 @@ const [ORANGE, TEAL]: readonly Rgb[] = [
   [238, 120, 40],
   [44, 128, 138],
 ];
-/** So many things can be in a container that is not the one. The words are in `room/oddjobs.tsx`. */
+/** So many things can be in a container that is not the one. The words are in `room/containerclues.tsx`. */
 export const DUDS = 8;
 
 /** One of those they are after. */
@@ -104,7 +104,7 @@ export class SwingShift implements Running {
 
   constructor(
     private readonly town: Town,
-    private readonly jobs: Jobs,
+    private readonly jobs: JobCrew,
     private readonly total: number,
   ) {
     const free = freeGround(town.flow.city, town.flow.works);
@@ -463,3 +463,28 @@ export class SwingShift implements Running {
     goHome(this.guards);
   }
 }
+
+export const SWING_SHIFT = {
+  id: "swing-shift" as const,
+  card: {
+    ...{ name: "Swing Shift", size: "medium", things: "containers", to: "to the shoe shop" },
+    about:
+      "One of hundreds of containers is full of fake designer shoes. Each of you knows something else about it. Find it, lift it on a lorry, and bring it to a shoe shop.",
+    minutes: [7, 9],
+    loud: "Guards, and then the police",
+    pays: 0.7,
+    loot: (crew) => 2 + Math.ceil(crew / 2),
+    says: {
+      seek: "Find the container, and knock on it",
+      lift: "Lift it with the orange Boxgrabber",
+      stack: "Put it down on the empty lorry",
+      haul: "Drive it to the shoe shop",
+    },
+  },
+  giver: {
+    ...{ name: "Bill O'Lading", at: "gate", where: "by a warehouse" },
+    says: "Shoes. One box out of four hundred. I lost the list.",
+    ...{ top: [62, 132, 120], head: "cap", item: "none" },
+  },
+  start: (town, jobs, total) => new SwingShift(town, jobs, total),
+} satisfies JobDef;

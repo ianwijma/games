@@ -6,7 +6,7 @@
 import { inBox, speedOf } from "../drive/car";
 import { carOf, type Guest } from "./guest";
 import { TICK } from "./jobconsts";
-import type { Jobs } from "./jobs";
+import type { JobCrew } from "./jobdef";
 import type { Does, JobSight } from "./jobsight";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
@@ -53,7 +53,7 @@ export class Cargo {
   private spilled = Number.NEGATIVE_INFINITY;
   constructor(
     private readonly town: Town,
-    private readonly jobs: Jobs,
+    private readonly jobs: JobCrew,
     private readonly haul: Haul,
   ) {}
 

@@ -38,7 +38,7 @@ const BADGES = new Map(
   ].map((from) => [hashText(from) >>> 0, from] as const),
 );
 
-/** Another player, as the owner's device last said. */
+/** What a page knows of a loose car. */
 export interface Followed {
   /** Its number there, or 0 as long as only this page knows of it. */
   id: number;

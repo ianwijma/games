@@ -37,6 +37,10 @@ export class RaftsOnPage extends Piece {
       floats.delete(raft);
     }
   }
+  /** They stay where they are until there is news of them. */
+  forgets() {
+    this.floats.clear();
+  }
   /** They go on as they were told, and slowly to where they really are. */
   floatOn() {
     for (const [raft, at] of this.floats) {

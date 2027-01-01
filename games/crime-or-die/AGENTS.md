@@ -43,8 +43,8 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A kind of police        | `play/branch.ts` says how, and a line in `play/branches.ts`: the order of their turns      |
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings.ts`         |
-| A casino game           | `casino/gamedef.ts` says how. Lines in `games.ts`, `makers.ts`. Then search for `crooks`   |
-| A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`   |
+| A casino game           | `casino/gamedef.ts` says how. Lines in `games.ts`, `makers.ts`, and `designer/panels.ts`   |
+| A job for the group     | `play/jobcard.ts` says how. A file in `play/`, a line in `play/jobs.ts`, and its picture   |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`  |
 | A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                               |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`  |
@@ -251,7 +251,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
 - **`map/` has its own sine.** `Math.sin` and friends differ per browser, so a test forbids them there. Use `map/num.ts`.
 - **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
   report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
-  `town.systems` a page can have a class of its own that does the same, and it has a step of its own: `room/pagesystems.ts`.
+  `town.systems` a page can have a class of its own that does the same. What a page does by itself, in a step, in a picture, after a
+  break and after a night, are lists: `room/pagesystems.ts`.
 - **What a page holds of one feature is a piece in `room/mirror/`.** It never takes `Mirror`, but the type `ThisPage` of
   `room/mirror/piece.ts`.
 - **A message has three orders, and they are not the same:** that of its bytes, that in which the host looks round a player, and
