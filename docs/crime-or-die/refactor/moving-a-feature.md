@@ -30,6 +30,9 @@ does. And a diff in which files move and code changes cannot be read.
 
 - **A step can be empty.** Does every hub reach your feature through a list already, and does a test see every line? Then that pull request is not there. Say so
   in the next one. Hiding in bins is like that: a `Part` in `world.ts`, and its lines in `play/actions.ts`.
+- **The example of a small feature is `features/bins/`,** only `player.ts` and `actions.ts`, with `scripts/refactor/feature-bins.mjs`. It is a part of a player
+  with a state of its own, and two buttons. Its field in `world.ts`, `binned` and its calls in a step stay there, and only the import changes. It has no
+  `types.ts` and no `icons.tsx`: nobody else names a type of it, and its pictures are those of other buttons too.
 - **A small feature may put 1 and 2 in one pull request,** as two commits, when the second can be read in ten minutes. The folder is always one of its own.
 - **Is the second one big? Cut it in two:** first the town, the network and the page, then the drawing, the screen and the sound. The pilot did.
 
@@ -66,6 +69,8 @@ Who takes a **value** from you is one of these. A type is never a problem: it go
 
 ## Step 1: tests
 
+From the top of the repository, as all that begins with `scripts/`. What begins with `src/`, and Vitest, goes from `games/crime-or-die`.
+
 ```sh
 P="systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 timeout -k 5 1800"
 PLANT="node --max-semi-space-size=64 scripts/refactor/plant.mjs play/<f>.ts <names> --scenes none --tests src/play/<f>.test.ts"
@@ -82,8 +87,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 - **Tests on paper are worth it.** `testrace.ts` is a town with only what a race asks of it. 46 tests take a second, and somebody can stand exactly where
   it just counts. They found what the scenes missed: of a sample of 32 mistakes the scenes missed 12.
 - **Write that test first, and plant against it alone.** For hiding in bins the full run took 22 seconds so, with 112 of 119 seen. Against the old test, that
-  makes a town each time, it had no end after 11 minutes: without `--fast` everything that it misses gets a process of its own. What the old one sees alone
-  nobody needs to know.
+  makes a town each time, it had no end after 11 minutes: without `--fast` everything that it misses gets a process of its own. So ask the old test only
+  about what the new one missed.
 - **Look first at what a page does by itself, and at what it answers.** A report that goes missing is seen nearly always, that hardly ever.
 - **Pins:** let the test print the values, and put them in the `.json` with `Write`. Never `PINS=write`, and never again after this step.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
@@ -102,6 +107,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 | It asked a page once                                                 | Ask twice in one picture: the news may not change by being read       |
 | It gave a line of the screen one `world` for good                    | Give a new one every time: in another city it is somebody new         |
 | It faked what `World` says, and not the rule behind it               | Fake the lowest one: `inRing` of the races, and not `canRace`         |
+| The thing itself was not in the list of walls, as it is in the game  | Look at what fills a list that you make up: a bin is a wall too       |
+| On paper everything stood straight, and in the city at a slant       | Turn it once, with a negative `dy`                                    |
 
 ## Step 2: through the lists
 
@@ -193,7 +200,7 @@ What goes with it, and which test tells you:
 
 | You move                                          | You also change                                                                                                                                                                                                              |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| State, to `town.systems.<f>`                      | A line in `MOVED` of `scenes/door.ts`. One inside another is fine: `"systems.races.race": "race"`                                                                                                                            |
+| State, to `town.systems.<f>`                      | A line in `MOVED` of `scenes/door.ts`. One inside another is fine: `"systems.races.race": "race"`. A `Part` that keeps its field in `world.ts` needs none                                                                    |
 | A public method of the rules                      | A word in `ON_A_PAGE` of `pagesystems.test.ts`: `page` when a page replaces it, else `same`                                                                                                                                  |
 | A method that a report calls                      | In `hear.test.ts` it keeps the name of the pins: `asks=asksRace`. **No pin changes**                                                                                                                                         |
 | Something that a scene pretends, as `town.raceOf` | First a function in the door, in a pull request before this one. Then the scene uses it, then the code moves                                                                                                                 |
@@ -279,6 +286,9 @@ node scripts/refactor/feature-<f>.mjs --verify HEAD~1    # 25 s. Has to begin wi
 node scripts/check-structure.mjs
 ```
 
+**The proof is about the commit of the run, and `HEAD~1` is the one before it.** After the commits by hand, check out that of the run first:
+`git switch --detach <the run>`. On your branch itself it says "Not the same", because a comment that names another file counts too.
+
 By hand, in a commit after it: all that the run lists, and in `structure.json` the name of the style sheet **at the same place** and your old file out of
 `typeCircles`. Then the formatter, a commit of its own. In the tests of `scripts/` most of those names are made up: leave them.
 
@@ -296,8 +306,17 @@ its example, and no test of the game says so.
 | The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                 | Read it again: it can tell of what is gone                                                |
 | A glob in a test that counts files, or uses their names       | Nothing. No test does that today                                                        | Look at the globs that name your folders                                                  |
 
-**Develop moved?** Do not merge it into the run. Go back to the plan, merge there, and run again. The same for `part-out.mjs`: it only looked at the tests of
-the develop that it ran on.
+**Develop moved?** Do not merge it into the run. Make the branch again on the new develop. The same for `part-out.mjs`: it only looked at the tests of the
+develop that it ran on.
+
+```sh
+git branch old && git switch -C <your branch> origin/develop
+git cherry-pick <the plan>                               # and the tests before it, when they are in this pull request
+node scripts/refactor/feature-<f>.mjs && git add -A games && git commit …
+git cherry-pick <by hand> <the guide>                    # what came after the run, from the old branch
+```
+
+**A line in `test-times.json` runs all tests in CI.** So that pull request takes as long as it can take. The line has to move along all the same.
 
 **Buttons and places** go in the same run: `actions` and `places` are whole files. **A picture does not:** it is a part of the list in `wheelsigns.tsx`, so
 `icons.tsx` is written by hand in a commit after the run. Compare it letter by letter with what was there.
@@ -325,8 +344,8 @@ diff -r <the one folder> <the other> && echo the same
 - **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.
 - **From inside:** when the rules call their own method that a page replaces, the page sends where it did not. A test names those calls.
 - **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.
-- **`scenes.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=5000`
-  and a limit of 8 GB.
+- **`scenes.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=6000`
+  and a limit of 8 GB. With 5000 it was too little for a reviewer.
 - **The run stops and writes nothing?** Then it says why, such as a glob that would find one file less. When every feature will meet it, repair the tool
   with a test, in a commit before your run. The pilot had to do that more than once.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
@@ -404,6 +423,5 @@ the hook of who works one is in `me`, with whoever plays.
 
 - **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. An example is `sound/ears/shots.ts`.
 - **A step on a page,** and lines in `BEGINS`, `TICKS` and `AFTER`. Rockets have the first, the police and the ships the others.
-- **A part of a player with a state of its own.** See `play/world/climbing.ts`.
 - **`HUD`.** The race is a line of a room. See `designer/signs.tsx`.
 - **More than one feature at a time.** Two that change the same list at the same moment conflict in one line. The second takes the first in.

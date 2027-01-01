@@ -6,6 +6,7 @@
  */
 import { type Box, type Help, STEP, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
+import { Hideout } from "../features/bins/player";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import type { System } from "../map/types";
@@ -21,7 +22,6 @@ import type { Vehicles } from "../traffic/departures";
 import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/walker";
-import { Hideout } from "./bins";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";

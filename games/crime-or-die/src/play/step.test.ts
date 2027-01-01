@@ -114,7 +114,7 @@ describe("what has its turn", () => {
     stairs: ({ me }) => Object.assign(me, { lifting: {} }),
     bed: ({ me }) => Object.assign(me, { inBed: {} }),
     table: ({ me }) => Object.assign(me, { seat: {} }),
-    // They fall out of it by themselves: that is in `bins.ts`.
+    // They fall out of it by themselves: that is in `features/bins/player.ts`.
     bin: ({ me, hero, done }) =>
       vi.spyOn(me.hideout, "step").mockImplementation(() => {
         if (hero.down > 0) return false;
