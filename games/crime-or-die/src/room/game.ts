@@ -40,6 +40,7 @@ import {
   travelled,
 } from "./roundparts";
 import * as days from "./run";
+import { quotaOf } from "./run";
 import { paint, readWorld, type SavedWorld, type Took } from "./saved";
 import { Standers } from "./standers";
 import { TELLS } from "./tells";
@@ -209,11 +210,11 @@ function travel(head: Head, scratch: Scratch, ctx: Tick) {
 }
 /** What the town hears of this day. `many`: how many players are in the city already. */
 function dayOf({ run }: Head, many: number, { random }: Tick): Day {
-  const first = (crew: number) => days.quotaOf(1, crew, tidyConfig({}));
+  const first = (crew: number) => quotaOf(1, crew, tidyConfig({}));
   return {
     ...{ nr: run?.day ?? null, quota: run?.quota ?? null },
     asks: run?.quota ?? first(Math.max(1, many)),
-    alone: run ? days.quotaOf(run.day, 1, run.rules) : first(1),
+    alone: run ? quotaOf(run.day, 1, run.rules) : first(1),
     isOn: days.isDay(run),
     first,
     throws: (sides) => random.int(sides),

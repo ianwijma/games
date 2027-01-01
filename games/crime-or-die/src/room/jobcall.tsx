@@ -54,11 +54,13 @@ export function useJobCall(page: RoomPage | null): JobCall {
   return { goes, rings, read };
 }
 
+/** Milliseconds between two looks at how far it is. */
+const BEAT = 400;
 /** Where it is now, and how far that is. Looks again a few times a second. */
 function useNext(world: World, name: string): { goal: Goal; far: string } | null {
   const [, tick] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => tick((n) => n + 1), LOOK);
+    const timer = setInterval(() => tick((n) => n + 1), BEAT);
     return () => clearInterval(timer);
   }, []);
   const place = placeOf(world);
