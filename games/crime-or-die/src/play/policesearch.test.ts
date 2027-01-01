@@ -162,9 +162,9 @@ describe("who nobody looks for", () => {
     who.gone = true;
     look();
     expect([file.heat, file.looks, who.law.heat]).toEqual([0, false, 0]);
-    const clears = vi.spyOn(police as unknown as { clears(file: File): void }, "clears");
+    file.looks = true;
     look();
-    expect(clears).not.toHaveBeenCalled();
+    expect(file.looks).toBe(true);
     // Nobody finds them there either, whatever they know of them.
     police["faces"].set(who as Guest, 1e9);
     look();
@@ -329,7 +329,9 @@ describe("into a shop", () => {
     expect([file.seen, file.inside]).toEqual([false, null]);
   });
   test("seen in the hall of a station that nobody knows yet, they still know the shop before that", () => {
-    const { file, who, floor, officer, look } = goesIn(true, 0);
+    const { police, file, who, floor, officer, look } = goesIn(true, 0);
+    const plan = { ready: false, exits: [], explore: vi.fn() };
+    police["stops"].set(HALL, { id: HALL, plan, clear: () => true } as never);
     Object.assign(who, { shop: HALL, away: false });
     officer(10, 0, WEST);
     look();
@@ -482,6 +484,34 @@ describe("what whoever plays hears of it", () => {
     own.police.accuse(own.player(8), 1);
     own.look();
     expect(walks.law.heat).toBe(0);
+  });
+
+  /** A driver who did nothing, and somebody beside them whom the police want. */
+  function inOneCar() {
+    const own = start();
+    const car = own.car("merrow", 0);
+    const driver = own.player(0, 0, {}, { car });
+    const beside = own.player(0, 0, {}, { rides: car });
+    own.police.accuse(beside, 1);
+    return { ...own, car, driver, beside, file: own.police.fileOf(beside) };
+  }
+  test("in one car: the grip, the looks and who calls are only of who it is about", () => {
+    const { police, driver, beside, file, someone, look } = inOneCar();
+    Object.assign(file, { grip: 0.5, looks: true });
+    police.ranOut(beside, someone(9, 0, { state: "stand" }, "driver"), HERE.x, HERE.y);
+    look();
+    const { caller, grip, looks, known } = beside.law;
+    expect(caller).not.toBeNull();
+    expect([grip > 0.3, looks > 0, known > 0]).toEqual([true, true, true]);
+    expect(driver.law).toMatchObject({ heat: 1, grip: 0, looks: 0, caller: null, known });
+  });
+  test("who is told first hears too of an arrest in the same look", () => {
+    const { car, driver, beside, file, officer, look } = inOneCar();
+    officer(0, car.wide / 2 + 1, { dx: 0, dy: -1 });
+    file.grip = 1;
+    look();
+    expect(beside.jailed).toHaveBeenCalledTimes(1);
+    expect(driver.law.heat).toBe(0);
   });
 
   test("and nothing any more in the look in which the police go off", () => {

@@ -10,7 +10,7 @@ import { CREW, lookOf } from "../people/folk";
 import type { Walker } from "../traffic/walker";
 import { Floor } from "./floor";
 import type { Guest, Hero } from "./guest";
-import { type Law, noLaw, QUIET_BEAT } from "./law";
+import { type Beat, type Law, noLaw, QUIET_BEAT } from "./law";
 import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { TICK } from "./patroltick";
@@ -36,7 +36,9 @@ export function policeLooks(
     const own = street();
     const { town, flow } = own;
     const police = make(town);
-    Object.assign(police, { strength: "normal", beat: () => QUIET_BEAT });
+    police.strength = "normal";
+    // Downtown they are stricter. This stops when the police have no `beat` any more, so a test does not go on without it.
+    vi.spyOn(police as unknown as { beat: () => Beat }, "beat").mockReturnValue(QUIET_BEAT);
     Object.assign(town, { police });
     vi.spyOn(Patrol.prototype, "tick").mockImplementation(() => {});
     vi.spyOn(police.blocks, "tick").mockImplementation(() => {});
