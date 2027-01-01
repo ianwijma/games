@@ -1,6 +1,6 @@
 /** Three dice under a dome, as the table stands in a room. */
 import { by, GOLD, GREEN, RED, WHITE, WOOD } from "../gameparts";
-import { type Colour } from "../solids";
+import type { Colour } from "../solids";
 import type { Things } from "../thing";
 
 export const DICE = {

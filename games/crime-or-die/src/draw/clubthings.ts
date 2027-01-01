@@ -1,5 +1,5 @@
 /** What stands in a club, with who dances there. */
-import { by, DARK, GOLD, NEON, pick, PINK, STEEL, WHITE } from "./gameparts";
+import { by, DARK, GOLD, NEON, PINK, pick, STEEL, WHITE } from "./gameparts";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import type { Things } from "./thing";
 

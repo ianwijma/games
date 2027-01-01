@@ -1,6 +1,6 @@
 /** The money wheel, as it stands in a room. */
 import { BLUE, by, DARK, GOLD, GREEN, pick, RED, spin, WOOD } from "../gameparts";
-import { type Colour } from "../solids";
+import type { Colour } from "../solids";
 import type { Things } from "../thing";
 
 /** What goes around on the money wheel, as on the one that they play at: see `designer/wheel/look.ts`. */

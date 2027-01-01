@@ -18,23 +18,59 @@ const PARTS = "gameparts.ts";
 
 /** Each new file: what it calls its things, which those are in the order of the old file, and what stands at its top. */
 const FILES = {
-  "games/slots.ts": ["SLOTS", "slot bandit slotring", "The slot machines, as they stand in a room: one against a wall, one with an arm, and six in a ring."],
+  "games/slots.ts": [
+    "SLOTS",
+    "slot bandit slotring",
+    "The slot machines, as they stand in a room: one against a wall, one with an arm, and six in a ring.",
+  ],
   "games/blackjack.ts": ["BLACKJACK", "blackjack", "The blackjack table, as it stands in a room."],
-  "games/roulette.ts": ["ROULETTE", "roulette robotroulette", "Roulette, as it stands in a room: the long table, and a round one that runs by itself."],
+  "games/roulette.ts": [
+    "ROULETTE",
+    "roulette robotroulette",
+    "Roulette, as it stands in a room: the long table, and a round one that runs by itself.",
+  ],
   "games/baccarat.ts": ["BACCARAT", "baccarat", "The baccarat table, as it stands in a room."],
   "games/moneywheel.ts": ["MONEYWHEEL", "moneywheel", "The money wheel, as it stands in a room."],
   "games/dice.ts": ["DICE", "sicbo", "Three dice under a dome, as the table stands in a room."],
   "games/craps.ts": ["CRAPS", "craps", "The table for two dice, as it stands in a room."],
-  "games/race.ts": ["RACE", "horserace derby", "Tin Crooks, as it stands in a room: a long track with six stools, and a cabinet for two."],
+  "games/race.ts": [
+    "RACE",
+    "horserace derby",
+    "Tin Crooks, as it stands in a room: a long track with six stools, and a cabinet for two.",
+  ],
   "games/poker.ts": ["POKER", "poker", "The poker table, as it stands in a room."],
-  "games/claw.ts": ["CLAW", "claw claws giantclaw evidence", "The claw machines, as they stand in a room."],
-  "games/pusher.ts": ["PUSHER", "pusher roundpusher pennycarousel", "The coin pushers, as they stand in a room."],
-  "games/brakes.ts": ["BRAKES", "racer racers moto", "No Brakes, as it stands in a room. `arcadegame` is one too, and is in `shopthings.ts`: a bar has it as well."],
+  "games/claw.ts": [
+    "CLAW",
+    "claw claws giantclaw evidence",
+    "The claw machines, as they stand in a room.",
+  ],
+  "games/pusher.ts": [
+    "PUSHER",
+    "pusher roundpusher pennycarousel",
+    "The coin pushers, as they stand in a room.",
+  ],
+  "games/brakes.ts": [
+    "BRAKES",
+    "racer racers moto",
+    "No Brakes, as it stands in a room. `arcadegame` is one too, and is in `shopthings.ts`: a bar has it as well.",
+  ],
   "games/bonk.ts": ["BONK", "hammer", "Bonk a Cop, as it stands in a room."],
   "games/cans.ts": ["CANS", "lightgun gunbooth", "Uncanny, the tin cans, as it stands in a room."],
-  "arcadethings.ts": ["ARCADE", "fighter cocktail jetski dance drums photobooth roller hoops bigwheel stopper boxer capsules picklock changer prizewall hockey pinball pool foosball darts twoup", "What stands in an arcade, a bar or a casino and only plays for itself: nobody can sit down at it yet. What they can play is in `games/`."],
-  "hallthings.ts": ["HALL", "podium pitrope roundbar taxman", "What stands between the tables of a casino: where the boss of a pit watches, a rope, a bar you can walk round, and the taxman."],
-  "clubthings.ts": ["CLUB", "stage dancefloor djbooth velvet", "What stands in a club, with who dances there."],
+  "arcadethings.ts": [
+    "ARCADE",
+    "fighter cocktail jetski dance drums photobooth roller hoops bigwheel stopper boxer capsules picklock changer prizewall hockey pinball pool foosball darts twoup",
+    "What stands in an arcade, a bar or a casino and only plays for itself: nobody can sit down at it yet. What they can play is in `games/`.",
+  ],
+  "hallthings.ts": [
+    "HALL",
+    "podium pitrope roundbar taxman",
+    "What stands between the tables of a casino: where the boss of a pit watches, a rope, a bar you can walk round, and the taxman.",
+  ],
+  "clubthings.ts": [
+    "CLUB",
+    "stage dancefloor djbooth velvet",
+    "What stands in a club, with who dances there.",
+  ],
 };
 
 const read = (text) => {
@@ -67,7 +103,8 @@ const read = (text) => {
   /** In the order of the file: each top-level constant or function that is no import and no list of things. */
   const helpers = new Map();
   for (const s of tree.statements) {
-    if (ts.isImportDeclaration(s) || ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) continue;
+    if (ts.isImportDeclaration(s) || ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s))
+      continue;
     if (ts.isFunctionDeclaration(s)) {
       helpers.set(s.name.text, { text: whole(s), uses: namesIn(s) });
       continue;
@@ -131,8 +168,11 @@ function importsOf(body, home, file) {
   const up = file.startsWith("games/") ? "../" : "./";
   const has = (name) => new RegExp(`\\b${name}\\b`).test(body);
   const out = [];
-  if (has("Rgb")) out.push(`import type { Rgb } from "${up}../shops/kind";`.replace("./../", "../"));
-  const parts = [...home].filter(([h, to]) => to === PARTS && file !== PARTS && has(h)).map(([h]) => h);
+  if (has("Rgb"))
+    out.push(`import type { Rgb } from "${up}../shops/kind";`.replace("./../", "../"));
+  const parts = [...home]
+    .filter(([h, to]) => to === PARTS && file !== PARTS && has(h))
+    .map(([h]) => h);
   if (parts.length > 0) out.push(`import { ${list(parts).join(", ")} } from "${up}gameparts";`);
   const solids = [
     ...(has("Colour") ? ["type Colour"] : []),
@@ -150,8 +190,11 @@ function filesOf(text) {
   const { things, helpers, home } = plan(text);
   const at = (file) => [...home].filter(([, to]) => to === file).map(([h]) => h);
   const out = new Map();
-  const shared = at(PARTS).map((h) => exported(helpers.get(h).text)).join("\n");
-  const top = "/** What the drawings of more than one casino or arcade game have in common: colours, a cabinet, a stool, and what turns or goes to and fro. */";
+  const shared = at(PARTS)
+    .map((h) => exported(helpers.get(h).text))
+    .join("\n");
+  const top =
+    "/** What the drawings of more than one casino or arcade game have in common: colours, a cabinet, a stool, and what turns or goes to and fro. */";
   out.set(PARTS, `${top}\n${importsOf(shared, home, PARTS)}\n\n${shared}\n`);
   for (const [file, [name, names, about]] of Object.entries(FILES)) {
     const own = at(file).map((h) => unexported(helpers.get(h).text));
@@ -204,6 +247,8 @@ if (at < 0) {
     seen(name, unexported(text).replace(/^(\/\*\*[\s\S]*?\*\/\n)?/, ""));
   }
   const count = `${old.things.size} things and ${old.helpers.size} helpers, ${letters} letters`;
-  console.log(wrong === 0 ? `The same: ${count}, each in one file.` : `NOT the same: ${wrong} of ${count}`);
+  console.log(
+    wrong === 0 ? `The same: ${count}, each in one file.` : `NOT the same: ${wrong} of ${count}`,
+  );
   if (wrong > 0) process.exitCode = 1;
 }

@@ -1,5 +1,22 @@
 /** What stands in an arcade, a bar or a casino and only plays for itself: nobody can sit down at it yet. What they can play is in `games/`. */
-import { BLUE, by, cabinet, DARK, GOLD, GREEN, NEON, pick, RED, spin, STEEL, stools, TOYS, wave, WHITE, WOOD } from "./gameparts";
+import {
+  BLUE,
+  by,
+  cabinet,
+  DARK,
+  GOLD,
+  GREEN,
+  NEON,
+  pick,
+  RED,
+  STEEL,
+  spin,
+  stools,
+  TOYS,
+  WHITE,
+  WOOD,
+  wave,
+} from "./gameparts";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import type { Things } from "./thing";
 

@@ -1,6 +1,6 @@
 /** The poker table, as it stands in a room. */
 import { pick, stools, TOYS, WHITE, WOOD } from "../gameparts";
-import { type Colour } from "../solids";
+import type { Colour } from "../solids";
 import type { Things } from "../thing";
 
 /** The cloth of poker, as on the table when you sit at it: see `designer/poker/look.ts`. */

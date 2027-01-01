@@ -1,5 +1,5 @@
 /** The claw machines, as they stand in a room. */
-import { BLUE, by, pick, PINK, STEEL, TOYS, wave, WHITE } from "../gameparts";
+import { BLUE, by, PINK, pick, STEEL, TOYS, WHITE, wave } from "../gameparts";
 import { type Colour, PATTERN } from "../solids";
 import type { Things } from "../thing";
 

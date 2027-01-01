@@ -1,5 +1,5 @@
 /** Tin Crooks, as it stands in a room: a long track with six stools, and a cabinet for two. */
-import { DARK,GOLD, IRON, NEON, pick, RED, stools, WHITE } from "../gameparts";
+import { DARK, GOLD, IRON, NEON, pick, RED, stools, WHITE } from "../gameparts";
 import { type Colour, PATTERN } from "../solids";
 import type { Things } from "../thing";
 

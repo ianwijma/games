@@ -1,6 +1,6 @@
 /** The blackjack table, as it stands in a room. */
 import { pick, stools, TOYS, WHITE, WOOD } from "../gameparts";
-import { type Colour } from "../solids";
+import type { Colour } from "../solids";
 import type { Ask, Things } from "../thing";
 
 /** A half round table with the dealer on the straight side, players on the other. */

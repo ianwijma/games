@@ -13,7 +13,13 @@ export const RED: Colour = [214, 52, 60];
 export const BLUE: Colour = [60, 110, 214];
 export const GREEN: Colour = [34, 122, 80];
 export const PINK: Colour = [255, 92, 176];
-export const NEON: Colour[] = [PINK, [90, 230, 255], [150, 255, 120], [255, 214, 70], [186, 110, 255]];
+export const NEON: Colour[] = [
+  PINK,
+  [90, 230, 255],
+  [150, 255, 120],
+  [255, 214, 70],
+  [186, 110, 255],
+];
 export const TOYS: Colour[] = [
   [240, 130, 60],
   [90, 170, 230],
