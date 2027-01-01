@@ -20,12 +20,14 @@ type Who = ReturnType<typeof traveller>;
 
 const streetAt = ({ x, y }: { x: number; y: number }) => heightAt(city.terrain, x, y);
 const transitOf = (island: number, of: City = city) => (of.islands[island] as Island).transit;
-const labels = ({ travels, me }: Who, time: number) => travels.choices(me, time).map((c) => c.label);
+const labels = ({ travels, me }: Who, time: number) =>
+  travels.choices(me, time).map((c) => c.label);
 const signs = ({ travels, me }: Who, time: number) =>
   travels.board(me, time)?.list.map((d) => `${d.title} ${d.towards}`) ?? null;
 const act = ({ travels, me }: Who, time: number, label: string) => {
   const own = travels.choices(me, time).find((c) => c.label === label);
-  if (!own) throw new Error(`They cannot do that: ${label}, but ${labels({ travels, me } as Who, time)}`);
+  if (!own)
+    throw new Error(`They cannot do that: ${label}, but ${labels({ travels, me } as Who, time)}`);
   own.act();
 };
 const stationIn = (now: Travel | null) => {
@@ -390,7 +392,10 @@ describe("the sign", () => {
       ann.onFloor(n, STOP.market, 1, 5, 6, LINE.m1);
       bob.onFloor(n, STOP.market, 2, 5, -6, LINE.m1);
       expect(ann.travels.board(ann.me, 30)?.name).toBe(`${name} Market`);
-      expect([signs(ann, 30), signs(bob, 30)]).toEqual([[`M1 ${name} South`], [`M1 ${name} North`]]);
+      expect([signs(ann, 30), signs(bob, 30)]).toEqual([
+        [`M1 ${name} South`],
+        [`M1 ${name} North`],
+      ]);
       // Two floors down, in the same station. That line begins here, and leaves from the side where it came in.
       bob.onFloor(n, STOP.market, 0, 20, -3, LINE.m2);
       expect(signs(bob, 30)).toEqual([`M2 ${name} Deep`]);
@@ -672,7 +677,11 @@ describe("getting on and off", () => {
     expect(labels(bob, start)).not.toContain(on);
     act(ann, start, on);
     const ride = rideIn(ann.travels.now);
-    expect([ride.title, ride.system, ride.line]).toEqual(["M1", "metro", transitOf(0).lines[LINE.m1]]);
+    expect([ride.title, ride.system, ride.line]).toEqual([
+      "M1",
+      "metro",
+      transitOf(0).lines[LINE.m1],
+    ]);
     // On board there is no sign and no station, and nothing to do until it stands.
     const moves = momentOf((t) => labels(ann, t).length === 0, start);
     expect([ann.travels.board(ann.me, moves), ann.travels.hall, ann.travels.high]).toEqual([
@@ -1228,7 +1237,8 @@ describe("what the map and the phone ask", () => {
       if (!to) return null;
       const { kerbs, stops, stations, lines } = transitOf(0);
       const near = (o: { x: number; y: number }) => Math.hypot(o.x - to.x, o.y - to.y);
-      const all = system === "tram" ? stations.filter((s) => lines[s.line]?.system === "tram") : kerbs;
+      const all =
+        system === "tram" ? stations.filter((s) => lines[s.line]?.system === "tram") : kerbs;
       const [own] = [...all].sort((p, q) => near(p) - near(q));
       return own && { stop: stops[own.stop]?.name, far: Math.round(near(own) * 100) / 100 };
     };
@@ -1272,7 +1282,12 @@ describe("what the map and the phone ask", () => {
     const { travels, stationOf } = traveller(paper);
     const spot = (island: number, stop: number, title: string, towards: string, line?: number) => {
       const at = travels.tramSpot(island, stop, title, towards, 30);
-      return at && inStation(stationOf(island, stop, line), at.x, at.y).map((n) => Math.round(n * 100) / 100 + 0);
+      return (
+        at &&
+        inStation(stationOf(island, stop, line), at.x, at.y).map(
+          (n) => Math.round(n * 100) / 100 + 0,
+        )
+      );
     };
     expect(spot(0, STOP.cross, "T1", "Alder Kerb", LINE.t1)).toEqual([1, 4.45]);
     expect(spot(0, STOP.cross, "T1", "Alder Elm", LINE.t1)).toEqual([1, -4.45]);

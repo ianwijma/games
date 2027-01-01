@@ -70,7 +70,10 @@ describe("under the minimap", () => {
     step: Step,
     { inside = false, at = 0, legs = [walkOf(300)], goal = "Home", metres = 320 } = {},
   ) => {
-    const world = { flow: { city }, travels: inside ? { now: { kind: "station" } } : { now: null } };
+    const world = {
+      flow: { city },
+      travels: inside ? { now: { kind: "station" } } : { now: null },
+    };
     const plan = { goal: goal ? { name: goal } : null, step, journey: { legs }, at };
     return sayTransit(world as unknown as World, plan as unknown as Transit, { metres } as never);
   };
@@ -173,7 +176,11 @@ describe("the app", () => {
   test("on their way: what to do now, the whole trip, and the map", () => {
     const journey: Journey = {
       ...{ seconds: 205, onFoot: 311 },
-      legs: [walkOf(60), rideOf(0), walkOf(38, { from: place("Alder South"), to: place("x", { stop: -1 }) })],
+      legs: [
+        walkOf(60),
+        rideOf(0),
+        walkOf(38, { from: place("Alder South"), to: place("x", { stop: -1 }) }),
+      ],
     };
     const going = { title: "M1 in 0:20", about: "To Alder South", colour: M1 };
     const { stop, open } = opens({ goal: { name: "Home" }, journey, at: 1 }, going);

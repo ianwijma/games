@@ -32,13 +32,7 @@ function shows(seen: Partial<Seen>): string[] {
   const own = HUD.filter(({ id }) => id === "next stops" || id === "departures");
   expect(own.map(({ id }) => id)).toEqual(["next stops", "departures"]);
   const now = { seen: { ride: null, board: null, ...seen } } as unknown as HudNow;
-  act(() =>
-    root.render(
-      own.map(({ id, Show }) => (
-        <Show key={id} {...now} />
-      )),
-    ),
-  );
+  act(() => root.render(own.map(({ id, Show }) => <Show key={id} {...now} />)));
   return [...box.children].flatMap((el) => outline(el));
 }
 const departure = (title: string, more: Partial<Departure> = {}): Departure => ({

@@ -538,12 +538,22 @@ describe("on board", () => {
     const [elm, cross] = [stopAt(0, STOP.elm), stopAt(0, STOP.cross)];
     waits(who, () => who.travels.ahead(who.clock.now)[0]?.name === "Alder Cross");
     // From the next stop the best is now one stop back. This one gets there too, but only after the end of its line.
-    const at = (s: TransitStop, stop: number) => ({ name: s.name, x: s.x, y: s.y, island: 0, stop });
+    const at = (s: TransitStop, stop: number) => ({
+      name: s.name,
+      x: s.x,
+      y: s.y,
+      island: 0,
+      stop,
+    });
     const ride: Ride = { ...back, from: at(cross, STOP.cross), to: at(elm, STOP.elm), stops: 1 };
     const walk = { kind: "walk", from: ride.from, to: ride.from, metres: 0, seconds: 0 } as const;
     const first: Leg = { ...walk, path: new Float32Array() };
     vi.spyOn(who.travels.trips, "plan").mockReturnValue({
-      ...{ seconds: 1, onFoot: null, legs: [first, ride, { ...first, from: ride.to, to: ride.to }] },
+      ...{
+        seconds: 1,
+        onFoot: null,
+        legs: [first, ride, { ...first, from: ride.to, to: ride.to }],
+      },
     });
     who.plan.journey = null;
     who.pass(0.25);
@@ -882,7 +892,9 @@ describe("with the ferry", () => {
     // That is asked once for a crossing, and then the way back is in the plan.
     who.pass(1);
     expect(asks).toHaveBeenCalledTimes(1);
-    expect(who.plan.journey?.legs.some((l) => l.kind === "ride" && l.system === "ferry")).toBe(true);
+    expect(who.plan.journey?.legs.some((l) => l.kind === "ride" && l.system === "ferry")).toBe(
+      true,
+    );
     expect(who.guide.goal).toBeNull();
   });
 

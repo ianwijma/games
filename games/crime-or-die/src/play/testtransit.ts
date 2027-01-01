@@ -18,6 +18,7 @@ import {
   type City,
   type Island,
   type Kerbside,
+  type Transit as Lines,
   ROAD,
   type Station,
   type StationFloor,
@@ -25,7 +26,6 @@ import {
   type StationWay,
   type System,
   type Terrain,
-  type Transit as Lines,
   type TransitLine,
   type TransitStop,
 } from "../map/types";
@@ -174,9 +174,7 @@ const cutting =
         floor("platform", [-48, 48], [-8, -3.8], z),
         ...(spare ? [floor("platform", [-48, 48], [15.4, 19], z)] : []),
       ],
-      ways: [
-        { kind: "stairs", from: [56, 5.9, street(56, 5.9)], to: [47, 5.9, z], wide: 2, kerb },
-      ],
+      ways: [{ kind: "stairs", from: [56, 5.9, street(56, 5.9)], to: [47, 5.9, z], wide: 2, kerb }],
     };
   };
 
@@ -206,13 +204,7 @@ const STAIRS = 9;
 const half = { metro: 0, express: 14, tram: 11, bus: 8, train: 0 } as const;
 
 /** All lines of an island. `name`: of its stops. `own`: where it lies. `way`: -1 when its railway leaves it the other way. */
-function island(
-  terrain: Terrain,
-  own: number,
-  name: string,
-  other: string,
-  way: 1 | -1,
-): Lines {
+function island(terrain: Terrain, own: number, name: string, other: string, way: 1 | -1): Lines {
   const named = (stop: number, what: string, at: number, plan: Plan | null): Call => {
     return { stop, name: `${name} ${what}`, at, plan };
   };
@@ -430,7 +422,14 @@ export function traveller({ city, rides }: Paper, vehicles: Vehicles = rides) {
     travels.now = null;
   };
   /** In a station, on that one of its floors. */
-  const onFloor = (island: number, stop: number, n: number, a: number, b: number, line?: number) => {
+  const onFloor = (
+    island: number,
+    stop: number,
+    n: number,
+    a: number,
+    b: number,
+    line?: number,
+  ) => {
     const station = stationOf(island, stop, line);
     const walk = travels.walkOf(island, stop);
     const free = walk.onPlatform(station, n, ...onMap(station, a, b));
