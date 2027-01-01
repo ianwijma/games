@@ -9,25 +9,26 @@
  *
  * It knows nothing about drawing, so the game can run it as it is.
  */
-import { TRAILERS, colourOf, type Rgb, type Vehicle, vehicleOf } from "../drive/vehicles";
-import { finderOf, type Finder } from "../map/finder";
-import { Rng, hash, unit } from "../map/num";
+import { colourOf, type Rgb, TRAILERS, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { type Finder, finderOf } from "../map/finder";
+import { hash, Rng, unit } from "../map/num";
 import type { ZoneName } from "../map/settings";
 import { DIRT_ROAD } from "../map/trails";
 import type { City } from "../map/types";
 import { Carts } from "../shops/carts";
-import { together, type Area, wider, within } from "./areas";
+import { type Area, together, wider, within } from "./areas";
 import { board, layWay, nextPhase, wayOf } from "./boarding";
 import { Body, busId, type Obstacle, type Phase, type Piece, type Service, type Way } from "./body";
-import { Brigade, type Blaze } from "./brigade";
+import { type Blaze, Brigade } from "./brigade";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
 import { Ferries } from "./ferries";
+import { fill, populate, topOf } from "./filling";
 import { Freight } from "./freight";
 import { Hollows } from "./hollows";
-import { Junctions, lightOf, type Crossing, type Light } from "./junctions";
+import { type Crossing, Junctions, type Light, lightOf } from "./junctions";
 import type { Junction, Lane, Stretch, Turn } from "./lanes";
-import { Line, type Dot } from "./line";
+import { type Dot, Line } from "./line";
 import { Overpasses } from "./overpasses";
 import { BUSY, LONGEST, PACE, SPEED, TICK } from "./pace";
 import { People } from "./people";
@@ -36,7 +37,6 @@ import { Roads } from "./roads";
 import { Rounds } from "./rounds";
 import type { Walker } from "./walker";
 import { Works } from "./works";
-import { fill, populate, topOf } from "./filling";
 
 /** Metres round the screen where everything still drives. */
 const ROUND = 90;
@@ -713,9 +713,6 @@ export class Flow {
     }
     return list[list.length - 1] as Turn;
   }
-
-
-
 
   /** Goes to the lane next to it when the one in front is slow. */
   private maybeChange(b: Body) {
