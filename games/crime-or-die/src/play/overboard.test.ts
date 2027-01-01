@@ -19,6 +19,7 @@ import { outOf, windowOf } from "./shots";
 import { goesDown } from "./sinking";
 import { testSpot } from "./testspot";
 import { World } from "./world";
+import { visitBoat } from "./world/visits";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 let city: City;
@@ -53,7 +54,7 @@ function atSea(name = "splashback") {
   const { world, town, hero, run } = all;
   const [berth] = world.boats(1);
   if (!berth) throw new Error("no boat");
-  world.visitBoat(berth.key);
+  visitBoat(world, berth.key);
   run(0.1);
   world.getIn();
   const own = carOf(hero) as Loose;
@@ -207,7 +208,7 @@ describe("a boat that you leave (row 479)", () => {
   test("lies still when you tie it up at a pier, also when a storm blows", () => {
     const { world, town, hero, run } = start();
     const [berth] = world.boats(1);
-    world.visitBoat(berth?.key ?? "");
+    visitBoat(world, berth?.key ?? "");
     run(0.1);
     world.getIn();
     const own = carOf(hero) as Loose;

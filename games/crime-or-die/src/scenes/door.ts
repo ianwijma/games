@@ -124,6 +124,7 @@ import type { Walker } from "../traffic/walker";
 import { aheadOf } from "../traffic/ways";
 import { Works } from "../traffic/works";
 import { digest, type Shape } from "./snap";
+import { visitAirport, visitMarina, visitStop } from "../play/world/visits";
 
 // --- For the kit ---
 
@@ -1013,12 +1014,12 @@ export const tableOf = <T>({ table }: World): T => {
 
 /** Where the game itself can put somebody, as its cheats do. False: there is no such place in this city. */
 export const SENDS = {
-  airport: (me) => me.visitAirport(),
+  airport: (me) => visitAirport(me),
   arcade: (me) => sendsToShop(me, "tokeneffort"),
   backroom: (me) => sendsToShop(me, "foldsons"),
   bank: (me) => sendsToBuilding(me, me.banks),
-  boats: (me) => me.marinas.slice(0, 1).some((m) => me.visitMarina(m.n)),
-  bus: (me) => me.visitStop("bus"),
+  boats: (me) => me.marinas.slice(0, 1).some((m) => visitMarina(me, m.n)),
+  bus: (me) => visitStop(me, "bus"),
   cart: (me) => me.visitCart("cart-hotdog"),
   casino: (me) => ["embezzagio", "fulllouse"].some((kind) => sendsToShop(me, kind)),
   chop: (me) => me.visitDealer("chop"),
@@ -1027,13 +1028,13 @@ export const SENDS = {
   hospital: (me) => sendsToBuilding(me, me.hospitals),
   hotel: (me) => sendsToBuilding(me, me.hotels),
   mall: (me) => sendsToBuilding(me, me.malls),
-  metro: (me) => me.visitStop("metro"),
+  metro: (me) => visitStop(me, "metro"),
   police: (me) => sendsToBuilding(me, me.stations),
   ship: (me) => me.cargoShips.slice(0, 1).some((s) => me.visitShip(s.id)),
   slots: (me) => sendsToShop(me, "lemons"),
   street: (me) => me.visitPavement(me.hero.x, me.hero.y),
   supermarket: (me) => sendsToShop(me, "supermarket"),
-  tram: (me) => me.visitStop("tram"),
+  tram: (me) => visitStop(me, "tram"),
   warehouse: (me) => sendsToBuilding(me, me.warehouses),
 } satisfies Record<string, (me: World) => boolean>;
 export type Place = keyof typeof SENDS;

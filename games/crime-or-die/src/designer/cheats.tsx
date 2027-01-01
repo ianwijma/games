@@ -14,6 +14,7 @@ import { mixer } from "../sound/mixer";
 import { CARS, HOURS, LEFTS, SKIES } from "../tools/lists";
 import { PlaceList } from "./placelist";
 import { Switch } from "./switch";
+import { visitHighway } from "../play/world/visits";
 
 /** What everybody notices. The owner's device does it, and says in the chat who asked: see `tools/host.ts`. */
 const PICKS = [
@@ -78,7 +79,7 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
   {
     name: "Car on a highway",
     does: (w) => {
-      w.visitHighway();
+      visitHighway(w);
     },
   },
 ];

@@ -180,14 +180,14 @@ describe("walking in a station", () => {
     const { me, hero } = start({ high: () => 4 });
     hero.h = 0;
     Object.assign(me, { inside: {} });
-    me.rises();
+    me.transit.rises();
     expect(hero.h).toBe(0);
     Object.assign(me, { inside: null });
-    me.rises();
+    me.transit.rises();
     expect(hero.h).toBe(4);
     Object.assign(me, { travels: null });
     hero.h = 1;
-    me.rises();
+    me.transit.rises();
     expect(hero.h).toBe(1);
   });
 });

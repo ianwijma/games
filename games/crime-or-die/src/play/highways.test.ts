@@ -8,6 +8,7 @@ import { DECK_HIGH, Highline, RAISED } from "../map/viaducts";
 import { Flow } from "../traffic/flow";
 import type { Loose } from "./loose";
 import { World } from "./world";
+import { visitHighway } from "./world/visits";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -82,7 +83,7 @@ describe("driving on a highway on legs", () => {
 
   test("you can be put at the foot of a ramp in a car, and drive straight up", () => {
     const { world } = drive(line.spot(0).x, line.spot(0).y, 0, 0);
-    expect(world.visitHighway()).toBe(true);
+    expect(visitHighway(world)).toBe(true);
     const { car } = world.hero;
     expect(car).not.toBeNull();
     for (let t = 0; t < 4; t += STEP) world.step({ ...HANDS_OFF, gas: 1, run: false });

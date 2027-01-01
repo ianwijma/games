@@ -18,6 +18,7 @@ import { type Plank, Planks } from "../../traffic/planks";
 import { Rides } from "../../traffic/rides";
 import { Rafts } from "./rules";
 import { hangsOn } from "./rules-raft";
+import { visitBoat } from "../../play/world/visits";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const EMPTY = { islands: [] } as unknown as City;
@@ -227,7 +228,7 @@ describe("a pier of the city", () => {
     expect(hero.swims).toBe(false);
     expect(raft.at(hero.x, hero.y)).not.toBeNull();
     const [berth] = world.boats(1);
-    world.visitBoat(berth?.key ?? "");
+    visitBoat(world, berth?.key ?? "");
     run(0.1);
     world.getIn();
     const car = carOf(hero) as Loose;

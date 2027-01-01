@@ -19,6 +19,7 @@ import { boxOfKerb } from "./nearby";
 import { placesOf, spotOf, teleport } from "./places";
 import { testSpot } from "./testspot";
 import { World } from "./world";
+import { visitBoat } from "./world/visits";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());
@@ -46,7 +47,7 @@ function start() {
   const pier = () => {
     const [berth] = world.boats(1);
     if (!berth) throw new Error("no boat");
-    world.visitBoat(berth.key);
+    visitBoat(world, berth.key);
     run(0.1);
     return berth;
   };
@@ -102,7 +103,7 @@ describe("boats at the piers", () => {
     const { town, world, hero, run, wet } = start();
     const k = town.stands.moored.find((o) => !wet(o.x, o.y));
     if (!k) return;
-    expect(world.visitBoat(k.key)).toBe(true);
+    expect(visitBoat(world, k.key)).toBe(true);
     run(0.1);
     expect(world.getIn()).toBe(true);
     run(4);
@@ -157,7 +158,7 @@ describe("boats at the piers", () => {
     for (const m of all) {
       expect(wet(m.x, m.y)).toBe(true);
       // From the head of the jetty, on dry feet.
-      expect(world.visitBoat(m.key), m.key).toBe(true);
+      expect(visitBoat(world, m.key), m.key).toBe(true);
       run(0.1);
       expect(hero.swims).toBe(false);
       expect(world.within()?.label, m.key).toBe("Bobber");

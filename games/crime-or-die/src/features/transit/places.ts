@@ -1,6 +1,7 @@
 /** The closest stop of everything that drives by a timetable, and the airport. */
 import type { System } from "../../map/types";
 import type { PlacePart } from "../../play/placepart";
+import { visitAirport, visitStop } from "../../play/world/visits";
 
 const STOPS: readonly (readonly [System, string])[] = [
   ["bus", "Bus"],
@@ -29,6 +30,6 @@ export const stops: PlacePart<System | "airport"> = {
       const { x, y } = me.hero;
       return to === "airport" ? me.airportSpot() : (me.travels?.closest(to, x, y) ?? null);
     },
-    visit: (me, to) => (to === "airport" ? me.visitAirport() : me.visitStop(to)),
+    visit: (me, to) => (to === "airport" ? visitAirport(me) : visitStop(me, to)),
   },
 };

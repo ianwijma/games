@@ -13,6 +13,7 @@ import { World } from "../../play/world";
 import { Flow } from "../../traffic/flow";
 import { Rides } from "../../traffic/rides";
 import { getOn } from "./rules";
+import { visitStop } from "../../play/world/visits";
 
 vi.setConfig({ testTimeout: 90_000 });
 
@@ -338,7 +339,7 @@ describe("public transport", () => {
   test("a tap gets you on the bus that stands there, but a car right beside you comes first", () => {
     const { world, run } = start();
     const { hero, town } = world;
-    expect(world.visitStop("bus")).toBe(true);
+    expect(visitStop(world, "bus")).toBe(true);
     for (let t = 0; t < 900 && !world.choices()[0]?.bus; t += 0.25) run(0.25);
     expect(world.choices()[0]?.bus).toBe(true);
     // Also when the bus itself is the closest thing to steal.
@@ -438,7 +439,7 @@ describe("public transport", () => {
   for (const system of ["tram", "bus"] as System[]) {
     test(`on the ${system} at a stop, and off at another one`, () => {
       const { world, run, choose } = start();
-      expect(world.visitStop(system)).toBe(true);
+      expect(visitStop(world, system)).toBe(true);
       const from = { ...world.hero };
       expect(world.board()?.list.length).toBeGreaterThan(0);
       choose("Get on");
