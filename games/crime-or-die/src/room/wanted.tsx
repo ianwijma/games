@@ -1,26 +1,13 @@
 /** The app with the cars that somebody wants today: what each looks like, what it pays, and about where one is parked (row 74). */
+import { Picture } from "../designer/carpicture";
 import "./wanted.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { moneyText } from "../designer/moneytext";
-import { carPicture } from "../draw/thumb";
-import { vehicleOf } from "../drive/vehicles";
 import type { Goal } from "../play/goal";
 import { farText } from "../play/placewords";
 import { raised } from "../play/upgrades";
 import { labelOf, type Wanted, type WantedCar } from "../play/wanted";
 import type { RoomPage } from "./page";
-
-/** Its picture from above, twice as sharp as it is big. */
-const [WIDE, HIGH] = [104, 52] as const;
-export function Picture({ name, colour }: Pick<WantedCar, "name" | "colour">) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [red, green, blue] = colour;
-  useEffect(() => {
-    const c = canvas.current?.getContext("2d");
-    if (c) carPicture(c, vehicleOf(name), [red, green, blue], [WIDE * 2, HIGH * 2]);
-  }, [name, red, green, blue]);
-  return <canvas ref={canvas} width={WIDE * 2} height={HIGH * 2} />;
-}
 
 export function WantedCars({
   wanted,

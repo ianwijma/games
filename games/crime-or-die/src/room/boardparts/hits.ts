@@ -2,7 +2,7 @@
 import "../wanted.css";
 import { newsOf } from "../../play/hitlist";
 import type { BoardPart } from "../boardpart";
-import { HitLine } from "../hitlist";
+import { HitLine } from "../hitline";
 import type { LinePart } from "../linepart";
 
 /** What they are in the middle of. */
