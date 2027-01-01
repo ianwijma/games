@@ -196,10 +196,7 @@ export abstract class Indoors {
   furnish(unit: Unit): Inside {
     const { stands } = this.town;
     const inside = new Inside(unit, stands.roomIn(unit).room, stands.taken);
-    for (const [key, how] of this.rooms.keys) {
-      const [floor, number] = key.split("#");
-      if (floor === unit.key) inside.opened.set(Number(number), how);
-    }
+    this.rooms.reopens(inside);
     this.shops.set(unit.key, inside);
     this.town.opens(inside);
     return inside;

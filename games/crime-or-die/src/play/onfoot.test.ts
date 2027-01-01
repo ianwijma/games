@@ -742,7 +742,7 @@ describe("in a shop", () => {
     expect(force.mock.calls).toEqual([[shop, da, db]]);
     expect(me.rooms.kick).toBe(0.5);
     // A small push does not force anything, and is enough for an escalator.
-    walk({ ...wish, push: 0.29 });
+    walk({ ...wish, push: 0.3 });
     expect([ride.mock.calls.length, force.mock.calls.length, me.rooms.kick]).toEqual([2, 1, 0]);
     walk({ ...wish, push: 0.31 });
     expect(force).toHaveBeenCalledTimes(2);

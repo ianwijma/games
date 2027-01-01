@@ -51,6 +51,13 @@ export class Rooms extends Part<Indoors> {
     this.keys.set(`${floor}#${number}`, how);
     this.me.shops.get(floor)?.opened.set(number, how);
   }
+  /** A floor that is furnished again: the doors that were open for them are so again. */
+  reopens({ unit, opened }: Inside) {
+    for (const [key, how] of this.keys) {
+      const [floor, number] = key.split("#");
+      if (floor === unit.key) opened.set(Number(number), how);
+    }
+  }
   /** Whoever keeps walking against a locked door kicks it in. */
   force(shop: Inside, da: number, db: number) {
     const { hero } = this.me;

@@ -54,6 +54,7 @@ function begin(ready = [0, 1, 2]) {
           /** With how their door was open by then: in the game somebody can look at it from in there. */
           opens(by: unknown, { key }: Unit, number: number, kicked: boolean) {
             said.push([by, key, number, kicked, shops.get(key)?.opened.get(number)]);
+            expect(rooms.kick, "nobody pushes any more when the town hears it").toBe(0);
           },
         },
       },
@@ -123,6 +124,30 @@ describe("renting", () => {
     expect([...rooms.keys].at(-1)).toEqual(["mall:0:12:2#311", "key"]);
     expect([...floor(1).opened], "not that number on this floor").toEqual([[203, "key"]]);
     expect(rooms.rented).toEqual({ house: "mall:0:12", floor: 2, number: 311 });
+  });
+
+  test("a floor that is furnished again has the doors of that floor open, each as it was opened", () => {
+    const { rooms, rents, floor } = begin();
+    const again = (k: number) => {
+      const { unit, room } = floor(k);
+      const made = new Inside(unit, room);
+      rooms.reopens(made);
+      return [...made.opened];
+    };
+    expect(again(1)).toEqual([]);
+    rents(14);
+    rents(49);
+    rooms.opensDoor(floor(1), DOOR, "picked");
+    expect([0, 1, 2].map(again)).toEqual([
+      ...[
+        [],
+        [
+          [203, "key"],
+          [DOOR.number, "picked"],
+        ],
+      ],
+      [[311, "key"]],
+    ]);
   });
 
   test("never one that is theirs already, or that they broke into, or that is open", () => {
