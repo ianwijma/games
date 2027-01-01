@@ -4,13 +4,14 @@
  * with pages: `room/holdup.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { ZONES } from "../map/settings";
-import type { City } from "../map/types";
-import type { Room } from "../shops/room";
-import type { Unit } from "../shops/unit";
-import type { Guest } from "./guest";
-import { Holdups, hasTill, isShut, stallOf, tillOf } from "./holdups";
-import type { Town } from "./town";
+import { ZONES } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Guest } from "../../play/guest";
+import { hasTill, isShut } from "../../play/tills";
+import type { Town } from "../../play/town";
+import type { Room } from "../../shops/room";
+import type { Unit } from "../../shops/unit";
+import { Holdups, stallOf, tillOf } from "./rules";
 
 /** The building with this number is in the part of town with that number. */
 const CITY = { islands: [{ buildingZone: ZONES.map((_, n) => n) }] } as unknown as City;

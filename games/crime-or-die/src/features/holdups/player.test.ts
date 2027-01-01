@@ -5,11 +5,11 @@
 import { describe, expect, test } from "vitest";
 import { ZONES } from "../../map/settings";
 import type { City } from "../../map/types";
+import type { Wish, World } from "../../play/world";
 import type { Inside } from "../../shops/inside";
 import type { Unit } from "../../shops/unit";
-import { tillOf } from "../holdups";
-import type { Wish, World } from "../world";
-import { Robbing } from "./robbing";
+import { Robbing } from "./player";
+import { tillOf } from "./rules";
 
 const CITY = { islands: [{ buildingZone: ZONES.map((_, n) => n) }] } as unknown as City;
 const unitOf = (key: string, more: object = {}): Unit =>

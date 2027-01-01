@@ -10,6 +10,7 @@
  */
 import { BANKS } from "../features/banks/host";
 import { CALLERS } from "../features/callers/host";
+import { HOLDUPS } from "../features/holdups/host";
 import { RACES } from "../features/races/host";
 import type { Handlers, Hears } from "./handler";
 import { BOATS } from "./hear/boats";
@@ -18,7 +19,6 @@ import { CASINO } from "./hear/casino";
 import { CRIME } from "./hear/crime";
 import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";
-import { HOLDUPS } from "./hear/holdups";
 import { LIFE } from "./hear/life";
 import { MONEY } from "./hear/money";
 import { POLICE } from "./hear/police";

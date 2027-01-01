@@ -13,12 +13,12 @@ import { withUse } from "../../shops/odds";
 import type { Buyer } from "../../shops/uses";
 import { goodsAt } from "../garage";
 import { carOf } from "../guest";
-import { isShut } from "../holdups";
 import type { Indoors } from "../indoors";
 import type { Loose } from "../loose";
 import { Part } from "../part";
 import { Samples } from "../samples";
 import { isWeapon } from "../supplies";
+import { isShut } from "../tills";
 import { upgradesFor } from "../upgrades";
 import { hotelKey } from "./rooms";
 

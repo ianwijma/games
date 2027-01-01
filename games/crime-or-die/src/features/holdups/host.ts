@@ -1,6 +1,6 @@
 /** Somebody points a gun at whoever stands behind a till, and lets go of it again. */
-import { tillOf } from "../../play/holdups";
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
+import { tillOf } from "./rules";
 
 export const HOLDUPS = {
   holdup(host, v, r) {

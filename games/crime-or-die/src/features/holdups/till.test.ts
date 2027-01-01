@@ -1,18 +1,19 @@
 /** Store hold-ups in a room (rows 63, 126 and 135): who gets what, when a shop closes, and what the others see. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { stateIn } from "../draw/room";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import type { Hit } from "../play/hitlist";
-import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "../play/holdups";
-import { freeShops, outside } from "../play/testshops";
-import { PLAIN } from "../play/testspot";
-import type { Inside } from "../shops/inside";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import { type Page, TestRoom } from "./testroom";
-import type { TownEvent } from "./wire";
+import { stateIn } from "../../draw/room";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Hit } from "../../play/hitlist";
+import { freeShops, outside } from "../../play/testshops";
+import { PLAIN } from "../../play/testspot";
+import { hasTill, isShut } from "../../play/tills";
+import { type Page, TestRoom } from "../../room/testroom";
+import type { TownEvent } from "../../room/wire";
+import type { Inside } from "../../shops/inside";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import { ALONE, HELPED, stallOf, tillOf } from "./rules";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
