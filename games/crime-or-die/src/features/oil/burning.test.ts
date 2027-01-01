@@ -1,10 +1,10 @@
 /** What burning oil does to all that is in it: boats, people, wooden piers, and somebody who plays. On paper: see `testoil.ts`. */
 import { describe, expect, test } from "vitest";
-import type { Guest } from "./guest";
-import { FIRES } from "./shipwreck";
-import type { Patch } from "./slick";
+import type { Guest } from "../../play/guest";
+import { FIRES } from "../../play/shipwreck";
+import type { Patch } from "../../play/slick";
+import { SHIP } from "../../play/vessel";
 import { paperSea } from "./testoil";
-import { SHIP } from "./vessel";
 
 type Sea = ReturnType<typeof paperSea>;
 const [ANN, BOB] = [{ id: "ann" }, { id: "bob" }] as unknown as [Guest, Guest];

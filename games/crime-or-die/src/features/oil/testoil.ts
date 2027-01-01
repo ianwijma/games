@@ -5,20 +5,20 @@
  * Piers, rafts and ships are those of the game. Its lists give what the game gives: also what is too far away, as the town only looks up
  * what is about there.
  */
-import { parked, STEP } from "../drive/car";
-import { ON_ROUND, type Vehicle, vehicleOf } from "../drive/vehicles";
-import type { City } from "../map/types";
-import { type Plank, Planks } from "../traffic/planks";
-import type { Rounder } from "../traffic/rounds";
-import type { Walker } from "../traffic/walker";
-import type { Guest } from "./guest";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-import { Oil } from "./oil";
-import { Rafts } from "./rafts";
-import { Spills } from "./spills";
-import type { Town } from "./town";
-import { Vessel } from "./vessel";
+import { parked, STEP } from "../../drive/car";
+import { ON_ROUND, type Vehicle, vehicleOf } from "../../drive/vehicles";
+import type { City } from "../../map/types";
+import type { Guest } from "../../play/guest";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import { Rafts } from "../../play/rafts";
+import { Spills } from "../../play/spills";
+import type { Town } from "../../play/town";
+import { Vessel } from "../../play/vessel";
+import { type Plank, Planks } from "../../traffic/planks";
+import type { Rounder } from "../../traffic/rounds";
+import type { Walker } from "../../traffic/walker";
+import { Oil } from "./rules";
 
 /** Metres round a spot in which the game also gives what is not asked for: of boats on their round, and of what stands on a block. */
 const [ABOUT, BLOCK] = [25, 60] as const;
@@ -117,7 +117,7 @@ export function paperSea(
   const [spills, oil] = [new Spills(town as unknown as Town), new Oil(town as unknown as Town)];
   Object.assign(town, { spills, systems: { oil } });
 
-  /** One step of all that the oil does, in the order of the game: see `BEFORE` in `systems.ts`. */
+  /** One step of all that the oil does, in the order of the game: see `BEFORE` in `play/systems.ts`. */
   const step = () => {
     town.now += STEP;
     oil.step(STEP);

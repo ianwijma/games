@@ -17,6 +17,7 @@ import { Callers } from "../features/callers/rules";
 import { Docks } from "../features/docks/rules";
 import { Helicopters } from "../features/helicopters/rules";
 import { Robbing } from "../features/holdups/player";
+import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
@@ -49,7 +50,6 @@ import { Welcome } from "../play/indoors/welcome";
 import { type JobId, Jobs } from "../play/jobs";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
-import { Oil } from "../play/oil";
 import { Patrol } from "../play/patrol";
 import { Police } from "../play/police";
 import { Sailing } from "../play/sailing";
@@ -180,6 +180,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     // The oil was one half of what a lost ship does. The other half still stands there: see the `!` in README.md.
     ...{ "systems.oil": "spills!.oil", "systems.oil.charred": "spills!.charred" },
     "systems.oil.oiled": "oiled",
+    "systems.ferrycars": "passengers",
     // The pieces of a page, in `room/mirror/`.
     ...{ "jetties.floats": "floats", "work.job": "job", "work.locked": "locked" },
     ...{ "gambling.table": "table", "gambling.sat": "sat" },

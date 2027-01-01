@@ -1,13 +1,13 @@
 /**
- * Oil on the sea, with the fire on that (feedback 317 and 318). What happens is up to `play/oil.ts`. The light that it throws on everything
- * round it is in `oillight.ts`, and the ship that it comes out of in `spill.ts`.
+ * Oil on the sea, with the fire on that (feedback 317 and 318). What happens is up to `rules.ts`. The light that it throws on everything
+ * round it is in `draw/oillight.ts`, and the ship that it comes out of in `draw/spill.ts`.
  */
-import { flameOf, type Patch, reachOf } from "../play/slick";
-import { puff } from "./blast";
-import { smokeGoes } from "./breeze";
-import type { Life } from "./life";
-import type { Drawer, Street } from "./part";
-import { type Colour, PATTERN, PUFF_ROOM } from "./solids";
+import { puff } from "../../draw/blast";
+import { smokeGoes } from "../../draw/breeze";
+import type { Life } from "../../draw/life";
+import type { Drawer, Street } from "../../draw/part";
+import { type Colour, PATTERN, PUFF_ROOM } from "../../draw/solids";
+import { flameOf, type Patch, reachOf } from "../../play/slick";
 
 const { cos, max, min, round, sin, sqrt } = Math;
 

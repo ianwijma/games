@@ -32,10 +32,11 @@ import { CallersOnPage } from "../features/callers/page";
 import { DocksOnPage } from "../features/docks/page";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
+import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
+import { FerryCars } from "../play/ferrycars";
 import type { System, Systems } from "../play/systems";
-import { OilOnPage } from "./mirror/oil";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -82,6 +83,7 @@ export const PAGE_CLASSES: {
   burglaries: BurglariesOnPage,
   helicopters: HelicoptersOnPage,
   oil: OilOnPage,
+  ferrycars: FerryCars,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

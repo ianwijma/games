@@ -82,6 +82,8 @@ const ON_A_PAGE: {
     // For the owner's device alone. Of what a page lights itself it hears like everybody.
     ...{ spill: "same", light: "same", burns: "same" },
   },
+  // They only move on the owner's device. A page knows of none, so there it says no about every car.
+  ferrycars: { keeps: "same" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */

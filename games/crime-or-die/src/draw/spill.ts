@@ -1,6 +1,6 @@
 /**
  * A container ship that is lost, for who looks at it (feedback 316 to 318): the fire on its deck, its two halves that go down, and its
- * containers that float. What happens is up to `play/spills.ts`. The oil that it leaves on the sea is in `oil.ts`.
+ * containers that float. What happens is up to `play/spills.ts`. The oil that it leaves on the sea is a feature: `features/oil/`.
  */
 import type { Rgb } from "../drive/vehicles";
 import type { Loose } from "../play/loose";

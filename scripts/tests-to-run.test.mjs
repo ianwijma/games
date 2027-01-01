@@ -312,8 +312,9 @@ describe("the real game", async () => {
       ["src/draw/frames.json", "src/draw/frames.test.ts"],
     ]) {
       const chosen = await change(pins);
-      // Those of a screen run with every test that has the whole page on it, and the map maker's page can be played on.
-      assert.ok(chosen.includes(own) && chosen.length < 7, `${pins}: ${chosen}`);
+      // Somebody can play on the page of the map maker, so its tests have that whole screen on it too.
+      const others = chosen.filter((name) => !name.startsWith("src/maker/"));
+      assert.ok(chosen.includes(own) && others.length < 6, `${pins}: ${chosen}`);
     }
   });
 
