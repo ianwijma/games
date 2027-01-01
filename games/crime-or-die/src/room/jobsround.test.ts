@@ -6,8 +6,9 @@ import { GameError } from "@games/game";
 import { describe, expect, test, vi } from "vitest";
 import { type JobId, type JobNow, NO_JOBS } from "../play/jobsight";
 import { tidyConfig } from "./config";
+import { todayOf } from "./round/jobs";
 import { quotaOf } from "./run";
-import { about, TestDay } from "./testday";
+import { about, HOMES, TestDay, twoHomes } from "./testday";
 
 const ID: JobId = "compact-cars";
 const NOW: JobNow = {
@@ -50,6 +51,16 @@ describe("what the town hears of the day", () => {
       expect(jobs.firstDay(crew)).toBe(quotaOf(1, crew, tidyConfig({})));
     }
     expect([jobs.firstDay(1), jobs.firstDay(3)]).toEqual([5000, 7500]);
+  });
+
+  test("where the day begins: that says who stands close. Who roams free is at the first safehouse", () => {
+    const day = new TestDay({ mode: "quota" }, twoHomes());
+    const { head, live } = day;
+    const homeOf = (place: number | null) =>
+      todayOf(live.city, { ...head, run: place === null ? null : { day: 2, place } }).home;
+    expect([null, 0, 1].map(homeOf)).toEqual([HOMES[0], HOMES[0], HOMES[1]]);
+    // A place that this city does not have.
+    expect(homeOf(7)).toEqual(HOMES[0]);
   });
 });
 

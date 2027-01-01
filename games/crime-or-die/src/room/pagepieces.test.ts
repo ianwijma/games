@@ -837,6 +837,14 @@ describe("the job", () => {
     // One without a number is not the car with number 0.
     expect(own.mirror.hasSeat(own.mirror.free(must(FLEET[0]), [1, 2, 3], 0.5, 1, 2, 0))).toBe(true);
   });
+
+  test("the very first car of a town can be the one that is locked", () => {
+    const cars = [car(1, { look: carLook({ was: 1 }) })];
+    const own = open({ cars });
+    expect(own.mirror.hasSeat(own.numbered(1))).toBe(true);
+    own.hears(100.1, { cars, locked: 1 });
+    expect(own.mirror.hasSeat(own.numbered(1))).toBe(false);
+  });
 });
 
 describe("after a break in the connection", () => {

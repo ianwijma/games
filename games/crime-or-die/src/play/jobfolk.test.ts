@@ -128,6 +128,10 @@ test("whoever plays alone asks the jobs of their own town, and does it there", (
     true,
   ]);
   expect([chores.pries({ ...HANDS_OFF, run: false }), chores.works]).toEqual([false, false]);
+  // Nobody forces a door from the ground.
+  me.hero.down = 0.5;
+  expect(chores.pries({ ...HANDS_OFF, run: false, help: true })).toBe(false);
+  me.hero.down = 0;
   expect(asked(does, { me })).toEqual([
     // Without a word about holding on: that is only asked of work.
     ["me", "take"],
