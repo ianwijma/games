@@ -1,51 +1,19 @@
-/** Boat races (row 471): the lap, the start, the boats of the game, the finish, and what it pays. */
+/** Boat races (row 471): the lap, the start, the finish, and what it pays. With every kind of boat: `sailing-boats.test.ts`. */
 import { describe, expect, test, vi } from "vitest";
 import { STEP, speedOf } from "../../drive/car";
 import { vehicleOf } from "../../drive/vehicles";
-import { DRIVES } from "../../drive/vehicles/drives";
 import { makeCity } from "../../map/generate";
-import { withQuays } from "../../map/quays";
 import { defaults } from "../../map/settings";
-import type { City } from "../../map/types";
-import type { Loose } from "../../play/loose";
-import { policeTown } from "../../play/testpolice";
 import { PLAIN } from "../../play/testspot";
-import type { Wish } from "../../play/world";
-import { lapsFor, mayRace, timesFor } from "./rules";
+import { mayRace } from "./rules";
 import { courseOf, passes, RING } from "./rules-course";
-import type { Course, Mark, RaceSight } from "./types";
+import type { Mark, RaceSight } from "./types";
+import { sailingIn } from "./testsailing";
+
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = withQuays(makeCity({ ...defaults(), ...PLAIN }));
-const course = courseOf(city) as Course;
-const RACING = ["tunnel-vision", "sea-ya", "shallow-grave", "jet-lag"];
 
-/** Somebody at the wheel of this boat, in the middle of the ring, with its bow along the lap. */
-function inRing(name = "tunnel-vision") {
-  const own = policeTown(city, course.start);
-  const { me, hero, town, run } = own;
-  const { start, dx, dy } = course;
-  const boat = town.free(vehicleOf(name), [200, 60, 50], 0.4, start.x, start.y, Math.atan2(dy, dx));
-  Object.assign(boat, { driven: false, h: -1.1 });
-  hero.car = boat;
-  run(0.3);
-  const { races } = town.systems;
-  /** The thumb of somebody who knows the way: past every buoy on the outside, at so much gas. */
-  const sails = (push = 1): Partial<Wish> => {
-    const next = me.nextMark;
-    if (!next) return {};
-    const off = next.outside < 100 ? 0 : 10;
-    const goal = { x: next.x + next.ux * off, y: next.y + next.uy * off };
-    return { push, toward: Math.atan2(goal.y - boat.y, goal.x - boat.x) };
-  };
-  /** Until they are there, or for so many seconds. Gives back how it ended. */
-  const race = (seconds: number, push = 1) => {
-    for (let t = 0; t < seconds && !me.race?.end; t += 0.1) run(0.1, sails(push));
-    return me.race?.end ?? null;
-  };
-  const foes = () => (me.race?.foes ?? []).map((id) => town.numbered(id) as Loose);
-  return { ...own, boat, races, race, foes, sails };
-}
+const { course, inRing } = sailingIn();
 
 describe("the lap", () => {
   test("lies where it lay, with every number of its marks", () => {
@@ -197,25 +165,6 @@ describe("a race", () => {
     expect(me.score).toBe(before);
   });
 
-  test("the boats of the game find their way round with every kind of boat, close behind each other", () => {
-    for (const name of [...RACING, "bobber"]) {
-      const { me, run, foes, races } = inRing(name);
-      me.enters();
-      run(3.8);
-      const all = foes();
-      const laps = lapsFor(vehicleOf(name));
-      const { top } = DRIVES[vehicleOf(name).drive];
-      // Whoever plays only holds the wheel. The boats have to be there after as long as they need at two thirds of their speed.
-      run((course.long * laps) / (top * 0.6));
-      const { racers } = races as unknown as { racers: { who: unknown; done: number | null }[] };
-      const done = racers.filter((r) => !r.who).map((r) => r.done);
-      expect(done, name).not.toContain(null);
-      const times = done as number[];
-      expect(Math.max(...times) / Math.min(...times), name).toBeLessThan(1.35);
-      for (const car of all) expect(car.damage, name).toBeLessThan(60);
-    }
-  });
-
   test("somebody who gives up or jumps out is not in it any more, and the others sail off", () => {
     const { me, hero, run, foes, town, races } = inRing();
     me.enters();
@@ -319,47 +268,5 @@ describe("whoever plays", () => {
     expect(me.canMoor()).not.toBeNull();
     now({});
     expect(me.canMoor()).toBeNull();
-  });
-});
-
-describe("against the clock", () => {
-  test("is one lap alone. A medal pays once a day, and the best time stays", () => {
-    const { me, race, run, boat, town } = inRing();
-    const again = (push: number) => {
-      Object.assign(boat, course.start, { vx: 0, vy: 0, spin: 0, damage: 0 });
-      boat.dir = Math.atan2(course.dy, course.dx);
-      run(0.3);
-      expect(me.asksRace("clock")).toBe(true);
-      run(0.2);
-      expect(me.race).toMatchObject({ kind: "clock", of: 1, laps: 1, foes: [] });
-      const end = race(150, push);
-      if (!end) throw new Error("never there");
-      run(10);
-      return end;
-    };
-    const [gold, silver, bronze] = timesFor(boat.vehicle, course);
-    expect(gold).toBeLessThan(silver);
-    expect(silver).toBeLessThan(bronze);
-    const slow = again(0.5);
-    const fast = again(1);
-    expect(fast.time).toBeLessThan(slow.time);
-    expect(["silver", "gold"]).toContain(fast.medal);
-    expect(fast.record).toBe(true);
-    expect(fast.pay).toBeGreaterThan(0);
-    const third = again(1);
-    expect(third.pay).toBeLessThan(fast.pay);
-    expect([...town.systems.races.best.values()]).toEqual([Math.min(fast.time, third.time)]);
-  });
-
-  test("gold is there with every kind of boat for who sails without a mistake", () => {
-    for (const name of [...RACING, "splashback", "bobber"]) {
-      const { me, race } = inRing(name);
-      me.asksRace("clock");
-      const end = race(240);
-      const [gold, , bronze] = timesFor(vehicleOf(name), course);
-      expect(end?.time, `${name}: gold ${gold}`).toBeLessThan(bronze);
-      expect((end?.time ?? 0) / gold, name).toBeLessThan(1.08);
-      expect((end?.time ?? 0) / gold, name).toBeGreaterThan(0.85);
-    }
   });
 });
