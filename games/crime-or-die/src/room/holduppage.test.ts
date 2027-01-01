@@ -34,7 +34,11 @@ test("the screen says who it was, and again for another till or in another secon
       ...{ page: { now }, name: (id: string) => (id === "ann" ? "You" : "Bo") },
     } as unknown as NewsNow);
   expect(says(50.4, "ann", "Crumbs")).toEqual({
-    ...{ key: "till Crumbs 50", title: "You took $420 from Crumbs", about: "It is closed for today" },
+    ...{
+      key: "till Crumbs 50",
+      title: "You took $420 from Crumbs",
+      about: "It is closed for today",
+    },
   });
   expect(says(51, "bo", "Dough")).toMatchObject({
     ...{ key: "till Dough 51", title: "Bo took $420 from Dough" },

@@ -107,7 +107,9 @@ describe("what is in a till", () => {
     ["countryside", 250, 320],
   ] as const)("in %s from $%i to $%i", (zone, least, most) => {
     const house = { island: 0, index: ZONES.indexOf(zone) };
-    const all = Array.from({ length: 3000 }, (_, seed) => tillOf(CITY, shopOf("", { house, seed })));
+    const all = Array.from({ length: 3000 }, (_, seed) =>
+      tillOf(CITY, shopOf("", { house, seed })),
+    );
     expect([Math.min(...all), Math.max(...all)]).toEqual([least, most]);
     expect(all.every((much) => much % 10 === 0)).toBe(true);
   });
@@ -278,7 +280,8 @@ describe("somebody lets go", () => {
 
   test("with a dollar or with nothing", () => {
     expect(gets(1 / MUCH, 20).got?.much).toBe(1);
-    for (const part of [0, -1, 0.4 / MUCH]) expect(gets(part, 20)).toMatchObject({ got: null, said: [] });
+    for (const part of [0, -1, 0.4 / MUCH])
+      expect(gets(part, 20)).toMatchObject({ got: null, said: [] });
   });
 
   test("once, and only who began", () => {

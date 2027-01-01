@@ -65,7 +65,13 @@ function begin(room = roomOf(SHOP)) {
     letsTillGo: (...given: unknown[]) => void said.push(["letsTillGo", ...given]),
   };
   const me = {
-    ...{ hero, inside: inside as unknown as Inside | null, helpless: false, held: false, threat: 2 },
+    ...{
+      hero,
+      inside: inside as unknown as Inside | null,
+      helpless: false,
+      held: false,
+      threat: 2,
+    },
     ...{ friends: [] as { shop: number; state: string }[], flow: { city: CITY } },
     town: { now: 50, stands: { taken }, ...calls, systems: { holdups: calls } },
     foeIn: (shop: unknown) => (shop === inside ? FOE : null),

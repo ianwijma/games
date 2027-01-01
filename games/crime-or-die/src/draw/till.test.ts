@@ -56,7 +56,11 @@ test("six notes fly from whoever fills the bag to who holds it open", () => {
   const high = [1.511, 1.739, 1.796, 1.666, 1.385, 1.173];
   expect(all.map(({ box }) => box)).toEqual(
     high.map((z, k) => [
-      ...[[-0.15, 0.15], [-0.08, 0.08], [expect.closeTo(z, 3), expect.closeTo(z + 0.03, 3)]],
+      ...[
+        [-0.15, 0.15],
+        [-0.08, 0.08],
+        [expect.closeTo(z, 3), expect.closeTo(z + 0.03, 3)],
+      ],
       ...[GREENS[k % 2], PATTERN.light],
     ]),
   );
