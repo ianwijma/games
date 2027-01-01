@@ -4,12 +4,64 @@
 // **All state stays a field of `Inside`:** `scenes/door.ts` names those fields, for the fingerprint of every scene. And no piece knows
 // `Inside`: it gets a `ThisShop`, see `shops/inside/shop.ts`.
 //
-// In this order: what a later one calls of an earlier one keeps its line in the class, such as `calm` and `look`.
+// In this order: what a later one calls of an earlier one keeps its line in the class, such as `calm` and `look`. What a test puts something
+// else in the place of is under `through`, so what moved goes on asking the shop for it.
 import { HELPERS } from "./part-others.mjs";
+
+const COPIES = "a copy of the fields of a shop: its methods are not in there, before the move neither";
+const LISTENS =
+  "listens to what a page, its town or a player is asked, by the names that stand in that test, and to no shop";
+/** Lines that it stops at for every section. */
+const OTHERS = [
+  ...HELPERS,
+  ...[
+    [
+      "draw/stationlooks.ts",
+      'return look === "one-colour" ? { ...own, wall: shade(line, 0.8), column: line } : own;',
+      "the colours of a station",
+    ],
+    [
+      "draw/testview.ts",
+      "if (!Object.is(Reflect.get(of, name), v)) Object.assign(of, { [name]: v });",
+      "puts back what a test world was, and no shop is in there",
+    ],
+    ["room/round/hits.ts", "own[id] = list;", "a list of the hit list, by the name of a player"],
+    [
+      "play/town/shops.test.ts",
+      "own: Object.assign(Object.create(Inside.prototype), { comings: { welcomes } }),",
+      "a shop with only its doors: every line that hands on is still in the class",
+    ],
+    [
+      "room/inside.test.ts",
+      "const empty = { ...shop, ...own_, toRoom: () => ({ a: 5, b: 5 }) };",
+      COPIES,
+    ],
+    [
+      "room/pagebreaks.test.ts",
+      "vi.spyOn(o, name as never).mockImplementation(function (this: unknown, ...given: unknown[]) {",
+      LISTENS,
+    ],
+    ["room/pagebreaks.test.ts", "Object.defineProperty(o, name, {", LISTENS],
+    [
+      "room/pagebreaks.test.ts",
+      "Object.defineProperty(o, name, { configurable: true, value: list });",
+      LISTENS,
+    ],
+    ["room/pagehears.test.ts", "Object.defineProperty(o, name, {", LISTENS],
+    [
+      "room/pagehears.test.ts",
+      "vi.spyOn(o, name as never).mockImplementation(function (this: unknown, ...given: unknown[]) {",
+      LISTENS,
+    ],
+  ].map(([file, line, why]) => ["?", file, line, why]),
+];
+/** Something else with that name: `[file, line, how often]`. */
+const elsewhere = (name, why, ...lines) =>
+  lines.map(([file, line, times = 1]) => [name, file, line, why, times]);
 
 const SHOP = {
   ...{ from: "shops/inside.ts", of: "Inside", as: "functions", self: "inside", outside: [] },
-  ...{ host: { name: "ThisShop", from: "shops/inside/shop" }, others: HELPERS },
+  ...{ host: { name: "ThisShop", from: "shops/inside/shop" }, others: OTHERS },
 };
 /** They keep their line in the class: these names, and no type is needed for a method or a getter. */
 const keeps = (...names) => Object.fromEntries(names.map((name) => [name, ""]));
@@ -25,6 +77,31 @@ export const PLANS = {
     names: ["floor", "lay", "stagger", "panic", "hear", "leavers", "lies"],
     outside: ["BESIDE"],
     stays: keeps("floor", "lay", "stagger", "panic", "leavers"),
+    through: ["panic"],
+    others: [
+      ...OTHERS,
+      ...elsewhere(
+        "lies",
+        "a pile of chips on a table, and nobody in a shop",
+        ["baccarat/show.ts", "old.lies = pile;", 2],
+        ["baccarat/show.ts", "old.lies = lies;"],
+      ),
+      ...elsewhere("lies", "how long a shell lies there", [
+        "sound/weapons.test.ts",
+        "if (fuseOf(gun.shot) > 0) shell.lies = 0.1;",
+      ]),
+      ...elsewhere(
+        "floor",
+        "the word in an error when somebody is in no shop",
+        ["play/indoors.test.ts", 'const on = must("floor", me.inside);'],
+        [
+          "play/indoors.test.ts",
+          'me.inBed = { shop: must("floor", me.inside), bed: must("bed", bed), t: 0, mends: null };',
+        ],
+        ["play/indoors.test.ts", 'const inside = must("floor", t.me.inside);'],
+        ["play/indoors.test.ts", 'const inside = must("floor", me.inside);'],
+      ),
+    ],
     head: "  // --- When somebody gets violent: see `inside/violence.ts` ---",
   },
   "shop-holdup": {
@@ -35,6 +112,7 @@ export const PLANS = {
     names: ["clerkAt", "handsUp"],
     outside: ["CLERK"],
     stays: keeps("clerkAt", "handsUp"),
+    through: ["clerkAt"],
     head: "  // --- A hold-up: see `inside/holdup.ts` ---",
   },
   "shop-station": {
@@ -47,6 +125,16 @@ export const PLANS = {
     names: ["alert", "holdsOn", "shoots", "lowers", "calm", "apart"],
     outside: ["NOTICES", "ELBOWS"],
     stays: keeps("alert", "holdsOn", "shoots", "lowers", "calm"),
+    others: [
+      ...OTHERS,
+      ...elsewhere("calm", "whether a screen moves less", ["run.ts", "motion.calm = next;"]),
+      ...elsewhere(
+        "apart",
+        "an option of a session of the shared package",
+        ["session.ts", "const out = opts.apart ? [] : viewOut(next, seq);"],
+        ["session.ts", "if (opts.apart)"],
+      ),
+    ],
     head: "  // --- In a station: see `inside/station.ts` ---",
   },
   "shop-guards": {
@@ -75,6 +163,30 @@ export const PLANS = {
       ...{ piecesAt: { takes: ["at", "reach"] } },
       ...keeps("paneKey", "isBroken", "panesNear"),
     },
+    through: ["pieces", "wears"],
+    others: [
+      ...OTHERS,
+      ...elsewhere(
+        "look",
+        "what somebody looks like",
+        ["shops/shift.ts", "p.look = duty.crew.look(turn);"],
+        ["shops/shift.ts", "if (item && p.look.item !== item) p.look = { ...p.look, item };"],
+        [
+          "play/weapons.test.ts",
+          'Object.assign(person("soldier", 1.1), { look: lookOf(CREW.soldier, 7) });',
+        ],
+      ),
+      ...elsewhere(
+        "open",
+        "the banks of the town",
+        ["features/banks/player.test.ts", "me.town.systems.banks.open = false;"],
+        ["features/banks/player.test.ts", "me.town.systems.banks.open = true;"],
+      ),
+      ...elsewhere("open", "a shop that the test makes up, and no `Inside`", [
+        "play/onfoot.test.ts",
+        "shop.open = true;",
+      ]),
+    ],
     head: "  // --- What breaks: see `inside/breaks.ts` ---",
   },
   "shop-where": {
@@ -92,6 +204,30 @@ export const PLANS = {
       ...["isOpen", "lockAt", "inCabin", "tillAt", "rackAt", "placeAt", "shopAt", "liftAt"],
       ...["holds", "within"],
     ),
+    through: ["tillAt"],
+    others: [
+      ...OTHERS,
+      ...elsewhere(
+        "holds",
+        "a finger on a card, and no shop",
+        ["blackjack/play.ts", "finger.holds = false;"],
+        ["blackjack/play.ts", "finger.holds = finger.part < 1;"],
+        ["blackjack/play.ts", "Object.assign(finger, { down: false, holds: false });"],
+      ),
+      ...elsewhere(
+        "holds",
+        "the police, and no shop",
+        [
+          "features/helicopters/chase.test.ts",
+          'vi.spyOn(police as unknown as { holds: () => void }, "holds").mockImplementation(() => {});',
+        ],
+        ["play/war.test.ts", 'vi.spyOn(quiet, "holds").mockImplementation(() => {});'],
+      ),
+      ...elsewhere("gap", "metres between two places on a map", [
+        "score/places.ts",
+        "spots.sort((a, b) => b.gap - a.gap);",
+      ]),
+    ],
     head: "  // --- Where somebody is: see `inside/where.ts` ---",
   },
 };
