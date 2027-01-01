@@ -6,10 +6,16 @@
  * Whoever only moves this code changes none of them. When a change is meant, store them again as `map/testpins.ts` says.
  */
 import { describe, expect, test } from "vitest";
+import type { GameDef } from "../casino/gamedef";
+import { GAMES, type GameName } from "../casino/games";
 import stools from "../casino/places.json";
 import { hashText } from "../map/num";
 import { THING_SIZE, type ThingName } from "../shops/kind";
+import { ARCADE } from "./arcadethings";
+import { CLUB } from "./clubthings";
+import { GAME_THINGS } from "./gamethings";
 import pins from "./gamethings.json";
+import { HALL } from "./hallthings";
 import { drawThing, MOVES } from "./shopthings";
 import { Solids } from "./solids";
 
@@ -102,6 +108,24 @@ test("what is made to measure is as long and as deep as the room says, and the r
     },
     ...{ claws: "y4ogrv", capsules: "15ilso5", prizewall: "1l5zd55", pitrope: "1il78v0" },
     ...{ stage: "mq6uru", smallstage: "o5ai80", dancefloor: "1hy7d70" },
+  });
+});
+
+describe("the list", () => {
+  const games = Object.keys(GAME_THINGS) as GameName[];
+  test("what somebody can sit down at for a game is drawn in the file of that game", () => {
+    const elsewhere = games.flatMap((game) => {
+      const { at }: GameDef<never> = GAMES[game];
+      return Object.keys(at).filter((thing) => !(thing in GAME_THINGS[game]));
+    });
+    // A bar has one of these too, so it stands among the things of the shops.
+    expect(elsewhere).toEqual(["arcadegame"]);
+  });
+  test("a thing is drawn in one file only, or one of the two is never seen", () => {
+    const all = [...Object.values(GAME_THINGS), ARCADE, HALL, CLUB].flatMap((o) => Object.keys(o));
+    expect(all.filter((thing, k) => all.indexOf(thing) !== k)).toEqual([]);
+    // And here each of them has a line in the pins, with the small stage, that is the same one in another size.
+    expect([...all, "smallstage"].sort()).toEqual([...names].sort());
   });
 });
 

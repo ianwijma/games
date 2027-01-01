@@ -35,7 +35,7 @@ export const CARS: Readonly<Record<Machine, readonly Car[]>> = {
     car("Rally", "rally", "#2a5fd8", "#ff5a3c"),
     car("Dune buggy", "buggy", "#39b7c9", "#ff5d8f"),
   ],
-  // The paint of the four seats next to each other, as `racers` in `draw/gamethings.ts`.
+  // The paint of the four seats next to each other, as `racers` in `draw/games/brakes.ts`.
   seats: [
     car("Red racer", "racer", "#d8372f", "#f4f1ea"),
     car("Blue racer", "racer", "#2f6fd8", "#f4f1ea"),
