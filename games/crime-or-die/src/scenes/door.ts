@@ -696,6 +696,10 @@ export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: 
 }
 /** The bags with cash that lie somewhere, and what is in each. */
 export const bagsIn = (town: Town) => town.supplies.bags;
+/** All that lies there to pick up, where somebody took something, and a way to put something down. */
+export const findsIn = (town: Town) => town.supplies;
+/** The bags with cash that whoever plays there knows of, on their own page. */
+export const bagsSeen = (town: Town) => town.bags;
 /** The car park buildings that you can drive into. */
 export const carParks = (world: World) => world.garages.all;
 export { fencesOf } from "../traffic/fences";
