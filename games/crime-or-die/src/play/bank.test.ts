@@ -74,10 +74,14 @@ describe("in a bank", () => {
     expect(world.teller()).toBeNull();
     expect(world.deposit()).toBe(false);
     expect(world.score).toBe(500);
+    world.law.heat = 4;
+    expect(world.unwanted, "nor says that they have heat").toBeNull();
+    world.town.systems.banks.open = true;
+    expect(world.unwanted).toBe("wary");
   });
 
   test("with heat you walk in, but no teller takes your cash until the police forgot you", () => {
-    const { world, run, walkIn, toTeller } = start();
+    const { world, hero, run, walkIn, toTeller } = start();
     world.score = 300;
     world.law.heat = 4;
     expect(walkIn()).not.toBeNull();
@@ -89,9 +93,14 @@ describe("in a bank", () => {
     run(0.1);
     expect(world.unwanted).toBeNull();
     expect(world.deposit()).toBe(true);
-    // With empty pockets there is nothing to say about it.
+    // With empty pockets there is nothing to say about it, and not to somebody on the floor.
     world.law.heat = 1;
-    world.score = 0;
+    world.score = 1;
+    expect(world.unwanted).toBe("wary");
+    hero.down = 1;
+    expect(world.unwanted).toBeNull();
+    hero.down = 0;
+    world.score = 0.9;
     expect(world.unwanted).toBeNull();
   });
 
