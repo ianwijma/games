@@ -1,11 +1,12 @@
 /** Shop windows that break, for everybody, and grenades that lie there for a moment first. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { spotOf } from "../features/shells/rules";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
-import { FUSE, spotOf } from "../play/shells";
+import { FUSE } from "../play/flying";
 import { testSpot } from "../play/testspot";
 import type { World } from "../play/world";
 import type { Inside } from "../shops/inside";

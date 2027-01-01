@@ -735,7 +735,7 @@ export type { Course, RaceSight } from "../features/races/types";
 export { baysOf } from "../map/beaches";
 export { type Flotsam, flotsamOf } from "../map/flotsam";
 export { quaysOf, withQuays } from "../map/quays";
-export { ROCKET } from "../play/shells";
+export { ROCKET } from "../play/flying";
 export { fromShore, testShore } from "../play/testshore";
 export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
 export type { Machine } from "../traffic/atwork";

@@ -6,10 +6,10 @@ import { STEP } from "../../drive/car";
 import type { Gear } from "../../people/arms";
 import { BURNS } from "../../people/health";
 import { feltOf } from "../drink";
+import { POOL_HURTS } from "../flying";
 import { carOf } from "../guest";
 import type { End } from "../lives";
 import { Part } from "../part";
-import { POOL_HURTS } from "../shells";
 
 /** Seconds after something threw them in which that is why it hurts to come down. */
 const FLIGHT = 3;

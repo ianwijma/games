@@ -9,7 +9,7 @@ import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
 import { BOOM } from "../play/bang";
-import { FUSE, fuseOf, ROCKET } from "../play/shells";
+import { FUSE, fuseOf, ROCKET } from "../play/flying";
 import { testSpot } from "../play/testspot";
 import { doesFor } from "../shops/uses";
 import type { Walker } from "../traffic/walker";

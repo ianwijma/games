@@ -4,8 +4,8 @@
  */
 import { comesDown, isThrown } from "../../people/arms";
 import type { Fight } from "../fight";
+import { fuseOf, SPEED } from "../flying";
 import { carOf } from "../guest";
-import { fuseOf, SPEED } from "../shells";
 import { outOf } from "../shots";
 import { further } from "../ways";
 

@@ -6,8 +6,8 @@ import { expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import type { Walker } from "../../traffic/walker";
+import type { Pool } from "../flying";
 import type { Guest } from "../guest";
-import type { Pool } from "../shells";
 import { policeTown } from "../testpolice";
 import { PLAIN, testSpot } from "../testspot";
 

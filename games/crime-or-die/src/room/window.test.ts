@@ -9,7 +9,7 @@ import { type ArmId, armOf, NONE, numberOfArm } from "../people/arms";
 import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
-import { POOL } from "../play/shells";
+import { POOL } from "../play/flying";
 import { outOf, windowOf } from "../play/shots";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";

@@ -8,7 +8,7 @@ import { armOf, NONE, numberOfArm } from "../people/arms";
 import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
-import { POOL, POOL_BURNS } from "../play/shells";
+import { POOL, POOL_BURNS } from "../play/flying";
 import { testSpot } from "../play/testspot";
 import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";

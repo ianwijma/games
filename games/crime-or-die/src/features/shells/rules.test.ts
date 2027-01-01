@@ -4,13 +4,14 @@
  * nearly everything there are two. Each weapon one by one: `weapons.test.ts`. On a page: `room/mirror/shells.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import { type ArmId, numberOfArm } from "../people/arms";
-import type { Guest } from "./guest";
-import type { Nearby } from "./nearby";
-import { PATROL } from "./officer";
-import { FUSE, highAt, POOL, POOL_BURNS, type Pool, Shells, spotOf, wideOf } from "./shells";
-import { paperStreet, type Told } from "./testshells";
+import { STEP } from "../../drive/car";
+import { type ArmId, numberOfArm } from "../../people/arms";
+import { FUSE, highAt, POOL, POOL_BURNS, type Pool, wideOf } from "../../play/flying";
+import type { Guest } from "../../play/guest";
+import type { Nearby } from "../../play/nearby";
+import { PATROL } from "../../play/officer";
+import { paperStreet, type Told } from "../../play/testshells";
+import { Shells, spotOf } from "./rules";
 
 const near = (n: number) => expect.closeTo(n, 6);
 const EAST = { x: 0, y: 0, h: 0, dir: 0 };

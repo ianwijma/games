@@ -4,8 +4,8 @@
  * screen.
  */
 import type { Walker } from "../../traffic/walker";
+import type { Pool } from "../flying";
 import type { Guest } from "../guest";
-import type { Pool } from "../shells";
 import type { Town } from "../town";
 
 /** Sets somebody on fire. They run away from it, and fall a moment later. */

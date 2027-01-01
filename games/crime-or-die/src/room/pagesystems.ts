@@ -48,11 +48,11 @@ import { RacesOnPage } from "../features/races/page";
 import { RaftsOnPage } from "../features/rafts/page";
 import { Ragdolls } from "../features/ragdolls/rules";
 import { Safehouses } from "../features/safehouses/rules";
+import { ShellsOnPage } from "../features/shells/page";
 import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
 /** A system on a page. */

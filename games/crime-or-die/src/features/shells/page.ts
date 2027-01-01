@@ -2,9 +2,9 @@
 import type { Guest } from "../../play/guest";
 import type { Muzzle } from "../../play/muzzle";
 import { PATROL } from "../../play/officer";
-import { Shells } from "../../play/shells";
-import type { Happenings } from "../happening";
-import type { PageTown } from "../pagetown";
+import type { Happenings } from "../../room/happening";
+import type { PageTown } from "../../room/pagetown";
+import { Shells } from "./rules";
 
 export class ShellsOnPage extends Shells {
   declare protected readonly town: PageTown;

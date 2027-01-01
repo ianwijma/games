@@ -6,10 +6,11 @@
  * Behind each name stands how loud it is, from which side it comes, and how fast it is played. All of it happens three metres to the right.
  */
 import { expect, test } from "vitest";
+import { shells } from "../features/shells/sound";
 import { ARMS, armOf } from "../people/arms";
-import { fuseOf } from "../play/shells";
+import { fuseOf } from "../play/flying";
 import type { World } from "../play/world";
-import { shells, shots, swings } from "./ears/shots";
+import { shots, swings } from "./ears/shots";
 import * as fire from "./hums/fire";
 import type { Mate } from "./mate";
 import type { Keeps, Speaker } from "./mixer";

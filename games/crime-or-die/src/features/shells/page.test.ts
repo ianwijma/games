@@ -6,11 +6,11 @@
 import { expect, test } from "vitest";
 import { STEP } from "../../drive/car";
 import { type ArmId, numberOfArm } from "../../people/arms";
+import { POOL } from "../../play/flying";
 import type { Guest } from "../../play/guest";
-import { POOL } from "../../play/shells";
 import { paperStreet } from "../../play/testshells";
-import type { PageTown } from "../pagetown";
-import { ShellsOnPage } from "./shells";
+import type { PageTown } from "../../room/pagetown";
+import { ShellsOnPage } from "./page";
 
 const near = (n: number) => expect.closeTo(n, 6);
 

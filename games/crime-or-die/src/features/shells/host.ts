@@ -1,7 +1,7 @@
 /** Somebody sends off a rocket, a grenade or a burning bottle. What it does where it comes down is for the town to say. */
+import { reachOf } from "../../play/flying";
 import { carOf } from "../../play/guest";
-import { reachOf } from "../../play/shells";
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
 
 export const SHELLS = {
   launch(host, v, r) {
