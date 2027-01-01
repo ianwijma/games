@@ -1,4 +1,4 @@
-/** What a parked car is called in the town that only one player is after, in `Loose.from`. Their hit list itself is in `features/hitlist/`. */
+/** The cars on somebody's own hit list, for who only has to know that a car is one. The list itself is in `features/hitlist/`. */
 
 /** What a parked car is called in the town that only one player is after, in `Loose.from`. And which number that is, or -1. */
 export const aimOf = (n: number): string => `hit:${n}`;

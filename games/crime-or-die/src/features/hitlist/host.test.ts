@@ -1,9 +1,9 @@
 /**
  * Where the jobs of a hit list are, and what became of one. All of it in a real city, with the town and the shops of the game: that city is
  * made once, and a list takes milliseconds. Where something has to count exactly, a test says which houses, piers or roads there are, and
- * every rule stays that of the game. A round around it: `hitsround.test.ts`. The long way, with two pages: `workday.test.ts`.
+ * every rule stays that of the game. A round around it: `round.test.ts`. The long way, with two pages: `room/workday.test.ts`.
  *
- * `aims.json` has where the jobs are for a row of dice. Another map gives other ones: then look whether they still make sense.
+ * `host.json` has where the jobs are for a row of dice. Another map gives other ones: then look whether they still make sense.
  */
 // biome-ignore-all lint/complexity/useLiteralKeys: what is private there, and this is how TypeScript lets a test in.
 import { afterEach, describe, expect, test, vi } from "vitest";

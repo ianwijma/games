@@ -1,4 +1,4 @@
-/* The app with the cars that somebody wants today. */
+/* The cards of the app with the cars that somebody wants today. Their own hit list has the same ones, with a few rules more in its `app.css`. */
 .cod-wants {
   display: grid;
   gap: 12px;
@@ -33,26 +33,6 @@
   height: 52px;
   border-radius: 9px;
   background: #3a3250;
-}
-/* Their own list: no picture of a car, but what kind of job it is. */
-.cod-hit-art {
-  justify-self: center;
-  width: 52px;
-  height: 52px;
-  padding: 8px;
-  border-radius: 12px;
-  background: #3a3250;
-  fill: #ff8b7c;
-}
-.cod-wants article:has(.cod-hit-art) {
-  grid-template-columns: 68px minmax(0, 1fr);
-}
-.cod-wants[data-hits] article[data-on] {
-  border-color: #ff8b7c;
-}
-.cod-designer .cod-wants p[data-says] {
-  color: #b9aecb;
-  font-size: 15px;
 }
 .cod-designer .cod-wants h3 {
   font-size: 19px;

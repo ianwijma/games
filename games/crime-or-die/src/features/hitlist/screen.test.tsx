@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Everybody's own list on the screen, word by word: the app on the phone, and the line at the top. Both come out of their list, so this stays
- * as it is when their code moves. The rules behind it: `play/hitlist.test.ts`. Where it stands on the screen: `board.test.tsx`.
+ * Everybody's own list on the screen, word by word: the app on the phone, and the line at the top. The rules behind it: `rules.test.ts`.
+ * Where it stands on the screen: `room/board.test.tsx`.
  */
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";

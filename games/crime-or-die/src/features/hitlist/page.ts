@@ -1,4 +1,4 @@
-/** What a page does when something became of a job on somebody's own list. What the screen says about it: `../boardparts/hits.ts`. */
+/** What a page does when something became of a job on somebody's own list. What the screen says about it: `hud.ts`. */
 import type { Happenings } from "../../room/happening";
 import { goalOf } from "./rules";
 

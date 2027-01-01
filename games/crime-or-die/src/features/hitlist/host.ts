@@ -1,7 +1,7 @@
 /**
  * Where the jobs of a hit list are (rows 110, 129, 133 and 143): a parked car, a door with a parcel, a pier or a shop, somewhere
- * on an island. And what became of the car or the shop since. Only the owner's device does this. The rules are in
- * `play/hitlist.ts`.
+ * on an island. And what became of the car or the shop since. Only the owner's device does this: see `room/cityparts.ts`. The rules are in
+ * `rules.ts`.
  */
 import { isBoat } from "../../drive/vehicles";
 import { drivable } from "../../map/farislands";

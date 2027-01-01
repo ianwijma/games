@@ -429,7 +429,7 @@ export class Town {
   }
   /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
   garage: { places: Garage; day: boolean } | null = null;
-  /** The jobs of today of whoever looks at this town: see `hitlist.ts`. The device that runs it for everybody has none. */
+  /** The jobs of today of whoever looks at this town: see `features/hitlist/`. The device that runs it for everybody has none. */
   hits: readonly Errand[] = [];
   /** What damage pays by now: see `combo.ts`. */
   readonly combos = new Combos<Guest>();

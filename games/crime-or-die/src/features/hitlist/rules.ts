@@ -1,7 +1,7 @@
 /**
  * The hit list (rows 20, 50, 62, 110, 126, 129, 133, 135 and 143): three jobs a day for everybody, and each is only for the one
- * who has it. Only the rules: where they are is in `room/aims.ts`. No screen, no dice and no clock of its own. See
- * docs/crime-or-die/day.md.
+ * who has it. Only the rules: when one is done, what it pays, and what it says. Where they are is in `host.ts`, and what a job is in
+ * `types.ts`. No screen, no dice and no clock of its own. See docs/crime-or-die/day.md.
  */
 import { VEHICLES } from "../../drive/vehicles";
 import { labelOf } from "../../play/wanted";

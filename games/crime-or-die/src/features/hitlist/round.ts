@@ -1,6 +1,6 @@
 /**
  * What everybody has on their own list in a round (row 50): another one every morning, and what became of each job. The rules of such a
- * list: `play/hitlist.ts`. Where the jobs are: `aims.ts`.
+ * list: `rules.ts`. Where the jobs are: `host.ts`.
  */
 import { isBag, text } from "../../room/checks";
 import { NEW_LIST } from "../../room/clock";

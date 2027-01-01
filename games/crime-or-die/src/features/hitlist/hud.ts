@@ -3,6 +3,7 @@ import type { BoardPart } from "../../room/boardpart";
 import type { LinePart } from "../../room/linepart";
 import { HitLine } from "./hud-line";
 import { newsOf } from "./rules";
+import "./hud.css";
 
 /** What they are in the middle of. */
 export const HITS: LinePart = { id: "hit list", Line: HitLine };

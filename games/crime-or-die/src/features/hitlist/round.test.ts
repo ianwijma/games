@@ -1,6 +1,6 @@
 /**
  * Everybody's own list in a round (row 50): who gets a new one and when, how often it is looked at, and what comes of a job that is done,
- * gone or lost. What a look says, without a round: `play/hitlist.test.ts`. Where the jobs are: `aims.ts`.
+ * gone or lost. What a look says, without a round: `rules.test.ts`. Where the jobs are: `host.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { about, DULL, kindsOf, TestDay } from "../../room/testday";
