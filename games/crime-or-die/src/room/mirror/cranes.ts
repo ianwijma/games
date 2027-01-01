@@ -3,11 +3,11 @@
  * device hears that with every message, and says when somebody else has it.
  */
 import type { Loose } from "../../play/loose";
+import { Docks, type Rig } from "../../play/rigs";
 import type { World } from "../../play/world";
+import type { PageTown } from "../pagetown";
 import { mix, mixTurn, type Sample, Track } from "../tempo";
-import type { Rig } from "../wire/controls";
 import type { Near, NearCrane } from "../wire/near";
-import { Piece } from "./piece";
 
 /** Seconds that what they let go of from high up falls by itself here. */
 const FALLS = 2.2;
@@ -16,7 +16,8 @@ const DOUBTS = 30;
 /** A crane that another player works, at the moments that were heard. */
 type CraneTrack = Track<Sample & NearCrane>;
 
-export class CranesOnPage extends Piece {
+export class DocksOnPage extends Docks {
+  declare protected readonly town: PageTown;
   /** The cranes of the others, and for how many messages the town disagreed about what hangs on theirs. */
   readonly cranes = new Map<string, CraneTrack>();
   doubts = 0;
@@ -24,7 +25,7 @@ export class CranesOnPage extends Piece {
   had: Loose | null = null;
   /** The news about them, and what the town has on theirs: the number of a car, or 0. */
   hears(cranes: Near["cranes"], load: number, t: number) {
-    const { machines } = this.page.me ?? {};
+    const { machines } = this.town.me ?? {};
     for (const c of cranes) {
       if (c.mine) continue;
       // Somebody else was in it first.
@@ -36,7 +37,7 @@ export class CranesOnPage extends Piece {
       }
       track.add({ ...c, t });
     }
-    const { mine } = this.page.flow.works;
+    const { mine } = this.town.flow.works;
     for (const key of this.cranes.keys()) {
       if (cranes.some((c) => c.key === key && !c.mine)) continue;
       // Nobody works it any more. After a while it goes on by itself.
@@ -45,7 +46,7 @@ export class CranesOnPage extends Piece {
       if (own && machines?.run?.machine.key !== key) mine.set(key, { ...own, left: t });
     }
     const held = machines?.holds;
-    const id = held ? (this.page.cars.get(held)?.id ?? 0) : 0;
+    const id = held ? this.town.numberOf(held) : 0;
     this.doubts = held && (id === 0 || id !== load) ? this.doubts + 1 : 0;
     // It takes a moment to get there and back. After that somebody else has it, or it is not there at all.
     if (this.doubts < DOUBTS || !machines) return;
@@ -62,7 +63,7 @@ export class CranesOnPage extends Piece {
   }
   /** Where the hooks of the others hang at a moment. */
   swings(now: number) {
-    const { mine } = this.page.flow.works;
+    const { mine } = this.town.flow.works;
     for (const [key, track] of this.cranes) {
       const at = track.at(now);
       if (!at) continue;
@@ -82,7 +83,7 @@ export class CranesOnPage extends Piece {
     const { run, holds } = machines;
     if (!run && !holds) return null;
     const load = holds && {
-      ref: this.page.refTo(holds),
+      ref: this.town.refTo(holds),
       x: holds.x,
       y: holds.y,
       h: holds.h,
@@ -95,15 +96,11 @@ export class CranesOnPage extends Piece {
     const { turn, out, high } = run.hook;
     return { crane: run.machine.key, turn: turn % (Math.PI * 200), out, high, x, y, load };
   }
-  /** In a step: whether what hung on their hook or lay on their forks after the last one is still there. */
-  letsDown() {
-    const holds = this.page.me?.machines.holds ?? null;
-    const had = this.had && this.page.cars.get(this.had);
-    if (this.had !== holds && had) {
-      // They let it go. It falls here at once, and in the town a moment later.
-      had.held = false;
-      this.page.hand(had, FALLS);
-    }
+  /** In a step: what hung on their hook or lay on their forks after the last one, and does not any more. */
+  follows() {
+    const holds = this.town.me?.machines.holds ?? null;
+    // They let it go. It falls here at once, and in the town a moment later.
+    if (this.had && this.had !== holds) this.town.goesAlone(this.had, FALLS);
     this.had = holds;
   }
 }
