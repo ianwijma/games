@@ -6,7 +6,6 @@ import { SHIP, type Vessel } from "../../play/vessel";
 import type { Walker } from "../../traffic/walker";
 import { paperShips } from "./testships";
 
-
 const DIR = -2.2;
 const [X, Y] = [40, -30] as const;
 const near = (all: readonly number[]) => all.map((n) => expect.closeTo(n, 6));

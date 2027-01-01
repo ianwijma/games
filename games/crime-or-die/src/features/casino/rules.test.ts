@@ -17,8 +17,7 @@ import { Rng } from "../../map/num";
 import type { ThingName } from "../../shops/kind";
 import { SHOP_KINDS } from "../../shops/kinds";
 import { sortOf } from "../../shops/sorts";
-import { HOUSES, type HouseName, PaperGuest, PaperHouse } from "./testcasino";
-
+import { HOUSES, type HouseName, type PaperGuest, PaperHouse } from "./testcasino";
 
 const names = Object.keys(HOUSES) as HouseName[];
 const numberOf = (id: (typeof PRIZES)[number]["id"]) => PRIZES.findIndex((p) => p.id === id);

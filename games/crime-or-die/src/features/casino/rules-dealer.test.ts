@@ -10,7 +10,6 @@ import type { Place } from "../../casino/seats";
 import type { ThingName } from "../../shops/kind";
 import { DOOR, HOUSES, type HouseName, type How, PaperGuest, PaperHouse } from "./testcasino";
 
-
 const names = Object.keys(HOUSES) as HouseName[];
 const numberOf = (id: (typeof PRIZES)[number]["id"]) => PRIZES.findIndex((p) => p.id === id);
 /** Somebody who sits at the first table for this game. */

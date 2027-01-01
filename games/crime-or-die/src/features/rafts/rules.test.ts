@@ -8,7 +8,6 @@ import { at, deck, guest, type Sea, start } from "../../play/town/testsea";
 import { MOST_RAFTS } from "./rules";
 import type { Raft } from "./rules-raft";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 /** Somebody else, who had to do with a boat before. */
 const OTHER = guest();

@@ -6,7 +6,6 @@ import { earn } from "../../play/town/guests";
 import type { Find } from "../../shops/finds";
 import { Finds } from "./rules";
 
-
 export type Spot = { x: number; y: number };
 /** No street anywhere: the pavement is where the dice said, and then nothing lies there. */
 const NOWHERE = (x: number, y: number) => ({ x, y });

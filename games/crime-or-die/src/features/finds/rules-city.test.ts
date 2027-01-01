@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import type { Drop } from "../../play/drop";
 import type { Guest } from "../../play/guest";
-import { type Spot, paper } from "./testfinds";
+import { paper, type Spot } from "./testfinds";
 
 /** A metre further is a pavement, so in half of the parts of the city something lies. */
 const ASIDE = (x: number, y: number) => ({ x: x + 1, y });

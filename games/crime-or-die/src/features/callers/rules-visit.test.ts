@@ -3,10 +3,22 @@ import { describe, expect, test, vi } from "vitest";
 import { hash, unit } from "../../map/num";
 import { FOLK } from "../../people/folk";
 import type { Guest } from "../../play/guest";
-import { Inside } from "../../shops/inside";
+import type { Inside } from "../../shops/inside";
 import { lookAt } from "../../shops/visits";
-import { dueIn, idOf, OTHER, OUT, paperStreet, passer, player, shop, visit, visitOf, visits, when } from "./testcallers";
-
+import {
+  dueIn,
+  idOf,
+  OTHER,
+  OUT,
+  paperStreet,
+  passer,
+  player,
+  shop,
+  visit,
+  visitOf,
+  visits,
+  when,
+} from "./testcallers";
 
 const SHOP = shop(1);
 const ID = idOf(SHOP);

@@ -10,7 +10,6 @@ import { CRAFT, type Sailing } from "../../traffic/ferries";
 import type { Walker } from "../../traffic/walker";
 import { paperShips, straight } from "./testships";
 
-
 type Sea = ReturnType<typeof paperShips>;
 /** Which way most things here lie: no sine or cosine of it is 0 or 1. */
 const DIR = -2.2;

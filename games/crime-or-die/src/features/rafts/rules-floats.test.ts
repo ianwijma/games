@@ -10,7 +10,6 @@ import type { Plank } from "../../traffic/planks";
 import type { Rounder } from "../../traffic/rounds";
 import type { Raft } from "./rules-raft";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 const near6 = (n: number) => expect.closeTo(n, 6);
 /** Somebody else, who had to do with a boat before. */

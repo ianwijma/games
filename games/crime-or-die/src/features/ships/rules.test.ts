@@ -15,7 +15,6 @@ import { LADDER, SHIP, type Vessel } from "../../play/vessel";
 import { CRAFT, LIES, RAMP, type Sailing } from "../../traffic/ferries";
 import { paperShips } from "./testships";
 
-
 type Sea = ReturnType<typeof paperShips>;
 /** Which way most things here lie: no sine or cosine of it is 0 or 1. */
 const DIR = -2.2;

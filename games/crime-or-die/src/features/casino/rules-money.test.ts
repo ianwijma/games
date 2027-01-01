@@ -12,7 +12,7 @@ import { PRIZES } from "../../casino/prizes";
 import { BUY, PULL } from "../../casino/slots";
 import { handOf } from "../../casino/wheel";
 import type { ThingName } from "../../shops/kind";
-import { DOOR, type HouseName, PaperGuest, PaperHouse, THROW } from "./testcasino";
+import { DOOR, type HouseName, type PaperGuest, PaperHouse, THROW } from "./testcasino";
 
 /** Somebody who sits at the first table for this game. */
 function at<G extends GameName>(house: HouseName, thing: ThingName, game: G, cash?: number) {

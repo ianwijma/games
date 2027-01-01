@@ -8,7 +8,6 @@ import { timesFor } from "./rules";
 import { LAP, paperSea, past } from "./testrace";
 import type { Course, RaceAsk } from "./types";
 
-
 const pinned = pinsIn(new URL("./rules.json", import.meta.url));
 const round = (v: number, by = 100) => Math.round(v * by) / by;
 

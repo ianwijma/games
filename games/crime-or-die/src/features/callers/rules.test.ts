@@ -7,8 +7,18 @@ import { describe, expect, test, vi } from "vitest";
 import type { Guest } from "../../play/guest";
 import { Inside } from "../../shops/inside";
 import { lookAt } from "../../shops/visits";
-import { idOf, NOW, OTHER, OUT, paperStreet, player, shop, visit, visitOf, when } from "./testcallers";
-
+import {
+  idOf,
+  NOW,
+  OTHER,
+  OUT,
+  paperStreet,
+  player,
+  shop,
+  visit,
+  visitOf,
+  when,
+} from "./testcallers";
 
 const SHOP = shop(1);
 const ID = idOf(SHOP);

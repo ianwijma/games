@@ -13,7 +13,6 @@ import { partOf, passes, RING } from "./rules-course";
 import { LAP, paperSea, past } from "./testrace";
 import type { Mark } from "./types";
 
-
 const pinned = pinsIn(new URL("./rules.json", import.meta.url));
 const round = (v: number, by = 100) => Math.round(v * by) / by;
 
