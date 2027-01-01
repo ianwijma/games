@@ -241,6 +241,18 @@ describe("what stops it", () => {
     expect(both("bob")).toEqual([near(4.55), "bob"]);
   });
 
+  test("a wall that whoever sent it has around them, and not one that only the first of the list knows of", () => {
+    const meets = (whose: "ann" | "bob") => {
+      const on = start();
+      const bob = on.guest("bob", -3, 0);
+      on.wall(whose === "ann" ? on.ann.near : bob.near, 9, 0);
+      on.sends("rocket", { by: bob, around: bob.near, from: { x: 1 }, far: 19 });
+      on.lands();
+      return eastOf(on.heard("burst"));
+    };
+    expect([meets("ann"), meets("bob")]).toEqual([FREE, near(8.8)]);
+  });
+
   test("one of the army hits whoever plays whatever the rules say, and goes past its own soldiers", () => {
     const army = (puts: (on: On) => void, by: Guest | null = PATROL) =>
       ends(
@@ -288,7 +300,7 @@ describe("what stops it", () => {
   });
 
   test("who sent it can be gone before it lands. Then it is still theirs, and it can hit whoever is left", () => {
-    const { guests, guest, ann, sends, steps, lands, heard } = start();
+    const { shells, guests, guest, ann, sends, steps, lands, heard } = start();
     const bob = guest("bob", -9, 0);
     guest("cas", 15, 0);
     Object.assign(ann.hero, { x: -50 });
@@ -297,6 +309,7 @@ describe("what stops it", () => {
     steps(5);
     guests.splice(guests.indexOf(bob), 1);
     lands();
+    expect(shells.pools.map((p) => p.by === bob)).toEqual([true]);
     const all = heard("burst", "throughWindow");
     expect(all.map((one) => [one[0], one[0] === "burst" ? one[3] : one[4]])).toEqual([
       ["burst", "bob"],
@@ -331,6 +344,16 @@ describe("the helicopter of the police", () => {
     expect(whats(meets("rocket", { x: 9, y: 1.89 }))).toEqual(["show", "hit"]);
     expect(whats(meets("rocket", { x: 9, y: 1.91 }))).toEqual(["burst"]);
     expect(whats(meets("rocket", { x: 9, y: -1.89 }))).toEqual(["show", "hit"]);
+  });
+
+  test("the one behind it flies on in that same step", () => {
+    const { helicopters, sends, steps, heard } = start();
+    helicopters.flying = { x: 9, y: 0, h: 30, falls: null };
+    sends("rocket", { far: 20 });
+    const behind = sends("rocket", { from: { y: 40 }, far: 20 });
+    let many = 0;
+    for (; heard("hit").length === 0 && many < 99; many++) steps(1);
+    expect([many, behind.gone]).toEqual([16, near(27 * STEP * 16)]);
   });
 
   test("nothing else does, and not in a shop, of the army, or when it falls already", () => {
@@ -440,6 +463,15 @@ describe("where it lands", () => {
       ["alarm", 12, 0, 12],
       ["spread", 12, 0, 1, 0, POOL * 0.6, 0.05, "ann"],
     ]);
+  });
+
+  test("a second one burns what is where that one lands, for who threw that one", () => {
+    const { guest, pool, sends, lands, heard } = start();
+    pool({ x: 50 });
+    sends("molotov", { by: guest("bob", 0, 9), from: { y: 9 } });
+    lands();
+    const [first] = heard("spread").filter(([, x]) => x !== 50);
+    expect(first).toEqual(["spread", 12, 9, 0, 0, POOL * 0.6, 0.05, "bob"]);
   });
 
   test("in a shop it only burns there: nobody on the street hears it, and no oil", () => {
