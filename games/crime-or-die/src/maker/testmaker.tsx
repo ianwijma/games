@@ -391,6 +391,7 @@ export class TestWorker {
   job: Job | null = null;
   private waiting: FromWorker[] | null = null;
   private gone = false;
+  private silent = false;
   private readonly number: number;
   constructor(
     private readonly page: TestPage,
@@ -408,16 +409,23 @@ export class TestWorker {
     if (!this.gone) this.page.told.push(`no worker ${this.number}`);
     this.gone = true;
   }
-  /** Hands over so many pieces of what it made, or all that is left. One that was stopped hands over nothing more. */
+  /**
+   * Hands over so many pieces of what it made, or all that is left. One that was stopped hands over one piece more: that was on its way
+   * already. Who asks a stopped one again gets nothing.
+   */
   async hands(many = Infinity) {
     if (!this.job) throw new Error("This worker has nothing to do");
     this.waiting ??= [...(await answersTo(this.job))];
-    for (let n = 0; n < many && !this.gone; n++) {
+    for (let n = 0; n < many && !this.silent; n++) {
       const data = this.waiting.shift();
       if (!data) return;
-      // Nobody waits for what it answers, as in a browser.
-      await act(async () => void this.onmessage?.({ data: structuredClone(data) } as MessageEvent));
+      this.silent = this.gone;
+      await this.says(structuredClone(data));
     }
+  }
+  /** This comes in on the page. Nobody waits for what the page does with it, as in a browser. */
+  async says(data: FromWorker) {
+    await act(async () => void this.onmessage?.({ data } as MessageEvent));
   }
   /** It breaks, as when there is no memory left. */
   async breaks(message: string) {
