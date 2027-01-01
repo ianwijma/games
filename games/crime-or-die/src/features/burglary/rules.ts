@@ -110,13 +110,13 @@ export class Burglaries {
   searches(by: Guest, floor: Unit, number: number) {
     const lock = this.lockOf(floor, number);
     const { town } = this;
-    const { stands, jobs } = town;
+    const { stands } = town;
     if (!lock || stands.taken.has(lootKey(floor, number))) return;
     if (!lock.open && !stands.taken.has(lockKey(floor, number))) return;
     const at = searchSpot(lock);
     if (!this.isNear(by, floor, at)) return;
     this.takes(lootKey(floor, number), floor);
-    const loot = lootOf(floor, number, jobs.day ?? 0);
+    const loot = lootOf(floor, number, town.systems.jobs.day ?? 0);
     const { find } = loot;
     const [x, y] = onMapOf(floor, at.a, at.b);
     const own = { id: 0, x, y, h: by.hero.h, much: 0, from: "", shop: by.shop };
@@ -139,7 +139,7 @@ export class Burglaries {
     const { town } = this;
     this.rests -= dt;
     // With days the city is whole again every morning.
-    if (this.rests > 0 || town.jobs.quota !== null) return;
+    if (this.rests > 0 || town.systems.jobs.quota !== null) return;
     this.rests = 2;
     for (const [key, { at, x, y }] of this.refills) {
       if (town.now < at) continue;

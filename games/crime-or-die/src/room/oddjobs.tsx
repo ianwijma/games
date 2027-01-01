@@ -71,7 +71,7 @@ export function OddJobs({
   const world = page?.world ?? null;
   const says = toDo(deck.jobs, world?.job ?? null, deck.me, deck.name);
   const foot = (id: JobId) => {
-    const who = world?.town.givers.find((g) => g.id === id);
+    const who = world?.givers.find((g) => g.id === id);
     if (!world || !who) return null;
     const { x, y } = world.hero;
     const far = farText(Math.hypot(who.x - x, who.y - y));

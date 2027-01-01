@@ -49,7 +49,6 @@ import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { type HoseLine, Hoses } from "./hoses";
-import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
@@ -454,7 +453,7 @@ export class Town {
   set shared(steps: SharedSteps | null) {
     this.steps = steps;
     this.dealers.better = steps?.cars ?? 0;
-    this.jobs.better = steps?.jobs ?? 0;
+    this.systems.jobs.better = steps?.jobs ?? 0;
   }
   /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
   garage: { places: Garage; day: boolean } | null = null;
@@ -482,28 +481,13 @@ export class Town {
     return false;
   }
 
-  // --- A job for the whole group: see `jobs.ts` ---
+  // --- The jobs for the whole group, by their old names: only for scenes and tests, until those ask `systems.jobs` too (part X03) ---
 
   get jobs() {
     return this.systems.jobs;
   }
-  get today() {
-    return this.systems.jobs.cards;
-  }
-  set today(cards) {
-    this.systems.jobs.cards = cards;
-  }
   get givers() {
     return this.systems.jobs.givers;
-  }
-
-  /** What somebody in the crew sees of it. Null: they are not in one. */
-  jobOf(by: Guest): JobSight | null {
-    return this.jobs.sight(by);
-  }
-  /** They do something for it, or hold on to something for as long as `on`. */
-  jobDoes(by: Guest, what: Does, on = true) {
-    this.jobs.does(by, what, on);
   }
 
   // --- In a warehouse ---

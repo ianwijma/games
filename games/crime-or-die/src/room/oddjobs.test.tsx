@@ -88,7 +88,7 @@ const runOf = (more: Partial<Run> = {}): Run => ({
 });
 const PENNY = { id: "slow-money", name: "Penny Loafer", where: "by a bank", x: 310, y: 420 };
 const pageOf = (job: JobSight | null = null) => {
-  const world = { job, hero: { x: 10, y: 20 }, town: { givers: [PENNY] }, mark: vi.fn() };
+  const world = { job, hero: { x: 10, y: 20 }, givers: [PENNY], mark: vi.fn() };
   return { now: 100, world } as unknown as RoomPage;
 };
 

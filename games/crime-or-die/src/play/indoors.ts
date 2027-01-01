@@ -625,7 +625,7 @@ export abstract class Indoors {
   talk: ((at: JobId | "board") => void) | null = null;
   /** The people in the city who have a job for the group today. */
   get givers(): Giver[] {
-    return this.town.givers;
+    return this.town.systems.jobs.givers;
   }
   /** In a safehouse nobody fights. */
   get safe(): boolean {

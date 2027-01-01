@@ -174,7 +174,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.docks.had": "had",
     "systems.banks.open": "tellers",
     "systems.holdups": "holdups",
-    ...{ "systems.jobs": "jobs", "systems.jobs.cards": "today", "systems.jobs.asking": "asking" },
+    ...{ "systems.jobs": "jobs", "systems.jobs.cards": "today" },
     ...{ "systems.jobs.job": "job", "systems.jobs.barred": "locked" },
     // The pieces of a page, in `room/mirror/`.
     ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
@@ -293,7 +293,8 @@ const WITHOUT: Fields = [
   [Rounds, "decks lane"],
   // 3. A memo: worked out once from the map, or from what is in the fingerprint too, and thrown away when that changes. Whoever
   // asks sooner gets the same.
-  [Town, "asking havens"],
+  [Town, "havens"],
+  [Jobs, "asking"],
   [Stands, "blocks kerbs rooms shown sorted spots units walls watched wounds"],
   [Nearby, "carts doors houses kerbs panels rails stands walls"],
   [Ground, "known pieces"],
@@ -651,7 +652,9 @@ export function asksJob(live: LiveCity, who: string, id: JobId): string | null {
   }
 }
 /** The job that the group does now, with its step and how much they brought. Null: none. */
-export const jobIn = (town: Town) => town.jobs.now;
+export const jobIn = (town: Town) => town.systems.jobs.now;
+/** The people in the city who have a job for the group today, and did not give it out yet. */
+export const whoHasJobs = (town: Town) => town.systems.jobs.givers;
 /** The warehouse closest to a spot, and how its big door, its chain and the place for a van lie. */
 export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: Depot } {
   const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);

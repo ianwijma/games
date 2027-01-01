@@ -27,7 +27,7 @@ function start() {
   const pavement = vi.spyOn(town.ground, "pavement");
   const tells = (more: Partial<Told> | null) => {
     const plain = { day: 1, home: HOME, jobs: JOB_IDS, open: JOB_IDS };
-    town.today = more && { ...plain, ...more };
+    town.systems.jobs.cards = more && { ...plain, ...more };
   };
   tells(null);
   return { ...own, pavement, tells };
@@ -116,8 +116,8 @@ test("whoever plays alone asks the jobs of their own town, and does it there", (
   const { me, town } = start();
   expect(me.job).toBeNull();
   const sight = { can: "take", carries: false } as JobSight;
-  const sees = vi.spyOn(town.jobs, "sight").mockReturnValue(sight);
-  const does = vi.spyOn(town.jobs, "does").mockImplementation(() => {});
+  const sees = vi.spyOn(town.systems.jobs, "sight").mockReturnValue(sight);
+  const does = vi.spyOn(town.systems.jobs, "does").mockImplementation(() => {});
   expect(me.job).toBe(sight);
   expect(asked(sees, { me })).toEqual([["me"]]);
   expect(me.handles()).toBe(true);
@@ -129,7 +129,8 @@ test("whoever plays alone asks the jobs of their own town, and does it there", (
   ]);
   expect([chores.pries({ ...HANDS_OFF, run: false }), chores.works]).toEqual([false, false]);
   expect(asked(does, { me })).toEqual([
-    ["me", "take", true],
+    // Without a word about holding on: that is only asked of work.
+    ["me", "take"],
     ["me", "work", true],
     ["me", "work", false],
   ]);

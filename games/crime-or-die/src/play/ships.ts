@@ -431,7 +431,7 @@ export class Ships {
     for (const car of [...woken]) {
       const isThere = town.loose.includes(car);
       const far = town.closest(car.x, car.y)?.far ?? Number.POSITIVE_INFINITY;
-      if (isThere && (far < SLEEPS || town.driverOf(car) || town.jobs.keeps(car))) continue;
+      if (isThere && (far < SLEEPS || town.driverOf(car) || town.systems.jobs.keeps(car))) continue;
       // Nobody has to see how one that sank is on its round again.
       if (!isThere && (!isShip(car) || isBroken(car)) && far < SLEEPS) continue;
       if (car.vehicle.name === CRAFT.name && this.inSight(car)) continue;

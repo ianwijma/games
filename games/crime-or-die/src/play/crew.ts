@@ -149,11 +149,11 @@ export class Crews {
       const minds = { calm: true, told: true };
       const own: Company = { ship, minds, all: [], dead: [], seen: -CALMS };
       ships.set(car, own);
-      if (!town.jobs.keeps(car)) this.comes(own);
+      if (!town.systems.jobs.keeps(car)) this.comes(own);
     }
     for (const [car, own] of ships) {
       const isGone = !town.loose.includes(car) || isBroken(car);
-      if (isGone || (town.jobs.keeps(car) && !isDoomed(car))) {
+      if (isGone || (town.systems.jobs.keeps(car) && !isDoomed(car))) {
         for (const { w, jumped } of own.all) if (!jumped) town.flow.people.leave(w);
         for (const w of own.dead) town.flow.people.leave(w);
         [own.all, own.dead] = [own.all.filter((s) => s.jumped), []];

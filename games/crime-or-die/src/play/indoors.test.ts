@@ -919,7 +919,7 @@ describe("a till, a door and a chain", () => {
     expect(me.gateHere(), "too far from it").toBeNull();
     goes(hall, chain);
     // In a job it takes longer, and more hands.
-    const job = vi.spyOn(town, "jobOf").mockReturnValue({ work: {} } as never);
+    const job = vi.spyOn(town.systems.jobs, "sight").mockReturnValue({ work: {} } as never);
     expect(me.gateHere()).toBeNull();
     job.mockRestore();
     expect(me.openGate()).toBe(true);
@@ -1373,7 +1373,7 @@ describe("at home", () => {
   test("whoever has a job for them talks on the street, to who is on their feet", () => {
     const { me, hero, town } = start();
     const giver = { id: "swing-shift", name: "Al", x: hero.x + 2, y: hero.y, dx: 1, dy: 0 };
-    vi.spyOn(town, "givers", "get").mockReturnValue([giver] as never);
+    vi.spyOn(town.systems.jobs, "givers", "get").mockReturnValue([giver] as never);
     const talk = vi.fn();
     expect(me.offers(), "nobody shows it").toBeNull();
     me.talk = talk;
