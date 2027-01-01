@@ -101,13 +101,13 @@ You can walk about on three more, wherever they are: at their pier, on their rou
 
 - `play/vessel.ts` has the plan in metres of the ship itself: `a` along it to the bow, `b` to the right. `toMap` and `toShip` turn
   one into the other. The picture in `draw/ship.ts` follows the same plan.
-- `play/ships.ts` keeps them. Far away a ship is only a picture on its round (`traffic/rounds.ts`), that follows from the clock.
+- `play/ships.ts` keeps them: `town.systems.ships`, with the crew as `crews` and how one is lost as `spills`. Far away a ship is only a picture on its round (`traffic/rounds.ts`), that follows from the clock.
   From 190 metres it is a loose car of the family `boat` that steers itself, and it goes back at 430 metres.
 - **The deck** is a flat ramp at 6 metres in `Floors`, so walking, falling and landing work as everywhere. Containers and railings
   are walls at that height in `Stands.floating`, that move along with every step.
 - **Who goes along:** whoever plays does that on their own page (`World.carried`). Everybody else, bodies, fires, what somebody
   dropped and blood are moved by `Ships.drags` (feedback 341). Anything new that can lie on a deck has to be in that list. A page puts
-  what a message says on the same spot of the deck (`room/mirror/decks.ts`), because the ship lies somewhere else there by then.
+  what a message says on the same spot of the deck (`room/mirror/ships.ts`), because the ship lies somewhere else there by then.
 - A name such as `back:field:...` in the list of what is gone says that something is not gone any more.
 - **The crew** is in `play/crew.ts`: people in the crowd, moved by the owner's device. Those with a gun are guards (`play/guards.ts`), as in
   the jobs. `wayTo` finds the way between the containers. Who is dead is in the list of what is gone, as `crew:field:...`.
@@ -124,13 +124,11 @@ You can walk about on three more, wherever they are: at their pier, on their rou
   | Who asks         | What                                                                                                         |
   | ---------------- | ------------------------------------------------------------------------------------------------------------ |
   | The ship the oil | `spill` when it leaks or breaks, `light` at a blast, and `all`: what burns against its hull                  |
-  | The oil the ship | `town.ships.under`: on whose deck somebody stands. `roasts` of `Spills`: what the fires on that deck do then |
+  | The oil the ship | `systems.ships.under`: on whose deck somebody stands. `roasts` of its `spills`: what the fires on that deck do |
   | The oil          | The value `isShip` of `play/vessel.ts`: oil does not burn a container ship as it does a boat                 |
 
   **For part X07, when the ships move:** `isShip` and `bobs` stay in `play/`, in a small file. More than 50 lines ask the first, and
-  `play/depths.ts`, `play/town/rolling.ts` and `draw/loose.ts` the second. And the sea of paper in `features/oil/testoil.ts` makes a real
-  `Spills` and a real `Vessel`. Once those are in the folder of the ships, a test of one feature uses another one, and the guard is red: so
-  solve that before the run.
+  `play/depths.ts`, `play/town/rolling.ts` and `draw/loose.ts` the second.
 
   One step is three lines in `BEFORE` of `play/systems.ts`, in this order: the oil spreads and its fire runs, the ships leak and explode, and
   then it burns what lies in it.

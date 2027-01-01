@@ -368,6 +368,21 @@ describe("a report", () => {
     expect(calls.map((call) => call.map((v) => named(both, v)))).toEqual([args]);
   });
 
+  test("a container that they pull at over and over goes up once in two seconds, each of them", () => {
+    const { mirror, me, car } = open();
+    const send = vi.spyOn(mirror, "send");
+    const pulls = (n: number, later = 0) => {
+      mirror.now += later;
+      mirror.systems.ships.opens(me, car(n));
+    };
+    pulls(1);
+    pulls(1, 1.9);
+    pulls(4);
+    expect(send.mock.calls).toEqual([[["unbox", "c:1"]], [["unbox", "c:4"]]]);
+    pulls(1, 0.2);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
   test("none is forgotten here", () => {
     const known = new Set<unknown>([...ROWS.map((row) => row.sends[0]), ...OTHERS]);
     expect(packets.reports.map(([kind]) => kind).filter((k) => !known.has(k))).toEqual([]);
