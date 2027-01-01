@@ -4,7 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import type { Flow } from "./flow";
-import type { Walker } from "./people";
+import type { Walker } from "./walker";
 
 /** Rounded to a thousandth of a millimetre, so the last digit of a sine is no difference. What never ends stays apart from nothing. */
 export const codeOf = (v: unknown): string =>

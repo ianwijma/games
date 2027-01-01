@@ -8,12 +8,14 @@ import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
-import { FOLK, type Kind, type Look, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
+import type { Kind, Look } from "../people/look";
 import { dares, reactionTo, type Trouble, temperOf, toolOf } from "../people/temper";
 import { PLAIN, testSpot } from "../play/testspot";
-import { Body, Flow } from "./flow";
-import type { Foe, State, Walker } from "./people";
+import { Body } from "./body";
+import { Flow } from "./flow";
 import { codeOf, filmOf, stateOf } from "./testfilm";
+import type { Foe, State, Walker } from "./walker";
 
 vi.setConfig({ testTimeout: 60_000 });
 const holds = pinsIn(new URL("./hurt.json", import.meta.url));

@@ -7,13 +7,15 @@ import type { BlockAt } from "../map/finder";
 import { makeCity } from "../map/generate";
 import { defaults, type ZoneName } from "../map/settings";
 import { pinsIn } from "../map/testpins";
-import { FOLK, type Kind, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
+import type { Kind } from "../people/look";
 import { PLAIN, testSpot } from "../play/testspot";
 import { alleysOf } from "./alleys";
 import type { Area } from "./areas";
 import { Flow } from "./flow";
-import { outside, type Walker } from "./people";
+import { outside } from "./pavement";
 import { codeOf, filmOf, stateOf } from "./testfilm";
+import type { Walker } from "./walker";
 
 vi.setConfig({ testTimeout: 60_000 });
 const holds = pinsIn(new URL("./pavement.json", import.meta.url));
