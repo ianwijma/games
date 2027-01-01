@@ -1,8 +1,8 @@
 /**
- * What the town knows of people in shops, and who buys what somebody stole, on the town alone: how many blows somebody in there took and
- * whether that pays again, who lies there when somebody comes in, who walks in and out, and a car or a load that is sold. The shops, the
- * players and the buyers are made by hand, so everything stands right before or right behind the point where it begins to count. On a
- * guest's page: `room/townpage.test.ts`.
+ * What the town knows of people in shops, on the town alone: how many blows somebody in there took and whether that pays again, who lies
+ * there when somebody comes in, and who walks in and out. The shops and the players are made by hand, so everything stands right before or
+ * right behind the point where it begins to count. On a guest's page: `room/townpage.test.ts`. Who buys what somebody stole:
+ * `features/dealers/`.
  */
 import { expect, test, vi } from "vitest";
 import { vehicleOf } from "../../drive/vehicles";

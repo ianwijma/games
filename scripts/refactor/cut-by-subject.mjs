@@ -177,6 +177,7 @@ function isPlain(node, still = false) {
       (p) =>
         ts.isShorthandPropertyAssignment(p) ||
         ts.isMethodDeclaration(p) ||
+        (ts.isSpreadAssignment(p) && isPlain(p.expression, still)) ||
         (ts.isPropertyAssignment(p) && isPlain(p.initializer, still)),
     )
   );
@@ -503,6 +504,7 @@ const partsOf = (n) => {
 /** The name of a field, behind a dot or as a key. It stands for nothing by itself: only its letters count. */
 const isField = (id) =>
   (ts.isPropertyAccessExpression(id.parent) && id.parent.name === id) ||
+  (ts.isQualifiedName(id.parent) && id.parent.right === id) ||
   (ts.isPropertyAssignment(id.parent) && id.parent.name === id) ||
   (ts.isBindingElement(id.parent) && id.parent.propertyName === id);
 const COMMENTS = new WeakMap();

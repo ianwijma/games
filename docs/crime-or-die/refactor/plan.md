@@ -1078,7 +1078,7 @@ Each one waits for W1, X0, F5, F6 and F7, and for what the table adds. **The fir
 | X14  | helicopters | Helicopters               | F4             | —       |
 | X15  | army        | Army and tanks            | F4             | —       |
 | X16  | bins        | Hiding in bins            | —              | —       |
-| X17  | prison      | The prison                | —              | —       |
+| X17  | none        | The prison                | —              | X17 (9) |
 | X18  | fire        | Fire and hoses            | —              | —       |
 | X19  | shells      | Shells and weapons        | —              | X19 (3) |
 | X20  | glass       | Glass and wreckage        | —              | —       |
@@ -1090,7 +1090,7 @@ Each one waits for W1, X0, F5, F6 and F7, and for what the table adds. **The fir
 | X26  | banks       | Banks                     | —              | —       |
 | X27  | hotels      | Hotels                    | —              | —       |
 | X28  | transit     | Trams, metro and stations | —              | —       |
-| X29  | railway     | The railway               | —              | —       |
+| X29  | none        | The railway               | —              | X29 (9) |
 | X30  | garages     | Garages and tuning        | —              | —       |
 | X31  | dealers     | Buyers and wanted cars    | —              | —       |
 | X32  | day         | The day, quota and saves  | —              | X32 (5) |
@@ -1101,13 +1101,14 @@ The notes:
 
 1. **X08:** Oil and rafts share one flag byte: they stay one network part.
 2. **X13:** The biggest: the town names it 41 times. `police.ts` and `patrol.ts`, 1,100 lines each, are cut here.
-3. **X19:** `fight.ts` (966 lines) is cut here.
+3. **X19:** `fight.ts` (971 lines) is cut here, by subject: 428 lines are left, and seven pieces stand in `play/fight/`. Fighting is what a player does, so it stays in `play/`. The folder `features/shells/` is for what flies, explodes or burns on the ground.
 4. **X22:** `shops/inside.ts` (937 lines) is cut here, by subject, into `shops/inside/`. **It has no folder in `features/`:** people in shops belong to the building. Everybody indoors asks `Inside`, and `features/callers/` takes values from `visits.ts` and `comings.ts`, which a feature may not do from a feature. What was left for a folder was one file of 61 lines, `play/scuffles.ts`, and that is a part of who plays. Row 42 of [the decisions](decisions.md).
 5. **X32:** Jobs and the quota meet in the same lines of a tick: the owner of `game.ts` merges them one after the other. **The run of days is the round itself, and stays in the core:** `play/run.ts` says what others may ask of it, and
    `room/run.ts` how it goes on. Only what somebody sees and does of a day is in `features/day/`. The saves stay in `room/`, and what they did in all their lives (`stats`) is no part of a day.
 6. **X34:** Found by part F6 on 1 January 2027: it has marks, an app, a line at the top and a part of the round, and stood nowhere in this plan. All of it is in `features/hitlist/` now.
 7. **X04:** It was called "Phone callers" here. It is everybody who walks in and out of the shops, and who runs out of one and calls the police.
 8. **X33:** It was called "Snow and cash bags" here, with a folder `snow`. The snow was the job Snow Day, and that moved with the jobs (X03). What is left is what lies on the street to pick up, and the bags with cash.
+9. **X17 and X29 have no folder either.** The prison is a building with people in it: the police bring nobody there, and waking up in it is the code of a hospital bed, in `features/health/`. The railway is a piece of the map with trains on it, and what a player meets of it is in `features/transit/`. Row 43 of [the decisions](decisions.md).
 
 The order, from the pilot:
 
@@ -1118,11 +1119,13 @@ The order, from the pilot:
 
 #### X7 · What is left is the core
 
-Size M, done by the lead, no level.
+Size M, done by 1 coder, high. It was the lead's own: see row 44 of [the decisions](decisions.md).
 
 Waits for: X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X13, X14, X15, X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30, X31, X32, X33, X34
 
-- `town.ts`, `mirror.ts`, `city.ts` and the wire core: each under 800 lines.
+- `mirror.ts`, `city.ts` and the wire core: each under 800 lines.
+- `town.ts`: about 930 lines. A page replaces 51 of its methods, and the owner's device 9 more, so those have to stay on it. That is what part V2 takes away.
+- `play/world.ts` and `scenes/door.ts`: under 1,000 lines. Before the door is cut, tests prove that the lock still bites.
 - The race lines that the pilot left in the actions and the map marks are moved.
 - Test times are measured again.
 
@@ -1190,7 +1193,7 @@ Done when: None is over 800 lines, or the lead named it as data.
 #### Q5 · Rules, cars and score
 
 - `drive/vehicles.ts` 1,083; `nearby.ts` 978; `score.ts` 901; `room/game.ts` 885; `casino/baccarat.ts` 858.
-- The police files and `fight.ts` are cut with their features, in stage 6.
+- The police files are cut with their feature, and `fight.ts` by subject, in stage 6 (X13 and X19).
 
 Owns: Those five files
 
@@ -1338,21 +1341,21 @@ Done when: The guard says zero circles, with types too.
 
 ## The levels
 
-Every part that an agent does has a level: Opus 5.6 at extra high, high or medium. Parts for you or the lead have none. The counts include the parts of stage 9; without them they are 18, 74 and 21.
+Every part that an agent does has a level: Opus 5.6 at extra high, high or medium. Parts for you or the lead have none. The counts include the parts of stage 9; without them they are 18, 75 and 21.
 
 | Level      | Parts |
 | ---------- | ----- |
 | Extra high | 19    |
-| High       | 76    |
+| High       | 77    |
 | Medium     | 22    |
-| None       | 13    |
+| None       | 12    |
 
 The part ids of each level:
 
 - **Extra high:** L1, L2, U0, K1, K2, K3, K4, K5, X0, N1, N4, N6, S5, F1a, F5, F7, X13, X32, V2
-- **High:** L3a, L3b, L3c, L3d, L4, L5, L6, L7, G1, C3, C4a, C8, U9, K0, G3, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, N2, N3, S1, S2, S3, S4, S6, S7, F1b, F2, F3, F4, F6, F8, X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X14, X15, X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30, X31, X33, X34, Q6, Q9, M1, V1
+- **High:** L3a, L3b, L3c, L3d, L4, L5, L6, L7, G1, C3, C4a, C8, U9, K0, G3, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, N2, N3, S1, S2, S3, S4, S6, S7, F1b, F2, F3, F4, F6, F8, X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X14, X15, X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30, X31, X33, X34, X7, Q6, Q9, M1, V1
 - **Medium:** L0, L8, C2, C1, C4b, C6, U2, U3, U4, U5, U6, U10, U7, U8, U1, Q1, Q2, Q3, Q4, Q5, Q7, V3
-- **None:** A1, A2, A3, G2, C5, L9, W1, P1, X7, C7, P2, D1, R1
+- **None:** A1, A2, A3, G2, C5, L9, W1, P1, C7, P2, D1, R1
 
 ## The rules of the road
 
