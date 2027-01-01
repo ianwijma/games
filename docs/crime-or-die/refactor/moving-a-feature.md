@@ -76,15 +76,15 @@ git restore . && git clean -fd games                                       # onl
 
 Who takes a **value** from you is one of these. A type is never a problem: it goes to `types.ts`.
 
-| Who takes it                                                                        | What you do                                                                                                                                 |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                                                                                              |
-| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                                                                                           |
-| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Step 3 takes it out by name, see below                                                     |
-| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                                                                              |
-| `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                                                                                              |
+| Who takes it                                                                        | What you do                                                                             |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                                          |
+| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                                       |
+| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Step 3 takes it out by name, see below |
+| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                          |
+| `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                                          |
 | A weapon that you only name, such as `isWeapon` or `"rocket"`                       | It stays where it is. Weapons are `people/arms.ts` and `people/arms/`, by part F7       |
-| `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"                                                                          |
+| `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"                      |
 
 **`people/arms.ts` is a list,** so a feature takes no value from it. On the owner's device its `host.ts` asks the player: `hasGun` of `Visitor`, as in `features/hitlist/host.ts`. Who plays has no such getter on a page.
 
@@ -497,15 +497,15 @@ node_modules/.bin/biome check --diagnostic-level=error .
 
 **The proof compares the code and what is under `beside`. Look at the rest yourself:**
 
-| What                                                          | What the tool does                                                                      | What you do                                                                                     |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Another file that changed: a pin, `vitest.config.ts`, a page  | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT` | Read it. In the commit of the run there should be none                                          |
-| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                             | Take it out of that sheet first, in a pull request of its own                                   |
-| A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                | Change them. **Nothing turns red without it:** the test only loses its process of its own       |
-| A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                          | Change them                                                                                     |
-| The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                 | Read it again: it can tell of what is gone                                                      |
-| A glob in a test that would find your file no more            | The run stops, and names the test                                                       | Let that test look at both places, in a commit before the run. Only for a file that moves whole |
-| A file of which everything goes to `types.ts` by `moves`      | An empty file stays behind. With a comment above its imports the run stops: "No imports left below the comment" | Delete it, in the commit after the run. When it stops: move that file whole |
+| What                                                          | What the tool does                                                                                              | What you do                                                                                     |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Another file that changed: a pin, `vitest.config.ts`, a page  | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT`                         | Read it. In the commit of the run there should be none                                          |
+| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                                                     | Take it out of that sheet first, in a pull request of its own                                   |
+| A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                                        | Change them. **Nothing turns red without it:** the test only loses its process of its own       |
+| A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                                                  | Change them                                                                                     |
+| The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                                         | Read it again: it can tell of what is gone                                                      |
+| A glob in a test that would find your file no more            | The run stops, and names the test                                                                               | Let that test look at both places, in a commit before the run. Only for a file that moves whole |
+| A file of which everything goes to `types.ts` by `moves`      | An empty file stays behind. With a comment above its imports the run stops: "No imports left below the comment" | Delete it, in the commit after the run. When it stops: move that file whole                     |
 
 **Develop moved before you open?** Do not merge it into the run. Make the branch again on the new develop. The same for `part-out.mjs`: it only looked at the tests of the
 develop that it ran on.
