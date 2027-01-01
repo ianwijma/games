@@ -1,7 +1,8 @@
 /** A table with the whole game on it, for the tests that play on the runtime. */
 import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
+import * as maker from "../map/generate";
 import { hashText } from "../map/num";
 import type { City } from "../map/types";
 import { aimed } from "../play/aimed";
@@ -32,6 +33,25 @@ export function must<T>(v: T | null | undefined): T {
 /** The loose cars, without those that are parked somewhere because somebody wants them, or wants them gone. */
 export const looseIn = (live: LiveCity) =>
   live.town.loose.filter((c) => whichOf(c.from) < 0 && aimed(c.from) < 0);
+/**
+ * The city of the last table, and with which settings. Nearly all tests ask for the same small one, and making it was most of their time. Nobody
+ * changes a city, so the next table can stand on it. With one other setting the game makes its own, as always. It keeps only one.
+ */
+let kept: { key: string; city: City } | null = null;
+/** What `does` gives, and a city that is asked for in there is the one of before when that is the same one. */
+function onKept<T>(does: () => T): T {
+  const { makeCity } = maker;
+  const spy = vi.spyOn(maker, "makeCity").mockImplementation((settings) => {
+    const key = JSON.stringify(settings);
+    if (kept?.key !== key) kept = { key, city: makeCity(settings) };
+    return kept.city;
+  });
+  try {
+    return does();
+  } finally {
+    spy.mockRestore();
+  }
+}
 /** The game, the city its worker made last, and the head as that worker has it. */
 export function tracked() {
   const made: LiveCity[] = [];
@@ -46,7 +66,7 @@ export function tracked() {
     world: {
       ...world,
       create: (input: Parameters<typeof world.create>[0]) => {
-        const city = world.create(input);
+        const city = onKept(() => world.create(input));
         made.push(city);
         return city;
       },
