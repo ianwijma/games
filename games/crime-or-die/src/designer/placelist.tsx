@@ -1,7 +1,8 @@
 /** The list of all places, friends and bags with a search over it (row 283), for every app that does something with a place. */
 import { memo, useCallback, useMemo, useRef, useState } from "react";
+import type { Spot } from "../play/goal";
 import type { Place, PlaceGroup } from "../play/placepart";
-import { movingOf, placesOf, search } from "../play/places";
+import { movingOf, placesOf, search, spotOf } from "../play/places";
 import type { World } from "../play/world";
 
 /** Hundreds of buttons, so only drawn again when somebody types. */
@@ -31,7 +32,8 @@ export function PlaceList({
   more,
 }: {
   world: World;
-  pick: (place: Place) => void;
+  /** `where`: looks up where that is now. Null: it is not in this city. */
+  pick: (place: Place, where: () => Spot | null) => void;
   /** What moves, and is only in the list of this app. */
   more?: (world: World) => PlaceGroup;
 }) {
@@ -43,7 +45,7 @@ export function PlaceList({
   const moving = search([...movingOf(world), ...own], words);
   const now = useRef(pick);
   now.current = pick;
-  const same = useCallback((p: Place) => now.current(p), []);
+  const same = useCallback((p: Place) => now.current(p, () => spotOf(world, p.id)), [world]);
   return (
     <>
       <input

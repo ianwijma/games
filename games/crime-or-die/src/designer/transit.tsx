@@ -6,7 +6,6 @@ import { useState } from "react";
 import { titleOf } from "../map/board";
 import type { Ride } from "../map/journey";
 import type { Guide } from "../play/guide";
-import { spotOf } from "../play/places";
 import { farText } from "../play/placewords";
 import type { Transit } from "../play/transit";
 import type { World } from "../play/world";
@@ -138,8 +137,8 @@ export function TransitApp({
       )}
       <PlaceList
         world={world}
-        pick={(p) => {
-          const spot = spotOf(world, p.id);
+        pick={(p, where) => {
+          const spot = where();
           if (spot) go("transit", { name: p.name, ...spot });
           else setSorry(`${p.name} is not in this city`);
         }}

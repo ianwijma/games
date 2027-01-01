@@ -404,6 +404,9 @@
       "play/strays.ts",
       "play/systems.ts",
       "play/travel.ts",
+      "play/guide.ts",
+      "play/jobplace.ts",
+      "play/transit.ts",
       "play/ways.ts"
     ],
     [
@@ -433,7 +436,6 @@
       "traffic/sending.ts"
     ],
     ["scenes/bots.ts", "scenes/evening.ts", "scenes/long.ts"],
-    ["designer/navigate.tsx", "designer/transit.tsx"],
     ["scenes/compare.ts", "scenes/kit.ts"]
   ],
   "allowed": {

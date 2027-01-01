@@ -50,7 +50,6 @@ import type { Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import { Town } from "./town";
-import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { showsFrom } from "./upgrades";
 import { isShip, lookoutOf } from "./vessel";
@@ -80,7 +79,7 @@ import { Payouts } from "./world/payouts";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
-import { Transit } from "./world/transit";
+import { Transit, type Travelling } from "./world/transit";
 import {
   airportSpot,
   boatAt,
@@ -132,7 +131,7 @@ export interface Wish extends Steering {
 export class World extends Indoors implements Guest {
   readonly hero: Hero;
   readonly help: Help = { corners: true, street: null };
-  readonly travels: Travels | null;
+  readonly travels: Travelling;
   /** The time on the clock of the trams and trains. Who shows the world sets it. */
   time = 0;
   /** Cranes they work themselves, and what a forklift carries. */
@@ -195,7 +194,7 @@ export class World extends Indoors implements Guest {
   ) {
     super(town);
     const low = (px: number, py: number) => -(flow.hollows.at(px, py)?.z ?? 0);
-    this.travels = vehicles && new Travels(flow.city, vehicles, low);
+    this.travels = this.transit.starts(flow.city, vehicles, low);
     town.trains ??= vehicles;
     this.hero = {
       ...town.ground.pavement(x, y),

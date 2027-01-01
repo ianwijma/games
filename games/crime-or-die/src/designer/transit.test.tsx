@@ -251,7 +251,7 @@ describe("the app", () => {
 
 let leads: Leads | null = null;
 function Lead({ world }: { world: World | null }) {
-  leads = useGuide(world);
+  leads = useGuide(world, sayTransit);
   return null;
 }
 
