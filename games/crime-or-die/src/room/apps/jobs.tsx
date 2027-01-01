@@ -4,6 +4,9 @@ import { cardsOf } from "../../play/joblist";
 import { NO_JOBS } from "../../play/jobsight";
 import type { RoomApp } from "../apppart";
 import { OddJobs } from "../oddjobs";
+// Only until the run of `jobs-screen.mjs` is in: the app brought this along, and with it the order of loading stays what it was.
+import "../../sound/mixer";
+import "../oddjobs.css";
 
 export const oddJobs: RoomApp = {
   ...{ id: "jobs", name: "Odd Jobs", colour: "#ffd65c", icon: APP_ICONS.jobs },

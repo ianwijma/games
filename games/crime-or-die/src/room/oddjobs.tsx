@@ -6,6 +6,7 @@
 import type { PlayerId } from "@games/game";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useBeat } from "../designer/beat";
+import { moneyText } from "../designer/moneytext";
 import { GIVERS } from "../play/givers";
 import type { Goal } from "../play/goal";
 import { TWO_STARS } from "../play/jobconsts";
@@ -14,8 +15,6 @@ import type { Asked, JobBoard, JobId, JobNow, JobSight, JobStep } from "../play/
 import { farText } from "../play/placewords";
 import { raised } from "../play/upgrades";
 import { mixer } from "../sound/mixer";
-import "./oddjobs.css";
-import { moneyText } from "../designer/moneytext";
 import { type JobCall, NextPlace } from "./jobcall";
 import { SCREENS } from "./jobscreens";
 import type { RoomPage } from "./page";
