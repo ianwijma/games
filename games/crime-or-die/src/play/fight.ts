@@ -46,7 +46,7 @@ import { fuseOf, SPEED } from "./shells";
 import { endOf, outOf, roundAhead, type Stop } from "./shots";
 import type { Shove } from "./shove";
 import { further, isAtStreet, leaves, wayOf } from "./ways";
-import type { Wish } from "./world";
+import type { Wish, World } from "./world";
 
 /**
  * How another player has to be for a blow to land on them. "inside" and "gown" are on their feet in a building, and
@@ -106,6 +106,8 @@ export interface Trace extends Muzzle {
 }
 
 export class Fight extends Part {
+  /** Whoever it is of. Its pieces in `fight/` ask it, so here it is no secret: in every other part it is `protected`. */
+  declare readonly me: World;
   /** What is in their hands, by its number in `ARMS`, and what was before that. */
   armed = 0;
   private before = 1;
