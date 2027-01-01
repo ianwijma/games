@@ -40,7 +40,9 @@ skipped is a part of the next comparison.
 | It is meant: a rule changed, a known bug was fixed, a long scene has gone | Run the workflow by hand on `develop`, with `accept` on              |
 | A scene stops, or something is not as it always is and has no issue       | That is no difference but a fault. `accept` does not help: repair it |
 
-"New, so NOT compared" is a warning: the other commit could not play that scene, so nobody knows whether it changed.
+"New, so NOT compared" is a warning: the other commit could not play that scene, so nobody knows whether it changed. **When that is so for
+all of them it is red,** because then nothing was compared. It happens when the scenes ask the door for something new in the same merge that
+puts it there. So bring the door first, and let the scenes ask for it in a later merge.
 
 **With `accept`:**
 
@@ -64,7 +66,8 @@ red, until somebody accepts one.
 - **`--kept`** holds the numbers of the last commit that was fine, so usually only the new commit has to play. The other one plays too
   when the scenes, the version of Node or the machine are not the same as then. A commit that differs is not kept: so it stays red
   until somebody undoes it, and then it is the same again. `--accept` keeps a commit although it differs.
-- **It never ends green without a comparison.** With nothing kept and no other commit, or with this commit itself, it stops and says so.
+- **It never ends green without a comparison.** With nothing kept and no other commit, with this commit itself, with `--base` and no
+  `--against`, or when the other commit can play none of the scenes, it says so and is red.
 
 ## What they never reach
 
