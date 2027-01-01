@@ -1,4 +1,4 @@
-/** The programs that draw boxes and beams, and their shadows: see `solids.ts`. */
+/** The programs that draw boxes and beams, and their shadows: see `draw/solids.ts`. */
 import { DROWNS, PATTERN, PUFF_ROOM } from "../solids";
 import { SURFACE, SURFACE_COLOURS } from "../surfaces";
 import { BOX_INPUT, COMMON, LIGHT, SHEER } from "./shared";
@@ -36,7 +36,7 @@ vec3 solid() {
 }
 `;
 
-/** Boxes and beams: see solids.ts. */
+/** Boxes and beams. */
 export const SOLID_VERTEX = `${COMMON}${SOLID_INPUT}
 out vec3 vAt;         // metres along this side, metres up (or across a roof), and how high it is
 flat out vec4 vLook;

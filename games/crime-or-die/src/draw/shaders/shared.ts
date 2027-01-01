@@ -1,4 +1,7 @@
 /**
+ * What the programs of the graphics card share, as text. The programs themselves are beside this, one file for each thing that is drawn.
+ * **A program is put together while its file loads,** so none of these may be in a circle of imports: "undefined" would stand in the text.
+ *
  * The camera hangs straight above the map at `uEye.z` metres. A point at height z is drawn as if
  * seen from there, so tall buildings lean away from the middle of the screen by themselves.
  */

@@ -1,7 +1,7 @@
 /** The programs that draw buildings, and their shadows. */
 import { BOX_INPUT, COMMON, LIGHT, SHEER } from "./shared";
 
-/** The same as `CLOTH` in `meshes.ts`. */
+/** The same as `CLOTH` in `draw/meshes.ts`. */
 const AWNING_SKIN = 3;
 
 const BUILDING_INPUT = `${BOX_INPUT}

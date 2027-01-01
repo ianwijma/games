@@ -57,7 +57,7 @@ const [WET, FRESH, OLD]: [Colour, Colour, Colour] = [
   [214, 168, 112],
   [122, 88, 62],
 ];
-/** As the planks of a pier that still stands: see `SURFACE.planks` in `draw/art.ts`. */
+/** As the planks of a pier that still stands: see `SURFACE.planks` in `draw/surfaces.ts`. */
 const DECK: Colour = [124, 92, 68];
 /** The parts of piers that float around, with their boards across and a beam along every side: see `play/rafts.ts`. */
 export function drawRafts(life: Life, rafts: Rafts, view: Bounds) {

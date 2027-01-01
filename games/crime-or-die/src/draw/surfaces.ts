@@ -1,5 +1,7 @@
-/** What the ground looks like: the kinds of ground with their colours, and which of them lies where. Colours are as seen at dusk; the
- * time of day tints them. **A kind of ground is a number, its place in `SURFACES`,** in the meshes and in the text of the programs. */
+/**
+ * What the ground looks like: the kinds of ground with their colours, and which of them lies where. Colours are as seen at dusk; the
+ * time of day tints them. **A kind of ground is a number, its place in `SURFACES`,** in the meshes and in the text of the programs.
+ */
 
 export type Rgb = readonly [number, number, number];
 

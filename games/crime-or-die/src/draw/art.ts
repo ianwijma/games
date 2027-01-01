@@ -1,7 +1,7 @@
 /**
- * What things look like. Buildings have one row per design (`map/designs.ts` has their shape);
- * changing a row changes that building on the whole map. Colours are as seen at dusk; the time of
- * day tints them.
+ * What buildings look like. They have one row per design in `paint/`, in files with the names of those in `map/designs/`, that has their
+ * shape. Changing a row changes that building on the whole map. Colours are as seen at dusk; the time of day tints them.
+ * What the ground looks like is in `surfaces.ts`.
  */
 import { DESIGNS } from "../map/designs";
 import { BUSIER } from "./paint/busier";
