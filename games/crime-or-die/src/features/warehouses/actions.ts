@@ -1,6 +1,6 @@
 /** What somebody can do in a warehouse, and in a yard with supplies. */
-import type { ActionPart } from "../actionpart";
-import { jobCan } from "../jobcan";
+import type { ActionPart } from "../../play/actionpart";
+import { jobCan } from "../../play/jobcan";
 
 export const loads: ActionPart<"sack"> = (me, look) => {
   // Whoever has something to do for a job here is not asked for anything else.

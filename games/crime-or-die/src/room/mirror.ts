@@ -26,9 +26,8 @@ import { Town } from "../play/town";
 import { UPS } from "../play/upgrades";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
-import { type Company, shopId } from "../shops/company";
+import type { Company } from "../shops/company";
 import { homeOf } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import type { Body } from "../traffic/body";
@@ -833,13 +832,6 @@ export class Mirror extends Town {
     if (price !== null) this.paid = this.send(["sell"]);
     return price;
   }
-  /** It is off the ground at once. How much is on the truck now the owner's device says. */
-  override loadsUp(_by: Guest, k: Kerb, car: Loose): boolean {
-    if (!this.once(k.key)) return false;
-    this.stands.take(k.key, k.x, k.y);
-    this.send(["stock", k.key, this.refTo(car)]);
-    return true;
-  }
   override unloads(car: Loose, pad: Pad): number | null {
     const price = super.unloads(car, pad);
     if (price !== null) this.paid = this.send(["sell"]);
@@ -931,11 +923,6 @@ export class Mirror extends Town {
     if (this.now - (this.heldAt.get(car) ?? Number.NEGATIVE_INFINITY) < 2) return;
     if (how === null) car.moor = null;
     else car.moor ??= { x: car.x, y: car.y, rope: how === "tie" ? 0 : ROPE };
-  }
-
-  /** The owner's device opens it, and says so to everybody. */
-  override liftGate(_by: Guest | null, unit: Unit) {
-    this.send(["gate", shopId(hashText(unit.key))]);
   }
 
   override helpUp(friend: string) {

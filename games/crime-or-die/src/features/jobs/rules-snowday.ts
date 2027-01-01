@@ -271,7 +271,7 @@ export class SnowDay implements Running, Haul {
   /** Up it goes, and everybody in the street hears it. */
   private opens() {
     const { town, hall, minds } = this;
-    town.liftGate(null, hall);
+    town.systems.warehouses.liftGate(null, hall);
     this.opened = town.now;
     minds.calm = false;
     town.police.reported(this.front, true);

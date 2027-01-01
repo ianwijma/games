@@ -191,7 +191,8 @@ Building sites, yards and factories are full of things that nobody counts (L7, q
   truck. So a truck of your own does not have to go.
 - **Nobody calls the police for a pallet,** but when they see it themselves it is theft (heat 1).
 - **With the truck it is gone,** when that burns or sinks. After the owner reloads it is gone too: a save does not know of it.
-- **How it works:** the rules are in `play/stock.ts`, and the owner's device counts (`loadsUp` and `unloads` in `play/town.ts`).
+- **How it works:** loading is in `features/warehouses/`, and the owner's device counts (`loadsUp` in `rules.ts` there). What the load
+  pays is in `play/dealers.ts`, and `unloads` in `play/town.ts` sells it.
 
 ### Wanted cars
 

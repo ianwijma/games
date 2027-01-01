@@ -16,9 +16,7 @@ import type { Company } from "../shops/company";
 import { asksSide } from "../shops/den";
 import type { Inside } from "../shops/inside";
 import type { Foe } from "../shops/person";
-import { type Breaks, frontKey, liftKey } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
+import type { Breaks } from "../shops/pieces";
 import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import { Body } from "../traffic/body";
@@ -196,7 +194,6 @@ import {
   brawled,
   cut,
   isFloored,
-  loadsUp,
   opens,
   reaches,
   remembers,
@@ -447,19 +444,6 @@ export class Town {
   /** They want this step of an upgrade. False: nobody else keeps count of that, so it is theirs right away. */
   betters(_id: UpId, _step: number): boolean {
     return false;
-  }
-
-  // --- In a warehouse ---
-
-  /** Somebody pulls the chain of its big door. Up it goes, and until the next day the hall is a part of the street. */
-  liftGate(_by: Guest | null, unit: Unit) {
-    const { stands } = this;
-    const gate = stands.roomIn(unit).pieces.filter((p) => p.gate && !stands.taken.has(p.key));
-    if (gate.length === 0) return;
-    for (const key of [liftKey(unit), frontKey(unit)]) stands.take(key, unit.x, unit.y);
-    for (const p of gate) {
-      stands.take(p.key, ...onMapOf(unit, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2));
-    }
   }
 
   // --- In a casino: see `systems.casinos` ---
@@ -1084,9 +1068,6 @@ export class Town {
   }
   sell(car: Loose, pad: Pad): number | null {
     return sell(this, car, pad);
-  }
-  loadsUp(by: Guest, k: Kerb, car: Loose): boolean {
-    return loadsUp(this, by, k, car);
   }
   unloads(car: Loose, pad: Pad): number | null {
     return unloads(this, car, pad);

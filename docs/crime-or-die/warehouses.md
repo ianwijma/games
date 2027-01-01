@@ -31,6 +31,8 @@ feedback 212: see [jobs.md](jobs.md).
 - `shops/warehouse.ts` finds the halls and furnishes them. `depot` in the room has the big door, the chain, the lane and the place
   for a van, so a job knows where everything is.
 - The hall works like the ground floor of a mall, as a bank does: see `towerOf` in `shops/floors.ts`.
-- `liftGate` in `play/town.ts` opens the door: every piece of it goes into the list of what is gone, with the names `lift:` and
-  `front:` of that hall. A page asks for it with the report `gate`.
+- `features/warehouses/` has what somebody does there: the chain of the big door, and supplies out of a yard onto a truck. See
+  [day.md](day.md#supplies-and-machines). The building itself is not in there, because the jobs and the drawing use it too.
+- `liftGate` in `rules.ts` of that folder opens the door: every piece of it goes into the list of what is gone, with the names
+  `lift:` and `front:` of that hall. A page asks for it with the report `gate`.
 - `draw/depot.ts` draws the door from both sides, and the walls of the office.

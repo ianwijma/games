@@ -1,14 +1,14 @@
 /** The big door of a warehouse in a room: who opens it, who sees it, and what a save knows (feedback 213). */
 import { describe, expect, test, vi } from "vitest";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { roomOf } from "../shops/floors";
-import type { Depot } from "../shops/roomparts";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import { warehousesOf } from "../shops/warehouse";
-import { type Page, TestRoom } from "./testroom";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { type Page, TestRoom } from "../../room/testroom";
+import { roomOf } from "../../shops/floors";
+import type { Depot } from "../../shops/roomparts";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import { warehousesOf } from "../../shops/warehouse";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

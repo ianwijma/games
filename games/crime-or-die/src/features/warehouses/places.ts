@@ -1,7 +1,7 @@
 /** The warehouses, by the lane before their gate. */
+import type { PlacePart } from "../../play/placepart";
+import { byDoor } from "../../play/placewords";
 import { beforeGate } from "../../shops/warehouse";
-import type { PlacePart } from "../placepart";
-import { byDoor } from "../placewords";
 
 /** How many are in the list. */
 const MOST = 4;
