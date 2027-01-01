@@ -5,7 +5,7 @@
 import { Rng, hashText } from "../map/num";
 import { FOLK, lookOf } from "../people/folk";
 import type { Trouble } from "../people/temper";
-import { Comings, forget, type Leaver } from "./comings";
+import { Comings, type Leaver } from "./comings";
 import { shopId, type Company, type ShopFloor } from "./company";
 import { LIES } from "./duty";
 import { WALL } from "./grid";
@@ -25,6 +25,7 @@ import type { Unit } from "./unit";
 import { onMapOf } from "./units";
 import { PLACES, lookAt } from "./visits";
 import { floor, hear, lay, leavers, lies, panic, stagger } from "./inside/violence";
+import { clerkAt, handsUp } from "./inside/holdup";
 
 /** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
 export type Opened = "key" | "picked" | "kicked";
@@ -38,8 +39,6 @@ const NOTICES = 14;
 const ELBOWS = 0.75;
 /** Whoever has no hours at all only comes when somebody calls. */
 const isReserve = ({ crew }: Duty): boolean => crew.when?.length === 0;
-/** Metres from who stands at a till to who works there. */
-const CLERK = 4.5;
 
 export class Inside implements Company, ShopFloor {
   /**
@@ -172,26 +171,13 @@ export class Inside implements Company, ShopFloor {
     turn(p, da, db, dt);
   }
 
-  // --- A hold-up: see `features/holdups/player.ts` ---
+  // --- A hold-up: see `inside/holdup.ts` ---
 
-  /** Who works at the till that somebody stands at, on their feet. Null: nobody does now. */
   clerkAt(at: Point): Person | null {
-    let [best, least] = [null as Person | null, CLERK];
-    for (const p of this.people) {
-      if (!p.post || p.down > 0) continue;
-      const far = Math.hypot(p.a - at.a, p.b - at.b);
-      if (far < least) [best, least] = [p, far];
-    }
-    return best;
+    return clerkAt(this, at);
   }
-  /** Somebody points a gun at them: both hands in the air for so many seconds, and everybody else runs. */
   handsUp(p: Person, at: Point, seconds: number, foe: Foe | null = null) {
-    const far = Math.hypot(at.a - p.a, at.b - p.b) || 1;
-    const looks = { da: (at.a - p.a) / far, db: (at.b - p.b) / far };
-    forget(p);
-    Object.assign(p, { up: seconds, rush: 0, v: 0, path: [], ...looks });
-    // Who has the gun before their nose calls the police already.
-    this.panic(at, "gun", foe, "runs");
+    return handsUp(this, p, at, seconds, foe);
   }
 
   // --- In a station ---
