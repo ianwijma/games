@@ -30,7 +30,7 @@ function open() {
   };
   const under = (n: number) => {
     const { hero, town } = me(n);
-    return town.ships.under(hero.x, hero.y, hero.h);
+    return town.systems.ships.under(hero.x, hero.y, hero.h);
   };
   return { room, pages, me, put, under };
 }
@@ -89,7 +89,7 @@ test("both get on a ferry that sails, it goes on, and one of them takes the whee
   me(0).use();
   room.run(1);
   expect(room.live.guests.get("p0")?.hero.car).toBe(boat);
-  expect(room.live.town.ships.has(boat)).toBe(false);
+  expect(room.live.town.systems.ships.has(boat)).toBe(false);
   expect(under(1)?.car.vehicle.name).toBe("ferrywell");
 });
 

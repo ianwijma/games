@@ -120,10 +120,10 @@ describe("the wheel of a ferry", () => {
     const ferry = steal();
     // Nobody has to wait for it to come down again.
     run(4);
-    expect(town.ships.rampsOf(ferry)).toEqual([1, 0]);
+    expect(town.systems.ships.rampsOf(ferry)).toEqual([1, 0]);
     run(8, { gas: 1 });
     expect(speed(ferry)).toBeGreaterThan(3);
-    expect(town.ships.rampsOf(ferry)).toEqual([0, 0]);
+    expect(town.systems.ships.rampsOf(ferry)).toEqual([0, 0]);
     expect(hero.car).toBe(ferry);
   });
 

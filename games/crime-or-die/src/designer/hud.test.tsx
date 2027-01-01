@@ -268,7 +268,8 @@ const STATES: Record<string, readonly [state: () => void, also?: Also]> = {
     },
   ],
   "a ship that burns": [
-    () => studio.pretend(me.town.spills, "danger", () => ({ left: 0.6, aboard: true })),
+    () =>
+      studio.pretend(me.town.systems.ships.spills, "danger", () => ({ left: 0.6, aboard: true })),
   ],
   "in the back of their car": [() => law({ heat: 2, cuffs: true })],
   arrested: [

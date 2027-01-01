@@ -85,7 +85,7 @@ export class Page {
     this.world.time = now;
     while (this.played + STEP <= now + 1e-9) {
       this.played += STEP;
-      this.world.town.ships.clock = this.played;
+      this.world.town.systems.ships.clock = this.played;
       this.world.step({ ...HANDS_OFF, run: false, ...this.wish });
     }
   }

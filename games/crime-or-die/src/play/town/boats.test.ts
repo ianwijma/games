@@ -536,7 +536,7 @@ function sailing(more: Partial<Loose> = {}, name = "splashback") {
   const driverOf = vi.spyOn(town, "driverOf").mockReturnValue(driver);
   listens(town.systems.rafts, "ploughs");
   for (const what of ["crash", "flash", "offRound"]) listens(town, what);
-  listens(town.ships, "bumped");
+  listens(town.systems.ships, "bumped");
   listens(driver, "bumped");
   /** Runs into a raft that is so hard. */
   const hits = (...all: number[]) => {

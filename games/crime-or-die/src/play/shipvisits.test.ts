@@ -42,7 +42,7 @@ describe("container ships", () => {
       .spyOn(flow.rounds, "ships")
       .mockReturnValue([{ id: "x", x: 700, y: 200 } as never]);
     const real = [ship(4, 300), ship(5, 320, { damage: 100 }), ship(6, 340, {}, "bobber")];
-    vi.spyOn(town.ships, "all", "get").mockReturnValue(real);
+    vi.spyOn(town.systems.ships, "all", "get").mockReturnValue(real);
     const wet = vi.spyOn(town.ground, "wet").mockReturnValue(true);
     const known = () => me.cargoShips.map(({ id }) => id);
     expect(me.cargoShips).toEqual([
@@ -70,7 +70,7 @@ describe("container ships", () => {
   /** They ask for a ship that a friend is on, far away at sea. Nothing of it is there yet. */
   const goes = () => {
     const { me, hero, town, flow, run } = own;
-    vi.spyOn(town.crews, "tick").mockImplementation(() => {});
+    vi.spyOn(town.systems.ships.crews, "tick").mockImplementation(() => {});
     const [round, other] = flow.rounds.ships(flow.time);
     if (!round || !other) throw new Error("No two ships in this city");
     const { x, y } = round;
@@ -98,7 +98,7 @@ describe("container ships", () => {
     comes();
     Object.assign(hero, { down: 0.4, vz: 1 });
     run(STEP);
-    const [vessel] = town.ships.all;
+    const [vessel] = town.systems.ships.all;
     const [x, y] = vessel?.toMap(LADDER.a, SHIP.wide / 2 - 1.6) ?? [];
     expect(hero.x).toBeCloseTo(x ?? 0, 1);
     expect(hero.y).toBeCloseTo(y ?? 0, 1);
@@ -114,7 +114,7 @@ describe("container ships", () => {
     for (const sits of [false, true]) {
       own = start();
       const { me, hero, town } = own;
-      vi.spyOn(town.ships, "all", "get").mockReturnValue([
+      vi.spyOn(town.systems.ships, "all", "get").mockReturnValue([
         Object.assign(ship(4, 300), { toMap: () => [310, 205] }),
       ]);
       expect(me.visitShip("c4")).toBe(true);
@@ -137,7 +137,7 @@ describe("container ships", () => {
     first.vx = 30;
     run(STEP);
     expect(isUp()).toBe(true);
-    const vessel = town.ships.all.find((v) => v.car === second);
+    const vessel = town.systems.ships.all.find((v) => v.car === second);
     const [lx = 0, ly = 0] = vessel?.toMap(LADDER.a, SHIP.wide / 2 - 1.6) ?? [];
     expect(Math.hypot(hero.x - lx, hero.y - ly)).toBeLessThan(0.05);
   });
@@ -163,7 +163,7 @@ describe("container ships", () => {
     const small = goes();
     // Somebody can stand on this one too, and it is no container ship.
     const yacht = small.comes(0, "dead-weight");
-    const decks = vi.spyOn(small.town.ships, "all", "get");
+    const decks = vi.spyOn(small.town.systems.ships, "all", "get");
     small.run(0.3);
     expect(decks.mock.results.some(({ value }) => value[0]?.car === yacht)).toBe(true);
     // The top of its ladder would be fifty metres from here.

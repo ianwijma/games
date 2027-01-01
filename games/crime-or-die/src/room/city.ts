@@ -462,8 +462,8 @@ export class LiveCity {
     }
     const steps = Math.round(TICK / STEP);
     for (let k = 0; k < steps; k++) {
-      town.ships.clock = this.time - (steps - 1 - k) * STEP;
-      for (const v of all) this.sailsAlong(v, town.ships.clock);
+      town.systems.ships.clock = this.time - (steps - 1 - k) * STEP;
+      for (const v of all) this.sailsAlong(v, town.systems.ships.clock);
       town.begin();
       for (const { hero, pose } of all) {
         if (pose?.sprays && hero.car?.vehicle.name === "fire-engine") {
@@ -589,7 +589,7 @@ export class LiveCity {
     }
     if (kind === "ferry") {
       const n = Number(name);
-      return town.ships.ferryUnder(v.hero)?.n === n ? town.offLine(n) : null;
+      return town.systems.ships.ferryUnder(v.hero)?.n === n ? town.offLine(n) : null;
     }
     if (kind === "yard") {
       const h = town.haulers(x, y).find((o) => o.id === name);

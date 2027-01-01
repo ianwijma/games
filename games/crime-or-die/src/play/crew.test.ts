@@ -50,12 +50,12 @@ function start() {
     if (!r) throw new Error("No ship");
     go(r.x + 60, r.y + 60, 0);
     run(1);
-    const [ship] = town.ships.all;
+    const [ship] = town.systems.ships.all;
     if (!ship) throw new Error("It is not a real one");
     return ship;
   };
   const put = (ship: Vessel, a: number, b: number) => go(...ship.toMap(a, b), SHIP.deck);
-  const crew = (ship: Vessel) => town.crews.on(ship.car as Loose);
+  const crew = (ship: Vessel) => town.systems.ships.crews.on(ship.car as Loose);
   return { world, town, hero, run, near, put, go, crew, effects };
 }
 const kill = (w: Walker) => Object.assign(w, { state: "lie", hurt: true });
@@ -195,14 +195,14 @@ describe("a crew on every container ship", () => {
     // Away, until it is only a picture on its round again.
     go(SPOT.x, SPOT.y, 0);
     run(2);
-    expect(town.ships.all).toEqual([]);
+    expect(town.systems.ships.all).toEqual([]);
     expect(town.flow.people.walkers.filter((w) => w.duty)).toEqual([]);
     const back = near();
     expect((back.car as Loose).from).toBe(from);
     expect(crew(back).armed).toEqual([]);
     expect(crew(back).plain).toHaveLength(plain.length);
     // Only after a ship was lost there is a new one, with a new crew.
-    town.crews.renews(from, ship.car);
+    town.systems.ships.crews.renews(from, ship.car);
     go(SPOT.x, SPOT.y, 0);
     run(2);
     expect(crew(near()).armed).toHaveLength(armed.length);
@@ -256,7 +256,7 @@ describe("the teleport onto a ship", () => {
     for (const p of [places[2], places[0]]) {
       expect(teleport(world, p?.id ?? "")).toBe(true);
       run(2);
-      const ship = town.ships.under(hero.x, hero.y, hero.h);
+      const ship = town.systems.ships.under(hero.x, hero.y, hero.h);
       expect(ship).not.toBeNull();
       expect(hero.h).toBeCloseTo(SHIP.deck, 1);
       expect(hero.swims).toBe(false);

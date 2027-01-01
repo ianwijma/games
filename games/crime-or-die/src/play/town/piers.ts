@@ -14,7 +14,7 @@ export type Spot = { x: number; y: number };
 /** Whether that is still a ship, or a part of a pier, that somebody can stand on. */
 export function isAfloat(town: Town, on: Floating): boolean {
   return (
-    (town.ships.decks as Floating[]).includes(on) ||
+    (town.systems.ships.decks as Floating[]).includes(on) ||
     (town.systems.rafts.all as Floating[]).includes(on)
   );
 }

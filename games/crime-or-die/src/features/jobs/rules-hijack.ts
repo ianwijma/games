@@ -118,7 +118,8 @@ export class Hijack implements Running {
   /** A container ship that nobody steers, and the quay for it: the two that take the least time together. */
   private picks(): { ship: Vessel; quay: Quay } {
     const { town, jobs } = this;
-    const { ships, flow } = town;
+    const { flow } = town;
+    const { ships } = town.systems;
     const least = leastOf(jobs);
     const real = ships.all.filter(({ car }) => ships.has(car as Loose));
     const all: Sailing[] = [
@@ -277,7 +278,7 @@ export class Hijack implements Running {
     if (isDoomed(ship.car as Loose) && posted.length > 0) {
       // Nobody is paid for this. They jump like the rest of the crew (feedback 340).
       const all = posted.map((p) => p.guard.w);
-      town.crews.abandons(
+      town.systems.ships.crews.abandons(
         ship,
         all.filter((w) => !w.hurt),
       );
@@ -383,7 +384,7 @@ export class Hijack implements Running {
   /** Whatever it ran into has one of the containers now. */
   private bumps() {
     const { town, ship } = this;
-    const hard = town.ships.bumpOf(ship.car as Loose);
+    const hard = town.systems.ships.bumpOf(ship.car as Loose);
     if (!this.opened || hard < BUMP || town.now - this.bumped < AGAIN) return;
     this.bumped = town.now;
     if (this.brought + this.lost < this.total) this.lost++;

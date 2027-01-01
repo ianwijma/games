@@ -6,8 +6,10 @@ import { HULL } from "../minimap";
 export const ships = {
   id: "container ships",
   spots: ({ flow, town }) =>
-    [...flow.rounds.ships(flow.time), ...town.ships.all.map((v) => v.car)].map(({ x, y }): Pin => {
-      return { x, y, colour: HULL, kind: "ship", name: "Container ship" };
-    }),
+    [...flow.rounds.ships(flow.time), ...town.systems.ships.all.map((v) => v.car)].map(
+      ({ x, y }): Pin => {
+        return { x, y, colour: HULL, kind: "ship", name: "Container ship" };
+      },
+    ),
   big: { shows: "view" },
 } satisfies MarkPart;

@@ -25,7 +25,7 @@ const inTown = (n: number) => {
 };
 /** The ship as this page sees it. */
 const shipOf = (n: number): Vessel => {
-  const [ship] = at(n).town.ships.all;
+  const [ship] = at(n).town.systems.ships.all;
   if (!ship) throw new Error(`p${n} sees no ship`);
   return ship;
 };
@@ -62,7 +62,7 @@ describe("two on one ship", () => {
   beforeEach(() => open(2));
 
   test("both stand on its deck, on every device, for as long as it sails", () => {
-    expect(room.live.town.ships.all).toHaveLength(1);
+    expect(room.live.town.systems.ships.all).toHaveLength(1);
     const [own, before] = [shipOf(0), { x: shipOf(0).car.x, y: shipOf(0).car.y }];
     const spot = own.toShip(at(0).hero.x, at(0).hero.y);
     room.run(10);
@@ -74,7 +74,7 @@ describe("two on one ship", () => {
       expect(at(n).hero.swims).toBe(false);
       expect(inTown(n).h).toBe(SHIP.deck);
       // In the town they are a bit behind, because the news of where they are is on its way.
-      const [ship] = room.live.town.ships.all;
+      const [ship] = room.live.town.systems.ships.all;
       expect(ship?.holds(inTown(n).x, inTown(n).y, 3)).toBe(true);
     }
   });
@@ -102,9 +102,9 @@ describe("two on one ship", () => {
     at(0).use();
     room.run(0.6);
     expect(at(0).hero.car).toBe(ship.car);
-    expect(inTown(0).car).toBe(room.live.town.ships.all[0]?.car);
+    expect(inTown(0).car).toBe(room.live.town.systems.ships.all[0]?.car);
     // Nobody else can have it, and it does not steer itself any more.
-    expect(room.live.town.ships.has(inTown(0).car as never)).toBe(false);
+    expect(room.live.town.systems.ships.has(inTown(0).car as never)).toBe(false);
     const { dir } = ship.car;
     const before = shipOf(1).toShip(at(1).hero.x, at(1).hero.y);
     (pages[0] as Page).wish = { gas: 1, turn: 1 };

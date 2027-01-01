@@ -242,12 +242,12 @@ export function offRound(town: Town, r: Rounder): Loose {
   const car = town.free(vehicle, paintOf(r), r.dice, r.x, r.y, Math.atan2(r.dy, r.dx), from);
   [car.vx, car.vy] = [r.dx * r.v, r.dy * r.v];
   [car.aboard, car.driven, car.mates] = [[skipper(r.dice)], true, matesOn(vehicle, r.dice)];
-  town.ships.sailsOn(car, r);
+  town.systems.ships.sailsOn(car, r);
   return car;
 }
 /** A ferry that somebody takes the wheel of: it leaves its timetable. */
 export function offLine(town: Town, n: number): Loose {
-  return town.ships.offLine(n);
+  return town.systems.ships.offLine(n);
 }
 /** Whoever steers a boat steps onto the closest pier, or dives off it. And so does everybody in a car that fell in the water. */
 export function overboard(town: Town, car: Loose): Walker | null {

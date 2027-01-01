@@ -53,7 +53,9 @@ describe("what they stand on takes them along", () => {
     const own = start();
     const { me, hero, town } = own;
     const [was, now] = [lies(HERE.x, HERE.y, 0.5), lies(HERE.x + mx, HERE.y + my, 0.9)];
-    vi.spyOn(town.ships, "now").mockImplementation((on) => (on === was ? now : on) as Floating);
+    vi.spyOn(town.systems.ships, "now").mockImplementation(
+      (on) => (on === was ? now : on) as Floating,
+    );
     const afloat = vi.spyOn(town, "isAfloat").mockImplementation((on) => on === now);
     // Something else moved them a bit too.
     const [sx, sy] = [HERE.x + 1, HERE.y + 0.5];
@@ -165,7 +167,7 @@ describe("what they stand on is known after every step", () => {
     const car = { vehicle: vehicleOf("bobber") };
     const ship = { ...lies(HERE.x + 3, HERE.y - 2, DIR), car };
     const raft = lies(HERE.x - 1, HERE.y + 4, 0.7);
-    const under = vi.spyOn(town.ships, "under").mockReturnValue(ship as unknown as Vessel);
+    const under = vi.spyOn(town.systems.ships, "under").mockReturnValue(ship as unknown as Vessel);
     const rafts = vi.spyOn(town.systems.rafts, "under").mockReturnValue(raft as never);
     return { ...own, ship, raft, under, rafts };
   };
@@ -225,7 +227,7 @@ describe("up on a deck", () => {
     const { town, hero } = own;
     const get = vi.fn(() => ({}) as Loose);
     const way: Way = { x: hero.x + 4, y: hero.y - 3, h: 3.5, label: "Boat", low, get };
-    const ladder = vi.spyOn(town.ships, "ladder").mockReturnValue(way);
+    const ladder = vi.spyOn(town.systems.ships, "ladder").mockReturnValue(way);
     return { ...own, way, get, ladder };
   };
 
@@ -316,7 +318,7 @@ describe("off a low deck", () => {
     const at = lies(HERE.x, HERE.y, DIR);
     const plan = { from: FROM, to: TO, half: (n: number) => half + n / 100, ladder: null };
     const deck = { ...at, plan, toShip: at.toOwn };
-    const under = vi.spyOn(town.ships, "under").mockReturnValue(deck as unknown as Vessel);
+    const under = vi.spyOn(town.systems.ships, "under").mockReturnValue(deck as unknown as Vessel);
     const own_ = (x: number, y: number) => at.toOwn(x, y);
     const ground = vi.spyOn(town.ground, "at");
     // A bridge over it is dry everywhere, and only who asks what lies below that knows better.
@@ -468,7 +470,7 @@ describe("off a low deck", () => {
 test("the container beside their boat, that they can pull open", () => {
   const { me, town } = start();
   const box = {} as Loose;
-  const beside = vi.spyOn(town.spills, "beside").mockReturnValue(null);
+  const beside = vi.spyOn(town.systems.ships.spills, "beside").mockReturnValue(null);
   const opens = vi.spyOn(town.systems.ships, "opens").mockImplementation(() => {});
   expect([me.floating(), me.pullsOpen()]).toEqual([null, false]);
   expect(opens).not.toHaveBeenCalled();

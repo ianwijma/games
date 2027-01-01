@@ -46,7 +46,7 @@ function helm(me: World, car: Loose, wish: Wish) {
   town.sails(car, car.damage >= 100 ? HANDS_OFF : goes, boost);
   car.idle = 0;
   [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
-  const ship = isShip(car) ? town.ships.of(car) : null;
+  const ship = isShip(car) ? town.systems.ships.of(car) : null;
   if (ship) {
     // Nothing throws them off that. They stand at its wheel, high above the water.
     [hero.x, hero.y] = ship.toMap(HELM.a, HELM.b);
