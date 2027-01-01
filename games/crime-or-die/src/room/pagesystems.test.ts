@@ -170,6 +170,8 @@ const ON_A_PAGE: {
     ...{ drop: "same", grab: "same", bagsFor: "same", isFree: "same" },
     ...{ away: "same", keepAway: "same" },
   },
+  // Where those doors are follows from the map, and a page works it out by itself.
+  safehouses: { waterDoors: "same", byWater: "same" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */

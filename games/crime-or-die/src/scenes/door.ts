@@ -74,6 +74,7 @@ import { StationPlan } from "../play/stationplan";
 import { StationWalk } from "../play/stationwalk";
 import { Town } from "../play/town";
 import { Vessel } from "../play/vessel";
+import { Safehouses } from "../play/waterdoor";
 import { World } from "../play/world";
 import { Caught } from "../play/world/caught";
 import { Climbing } from "../play/world/climbing";
@@ -264,7 +265,8 @@ const WITHOUT: Fields = [
   [Rounds, "actors later"],
   [Works, "cells crew hauls later machines ways"],
   [FerryCars, "known"],
-  [Town, "berths byWater"],
+  [Town, "berths"],
+  [Safehouses, "byWater"],
   [Rafts, "sturdy"],
   // The same number as `ticks` of the ships in `Spills`, and a test asks for that: `room/spills.test.ts`.
   [Oil, "ticks"],
@@ -440,8 +442,8 @@ const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).st
 
 /**
  * Systems that have nothing but their town, and kinds of police that have nothing but the police. Nobody has to know that one is there, and
- * `MOVED` has nothing to put back. It may have a field `town` or `police`, and nothing else: as soon as somebody gives it another one it is in
- * the fingerprint. **But not a `#private` one, nor what stands behind a getter:** then all of the system is hidden. So each of them is here by
+ * `MOVED` has nothing to put back. It may have a field `town` or `police`, and what `WITHOUT` names of it: as soon as somebody gives it another
+ * one it is in the fingerprint. **But not a `#private` one, nor what stands behind a getter:** then all of the system is hidden. So each of them is here by
  * name. Whoever adds one says why, and a reviewer agrees.
  *
  * - The docks of the host: who works a crane, and what hangs on it, is with the players. Where its hook hangs is in `mine` of `Works`.
@@ -449,11 +451,13 @@ const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).st
  * - The army: how many tanks came and when the next one can is in the `files` of the police. Whom a medic helps and the gun of a tank are with
  *   their patrol, in `units`.
  * - The warehouses, on a page too: what is gone is in `taken` of `Stands`, and how much is on a truck is `load` of that car.
+ * - The safehouses, on a page too: where their doors at the water are follows from the map, until a pier breaks. From then on they are in
+ *   `aboutPiers`.
  */
-const KEEPS_NOTHING = [Docks, Helicopters, Army, Warehouses];
+const KEEPS_NOTHING = [Docks, Helicopters, Army, Warehouses, Safehouses];
 const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
-  Object.keys(o).every((name) => name === "town" || name === "police");
+  Object.keys(o).every((name) => name === "town" || name === "police" || withoutIn(o)?.has(name));
 
 /** How the fingerprint looks at the things of the game. */
 export const SHAPE: Shape = {
@@ -522,8 +526,9 @@ const arePiersWhole = ({ ground, systems }: Town): boolean =>
  */
 function aboutPiers(town: Town): object | undefined {
   if (arePiersWhole(town)) return undefined;
-  const [berths, doors, { sturdy }] = [town["berths"], town["byWater"], town.systems.rafts];
-  return { berths: Object.fromEntries(berths), doors, sturdy, docks: town.systems.dealers["pads"] };
+  const { rafts, dealers, safehouses } = town.systems;
+  const [berths, doors, { sturdy }] = [town["berths"], safehouses["byWater"], rafts];
+  return { berths: Object.fromEntries(berths), doors, sturdy, docks: dealers["pads"] };
 }
 /** When the next lorry can turn in at a gate. How a yard lies follows from the map, and is worked out at the first question. */
 function busyYards(freight: Freight): Readonly<Record<string, number>> {
