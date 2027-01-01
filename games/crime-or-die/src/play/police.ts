@@ -3,12 +3,10 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
-import { hash, hashText, unit } from "../map/num";
-import { heightAt } from "../map/terrain";
+import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
+import { hash, unit } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
-import { isHall, shopId, stopOf } from "../shops/company";
-import { densOf } from "../shops/den";
+import { isHall } from "../shops/company";
 import { KNOWN } from "../shops/lawconsts";
 import { lightAt } from "../sky/day";
 import type { Walker } from "../traffic/walker";
@@ -19,47 +17,7 @@ import { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import {
-  ALL_OUT,
-  ALL_ROUND,
-  ARM,
-  ARMY,
-  BARE,
-  BEHIND,
-  type Beat,
-  beatOf,
-  CALL,
-  CREEPS,
-  CRIMES,
-  type Crime,
-  crowdOf,
-  FACE,
-  FORCES,
-  type Force,
-  FROM_CAR,
-  FULL_BAG,
-  forHeat,
-  GO_IN,
-  HIDES,
-  HOLD,
-  IN_SHOP,
-  IN_STATION,
-  LASTS,
-  MOST_HEAT,
-  NEXT,
-  ONCE,
-  PAYS,
-  RUNS,
-  SLIPS,
-  type Strength,
-  TEAM,
-  UNLIT,
-  UNSEEN,
-  WAR,
-  WINDOW,
-  WORN,
-  WORSE,
-} from "./law";
+import { ALL_OUT, ALL_ROUND, ARM, ARMY, BARE, CALL, CREEPS, CRIMES, FACE, FORCES, FROM_CAR, FULL_BAG, HIDES, HOLD, IN_STATION, LASTS, MOST_HEAT, NEXT, ONCE, PAYS, RUNS, SLIPS, TEAM, UNLIT, UNSEEN, WAR, WINDOW, WORN, WORSE, beatOf, crowdOf, forHeat, type Beat, type Crime, type Force, type Strength } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { Patrol, type Place } from "./patrol";
@@ -71,13 +29,9 @@ import type { Eye, File } from "./policefile";
 import type { Premises } from "./premises";
 import { boxAhead } from "./shots";
 import type { Shot } from "./shove";
-import { StationFloor } from "./stationfloor";
-import { planOf } from "./stationplan";
-import { walkAt } from "./stationwalk";
+import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
-
-/** Spots of a station that they find out about in one look. */
-const DIGS = 500;
+import { floorOf, hasRoom, inDen, watches } from "./police/premises";
 /** Seconds until somebody calls for the same player again. */
 const QUIET = 6;
 /** The most seconds that somebody waits for a quiet moment to call, and among how many of those who saw it they are. */
@@ -445,66 +399,16 @@ export class Police implements Office {
     return true;
   }
 
-  // --- In a shop or a station: see `floor.ts` and `stationfloor.ts` ---
+  // --- In a shop or a station: see `police/premises.ts` ---
 
-  /** A station, once it is known where you can walk there. That takes a moment, so it goes a bit at a time. */
-  private stationOf(id: number): StationFloor | null {
-    const { flow } = this.town;
-    const { city, hollows } = flow;
-    let own = this.stops.get(id);
-    if (!own) {
-      const { island, stop } = stopOf(id);
-      const system = city.islands[island]?.transit.stops[stop]?.system;
-      if (!system) return null;
-      const walk = walkAt(city, island, stop, (x, y) => -(hollows.at(x, y)?.z ?? 0));
-      const street = (x: number, y: number) => heightAt(city.terrain, x, y);
-      own = new StationFloor(id, planOf(walk), system === "metro", street);
-      this.stops.set(id, own);
-    }
-    const { plan } = own;
-    if (!plan.ready && this.dug < this.now) {
-      this.dug = this.now;
-      plan.explore(DIGS);
-    }
-    return plan.ready && plan.exits.length > 0 ? own : null;
+  floorOf(who: Guest): Premises | null {
+    return floorOf(this, who);
   }
-  /**
-   * The shop or the station somebody is in, when officers can follow them there. Not into a safehouse, up an escalator or at their
-   * own place.
-   */
-  private floorOf({ shop, hero }: Guest): Premises | null {
-    if (shop === 0) return null;
-    if (isHall(shop)) return this.stationOf(shop);
-    let own = this.floors.get(shop);
-    if (!own) {
-      const { stands } = this.town;
-      const unit = stands.unitOf(shop, hero.x, hero.y);
-      const { den, level, civic } = unit?.mall ?? {};
-      if (!unit || den || (level ?? 0) !== 0 || civic?.site.what === "police") return null;
-      own = new Floor(unit, shop, stands);
-      this.floors.set(shop, own);
-    }
-    return own;
+  watches(floor: Premises, w: Walker, who: Guest): boolean {
+    return watches(this, floor, w, who);
   }
-  /** Whether somebody is in a safehouse. */
-  private inDen({ shop }: Guest): boolean {
-    const { city } = this.town.flow;
-    this.denIds ??= new Set(densOf(city).map((u) => shopId(hashText(u.key))));
-    return this.denIds.has(shop);
-  }
-  /** Whether an officer in there sees somebody. Behind a shelf or in another room nobody does. */
-  watches(floor: Premises, w: Walker, { hero }: Guest): boolean {
-    const [dx, dy] = [hero.x - w.x, hero.y - w.y];
-    const far = Math.hypot(dx, dy);
-    if (far > floor.sight) return false;
-    if (far > BEHIND && dx * w.dx + dy * w.dy < far * Math.cos(IN_SHOP.wide)) return false;
-    return floor.clear(w, hero);
-  }
-  /** Whether one more officer can go into this shop after somebody. */
-  hasRoom({ inside, heat }: File): boolean {
-    if (!inside) return false;
-    const there = this.units.reduce((sum, u) => sum + u.inShop(inside.id).length, 0);
-    return there < forHeat(GO_IN, heat);
+  hasRoom(file: File): boolean {
+    return hasRoom(this, file);
   }
 
   // --- Somebody calls ---
@@ -710,7 +614,7 @@ export class Police implements Office {
     }
     // On a train or in a station nothing changes, nor in a safehouse: that can be far from the water door they went in by. Where
     // they come out of the ground it counts again.
-    const rides = who.away && (who.shop === 0 || isHall(who.shop) || this.inDen(who));
+    const rides = who.away && (who.shop === 0 || isHall(who.shop) || inDen(this, who));
     if (!rides && between(file.circle, hero) > file.circle.r) this.lost(file);
   }
   /** Whoever lasts at heat 5 earns something, as long as they are really after them (row 329). */
