@@ -10,6 +10,7 @@ import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
 import type { Sits } from "../features/casino/types";
 import type { Hit as Errand } from "../features/hitlist/types";
+import type { WaterDoor } from "../features/safehouses/types";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
 import type { Caller } from "../shops/comings";
@@ -167,7 +168,6 @@ import type { Trains } from "./tracks";
 import type { Tune } from "./tuning";
 import type { SharedSteps } from "./upgrades";
 import type { Floating } from "./vessel";
-import type { WaterDoor } from "./waterdoor";
 
 /** Metres above or below the street from which something can be on the tracks of the railway. */
 const ON_STREET = 0.3;

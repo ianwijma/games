@@ -31,16 +31,16 @@ import { OIL } from "../features/oil/draw";
 import { POLICE } from "../features/police/draw";
 import { RACES } from "../features/races/draw";
 import { RAFTS, STUMPS } from "../features/rafts/draw";
+import { drawWaterDoors, drawWayOut } from "../features/safehouses/draw";
 import { drawPools, drawShells, drawShots } from "./arms";
 import { drawEffects } from "./effects";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
-import { drawRooms, drawWayOut } from "./indoors";
+import { drawRooms } from "./indoors";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
 import { drawOthers } from "./others";
 import type { Drawer, Drawing } from "./part";
-import { drawWaterDoors } from "./waterdoor";
 
 const mess = ({ life, world, clock }: Drawing) =>
   drawMess(life, world.flow, world.mess, clock, world.hero.h);

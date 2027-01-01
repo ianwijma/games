@@ -1,20 +1,21 @@
 /**
  * From where somebody can use the door of a safehouse at the water, with its many conditions one at a time, and what that does to them. How
- * that plays from begin to end: `waterdoor.test.ts`. With two at once: `safehouse.test.ts`.
+ * that plays from begin to end: `visit.test.ts`. With two at once: `player.test.ts`.
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { upFrom } from "../shops/den";
-import { onMapOf, unitsOf } from "../shops/units";
-import { APART } from "./height";
-import type { Loose } from "./loose";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
-import { when } from "./testwhen";
-import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
+import { STEP } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { APART } from "../../play/height";
+import type { Loose } from "../../play/loose";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { when } from "../../play/testwhen";
+import { upFrom } from "../../shops/den";
+import { onMapOf, unitsOf } from "../../shops/units";
+import { FROM_BOAT, STEPS_ON } from "./rules";
+import type { WaterDoor } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

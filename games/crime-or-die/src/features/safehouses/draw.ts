@@ -1,10 +1,12 @@
 /** The door of a safehouse at the water (row 135): a hatch in the ground, and the one it comes out of beside the front door inside. */
-import type { World } from "../play/world";
-import { HATCH, mirrored } from "../shops/den";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import type { Life } from "./life";
-import { type Colour, PATTERN, type Solids } from "./solids";
+import { denIn } from "../../draw/indoors";
+import type { Life } from "../../draw/life";
+import type { Street } from "../../draw/part";
+import { type Colour, PATTERN, type Solids } from "../../draw/solids";
+import type { World } from "../../play/world";
+import { HATCH, mirrored } from "../../shops/den";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
 
 /** The purple of a safehouse on the maps. */
 const PURPLE: Colour = [206, 156, 255];
@@ -54,9 +56,14 @@ export function drawWaterDoors(life: Life, { hero, town }: World, clock: number)
   }
 }
 /** The same hatch in the safehouse, when it has one. */
-export function drawHatch(s: Solids, unit: Unit, { town }: World) {
+function drawHatch(s: Solids, unit: Unit, { town }: World) {
   if (!town.waterDoors.some((d) => d.unit.key === unit.key)) return;
   const r = mirrored(unit, HATCH);
   const [x, y] = onMapOf(unit, (r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2);
   hatch(s.at(x, y, unit.ux, unit.uy), 0.05);
+}
+/** The door to the water in there. */
+export function drawWayOut({ life, world, indoors }: Street) {
+  const den = denIn(indoors);
+  if (den) drawHatch(life.inner, den, world);
 }

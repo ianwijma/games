@@ -104,6 +104,23 @@ test("what the pieces share is made once for each file, and what does something 
   assert.doesNotMatch(files.get("src/rest.test.ts"), /wheels|a car drives|sail/);
 });
 
+test("a type of what is made is said again by who uses it, and is not left behind in the shared file", () => {
+  const typed = (more) => {
+    const { old, plan } = small(
+      `const made = make();\ntype Made = typeof made;${more}`,
+      'test("own", (a: Made) => {});\ntest("other", (a: Made) => {});',
+    );
+    const into = plan.into.map((p, k) => ({ ...p, takes: [...p.takes, ["own", "other"][k]] }));
+    const files = cut(old, { ...plan, into });
+    assert.deepEqual(problems(old, files, { ...plan, into }), []);
+    for (const { file } of into)
+      assert.match(files.get(`src/${file}`), /\ntype Made = typeof made;/);
+    return files.get("src/testall.ts");
+  };
+  assert.doesNotMatch(typed(""), /type Made/);
+  assert.match(typed("\nconst all = (a: Made) => a;\nbeforeEach(() => all(made));"), /makes/);
+});
+
 test("without a shared file each piece has its own, and a list that nobody vouched for is made for each file", () => {
   const { shared, ...alone } = PLAN;
   const files = cut(OLD, alone);
@@ -284,6 +301,23 @@ test("what is made is made where it was: behind what stood above it, and before 
     () => cut(between.old, between.plan),
     /stands between what `makes` makes: vi\.stub/,
   );
+  // Only the first test uses this one, so it stays there. A list may stand in between, and something that is made may not.
+  const own = 'test("own", () => {\n  expect(all.length + made.length).toBe(1);\n});';
+  const list = (value) => {
+    const { old, plan } = small(
+      `const first = make();\nconst all = ${value};\nconst made = [first, make()];`,
+      own,
+    );
+    const into = plan.into.map((p, k) => (k ? p : { ...p, takes: ["one", "own"] }));
+    const files = cut(old, { ...plan, into });
+    assert.deepEqual(problems(old, files, { ...plan, into }), []);
+    return files.get("src/all.test.ts");
+  };
+  assert.match(
+    list("[first, 2]"),
+    /const \{ first, made \} = makes\(\);\nconst all = \[first, 2\];/,
+  );
+  assert.throws(() => list("[first, make()]"), /stands between what `makes` makes: const all/);
   const above = small(`${spy}\n${MADE}\nbeforeEach(() => {});`);
   const call = "const { made } = makes();";
   const text = cut(above.old, above.plan).get("src/all.test.ts");
