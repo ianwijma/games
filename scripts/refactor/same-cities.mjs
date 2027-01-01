@@ -382,7 +382,8 @@ async function misses(names) {
 
 // --- How long it takes ---
 
-const middle = (all) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)];
+/** Whatever else runs on the machine only makes it slower, so the quickest turn is the truest. */
+const quickest = (all) => Math.min(...all);
 async function clocks(root) {
   const { makeCity, withQuays, defaults } = await programOf(root);
   const [city, quays] = [[], []];
@@ -396,7 +397,7 @@ async function clocks(root) {
     city.push(half - start);
     quays.push(performance.now() - half);
   }
-  console.log(JSON.stringify({ city: middle(city), quays: middle(quays) }));
+  console.log(JSON.stringify({ city: quickest(city), quays: quickest(quays) }));
 }
 async function times(base, turns) {
   const all = { old: [], now: [] };
@@ -408,9 +409,9 @@ async function times(base, turns) {
   }
   for (const what of ["city", "quays"]) {
     const of = (side) => all[side].map((one) => one[what]);
-    const [old, now] = [middle(of("old")), middle(of("now"))];
+    const [old, now] = [quickest(of("old")), quickest(of("now"))];
     const part = (a, b) => `${(((b - a) / a) * 100).toFixed(1)}%`;
-    const halves = [0, 1].map((n) => middle(of("old").filter((_, k) => k % 2 === n)));
+    const halves = [0, 1].map((n) => quickest(of("old").filter((_, k) => k % 2 === n)));
     console.log(
       `${what}: ${old.toFixed(0)} ms before, ${now.toFixed(0)} ms now: ${part(old, now)}. Before against itself: ${part(...halves)}`,
     );
