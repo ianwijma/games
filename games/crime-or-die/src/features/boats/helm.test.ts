@@ -1,16 +1,16 @@
 /**
  * At the wheel of a boat: in which order the town is asked in one step, and two players with a boat each. All the rest of it stands in
- * `wheel.test.ts`, "at the wheel of a boat". How one sails: `town/boats.test.ts`.
+ * `wheel.test.ts`. How one sails: `rules.test.ts`.
  */
 import { expect, test, vi } from "vitest";
-import { HANDS_OFF } from "../drive/car";
-import { ROPE } from "../drive/drift";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { PLAIN, testSpot } from "./testspot";
-import { asked, newcomer, sameStreet } from "./teststreet";
-import type { Wish } from "./world";
+import { HANDS_OFF } from "../../drive/car";
+import { ROPE } from "../../drive/drift";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { asked, newcomer, sameStreet } from "../../play/teststreet";
+import type { Wish } from "../../play/world";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
@@ -26,8 +26,8 @@ function start() {
   boat.moor = null;
   const log: string[] = [];
   const notes = (what: string) => () => void log.push(what);
-  const sails = vi.spyOn(town, "sails").mockImplementation(notes("sails"));
-  vi.spyOn(town, "drifts").mockImplementation(notes("drifts"));
+  const sails = vi.spyOn(town.systems.boats, "sails").mockImplementation(notes("sails"));
+  vi.spyOn(town.systems.boats, "drifts").mockImplementation(notes("drifts"));
   const moors = vi.spyOn(town, "moors").mockImplementation((_, car, moor) => {
     log.push("moors");
     car.moor = moor;

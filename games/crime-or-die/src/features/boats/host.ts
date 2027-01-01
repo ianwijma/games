@@ -2,8 +2,8 @@
 import { ROPE } from "../../drive/drift";
 import { isBoat } from "../../drive/vehicles";
 import { isShip } from "../../play/vessel";
-import type { Handlers } from "../handler";
-import { BELIEVED, REACH } from "../reach";
+import type { Handlers } from "../../room/handler";
+import { BELIEVED, REACH } from "../../room/reach";
 
 export const BOATS = {
   moor(host, v, r) {

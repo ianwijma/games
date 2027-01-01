@@ -114,6 +114,7 @@ describe("orders", () => {
       expect(unit.spot === unit.car).toBe(true);
     }
     const walks = own.unit(own.someone(4), own.someone(7));
+    expect(walks.spot === walks.officers[0]?.w).toBe(true);
     (walks.officers[0] as Officer).w = null;
     expect(walks.spot === walks.officers[1]?.w).toBe(true);
     walks.officers = [];
@@ -137,6 +138,8 @@ describe("orders", () => {
     expect(unit.manned).toBe(false);
     a.w = null;
     expect([unit.manned, unit.inShop(0)]).toEqual([true, []]);
+    [a.w, b.w] = [b.w, null];
+    expect(unit.manned).toBe(true);
   });
 });
 
@@ -268,12 +271,14 @@ describe("what is left of them", () => {
   test("with nobody left their car is for whoever wants it, and who sat in the back is free", () => {
     const own = parked();
     const who = own.player(300);
+    const second = own.player(303);
     own.unit.officers = [];
-    own.unit.prisoners.push(who);
+    own.unit.prisoners.push(who, second);
     const frees = vi.spyOn(own.police, "frees");
     own.look(own.unit);
     expect([own.unit.gone, own.theirs.by, own.theirs.aboard]).toEqual([true, null, []]);
-    expect([frees.mock.calls.map(([w]) => w === who), own.unit.prisoners]).toEqual([[true], []]);
+    const all = frees.mock.calls.map(([w]) => [who, second].findIndex((one) => one === w));
+    expect([all, own.unit.prisoners]).toEqual([[0, 1], []]);
   });
   test("without a car and with nobody to go after they walk off, out of the shop first", () => {
     const own = open();
@@ -304,7 +309,7 @@ describe("what is left of them", () => {
     own.unit.vanish();
     expect([own.unit.gone, own.town.loose, own.flow.people.walkers]).toEqual([true, [], []]);
     const walks = own.unit ? open() : null;
-    const unit = walks?.unit(walks.someone(3)) as Patrol;
+    const unit = walks?.unit(walks.someone(3), walks.someone(5)) as Patrol;
     unit.vanish();
     expect([unit.gone, walks?.flow.people.walkers]).toEqual([true, []]);
   });
@@ -451,18 +456,21 @@ describe("a look", () => {
   });
   test("after a friend was freed they stand there for four seconds and do nothing", () => {
     const own = parked();
-    own.unit.leaveCar(1);
-    const [w] = walkersOf(own.unit) as [Walker];
-    Object.assign(w, { ...on(0, 30), v: 3, state: "fight" });
-    const before = { x: w.x };
+    own.unit.leaveCar();
+    const both = walkersOf(own.unit) as [Walker, Walker];
+    for (const [k, w] of both.entries()) {
+      Object.assign(w, { ...on(k, 30), v: 3, state: "fight" });
+    }
     Object.assign(own.unit, { dazed: own.town.now + 4 });
     Object.assign(own.theirs, { vx: 5, vy: 0 });
     const arms = vi.spyOn(own.police.army, "arms");
     own.look(own.unit, 39);
-    expect([w.x, w.v, w.state, own.unit.wish.brake]).toEqual([before.x, 0, "work", 1]);
-    expect(arms).not.toHaveBeenCalled();
+    for (const [k, w] of both.entries()) {
+      expect([w.x, w.v, w.state]).toEqual([HERE.x + k, 0, "work"]);
+    }
+    expect([own.unit.wish.brake, arms.mock.calls.length]).toEqual([1, 0]);
     own.look(own.unit, 2);
-    expect(w.v).toBeGreaterThan(0);
+    for (const w of both) expect(w.v).toBeGreaterThan(0);
     expect(arms.mock.calls.every(([u]) => u === own.unit)).toBe(true);
   });
   test("on their round each goes on along the pavement, and alone when the other one is gone", () => {
@@ -484,6 +492,20 @@ describe("a look", () => {
     Object.assign(second, { state: "walk" });
     own.look(unit);
     expect(second.state).toBe("walk");
+  });
+  test("on their round who still looks in a shop comes out of it first, and the other one goes on", () => {
+    const own = open();
+    const unit = own.unit(own.someone(0), own.someone(5));
+    unit.foot = true;
+    const [inside, outside] = unit.officers as [Officer, Officer];
+    const floor = { id: 7 } as Premises;
+    inside.floor = floor;
+    const indoors = vi
+      .spyOn(unit as unknown as { indoors(...given: unknown[]): void }, "indoors")
+      .mockImplementation(() => {});
+    own.look(unit);
+    expect(indoors.mock.calls).toEqual([[inside, inside.w, floor]]);
+    expect([inside.w?.state, outside.w?.state]).toEqual(["work", "back"]);
   });
 });
 
@@ -574,6 +596,27 @@ describe("to the station", () => {
         for (const w of walkersOf(unit)) Object.assign(w as Walker, { state });
       });
     expect([down("lie"), down("work")]).toEqual([[true], []]);
+  });
+  test("two in the back are both brought in, both there at once, or both free, in the same look", () => {
+    const both = (x: number, does: (own: Looks & { theirs: Loose }) => void = () => {}) => {
+      const own = rides(x, (o) => {
+        o.unit.takes(o.player(3));
+        does(o);
+      });
+      own.look();
+      expect(own.unit.prisoners).toEqual([]);
+      const at = (calls: readonly unknown[][]) =>
+        calls.map(([w]) => own.town.guests.findIndex((one) => one === w));
+      return [at(own.jails), at(own.frees)];
+    };
+    expect(both(476.1)).toEqual([[0, 1], []]);
+    const waits = ({ town }: Looks) => {
+      for (const who of town.guests) Object.assign(who, { givesIn: true });
+    };
+    expect(both(0, waits)).toEqual([[0, 1], []]);
+    const hurt = ({ theirs }: { theirs: Loose }) =>
+      void Object.assign(theirs, { damage: 10 + FREES });
+    expect(both(0, hurt)).toEqual([[], [0, 1]]);
   });
   test("everybody gets in first, for six seconds. Then nobody waits for who cannot get there", () => {
     const own = rides(0, ({ unit }) => unit.leaveCar());

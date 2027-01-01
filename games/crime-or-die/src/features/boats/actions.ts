@@ -1,6 +1,6 @@
 /** What somebody can do on, off and beside a boat, besides sailing it. */
-import type { ActionPart } from "../actionpart";
-import type { World } from "../world";
+import type { ActionPart } from "../../play/actionpart";
+import type { World } from "../../play/world";
 
 const ladder = (me: World) => me.ladder();
 
