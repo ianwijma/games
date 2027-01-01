@@ -68,8 +68,8 @@ function full() {
   me.machines.holds = must(mirror.numbered(7));
   mirror.step();
   hears(100.2);
-  const { shells, mess, effects, names } = mirror;
-  const { callers, dealers } = mirror.systems;
+  const { mess, effects, names } = mirror;
+  const { callers, dealers, shells } = mirror.systems;
   shells.launch(me, numberOfArm("rocket"), { ...HERE, h: 0, dir: -Math.PI / 2 }, 30, me.near, 0);
   mess.stains.push({} as never);
   dealers.sold.set("cab", 2);

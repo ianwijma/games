@@ -206,7 +206,7 @@ test("everything that flies: just out of it, on its way, and while it lies there
         const own = { x: 5, y: 3, h: 1, dir: 0.6, far: 12, shop: 0, rests: 0 };
         const { life, code } = page(calm);
         const all = [{ ...own, what, ...moment }];
-        drawShells(life, flow, worldOf({ town: { shells: { all } } }), 2.2);
+        drawShells(life, flow, worldOf({ town: { systems: { shells: { all } } } }), 2.2);
         return code();
       }),
     );
@@ -219,7 +219,8 @@ test("the light of what lies there blinks faster and faster, and the fire of a t
   const shows = (what: Shell["what"], more: Partial<Shell>) => {
     const own = { x: 5, y: 3, h: 1, dir: 0.6, far: 12, shop: 0, rests: 0, gone: 12, lies: 0 };
     const { life, code } = page();
-    drawShells(life, flow, worldOf({ town: { shells: { all: [{ ...own, what, ...more }] } } }), 2);
+    const shells = { all: [{ ...own, what, ...more }] };
+    drawShells(life, flow, worldOf({ town: { systems: { shells } } }), 2);
     return code();
   };
   const blinks = (what: Shell["what"], until: number) =>

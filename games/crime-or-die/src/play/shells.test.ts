@@ -20,7 +20,6 @@ function start() {
   const on = paperStreet();
   const shells = new Shells(on.town);
   Object.assign(on.town.systems, { shells });
-  Object.defineProperty(on.town, "shells", { value: shells });
   const ann = on.guest("ann", 0, 0);
   const sends = (
     id: ArmId,
@@ -114,7 +113,8 @@ describe("on its way", () => {
     const { shells, guest } = start();
     const [bob, cas] = [guest("bob", 5, 0, { shop: 77 }), guest("cas", 9, 0, { shop: 88 })];
     for (const who of [bob, cas]) {
-      for (const out of [false, true]) shells.shoots(who, numberOfArm("rocket"), EAST, 9, out);
+      // When nobody says so it does not go out of the window.
+      for (const out of [undefined, true]) shells.shoots(who, numberOfArm("rocket"), EAST, 9, out);
     }
     const all = shells.all.map((s) => [s.by === bob, s.near === bob.near, s.shop, s.out]);
     expect(all).toEqual([

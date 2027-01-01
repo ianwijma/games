@@ -1,6 +1,6 @@
 /**
  * Shots at somebody who plays, by who does not: whether one hits, how far past them it goes, what is in the way, and what it costs them or
- * their car. Everybody sees it. Also what flies on by itself, such as a rocket. How a bullet flies is in `play/shots.ts`. No screen.
+ * their car. Everybody sees it. Also what the army sends off, such as a rocket. How a bullet flies is in `play/shots.ts`. No screen.
  */
 import { STEP, speedOf } from "../../drive/car";
 import { hash, unit } from "../../map/num";
@@ -74,11 +74,10 @@ export function crack(town: Town, from: Muzzle, arm: number, shop = 0) {
 export function dice(town: Town): number {
   return unit(hash(town.thrown++, Math.round(town.now / STEP), 5, 211));
 }
-/** Sends off a rocket or a burning bottle, `far` metres. `out`: from the window on, out of the shop they are in. */
-export function launch(town: Town, by: Guest, arm: number, from: Muzzle, far: number, out = false) {
-  town.systems.shells.shoots(by, arm, from, far, out);
-}
-/** The army does that, at somebody who plays. `own`: the tank it comes out of. Every page has to see it. */
+/**
+ * The army sends off a rocket or a shell, at somebody who plays. `own`: the tank it comes out of. Every page has to see it, so the owner's
+ * device has its own version: `room/opentown.ts`. Who plays does that themselves: `shoots` of `town.systems.shells`.
+ */
 export function bombards(
   town: Town,
   at: Guest,

@@ -74,7 +74,8 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   Object.assign(hero, { car: null, rides: null });
   machines.holds = null;
 
-  const { shells, systems, effects } = mirror;
+  const { systems, effects } = mirror;
+  const { shells } = systems;
   // Away from the cars, so nothing stops it.
   shells.launch(me, numberOfArm("rocket"), { ...HERE, h: 0, dir: -Math.PI / 2 }, 30, me.near, 0);
   numbered(10).sunk = 0.1;
@@ -132,7 +133,7 @@ describe("a page only shows it", () => {
   test("a bottle that comes down leaves no fire, and a fire there does not go out by itself", () => {
     const pool = { ...near(5, 5), h: 0, left: 3, wide: 2.6, mine: false };
     const { mirror, me } = open({ pools: [pool] });
-    const { shells } = mirror;
+    const { shells } = mirror.systems;
     const left = shells.pools[0]?.left;
     shells.launch(null, numberOfArm("molotov"), { ...HERE, h: 0, dir: 0 }, 1, me.near, 0);
     let lay = 0;

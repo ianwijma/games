@@ -80,7 +80,6 @@ const ASKED = {
   smash: ["who", "push", "who"],
   tearDown: ["n", "at", "push", "n", "who"],
   trample: ["who", "push", "who"],
-  launch: ["who", "arm", "from", "n", "n"],
   torch: ["who", "push", "who"],
   scald: ["n", "n"],
   kindles: ["at", "n", "shop", "who"],
@@ -143,6 +142,9 @@ function stage(number: number) {
       if (name === "brawl") struck.push((all[0] as Inside).people[all[1] as number]);
     });
   }
+  vi.spyOn(town.systems.shells, "shoots").mockImplementation((...all) => {
+    log.push(`launch ${say(["who", "arm", "from", "n", "n"], all)}`);
+  });
   for (const [name, kinds] of Object.entries(LIT)) {
     vi.spyOn(town.systems.fire, name as "light").mockImplementation((...all: unknown[]) => {
       log.push(`${name} ${say(kinds, all)}`);

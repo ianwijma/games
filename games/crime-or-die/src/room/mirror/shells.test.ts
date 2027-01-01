@@ -20,7 +20,6 @@ function start() {
   const page = Object.assign(on.town, { send: (r: unknown) => sent.push(r) });
   const shells = new ShellsOnPage(page as unknown as PageTown);
   Object.assign(on.town.systems, { shells });
-  Object.defineProperty(on.town, "shells", { value: shells });
   // Out of the way: what others send off is of nobody here, so it would stop in her.
   const ann = on.guest("ann", -50, 0);
   /** News of one that flies here. */
@@ -40,7 +39,7 @@ test("what somebody sends off flies here at once, and goes up once. Of somebody 
   const { shells, guest, comes, sent, heard } = start();
   const bob = guest("bob", 3, 4, { shop: 77 });
   const from = { x: 3, y: 4, h: 2, dir: 0.6 };
-  shells.shoots(bob, numberOfArm("rocket"), from, 20, false);
+  shells.shoots(bob, numberOfArm("rocket"), from, 20);
   shells.shoots(bob, numberOfArm("grenade"), from, 9, true);
   comes("rocket");
   expect(shells.all.map((s) => [s.what, s.shop, s.far, s.by === bob])).toEqual([

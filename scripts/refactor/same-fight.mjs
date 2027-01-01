@@ -58,7 +58,7 @@ async function bundled(root) {
 /** What a fight asks of the town: to whom, how much and which way. */
 const ASKED = [
   ...["strike", "scald", "punch", "dent", "smash", "trample", "shootsInto", "bang", "flash"],
-  ...["launch", "torch", "kindles"],
+  ...["torch", "kindles"],
 ];
 /** From now on everything that it asks is in this list too. */
 function listens(town, all) {
@@ -70,14 +70,22 @@ function listens(town, all) {
     if (who >= 0) return `p${who}`;
     return [v.id, v.key, v.x, v.y, v.h, v.dir, v.a, v.b, v.way].filter((one) => one !== undefined);
   };
-  for (const what of ASKED) {
-    const does = town[what];
+  const hears = (of, what) => {
+    const does = of[what];
     if (typeof does !== "function") throw new Error(`The town has no ${what}`);
-    town[what] = (...given) => {
+    of[what] = (...given) => {
       asked.push([what, ...given.map(text)]);
-      return does.apply(town, given);
+      return does.apply(of, given);
     };
-  }
+  };
+  for (const what of ASKED) hears(town, what);
+  // Whether it goes out of a window is always said there on the one side, and only when it does on the other.
+  const { shells } = town.systems;
+  const { shoots } = shells;
+  shells.shoots = (by, arm, from, far, out = false) => {
+    asked.push(["shoots", ...[by, arm, from, far, out].map(text)]);
+    shoots.call(shells, by, arm, from, far, out);
+  };
   return asked;
 }
 

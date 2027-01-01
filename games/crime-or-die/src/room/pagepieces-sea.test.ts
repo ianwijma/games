@@ -65,8 +65,8 @@ describe("what lies on a deck", () => {
     own.hears(100.1, { cars: [ship], drops: [drop], bags: [bag], pools: [pool] });
     expect(own.numbered(7)).toBe(boat);
     const there = near(12, 4);
-    const { shells, systems } = own.mirror;
-    const { all: drops, marks } = systems.finds;
+    const { shells, finds } = own.mirror.systems;
+    const { all: drops, marks } = finds;
     expect([drops, marks, shells.pools]).toMatchObject([[there], [there], [there]]);
     expect(all).toHaveBeenCalledTimes(1);
   });

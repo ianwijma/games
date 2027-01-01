@@ -182,7 +182,7 @@ describe("a molotov", () => {
     expect(car.fuse).toBeLessThan(10);
     // Somebody else's fire hurts as much as your own.
     put(1, -30);
-    const { shells } = room.live.town;
+    const { shells } = room.live.town.systems;
     const own = { h: 0, left: 5, by: null, shop: 0, wide: POOL };
     shells.pools.push({ x: HERE.x - 30, y: HERE.y, ...own });
     room.run(1);

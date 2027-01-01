@@ -63,8 +63,9 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
   ];
 }
 /** Fire on the street, or in the shop they are in. Whatever came down there is gone then. */
-function hearPools({ me, shells }: PageHost, list: Near["pools"], hearing: Hearing) {
+function hearPools({ me, systems }: PageHost, list: Near["pools"], hearing: Hearing) {
   const shop = me?.shop ?? 0;
+  const { shells } = systems;
   const { pools } = shells;
   const burns = list.map(({ mine, ...p }) => {
     return { ...hearing.onDeck(p), by: mine ? me : null, shop };

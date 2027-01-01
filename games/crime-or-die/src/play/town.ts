@@ -135,7 +135,7 @@ import {
   tellsWhere,
   tuned,
 } from "./town/guests";
-import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
+import { bombards, crack, dice, shootsAt } from "./town/gunfire";
 import { crush, unstack } from "./town/lifting";
 import { covered } from "./town/overhead";
 import { isAfloat, type Spot, trample } from "./town/piers";
@@ -262,10 +262,6 @@ export class Town {
    */
   get drivers(): Systems["drivers"] {
     return this.systems.drivers;
-  }
-  /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
-  get shells(): Systems["shells"] {
-    return this.systems.shells;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -866,9 +862,6 @@ export class Town {
   dice(): number {
     return dice(this);
   }
-  launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
-    return launch(this, by, arm, from, far, out);
-  }
   bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {
     return bombards(this, at, arm, from, far, own);
   }
@@ -964,6 +957,7 @@ export class Town {
   scald(_friend: string, _much: number) {
     return scald(this, _friend, _much);
   }
+  /** Only to read: when no floor burns this is the list of the bottles itself, and not a copy. */
   get flames(): Pool[] {
     return flames(this);
   }

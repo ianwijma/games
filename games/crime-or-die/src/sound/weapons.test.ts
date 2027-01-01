@@ -60,7 +60,8 @@ test("what leaves, and what comes down and lies there before it goes off: only a
     const { gun } = armOf(n);
     if (!gun || gun.shot === "bullets" || gun.shot === "flame") return [];
     const shell = { x: 3, y: 0, h: 0, shop: 0, what: gun.shot, lies: 0 };
-    const { at, heard } = listens({ town: { shells: { all: [shell], pools: [] } } });
+    const town = { systems: { shells: { all: [shell], pools: [] } } };
+    const { at, heard } = listens({ town });
     const ear = shots.shells();
     ear.listen(at);
     // Nothing else ever lies there: it goes off where it lands.
@@ -83,7 +84,7 @@ test("what leaves, and what comes down and lies there before it goes off: only a
 test("a bottle that breaks: once, and not the fire of one thing in a shop, nor behind a wall", () => {
   const breaks = (wide: number, shop: number, first = false) => {
     const pools = [{ x: 3, y: 0, wide, shop }];
-    const { at, heard } = listens({ town: { shells: { all: [], pools } } });
+    const { at, heard } = listens({ town: { systems: { shells: { all: [], pools } } } });
     const ear = shots.shells();
     ear.listen({ ...at, first });
     ear.listen(at);
