@@ -4,12 +4,12 @@
  * with a bag in a real city are in `room/bags.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import type { Find } from "../shops/finds";
-import type { Drop } from "./drop";
-import type { Guest, Hero } from "./guest";
-import { Finds, MOST_DROPPED } from "./supplies";
-import type { Town } from "./town";
-import { earn } from "./town/guests";
+import type { Drop } from "../../play/drop";
+import type { Guest, Hero } from "../../play/guest";
+import type { Town } from "../../play/town";
+import { earn } from "../../play/town/guests";
+import type { Find } from "../../shops/finds";
+import { Finds, MOST_DROPPED } from "./rules";
 
 type Spot = { x: number; y: number };
 /** No street anywhere: the pavement is where the dice said, and then nothing lies there. */

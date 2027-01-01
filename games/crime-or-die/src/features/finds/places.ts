@@ -1,7 +1,7 @@
 /** Every bag with cash that lies somewhere, the closest first: those they dropped themselves, and those of the others. */
-import type { BagMark } from "../drop";
-import type { PlacePart } from "../placepart";
-import { bagName, farText } from "../placewords";
+import type { BagMark } from "../../play/drop";
+import type { PlacePart } from "../../play/placepart";
+import { bagName, farText } from "../../play/placewords";
 
 const bags = (mine: boolean): PlacePart<BagMark> => ({
   list({ town, hero }) {

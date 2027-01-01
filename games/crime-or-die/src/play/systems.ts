@@ -19,6 +19,7 @@ import { Dealers } from "../features/dealers/rules";
 import { Docks } from "../features/docks/rules";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
+import { Finds } from "../features/finds/rules";
 import { Fires } from "../features/fire/rules";
 import { Glass } from "../features/glass/rules";
 import { Helicopters } from "../features/helicopters/rules";
@@ -33,7 +34,6 @@ import { Warehouses } from "../features/warehouses/rules";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
-import { Finds } from "./supplies";
 import type { Day } from "./theday";
 import type { Town } from "./town";
 

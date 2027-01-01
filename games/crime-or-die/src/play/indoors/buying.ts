@@ -5,11 +5,11 @@ import type { Find } from "../../shops/finds";
 import type { Effect } from "../../shops/kind";
 import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../../shops/wear";
 import { isTooMuch, oneMore } from "../drink";
+import { isWeapon } from "../findable";
 import { dealsAt } from "../garage";
 import type { Indoors } from "../indoors";
 import type { Loose } from "../loose";
 import { Part } from "../part";
-import { isWeapon } from "../supplies";
 import { isShared } from "../upgrades";
 
 /** Seconds a coffee works. */

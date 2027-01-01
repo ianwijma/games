@@ -1,16 +1,16 @@
 /** Bags with cash (rows 342 and 343): who drops them, who picks them up, and what everybody sees of them. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { actionsOf, wanted } from "../play/actions";
-import { Guide } from "../play/guide";
-import { movingOf, spotOf } from "../play/places";
-import { MOST_DROPPED } from "../play/supplies";
-import { testSpot } from "../play/testspot";
-import { noOwn, noShared } from "../play/upgrades";
-import { type Page, TestRoom } from "./testroom";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { actionsOf, wanted } from "../../play/actions";
+import { Guide } from "../../play/guide";
+import { movingOf, spotOf } from "../../play/places";
+import { testSpot } from "../../play/testspot";
+import { noOwn, noShared } from "../../play/upgrades";
+import { type Page, TestRoom } from "../../room/testroom";
+import { MOST_DROPPED } from "./rules";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

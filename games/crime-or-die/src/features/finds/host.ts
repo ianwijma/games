@@ -1,8 +1,8 @@
 /** The bags with cash: somebody puts theirs down or loses it, picks one up, or takes what a friend has who lies there. */
 import { BESIDE } from "../../people/health";
-import type { Handlers } from "../handler";
-import type { Host } from "../part";
-import type { Visitor } from "../visitor";
+import type { Handlers } from "../../room/handler";
+import type { Host } from "../../room/part";
+import type { Visitor } from "../../room/visitor";
 
 /** All they have on them lies there now, in a bag. */
 function empty({ town }: Host, v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {

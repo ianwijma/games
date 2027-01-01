@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type Box, turnTo } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { Finds } from "../features/finds/rules";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
@@ -11,8 +12,8 @@ import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
 import type { Drop } from "../play/drop";
 import { boxAhead, roundAhead, trace } from "../play/shots";
-import { FIRST_AID, Finds } from "../play/supplies";
 import { testSpot } from "../play/testspot";
+import { FIRST_AID } from "../play/world/finding";
 import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";
 

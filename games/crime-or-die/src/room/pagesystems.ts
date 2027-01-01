@@ -35,6 +35,7 @@ import { DealersOnPage } from "../features/dealers/page";
 import { DocksOnPage } from "../features/docks/page";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
+import { FindsOnPage } from "../features/finds/page";
 import { FiresOnPage } from "../features/fire/page";
 import { Glass } from "../features/glass/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
@@ -48,7 +49,6 @@ import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { FindsOnPage } from "./mirror/finds";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 

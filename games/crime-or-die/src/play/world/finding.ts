@@ -4,8 +4,8 @@
  */
 import { FULL } from "../../people/health";
 import type { Find } from "../../shops/finds";
+import { isWeapon } from "../findable";
 import { Part } from "../part";
-import { FIRST_AID, isWeapon } from "../supplies";
 
 export class Finding extends Part {
   /** What they picked up last, and how often that happened: for who shows it. */
@@ -27,3 +27,5 @@ export class Finding extends Part {
     return true;
   }
 }
+/** How much better the green box makes you. */
+export const FIRST_AID = 40;

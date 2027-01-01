@@ -1,15 +1,15 @@
 /** The bag with all the cash that somebody has on them: when they can pick one up or put theirs down, where it falls, and that of a friend. */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Friend } from "../people/health";
-import type { Drop } from "./drop";
-import type { Wall } from "./kerb";
-import { BODY } from "./shove";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
-import { when } from "./testwhen";
+import { STEP } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { Friend } from "../../people/health";
+import type { Drop } from "../../play/drop";
+import type { Wall } from "../../play/kerb";
+import { BODY } from "../../play/shove";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { when } from "../../play/testwhen";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
