@@ -90,7 +90,7 @@ export function loadInto(
   for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
   for (const [name, x, y] of log) {
     town.stands.gone(name, x, y);
-    town.holdups.wasShut(name, x, y);
+    town.systems.holdups.wasShut(name, x, y);
   }
   for (const { keys, ...at } of rafts) {
     const part = keys.map((key) => town.ground.planks.of(key)).filter((p) => p !== undefined);

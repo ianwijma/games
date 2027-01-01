@@ -71,9 +71,6 @@ export const EVENTS = {
     if (caller) page.callers.met(e.shop, caller);
     if (caller) page.me?.knows(e.shop)?.comings.welcomes(caller, e.door);
   },
-  holdup(page, e, myself) {
-    if (e.by !== myself) page.me?.seesHoldup(e.shop, e.stall);
-  },
 
   // --- Shots and explosions ---
 

@@ -279,7 +279,7 @@ export class Aims {
     const { kind, key = "" } = hit;
     if (kind === "store") {
       if (robbed.some((r) => r.by === v && r.key === key && r.most)) return "mine";
-      if (town.holdups.isBusy(v, key)) return "there";
+      if (town.systems.holdups.isBusy(v, key)) return "there";
       if (town.stands.taken.has(`shut:${key}`)) return "gone";
       const [island = 0, index = 0] = key.split(":").map(Number);
       const house = whole && this.live.housesOn(island).find((h) => h.index === index);

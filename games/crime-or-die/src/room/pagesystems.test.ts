@@ -56,6 +56,11 @@ const ON_A_PAGE: {
     // What a hook finds comes loose there by `unpark` and the like, and those send. What `lifts` is for, no page is told.
     ...{ liftable: "same", lifts: "same" },
   },
+  holdups: {
+    ...{ holdsUp: "page", letsTillGo: "page" },
+    // For the owner's device alone: a page calls none of these.
+    ...{ begins: "same", ends: "same", isBusy: "same", wasShut: "same" },
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */

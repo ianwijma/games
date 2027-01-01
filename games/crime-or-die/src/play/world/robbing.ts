@@ -45,7 +45,7 @@ export class Robbing extends Part {
     const { shop, till, clerk } = here;
     const { hero, town } = this.me;
     if (!this.me.holdup) {
-      town.holdsUp(this.me, shop.unit, stallOf(shop.room, till));
+      town.systems.holdups.holdsUp(this.me, shop.unit, stallOf(shop.room, till));
       this.me.holdup = { ...here, much: tillOf(this.me.flow.city, till), part: 0 };
     }
     const [x, y] = shop.toMap(clerk.a, clerk.b);
@@ -71,6 +71,6 @@ export class Robbing extends Part {
     const { holdup } = this.me;
     if (!holdup) return;
     [this.me.holdup, this.letGo] = [null, this.me.town.now];
-    this.me.town.letsTillGo(this.me, Math.min(1, holdup.part));
+    this.me.town.systems.holdups.letsTillGo(this.me, Math.min(1, holdup.part));
   }
 }

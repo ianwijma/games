@@ -51,7 +51,6 @@ import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import type { Hit as Errand } from "./hitlist";
-import { Holdups } from "./holdups";
 import { type HoseLine, Hoses } from "./hoses";
 import { type JobId, Jobs } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
@@ -276,7 +275,6 @@ export class Town {
   readonly casinos = new Casinos(this);
   /** Who walks into a shop, and who comes out of it. */
   readonly callers = new Callers(this);
-  readonly holdups = new Holdups(this);
   readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
   readonly guests: Guest[] = [];
@@ -539,13 +537,14 @@ export class Town {
 
   // --- A hold-up: see `holdups.ts` ---
 
-  /** They point a gun at whoever stands behind the till of this shop: which one of that floor, or -1 when it has only one. */
-  holdsUp(by: Guest, floor: Unit, stall: number) {
-    this.holdups.begins(by, floor, stall);
+  get holdups(): Systems["holdups"] {
+    return this.systems.holdups;
   }
-  /** They let go of it: they have this part of what was in there. */
+  holdsUp(by: Guest, floor: Unit, stall: number) {
+    this.systems.holdups.holdsUp(by, floor, stall);
+  }
   letsTillGo(by: Guest, part: number) {
-    this.holdups.ends(by, part);
+    this.systems.holdups.letsTillGo(by, part);
   }
 
   // --- In a hotel: see `burglary.ts` ---
