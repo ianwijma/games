@@ -322,7 +322,7 @@ describe("what hangs on their hook", () => {
     expect([mirror.numberOf(loose), mirror.refTo(loose)]).toEqual([0, "thing:3"]);
     // One that is gone goes nowhere by itself.
     mirror.remove(loose);
-    mirror.goesAlone(loose, 2);
+    mirror.releases(loose, 2);
     expect([mirror.numberOf(loose), mirror.cars.has(loose)]).toEqual([0, false]);
   });
 

@@ -29,7 +29,7 @@ import { isDeepStrictEqual, parseArgs } from "node:util";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const GAME = join(ROOT, "games/crime-or-die");
-const OWN = /\/src\/(?:room\/(?:wire|parts|wire\/\w+)|features\/\w+\/wire[\w-]*)\.ts$/;
+const OWN = /\/src\/(?:room\/(?:bytes|wire|parts|wire\/\w+)|features\/\w+\/wire[\w-]*)\.ts$/;
 /** Something odd for every place of what a page says. */
 const ODD = [null, "x", "", true, -1, 0.5, 1e12, [], {}];
 
@@ -48,15 +48,19 @@ const plant = values.plant && JSON.parse(values.plant);
 
 const sideIn = (id) => /\?side=(\w+)$/.exec(id ?? "")?.[1];
 const loaded = { was: [], is: [] };
+let isPlanted = false;
 function textOf(side, file) {
   const commit = SIDES[side];
   const text = commit
     ? git("show", `${commit}:${file.slice(ROOT.length + 1)}`)
     : readFileSync(file, "utf8");
-  if (!plant || side !== "is" || !file.endsWith(plant.file)) return text;
+  if (!plant || side !== "is" || file !== join(GAME, "src", plant.file)) return text;
   if (text.split(plant.from).length !== 2) throw new Error(`Not there once: ${plant.from}`);
+  const other = text.replace(plant.from, () => plant.to);
+  if (other === text) throw new Error(`That changes nothing: ${plant.from}`);
   console.log(`PLANTED: ${plant.from} => ${plant.to}`);
-  return text.replace(plant.from, () => plant.to);
+  isPlanted = true;
+  return other;
 }
 
 const { createServer } = await import(
@@ -100,6 +104,7 @@ const [was, is] = await Promise.all(
   ["was", "is"].map((side) => server.ssrLoadModule(`/src/room/wire.ts?side=${side}`)),
 );
 if (was.packNear === is.packNear) throw new Error("That is twice the same wire");
+if (plant && !isPlanted) throw new Error(`The new side does not load ${plant.file}`);
 console.log("The old side:", loaded.was.sort().join(" "));
 console.log("The new side:", loaded.is.sort().join(" "));
 

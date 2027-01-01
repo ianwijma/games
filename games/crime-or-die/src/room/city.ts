@@ -528,7 +528,7 @@ export class LiveCity {
       if (out) this.town.bang(out.x, out.y, v);
       else if (heard) this.town.bang(p.x, p.y, v);
       // And everybody in that shop knows who it was.
-      if (p.shop !== 0) this.town.callers.loud(v, p.shop, p.x, p.y);
+      if (p.shop !== 0) this.town.systems.callers.loud(v, p.shop, p.x, p.y);
     }
     // Some guns shoot more often than their page tells how they are.
     if (gun?.shot === "bullets" && v.pose?.arm === p.arm) {

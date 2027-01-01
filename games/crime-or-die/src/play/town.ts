@@ -12,7 +12,7 @@ import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
-import type { Caller, Leaver } from "../shops/comings";
+import type { Caller } from "../shops/comings";
 import type { Company } from "../shops/company";
 import { asksSide } from "../shops/den";
 import type { Inside } from "../shops/inside";
@@ -32,7 +32,6 @@ import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { Burglaries } from "./burglary";
-import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
@@ -222,7 +221,6 @@ import {
   brawled,
   cut,
   isFloored,
-  leaves,
   loadsUp,
   opens,
   reaches,
@@ -274,8 +272,6 @@ export class Town {
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
-  /** Who walks into a shop, and who comes out of it. */
-  readonly callers = new Callers(this);
   readonly holdups = new Holdups(this);
   readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
@@ -1190,9 +1186,6 @@ export class Town {
   }
   opens(place: Inside) {
     return opens(this, place);
-  }
-  leaves(by: Guest, place: Inside, who: Leaver) {
-    return leaves(this, by, place, who);
   }
   welcomes(shop: number, caller: Caller, door: number) {
     return welcomes(this, shop, caller, door);

@@ -56,6 +56,13 @@ const ON_A_PAGE: {
     // What a hook finds comes loose there by `unpark` and the like, and those send. What `lifts` is for, no page is told.
     ...{ liftable: "same", lifts: "same" },
   },
+  callers: {
+    sees: "page",
+    // What a page remembers of the shops, and throws away in the night.
+    ...{ met: "same", fled: "same", forgets: "same", opens: "same" },
+    // Nobody asks a page who shot last, so there it does not matter that it is written down.
+    ...{ leaves: "same", loud: "same" },
+  },
   banks: { deposit: "page" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];

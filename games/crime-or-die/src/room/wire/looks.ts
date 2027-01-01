@@ -1,19 +1,12 @@
 /** How a car and a person look, in as few bytes as they need. The order of the lists in here is part of the wire. */
 import { FLEET, TRAILERS, type TrailerName } from "../../drive/vehicles";
-import { ALLEY_FOLK, CREW, FOLK, YARD_FOLK } from "../../people/folk";
+import { KINDS } from "../../people/dressed";
 import type { Head, Item, Kind, Look } from "../../people/look";
 import type { Reader, Writer } from "../bytes";
-import type { Dressed } from "./events";
 import type { CarLook } from "./near";
 
 const FLEET_AT = new Map(FLEET.map((v, i) => [v.name, i]));
 export const TRAILER_NAMES = Object.keys(TRAILERS) as TrailerName[];
-const KINDS: Kind[] = [
-  ...FOLK,
-  ...Object.values(ALLEY_FOLK),
-  ...Object.values(YARD_FOLK),
-  ...Object.values(CREW),
-];
 const HEADS: Head[] = [
   ...(["hair", "long", "bun", "bald", "cap", "sunhat", "hardhat", "beanie"] as const),
   ...(["chef", "helmet", "party", "band", "hood", "drivercap"] as const),
@@ -74,9 +67,3 @@ export function readFolkLook(r: Reader): { look: Look; hangs: boolean } {
 }
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;
-export const dressedAs = ({ kind, ...look }: Look): Dressed => ({ kind: kind.name, look });
-/** And back again. Null: this page knows nobody like that. */
-export function lookFrom({ kind, look }: Dressed): Look | null {
-  const own = KINDS.find((k) => k.name === kind);
-  return own ? { ...look, kind: own } : null;
-}

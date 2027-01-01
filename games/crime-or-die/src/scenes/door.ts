@@ -11,6 +11,7 @@ import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { Docks } from "../features/docks/rules";
 import { Races } from "../features/races/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
@@ -57,7 +58,6 @@ import { StationPlan } from "../play/stationplan";
 import { StationWalk } from "../play/stationwalk";
 import { Supplies } from "../play/supplies";
 import { SwingShift } from "../play/swing";
-import { SYSTEM_CLASSES } from "../play/systems";
 import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
@@ -164,6 +164,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
   /** `Town`, and all that is in it: that of the host and that of every page. */
   town: {
     ...{ "systems.drivers": "drivers", "systems.shells": "shells", "systems.races": "races" },
+    "systems.callers": "callers",
     // What only a page has of it was a field of the page itself.
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
     ...{ "systems.docks.cranes": "cranes", "systems.docks.doubts": "doubts" },
@@ -395,11 +396,15 @@ const OUT: ReadonlySet<string> = new Set(["out"]);
 const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).startsWith("lane ");
 
 /**
- * A system that has nothing but its town, such as the docks of the host: all that it knows is with the players and in the map. Nobody has to
- * know that it is there, and `MOVED` has nothing to put back. As soon as somebody gives it a field it is in the fingerprint.
+ * Systems that have nothing but their town. Nobody has to know that one is there, and `MOVED` has nothing to put back. As soon as somebody
+ * gives it a field it is in the fingerprint. **But not a `#private` one, nor what stands behind a getter:** then all of the system is hidden.
+ * So each of them is here by name. Whoever adds one says why, and a reviewer agrees.
+ *
+ * - The docks of the host: who works a crane, and what hangs on it, is with the players. Where its hook hangs is in `mine` of `Works`.
  */
+const KEEPS_NOTHING = [Docks];
 const keepsNothing = (o: object): boolean =>
-  Object.values(SYSTEM_CLASSES).some((Kind) => o instanceof Kind) &&
+  KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
   Object.keys(o).every((name) => name === "town");
 
 /** How the fingerprint looks at the things of the game. */
