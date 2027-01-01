@@ -697,23 +697,23 @@ _The gang next door parked six fine cars in a row. The press is open until six._
 
 A job is a list of steps. Every step has a place, a thing to do, and what makes it fail. So a new job is mostly a page of data.
 
-| Part                                      | Jobs that use it                             | Grows from                                | Work   | Built with    |
-| ----------------------------------------- | -------------------------------------------- | ----------------------------------------- | ------ | ------------- |
-| A. Board, steps, marker and clock         | All 19                                       | `room/run.ts`, `room/apps.tsx`            | Medium | Slow Money    |
-| B. Drop-off and equal split               | All 19                                       | The mats of `play/dealers.ts`             | Small  | Slow Money    |
-| C. A guard who shoots                     | 1, 2, 3, 4, 8, 19                            | The officers of `play/patrol.ts`          | Medium | Slow Money    |
-| D. A thing you carry, that can lose value | 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14          | The bags of `features/finds/`             | Medium | Slow Money    |
-| E. A vehicle that holds those things      | 2, 3, 5, 6, 7, 8, 11, 14                     | `Loose` in `play/world.ts`                | Small  | Slow Money    |
-| F. Hold a button: a door, a lock, a hose  | 1, 2, 3, 5, 11, 12, 18                       | Helping a friend up, `play/health.ts`     | Small  | Slow Money    |
-| G. An alarm that slowly fills             | 2, 3, 4, 5, 6, 8, 11, 12, 13, 14, 15, 16, 19 | The caller in `features/police/`          | Small  | Snow Day      |
-| H. Waves with a rest                      | 1, 2                                         | How patrol cars leave, `play/patrol.ts`   | Small  | Snow Day      |
-| I. Rivals in cars                         | 2, 9, 18                                     | `play/chase.ts`                           | Small  | Snow Day      |
-| J. A hall you drive into                  | 2                                            | `play/garages.ts`                         | Medium | Snow Day      |
-| K. Another clue on every phone            | 1, 4, 15, 17                                 | `near` in `room/wire.ts`                  | Small  | Swing Shift   |
-| L. A load that stays on a truck           | 4, 9, 10, 12                                 | `carry` in `features/docks/player.ts`     | Medium | Swing Shift   |
-| M. Boats you steer                        | 1                                            | `drive/car.ts`, `traffic/rounds.ts`       | Large  | Boats         |
-| N. A ship you walk on while it sails      | 1                                            | `play/height.ts`, riding a tram           | Large  | Ship Happens  |
-| O. The same people inside for everybody   | 11, and better for 5 and 13                  | `shops/shift.ts`                          | Large  | Interest Free |
+| Part                                      | Jobs that use it                             | Grows from                              | Work   | Built with    |
+| ----------------------------------------- | -------------------------------------------- | --------------------------------------- | ------ | ------------- |
+| A. Board, steps, marker and clock         | All 19                                       | `room/run.ts`, `room/apps.tsx`          | Medium | Slow Money    |
+| B. Drop-off and equal split               | All 19                                       | The mats of `play/dealers.ts`           | Small  | Slow Money    |
+| C. A guard who shoots                     | 1, 2, 3, 4, 8, 19                            | The officers of `play/patrol.ts`        | Medium | Slow Money    |
+| D. A thing you carry, that can lose value | 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14          | The bags of `features/finds/`           | Medium | Slow Money    |
+| E. A vehicle that holds those things      | 2, 3, 5, 6, 7, 8, 11, 14                     | `Loose` in `play/world.ts`              | Small  | Slow Money    |
+| F. Hold a button: a door, a lock, a hose  | 1, 2, 3, 5, 11, 12, 18                       | Helping a friend up, `play/health.ts`   | Small  | Slow Money    |
+| G. An alarm that slowly fills             | 2, 3, 4, 5, 6, 8, 11, 12, 13, 14, 15, 16, 19 | The caller in `features/police/`        | Small  | Snow Day      |
+| H. Waves with a rest                      | 1, 2                                         | How patrol cars leave, `play/patrol.ts` | Small  | Snow Day      |
+| I. Rivals in cars                         | 2, 9, 18                                     | `play/chase.ts`                         | Small  | Snow Day      |
+| J. A hall you drive into                  | 2                                            | `play/garages.ts`                       | Medium | Snow Day      |
+| K. Another clue on every phone            | 1, 4, 15, 17                                 | `near` in `room/wire.ts`                | Small  | Swing Shift   |
+| L. A load that stays on a truck           | 4, 9, 10, 12                                 | `carry` in `features/docks/player.ts`   | Medium | Swing Shift   |
+| M. Boats you steer                        | 1                                            | `drive/car.ts`, `traffic/rounds.ts`     | Large  | Boats         |
+| N. A ship you walk on while it sails      | 1                                            | `play/height.ts`, riding a tram         | Large  | Ship Happens  |
+| O. The same people inside for everybody   | 11, and better for 5 and 13                  | `shops/shift.ts`                        | Large  | Interest Free |
 
 **First A, B, D and E.** With those four you can carry something from here to there and get paid. Then C, and it is a job.
 
