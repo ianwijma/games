@@ -73,9 +73,9 @@ function start() {
   const nothing = () => {};
   const spies = {
     nearTo: vi.spyOn(town, "nearTo").mockReturnValue(street.nearby),
-    breakIn: vi.spyOn(town, "breakIn").mockImplementation(nothing),
-    ram: vi.spyOn(town, "ram").mockImplementation(nothing),
-    over: vi.spyOn(town, "over").mockReturnValue(false),
+    breakIn: vi.spyOn(town.systems.drivein, "breakIn").mockImplementation(nothing),
+    ram: vi.spyOn(town.systems.drivein, "ram").mockImplementation(nothing),
+    over: vi.spyOn(town.systems.drivein, "over").mockReturnValue(false),
     trample: vi.spyOn(town, "trample").mockImplementation(nothing),
     smash: vi.spyOn(town, "smash").mockImplementation(nothing),
     flash: vi.spyOn(town, "flash").mockImplementation(nothing),
@@ -1022,7 +1022,8 @@ test("first a shop, then walls, things, fences, other cars, yards, the traffic, 
   ];
   for (const name of names) {
     const gives = { haulers: [], tractors: [], planes: [], over: true }[name as string] ?? null;
-    vi.spyOn(town, name).mockImplementation((() => {
+    const of = name in town ? town : town.systems.drivein;
+    vi.spyOn(of as typeof town, name as "smash").mockImplementation((() => {
       order.push(name);
       return gives;
     }) as never);
