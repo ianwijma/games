@@ -1,5 +1,5 @@
 /** The helicopter of the police or the army, on the small map. */
-import { ARMED, LAW } from "../law";
+import { ARMED, LAW } from "../lawcolours";
 import { lawAt } from "../lawmark";
 import type { MarkPart } from "../markpart";
 
