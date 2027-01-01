@@ -20,13 +20,6 @@ export const door = changes(
     else out.play("slide", { loud: 0.7 });
   },
 );
-/** They get on a tram or a train. */
-export const ride = changes(
-  ({ travels }) => (travels?.now?.kind === "ride" ? travels.now.title : null),
-  ({ out }, now, was) => {
-    if (now !== was && now) out.play("gong");
-  },
-);
 export const climbs = changes(
   ({ climbPart }) => climbPart !== null,
   (at, now, was) => {

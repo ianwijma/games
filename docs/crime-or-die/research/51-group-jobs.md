@@ -44,7 +44,7 @@ our own code and docs. I = my own idea or first guess. All jobs, names, seconds 
 | Hospitals with lifts, a morgue and a golden bed                   | `shops/hospitaltower*.ts`                                        | Get Well Soon                                   |
 | Hotels with floors, a lift and a piano                            | `shops/hotel.ts`                                                 | Suite Dreams                                    |
 | A casino floor with tables, slots and a cage                      | `shops/casino.ts`                                                | House Money                                     |
-| Trams, trains, metro and buses by a timetable                     | `play/travel.ts`, `play/transit.ts`                              | Fare Play                                       |
+| Trams, trains, metro and buses by a timetable                     | `features/transit/rules.ts`, `rules-plan.ts`                     | Fare Play                                       |
 | Planes that land, taxi, park and leave                            | `traffic/planes.ts`                                              | Baggage Claim                                   |
 
 **And what is not there, though you might expect it:**

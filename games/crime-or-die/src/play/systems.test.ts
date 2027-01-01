@@ -36,7 +36,7 @@ test("a step goes in the order of the game", () => {
     ...["fire.spread.step(STEP)", "blows.step", "paysOut", "drivers.step(STEP)", "casinos.step"],
     ...["callers.step", "holdups.step(STEP)", "burglaries.step(STEP)", "jobs.step", "races.step"],
   ]);
-  expect(called(AFTER)).toEqual(["ships.step(STEP)", "spikes", "police.fly(STEP)"]);
+  expect(called(AFTER)).toEqual(["ships.step(STEP)", "desk.spikes", "police.fly(STEP)"]);
 });
 /** What each line of the day calls, and what each heir takes from a town of yesterday. Here that one is the same town. */
 const days = () => called(DAYS.map((tell) => (town: Town) => tell(town, "the day" as never)));

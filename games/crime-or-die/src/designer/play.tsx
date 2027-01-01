@@ -35,6 +35,8 @@ import { CHEAT_APPS, OWN_APPS } from "./ownapps";
 
 /** No apps of its own. One list, or the phone would be drawn again every time. */
 const NONE: readonly App[] = [];
+/** What the app that leads them says under the minimap. */
+const SAYS = OWN_APPS.find((app) => app.says)?.says;
 
 export function Play({
   view,
@@ -120,7 +122,7 @@ export function Play({
   // The minimap and the big map draw on the same squares of the city.
   const city = world?.flow.city;
   const squares = useMemo(() => (city ? new Squares(city) : null), [city]);
-  const leads = useGuide(world);
+  const leads = useGuide(world, SAYS);
   // The order of the whole phone: what is on every phone, what the room has, the cheats, and the way back to the map.
   const all: App[] = [];
   if (world && squares && leads)

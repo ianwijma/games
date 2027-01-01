@@ -520,6 +520,13 @@ describe("on the phone", () => {
       expect([begins("flee", ran), begins("stand", ran, { dazed: true })]).toEqual([false, false]);
     }
   });
+  test("who stands and stares halfway across a road can call too, and keeps no lane closed with that", () => {
+    const own = calls("stand");
+    const crossing = { junction: { id: -1 }, granted: true };
+    Object.assign(own.w, { crossing });
+    own.look();
+    expect([own.w.state, own.w.crossing, crossing.granted]).toEqual(["call", null, false]);
+  });
   test("whoever is scared in between begins again", () => {
     const own = calls("stand");
     own.look(20);
@@ -732,6 +739,17 @@ describe("out of a station", () => {
     const after = own.police.units.map((u) => both.findIndex((who) => who === u.file?.who));
     expect(after).toEqual([0, 1]);
   });
+  test("nobody after who is arrested in that same look: first the arrest, and then who comes out", () => {
+    const own = start();
+    const who = own.player();
+    own.police.accuse(who, 1);
+    own.officer(1, 0, WEST);
+    own.police.raids.set(who, { door: HERE, at: own.town.now });
+    own.police.fileOf(who).grip = 1;
+    own.look();
+    expect(who.jailed).toHaveBeenCalledTimes(1);
+    expect([own.police.units.length, own.police.raids.size]).toEqual([1, 0]);
+  });
   test("nobody, when what they did was seen on the street, or when there is no pavement there", () => {
     const own = start();
     const who = own.player();
@@ -756,6 +774,70 @@ describe("out of a station", () => {
     Object.assign(who, { shop: 0, away: false });
     own.look(20);
     expect(own.police.units).toHaveLength(0);
+  });
+});
+
+/** So somebody can put something else in the place of such a line, and then all of the police ask that. */
+describe("what others can ask of the police, the police ask by that same line", () => {
+  test("how badly they want somebody, whatever it is for", () => {
+    const wants: Record<string, (own: Looks, who: Player) => void> = {
+      "something they saw": ({ police }, who) => police.crime(who, "blow", HERE.x, HERE.y),
+      "a blow for one of them": ({ police }, who) => police.provoked(who),
+      "one of their cars": ({ police }, who) => police.enraged(who),
+      "one more at heat 3": ({ police }, who) => {
+        police.fileOf(who).heat = WAR;
+        police.enraged(who);
+      },
+      "what somebody else had": ({ police }, who) => police.handed(who),
+      "driving off with their car": ({ police, car }, who) =>
+        void police.stolen(car("patrol", 5), who),
+      "something in a station": ({ police }, who) => police.raided(who, 2),
+      "getting away from them": ({ police }, who) => police.frees(who),
+      "a hold-up": ({ police, town, look }, who) => {
+        police.heldUp(who, HERE.x, HERE.y);
+        town.now += 3.1;
+        look();
+      },
+      "a face they know": ({ police, town, look }, who) => {
+        police.faces.set(who, town.now + 9);
+        look();
+      },
+    };
+    const asked = Object.entries(wants).map(([what, does]) => {
+      const own = start();
+      const who = own.player();
+      own.officer(9, 0, WEST);
+      const accuse = vi.spyOn(own.police, "accuse").mockImplementation(() => {});
+      does(own, who);
+      return [what, accuse.mock.calls.map(([by]) => by === who)];
+    });
+    expect(asked).toEqual(Object.keys(wants).map((what) => [what, [true]]));
+  });
+  test("what one of them sees: of who did it, and of where", () => {
+    const own = start();
+    const who = own.player();
+    own.officer(9, 0, WEST);
+    const sees = vi.spyOn(own.police, "sees").mockReturnValue(false);
+    own.police.crime(who, "shots", HERE.x + 4, HERE.y);
+    expect(sees.mock.calls.map(([, at, , loud]) => [at.x - HERE.x, loud])).toEqual([
+      [0, true],
+      [4, true],
+    ]);
+    expect(own.police.fileOf(who).heat).toBe(0);
+  });
+  test("who is sent, for somebody they want and for a call", () => {
+    const own = start();
+    const who = own.player();
+    const sent = vi.spyOn(own.police, "dispatch").mockReturnValue(null);
+    own.police.accuse(who, 1);
+    own.police.reported({ x: HERE.x + 4, y: HERE.y }, false);
+    own.police.fileOf(who).next = 0;
+    for (const job of own.police.jobs) job.next = 0;
+    own.look();
+    expect(sent.mock.calls.map(([to, name]) => [to.x - HERE.x, name])).toEqual([
+      [0, "patrol"],
+      [4, undefined],
+    ]);
   });
 });
 

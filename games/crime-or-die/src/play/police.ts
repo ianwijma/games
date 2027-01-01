@@ -14,8 +14,12 @@ import { HANDS_OFF, type Steering } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { KNOWN } from "../shops/lawconsts";
 import type { Walker } from "../traffic/walker";
+import { isTank } from "./army";
+import { Beats } from "./beats";
 import { between, type Spot } from "./between";
+import { Blocks, type Mouth, type Strip } from "./blocks";
 import type { Branch, OpenCar, OwnCar } from "./branch";
+import { Cutters } from "./cutters";
 import type { Floor } from "./floor";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
@@ -23,6 +27,7 @@ import { type Beat, beatOf, type Crime, FORCES, type Force, type Strength } from
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import type { Patrol, Place } from "./patrol";
+import { Patrols } from "./patrols";
 import { fires, rammed, rams, targetFor } from "./police/aims";
 import { frees, holds, jails } from "./police/arrest";
 import { heldUp, phones, ranOut, reported, seeks } from "./police/calls";
@@ -49,6 +54,11 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
+import { crosses } from "./town/spikes";
+import { holdsSpikes } from "./tuning";
+
+/** The kinds of police that are of the police themselves. `branches.ts` puts them in their order, with the helicopter and the army. */
+export const KINDS = { blocks: Blocks, beats: Beats, patrols: Patrols, cutters: Cutters } as const;
 
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
 interface Lists {
@@ -393,5 +403,53 @@ export class Police implements Office {
       looks: file && file.heat > 0 && file.looks ? KNOWN : left(this.faces.get(who)),
       cuffs: this.units.some((u) => u.prisoners.includes(who)),
     });
+  }
+}
+
+/**
+ * The desk of the police: what whoever plays, their page and the rest of the game ask of them and tell them, and what lies on the road because
+ * of them. `town.systems.desk`. The page of a player has it too, and there are no police there: see `DeskOnPage`.
+ */
+export class Desk {
+  /** Spikes on the road, and the bridges that the police closed. */
+  readonly strips: Strip[] = [];
+  readonly closed: Mouth[] = [];
+  /** Where every car of a player was a moment ago: it can go a few metres between two reports. */
+  private readonly rolled = new WeakMap<Loose, Spot>();
+
+  constructor(protected readonly town: Town) {}
+
+  /** How strong the police are here, and whether there are any at all. */
+  forces(): Strength {
+    return this.town.police.strength;
+  }
+  policed(): boolean {
+    return this.town.police.strength !== "off";
+  }
+  /** An officer in a station saw what somebody did there. Only the page of who plays there knows that. */
+  suspects(who: Guest, heat: number) {
+    this.town.police.raided(who, heat);
+  }
+  /** Officers in a station got hold of somebody. They are there already, so nobody has to drive. */
+  caught(who: Guest) {
+    this.town.police.forgives(who);
+  }
+  /** Whoever sits in the back of a patrol car does not want to wait until it is there. */
+  yields() {}
+  /** Whoever drives over spikes has flat tyres. */
+  spikes() {
+    const { town } = this;
+    for (const { hero } of town.guests) {
+      const { car } = hero;
+      if (!car) continue;
+      const from = this.rolled.get(car) ?? { x: car.x, y: car.y };
+      this.rolled.set(car, { x: car.x, y: car.y });
+      if (car.flat || Math.abs(car.h) > 0.5 || !this.strips.some((o) => crosses(o, from, car))) {
+        continue;
+      }
+      if (isTank(car) || holdsSpikes(town.tuneOf(car))) continue;
+      car.flat = true;
+      town.show({ kind: "shatter", x: car.x, y: car.y, h: 0, vx: 0, vy: 0, made: "metal" });
+    }
   }
 }

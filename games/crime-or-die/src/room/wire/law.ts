@@ -94,21 +94,21 @@ export const LAW: WirePart<"law" | "jails"> = {
 export const STRIPS: WirePart<"strips"> = {
   near({ town }, _v, near, around) {
     // Far enough for the minimap.
-    near.strips = around.closest(town.strips, 80, MOST_STRIPS);
+    near.strips = around.closest(town.systems.desk.strips, 80, MOST_STRIPS);
   },
   pack: packStrips,
   read: readStrips,
   hear(page, { strips }) {
-    page.strips.splice(0, page.strips.length, ...strips);
+    page.systems.desk.strips.splice(0, page.systems.desk.strips.length, ...strips);
   },
 };
 export const CLOSED: WirePart<"closed"> = {
   near({ town }, _v, near) {
-    near.closed = town.closed;
+    near.closed = town.systems.desk.closed;
   },
   pack: packClosed,
   read: readClosed,
   hear(page, { closed }) {
-    page.closed.splice(0, page.closed.length, ...closed);
+    page.systems.desk.closed.splice(0, page.systems.desk.closed.length, ...closed);
   },
 };

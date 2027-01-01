@@ -1,6 +1,6 @@
 /**
  * The tracks of the railway outside of its stations: down in the cutting, and on the bridge over the sea. A train does not
- * brake for who walks or drives there. In a station `travel.ts` does this. No screen.
+ * brake for who walks or drives there. In a station `features/transit/rules.ts` does this. No screen.
  */
 import { speedOf } from "../drive/car";
 import type { Passes, Vehicles } from "../traffic/departures";

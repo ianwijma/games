@@ -47,7 +47,7 @@ The design to build by. Everything here that rows 493 to 497 do not say is a pro
   stays the same. There is nothing to press: whoever stands on its deck is on board. Hardly any landing has a stop round the corner, so a
   trip may walk up to a kilometre between the two. In eight cities 0 to 64% of all trips between its two islands use it, and those are
   200 to 800 seconds quicker.
-- **The signs** say when it comes, when it leaves and where it goes, for who drives there too: `play/ferrysign.ts`.
+- **The signs** say when it comes, when it leaves and where it goes, for who drives there too: `features/transit/rules-ferry.ts`.
 - **Room for players:** 27 cars fit on it, nine in each lane. Those of the game take six at most, in the left and the middle lane, and they
   leave the first two places of those free. The right lane has an arrow on the landing, and never one of them in it: so whoever plays can
   always drive on, and always drive off first.

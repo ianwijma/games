@@ -14,7 +14,6 @@ import { lastsFor, SWIMS } from "../play/effects";
 import { DEALS, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
 import type { Kerb, ParkedLook } from "../play/kerb";
-import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
 import type { Loose } from "../play/loose";
 import type { Line as ShotLine } from "../play/seats";
@@ -816,9 +815,6 @@ export class Mirror extends Town {
     const taken = before.find((t) => !this.trailers.includes(t));
     if (taken) this.send(["hook", taken.id]);
   }
-  /** Only the town says who has flat tyres. */
-  override spikes() {}
-
   override mend(car: Loose) {
     super.mend(car);
     this.send(["mend", this.refTo(car)]);
@@ -847,20 +843,6 @@ export class Mirror extends Town {
   stats: Stats | null = null;
   asksStats() {
     this.send(["stats"]);
-  }
-  override yields() {
-    this.send(["yield"]);
-  }
-  /** How strong the police of this world are. The page says so: here nobody thinks about them. */
-  strength: Strength = "off";
-  override forces(): Strength {
-    return this.strength;
-  }
-  override suspects(_who: Guest, heat: number) {
-    this.send(["wanted", heat]);
-  }
-  override caught() {
-    this.send(["caught"]);
   }
   override respray(car: Loose, colour: Loose["colour"]) {
     super.respray(car, colour);

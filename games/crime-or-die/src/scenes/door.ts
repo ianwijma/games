@@ -39,6 +39,8 @@ import { Ragdolls } from "../features/ragdolls/rules";
 import { OnDeck } from "../features/ships/player";
 import { Ships } from "../features/ships/rules";
 import { Spills } from "../features/ships/rules-spills";
+import { Transit } from "../features/transit/player";
+import { Travels } from "../features/transit/rules";
 import { Warehouses } from "../features/warehouses/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
@@ -71,7 +73,6 @@ import { StationFloor } from "../play/stationfloor";
 import { StationPlan } from "../play/stationplan";
 import { StationWalk } from "../play/stationwalk";
 import { Town } from "../play/town";
-import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
 import { Caught } from "../play/world/caught";
@@ -82,7 +83,6 @@ import { Helping } from "../play/world/helping";
 import { Nitro } from "../play/world/nitro";
 import { Payouts } from "../play/world/payouts";
 import { Special } from "../play/world/special";
-import { Transit } from "../play/world/transit";
 import { Waking } from "../play/world/waking";
 import { Wearing } from "../play/world/wearing";
 import { LiveCity } from "../room/city";
@@ -209,6 +209,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     // The last two only a page has.
     ...{ "systems.finds": "supplies", "systems.finds.grabbed": "grabbed" },
     "systems.finds.sacks": "sacks",
+    ...{ "systems.desk.strips": "strips", "systems.desk.closed": "closed" },
+    // And so with `strength`.
+    ...{ "systems.desk.rolled": "rolled", "systems.desk.strength": "strength" },
     // The pieces of a page, in `room/mirror/`.
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
@@ -792,7 +795,7 @@ export function policed({ live, pages }: TestRoom) {
   live.police = "normal";
   // The town asks for it in its next step, and a scene wants somebody right now.
   live.town.police.strength = "normal";
-  for (const { mirror } of pages) mirror.strength = "normal";
+  for (const { mirror } of pages) mirror.systems.desk.strength = "normal";
 }
 /** No buses either. One that drives into the middle of it decides everything. */
 export function withoutBuses({ flow }: Town) {
@@ -801,7 +804,7 @@ export function withoutBuses({ flow }: Town) {
 /** The police want somebody this much, and know where they are. */
 export const accuse = ({ police }: Town, who: Visitor, heat: number) => police.accuse(who, heat);
 /** An officer in a station saw what this player did there. Only their own page knows that, and says it to the town. */
-export const suspected = (me: World, heat: number) => me.town.suspects(me, heat);
+export const suspected = (me: World, heat: number) => me.town.systems.desk.suspects(me, heat);
 /** What the police know about somebody. */
 export const fileOn = ({ police }: Town, who: Visitor) => police.fileOf(who);
 /** Every car of the police and the army, with who came in it. */
@@ -877,7 +880,9 @@ export function neverHurt({ vitals }: World, on: boolean) {
 /** Whether they stand at a bin that they can climb into. */
 export const isAtBin = ({ hideout }: World): boolean => hideout.here() !== null;
 /** The spikes on the road, and the bridges that are closed. */
-export const spikesIn = ({ strips, closed }: Town) => ({ strips, closed });
+export const spikesIn = ({ systems: { desk } }: Town) => ({
+  ...{ strips: desk.strips, closed: desk.closed },
+});
 /** The middle of the road so many metres further on, for who drives straight on. Null: it ends before that. */
 export const roadAhead = (
   { flow }: Town,
