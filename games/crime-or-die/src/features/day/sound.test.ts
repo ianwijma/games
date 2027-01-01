@@ -87,8 +87,8 @@ test("what was so when they came in is no news, and neither is the morning of th
 test("two who listen each hear it for themselves", () => {
   const [ann, bo] = [somebody(), somebody()];
   ann(day(121));
+  // Bo comes in between two moments of Ann: what Ann heard last is no news for Bo.
+  expect(bo(day(119, 5000))).toEqual([]);
   expect(ann(day(119, 5000))).toEqual(["quota", "bong"]);
-  // Bo only came in after that.
-  expect(bo(day(118, 5000))).toEqual([]);
   expect(bo(day(30, 5000))).toEqual(["bong"]);
 });
