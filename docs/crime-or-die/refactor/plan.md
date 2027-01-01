@@ -1109,7 +1109,7 @@ The notes:
 The order, from the pilot:
 
 - **First, side by side:** X16, X02, X04 and X01, which are small and hardly touch each other. With them X12 (state that only a page has) and X26 (sounds): the pilot had neither. What they find goes into [the guide](moving-a-feature.md) before the others start.
-- **Not at the same time:** X08 with X11 (one flag byte), X02 with X27 (hotel rooms), X13 with X17, X30 with X31, X03 with X34 (`draw/jobs.ts`), X25 with X26 (`play/indoors/tellers.ts`), X17 with X24, and X24, X25 and X27 with each other (indoors).
+- **Not at the same time:** X08 with X11 (one flag byte), X02 with X27 (hotel rooms), X13 with X17, X30 with X31, X03 with X34 (`draw/jobs.ts`), X25 with X26 (`features/banks/player.ts`), X17 with X24, and X24, X25 and X27 with each other (indoors).
 - **X10 after X07, X09 and X11.** Nearly everything on the water asks it.
 - **X14, then X15, then X13** (from part F4). The army drives in the cars of the police, so it goes out of `police.ts` and `patrol.ts` before those are cut. `Patrol` itself stays in `play/`: both use it, and a feature may not take from another one.
 

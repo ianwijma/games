@@ -23,19 +23,16 @@ test("the order on the page", () => {
   expect(names(OVER)).toEqual(["saves", "report", "job talk", "morning"]);
   expect(names(LINES)).toEqual(["job", "boat race", "hit list"]);
 });
-test("every part of the board that somebody wrote is in one of the three lists, once", () => {
-  const lists: readonly Part[] = [...BESIDE, ...NEWS, ...OVER];
-  const files = import.meta.glob(["./boardparts/*.{ts,tsx}"], { eager: true });
-  const written = writtenIn(files as never);
-  expect(written.length).toBeGreaterThan(0);
-  for (const { file, one } of written) {
-    expect(lists.filter((p) => p === one).length, `${one.id} of ${file}, in the lists`).toBe(1);
-  }
-});
-test("every part of the screen that a feature brings is in a list, also its second one", () => {
+/** One glob for both places, so a part that moves to the folder of its feature is never out of sight. */
+test("every part of the board and of a feature is in a list, once, also the second one of a file", () => {
   const lists: readonly Part[] = [...HUD, ...LINES, ...BESIDE, ...NEWS, ...OVER];
-  const written = writtenIn(import.meta.glob(["../features/*/hud.tsx"], { eager: true }) as never);
-  expect(written.length).toBeGreaterThan(0);
+  const files = import.meta.glob(["./boardparts/*.{ts,tsx}", "../features/*/hud.{ts,tsx}"], {
+    eager: true,
+  });
+  const written = writtenIn(files as never);
+  for (const place of ["./boardparts/", "../features/"]) {
+    expect(written.filter(({ file }) => file.startsWith(place)).length, place).toBeGreaterThan(0);
+  }
   for (const { file, one } of written) {
     expect(lists.filter((p) => p === one).length, `${one.id} of ${file}, in the lists`).toBe(1);
   }

@@ -1,7 +1,7 @@
 /** The banks. */
+import type { PlacePart } from "../../play/placepart";
+import { byDoor } from "../../play/placewords";
 import { bankDoor } from "../../shops/bank";
-import type { PlacePart } from "../placepart";
-import { byDoor } from "../placewords";
 
 /** How many are in the list. Further away nobody brings their cash. */
 const MOST = 4;

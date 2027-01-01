@@ -8,10 +8,10 @@
  * whose it is and in which shop they are. All of a message are heard before anybody looks at where that same message says they are. In
  * `hear`: in handcuffs nobody gets in or out of a car.
  */
+import { BANKS } from "../features/banks/host";
 import { CALLERS } from "../features/callers/host";
 import { RACES } from "../features/races/host";
 import type { Handlers, Hears } from "./handler";
-import { BANKS } from "./hear/bank";
 import { BOATS } from "./hear/boats";
 import { BREAKING } from "./hear/breaking";
 import { BURGLARY } from "./hear/burglary";

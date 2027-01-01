@@ -6,6 +6,7 @@ import type { Watched } from "../casino/eyes";
 import type { Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
+import { deposit, teller } from "../features/banks/player";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import type { Gear } from "../people/arms";
@@ -61,7 +62,6 @@ import { Lifts } from "./indoors/lifts";
 import { Playing } from "./indoors/playing";
 import { Rooms } from "./indoors/rooms";
 import { Selling } from "./indoors/selling";
-import { deposit, teller } from "./indoors/tellers";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
 import type { JobId } from "./jobs";
@@ -433,7 +433,7 @@ export abstract class Indoors {
   /** They are the one who empties it. */
   abstract readonly busyAtTill: boolean;
 
-  // --- Banks: see `indoors/tellers.ts` ---
+  // --- Banks: see `features/banks/player.ts` ---
 
   teller(): number | null {
     return teller(this);
