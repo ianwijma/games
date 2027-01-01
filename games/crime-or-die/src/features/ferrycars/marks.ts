@@ -1,7 +1,7 @@
 /** Where the ferry leaves, on the maps (row 493). */
+import type { Pin } from "../../draw/bigmap";
+import type { MarkPart } from "../../draw/markpart";
 import { FOAM } from "../../traffic/ferries";
-import type { Pin } from "../bigmap";
-import type { MarkPart } from "../markpart";
 
 export const landings = {
   id: "landings",

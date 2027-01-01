@@ -14,6 +14,7 @@ import { badgeOf, STANDS } from "../play/garage";
 import { aimOf, KINDS } from "../play/hitlist";
 import { STRENGTHS } from "../play/law";
 import { COUNTS } from "../play/lives";
+import { DIFFICULTIES, GROWTHS, LENGTHS } from "../play/quota";
 import { wishOf } from "../play/wanted";
 import { BREAKS } from "../shops/pieces";
 import { OWN, SHARED } from "../shops/upids";
@@ -23,7 +24,7 @@ import { game, lobbyOf } from "./game";
 import type { Head } from "./head";
 import { openOld, putOld } from "./levels";
 import oldsave from "./oldsave.json";
-import { DIFFICULTIES, GROWTHS, LENGTHS, PHASES } from "./run";
+import { PHASES } from "./run";
 import type { SavedWorld } from "./saved";
 import { pierCity } from "./testnear";
 
