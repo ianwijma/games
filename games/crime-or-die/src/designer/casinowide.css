@@ -43,57 +43,6 @@
     display: none;
   }
 }
-/* Where there is room to the top, all of it is bigger. */
-@media (min-height: 780px) and (max-aspect-ratio: 1 / 1),
-  (min-height: 700px) and (min-aspect-ratio: 1 / 1) {
-  /* Here two hands and the guests have to fit. */
-  .cod-poker .cod-hand > div {
-    --card: 50px;
-  }
-  .cod-poker .cod-hand[data-big] > div {
-    --card: 62px;
-  }
-}
-/* On a low screen the dealer is beside you, and not above you. */
-@media (min-aspect-ratio: 1 / 1) and (max-height: 430px),
-  (max-height: 720px) and (max-aspect-ratio: 1 / 1) {
-  .cod-felt {
-    grid-template-columns: 1fr 1.4fr;
-    padding-block: 5px 6px;
-  }
-  .cod-mates {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    grid-template-columns: 1fr 1fr;
-  }
-  /* The five cards of the table need more room than your own two. */
-  .cod-poker .cod-felt {
-    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
-    gap: 6px 10px;
-  }
-  .cod-poker .cod-hand {
-    align-content: end;
-  }
-  .cod-poker .cod-hand > div {
-    --card: 33px;
-    align-items: end;
-  }
-  .cod-play .cod-casino .cod-poker .cod-hand[data-big] .cod-card + .cod-card {
-    margin-left: 4px;
-  }
-  .cod-poker .cod-hand[data-big] > div {
-    --card: 42px;
-  }
-  /* What you have stands below, as wide as it needs to be. */
-  .cod-poker .cod-hand[data-big] > span {
-    justify-content: end;
-    font-size: 0;
-  }
-  .cod-poker .cod-hand[data-big] > span b {
-    font-size: 14px;
-    white-space: nowrap;
-  }
-}
 @media (min-aspect-ratio: 1 / 1) and (max-height: 400px) {
   .cod-designer .cod-casino,
   .cod-blackjack {
@@ -114,50 +63,13 @@
     font-size: 16px;
     line-height: 20px;
   }
-  .cod-felt {
-    border-width: 3px;
-  }
   .cod-play .cod-casino :is(header, footer) p {
     display: flex;
     gap: 6px;
     align-items: baseline;
   }
 }
-/* Poker has the most to show, so on a low screen the name goes. */
 @media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
-  .cod-casino:has(.cod-poker) > header {
-    display: none;
-  }
-  .cod-designer .cod-casino:has(.cod-poker) {
-    gap: 5px;
-    padding-block: 6px;
-  }
-  .cod-poker {
-    gap: 5px;
-  }
-  /* Of the others only who they are and what they do: three in a row. */
-  .cod-poker .cod-mates {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    font-size: 13px;
-  }
-  .cod-poker .cod-mates li {
-    grid-template-columns: 22px minmax(0, 1fr);
-    gap: 5px;
-    padding: 1px 4px 1px 2px;
-  }
-  .cod-poker .cod-mates > li > i {
-    width: 22px;
-    height: 22px;
-  }
-  .cod-poker .cod-mates li:not(:has(.cod-shown)) > span {
-    display: none;
-  }
-  .cod-poker .cod-mates li:has(.cod-shown) > b {
-    display: none;
-  }
-  .cod-shown .cod-card {
-    width: 34px;
-  }
   .cod-designer .cod-play .cod-casino .cod-chips fieldset button {
     font-size: 14px;
   }
