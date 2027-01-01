@@ -2,6 +2,9 @@
  * What every vehicle looks like: coloured boxes with a real height, like the trams. The camera looks
  * straight down, so what you know them by is the roof: its shape, and what lies on it. Everything is
  * measured from the middle, along the way it looks.
+ *
+ * Each has an entry in one of the lists in `vehicles/`, under its name in `drive/vehicles.ts`. **Nobody says so when one is missing:** it
+ * is drawn as a Merrow then. Boats are in `boats.ts`.
  */
 import type { Vehicle } from "../drive/vehicles";
 import { drawBoat, hasHull } from "./boats";

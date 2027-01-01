@@ -38,7 +38,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | ----------------------- | ------------------------------------------------------------------------------------------ |
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                   |
 | A thing on the map      | Its name and number: `map/spots.ts` says how. Its looks: `SPOT_PROPS` in `draw/props.ts`   |
-| A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`        |
+| A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles/`          |
 | A car of the police     | A vehicle first. Then a file in `play/policecars/`, and a line in `play/policecars.ts`     |
 | A kind of police        | `play/branch.ts` says how, and a line in `play/branches.ts`: the order of their turns      |
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
