@@ -337,6 +337,27 @@ describe("a night in there", () => {
     expect(t.me.unwanted).toBeNull();
   });
 
+  // An old bug, #666: coming home makes them healthy and leaves `arrested` as it was. Who repairs that changes this test.
+  test("who was taken by the police right before the night cannot take a step in the morning (#666)", () => {
+    const u = ALL[1] as Unit;
+    const morning = (taken: boolean) => {
+      const t = begin(u);
+      if (taken) t.me.jailed();
+      t.run(1);
+      t.me.comeHome(u, 0);
+      t.run(0.3);
+      const [x, y] = denDoor(u, 3);
+      t.me.dawn(x, y);
+      t.me.comeHome(u, 0, false);
+      const { a, b } = t.at();
+      t.run(1, { push: 1, toward: t.inwards });
+      const walked = Math.hypot(t.at().a - a, t.at().b - b) > 0.5;
+      return { walked, arrested: t.me.arrested, down: t.me.hero.down > 0 };
+    };
+    expect(morning(false)).toEqual({ walked: true, arrested: false, down: false });
+    expect(morning(true)).toEqual({ walked: false, arrested: true, down: false });
+  });
+
   test("before the screens they can read how the day went, once there was one", () => {
     const u = ALL[1] as Unit;
     const t = begin(u);

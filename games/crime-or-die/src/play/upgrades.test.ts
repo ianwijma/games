@@ -41,6 +41,20 @@ describe("upgrades", () => {
     expect(all[4]?.up?.says).toBe("Team: +30% for cars you sell");
   });
 
+  test("cost nothing once there is no next step, and only those say that they have it", () => {
+    const own = { body: 0, vest: 3, aid: 2, bag: 1 };
+    const goods = upgradesFor(own, { cars: 3, jobs: 0, damage: 2 });
+    expect(goods.map((g) => [g.up?.id, g.up?.step, g.price, g.theirs])).toEqual([
+      ["body", 1, 1000, undefined],
+      ["vest", 3, 0, true],
+      ["aid", 3, 20_000, undefined],
+      ["bag", 2, 5000, undefined],
+      ["cars", 3, 0, true],
+      ["jobs", 1, 1500, undefined],
+      ["damage", 3, 10_000, undefined],
+    ]);
+  });
+
   test("make somebody take more, and their vest too", () => {
     /** What they have left of their health and their vest after so much. */
     const has = (much: number, body: number, vest: number, armour = 0) => {

@@ -3,8 +3,11 @@
  * boat goes straight in, also with the police behind them. On every island at least one safehouse has one. Where they are follows
  * from the map alone, so every device knows the same ones. No screen: see `draw/waterdoor.ts`.
  */
+import type { House } from "../map/finder";
+import { denDoor, densOf } from "../shops/den";
 import type { Unit } from "../shops/unit";
 import type { Kerb } from "./kerb";
+import type { Town } from "./town";
 
 export interface WaterDoor {
   unit: Unit;
@@ -73,4 +76,42 @@ export function waterDoorsOf(doors: readonly (readonly [Unit, Spot])[], shore: S
       return best || d.far < PASSAGE;
     })
     .map(({ far: _far, ...door }) => door);
+}
+
+/**
+ * The safehouses of a town, as far as the street knows of them: their doors at the water. Nothing of it moves, so it stands in no list with
+ * an order, and a page has the same class.
+ */
+export class Safehouses {
+  /** Looked for at the first question, and then they stay where they are: also when something of a pier breaks after that. */
+  private byWater: readonly WaterDoor[] | null = null;
+  constructor(private readonly town: Town) {}
+
+  /** The hatches by the water that go to a safehouse. */
+  get waterDoors(): readonly WaterDoor[] {
+    if (this.byWater) return this.byWater;
+    const { town } = this;
+    const { flow, ground, stands } = town;
+    const inHouse = ({ x: hx, y: hy, ux, uy, width, depth }: House, x: number, y: number) => {
+      const [ex, ey] = [x - hx, y - hy];
+      const [along, deep] = [Math.abs(ex * ux + ey * uy), Math.abs(ey * ux - ex * uy)];
+      return along < width / 2 + 0.6 && deep < depth / 2 + 0.6;
+    };
+    const blocked = (x: number, y: number) =>
+      [...flow.finder.housesIn(x, y, x, y)].some((h) => inHouse(h, x, y)) ||
+      stands
+        .kerbsNear(x, y)
+        .some((k) => k.what !== "car" && Math.hypot(k.x - x, k.y - y) < (k.round ?? 0.5) + 0.3) ||
+      flow.roads
+        .stretchesIn(x - 60, y - 60, x + 60, y + 60)
+        .some((s) => s.line.nearest(x, y).off < s.half);
+    const doors = densOf(flow.city).map((unit) => {
+      const [x, y] = denDoor(unit);
+      return [unit, { x, y }] as const;
+    });
+    const { moored } = stands;
+    const shore = { moored, wet: ground.wet, blocked, berth: (k: Kerb) => town.berth(k) };
+    this.byWater = waterDoorsOf(doors, shore);
+    return this.byWater;
+  }
 }
