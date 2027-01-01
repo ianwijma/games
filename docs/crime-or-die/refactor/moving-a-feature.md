@@ -130,12 +130,26 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
   mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
 - **Two small things that stop a test:** `away` and `shop` of `World` are getters, so a test that gives its own answer says `vi.spyOn(me, "shop", "get")`. And when the lint takes a helper that is called
-  `after` for a hook of the test, call it `later`.
+  `after` or `before` for a hook of the test, call it `later`.
+- **The setup of the tests swallows `console.log`.** A scratch test shows its result in an assertion.
+- **Planting by hand without touching a file:** a Vitest config with a `transform` that replaces one text. 36 mistakes in ten minutes (X28). Let it print which test failed: a test that ran out of time is not one that saw it.
+- **On paper, blow something up exactly in line with a wall** only in a shop that lies along the map, in its corner. At a slant the last digit decides.
+- **Two tests on paper share one helper from the start,** as `features/safehouses/testdens.ts`: then the second of everything costs nothing. Such a helper has no hooks: [testing.md](../../testing.md) says why.
+- **`vitest list` reads the code and does not load it,** so it counted 60 tests where 59 are played. Only with `--no-static-parse` it is a check. And `--json` comes last: in front of a file name it writes the list over that file.
 - The pilot used the planter of #400 before its repairs, for most of it. What it lists now can be longer.
 
 **Two of everything.** Ask of every test, before you open: is there a second one in it? A second player, officer, car, bag, vote, call, day or town. In one evening seven reviews found that hole, with tests that saw nine
 of ten of the planter: the first hold-up that is not due yet stops the second, two people share one body, the grip of the police on your friend shows on your own screen, two fire engines at one fire have one clock. Go
 through the code loop by loop: with one thing in a list `continue`, `return` and `break` are the same. The police asked itself that for its third file and found eight loops, before a reviewer did.
+
+- **The example is `play/fight/two.test.ts`** (X19): one helper, `both(name, plays)`, plays each test twice, once the first of them does it and once the second, and every field of the class is in it.
+- **The closest one is not the first of the list,** or nobody sees which of the two was taken.
+- **Two islands are no twins:** other numbers for the same lines (X28).
+- **Two clocks are two numbers.** The phone and the trains each have one. With the same number for both, seven mistakes went through.
+- **Number 0 is somebody too:** the first car, the first player, the clock at the start. `||` where `??` has to stand is that mistake.
+- **And somebody leaves the game, and comes back.** While they help, while they are helped, with money in their hands.
+
+**What comes first: read one list with everything in it.** `play/fight/order.test.ts` does. A test that only listens to one kind of message never sees what came before it.
 
 **What the planter does not think of.** Reviewers planted mistakes by hand after the planter was done, 89 in the pilot and a dozen or more in each feature after it. These went through. **The other common
 one: the town on paper was easier than the game.**
@@ -168,10 +182,16 @@ one: the town on paper was easier than the game.**
 | Who went out had the first door of the list                          | Let two go out, each by their own, and let the doors look another way |
 | The page was always that of the first player                         | `Object.assign(page, { me: "bo" })`: then a seat of 0 is a mistake    |
 | The next call put back what the mistake had changed                  | Look right after the first one                                        |
+| Who left the game kept their cash, and the real room takes it        | Read what `room/game.ts` does around a call of `LiveCity`, as `playerGone`. `TestRoom` has `leaves(n, inRound)` and `comesBack(n)` |
+| A spy on a system only said where                                    | Ask for every argument: how high, and who                             |
+| The town on paper did nothing back                                   | It does in the same step what the real one does: who fell enough is down, what breaks is gone, a grenade flies |
 
 **A cut of a file into pieces makes the last two, the one about the clock, and "every throw of the dice gave the same":** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
 those by hand before you cut. For the people in shops nine of 15 such mistakes went through tests that saw 1,094 of the 1,128 of the planter. **Then plant the same ones against the code after the cut:** each has to be
-red in exactly one piece. That is the best proof of a cut there is, and #638 (a patrol of the police) has it at the top of its text.
+red in exactly one piece. That is the best proof of a cut there is, and #638 (a patrol of the police) has it at the top of its text. Two things about that:
+
+- **A default can stand twice after a cut:** in the line of the class and in the piece. Plant that mistake in both, or nothing turns red.
+- **Test a piece by the line of the class,** one spy for each. Else a piece calls its neighbour, past the class that a page replaces, and nobody sees it: `play/fight/lines.test.ts`.
 
 ## Step 2: through the lists
 
@@ -261,7 +281,7 @@ the big door of the warehouse, and its own test stayed green.
 - **Functions become a class:** change only their first lines, and let the formatter indent them in the next commit. With `git show -w` that is a few lines to read.
 - **Until the run a new system in `play/` stands in the circle of types,** when what it was cut out of did. It gets a line in `typeCircles` of `structure.json`, and that goes out by hand after the run.
 - **Is the class of a page the same one?** Then it needs only its line in `PAGE_CLASSES`, and none in `PageSystems`.
-- **Is it called in the middle of a method of `Town`?** Then it gets no line in a list with an order, such as `BEFORE` or `TICKS`, and its method another name than `step`. The ragdolls have `moves`, between the blood and the dogs in `dirty`. Write at the class why.
+- **Is it called in the middle of a method of `Town`?** Then it gets no line in a list with an order, such as `BEFORE` or `TICKS`, and its method another name than `step`, in a commit before the lists. The ragdolls have `moves`, between the blood and the dogs in `dirty`. Write at the class why.
 - **It is made together with the others, and reads nothing of the town yet.** What a constructor worked out before, such as a seed, is asked for the first time that somebody needs it.
 
 - **A feature without a class needs none.** The rules of the garage are only functions, and what it keeps is in the head of the round. Then `rules.ts` has those
@@ -286,7 +306,7 @@ the big door of the warehouse, and its own test stayed green.
   | `callers.loud`           | X04        | It needs the pose from before. After `town.bang`, that calls it too with shop 0: the last one counts |
   | `v.binned`               | X16        | With the new pose. A field that many ask                                                             |
   | `police.forgives`        | X13        | Before their health is replaced: it asks for the old one                                             |
-  | `mess.ignite`            | X18 or X20 | After they have their new spot                                                                       |
+  | `mess.ignite`            | None: `play/mess.ts` stays | After they have their new spot                                                                       |
   | `docks.lifts`            | X12        | Last: it asks where they stand, and whose car it is                                                  |
 
   In `controls` it is `docks.rig`, and the moment of a ferry. `leave` in `city.ts` names three in the same way: the casino, the jobs and the docks.
@@ -483,6 +503,16 @@ night is one in `NIGHTS`. Do not make another way.
 - **Draw every part twice in a test,** with everything that it gets made anew, and ask for the same element. A component that is made inside a function is another one at every picture: what somebody tapped is gone, and a clock begins again.
 - **Ask every test for the second one:** two players, two days, two messages. The planter had 307 of 375 in the rules of the day, and eight mistakes about a second one still went through.
 
+**From finds (X33), transit (X28) and health (X24), the last ones:**
+
+- **A scene that names a field of the town** gets a function for it in the door, in the pull request with the tests. Then nothing stays behind on `Town`.
+- **Neither the compiler nor the program sees a name in a text,** as `"town.bags"` in a test, nor a town that a test makes up. Search for the name between quotes.
+- **What a constructor worked out is a field in the fingerprint.** As a getter it is gone there: give it back with `also` in `scenes/door.ts`.
+- **A list takes one file of a layer.** Has a feature more parts of a player, one of `World` and one of `Indoors`? They go together in one `player.ts`, by hand, in this step.
+- **A class that one player holds, and that hubs name as a type:** let `player.ts` make it, and give the field a type of its own there, as `Travelling`. `world.ts` and `indoors.ts` may take both.
+- **A hub that needs one function of an app** gets it as a field of `AppPart` that may be missing, as `says`. An app that needs the list of places may not ask `places.ts`: `PlaceList` hands over `where`.
+- **What a map asks by another name** goes in `MOVED` of `same-marks.mjs`, or every picture differs.
+
 ## Step 3: into the folder
 
 Copy `scripts/refactor/feature-races.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:
@@ -506,7 +536,11 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 - **A test of another feature can take your class.** The trial run names it. Give it a fake before the run, and look that one test outside both folders still walks through the two real ones:
   `indoors.test.ts` does that for the hotels and the burglary.
 - **A test file about two features is cut before the run,** or the proof does not hold. `scripts/refactor/ships-tests.mjs` takes one `describe` out, word for word, with the helpers and the imports that it uses. For
-  another feature only `CUTS` at its top changes.
+  another feature only `CUTS` at its top changes. Or take `scripts/refactor/cut-by-subject.mjs`, that Q7 cut the big test files with: its `about` is one text, with the signs of the comment in it.
+- **Look before the run whether a test takes a type of another feature, or a test of somebody else one of yours.** Often it does not need it: the list that it pushes into checks it already.
+- **Two names in one statement of `exports` are one line in the plan,** or the proof expects the word twice.
+- **After the run, search the comments for bare names of files too,** as `docs.ts` without a folder. The run only lists those with one.
+- **An app that leaves `designer/apps/`** needs its import at the top of the list first, and `designer/hud…` goes by hand after the run.
 - **A file that moves whole cannot also get code by `moves`:** the run stops with "Too old: … is gone". Do two files become one
   `player.ts`? Put them together by hand in step 2, letter by letter, in a commit of its own. Then the run only moves whole files.
 - **It cannot take something out of a file without imports that still uses it** ("has no imports to add to"). Make that small file by hand in step 2, as `play/limp.ts` of the ragdolls.
@@ -523,6 +557,18 @@ tables in documents. Two pull requests were red by the width of a table, after "
 ```sh
 node_modules/.bin/biome check --diagnostic-level=error .
 ```
+
+**And all of `src/scenes/*.test.ts`, when you add a field or a class, or when a piece of a page became a system.** Those look through all files, so no import picks them: `snap.test.ts` refuses a field that begins with `#`, because
+the fingerprint cannot see it, and `scenes.test.ts` has a list of the pieces of a page. Two pull requests were red by that.
+
+**Look at the exit code, and never at a `grep` or `tail` behind a check.** It hid an error twice: the last line of `biome` was "No fixes applied", and `tsc` ran out of memory, with exit code 134 and no line with "error" in it. Behind a
+limit of 6 GB Node gives itself 2, and this game needs more:
+
+```sh
+NODE_OPTIONS=--max-old-space-size=4096 systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 ../../node_modules/.bin/tsc --noEmit; echo $?
+```
+
+**And `git merge-tree --write-tree origin/develop HEAD`, after the last `git fetch` and right before the push.** Develop moves between your tests and your push, and GitHub starts no CI on a clash.
 
 **The proof compares the code and what is under `beside`. Look at the rest yourself:**
 
@@ -597,8 +643,12 @@ see it red.
 **To meet something is not to do something:** a rule of another sheet can win. The clock in the app Today asks for 34 pixels, and the sheet of the phone gives it 17. To see whether a rule does anything, change a pixel in that rule itself. How to add a
 stop or a scene, and what needs a friend: [the README](../../../scripts/refactor/README.md#cut-a-style-sheet-or-load-it-at-another-place).
 
-**A comparison can be green without you in it.** In `same-bytes.mjs` a name of a scene that does not exist is no error: the day asked for `indoors/days`, and every byte was the same, in three scenes without a day. So count the scenes, and look
-whether what is yours was there.
+**A comparison can be green without you in it.** In `same-bytes.mjs` and in `play.mjs` a name of a scene that does not exist is no error: the day asked for `indoors/days` (it is `indoors/day` and `indoors/night`), and every byte was the
+same, in three scenes without a day. So count the films, and look whether what is yours was there.
+
+**A stop that looks at a thing waits for that thing.** One of `same-styles.mjs` said "with the bill" on a page that has none, and was green.
+
+**Never `| tee /dev/stderr`** in a command that writes its output to a file: it empties that file.
 
 **The speed, on a machine with others on it:** one run of old and then one of new says nothing. The police got +20% that way, and the old one differed 16% from itself. Let three play the same evening in turns, old, old once more
 and new, in the bundle and on one core with `taskset -c 9`, as `same-police.mjs --speed` does from #638 on. After 95 turns it was -2.0%, and old against old 0.4%. Give both numbers.
@@ -632,7 +682,8 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
   **Did that call go by way of the town, and so always meet the one of the page?** Then it still has to: `this.town.systems.rafts.comesOff(key)`, and not `this.comesOff(key)`.
 - **A test of another feature that needs your system** takes it out of the list: `new SYSTEM_CLASSES.rafts(town)`. So does `features/oil/testoil.ts`. Its type is `Systems["rafts"]`.
 - **"… would need … of …":** a piece that the run takes out may use nothing of the file that it leaves. Turn it round: move the whole file, and take out what stays behind. So
-  `draw/piers.ts` became `features/rafts/draw.ts`, and the holes went to `draw/pierholes.ts`.
+  `draw/piers.ts` became `features/rafts/draw.ts`, and the holes went to `draw/pierholes.ts`. Or give that one function a small file of its own in `moves` of the same run. It stops for a type too: a screen that is cut out of a file whose
+  type it takes goes by hand, and then you compare old and new line by line, sorted.
 - **You cut a file in two, and both halves use `const { hypot } = Math`?** Then they take values from each other. Write `Math.hypot` in the smaller half, in a commit before the run.
 - **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.
 - **`scenes.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=6000`
