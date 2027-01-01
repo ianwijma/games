@@ -40,7 +40,8 @@ export const JOB_IDS: readonly JobId[] = LIST.map((def) => def.id);
 /** One thing of each of them, by its name. */
 const eachOf = <T>(what: (def: JobDef) => T) =>
   Object.fromEntries(LIST.map((def) => [def.id, what(def)])) as Readonly<Record<JobId, T>>;
-const DEFS = eachOf((def) => def);
+/** All of it. Only this file and the tests take that. */
+export const DEFS = eachOf((def) => def);
 export const JOBS = eachOf((def) => def.card);
 /** Who has it: where they stand is in `givers.ts`. */
 export const WHO = eachOf((def) => def.giver);
