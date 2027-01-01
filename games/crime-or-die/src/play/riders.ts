@@ -3,8 +3,9 @@ import { deckOf } from "../drive/boatseats";
 import type { Vehicle } from "../drive/vehicles";
 import { hash, unit } from "../map/num";
 import type { ZoneName } from "../map/settings";
-import { CREW, FOLK, type Kind, kindFor, type Look, lookOf } from "../people/folk";
-import type { Body } from "../traffic/flow";
+import { CREW, FOLK, kindFor, lookOf } from "../people/folk";
+import type { Kind, Look } from "../people/look";
+import type { Body } from "../traffic/body";
 import { CARRIER, ofArmy, SQUAD } from "./army";
 
 const PASSER = FOLK.find((k) => k.name === "walker") as Kind;

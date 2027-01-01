@@ -7,7 +7,7 @@ import type { City } from "../map/types";
 import { doorsOf, roomOf } from "../shops/floors";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { HIDES, WAR } from "./law";
 import { policeTown } from "./testpolice";
 

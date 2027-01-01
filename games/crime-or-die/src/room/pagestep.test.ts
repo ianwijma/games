@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { withQuays } from "../map/quays";
 import { numberOfArm } from "../people/arms";
-import { FOLK, type Kind } from "../people/folk";
+import { FOLK } from "../people/folk";
+import type { Kind } from "../people/look";
 import type { Loose } from "../play/loose";
 import { car, carLook, folkLook, HERE, near, pierCity, quiet, walker } from "./testnear";
 import { Page } from "./testroom";

@@ -2,7 +2,8 @@ import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import { type Body, Flow } from "./flow";
+import type { Body } from "./body";
+import { Flow } from "./flow";
 import { Rides } from "./rides";
 
 vi.setConfig({ testTimeout: 60_000 });

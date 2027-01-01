@@ -3,7 +3,7 @@ import { FLEET, type Rgb } from "../drive/vehicles";
 import { testCity } from "../level/testcity";
 import { codeOf } from "../map/code";
 import { type City, type Island, PATH } from "../map/types";
-import type { Look } from "../people/folk";
+import type { Look } from "../people/look";
 import { noLaw } from "../play/law";
 import type { Near, NearBody, NearCar, NearWalker, Seen } from "./wire";
 

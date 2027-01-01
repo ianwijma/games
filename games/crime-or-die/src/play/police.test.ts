@@ -8,7 +8,7 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { HOSPITAL } from "../people/health";
 import { KNOWN } from "../shops/lawconsts";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
 import type { Guest } from "./guest";

@@ -8,7 +8,7 @@ import { defaults } from "../map/settings";
 import { ARMS, armOf, numberOfArm } from "../people/arms";
 import { type Friend, FULL, OWN_BLAST, painOfBlast } from "../people/health";
 import type { Find } from "../shops/finds";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { APART } from "./height";
 import { WAR } from "./law";
 import { FIRST_AID } from "./supplies";

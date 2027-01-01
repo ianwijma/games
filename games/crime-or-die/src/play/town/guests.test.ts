@@ -7,7 +7,7 @@ import { expect, test, vi } from "vitest";
 import { seatsIn, vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
-import type { Body } from "../../traffic/flow";
+import type { Body } from "../../traffic/body";
 import { TANK } from "../army";
 import type { Hit } from "../combo";
 import type { Drop } from "../drop";
