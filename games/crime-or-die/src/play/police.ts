@@ -3,7 +3,7 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
+import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { isHall } from "../shops/company";
 import { KNOWN } from "../shops/lawconsts";
@@ -15,38 +15,7 @@ import type { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import {
-  ALL_OUT,
-  ALL_ROUND,
-  ARM,
-  ARMY,
-  BARE,
-  type Beat,
-  beatOf,
-  CREEPS,
-  CRIMES,
-  type Crime,
-  crowdOf,
-  FACE,
-  FORCES,
-  type Force,
-  forHeat,
-  HIDES,
-  HOLD,
-  IN_STATION,
-  LASTS,
-  MOST_HEAT,
-  ONCE,
-  PAYS,
-  RUNS,
-  SLIPS,
-  type Strength,
-  UNSEEN,
-  WAR,
-  WINDOW,
-  WORN,
-  WORSE,
-} from "./law";
+import { ALL_OUT, ALL_ROUND, ARM, ARMY, BARE, CREEPS, CRIMES, FACE, FORCES, HIDES, HOLD, IN_STATION, LASTS, MOST_HEAT, ONCE, PAYS, RUNS, SLIPS, UNSEEN, WAR, WINDOW, WORN, WORSE, beatOf, forHeat, type Beat, type Crime, type Force, type Strength } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { Patrol, type Place } from "./patrol";
@@ -63,11 +32,10 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
+import { fires, rammed, rams, targetFor } from "./police/aims";
 
 /** Seconds from heat 3 to the first spikes on somebody's way. */
 const FIRST_STRIP = 8;
-/** Seconds that somebody who aimed still has their turn. */
-const TURN = 0.5;
 /** The most players in the back of one car. */
 const SEATS = 2;
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
@@ -244,55 +212,20 @@ export class Police implements Office {
     file.angry++;
     this.accuse(by, file.angry >= worse ? heat + 1 : heat);
   }
-  /**
-   * One of them shoots at somebody who plays, or at the car they sit in. `shaky`: which part of the usual chance they have.
-   * `how`: whether it is the police or the FBI. `own`: the car it comes out of. `floor`: the shop they are both in.
-   */
+
+  // --- With a gun, or with their car: see `police/aims.ts` ---
+
   fires(from: Spot & { h: number }, who: Guest, shaky: number, how: End, at: Shot = {}) {
-    const { aims, guns } = this.force ?? { aims: 0, guns: 1 };
-    const crowd = crowdOf(this.fileOf(who).guns.size, guns);
-    const into = at.floor ? null : bareIn(this, who);
-    this.town.shootsAt(from, who, aims * shaky * crowd, how, { ...at, into });
+    return fires(this, from, who, shaky, how, at);
   }
-  /**
-   * Whom this officer, or whoever sits in this car, shoots at: the closest one they see whom the police want that much. That
-   * does not have to be who they came for (feedback 255). Null: nobody within `reach` metres.
-   */
   targetFor(from: Walker | Loose, floor: Premises | null, reach: number): File | null {
-    let [best, least] = [null as File | null, reach];
-    for (const file of this.files.values()) {
-      const { who } = file;
-      const free = !who.gone && !who.helpless && !who.law?.cuffs;
-      if (file.heat < WAR || !file.seen || !free) continue;
-      // On a train nobody gets at them, and in a shop only who is in there too. Unless they shoot out of the window.
-      const into = floor ? null : bareIn(this, who);
-      if (!into && ((floor?.id ?? 0) !== who.shop || (who.away && !floor))) continue;
-      const at = carOf(who.hero) ?? who.hero;
-      const far = between(from, at);
-      if (far > least || !(floor ? floor.clear(from, at) : this.clear(from, at, into))) continue;
-      [best, least] = [file, far];
-    }
-    // The more of them aim at somebody, the less each of them hits.
-    if (best) {
-      for (const [who, until] of best.guns) if (until < this.now) best.guns.delete(who);
-      best.guns.set(from, this.now + TURN);
-    }
-    return best;
+    return targetFor(this, from, floor, reach);
   }
-  /** Whether this car drives into theirs now. One of them at a time, and then they leave them alone for a moment. */
   rams(file: File, unit: Patrol): boolean {
-    // A riot truck does nothing else.
-    if (unit.riot) return true;
-    if (file.heat < WAR || this.now < file.ram) return false;
-    const other = file.rammer;
-    if (other !== unit && other?.file === file && !other.gone && other.car) {
-      if (between(other.car, file.who.hero) < between(unit.spot, file.who.hero) + 4) return false;
-    }
-    file.rammer = unit;
-    return true;
+    return rams(this, file, unit);
   }
   rammed(file: File) {
-    [file.ram, file.rammer] = [this.now + (this.force?.rams ?? 0), null];
+    return rammed(this, file);
   }
   /** One step more, for who picks up what somebody the police want had on them (rows 119 and 143). The army needs more than that. */
   handed(to: Guest) {
