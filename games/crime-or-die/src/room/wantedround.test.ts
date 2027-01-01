@@ -7,7 +7,9 @@ import type { Rgb } from "../drive/vehicles";
 import type { Loose } from "../play/loose";
 import { readWanted, sellsOne, type Wanted } from "../play/wanted";
 import type { LiveCity } from "./city";
+import { tellsPage } from "./tells";
 import { about, TestDay } from "./testday";
+import { Page } from "./testroom";
 
 type Hides = LiveCity["hides"];
 const spotOf = (n: number) => ({
@@ -234,6 +236,32 @@ test("a town hears what is wanted before its step, and whatever it says after it
   expect(about(day.goes(), "wanted")).toEqual([]);
   expect(heard).toBe(saved);
   expect(day.head.wanted).toBe(saved);
+});
+
+test("a page has the list and the better deal before whoever plays there is in the city, and each page its own", () => {
+  const { day } = hunt("quota");
+  day.begins();
+  const { city } = day.live;
+  const [early, other] = ["ann", "bo"].map((id) => new Page(id, city)) as [Page, Page];
+  expect([early.world, early.mirror.dealers.wanted.nr, early.mirror.dealers.better]).toEqual([
+    ...[null, 0, 0],
+  ]);
+  Object.assign(day.run.ups, { cars: 2 });
+  tellsPage(early.mirror, day.head, "ann");
+  const first = day.head.wanted;
+  // One of them is sold. Only the other page hears of that.
+  sells(day, 0);
+  day.goes();
+  day.run.ups = { ...day.run.ups, cars: 3 };
+  tellsPage(other.mirror, day.head, "bo");
+  const knows = ({ mirror: { dealers } }: Page) => [dealers.wanted, dealers.better];
+  expect(knows(early)).toEqual([first, 2]);
+  expect(knows(other)).toEqual([day.head.wanted, 3]);
+  expect(day.head.wanted.cars.map((c) => c.sold)).toEqual([true, false, false]);
+  // The one on the map is not the list of the rules itself: what is sold there stays with that page.
+  const { dealers } = early.mirror;
+  dealers.wanted = sellsOne(dealers.wanted, must(first.cars[1]).name);
+  expect([first, day.head.wanted].map((list) => list.cars[1]?.sold)).toEqual([false, false]);
 });
 
 function must<T>(v: T | null | undefined): T {
