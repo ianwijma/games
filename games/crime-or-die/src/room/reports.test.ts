@@ -256,7 +256,7 @@ const ROWS: Row[] = [
   { does: (m) => m.pay(12.4), sends: ["pay", 12] },
   { does: (m) => m.spends(13.4), sends: ["spend", 13] },
   { does: (m) => m.lose(14.4), sends: ["lose", 14] },
-  { does: (m) => m.deposit(), sends: ["bank"] },
+  { does: (m) => m.systems.banks.deposit(), sends: ["bank"] },
   // --- In a shop ---
   {
     does: (m, { me }) => m.brawl(indoors, 5, 12, SHOVE, me),

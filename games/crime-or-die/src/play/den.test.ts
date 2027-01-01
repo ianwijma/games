@@ -292,7 +292,7 @@ describe("walking in", () => {
     t.goes(across(u, 18), 2.7);
     Object.assign(t.me, { score: 900 });
     expect(t.me.teller()).toBeNull();
-    t.town.tellers = true;
+    t.town.systems.banks.open = true;
     t.me.law.heat = 3;
     expect(t.me.teller()).toBe(900);
     expect(wanted(actionsOf(t.me))?.label).toBe("Bank $900");

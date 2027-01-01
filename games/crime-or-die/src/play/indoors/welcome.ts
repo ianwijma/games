@@ -32,7 +32,8 @@ export class Welcome extends Part<Indoors> {
   /** At a teller of a bank with cash on them, while the police want them. */
   private atWaryTeller(): boolean {
     const { inside, hero } = this.me;
-    if (!this.me.town.tellers || !inside?.unit.mall?.bank || this.me.heat === 0) return false;
+    const { open } = this.me.town.systems.banks;
+    if (!open || !inside?.unit.mall?.bank || this.me.heat === 0) return false;
     if (hero.down > 0 || this.me.busyAtTill || Math.floor(this.me.score) === 0) return false;
     return inside.tillAt(inside.toRoom(hero.x, hero.y)) !== null;
   }
