@@ -4,14 +4,28 @@
  */
 import { STEP } from "../../drive/car";
 import { hash, unit } from "../../map/num";
-import { numberOfArm } from "../../people/arms";
 import type { Company } from "../../shops/company";
 import type { Inside } from "../../shops/inside";
 import { GUN } from "../../shops/lawconsts";
 import type { Point } from "../../shops/spots";
+import type { Walker } from "../../traffic/walker";
+import { PISTOL } from "../army";
 import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "../law";
 import type { Loose } from "../loose";
 import { Part } from "../part";
+import type { World } from "../world";
+import { visitors } from "./strangers";
+
+/**
+ * Officers who came into the shop or the station they are in, and are not upstairs or on the street over a safehouse (feedback
+ * 257).
+ */
+export function raiders(me: World): Walker[] {
+  const { inside, hall } = me;
+  if (!inside && hall) return me.flow.people.walkers.filter((w) => hall.hosts(w));
+  if (!inside || me.safe || (inside.unit.mall?.level ?? 0) !== 0) return [];
+  return visitors(me, inside);
+}
 
 export class Caught extends Part {
   /** At the station, until they wake up in a cell. */
@@ -117,7 +131,7 @@ export class Caught extends Part {
       const off = hits ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(0.8 + b * 1.8, Math.max(2, far));
       const dir = Math.atan2(dy, dx) + off;
       const [c, s] = [Math.cos(dir), Math.sin(dir)];
-      this.me.fight.seen({ x: x + c * 0.6, y: y + s * 0.6, h: hero.h, dir }, numberOfArm("pistol"));
+      this.me.fight.seen({ x: x + c * 0.6, y: y + s * 0.6, h: hero.h, dir }, PISTOL);
       if (hits) this.me.fight.beaten(GUN.hurts, c * GUN.push, s * GUN.push, "police");
     }
   }

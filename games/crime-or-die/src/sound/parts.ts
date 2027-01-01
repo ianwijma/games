@@ -18,13 +18,14 @@
  * **A boat race has nothing in here.** Its line on the screen says when it is heard: see `features/races/sound.ts`.
  */
 import { rotor } from "../features/helicopters/sound";
+import { caller, cuffs, halts, heat } from "../features/police/sound";
 import { alarm } from "../features/ships/sound";
 import { climbs, door, falls, pain, ride, swims } from "./ears/body";
 import { dents, seat, slams } from "./ears/cars";
+import { guards } from "./ears/guards";
 import { combo, found, money, table } from "./ears/money";
 import { noises } from "./ears/noises";
 import { feet, friends, screams } from "./ears/people";
-import { caller, cuffs, guards, halts, heat } from "./ears/police";
 import { arms, clicks, shells, shots, swings } from "./ears/shots";
 import { bells, thunder } from "./ears/sky";
 import { jets, sirens } from "./hums/air";

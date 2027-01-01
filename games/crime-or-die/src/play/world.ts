@@ -66,7 +66,7 @@ import {
   takeWheel,
   within,
 } from "./world/boarding";
-import { Caught } from "./world/caught";
+import { Caught, raiders } from "./world/caught";
 import { Climbing } from "./world/climbing";
 import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
@@ -79,7 +79,7 @@ import { Payouts } from "./world/payouts";
 import { saleHere, sell } from "./world/selling";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
-import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
+import { foeIn, rivalIn, shares, visitors } from "./world/strangers";
 import { Transit } from "./world/transit";
 import {
   airportSpot,
