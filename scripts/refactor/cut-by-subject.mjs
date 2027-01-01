@@ -4,7 +4,7 @@
 //   node_modules/.bin/biome check --write <the files it names>          # a commit of its own
 //   node scripts/refactor/cut-by-subject.mjs <list> --verify <commit>   # the proof, against the commit before the cut
 //
-// A list stands in `cuts/`, one for each pull request:
+// A list is a file of your own, `export default [{ from, shared, into, tests }]`. Those of Q7 are in git: `81f9eb061:scripts/refactor/cuts/`.
 //
 //   from     The old file, from `games/crime-or-die`.
 //   shared   `file` gets what more than one piece uses, with `about` at its top. Without `shared` every piece has its own copy.
@@ -884,7 +884,7 @@ async function main() {
     options: { verify: { type: "string" }, played: { type: "string" } },
   });
   const [list] = positionals;
-  if (!list) fail("Which list? For example scripts/refactor/cuts/q7-1.mjs");
+  if (!list) fail("Which list? What goes in one is at the top of this file");
   const { default: cuts } = await import(pathToFileURL(resolve(list)).href);
   if (values.played !== undefined) {
     for (const { from, into } of cuts) {
