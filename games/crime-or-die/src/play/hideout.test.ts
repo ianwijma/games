@@ -14,10 +14,16 @@ const BIN: Kerb = {
   ...{ key: "bin", x: 10, y: 20, dx: 1, dy: 0, h: 3, size: [2, 1.2] },
   ...{ what: "block", front: SPOT.dumpster, dice: 0, zone: "downtown" },
 };
+/** The same one at a slant: its long side goes along (0.6, -0.8), and its short one along (0.8, 0.6). */
+const SLANT: Kerb = { ...BIN, dx: 0.6, dy: -0.8 };
+const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 };
 /** Something small at a spot, that somebody cannot stand in. */
-const post = (x: number, y: number): Box => ({
-  ...{ x, y, dir: 0, long: 0.2, wide: 0.2, vx: 0, vy: 0, spin: 0, mass: 0 },
-});
+const post = (x: number, y: number): Box => ({ x, y, dir: 0, long: 0.2, wide: 0.2, ...STILL });
+/** What has a size is a wall too, also the bin itself: so it is in `Nearby`. */
+const wallsOf = (kerbs: readonly Kerb[]): Box[] =>
+  kerbs.flatMap(({ x, y, dx, dy, size }) =>
+    size ? [{ x, y, dir: Math.atan2(dy, dx), long: size[0], wide: size[1], ...STILL }] : [],
+  );
 
 /** Somebody who stands still beside those bins, and walks nowhere by themselves. */
 function begin(...kerbs: Kerb[]) {
@@ -25,7 +31,7 @@ function begin(...kerbs: Kerb[]) {
     ...{ x: 10, y: 21.2, h: 3, dx: 0, dy: -1, v: 0, vx: 0, vy: 0 },
     ...{ down: 0, z: 0, swims: false, car: null, rides: null },
   };
-  const walls: Box[] = [];
+  const walls = wallsOf(kerbs);
   const panels: Box[] = [];
   const noises: unknown[][] = [];
   const taken = new Set<string>();
@@ -50,7 +56,7 @@ function inside(x = 10, y = 21.2, bin = BIN) {
   own.noises.length = 0;
   return own;
 }
-/** Where they come out, in centimetres. */
+/** Where they come out, to the millimetre. */
 function outOf({ hideout, hero }: ReturnType<typeof begin>) {
   expect(hideout.climbsOut()).toBe(true);
   return [hero.x, hero.y].map((n) => Math.round(n * 1000) / 1000);
@@ -71,6 +77,18 @@ describe("a bin that they can get into", () => {
     const { at } = begin({ ...BIN, dx: 0, dy: 1 });
     expect([at(10, 22.09), at(11.69, 20)]).toEqual(["bin", "bin"]);
     expect([at(10, 22.11), at(11.71, 20)]).toEqual([null, null]);
+  });
+
+  test("is at hand along its own sides when it stands at a slant", () => {
+    const { at } = begin(SLANT);
+    const along = (long: number, wide: number) =>
+      at(10 + 0.6 * long + 0.8 * wide, 20 - 0.8 * long + 0.6 * wide);
+    expect([along(2.09, 0), along(-2.09, 0), along(0, 1.69), along(0, -1.69)]).toEqual([
+      ...["bin", "bin", "bin", "bin"],
+    ]);
+    expect([along(2.11, 0), along(-2.11, 0), along(0, 1.71), along(0, -1.71)]).toEqual([
+      ...[null, null, null, null],
+    ]);
   });
 
   test("is a spot when nobody knows its size", () => {
@@ -161,10 +179,23 @@ describe("climbing out", () => {
     expect(own.noises).toEqual([["pole", 10, 20, 0.5, 3]]);
   });
 
-  test("leaves 40 centimetres between them and the bin, when they stood closer", () => {
-    expect(outOf(inside(10.2, 20.7))).toEqual([10.2, 21]);
+  test("leaves 40 centimetres between them and the bin, when they stood a bit closer", () => {
     expect(outOf(inside(10.2, 20.99))).toEqual([10.2, 21]);
     expect(outOf(inside(10.2, 21.01))).toEqual([10.2, 21.01]);
+    // At a slant: 38 centimetres from its long side.
+    expect(outOf(inside(10.784, 20.588, SLANT))).toEqual([10.8, 20.6]);
+  });
+
+  test("brings who was pressed against it to its end, because the bin is a wall itself", () => {
+    expect(outOf(inside(10.2, 20.7))).toEqual([11.5, 20]);
+  });
+
+  test("brings each of two back to where they stood themselves", () => {
+    const [one, two] = [inside(10.5, 21.3), inside(9.5, 18.7)];
+    expect([outOf(one), outOf(two)]).toEqual([
+      [10.5, 21.3],
+      [9.5, 18.7],
+    ]);
   });
 
   /** What stands in the way, and the spot that it leaves: the front, a side, the back, the other side, and then the first one after all. */
@@ -204,6 +235,16 @@ describe("climbing out", () => {
     expect(past(turned, side)).toEqual([10, 21.5]);
     expect(past(turned, side, [10, 21.5])).toEqual([8.9, 20]);
     expect(past(turned, side, [10, 21.5], [8.9, 20])).toEqual([10, 18.5]);
+    const corner: [number, number] = [9.64, 21.98];
+    const round: [number, number][] = [
+      [10.9, 18.8],
+      [10.88, 20.66],
+      [9.1, 21.2],
+      [9.12, 19.34],
+    ];
+    for (const k of [0, 1, 2, 3]) {
+      expect(past(SLANT, corner, ...round.slice(0, k))).toEqual(round[k]);
+    }
   });
 
   test("does nothing for who is in none", () => {
@@ -245,6 +286,15 @@ describe("a step", () => {
     taken.add("another");
     expect(hideout.step()).toBe(true);
     taken.add("bin");
+    expect(hideout.step()).toBe(false);
+    expect([hideout.bin, hero.x, hero.y]).toEqual([null, 10, 21.2]);
+    expect(noises).toHaveLength(1);
+  });
+
+  test("does that too for who is thrown down in the same step", () => {
+    const { hideout, hero, taken, noises } = inside();
+    taken.add("bin");
+    Object.assign(hero, { down: 0.5, z: 0.5 });
     expect(hideout.step()).toBe(false);
     expect([hideout.bin, hero.x, hero.y]).toEqual([null, 10, 21.2]);
     expect(noises).toHaveLength(1);
