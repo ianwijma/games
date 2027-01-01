@@ -8,7 +8,15 @@ import { AFTER, BEFORE, BEGINS, SYSTEM_CLASSES, type Systems, TICKS } from "../p
 import { called, paper } from "../play/testpaper";
 import { Mirror } from "./mirror";
 import { Piece } from "./mirror/piece";
-import { FOLLOWS, PAGE_CLASSES, type PageSystem, type PageSystems } from "./pagesystems";
+import {
+  BREAKS,
+  FOLLOWS,
+  NIGHTS,
+  PAGE_CLASSES,
+  type PageSystem,
+  type PageSystems,
+  PICTURES,
+} from "./pagesystems";
 import type { PageHost } from "./part";
 import { car, HERE, pierCity, quiet } from "./testnear";
 import { Page } from "./testroom";
@@ -36,7 +44,7 @@ const ON_A_PAGE: {
   readonly [Name in keyof Systems]: Words<Does<PageSystems[Name]>>;
 } = {
   drivers: { has: "same", wishOf: "same", moodOf: "same", upset: "same" },
-  shells: { shoots: "page", launch: "same", over: "same", holds: "same" },
+  shells: { shoots: "page", overnight: "page", launch: "same", over: "same", holds: "same" },
   races: {
     ...{ asks: "page", sight: "page", hears: "page" },
     ...{ inRing: "same", has: "same", wishOf: "same", holds: "same" },
@@ -62,6 +70,24 @@ test("the step of a page goes in the order of the game", () => {
       "ships.drags([], bags)",
     ],
     ...["dirty", "fades"],
+  ]);
+});
+
+/** What each does, and that the order is right with everything there: `pagebreaks.test.ts`. */
+test("a picture, a break and a night of a page go in the order of the game", () => {
+  const moment = ["now", "passed", "known"] as unknown as [number, number, number];
+  expect(
+    called(PICTURES.map((go) => (page: Parameters<typeof go>[0]) => go(page, ...moment))),
+  ).toEqual([
+    ...["traffic.goes(now, known)", "street.goes(now, known, passed)", "slides(now, known)"],
+    ...["chopper.flies(passed)", "hooks.swings(now)"],
+  ]);
+  expect(called(BREAKS)).toEqual([
+    ...["traffic.forgets", "street.forgets", "hooks.forgets", "jetties.forgets"],
+  ]);
+  expect(called(NIGHTS)).toEqual([
+    ...["hooks.overnight", "fires.splice(0)", "effects.splice(0)", "shells.overnight"],
+    ...["mess.clean", "dealers.overnight", "callers.forgets"],
   ]);
 });
 

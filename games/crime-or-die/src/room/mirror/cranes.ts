@@ -52,6 +52,14 @@ export class CranesOnPage extends Piece {
     this.doubts = 0;
     machines.holds = null;
   }
+  forgets() {
+    this.cranes.clear();
+    this.doubts = 0;
+  }
+  /** What hung on it yesterday is nothing that they let go of. */
+  overnight() {
+    this.had = null;
+  }
   /** Where the hooks of the others hang at a moment. */
   swings(now: number) {
     const { mine } = this.page.flow.works;
