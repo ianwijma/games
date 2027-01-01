@@ -11,7 +11,9 @@ import type { Planner } from "./planner";
  * depth, and no other line lies at that depth on either of them. The depth right below the street is
  * kept free for a line that stays on the island.
  */
-export function straitsOf(planner: Planner): { head: Point; half: Point; other: Plan; layer: number }[] {
+export function straitsOf(
+  planner: Planner,
+): { head: Point; half: Point; other: Plan; layer: number }[] {
   const { bridges, plan, plans, settings, seed } = planner.o;
   const taken = plans.map((p) =>
     systemsOf(settings, seed, p).includes("metro") ? new Set([0]) : null,

@@ -6,7 +6,12 @@ import type { Planner } from "./planner";
 import { smooth } from "./ways";
 
 /** Lines from one side of the city, through the middle, to the other side. */
-export function layOverground(planner: Planner, system: "tram" | "express", gap: string, wide: number) {
+export function layOverground(
+  planner: Planner,
+  system: "tram" | "express",
+  gap: string,
+  wide: number,
+) {
   const count = planner.count(`${system}-lines`);
   const { plan } = planner.o;
   const { systems } = planner;
