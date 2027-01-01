@@ -23,7 +23,7 @@ function working(mode: "roam" | "quota" = "roam") {
     day.arrives();
     day.goes(2);
   }
-  return { day, jobs: day.live.town.jobs };
+  return { day, jobs: day.live.town.systems.jobs };
 }
 /** Puts these on the jobs, whatever they say of it themselves. */
 const pretends = (jobs: object, all: Record<string, unknown>) => {
@@ -132,7 +132,7 @@ test("which were done today the town hears once, from the save", () => {
   const saved = [ID];
   day.head.jobs = { ...NO_JOBS, done: saved };
   day.goes();
-  const { jobs } = day.live.town;
+  const { jobs } = day.live.town.systems;
   expect(jobs.done).toEqual([ID]);
   // A list of its own: neither that of the save, nor the one that everybody heard of since.
   expect(jobs.done).not.toBe(saved);

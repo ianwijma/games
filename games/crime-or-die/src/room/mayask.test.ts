@@ -23,7 +23,7 @@ function start() {
   const { live } = day;
   /** Ann stands there, as the town knows her. */
   const puts = (x: number, y: number) => Object.assign(day.guest("ann").hero, { x, y });
-  return { live, puts, givers: live.town.givers as [Giver, Giver] };
+  return { live, puts, givers: live.town.systems.jobs.givers as [Giver, Giver] };
 }
 
 test("only from whoever has it, and a few metres further than they can talk", () => {

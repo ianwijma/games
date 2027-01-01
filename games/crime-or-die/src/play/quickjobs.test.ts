@@ -49,7 +49,7 @@ function starts(id: JobId, many = 2, police: "normal" | "off" = "off") {
       each?.();
     }
   };
-  const { jobs } = town;
+  const { jobs } = town.systems;
   for (const w of all) expect(jobs.join(w, id)).toBe(true);
   const [a, b] = all as [World, World];
   const sight = (w = a) => jobs.sight(w) as JobSight;

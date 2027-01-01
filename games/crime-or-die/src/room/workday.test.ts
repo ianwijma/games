@@ -87,7 +87,7 @@ describe("the days and the quota", () => {
     expect(await wants(bo, "go")).toBe("refused");
     // It begins at the table in a safehouse, or with somebody in the city. Not on the phone (row 402).
     expect(await wants(bo, "join"), "on the street").toBe("refused");
-    const who = must(city().town.givers.find((g) => g.id === id));
+    const who = must(city().town.systems.jobs.givers.find((g) => g.id === id));
     t.setControls(1, says(pose(who.x + 1, who.y)));
     await t.advance(300);
     expect(city().mayAsk(idOf(t, 1), id)).toBe(true);

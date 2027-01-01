@@ -51,7 +51,7 @@ describe("Swing Shift in a room", () => {
     [a, b, c] = room.pages;
     room.live.town.police.strength = "off";
     room.run(1);
-    const { jobs } = room.live.town;
+    const { jobs } = room.live.town.systems;
     for (const p of [a, b] as Page[]) expect(jobs.join(visitor(p), "swing-shift")).toBe(true);
     expect(jobs.go(visitor(a as Page))).toBe(true);
     // biome-ignore lint/complexity/useLiteralKeys: only a test looks into it

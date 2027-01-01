@@ -662,9 +662,7 @@ export function asksJob(live: LiveCity, who: string, id: JobId): string | null {
 }
 /** The job that the group does now, with its step and how much they brought. Null: none. */
 export const jobIn = (town: Town) => town.systems.jobs.now;
-/** The people in the city who have a job for the group today, and did not give it out yet. */
-export const whoHasJobs = (town: Town) => town.systems.jobs.givers;
-/** All of the jobs of a town: also which cars are a part of one, and which of those nobody else can have. */
+/** All of the jobs of a town: who has one, how theirs stands, which cars are a part of it, and which of those nobody else can have. */
 export const jobsOf = (town: Town): Jobs => town.systems.jobs;
 /** The warehouse closest to a spot, and how its big door, its chain and the place for a van lie. */
 export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: Depot } {

@@ -31,7 +31,7 @@ const visitor = (p: Page) => {
   if (!v) throw new Error(`${p.id} is not here`);
   return v;
 };
-const jobs = () => room.live.town.jobs;
+const jobs = () => room.live.town.systems.jobs;
 const vanOf = () => room.live.town.loose.find((o) => jobs().has(o)) as Loose;
 /** Two behind the van, side by side, and nobody hurts them. */
 function behind(van: Loose, far = 0.8) {

@@ -48,7 +48,7 @@ function begin(many: number) {
       each?.();
     }
   };
-  return { all, town, jobs: town.jobs as Jobs, run };
+  return { all, town, jobs: town.systems.jobs as Jobs, run };
 }
 type Setup = ReturnType<typeof begin>;
 /** The van of the job. */

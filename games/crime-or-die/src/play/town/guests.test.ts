@@ -178,13 +178,13 @@ test("nobody gets in with the police, but a tank has a hatch, and a car of the j
   expect([town.hasSeat(car), town.hasSeat(tank)]).toEqual([false, true]);
   expect(has.mock.calls).toEqual([[car], [tank]]);
   has.mockReturnValue(false);
-  const job = vi.spyOn(town.jobs, "has").mockReturnValue(true);
+  const job = vi.spyOn(town.systems.jobs, "has").mockReturnValue(true);
   expect([town.hasSeat(car), town.hasSeat(tank)]).toEqual([false, false]);
   has.mockReturnValue(true);
   expect(town.hasSeat(tank)).toBe(false);
   has.mockReturnValue(false);
   job.mockReturnValue(false);
-  const locked = vi.spyOn(town.jobs, "locked", "get").mockReturnValue(car.id);
+  const locked = vi.spyOn(town.systems.jobs, "locked", "get").mockReturnValue(car.id);
   expect([town.hasSeat(car), town.hasSeat(tank)]).toEqual([false, true]);
   // No car is locked: then number 0 is not one of them, and number 1 is.
   car.id = 0;

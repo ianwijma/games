@@ -198,7 +198,7 @@ async function plays(root) {
     const propsOf = (room) => {
       const { live, pages } = room;
       const seats = pages.map((p) => p.id);
-      const { jobs } = live.town;
+      const { jobs } = live.town.systems;
       const { run: day } = own.moment;
       const rules = { difficulty: "normal", growth: "step", minutes: 10 };
       const rows = seats.map((who, i) => ({
@@ -298,7 +298,7 @@ async function plays(root) {
         click(box.querySelector(".cod-phone-x"));
       }
       // Somebody with a job, or the table with all of them. And the report, that they can read by day.
-      const givers = room.live.town.givers ?? [];
+      const givers = room.live.town.systems.jobs.givers;
       const at = turn % 2 ? "board" : (givers[turn % Math.max(1, givers.length)]?.id ?? "board");
       act(() => world.talk?.(at));
       picture.talk = html();

@@ -52,7 +52,7 @@ function starts(many = 2, of = city, spot = SPOT, ways = rides) {
       each?.();
     }
   };
-  const { jobs } = town;
+  const { jobs } = town.systems;
   for (const w of all) expect(jobs.join(w, "ship-happens")).toBe(true);
   if (many === 1) jobs.go(first, true);
   const sight = (w = first) => jobs.sight(w) as JobSight;

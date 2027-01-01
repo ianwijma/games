@@ -66,7 +66,7 @@ function starts(many = 2, from: { x: number; y: number } = SPOT) {
       each?.();
     }
   };
-  const { jobs } = town;
+  const { jobs } = town.systems;
   for (const w of all) expect(jobs.join(w, "swing-shift")).toBe(true);
   // biome-ignore lint/complexity/useLiteralKeys: only a test looks into it
   const job = jobs["run"] as SwingShift;

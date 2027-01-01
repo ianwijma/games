@@ -188,7 +188,7 @@ describe("every part", () => {
     day.goes(2);
     day.guest("bo").money = 9000;
     day.live.deals.push({ by: "bo", place: 0, deal: { what: "buy", stock: 0 } });
-    Object.assign(day.live.town.jobs, { fresh: true, done: ["slow-money"] });
+    Object.assign(day.live.town.systems.jobs, { fresh: true, done: ["slow-money"] });
     day.goes(4);
     // Something happened to each of these four.
     for (const name of ["jobs", "garage", "wanted", "hits"] as const) {
