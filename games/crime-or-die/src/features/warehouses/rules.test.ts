@@ -12,7 +12,7 @@ import type { Town } from "../../play/town";
 import { frontKey, liftKey } from "../../shops/pieces";
 import type { Unit } from "../../shops/unit";
 import { Warehouses } from "./rules";
-import { bedOf, hasRoom, stockOf } from "./rules-stock";
+import { bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./rules-stock";
 import { CITY, gateOf, HALL, hallOn, standsOn, thing, truck } from "./testwarehouse";
 
 const [ANN, BOB] = [{ id: "ann" }, { id: "bob" }] as unknown as [Guest, Guest];
@@ -204,6 +204,9 @@ describe("putting a thing on a truck", () => {
     expect([goes(18.19, 0), goes(18.21, 0), goes(0, -18.19), goes(0, -18.21)]).toEqual([
       ...[true, false, true, false],
     ]);
+    // Exactly that far is too far. At nothing, so the distance is what it says to the last digit.
+    const most = TRUCK_NEAR * 1.3;
+    expect([goes(most, 0), goes(0, most), goes(-most, 0)]).toEqual([false, false, false]);
     expect([goes(-12, -13), goes(-13, -13)]).toEqual([true, false]);
     expect([goes(10, 10, 1000, 2000), goes(10, -17, -1000, -2000)]).toEqual([true, false]);
   });
