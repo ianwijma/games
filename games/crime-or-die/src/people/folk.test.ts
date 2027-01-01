@@ -8,7 +8,8 @@ import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { ZONES } from "../map/settings";
 import { pinsIn } from "../map/testpins";
-import { ALLEY_FOLK, CREW, FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "./folk";
+import { ALLEY_FOLK, CREW, FOLK, kindFor, lookOf, YARD_FOLK } from "./folk";
+import type { Kind, Look } from "./look";
 
 const holds = pinsIn(new URL("./folk.json", import.meta.url));
 const codeOf = (v: unknown) =>

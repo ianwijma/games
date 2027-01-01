@@ -5,7 +5,8 @@
 import { describe, expect, test } from "vitest";
 import type { RaceSight } from "../features/races/types";
 import { asSent, inLines, pinsIn } from "../map/testpins";
-import { CREW, FOLK, type Kind } from "../people/folk";
+import { CREW, FOLK } from "../people/folk";
+import type { Kind } from "../people/look";
 import type { Flying } from "../play/chopper";
 import { NO_SIGHT } from "../play/jobconsts";
 import type { JobSight } from "../play/jobsight";

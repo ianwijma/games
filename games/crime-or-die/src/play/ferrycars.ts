@@ -10,6 +10,7 @@
 import { colourOf, trafficIn } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import { within } from "../traffic/areas";
+import type { Body } from "../traffic/body";
 import {
   CRAFT,
   type Ferries,
@@ -21,8 +22,8 @@ import {
   type Sailing,
 } from "../traffic/ferries";
 import { type Gateway, gatewayOf, placeOf, SLOTS, type Slot } from "../traffic/ferrylanes";
-import type { Body, Flow } from "../traffic/flow";
-import type { Walker } from "../traffic/people";
+import type { Flow } from "../traffic/flow";
+import type { Walker } from "../traffic/walker";
 import { LANES } from "./decks";
 import type { Loose } from "./loose";
 import { ridersOf } from "./riders";

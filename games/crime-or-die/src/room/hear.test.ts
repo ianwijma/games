@@ -20,7 +20,7 @@ import { tillOf } from "../play/holdups";
 import { endOf } from "../play/lives";
 import type { Loose } from "../play/loose";
 import { SHIP } from "../play/vessel";
-import type { Body } from "../traffic/flow";
+import type { Body } from "../traffic/body";
 import {
   BOAT,
   type Both,

@@ -4,7 +4,7 @@
  */
 import { inBox, STEP } from "../drive/car";
 import { armOf, type Gun } from "../people/arms";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import { isSoldier } from "./army";
 import { BROAD } from "./chopper";
 import { carOf, type Guest } from "./guest";

@@ -5,14 +5,14 @@
  * only they know where everybody in there stands. No screen.
  */
 import { hash, hashText, unit } from "../map/num";
-import type { Look } from "../people/folk";
+import type { Look } from "../people/look";
 import { type Caller, isOnStreet, type Leaver } from "../shops/comings";
 import { isHall, shopId } from "../shops/company";
 import { Inside } from "../shops/inside";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import { busyAt, isPlain, lookAt, nextAt, type Visit, visitAt } from "../shops/visits";
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
 

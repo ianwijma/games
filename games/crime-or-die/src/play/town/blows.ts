@@ -5,7 +5,7 @@
 import { type Box, inBox } from "../../drive/car";
 import { DAZED, numberOfArm } from "../../people/arms";
 import { BRAWLS, type Tool, toolOf } from "../../people/temper";
-import { sideOf, type Walker } from "../../traffic/people";
+import { sideOf, type Walker } from "../../traffic/walker";
 import { isTank, paddingOf } from "../army";
 import { detour } from "../detour";
 import type { Guest } from "../guest";

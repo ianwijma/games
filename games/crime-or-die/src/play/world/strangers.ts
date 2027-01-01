@@ -6,7 +6,7 @@ import { threatOf } from "../../people/arms";
 import type { Company } from "../../shops/company";
 import type { Inside } from "../../shops/inside";
 import type { Foe } from "../../shops/person";
-import type { Walker } from "../../traffic/people";
+import type { Walker } from "../../traffic/walker";
 import type { World } from "../world";
 
 /** Who they are for the people of a shop (decision 561). On the ground, or gone from there, nobody goes for them. */

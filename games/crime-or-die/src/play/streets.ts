@@ -6,7 +6,7 @@
  */
 import { Ways } from "../map/network";
 import type { City } from "../map/types";
-import { SPEED } from "../traffic/flow";
+import { SPEED } from "../traffic/pace";
 import { wholeNetwork } from "../traffic/roads";
 
 /** Pieces of road are sorted into squares of so many metres, to find the closest one. */

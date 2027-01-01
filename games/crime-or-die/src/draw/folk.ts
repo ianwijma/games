@@ -3,7 +3,7 @@
  * arms and legs really move and somebody who flies through the air turns over.
  */
 import { ARMS, type ArmId } from "../people/arms";
-import type { Item, Look } from "../people/folk";
+import type { Item, Look } from "../people/look";
 import type { Tool } from "../people/temper";
 import { drawGun, GUNS } from "./arms";
 import { type Colour, PATTERN, type Solids } from "./solids";

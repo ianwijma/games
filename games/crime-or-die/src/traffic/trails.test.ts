@@ -7,7 +7,8 @@ import { measure, THINGS, thingsOnBlock } from "../map/things";
 import { cutAt, DIRT_ROAD, TRAIL, type Trail, trailFinderOf, trailsIn } from "../map/trails";
 import { type Island, PARK } from "../map/types";
 import { Ground } from "../play/ground";
-import { Flow, SPEED } from "./flow";
+import { Flow } from "./flow";
+import { SPEED } from "./pace";
 
 vi.setConfig({ testTimeout: 60_000 });
 const preset = PRESETS.find((p) => p.name === "Safari coast");
