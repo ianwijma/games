@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { giveHeft } from "../drive/heft";
 import { withQuays } from "../map/quays";
 import type { World } from "../play/world";
-import { poseOf } from "./mirror";
+import { poseOf } from "./mirror/pose";
 import { car, carLook, HERE, pierCity, quiet } from "./testnear";
 import { Page } from "./testroom";
 import { packNear } from "./wire";

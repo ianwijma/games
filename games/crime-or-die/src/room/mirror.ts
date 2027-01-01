@@ -33,6 +33,7 @@ import type { Gone } from "./head";
 import { type Followed, followed, hearsCar, OWN, rolls } from "./mirror/cars";
 import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
+import { poseOf } from "./mirror/pose";
 import { felt, meets } from "./mirror/ramming";
 import { getsNumber, leftSeat, leftWheel, sits, stepOut } from "./mirror/seats";
 import { StreetOnPage } from "./mirror/street";
@@ -748,29 +749,4 @@ export class Mirror extends Town {
       if (e && this.now - e.since > lastsFor(e)) this.effects.splice(i, 1);
     }
   }
-}
-
-/** What somebody looks like from outside. */
-export function poseOf(w: World): Pose["state"] {
-  const { hero, travels } = w;
-  if (hero.car) return "drive";
-  if (hero.rides) return "along";
-  if (w.machines.run) return "crane";
-  // While they still fly they cannot be helped.
-  const moves = hero.z > 0 || hero.vz > 0 || Math.hypot(hero.vx, hero.vy) > 2;
-  if (w.vitals.condition === "down" && !moves) return "down";
-  if (w.arrested && !moves) return "caught";
-  if (travels?.now) return travels.now.kind;
-  if (w.tending) return "help";
-  if (w.inBed) return w.gown === "suit" ? "bunk" : "bed";
-  if (w.seat) return w.seat.place.stands ? "bets" : "plays";
-  if (w.inside) return w.gown ?? (w.hauls ? "hauls" : "inside");
-  if (w.binned) return "bin";
-  if (w.climbPart !== null) return "climb";
-  const { z, vz, down, vx, vy, flails, v, swims } = hero;
-  if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";
-  if (down > 0) return "lie";
-  if (swims) return "swim";
-  if (w.hauls) return "hauls";
-  return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
 }
