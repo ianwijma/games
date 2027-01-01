@@ -124,6 +124,7 @@ const ON_A_PAGE: {
     // Somebody who falls down in a casino says so here too, and nobody asks a page who looked at that.
     ...{ scene: "same", forgets: "same", broken: "same" },
   },
+  warehouses: { liftGate: "page", loadsUp: "page" },
   // The bodies are of each page itself. The owner's device tells nothing of them, and hears nothing.
   ragdolls: {
     ...{ of: "same", because: "same", flinch: "same", moves: "same" },

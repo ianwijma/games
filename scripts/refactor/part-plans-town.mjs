@@ -69,7 +69,7 @@ const OTHERS = [
   ],
   [
     "?",
-    "room/jobsround.test.ts",
+    "features/jobs/round.test.ts",
     "Object.defineProperty(jobs, name, { value, configurable: true, writable: true });",
     "`pretends` puts something over the jobs of a town, and nothing over the town itself",
   ],

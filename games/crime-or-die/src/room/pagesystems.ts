@@ -38,6 +38,7 @@ import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
 import { RaftsOnPage } from "../features/rafts/page";
 import { ShipsOnPage } from "../features/ships/page";
+import { WarehousesOnPage } from "../features/warehouses/page";
 import { Ragdolls } from "../play/dolls";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
@@ -69,6 +70,7 @@ export interface PageSystems extends Systems {
   readonly rafts: RaftsOnPage;
   readonly ships: ShipsOnPage;
   readonly casinos: CasinosOnPage;
+  readonly warehouses: WarehousesOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -97,6 +99,7 @@ export const PAGE_CLASSES: {
   rafts: RaftsOnPage,
   ships: ShipsOnPage,
   casinos: CasinosOnPage,
+  warehouses: WarehousesOnPage,
   ragdolls: Ragdolls,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>

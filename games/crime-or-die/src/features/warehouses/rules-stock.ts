@@ -1,10 +1,10 @@
 /**
  * Supplies out of yards and off building sites (L7 of the feedback): pallets, cable drums and the like, that somebody puts on a
- * truck of their own and sells. Machines somebody drives away themselves: see `dealers.ts`. Pure.
+ * truck of their own and sells. Who buys them, and machines somebody drives away themselves: see `play/dealers.ts`. Pure.
  */
-import type { Vehicle } from "../drive/vehicles";
-import { type City, SPOT } from "../map/types";
-import type { Loose } from "./loose";
+import type { Vehicle } from "../../drive/vehicles";
+import { type City, SPOT } from "../../map/types";
+import type { Loose } from "../../play/loose";
 
 /** What is worth taking, and what it is called. */
 const THINGS: Readonly<Partial<Record<number, string>>> = {
@@ -14,8 +14,6 @@ const THINGS: Readonly<Partial<Record<number, string>>> = {
   [SPOT.barrel]: "barrel",
   [SPOT.crate]: "crate",
 };
-/** Dollars for one of them, at the harbour. */
-export const EACH = 80;
 /** Metres from who takes it, and from there to the truck. */
 export const [AT_HAND, TRUCK_NEAR] = [1.9, 14] as const;
 

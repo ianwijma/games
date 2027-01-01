@@ -65,6 +65,7 @@ import ts from "typescript";
 import { PLANS as INDOORS } from "./part-plans-indoors.mjs";
 import { PLANS as MIRROR } from "./part-plans-mirror.mjs";
 import { PLANS as NEARBY } from "./part-plans-nearby.mjs";
+import { PLANS as SHOPS } from "./part-plans-shops.mjs";
 import { PLANS as TOWN } from "./part-plans-town.mjs";
 import { PLANS as TRAFFIC } from "./part-plans-traffic.mjs";
 import { PLANS as VIEW } from "./part-plans-view.mjs";
@@ -87,7 +88,7 @@ export function together(...lists) {
   }
   return all;
 }
-const PLANS = together(WORLD, INDOORS, VIEW, TOWN, MIRROR, TRAFFIC, NEARBY);
+const PLANS = together(WORLD, INDOORS, VIEW, TOWN, MIRROR, TRAFFIC, NEARBY, SHOPS);
 const { SyntaxKind } = ts;
 const treeOf = (text) => ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
 const classIn = (tree, name) =>

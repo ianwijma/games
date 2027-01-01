@@ -55,7 +55,7 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.systems.ships, "opens=unboxes"],
   [
     ({ town }) => town,
-    "suspects caught respray moors liftGate loadsUp jumped board " +
+    "suspects caught respray moors jumped board " +
       "rideAlong meet catchUp harms boards shove batter runDown knockDown smash trample tearDown " +
       "uncouple unloads sell mend unknown punch dent shootsInto flash launch tally torch light kindles leaveBag",
   ],
@@ -67,6 +67,7 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.systems.callers, "leaves"],
   [({ town }) => town.systems.helicopters, "hit=hitAir"],
   [({ town }) => town.systems.rafts, "splinter"],
+  [({ town }) => town.systems.warehouses, "liftGate loadsUp"],
   [({ live }) => live.flow.people, "alarm"],
 ];
 /** What it says then, when that is anything. A situation can have another answer. */
