@@ -5,12 +5,15 @@
  *
  * It loads style sheets, so `play.tsx` has to import this one below `hudtop.tsx`.
  */
+
+// It stands here until it is in its folder: that sorts before all others, and the order in which files load stays as it is then.
+import { transit } from "./apps/transit";
+
 import type { AppPart, CheatNow, OwnNow } from "./apppart";
 import { cheats, sounds, teleport } from "./apps/cheats";
 import { map } from "./apps/map";
 import { navigate } from "./apps/navigate";
 import { radio } from "./apps/radio";
-import { transit } from "./apps/transit";
 
 /** These come first, before what a room has. */
 export const OWN_APPS: readonly AppPart<OwnNow>[] = [map, navigate, transit, radio];
