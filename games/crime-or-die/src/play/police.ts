@@ -62,12 +62,15 @@ interface Lists {
 export class Police implements Office {
   /** The only kind that is called by its name in here. All of them are fields, and `TownPolice` has their types. */
   declare readonly army: Soldiers;
-  /** Hidden from a fingerprint, because nothing of this ever changes: the lists, and who of the kinds answers what the town asks in every step. */
-  readonly #lists: Lists;
-  readonly #kinds: readonly Branch[];
-  readonly #fly: readonly Branch[];
-  readonly #have: readonly Branch[];
-  readonly #own: readonly Branch[];
+  /**
+   * The lists, and who of the kinds answers what the town asks in every step. Nothing of this ever changes, and each kind is a field too. So a
+   * fingerprint leaves these five out by name: see `WITHOUT` in `scenes/door.ts`.
+   */
+  private readonly lists: Lists;
+  private readonly kinds: readonly Branch[];
+  private readonly flies: readonly Branch[];
+  private readonly haves: readonly Branch[];
+  private readonly owners: readonly Branch[];
   strength: Strength = "off";
   /** Every car with its officers, and who walks a beat. In the order in which they came. */
   readonly units: Patrol[] = [];
@@ -95,20 +98,20 @@ export class Police implements Office {
     readonly town: Town,
     lists: Lists,
   ) {
-    this.#lists = lists;
+    this.lists = lists;
     const kinds = lists.kindsOf(this);
     Object.assign(this, kinds);
-    this.#kinds = Object.values(kinds);
-    this.#fly = this.#kinds.filter((kind) => kind.fly);
-    this.#have = this.#kinds.filter((kind) => kind.has);
-    this.#own = this.#kinds.filter((kind) => kind.unitOf);
+    this.kinds = Object.values(kinds);
+    this.flies = this.kinds.filter((kind) => kind.fly);
+    this.haves = this.kinds.filter((kind) => kind.has);
+    this.owners = this.kinds.filter((kind) => kind.unitOf);
   }
 
   get now(): number {
     return this.town.now;
   }
   listed(name: string | undefined): PoliceCar | undefined {
-    return this.#lists.listed(name);
+    return this.lists.listed(name);
   }
   /** Something the police, the FBI or the army drive. */
   isTheirs(vehicle: string | undefined): boolean {
@@ -116,11 +119,11 @@ export class Police implements Office {
   }
   /** All kinds of police, one after the other in the order of the list. */
   each(does: (branch: Branch) => void) {
-    for (const kind of this.#kinds) does(kind);
+    for (const kind of this.kinds) does(kind);
   }
   /** What the first of them says that has an answer. */
   first<Answer>(asks: (branch: Branch) => Answer | null | undefined): Answer | null {
-    for (const kind of this.#kinds) {
+    for (const kind of this.kinds) {
       const says = asks(kind);
       if (says) return says;
     }
@@ -292,7 +295,7 @@ export class Police implements Office {
   /** Every step of the town: the helicopter flies on. */
   fly(dt: number) {
     if (this.strength === "off") return;
-    for (const kind of this.#fly) kind.fly?.([...this.files.values()], dt);
+    for (const kind of this.flies) kind.fly?.([...this.files.values()], dt);
   }
 
   // --- The arrest: see `police/arrest.ts` ---
@@ -320,7 +323,7 @@ export class Police implements Office {
   }
   /** What comes next for somebody. How many of each belong to which heat is in `policecars.ts`. */
   nextFor(file: File): PatrolName {
-    return this.#lists.nextCar(
+    return this.lists.nextCar(
       file.heat,
       (name) => this.units.filter((u) => u.file === file && !u.gone && u.name === name).length,
     );
@@ -330,7 +333,7 @@ export class Police implements Office {
 
   /** Whether an officer drives this car or steers this boat now, so nobody else moves it or gets in. */
   has(car: Loose): boolean {
-    for (const kind of this.#have) if (kind.has?.(car)) return true;
+    for (const kind of this.haves) if (kind.has?.(car)) return true;
     return false;
   }
   /** What the officer at the wheel does. */
@@ -342,7 +345,7 @@ export class Police implements Office {
     return this.unitOf(car) !== null;
   }
   unitOf(car: Loose): OwnCar | OpenCar | null {
-    for (const kind of this.#own) {
+    for (const kind of this.owners) {
       const unit = kind.unitOf?.(car);
       if (unit) return unit;
     }
