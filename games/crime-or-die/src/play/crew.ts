@@ -9,7 +9,6 @@
 import { hash, hashText, unit } from "../map/num";
 import { CREW } from "../people/folk";
 import type { Walker } from "../traffic/walker";
-import { crosses } from "./crosses";
 import { SWIMS } from "./effects";
 import { type Guard, guardAt, type Minds } from "./guards";
 import type { Guest } from "./guest";
