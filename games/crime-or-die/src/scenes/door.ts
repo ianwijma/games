@@ -170,6 +170,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.docks.cranes": "cranes", "systems.docks.doubts": "doubts" },
     "systems.docks.had": "had",
     "systems.banks.open": "tellers",
+    "systems.holdups": "holdups",
     // The pieces of a page, in `room/mirror/`.
     ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
     ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },

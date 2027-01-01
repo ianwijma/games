@@ -993,12 +993,6 @@ export class Mirror extends Town {
   override liftGate(_by: Guest | null, unit: Unit) {
     this.send(["gate", shopId(hashText(unit.key))]);
   }
-  override holdsUp(_by: Guest, floor: Unit, stall: number) {
-    this.send(["holdup", shopId(hashText(floor.key)), stall]);
-  }
-  override letsTillGo(_by: Guest, part: number) {
-    this.send(["till", Math.round(Math.min(1, part) * 100)]);
-  }
   override opensRoom(_by: Guest, floor: Unit, number: number, kicked: boolean) {
     this.send(["door", shopId(hashText(floor.key)), number, kicked]);
   }

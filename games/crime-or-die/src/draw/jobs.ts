@@ -9,6 +9,7 @@ import type { World } from "../play/world";
 import { drawPerson } from "./folk";
 import type { Life } from "./life";
 import { AIM, type Mark, PRICE } from "./minimap";
+import type { Drawer, Drawing } from "./part";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 /** The cloth, the rope round it, and the light that points things out. */
@@ -40,7 +41,8 @@ const NOTES: readonly Colour[] = [
   [168, 226, 160],
 ];
 /** Bank notes that fly from a till into the bag of who holds it up: see `play/holdups.ts`. */
-export function drawTill(life: Life, { holdup, hero, flow }: World, clock: number) {
+function drawTill({ life, world, clock }: Drawing) {
+  const { holdup, hero, flow } = world;
   if (!holdup) return;
   const { shop, clerk } = holdup;
   const [x0, y0] = shop.toMap(clerk.a, clerk.b);
@@ -58,6 +60,7 @@ export function drawTill(life: Life, { holdup, hero, flow }: World, clock: numbe
     o.box([-0.15, 0.15], [-0.08, 0.08], [z, z + 0.03], NOTES[k % 2] as Colour, PATTERN.light);
   }
 }
+export const HOLDUPS = { street: drawTill } satisfies Drawer;
 /** Where the sacks of a pile stand on their pallet: four below, and the fifth on top. */
 const ON_PALLET = [
   [-0.34, -0.34, 0],

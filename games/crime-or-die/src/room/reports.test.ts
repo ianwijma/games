@@ -273,15 +273,15 @@ const ROWS: Row[] = [
     town: ["systems.callers.leaves", "ann", "0:12", { door: 1, who: 2, trip: 3, haste: "runs" }],
   },
   {
-    does: (m, { me }) => m.holdsUp(me, unit, 3),
+    does: (m, { me }) => m.systems.holdups.holdsUp(me, unit, 3),
     sends: ["holdup", SHOP, 3],
-    town: ["holdups.begins", "ann", "0:12", 3],
+    town: ["systems.holdups.begins", "ann", "0:12", 3],
     when: inShop,
   },
   {
-    does: (m, { me }) => m.letsTillGo(me, 0.456),
+    does: (m, { me }) => m.systems.holdups.letsTillGo(me, 0.456),
     sends: ["till", 46],
-    town: ["holdups.ends", "ann", 0.46],
+    town: ["systems.holdups.ends", "ann", 0.46],
   },
   {
     does: (m, { me }) => m.opensRoom(me, unit, 412, true),

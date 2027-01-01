@@ -148,14 +148,14 @@ describe("holding up a shop", () => {
     at(0).fight.give("pistol");
     room.run(0.3);
     const { money } = inTown(0);
-    const { town } = room.live;
-    expect(town.holdups.begins(inTown(0), SHOP, -1)).toBe(true);
-    expect(town.holdups.begins(inTown(0), SHOP, -1)).toBe(false);
-    town.holdups.ends(inTown(0), 1);
+    const { holdups } = room.live.town.systems;
+    expect(holdups.begins(inTown(0), SHOP, -1)).toBe(true);
+    expect(holdups.begins(inTown(0), SHOP, -1)).toBe(false);
+    holdups.ends(inTown(0), 1);
     expect(inTown(0).money - money).toBeLessThan(tillOf(city, SHOP) * 0.3);
     // And without a till nearby nothing at all.
     const other = SHOPS.find((u) => u !== SHOP && hasTill(u, u)) as Unit;
-    expect(town.holdups.begins(inTown(0), other, -1)).toBe(false);
+    expect(holdups.begins(inTown(0), other, -1)).toBe(false);
   });
 
   test("in a mall everything closes after the first one, but who is busy can finish", () => {

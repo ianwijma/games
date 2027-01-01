@@ -9,6 +9,7 @@ import type { Happenings, Happens } from "./happening";
 import type { HeadParts } from "./head";
 import { EVENTS } from "./mirror/events";
 import { HIT_NEWS } from "./mirror/hits";
+import { HOLDUPS } from "./mirror/holdups";
 import type { ThisPage } from "./mirror/piece";
 import type { NamesIn, Some, WrongFor } from "./table";
 import type { TownEvent } from "./wire/events";
@@ -18,6 +19,7 @@ const LIST = [
   EVENTS,
   CALLERS,
   HIT_NEWS,
+  HOLDUPS,
 ] as const;
 
 /**
