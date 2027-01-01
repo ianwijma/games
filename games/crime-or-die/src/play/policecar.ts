@@ -9,7 +9,7 @@ import type { CREW } from "../people/folk";
 /**
  * Those that come over the road with their crew in it, by their name in `FLEET`. Written by hand, so that whoever sends one does not need the
  * list for it. **One more car is one more name here:** the compiler refuses a name without a line in `policecars.ts`, and a line without a name.
- * What that car is stands in `patrolcars.ts`, or in the rules of its feature as for the army.
+ * What that car is stands in `features/police/rules-cars.ts`, or in the rules of its own feature as for the army.
  */
 export type PatrolName =
   | "army-tank"

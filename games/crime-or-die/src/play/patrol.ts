@@ -1,7 +1,8 @@
 /**
  * One patrol car with its officers. It comes over the road like an ambulance does. Close by it leaves the traffic and is
  * a loose car that they drive themselves. They get out and run after somebody, get in again, look around, and take who they
- * have to the station. Who they go after says `police.ts`. No screen and no dice of its own.
+ * have to the station. Who they go after say the police, `features/police/`. It is not in there, because the army comes in the same class. No
+ * screen and no dice of its own.
  *
  * Here is what it remembers, its orders, how it comes and goes, and who sits in the back. Each look the rest of it is done by a piece in
  * `patrol/`: `onfoot.ts`, `inside.ts` (a shop or a station), `shooting.ts` and `driving.ts`. They are functions that get the patrol first, and
@@ -82,7 +83,7 @@ export class Patrol implements OpenCar {
   army = false;
   /** They came in a tank, whether they still have it or not. */
   tank = false;
-  /** Two of them who walk along the street, without a car: see `beats.ts`. */
+  /** Two of them who walk along the street, without a car: see `features/police/rules-beats.ts`. */
   foot = false;
   readonly turret: Gun;
 
