@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest";
 import { type Rgb, vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
-import { numberOfArm } from "../../people/arms";
+import { ARMS, type Arm, type Gun, numberOfArm } from "../../people/arms";
 import { CREW, lookOf } from "../../people/folk";
 import type { Loose } from "../../play/loose";
 import type { Muzzle } from "../../play/muzzle";
@@ -71,6 +71,75 @@ test("a bullet and a rocket meet it up to 1.9 metres from its middle", () => {
     [false, 0],
     [false, 0],
   ]);
+});
+
+/** One over the town, so many metres ahead of who plays, and what hits it. */
+function over(x: number, falls = false) {
+  const own = start();
+  const air = { x: HERE.x + x, y: HERE.y, h: 9, falls } as Flying;
+  vi.spyOn(own.helicopters, "flying", "get").mockReturnValue(air);
+  const hit = vi.spyOn(own.helicopters, "hit").mockImplementation(() => {});
+  return { ...own, hit };
+}
+const AHEAD: Muzzle = { x: HERE.x, y: HERE.y, h: 0, dir: 0 };
+
+test("one that falls stops no bullet, and nobody who aims gets help with it", () => {
+  const sees = (falls: boolean) => {
+    const { me } = over(6, falls);
+    me.finds("smg");
+    me.fight.take(numberOfArm("smg"));
+    const fight = me.fight as unknown as {
+      targets(reach: number): { far: number }[];
+      upTo(from: Muzzle, reach: number): number | null;
+    };
+    return [fight.targets(20).map(({ far }) => far), fight.upTo(AHEAD, 20) !== null];
+  };
+  expect(sees(false)).toEqual([[6], true]);
+  expect(sees(true)).toEqual([[], false]);
+});
+
+test("every pellet of a shotgun counts", () => {
+  const { me, hit } = over(3);
+  const shotgun = ARMS[numberOfArm("shotgun")];
+  if (!shotgun?.gun) throw new Error("no shotgun");
+  const fight = me.fight as unknown as { shoot(arm: Arm, gun: Gun, dir: number): void };
+  fight.shoot(shotgun, shotgun.gun, 0);
+  expect(shotgun.gun.pellets).toBeGreaterThan(1);
+  expect(hit.mock.calls.map(([much]) => much)).toEqual([shotgun.gun.pellets * shotgun.car]);
+});
+
+test("a rocket in a shop stays in there", () => {
+  const lands = (shop: number) => {
+    const { town, me, hit } = over(6);
+    const boom = vi.spyOn(town, "boom").mockImplementation(() => {});
+    const { shells } = town.systems;
+    shells.launch(me, numberOfArm("rocket"), AHEAD, 12, me.near, shop);
+    for (let k = 0; k < 90; k++) shells.step();
+    return [hit.mock.calls.length, boom.mock.calls.map(([x, , , where]) => [x - HERE.x, where])];
+  };
+  expect(lands(0)).toEqual([1, []]);
+  expect(lands(7)).toEqual([0, [[12, 7]]]);
+});
+
+test("a rocket of who plays goes over what stands in the street, and one of the army does not", () => {
+  const goes = (own: ReturnType<typeof over>, fires: () => void) => {
+    const car = own.make("merrow", { x: HERE.x + 6 });
+    const burst = vi.spyOn(own.town, "burst").mockImplementation(() => {});
+    fires();
+    for (let k = 0; k < 90; k++) own.town.systems.shells.step();
+    const [at] = burst.mock.calls[0] ?? [];
+    return [own.hit.mock.calls.length, at !== undefined && at.x < car.x];
+  };
+  const [mine, theirs] = [over(14), over(14)];
+  const rocket = numberOfArm("rocket");
+  expect(goes(mine, () => mine.town.launch(mine.me, rocket, AHEAD, 20))).toEqual([1, false]);
+  expect(goes(theirs, () => theirs.town.bombards(theirs.me, rocket, AHEAD, 20))).toEqual([0, true]);
+  // With nothing in its way it flies on below it: that one is their own.
+  const { town, me, hit } = over(14);
+  const burst = vi.spyOn(town, "burst").mockImplementation(() => {});
+  town.bombards(me, rocket, AHEAD, 20);
+  for (let k = 0; k < 90; k++) town.systems.shells.step();
+  expect([hit.mock.calls.length, burst.mock.calls.length]).toEqual([0, 1]);
 });
 
 test("its bullet hits a player who is close enough, outside, and in the open", () => {
