@@ -52,6 +52,18 @@ const brings = (run: Run, m: Member, much: number) => {
   m.has.money += much;
   return bank(run, m);
 };
+/** The clock of the day runs out, and the quota is there. */
+function ends(run: Run, team: Member[]) {
+  step(run, run.until, team);
+  expect(run.phase).toBe("night");
+}
+/** All who are there want to go on at once, and the next day begins. */
+function sleeps(run: Run, team: Member[]) {
+  const from = run.since;
+  for (const { id, here } of team) if (here) say(run, id, true);
+  for (const later of [1, 1 + GOES, 2 + GOES]) step(run, from + later, team);
+  expect(run.phase).toBe("day");
+}
 
 describe("the quota", () => {
   test("is what the design says, for every number of players", () => {
@@ -231,6 +243,17 @@ describe("a day", () => {
     bo.here = false;
     step(run, 201, [ann, bo]);
     expect(run.phase).toBe("night");
+  });
+
+  test("who says it twice said it once", () => {
+    const [ann, bo] = [member("ann"), member("bo")];
+    const run = open([ann, bo]);
+    brings(run, ann, 7000);
+    for (const _ of [1, 2]) expect(say(run, "ann", true)).toBe(true);
+    expect(run.yes).toEqual(["ann"]);
+    // And then once is enough to take it back.
+    say(run, "ann", false);
+    expect(run.yes).toEqual([]);
   });
 
   test("somebody can take their word back, and it goes when they leave", () => {
@@ -647,6 +670,42 @@ describe("what they did", () => {
     expect(run.sums).toEqual([row("ann", all)]);
   });
 
+  test("who is gone at the end of a day loses their cash too, and everybody keeps their own numbers", () => {
+    const [ann, bo, cy] = [member("ann"), member("bo"), member("cy")];
+    const run = open([ann, bo, cy]);
+    brings(run, ann, 9000);
+    Object.assign(bo, { here: false });
+    bo.has.money = 400;
+    bo.has.tally.crashes = 2;
+    ends(run, [ann, bo, cy]);
+    expect([bo.has.money, bo.has.tally.lost]).toEqual([0, 400]);
+    sleeps(run, [ann, bo, cy]);
+    expect(bo.has.tally).toEqual(noTally());
+    // Ann leaves for good, and the two that are left sit in another order.
+    Object.assign(bo, { here: true });
+    bo.has.tally.crashes = 1;
+    brings(run, cy, 9500);
+    ends(run, [cy, bo]);
+    expect(run.sums).toEqual([
+      row("ann", { name: "ANN", banked: 9000, haul: 9000 }),
+      row("bo", { name: "BO", lost: 400, crashes: 3 }),
+      row("cy", { name: "CY", banked: 9500, haul: 9500 }),
+    ]);
+  });
+
+  test("the third day knows nothing any more of what was in the bank on the second", () => {
+    const ann = member("ann");
+    const run = open([ann]);
+    for (const day of [1, 2]) {
+      expect(run).toMatchObject({ day, line: [], heats: [] });
+      brings(run, ann, 9000);
+      ends(run, [ann]);
+      expect(run.report?.line).toHaveLength(DAY / 30 + 1);
+      sleeps(run, [ann]);
+    }
+    expect(run).toMatchObject({ day: 3, line: [], heats: [] });
+  });
+
   test("only the last forty who ever played are in it", () => {
     const team = Array.from({ length: 42 }, (_, n) => member(`p${n}`));
     const run = open(team);
@@ -664,6 +723,21 @@ describe("what they did", () => {
     say(run, "ann", true);
     const moved = reseat(run, new Map([["ann", "p3"]]));
     expect([moved.sums[0]?.id, moved.report?.rows[0]?.id, moved.yes]).toEqual(["p3", "p3", []]);
+  });
+
+  test("two of them change seats, and who is not in the new room keeps their own", () => {
+    const team = [member("ann"), member("bo"), member("cy")];
+    const run = open(team);
+    brings(run, team[0] as Member, 9000);
+    ends(run, team);
+    const seats = new Map([
+      ["ann", "bo"],
+      ["bo", "ann"],
+    ]);
+    const { sums, report } = reseat(run, seats);
+    for (const rows of [sums, report?.rows]) {
+      expect(rows?.map((r) => `${r.id} ${r.name}`)).toEqual(["bo ANN", "ann BO", "cy CY"]);
+    }
     // Before the first day there is nothing to take along. What somebody said about where it begins is asked again.
     const fresh = newRun(NORMAL, 100, 1);
     pick(fresh, "ann", 1, 4);
@@ -677,8 +751,20 @@ describe("a save", () => {
     const run = open([ann]);
     brings(run, ann, 6000);
     step(run, 100 + DAY, [ann]);
+    // All three pots another amount, or nobody sees that two of them changed places.
+    Object.assign(run, { total: 14_000, wallet: 2500 });
     return JSON.parse(JSON.stringify(run));
   };
+
+  test("in the middle of a day keeps who wants to end it", () => {
+    const [ann, bo] = [member("ann"), member("bo")];
+    const run = open([ann, bo]);
+    brings(run, ann, 9000);
+    say(run, "bo", true);
+    step(run, 200, [ann, bo]);
+    expect(run).toMatchObject({ phase: "day", yes: ["bo"] });
+    expect(readRun(JSON.parse(JSON.stringify(run)))).toEqual(run);
+  });
 
   test("holds the whole run", () => {
     expect(readRun(saved())).toEqual(saved());
