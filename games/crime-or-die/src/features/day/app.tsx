@@ -1,10 +1,10 @@
 /** Today, on the phone: the day and its quota. Only in a game that has those. */
-import { APP_ICONS } from "../../designer/phone";
-import type { RoomApp } from "../apppart";
-import { Today } from "../today";
+import type { RoomApp } from "../../room/apppart";
+import { Today } from "./app-today";
+import { todayIcon } from "./icons-app";
 
 export const today: RoomApp = {
-  ...{ id: "today", name: "Today", colour: "#ffc76a", icon: APP_ICONS.today },
+  ...{ id: "today", name: "Today", colour: "#ffc76a", icon: todayIcon },
   there: ({ run }) => run !== null,
   // The quota is there, or others want to end the day and wait for this one.
   news: ({ buzz }) => (buzz.news ? 1 : 0),

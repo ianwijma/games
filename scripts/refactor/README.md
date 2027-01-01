@@ -78,7 +78,7 @@ lines, messages and screens of a room in a browser without a screen, and compare
 ```sh
 node scripts/refactor/same-sheets.mjs --base <commit>
 node scripts/refactor/same-sheets.mjs --base <commit> --swap room/line.css,features/jobs/hud.css    # does it still find a mistake?
-node scripts/refactor/same-sheets.mjs --base <commit> --of room/night.css,room/morning.css          # was my sheet on the screen at all?
+node scripts/refactor/same-sheets.mjs --base <commit> --of features/day/hud-night.css               # was my sheet on the screen at all?
 ```
 
 - **It only sees what is in `SCENES`,** and that is all with a line at the top, the phone with the jobs or the day on it, the talk about a job, and

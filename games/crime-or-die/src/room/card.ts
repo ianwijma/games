@@ -1,6 +1,6 @@
 /**
  * What the phone has to say about the day by itself, and what they can answer (feedback 278). No screen: when it comes is in `buzz.tsx`, and
- * how it is drawn in `buzzcard.tsx`.
+ * how it is drawn in `features/day/hud-message.tsx`.
  */
 import { isWaiting, madeIt, type Run } from "../play/run";
 

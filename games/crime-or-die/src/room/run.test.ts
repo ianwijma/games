@@ -1,4 +1,4 @@
-/** The rules of the days and the quota, without a city. Who did best and worst: `awards.test.ts`. */
+/** The rules of the days and the quota, without a city. Who did best and worst: `features/day/rules.test.ts`. */
 import { describe, expect, test } from "vitest";
 import { LENGTHS, quotaOf } from "../play/quota";
 import {

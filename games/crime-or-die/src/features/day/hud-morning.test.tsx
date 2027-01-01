@@ -2,20 +2,20 @@
 /**
  * Where a day begins: the map of the whole city with a number for every safehouse, what somebody says by tapping one, and where the numbers
  * and the friends stand on it. It is a small city with two safehouses. The map itself is not drawn, and a metre on it is always as many
- * pixels here. A code for the whole HTML of each state is stored in `morning.json`.
+ * pixels here. A code for the whole HTML of each state is stored in `hud-morning.json`.
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { BigMap } from "../draw/bigmap";
-import { plainCanvas } from "../draw/testcard";
-import { testCity } from "../level/testcity";
-import type { City } from "../map/types";
-import { homesOf } from "../play/homes";
-import type { World } from "../play/world";
-import { Morning } from "./morning";
-import pins from "./morning.json";
-import type { RoomPage } from "./page";
-import { HOMES, twoHomes } from "./testday";
-import { colour, onScreen, people, runOf } from "./testdayscreen";
+import { BigMap } from "../../draw/bigmap";
+import { plainCanvas } from "../../draw/testcard";
+import { testCity } from "../../level/testcity";
+import type { City } from "../../map/types";
+import { homesOf } from "../../play/homes";
+import type { World } from "../../play/world";
+import type { RoomPage } from "../../room/page";
+import { HOMES, twoHomes } from "../../room/testday";
+import { Morning } from "./hud-morning";
+import pins from "./hud-morning.json";
+import { colour, onScreen, people, runOf } from "./testscreen";
 
 const screen = onScreen();
 const { draws, wait, texts, button, press } = screen;

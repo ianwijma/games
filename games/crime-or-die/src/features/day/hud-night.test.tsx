@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 /**
  * How a day went, word by word: the report by day and at night, the end of a run, the line at the top of the screen at night, and what keeps
- * the game. A code for the whole HTML of each state is stored in `night.json`.
+ * the game. A code for the whole HTML of each state is stored in `hud-night.json`.
  */
 import * as shell from "@games/react";
 import { act } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { PATIENCE, type Report } from "../play/run";
-import { KeepsDay, Night, NightLine } from "./night";
-import pins from "./night.json";
-import type { RoomPage } from "./page";
-import { colour, onScreen, people, rowOf, runOf } from "./testdayscreen";
+import { PATIENCE, type Report } from "../../play/run";
+import type { RoomPage } from "../../room/page";
+import { KeepsDay, Night, NightLine } from "./hud-night";
+import pins from "./hud-night.json";
+import { colour, onScreen, people, rowOf, runOf } from "./testscreen";
 
 const screen = onScreen();
 const { draws, wait, texts, button, press } = screen;

@@ -1,9 +1,6 @@
-/** The sky and the clock. */
+/** The sky. */
 import type { Ear } from "../part";
 import { off } from "./say";
-
-/** Seconds left of the day when a bell rings. */
-const BELLS = [120, 30, 10] as const;
 
 /** Thunder comes a moment after the light. */
 export const thunder = (): Ear => {
@@ -24,24 +21,6 @@ export const thunder = (): Ear => {
       const dull = here.indoors ? 500 : 900 + 5000 * next.loud;
       const loud = next.loud * (here.indoors ? 0.5 : 1);
       out.play("thunder", { loud, dull, rate: off(at, 0.1), side: dice() - 0.5 });
-    },
-  };
-};
-/** The quota is in, and the day is almost over. */
-export const bells = (): Ear => {
-  let last: { made: boolean; left: number } | null = null;
-  return {
-    listen({ day, out }) {
-      if (!day || day.left === null) {
-        last = null;
-        return;
-      }
-      const now = { made: day.banked >= day.quota, left: day.left };
-      const was = last;
-      last = now;
-      if (!was) return;
-      if (now.made && !was.made) out.play("quota");
-      if (BELLS.some((b) => was.left > b && now.left <= b)) out.play("bong");
     },
   };
 };

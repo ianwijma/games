@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 /**
  * The six parts of the board that are about the day: when each of them is there, what it is handed, and what it asks the game. What they look
- * like has a test for each screen, and their places among the others are in `boardparts.test.ts` and `board.test.tsx`.
+ * like has a test for each screen, and their places among the others are in `boardparts.test.ts` and `board.test.tsx` of `room/`.
  */
 import * as shell from "@games/react";
 import type { ComponentType } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { testCity } from "../level/testcity";
-import { PATIENCE } from "../play/run";
-import type { World } from "../play/world";
-import type { BoardNow, BoardPart } from "./boardpart";
-import { message, morning, nightLine, notices, report, saves } from "./boardparts/day";
-import type { RoomPage } from "./page";
-import { colour, nameOf, onScreen, people, rowOf, runOf } from "./testdayscreen";
+import { testCity } from "../../level/testcity";
+import { PATIENCE } from "../../play/run";
+import type { World } from "../../play/world";
+import type { BoardNow, BoardPart } from "../../room/boardpart";
+import type { RoomPage } from "../../room/page";
+import { message, morning, nightLine, notices, report, saves } from "./hud";
+import { colour, nameOf, onScreen, people, rowOf, runOf } from "./testscreen";
 
 const screen = onScreen();
 const { draws, wait, texts, press } = screen;

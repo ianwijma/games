@@ -233,6 +233,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | ref            | The name of one thing on every device: `c:12` is a loose car, `b:7` something in the traffic     |
 | head           | The small state that every device and the relay know: `Head` in `room/head.ts`                   |
 | part of a head | What a feature keeps in there, and so in the save of a round: `RoundPart` in `room/roundpart.ts` |
+| run            | The days of a round with a quota: `play/run.ts`. Null for who roams free. It goes on in `room/`  |
 | body, loose    | A car in the traffic (`Body`). Hit or stolen, it becomes a real one with weight (`Loose`)        |
 | walker, person | Somebody on the street (`traffic/walker.ts`), and somebody in a shop (`shops/person.ts`)         |
 | unit           | In `shops`: one shop in a building. In the police: one patrol car with its officers              |

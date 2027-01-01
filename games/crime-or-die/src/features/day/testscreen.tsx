@@ -1,14 +1,14 @@
 /**
  * One screen of the day on its own, on a page without a browser: what it shows, what somebody can press on it, and a code for all of its
  * HTML. The time only passes when a test says so. It is the real screen: what a test makes up is the page of a player, with only what these
- * screens ask of it. Where each of them stands on the whole board: `board.test.tsx`.
+ * screens ask of it. Where each of them stands on the whole board: `room/board.test.tsx`.
  */
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import { hashText } from "../map/num";
-import type { Row, Run } from "../play/run";
-import { newRun, noTally } from "./run";
+import { hashText } from "../../map/num";
+import type { Row, Run } from "../../play/run";
+import { newRun, noTally } from "../../room/run";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;

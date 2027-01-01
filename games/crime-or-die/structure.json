@@ -84,8 +84,8 @@
       "room/line.css",
       "features/hitlist/hud.css",
       "features/jobs/hud.css",
-      "room/morning.css",
-      "room/night.css",
+      "features/day/hud-morning.css",
+      "features/day/hud-night.css",
       "features/races/hud.css",
       "room/lobby.css"
     ],
