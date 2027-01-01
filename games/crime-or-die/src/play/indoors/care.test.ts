@@ -531,7 +531,7 @@ describe("lying there", () => {
 });
 
 describe("outside at once", () => {
-  const before = (unit: Unit) => {
+  const frontOf = (unit: Unit) => {
     const [x, y] = civicDoor(unit);
     return { x, y, dx: unit.uy, dy: -unit.ux };
   };
@@ -544,12 +544,12 @@ describe("outside at once", () => {
     const { me, hero } = player();
     expect(me.wakeIn(unit)).toBe(true);
     expect(me.discharge()).toBe(true);
-    expect(hero).toMatchObject(before(unit));
+    expect(hero).toMatchObject(frontOf(unit));
     expect([me.inside, me.inBed, me.gown]).toEqual([null, null, null]);
     expect(me.travels?.now).toBeNull();
     // Once: outside they wear their own clothes.
     expect(me.discharge()).toBe(false);
-    expect(hero).toMatchObject(before(unit));
+    expect(hero).toMatchObject(frontOf(unit));
   });
 
   test("out of the prison it is the lodge in its wall, wherever that is in the list", () => {
@@ -558,7 +558,7 @@ describe("outside at once", () => {
       vi.spyOn(me, "prisons", "get").mockReturnValue(list);
       expect(me.wakeIn(PRISON)).toBe(true);
       expect(me.discharge()).toBe(true);
-      expect(hero).toMatchObject(before(list.includes(GATE) ? GATE : PRISON));
+      expect(hero).toMatchObject(frontOf(list.includes(GATE) ? GATE : PRISON));
       expect(me.gown).toBeNull();
     }
     // Who comes out of a station on that island has nothing to do with it.
@@ -566,7 +566,7 @@ describe("outside at once", () => {
     vi.spyOn(me, "prisons", "get").mockReturnValue([GATE, PRISON]);
     expect(me.wakeIn(STATION)).toBe(true);
     expect(me.discharge()).toBe(true);
-    expect(hero).toMatchObject(before(STATION));
+    expect(hero).toMatchObject(frontOf(STATION));
   });
 
   test("is only for who wears the gown in there, and the friend beside them stays", () => {
