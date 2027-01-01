@@ -1,8 +1,7 @@
 /**
  * Wooden piers that break, and the parts of them that came fully loose from the land (feedback 305 and 306). A piece breaks with what stands
  * on it. What nothing holds to the land any more stays whole and floats away with the wind, you can stand on it, and a boat pushes it aside
- * or breaks another piece off. The numbers come from docs/crime-or-die/research/55-wind-that-turns.md. How a pier is cut in pieces is in
- * `traffic/planks.ts`. No screen.
+ * or breaks another piece off. How one of them moves is in `rules-raft.ts`, and how a pier is cut in pieces in `traffic/planks.ts`. No screen.
  */
 import type { Wind } from "../../drive/boat";
 import { type Box, STEP, speedOf } from "../../drive/car";

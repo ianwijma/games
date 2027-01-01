@@ -1,4 +1,7 @@
-/** One part of a pier that floats: where it is, how the wind, the shore and a boat move it, how it falls apart, and when a boat is tied to it. */
+/**
+ * One part of a pier that floats: where it is, how the wind, the shore and a boat move it, how it falls apart, and when a boat is tied to
+ * it. The numbers come from docs/crime-or-die/research/55-wind-that-turns.md. All of them in a town: `rules.ts`. No screen.
+ */
 import type { Wind } from "../../drive/boat";
 import { type Box, collide } from "../../drive/car";
 import { hash, hashText, unit } from "../../map/num";

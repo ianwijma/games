@@ -1,6 +1,6 @@
 /**
- * What you see where a pier broke (row 469): the water that was below it, ragged ends, the posts that still stand, boards that
- * float, and the parts that floated away whole. Which pieces are gone is in `traffic/planks.ts`.
+ * What you see where a pier broke (row 469): ragged ends, the posts that still stand, boards that float, and the parts that floated away
+ * whole. The water that was below it is painted on the ground: see `draw/pierholes.ts`. Which pieces are gone is in `traffic/planks.ts`.
  */
 import type { Bounds } from "../../draw/gl";
 import type { Life } from "../../draw/life";
@@ -18,7 +18,7 @@ const [WET, FRESH, OLD]: [Colour, Colour, Colour] = [
 ];
 /** As the planks of a pier that still stands: see `SURFACE.planks` in `draw/surfaces.ts`. */
 const DECK: Colour = [124, 92, 68];
-/** The parts of piers that float around, with their boards across and a beam along every side: see `play/rafts.ts`. */
+/** The parts of piers that float around, with their boards across and a beam along every side: see `rules-raft.ts`. */
 export function drawRafts(life: Life, rafts: Rafts, view: Bounds) {
   for (const raft of rafts.all) {
     const far = raft.far + ROUND;

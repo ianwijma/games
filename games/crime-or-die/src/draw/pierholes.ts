@@ -1,4 +1,7 @@
-/** The holes in a pier that broke: which of them somebody can see, and what is painted on the ground there. What stands and floats there is up to the rafts. */
+/**
+ * The holes in a pier that broke: which of them somebody can see, and what is painted on the ground there (row 469). What stands and floats
+ * there is in `features/rafts/draw.ts`.
+ */
 import { cornersOf, type Plank, type Planks, RIM } from "../traffic/planks";
 import type { Bounds, Packer } from "./gl";
 import { SURFACE } from "./surfaces";

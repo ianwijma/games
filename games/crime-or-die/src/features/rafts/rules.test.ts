@@ -1,7 +1,7 @@
 /**
  * Piers that break and float away, on the town alone: what goes along with a piece, what stays, what lies on a part that floats, and which
- * pieces a boat goes through. The sea is made by hand: see `testsea.ts`. How a pier is cut and what hangs on what is in
- * `traffic/planks.test.ts`, and how one floats in `play/rafts.test.ts`.
+ * pieces a boat goes through. The sea is made by hand: see `play/town/testsea.ts`. How a pier is cut and what hangs on what is in
+ * `traffic/planks.test.ts`, and how one floats in `rules-raft.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";

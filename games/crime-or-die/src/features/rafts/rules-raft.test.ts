@@ -1,7 +1,7 @@
 /**
  * How a part of a pier floats, on paper: where it is, what it weighs, how the wind and the shore move it, how a boat pushes it, and how it
- * falls apart. Every number stands where it just counts. What a town does with them is in `town/piers.test.ts`, and a pier of a real city in
- * `rafts.test.ts`. `floating.json` has where one is after a while.
+ * falls apart. Every number stands where it just counts. What a town does with them is in `rules.test.ts`, and a pier of a real city in
+ * `adrift.test.ts`. `rules-raft.json` has where one is after a while.
  */
 import { describe, expect, test, vi } from "vitest";
 import { type Box, STEP } from "../../drive/car";
@@ -332,7 +332,7 @@ describe("a boat", () => {
 });
 
 describe("all of them", () => {
-  // What happens with one more: `town/piers.test.ts`.
+  // What happens with one more: `rules.test.ts`.
   test("are 24 at most", () => expect(MOST_RAFTS).toBe(24));
 
   test("get a number and a stamp of their own, and both begin again after the last one", () => {

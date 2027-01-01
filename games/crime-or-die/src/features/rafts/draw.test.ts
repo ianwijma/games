@@ -1,7 +1,7 @@
 /**
  * What is drawn where a pier broke, box by box: the posts that still stand, ragged ends, boards that float, and the parts that floated away
- * whole. Nothing is drawn here: it only says what would be. `rafts.json` has every box of a few small moments. The holes in the ground below
- * it are up to `piers.ts`, and `frames.test.ts` has all of it in a real city.
+ * whole. Nothing is drawn here: it only says what would be. `draw.json` has every box of a few small moments. The holes in the ground below
+ * it are up to `draw/pierholes.ts`, and `draw/frames.test.ts` has all of it in a real city.
  */
 import { describe, expect, test } from "vitest";
 import { NAMED } from "../../draw/drawers";

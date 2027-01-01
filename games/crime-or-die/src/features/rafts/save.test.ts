@@ -1,6 +1,6 @@
 /**
  * A part of a pier that floats, in the save of a city: what is written of it, and that it floats in the same place after a load. Beside it a
- * boat that somebody tied up, and a container ship. Saves of before are in `oldsave.test.ts`.
+ * boat that somebody tied up, and a container ship. Saves of before are in `room/oldsave.test.ts`.
  */
 import { expect, test } from "vitest";
 import { type Rgb, vehicleOf } from "../../drive/vehicles";

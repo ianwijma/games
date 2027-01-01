@@ -1,6 +1,6 @@
 /**
  * Which parts of piers float round a player, and what their page does with that. Their bytes share one with the oil, so those are in
- * `afloat.ts`.
+ * `room/wire/afloat.ts`.
  */
 import type { Around } from "../../room/around";
 import type { Host, TellPart } from "../../room/part";
