@@ -369,7 +369,7 @@ value of a feature. So there is a list, `room/cityparts.ts`, and the class stand
 - **It stays a field of `LiveCity` with its own name,** `live.aims`, made at the same moment. So the fingerprint, the door and the tests change nothing but an import.
 - **A system gets the `Town`, and cannot reach the live city.** So what needs that goes in `cityparts.ts`. All else is a system, and then a page can have a class of its own for it. Here a page has nothing.
 - **It outlives a night, whether it needs that or not.** What is about one town has to look whether that is still the same one, as `Aims` does for its boats: `this.known?.of !== town`.
-- Safehouses (X25) may need it. The garages (X30) and the buyers (X31) did not: `sendsOut`, `ownCar` and `hides` are about any car in the city, and stayed methods of `LiveCity`.
+- Safehouses (X25) may need it. The garages (X30) and the buyers (X31) did not: `sendsOut`, `ownCar` and `hides` need the live city, and it was agreed that they stay methods of `LiveCity`.
 - **A picture that two apps show goes down to `designer/`,** because an app takes no values from `room/`: that of a car is in `designer/carpicture.tsx`, for the hit list and the cars that somebody wants (X31).
 
 **Your part of the message.** Every stretch of it is a `WirePart` in `room/wire/` already, with all four, and stands in all three lists. So:
@@ -669,7 +669,7 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `play/garage.ts` was only functions                    | No class. What only the round takes is `rules.ts`: a deal, the evening, the morning, a wreck, a save                                                                                     |
 | The rest of it, that many ask                          | It stayed in `play/garage.ts`: `placeOf`, `badgeOf`, `floats`, `tuneOf`, `dealsAt`, `goodsAt`, `costOf`, `leftBehind`, and the lists that a report counts in: `DEALS`, `PLACES`, `STOCK` |
-| `play/tuning.ts`                                       | It stayed: steering, the police and the boats ask what a step of nitro or tyres does. Only the tank went, to `rules-tank.ts`                                                             |
+| `play/tuning.ts`                                       | It stayed: steering, the police, the town and `play/garage.ts` ask what a step of nitro or tyres does. Only the tank went, to `rules-tank.ts`                                            |
 | `deals` of `Town`, that `Mirror` replaces              | Both stayed, one line each. Without a class there is nothing in the folder that a page could replace                                                                                     |
 | `town.garage`                                          | The field stayed on `Town`: `buying.ts` and `selling.ts` of every shop read it. `tells` of the round fills it                                                                            |
 | The flames, the sound and the bar of the nitro         | They stayed: each is in the middle of how any car is drawn, heard or shown                                                                                                               |
