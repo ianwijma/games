@@ -118,7 +118,7 @@ test("the order in which a page takes a message in", () => {
   touched(flow.brigade, "jets", "water", "set");
   called(flow.timetable as Map<number, Service>, "get", "the traffic");
   called(mirror.ground.planks, "of", "rafts");
-  called(mirror.spills.oil.all, "push", "oil");
+  called(mirror.systems.oil.all, "push", "oil");
   called(Town.prototype, "free", "a new car");
   touched(flow.works, "mine", "cranes", "get");
   called(mirror.trailers, "push", "trailers");
@@ -1185,9 +1185,9 @@ test("the first picture after a break moves nothing by itself: nobody knows how 
   own.hears(100.2, { air: { ...air, ...near(10, 0) } });
   own.mirror.forget();
   own.shows(101);
-  expect(own.mirror.flying).toMatchObject(near(0, 0));
+  expect(own.mirror.systems.helicopters.flying).toMatchObject(near(0, 0));
   own.shows(101.05);
-  expect(own.mirror.flying?.x).toBeGreaterThan(HERE.x + 3);
+  expect(own.mirror.systems.helicopters.flying?.x).toBeGreaterThan(HERE.x + 3);
 });
 
 test("only the last eight messages say that something is gone", () => {

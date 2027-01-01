@@ -286,6 +286,11 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **It keeps nothing either?** Then the fingerprint has an empty `docks: {}` that the base has not. Your class goes under `KEEPS_NOTHING` in `scenes/door.ts`, with the reason: where is what it
   knows? From then on nobody sees a `#private` field of it. The banks keep one field, so they have a line in `MOVED` and need none there.
 - **What a break forgets is not the same for all.** The oil (X08) has no `forgets` and no line: it counts from the last message about each patch, and ends by itself after 9 seconds.
+- **A class that is two features** is cut first. `Spills` was the oil and how a ship is lost (X08). Count what each method is about, and let each half ask the other through the town:
+  `this.town.systems.oil.spill(…)`. A line of `systems.ts` that did both becomes as many lines as it had halves, at the same place and in the order from inside. What moved goes back in the
+  fingerprint with a `!`: `"systems.oil": "spills!.oil"`. A counter that both need is one for each, under `WITHOUT`, with a test that they are equal: `room/spills.test.ts`.
+- **A type that hubs and other features ask too** is no `types.ts` of yours: then a feature would take it from a feature. `Patch` of the oil, with the two questions about it, is in `play/slick.ts`.
+  So `features/oil/` has no `types.ts`. It has no `sound.ts` either: the fire on the sea is one voice in the hum of all that burns.
 - **The rafts (X11) only forget `floats`** after a break, so where the town has them. The rafts themselves stay where they are until there is news.
 - **What lends something to a part keeps its shape.** `Machines` of a player holds a `yard`, and that is in the fingerprint with all that is in it. `MOVED` cannot put back what is gone. So
   the yard stayed, and only who makes it moved: `new Machines(yardOf(this))`.
@@ -458,11 +463,11 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 
 Checked on paper against the code of 1 January 2027. Where a reader would get stuck:
 
-| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                                                                                         |
-| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                                                                                             |
-| **Helicopter** (X14)         | State that only a page has, and no town of its own | `Chopper` is a line of `play/branches.ts`, and its contract is `play/branch.ts`: that line takes it from the folder. It stays a field of the police, `police.chopper`, because the scenes know its state by that name. `flying` is a field that `Mirror` replaces with a getter: see Traps. `BROAD` and `LIGHT` go to a small file |
-| **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers                                                                          |
+| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                |
+| ---------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                    |
+| **Helicopter** (X14)         | State that only a page has, and no town of its own | Done. It has two classes in one `rules.ts`: see "A kind of police". `BROAD`, how wide one is for a bullet, went to `play/airborne.ts`, because bullets and rockets both ask it. `LIGHT` stayed: only its own drawer takes it                              |
+| **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers |
 
 **The garage, where a reviewer got stuck** when they tried it:
 
@@ -477,6 +482,36 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 **Something in the save of the city** (`room/saved.ts` and `saving.ts`) is no list either: cars, bags, found things and rafts, by name. Leave those lines there. They
 call your system: `town.systems.<f>`. Never change what is in a save, nor the order of its fields: `oldsave.test.ts` and `saveround.test.ts` hold it.
 
+## A kind of police
+
+For the army (X15) and the police (X13). The helicopters were the first, and they have **two classes, each with a line of its own:**
+
+| Class         | Its line                           | What it is                                                                                      |
+| ------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `Chopper`     | `chopper` in `play/branches.ts`    | What flies, and all of its state. It `implements Branch`, and its place is its turn at the dice |
+| `Helicopters` | `helicopters` in `play/systems.ts` | What the town and everybody who plays ask: `flying`, `hit`, `rains`. It keeps nothing           |
+| `…OnPage`     | The same in `room/pagesystems.ts`  | The second one on a page: `flying` is what it heard, and `hit` sends                            |
+
+- **Why two:** a page has police too, and nobody runs them there. A branch has no class for a page, and a system has. And what is in `police` has to stay there: `MOVED`
+  cannot put it back.
+- **The system of the host keeps nothing,** so it is under `KEEPS_NOTHING` in `scenes/door.ts`, as the docks.
+- **Its rules never read a getter that a page replaces,** not even to look: `pagesystems.test.ts` is red. So `hit` takes `town.police.chopper.flying`, and not its own `flying`. A question
+  that has to work on both, such as whether a bullet meets it, stands with who asks it.
+- **No value comes from `play/policecars.ts`:** that is a list. For what gets through the armour of a car there is `town.wears(car, much)`.
+- **`police.alone`, `hides`, `recognises`, `provoked`, `enraged` and `dice`** are all that it asks of the police. `testair.ts` in its folder has those on paper.
+- **Its old test in a real street, `chase.test.ts`, also has two things of the police alone:** how the heat goes up, and what heat 5 pays. X13 can take those out.
+
+## Your sound
+
+The rotor (X14) was the first one with a line in `sound/parts.ts`:
+
+- **First it gets a file of its own, `sound/hums/<f>.ts` or `sound/ears/<f>.ts`.** Most stand in a file with others, and share a table of distances such as `REACH`. Its own number goes along.
+- **It keeps its name,** `rotor`, because a list of sounds takes functions and a feature can have more than one. Its place stays: only the import changes.
+- **The loop itself stays in `sound/motors.ts`,** and its name in `sound/bank.ts`. That is a recording and no rule.
+- **`sound/order.test.ts` has the order,** in a real city. What it does not have is from how far something is heard, and what of it changes. A test of a `Hum` on paper needs no more than
+  `{ world, here, all }`, and takes a millisecond. An `Ear` has no `all`: it needs `world`, `first` and `out`, and often `here` or `dice`. What is only heard when it changes is made with `changes` of
+  `sound/ears/say.ts`.
+
 ## Your drawer
 
 Nearly all that somebody who plays brings into the picture has a line in `draw/drawers.ts` already. In step 3 its function moves to `draw.ts`, and the line becomes `oil: OIL`, **at the same
@@ -485,7 +520,7 @@ place.** Ask for the least you need, in `draw/part.ts`:
 | Your function takes | What is in it                                                                                                                                           | An example                       |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | `Drawing`           | `life`, `world`, `others`, `clock`. In the metro there is no more than this                                                                             | `features/races/draw.ts`         |
-| `Street`            | That, and `view` (the edges of the screen), `camera`, `indoors` (the shop they are in), `level`, `passed` (seconds since the last picture), and `spray` | `oil` in `draw/drawers.ts`       |
+| `Street`            | That, and `view` (the edges of the screen), `camera`, `indoors` (the shop they are in), `level`, `passed` (seconds since the last picture), and `spray` | `features/oil/draw.ts`           |
 | `Looking`           | `life`, `clock`, `view`, `camera`, `indoors`, `level`. For who looks into a shop while nobody plays: then you need a `peek` too                         | `drawRooms` in `draw/indoors.ts` |
 
 ```ts
@@ -498,6 +533,8 @@ export const OIL = { street: drawOil } satisfies Drawer;
 - **Something that moves only on the screen** moves by `passed`, and not by the clock: a page can stand still for a while. **Only one drawer may walk `spray`,** or
   the drops fly twice as fast.
 - **What it remembers from one picture to the next** is of one view, and a drawer is there once for all of them. So it goes in `viewstate.ts` and into `Street`, as `spray`.
+- **Does `life.ts` take something of the file that it stands in, as of `draw/law.ts`?** Then it does need a file of its own in step 2: with the type `Drawer` in there those files are in a circle, and
+  the guard is red. A program cuts it, with a proof: `scripts/refactor/law-colours.mjs`. Colours that it shares go to a small file, such as `draw/lawcolours.ts`.
 - **The rooms are the first line.** They say how high the floor is, for all that comes in there after them.
 - **What takes long comes after the traffic.** In `enliven` the traffic goes on for so many milliseconds of a picture, so `park` stands behind it. In a test the clock
   stands still, and there that order makes no difference.
@@ -511,12 +548,12 @@ Which line is for whom:
 | `rooms`                | X22 shoppers   | `room.ts`                                                                              |
 | `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                                |
 | `wayOut`, `waterDoors` | X25 safehouses |                                                                                        |
-| `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room.ts`: see below                                  |
+| `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                           |
 | `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                                    |
-| `oil`                  | X08 oil        | `oilLight` in `spill.ts`: `frame.ts` takes it                                          |
+| `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                                       |
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground |
 
-**`drawHoles` of `room.ts` can go along with `fronts`:** nobody else takes it, once those three are exported. It draws windows that are out too, so ask X20 (glass) first. The
+**`drawHoles` of `room/broken.ts` can go along with `fronts`:** nobody else takes it, and those three are exported. It draws windows that are out too, so ask X20 (glass) first. The
 `drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
@@ -524,8 +561,8 @@ the hook of who works one is in `me`, with whoever plays.
 
 ## What the pilot did not prove
 
-- **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. An example is `sound/ears/shots.ts`. The six after the pilot had no sound of their own either; the
-  helicopter (X14) will have one.
+- **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. The six after the pilot had no sound of their own either. The helicopters (X14) have one: see
+  "Your sound".
 - **Lines in `BEGINS`, `TICKS` and `AFTER`.** The police and the ships have those. A step on a page the docks have: see "State that only a page has".
 - **`HUD`.** The race is a line of a room. `features/burglary/hud.tsx` is the first with a line in `designer/hudparts.ts`.
 

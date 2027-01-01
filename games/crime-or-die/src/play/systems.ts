@@ -14,9 +14,12 @@ import { Banks } from "../features/banks/rules";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Docks } from "../features/docks/rules";
+import { Helicopters } from "../features/helicopters/rules";
 import { Holdups } from "../features/holdups/rules";
+import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Drivers } from "./drivers";
+import { FerryCars } from "./ferrycars";
 import { Jobs } from "./jobs";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
@@ -74,6 +77,9 @@ export const SYSTEM_CLASSES = {
   holdups: Holdups,
   burglaries: Burglaries,
   jobs: Jobs,
+  helicopters: Helicopters,
+  oil: Oil,
+  ferrycars: FerryCars,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -91,7 +97,7 @@ type Owner = (town: Town) => Pick<Required<System>, "has">;
 /** The same for who steers it. */
 type Driver = (town: Town) => Pick<Required<System>, "has" | "wishOf">;
 
-/** Before anybody moves, between the waves and the ramps. The ships ask how long each of them burns, so the oil goes first. */
+/** Before anybody moves, between the waves and the ramps. The ships ask how long each of them burns, so that goes first. */
 export const BEGINS: readonly Step[] = [
   (town) => town.spills.begin(),
   (town) => town.ships.begin(),
@@ -100,7 +106,7 @@ export const BEGINS: readonly Step[] = [
 /** Ten times a second, at the end of a step of the traffic. Jobs and races are not here: they count their own tenths, in `step`. */
 export const TICKS: readonly Step[] = [
   (town) => town.police.tick(),
-  (town) => town.passengers.tick(),
+  (town) => town.systems.ferrycars.tick(),
   (town) => town.crews.tick(),
 ];
 
@@ -110,7 +116,11 @@ export const BEFORE: readonly Step[] = [
   (town) => town.supplies.step(),
   (town) => town.systems.shells.step(),
   (town) => town.goesAdrift(),
+  // First it gets wider and its fire runs on. Then the ships leak more of it, catch fire and explode. And then it burns what lies in it,
+  // also what the ships just let go of.
+  (town) => town.systems.oil.step(STEP),
   (town) => town.spills.step(),
+  (town) => town.systems.oil.burns(),
   (town) => town.fall(),
   (town) => town.spread.step(STEP),
   (town) => town.blows.step(),
@@ -140,7 +150,7 @@ export const STEERS: readonly Driver[] = [
 ];
 /**
  * Out of whose cars nobody gets by themselves, also not when they burn. The ships are left out of this check: `Town.empties` asks for
- * ships and passengers itself, and only when it does not burn.
+ * ships and the cars on a ferry itself, and only when it does not burn.
  */
 export const STAYS: readonly Owner[] = STEERS.filter((who) => who !== ships);
 /** Whose boats take a quarter of the damage. Of boats only the police and the races do. Of cars everybody who steers. */

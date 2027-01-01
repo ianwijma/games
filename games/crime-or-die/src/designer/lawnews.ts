@@ -33,9 +33,10 @@ export function lawNews(
     if (law.heat > 0 && town.closed.length > shut) [news, newsAt] = ["bridge", now];
     if (own?.flat && own !== limps) [news, newsAt] = ["flat", now];
     [shut, limps] = [town.closed.length, own?.flat ? own : null];
-    const lit = town.flying?.sees === true && law.heat >= AIR && law.seen;
-    if (lit && !found) [news, newsAt] = [town.flying?.army ? "guns" : "air", now];
-    found = (found && town.flying !== null) || lit;
+    const { flying } = town.systems.helicopters;
+    const lit = flying?.sees === true && law.heat >= AIR && law.seen;
+    if (lit && !found) [news, newsAt] = [flying?.army ? "guns" : "air", now];
+    found = (found && flying !== null) || lit;
     if (law.heat >= ALL_OUT && hot < ALL_OUT) [news, newsAt] = ["pays", now];
     if (law.heat >= ARMY && hot < ARMY) [news, newsAt] = ["army", now];
     hot = law.heat;

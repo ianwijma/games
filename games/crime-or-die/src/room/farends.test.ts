@@ -4,11 +4,11 @@
  * mistakes that hide each other show as well. The messages of every day: `packets.test.ts`.
  */
 import { describe, expect, test } from "vitest";
+import type { Flying } from "../features/helicopters/types";
 import { inLines, pinsIn } from "../map/testpins";
 import { dressedAs, lookFrom } from "../people/dressed";
 import { FOLK } from "../people/folk";
 import type { Kind } from "../people/look";
-import type { Flying } from "../play/chopper";
 import { noLaw } from "../play/law";
 import { body, car, carLook, folkLook, quiet, seen, walker } from "./testnear";
 import {

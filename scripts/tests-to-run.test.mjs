@@ -312,7 +312,9 @@ describe("the real game", async () => {
       ["src/draw/frames.json", "src/draw/frames.test.ts"],
     ]) {
       const chosen = await change(pins);
-      assert.ok(chosen.includes(own) && chosen.length < 6, `${pins}: ${chosen}`);
+      // Somebody can play on the page of the map maker, so its tests have that whole screen on it too.
+      const others = chosen.filter((name) => !name.startsWith("src/maker/"));
+      assert.ok(chosen.includes(own) && others.length < 6, `${pins}: ${chosen}`);
     }
   });
 

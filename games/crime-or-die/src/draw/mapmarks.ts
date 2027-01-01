@@ -13,6 +13,7 @@
  * `marks.ts` is something else: what stands round a player in the city.
  */
 import { banks } from "../features/banks/marks";
+import { helicopter } from "../features/helicopters/marks";
 import { race, start } from "../features/races/marks";
 import { army } from "./mapmarks/army";
 import { bags } from "./mapmarks/bags";
@@ -21,7 +22,6 @@ import { chops, docks, wanted, yards } from "./mapmarks/dealers";
 import { landings } from "./mapmarks/ferrycars";
 import { ownCars } from "./mapmarks/garages";
 import { hospitals } from "./mapmarks/health";
-import { helicopter } from "./mapmarks/helicopters";
 import { hits } from "./mapmarks/hitlist";
 import { givers, job } from "./mapmarks/jobs";
 import { officers, patrols, shut, sirens, spikes } from "./mapmarks/police";

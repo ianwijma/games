@@ -1,4 +1,4 @@
-/** Sirens, and what flies. */
+/** Sirens, and planes. */
 import { ofPolice } from "../../play/policecars";
 import { type Plane, planesAt } from "../../traffic/planes";
 import { hearFrom } from "../around";
@@ -8,7 +8,7 @@ import type { Hum } from "../part";
 import { LOOKS } from "./places";
 
 /** Metres from where they can be heard. */
-const REACH = { siren: 150, rotor: 150, jet: 420 } as const;
+const REACH = { siren: 150, jet: 420 } as const;
 
 export const sirens = (): Hum => ({
   listen({ world, here, all }) {
@@ -31,17 +31,6 @@ export const sirens = (): Hum => ({
     // One of the two of the police is enough.
     if ((best.get("yelp")?.loud ?? 0) > 0) best.delete("police");
     for (const [name, how] of best) all.set(`siren:${name}`, { ...how, name });
-  },
-});
-/** The helicopter of the police, or of the army. */
-export const rotor = (): Hum => ({
-  listen({ world, here, all }) {
-    const { flying } = world.town;
-    const air = flying && hearFrom(here, flying, REACH.rotor);
-    if (!flying || !air) return;
-    const name = flying.army ? "gunship" : "rotor";
-    all.set("rotor", { ...air, name, rate: flying.falls ? 0.7 : 1 });
-    if (flying.falls) all.set("falls", { ...air, name: "nitro", rate: 0.6 });
   },
 });
 export const jets = (): Hum => {

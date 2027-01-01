@@ -5,9 +5,9 @@
 import { inBox, STEP } from "../drive/car";
 import { ARMS, armOf, type Flying, type Gun } from "../people/arms";
 import type { Walker } from "../traffic/walker";
+import { BROAD } from "./airborne";
 import { isSoldier } from "./army";
 import type { Bang } from "./bang";
-import { BROAD } from "./chopper";
 import { carOf, type Guest } from "./guest";
 import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
@@ -177,8 +177,7 @@ export class Shells {
   }
   /** A rocket that passes below the police helicopter goes up into it. True when it does. */
   private climbs(s: Shell): boolean {
-    const { town } = this;
-    const { flying } = town;
+    const { flying } = this.town.systems.helicopters;
     if (s.what !== "rocket" || s.shop !== 0 || !flying || flying.falls) return false;
     // It is their own.
     if (s.by?.police) return false;
@@ -187,17 +186,18 @@ export class Shells {
   }
   /** On its way to the helicopter it goes over whatever stands in the street, as a bullet does. */
   private rises(s: Shell, x: number, y: number, left: number): boolean {
-    const { flying } = this.town;
+    const { flying } = this.town.systems.helicopters;
     if (s.what !== "rocket" || !flying || flying.falls || s.by?.police) return false;
     const far = roundAhead(flying, BROAD, x, y, Math.cos(s.dir), Math.sin(s.dir));
     return far !== null && far < left;
   }
   private bursts(s: Shell) {
     const { town } = this;
-    const { x, y, h } = town.flying ?? { ...spotOf(s), h: 0 };
+    const { helicopters } = town.systems;
+    const { x, y, h } = helicopters.flying ?? { ...spotOf(s), h: 0 };
     this.remove(s);
     town.show({ kind: "blast", x, y, h, size: IN_THE_AIR });
-    town.hitAir(INTO_IT, s.by);
+    helicopters.hit(INTO_IT, s.by);
   }
   private remove(s: Shell) {
     this.all.splice(this.all.indexOf(s), 1);
@@ -256,7 +256,7 @@ export class Shells {
     this.pools.push({ x, y, h, left: POOL_BURNS, by: s.by, shop: s.shop, wide: POOL });
     if (this.pools.length > MOST_POOLS) this.pools.shift();
     if (s.shop !== 0) return;
-    if (Math.abs(h) < 1.5) town.spills.oil.light(x, y, POOL, s.by);
+    if (Math.abs(h) < 1.5) town.systems.oil.light(x, y, POOL, s.by);
     town.throughWindow(x, y, s.h, s.by);
     town.flash("glass", x, y);
     town.flow.people.alarm(x, y, 12);

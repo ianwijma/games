@@ -32,7 +32,6 @@ import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { Casinos, type Sits } from "./casinos";
-import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Crews } from "./crew";
@@ -42,7 +41,6 @@ import type { Dock } from "./docks";
 import { Dolls } from "./dolls";
 import type { BagMark, Drop } from "./drop";
 import { type Effect, type Fire, lastsFor, type Sight } from "./effects";
-import { FerryCars } from "./ferrycars";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
@@ -143,7 +141,7 @@ import {
   tractors,
   unpark,
 } from "./town/cars";
-import { crash, dent, meet, nick, rammed } from "./town/crashing";
+import { crash, dent, meet, nick, rammed, wears } from "./town/crashing";
 import {
   blaze,
   fall,
@@ -184,7 +182,7 @@ import {
   tuned,
 } from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
-import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
+import { covered, patrolCar, spikes } from "./town/lawmen";
 import { crush, unstack } from "./town/lifting";
 import {
   comesOff,
@@ -261,8 +259,6 @@ export class Town {
   readonly police = new Police(this);
   /** What takes part in a step and is no field of its own any more. */
   readonly systems: Systems;
-  /** Cars of the game that go with the ferry. */
-  readonly passengers = new FerryCars(this);
   /** The sailors of the container ships. */
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
@@ -289,7 +285,7 @@ export class Town {
   readonly ships = new Ships(this);
   /** Parts of piers that float around. */
   readonly rafts = new Rafts();
-  /** The oil of a container ship, and how one is lost. */
+  /** How a container ship is lost. */
   readonly spills = new Spills(this);
   /** Cars that fell in the water. */
   readonly depths = new Depths(this);
@@ -753,19 +749,10 @@ export class Town {
     return crewed(this, car);
   }
 
-  // --- The police in the air and on the road: see `town/lawmen.ts` ---
+  // --- The police on the road, and what hides somebody from above: see `town/lawmen.ts` ---
 
-  get flying(): Flying | null {
-    return flying(this);
-  }
   covered(who: Guest, x: number, y: number, h: number): boolean {
     return covered(this, who, x, y, h);
-  }
-  hitAir(much: number, by: Guest | null) {
-    return hitAir(this, much, by);
-  }
-  rains(x: number, y: number) {
-    return rains(this, x, y);
   }
   patrolCar(x: number, y: number, dir: number): Loose {
     return patrolCar(this, x, y, dir);
@@ -1023,6 +1010,9 @@ export class Town {
   }
   dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
     return dent(this, car, much, vx, vy, by);
+  }
+  wears(car: Loose, much: number) {
+    return wears(car, much);
   }
   meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
     return meet(this, a, b, hurt);

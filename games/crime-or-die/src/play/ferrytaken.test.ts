@@ -161,12 +161,12 @@ describe("the wheel of a ferry", () => {
   test("the drivers on it stay in their cars, and jump when it goes down", () => {
     const { town, run, steal, flow, world } = begin(LIES + 6, 25);
     run(0.5);
-    const cars = town.loose.filter((c) => town.passengers.has(c));
+    const cars = town.loose.filter((c) => town.systems.ferrycars.keeps(c));
     expect(cars.length).toBeGreaterThan(1);
     const ferry = steal();
     run(4, { gas: 1 });
     for (const c of cars) {
-      expect(town.passengers.has(c)).toBe(true);
+      expect(town.systems.ferrycars.keeps(c)).toBe(true);
       expect(c.aboard.length).toBeGreaterThan(0);
     }
     // It burns: everybody out, and into the water when there is no deck left.

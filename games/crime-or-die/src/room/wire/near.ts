@@ -3,17 +3,17 @@ import type { Watched } from "../../casino/eyes";
 import type { TableView } from "../../casino/table";
 import type { Turned } from "../../drive/heft";
 import type { Rgb, TrailerName } from "../../drive/vehicles";
+import type { Flying } from "../../features/helicopters/types";
 import type { RaceSight } from "../../features/races/types";
 import type { Gear } from "../../people/arms";
 import type { Look } from "../../people/look";
 import type { Mouth, Strip } from "../../play/blocks";
-import type { Flying } from "../../play/chopper";
 import type { BagMark, Drop } from "../../play/drop";
 import type { HoseLine } from "../../play/hoses";
 import type { JobSight } from "../../play/jobsight";
 import type { Law } from "../../play/law";
-import type { Patch } from "../../play/oil";
 import type { Pool } from "../../play/shells";
+import type { Patch } from "../../play/slick";
 import type { OwnSteps } from "../../play/upgrades";
 import type { State } from "../../traffic/walker";
 import { Reader, Writer } from "../bytes";
@@ -119,7 +119,7 @@ export interface NearRaft {
   /** What it is made of, only told when that is new: another stamp for everything it ever was, and the names of its pieces. */
   look: { stamp: number; keys: string[] } | null;
 }
-/** Oil on the sea: see `play/oil.ts`. It only comes when something about it is new, and again every few seconds. */
+/** Oil on the sea: see `play/slick.ts`. It only comes when something about it is new, and again every few seconds. */
 export type NearOil = Pick<Patch, "id" | "x" | "y" | "wide" | "old" | "lit" | "burns">;
 /** A crane that somebody works by hand. */
 export interface NearCrane {

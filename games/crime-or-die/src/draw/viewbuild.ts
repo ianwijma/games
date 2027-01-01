@@ -25,17 +25,16 @@ import {
 } from "./gl";
 import {
   blockTiles,
-  coastMesh,
-  coastRoadMesh,
   fenceTiles,
   hillMesh,
   laterTiles,
   lotTiles,
   markTiles,
   pathTiles,
-  roadTiles,
   sideTiles,
 } from "./ground";
+import { coastMesh } from "./ground/coast";
+import { coastRoadMesh, roadTiles } from "./ground/roads";
 import { bigSolids, boxShape, buildingTiles, wholeBoxShape } from "./meshes";
 import { railwaySolids } from "./railway";
 import {

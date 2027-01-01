@@ -965,7 +965,8 @@ describe("what comes and goes", () => {
       last = says;
     }
   };
-  const flies = (more: object | null) => studio.pretend(me.town, "flying", more as never);
+  const flies = (more: object | null) =>
+    studio.pretend(me.town.systems.helicopters, "flying", more as never);
   story(
     "news of the police",
     () => law({ heat: 2, seen: true }),

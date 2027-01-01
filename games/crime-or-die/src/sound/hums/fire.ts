@@ -1,6 +1,6 @@
 /** Fire, the water on it, and the weapons that go on for as long as somebody holds them. */
 import { armOf } from "../../people/arms";
-import { reachOf } from "../../play/oil";
+import { reachOf } from "../../play/slick";
 import { hearFrom } from "../around";
 import type { Hear } from "../mixer";
 import type { Hum } from "../part";
@@ -21,7 +21,7 @@ export const burning = (): Hum => ({
     for (const p of town.flames) if (p.shop === shop) burns(p, 0.9, true);
     for (const c of loose) if (c.damage >= 85 && c.fuse > -1.5) burns(onHull(c, here), 1);
     // And oil on the sea, from its edge.
-    for (const p of town.spills.oil.all) {
+    for (const p of town.systems.oil.all) {
       if (p.lit < 0.4 || shop !== 0) continue;
       const far = Math.max(0.1, Math.hypot(here.x - p.x, here.y - p.y));
       const part = Math.min(1, reachOf(p) / far);
