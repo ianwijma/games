@@ -12,16 +12,7 @@ import type { Indoors } from "./indoors";
 import { gateHere, openGate } from "./indoors/gates";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
-import {
-  CITY,
-  depotOf,
-  gateOf,
-  HALL,
-  hallOn,
-  standsOn,
-  thing,
-  truck,
-} from "./testwarehouse";
+import { CITY, depotOf, gateOf, HALL, hallOn, standsOn, thing, truck } from "./testwarehouse";
 import { when } from "./testwhen";
 import type { World } from "./world";
 import { loadsUp, stockHere } from "./world/selling";
@@ -94,7 +85,10 @@ describe("the chain of the big door", () => {
     const { hero, here, opens, said } = begin();
     const car = truck("merrow", 0, 0);
     for (const so of [{ car }, { rides: car }, { down: 0.1 }]) {
-      expect(when(hero, so, () => [here(), opens()]), Object.keys(so)[0]).toEqual([null, false]);
+      expect(
+        when(hero, so, () => [here(), opens()]),
+        Object.keys(so)[0],
+      ).toEqual([null, false]);
     }
     expect([said, here()]).toEqual([[], HALL]);
   });
@@ -149,7 +143,11 @@ describe("supplies in a yard", () => {
     const asked: unknown[][] = [];
     const held = new Set<Loose>();
     const own = { answer: true };
-    const hero = { ...{ x: 500, y: 700, h: 3, z: 0, down: 0, swims: false }, car: null, rides: null };
+    const hero = {
+      ...{ x: 500, y: 700, h: 3, z: 0, down: 0, swims: false },
+      car: null,
+      rides: null,
+    };
     const me = {
       ...{ hero, away: false, loose, near: { kerbs }, flow: { city: CITY } },
       self: { id: "self" },

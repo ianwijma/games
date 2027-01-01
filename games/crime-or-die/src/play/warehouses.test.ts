@@ -152,8 +152,7 @@ describe("what fits", () => {
   });
 
   test("one more, as long as it is not full, not a wreck, and nobody is in it", () => {
-    const fits = (more: Partial<Loose>, name = "cratewell") =>
-      hasRoom(truck(name, 0, 0, more));
+    const fits = (more: Partial<Loose>, name = "cratewell") => hasRoom(truck(name, 0, 0, more));
     expect([fits({}), fits({ load: 5 }), fits({ load: 6 })]).toEqual([true, true, false]);
     expect([fits({}, "merrow"), fits({ load: 7 }, "flatbed")]).toEqual([false, true]);
     expect([fits({ damage: 84.9 }), fits({ damage: 85 })]).toEqual([true, false]);
