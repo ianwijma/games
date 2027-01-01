@@ -27,6 +27,7 @@ import { drawHits } from "../features/hitlist/draw";
 import { HOLDUPS } from "../features/holdups/draw";
 import { drawGivers, drawJob } from "../features/jobs/draw";
 import { OIL } from "../features/oil/draw";
+import { POLICE } from "../features/police/draw";
 import { RACES } from "../features/races/draw";
 import { RAFTS, STUMPS } from "../features/rafts/draw";
 import { drawPools, drawShells, drawShots } from "./arms";
@@ -34,7 +35,6 @@ import { drawEffects } from "./effects";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawRooms, drawWayOut } from "./indoors";
 import { GARAGE } from "./kept";
-import { drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
@@ -93,11 +93,7 @@ export const NAMED = {
   pools: { street: pools, below: inHall(pools) },
   hoses: HOSES,
   till: HOLDUPS,
-  strips: {
-    street: ({ life, world, clock }) => {
-      for (const o of world.town.strips) drawStrip(life, o, clock);
-    },
-  },
+  strips: POLICE,
   lasers: ARMY,
   chopper: HELICOPTERS,
   shells: { street: shells, below: inHall(shells) },

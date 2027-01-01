@@ -218,7 +218,7 @@ describe("the order of a step", () => {
     };
     const unit = { mall: { civic: { site: { what: "police" } } } };
     inside(me, { unit, nerves: blows, step: notes("shop") });
-    vi.spyOn(town, "policed").mockImplementation(() => {
+    vi.spyOn(town.systems.desk, "policed").mockImplementation(() => {
       notes("police")();
       return false;
     });

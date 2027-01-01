@@ -100,7 +100,8 @@ const REACHES: [
   [
     "strips",
     80,
-    ({ live }) => puts(live.town.strips, { id: 1, ...SEA, dir: 1, long: 5, out: true }),
+    ({ live }) =>
+      puts(live.town.systems.desk.strips, { id: 1, ...SEA, dir: 1, long: 5, out: true }),
   ],
   [
     "air",
@@ -284,7 +285,7 @@ describe("the most of each, and those are the closest", () => {
       town.leaveAgain({ id: 50 + k, kind: "box", ...spot, dir: 0 });
       const drop = { id: 100 + k, what: "health" as const, ...spot, h: 0 };
       town.systems.finds.all.push({ ...drop, much: 0, from: "", shop: 0 });
-      town.strips.push({ id: 200 + k, ...spot, dir: 1, long: 5, out: true });
+      town.systems.desk.strips.push({ id: 200 + k, ...spot, dir: 1, long: 5, out: true });
     });
     const { trailers, drops, strips } = room.hears();
     expect(eastOf(trailers)).toEqual(first(20));
@@ -691,8 +692,8 @@ describe("what lies, burns and hangs there", () => {
     const room = openSea();
     const { town, flow } = room.live;
     const strip = { id: 3, ...at(2, 3), long: 5, out: true };
-    town.strips.push({ ...strip, dir: 1 });
-    town.closed.push({ ...at(600, 500), dx: 1, dy: 0, half: 6 });
+    town.systems.desk.strips.push({ ...strip, dir: 1 });
+    town.systems.desk.closed.push({ ...at(600, 500), dx: 1, dy: 0, half: 6 });
     vi.spyOn(flow, "stolen").mockReturnValue([{ service: 2, number: 3 }]);
     const { strips, closed, missing } = room.hears();
     expect(strips).toEqual([{ ...strip, dir: expect.closeTo(1, 1) }]);

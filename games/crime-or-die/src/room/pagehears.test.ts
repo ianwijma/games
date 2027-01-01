@@ -106,8 +106,8 @@ test("the order in which a page takes a message in", () => {
 
   touched(me.law, "heat", "law", "set");
   touched(me, "ups", "what is better about them", "set");
-  called(mirror.strips, "splice", "spikes");
-  called(mirror.closed, "splice", "bridges");
+  called(mirror.systems.desk.strips, "splice", "spikes");
+  called(mirror.systems.desk.closed, "splice", "bridges");
   // What these do themselves is not about the message.
   vi.spyOn(me, "jailed").mockImplementation(() => says("brought to a station"));
   vi.spyOn(me, "getUp").mockImplementation(() => says("helped up"));
@@ -183,7 +183,7 @@ describe("what goes in as it is", () => {
     });
     const { mirror, me, flow, hears } = own;
     // Others hold on to these.
-    const [law, strips, closed] = [me.law, mirror.strips, mirror.closed];
+    const [law, strips, closed] = [me.law, mirror.systems.desk.strips, mirror.systems.desk.closed];
     expect([strips.length, closed.length, flow.brigade.jets.length]).toEqual([1, 1, 1]);
     const ups = { body: 1, vest: 2, aid: 3, bag: 4 };
     const jets = [2, 3].map((dx) => ({ ...near(dx, 1), tx: 1, ty: 2 }));
@@ -195,9 +195,9 @@ describe("what goes in as it is", () => {
     expect(me.law).toBe(law);
     expect(law).toMatchObject({ heat: 3, seen: true });
     expect(me.ups).toEqual(ups);
-    expect(mirror.strips).toBe(strips);
+    expect(mirror.systems.desk.strips).toBe(strips);
     expect(strips).toEqual([strip(2), strip(3)]);
-    expect(mirror.closed).toBe(closed);
+    expect(mirror.systems.desk.closed).toBe(closed);
     expect(closed).toEqual([]);
     expect(flow.brigade.jets).toEqual(jets);
     expect(mirror.systems.fire.hosesFor()).toEqual(hoses);
