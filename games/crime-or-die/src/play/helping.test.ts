@@ -9,7 +9,6 @@ import { PLAIN, testSpot } from "./testspot";
 import { when } from "./testwhen";
 import { aidOf, noOwn } from "./upgrades";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
