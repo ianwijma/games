@@ -15,6 +15,7 @@ import { canRace, enters, nextMark, waitsForStart } from "../features/races/play
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { OnDeck } from "../features/ships/player";
 import type { Way } from "../features/ships/types";
+import { loadsUp, stockHere } from "../features/warehouses/player";
 import type { System } from "../map/types";
 import { ARMS, type Gear, threatOf } from "../people/arms";
 import { type Friend, painOf } from "../people/health";
@@ -75,7 +76,7 @@ import { Hopping, Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
-import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
+import { saleHere, sell } from "./world/selling";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
@@ -787,7 +788,7 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- Who buys what they stole, and supplies out of a yard: see `world/selling.ts` ---
+  // --- Who buys what they stole: see `world/selling.ts`. And supplies out of a yard: `features/warehouses/player.ts` ---
 
   sale(): { pad: Pad; price: number | null; label: string; load?: true } | null {
     return saleHere(this);

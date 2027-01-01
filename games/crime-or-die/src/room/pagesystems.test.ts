@@ -124,6 +124,7 @@ const ON_A_PAGE: {
     // Somebody who falls down in a casino says so here too, and nobody asks a page who looked at that.
     ...{ scene: "same", forgets: "same", broken: "same" },
   },
+  warehouses: { liftGate: "page", loadsUp: "page" },
   boats: {
     // How one is held goes up, and comes in again. A wreck goes down by itself there, and is only gone when the owner's device says so.
     ...{ moors: "page", holds: "page", goesUnder: "page" },

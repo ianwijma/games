@@ -6,13 +6,13 @@
  * And the way out, below all apps.
  */
 import type { Quit } from "../designer/phone";
+import { hitList } from "../features/hitlist/app";
 import { oddJobs } from "../features/jobs/app";
 import type { Props, RoomApp } from "./apppart";
 import { chat } from "./apps/chat";
 import { today } from "./apps/day";
 import { wanted } from "./apps/dealers";
 import { feedback } from "./apps/feedback";
-import { hitList } from "./apps/hitlist";
 import { behindSettings, settings } from "./apps/settings";
 import { stats } from "./apps/stats";
 import { team } from "./apps/team";

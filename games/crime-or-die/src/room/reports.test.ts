@@ -139,9 +139,9 @@ const ROWS: Row[] = [
     town: ["moors", "ann", "c:3", null],
   },
   {
-    does: (m, { car, me }) => m.loadsUp(me, CRATE, car(4)),
+    does: (m, { car, me }) => m.systems.warehouses.loadsUp(me, CRATE, car(4)),
     sends: ["stock", "thing:24", "c:4"],
-    town: ["loadsUp", "ann", "thing:24", "c:4"],
+    town: ["systems.warehouses.loadsUp", "ann", "thing:24", "c:4"],
   },
   {
     does: (m) => m.boards(BOAT),
@@ -297,9 +297,9 @@ const ROWS: Row[] = [
     when: inShop,
   },
   {
-    does: (m, { me }) => m.liftGate(me, unit),
+    does: (m, { me }) => m.systems.warehouses.liftGate(me, unit),
     sends: ["gate", SHOP],
-    town: ["liftGate", "ann", "0:12"],
+    town: ["systems.warehouses.liftGate", "ann", "0:12"],
   },
   {
     does: (m, { me }) => m.systems.casinos.sit(me, unit, 6, 2),

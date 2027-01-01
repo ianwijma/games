@@ -18,6 +18,7 @@ import { Callers } from "../features/callers/rules";
 import { Docks } from "../features/docks/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { Helicopters } from "../features/helicopters/rules";
+import { Aims } from "../features/hitlist/host";
 import { Robbing } from "../features/holdups/player";
 import { Rooms } from "../features/hotels/player";
 import { Chores } from "../features/jobs/player";
@@ -30,6 +31,7 @@ import { Rafts } from "../features/rafts/rules";
 import { OnDeck } from "../features/ships/player";
 import { Ships } from "../features/ships/rules";
 import { Spills } from "../features/ships/rules-spills";
+import { Warehouses } from "../features/warehouses/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
 import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
@@ -84,7 +86,6 @@ import { Special } from "../play/world/special";
 import { Transit } from "../play/world/transit";
 import { Waking } from "../play/world/waking";
 import { Wearing } from "../play/world/wearing";
-import { Aims } from "../room/aims";
 import { LiveCity } from "../room/city";
 import { weatherIn } from "../room/clock";
 import { game } from "../room/game";
@@ -434,8 +435,9 @@ const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).st
  * - The helicopters of the host: the one that flies is a kind of police. It is in the fingerprint there, as `police.chopper`.
  * - The army: how many tanks came and when the next one can is in the `files` of the police. Whom a medic helps and the gun of a tank are with
  *   their patrol, in `units`.
+ * - The warehouses, on a page too: what is gone is in `taken` of `Stands`, and how much is on a truck is `load` of that car.
  */
-const KEEPS_NOTHING = [Docks, Helicopters, Army];
+const KEEPS_NOTHING = [Docks, Helicopters, Army, Warehouses];
 const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
   Object.keys(o).every((name) => name === "town" || name === "police");

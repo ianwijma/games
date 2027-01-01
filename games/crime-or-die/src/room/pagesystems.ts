@@ -38,6 +38,7 @@ import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
 import { RaftsOnPage } from "../features/rafts/page";
 import { ShipsOnPage } from "../features/ships/page";
+import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { BoatsOnPage } from "./mirror/boats";
@@ -69,6 +70,7 @@ export interface PageSystems extends Systems {
   readonly rafts: RaftsOnPage;
   readonly ships: ShipsOnPage;
   readonly casinos: CasinosOnPage;
+  readonly warehouses: WarehousesOnPage;
   readonly boats: BoatsOnPage;
 }
 /**
@@ -98,6 +100,7 @@ export const PAGE_CLASSES: {
   rafts: RaftsOnPage,
   ships: ShipsOnPage,
   casinos: CasinosOnPage,
+  warehouses: WarehousesOnPage,
   boats: BoatsOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>

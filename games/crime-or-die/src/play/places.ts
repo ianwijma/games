@@ -9,9 +9,11 @@
  */
 import { banks } from "../features/banks/places";
 import { ferries } from "../features/ferrycars/places";
+import { hitList } from "../features/hitlist/places";
 import { hotels } from "../features/hotels/places";
 import { givers } from "../features/jobs/places";
 import { ships } from "../features/ships/places";
+import { warehouses } from "../features/warehouses/places";
 import type { Spot } from "./goal";
 import type { PlaceGroup, PlacePart } from "./placepart";
 import { otherBags, ownBags } from "./places/bags";
@@ -20,14 +22,12 @@ import { buyers, wantedCars } from "./places/dealers";
 import { friends } from "./places/friends";
 import { ownCars } from "./places/garages";
 import { hospitals } from "./places/health";
-import { hitList } from "./places/hitlist";
 import { malls } from "./places/malls";
 import { stations } from "./places/police";
 import { prison } from "./places/prison";
 import { safehouses } from "./places/safehouses";
 import { carts, guns, shops } from "./places/shops";
 import { stops } from "./places/transit";
-import { warehouses } from "./places/warehouses";
 import type { World } from "./world";
 
 /** What comes and goes while they look at the list. Their own bags are at the very top of it (feedback 277). */

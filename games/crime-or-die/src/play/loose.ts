@@ -64,7 +64,7 @@ export interface Loose extends Car {
   dim?: boolean;
   /** Its nitro burns now. */
   burst?: boolean;
-  /** Supplies that somebody stole and put on it: how many. See `stock.ts`. */
+  /** Supplies that somebody stole and put on it: how many. See `features/warehouses/`. */
   load?: number;
 }
 /** A trailer that nobody pulls. */

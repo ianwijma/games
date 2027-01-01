@@ -12,7 +12,6 @@ import type { Works } from "../traffic/works";
 import { chopsOf, type Front } from "./chops";
 import { type Dock, ON_WATER } from "./docks";
 import { placeOf } from "./garage";
-import { EACH } from "./stock";
 import { raised } from "./upgrades";
 import { NOTHING_WANTED, paysFor, sellsOne, type Wanted, wishFor } from "./wanted";
 import type { Loose } from "./world";
@@ -80,6 +79,8 @@ const MACHINES = new Set([
 const isHeavy = (v: Vehicle) => HEAVY.has(v.family) || MACHINES.has(v.name);
 /** From this damage on nobody overseas wants it. */
 const DENTED = 60;
+/** Dollars for one thing out of a yard that is on a truck, at the harbour. */
+export const EACH = 80;
 /** What a car brings in the press, whatever it was. */
 const SCRAP = 90;
 /** The next one of the same kind brings less, down to a third. */
