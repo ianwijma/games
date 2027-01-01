@@ -396,6 +396,7 @@
       "play/security.ts",
       "play/shards.ts",
       "play/shells.ts",
+      "play/shipdeck.ts",
       "play/ships.ts",
       "play/shots.ts",
       "play/shove.ts",
