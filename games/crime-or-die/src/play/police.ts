@@ -3,7 +3,7 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
+import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import { isHall } from "../shops/company";
@@ -16,11 +16,47 @@ import type { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import { ALL_OUT, ALL_ROUND, ARM, ARMY, BARE, CALL, CREEPS, CRIMES, FACE, FORCES, FULL_BAG, HIDES, HOLD, IN_STATION, LASTS, MOST_HEAT, NEXT, ONCE, PAYS, RUNS, SLIPS, TEAM, UNSEEN, WAR, WINDOW, WORN, WORSE, beatOf, crowdOf, forHeat, type Beat, type Crime, type Force, type Strength } from "./law";
+import {
+  ALL_OUT,
+  ALL_ROUND,
+  ARM,
+  ARMY,
+  BARE,
+  type Beat,
+  beatOf,
+  CALL,
+  CREEPS,
+  CRIMES,
+  type Crime,
+  crowdOf,
+  FACE,
+  FORCES,
+  type Force,
+  FULL_BAG,
+  forHeat,
+  HIDES,
+  HOLD,
+  IN_STATION,
+  LASTS,
+  MOST_HEAT,
+  NEXT,
+  ONCE,
+  PAYS,
+  RUNS,
+  SLIPS,
+  type Strength,
+  TEAM,
+  UNSEEN,
+  WAR,
+  WINDOW,
+  WORN,
+  WORSE,
+} from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { Patrol, type Place } from "./patrol";
 import { TICK } from "./patroltick";
+import { allEyes, bareIn, clear, hides, recognises, sees, spies } from "./police/eyes";
 import type { Call, Job, Office, Sought } from "./police/office";
 import { floorOf, hasRoom, inDen, watches } from "./police/premises";
 import { follow, spots } from "./police/trail";
@@ -30,7 +66,6 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
-import { allEyes, bareIn, clear, hides, recognises, sees, spies } from "./police/eyes";
 
 /** Seconds until somebody calls for the same player again. */
 const QUIET = 6;
