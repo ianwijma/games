@@ -42,10 +42,10 @@ export const spotIn = (f: Frame, s: number, d: number): Point => [
 ];
 
 /** From one point to another, squared. */
-export const gapOf = (ax: number, ay: number, bx: number, by: number): number =>
+export const gapSquared = (ax: number, ay: number, bx: number, by: number): number =>
   (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
 export const lengthOf = (ax: number, ay: number, bx: number, by: number): number =>
-  Math.sqrt(gapOf(ax, ay, bx, by));
+  Math.sqrt(gapSquared(ax, ay, bx, by));
 
 /** What one island looks like for who wants to build there. */
 export class Coastline {
@@ -127,7 +127,7 @@ export function frameAt(own: Coastline, i: number, plan: Room): Frame | null {
     for (let m = 0; m < 60; m++) {
       k = (k + step + count) % count;
       const at = pieceOf(island, k).at(0);
-      if (gapOf(x, y, ...at) > wide * wide * 0.5) return at;
+      if (gapSquared(x, y, ...at) > wide * wide * 0.5) return at;
     }
     return [x, y];
   };

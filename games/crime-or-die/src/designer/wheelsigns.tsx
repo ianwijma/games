@@ -8,6 +8,7 @@
  * them shows, such as the sack, stays here.
  */
 import type { ReactElement } from "react";
+import { bank } from "../features/banks/icons";
 import { crane, down } from "../features/docks/icons";
 import { race } from "../features/races/icons";
 import type { Sign } from "../play/actions";
@@ -34,7 +35,7 @@ const SIGNS: Record<Sign, ReactElement> = {
   sell: (
     <path d="M3 11l8-8h9a1 1 0 0 1 1 1v9l-8 8a1 1 0 0 1-2 0l-8-8a1 1 0 0 1 0-2zM17 7h1M14 11l-4 4" />
   ),
-  bank: <path d="M2 9l10-6 10 6zM4 9h3v8H4zM11 9h2v8h-2zM17 9h3v8h-3zM2 17h20v4H2z" />,
+  bank,
   bag: <path d={BAG} />,
   put: (
     <>

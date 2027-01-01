@@ -5,8 +5,8 @@
  */
 import { diceOf } from "../map/code";
 import { hash, unit } from "../map/num";
-import { ARMS, type ArmId } from "../people/arms";
-import type { Find } from "../shops/finds";
+import { ARMS, type ArmId, inOrder } from "../people/arms";
+import { type Find, isFound } from "../shops/finds";
 import type { BagMark, Drop } from "./drop";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
@@ -16,25 +16,24 @@ export type Weapon = Extract<Find, ArmId>;
 export const isWeapon = (what: string): what is Weapon =>
   ARMS.some((a) => a.id === what && a.gun !== undefined);
 
-/** How often each of them lies somewhere, compared with the others. */
+/**
+ * In which order the dice walk along the weapons. Another order puts other things on the street, everywhere. One that is not named here
+ * comes behind these.
+ */
+const ORDER = inOrder([
+  ...(["pistol", "molotov", "grenade", "shotgun", "smg", "fireworks"] as const),
+  ...(["flamer", "rocket", "launcher", "minigun", "revolver", "rifle", "sniper"] as const),
+]);
+/** How often each of them lies somewhere, compared with the others. Of a weapon its own file says that: `found`. */
 export const OFTEN: readonly [Find, number][] = [
   ["bullets", 28],
   ["health", 24],
   ["crate", 15],
   ["armour", 11],
-  ["pistol", 7],
-  ["molotov", 6],
-  ["grenade", 5],
-  ["shotgun", 4],
-  ["smg", 3],
-  ["fireworks", 2],
-  ["flamer", 1],
-  ["rocket", 1],
-  ["launcher", 1],
-  ["minigun", 0.5],
-  ["revolver", 3],
-  ["rifle", 1.5],
-  ["sniper", 0.7],
+  // Of a boom bear it is never.
+  ...ORDER.flatMap((a): [Find, number][] =>
+    isFound(a) && a.found.often > 0 ? [[a.id, a.found.often]] : [],
+  ),
 ];
 /** Metres of one part of the city, and in how many of those something lies. */
 const [PART, SHARE] = [80, 0.5];
