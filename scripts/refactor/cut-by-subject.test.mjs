@@ -290,6 +290,39 @@ test("it stops at a statement that it does not know, and the proof does too", ()
   assert.notDeepEqual(problems(inCut.old, gone, plan), []);
 });
 
+test("what the list says under `every` is done by each piece, at its own place", () => {
+  const before = `import { expect, test } from "vitest";
+import { says } from "./says";
+
+const made = [1];
+// Before anybody asks.
+says(made);
+const all = made.length;
+test("one", () => expect(all).toBe(1));
+test("two", () => expect(made).toEqual([1]));
+`;
+  const into = ["one", "two"].map((own, k) => ({
+    file: ["all.test.ts", "more.test.ts"][k],
+    about: "/** Some. */",
+    takes: [own],
+  }));
+  const plan = { from: "src/all.test.ts", into, every: ["says(made)"] };
+  assert.throws(() => cut(before, { ...plan, every: [] }), /which piece gets this\? says/);
+  for (const words of ["says(other)", "const all", "expect("])
+    assert.throws(() => cut(before, { ...plan, every: [words] }), /0 times there/, words);
+  const files = cut(before, plan);
+  assert.deepEqual(problems(before, files, plan), []);
+  assert.match(files.get("src/more.test.ts"), /\/\/ Before anybody asks\.\nsays\(made\);/);
+  const change = (from, to) => swapped({ old: before, plan }, "src/all.test.ts", from, to);
+  assert.match(change("says(made);", ""), /does not do this: says/);
+  assert.match(change("says(made);", "says(made, 2);"), /./);
+  const late = change(
+    "says(made);\nconst all = made.length;",
+    "const all = made.length;\nsays(made);",
+  );
+  assert.match(late, /does not do this: says/);
+});
+
 test("`it` is a test, and so is a function that the list names", () => {
   const { old, plan } = small(MADE, 'it("three", () => {});');
   assert.throws(() => cut(old, plan), /In 0 files: three/);
