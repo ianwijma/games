@@ -3,7 +3,8 @@ import { describe, expect, test } from "vitest";
 import { makeCity, stepsOf } from "../map/generate";
 import { defaults } from "../map/settings";
 import { type Bounds, Packer, runsOf } from "./gl";
-import { coastMesh, hillMesh } from "./ground";
+import { hillMesh } from "./ground";
+import { coastMesh } from "./ground/coast";
 import { bigSolids } from "./meshes";
 import { SOLID_BYTES, Solids, solidTiles } from "./solids";
 
