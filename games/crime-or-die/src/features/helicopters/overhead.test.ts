@@ -122,24 +122,24 @@ test("a rocket in a shop stays in there", () => {
 });
 
 test("a rocket of who plays goes over what stands in the street, and one of the army does not", () => {
-  const goes = (own: ReturnType<typeof over>, fires: () => void) => {
-    const car = own.make("merrow", { x: HERE.x + 6 });
-    const burst = vi.spyOn(own.town, "burst").mockImplementation(() => {});
-    fires();
-    for (let k = 0; k < 90; k++) own.town.systems.shells.step();
-    const [at] = burst.mock.calls[0] ?? [];
-    return [own.hit.mock.calls.length, at !== undefined && at.x < car.x];
+  /** How often it hit the helicopter, and after how many metres it came down. `where`: that of a car on its way. */
+  const goes = (whose: "launch" | "bombards", where: number | null) => {
+    const { town, me, make, hit } = over(14);
+    if (where !== null) make("merrow", { x: HERE.x + where });
+    // That of the army hits whoever plays, so they step aside.
+    Object.assign(me.hero, { y: HERE.y + 40 });
+    const burst = vi.spyOn(town, "burst").mockImplementation(() => {});
+    town[whose](me, numberOfArm("rocket"), AHEAD, 20);
+    for (let k = 0; k < 90; k++) town.systems.shells.step();
+    return [hit.mock.calls.length, burst.mock.calls.map(([at]) => Math.round(at.x - HERE.x))];
   };
-  const [mine, theirs] = [over(14), over(14)];
-  const rocket = numberOfArm("rocket");
-  expect(goes(mine, () => mine.town.launch(mine.me, rocket, AHEAD, 20))).toEqual([1, false]);
-  expect(goes(theirs, () => theirs.town.bombards(theirs.me, rocket, AHEAD, 20))).toEqual([0, true]);
+  expect(goes("launch", 6)).toEqual([1, []]);
+  const [hits, [far = 0]] = goes("bombards", 6) as [number, number[]];
+  expect(hits).toBe(0);
+  expect(far).toBeGreaterThan(2);
+  expect(far).toBeLessThan(6);
   // With nothing in its way it flies on below it: that one is their own.
-  const { town, me, hit } = over(14);
-  const burst = vi.spyOn(town, "burst").mockImplementation(() => {});
-  town.bombards(me, rocket, AHEAD, 20);
-  for (let k = 0; k < 90; k++) town.systems.shells.step();
-  expect([hit.mock.calls.length, burst.mock.calls.length]).toEqual([0, 1]);
+  expect(goes("bombards", null)).toEqual([0, [20]]);
 });
 
 test("its bullet hits a player who is close enough, outside, and in the open", () => {
