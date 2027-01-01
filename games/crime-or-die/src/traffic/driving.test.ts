@@ -8,6 +8,7 @@ import { type Vehicle, vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
+import { RAISED } from "../map/viaducts";
 import type { Area } from "./areas";
 import type { Body, Service } from "./body";
 import { Flow } from "./flow";
@@ -132,6 +133,29 @@ describe("which cars there are", () => {
     const view = [round({ x: at.x + 40, y: at.y }, 130)];
     const film = filmOf(flow, 50, view).map((all) => codeOf(all));
     holds("highway", codeOf([film, flow.bodies.map(carOf)]));
+  });
+
+  test("on a highway on legs, where every deck has one direction only", () => {
+    // Another city: this one has none.
+    const raised = makeCity({
+      ...{ ...defaults(), ...RAISED },
+      ...{ seed: "a", "more-centres": "none", railway: false },
+      ...{ "nature-island": false, "boat-islands": "none" },
+    });
+    const flow = new Flow(raised);
+    const deck = flow.roads.stretchesIn(-1e5, -1e5, 1e5, 1e5);
+    const s = [...deck].find((one) => one.deck && one.line.long > 200);
+    if (!s) throw new Error("No highway on legs");
+    const at = s.line.locate(s.line.long / 2, { x: 0, y: 0 });
+    Object.assign(flow, { cars: 30, walkers: 0, hour: 12 });
+    flow.advance(100, round(at, 150));
+    const first = flow.bodies.map(carOf);
+    flow.cars = 200;
+    const film = filmOf(flow, 60, [round({ x: at.x + 40, y: at.y }, 120)]).map((all) =>
+      codeOf(all),
+    );
+    expect(flow.bodies.some((b) => b.h > 3)).toBe(true);
+    holds("on legs", codeOf([first, film]));
   });
 
   test("whoever drove off with it: it is not there when somebody comes back, and later it is", () => {
