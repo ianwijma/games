@@ -202,6 +202,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `draw/testworlds.ts` | Moments to draw. What is new goes in one, and a new one at the end. `testmoments.ts`: rare ones |
 | `draw/teststeps.ts`  | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
 | `draw/testview.ts`   | The view of the game with its own clock: gives what is drawn, without a picture                 |
+| `draw/testcalls.ts`  | A code for how one thing is drawn in many states. You changed how? The new code goes along      |
 | `draw/testcard.ts`   | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |
 
 ## Words
