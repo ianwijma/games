@@ -49,7 +49,7 @@ function open(players: number) {
     room.run(seconds);
     for (const n of who) must("page", pages[n]).wish = {};
   };
-  const leaves = (n: number) => room.leaves(n);
+  const leaves = (n: number, inRound = false) => room.leaves(n, inRound);
   const comesBack = (n: number) => {
     room.comesBack(n);
     room.run(0.8);
@@ -124,23 +124,49 @@ test("the last friend leaves: then nobody waits any more, for one bag and one bi
   expect(live.town.systems.finds.bags).toHaveLength(1);
 });
 
-test("who is down leaves while a friend helps them: they come back as they were, with their cash", () => {
+/** With days the cash of who leaves is gone, and nobody finds it in a bag. Who roams free takes it along. */
+const ROUNDS = [
+  { round: "without days", inRound: false },
+  { round: "in a round with days", inRound: true },
+];
+test.each(ROUNDS)("$round, who is down leaves while a friend helps them: they come back as they were", ({
+  inRound,
+}) => {
   const { room, me, inTown, put, helps, leaves, comesBack, bags, how } = open(3);
+  const cash = inRound ? 0 : 200;
   me(1).hurt(200);
   put(0, 10.8);
   room.run(0.5);
   helps([0], HELP_TIME * 0.7);
-  leaves(1);
+  leaves(1, inRound);
   helps([0], 0.6);
   expect([me(0).patient(), me(0).tending, bags()]).toEqual([null, null, []]);
   comesBack(1);
-  expect([how(1), inTown(1).money, inTown(1).helped]).toEqual(["down", 200, 0]);
+  expect([how(1), inTown(1).money, inTown(1).helped]).toEqual(["down", cash, 0]);
   expect(inTown(1).stats.lives).toBe(0);
   // The help of before does not count any more.
   helps([0], HELP_TIME * 0.7);
   expect(how(1)).toBe("down");
   helps([0], HELP_TIME * 0.3 + 0.5);
-  expect([how(1), inTown(1).money]).toEqual(["up", 200]);
+  expect([how(1), inTown(1).money, me(1).score, bags()]).toEqual(["up", cash, cash, []]);
+  expect(inTown(0).money).toBe(100);
+});
+
+test("two who help at the very same moment: both count, and who lay there gets up once", () => {
+  const { room, me, inTown, put, helps, how } = open(3);
+  me(0).hurt(200);
+  put(1, 0.8);
+  put(2, -0.8);
+  room.run(0.5);
+  const ups = vi.spyOn(me(0), "getUp");
+  // Both are as far from the owner's device, so both reports are in one tick, before the town hears that they are up.
+  helps([1, 2], HELP_TIME + 0.6);
+  expect([how(0), inTown(0).helped, ups.mock.calls.length]).toEqual(["up", 2, 1]);
+  expect(me(0).vitals.health).toBeCloseTo(HELPED, 0);
+  // Nothing of it is left for the next time.
+  me(0).hurt(200);
+  room.run(1);
+  expect([how(0), ups.mock.calls.length]).toEqual(["down", 1]);
 });
 
 test("a page that reloads does not get up by the help of before, and does by the next", () => {
@@ -201,7 +227,42 @@ test("two who give up at once: each a bag, a bill and a bed of their own", () =>
   expect(me(2).inBed).toBe(beds[1]);
 });
 
-test("who is patched up leaves the game: it is paid once, and their bed is free for a friend", () => {
+test("who woke up in a gown leaves in that bed: it is free again, and that life is not counted twice", () => {
+  const { room, me, inTown, leaves, comesBack, bags, how } = open(2);
+  me(1).hurt(200, "fall");
+  room.run(0.5);
+  me(1).giveUp();
+  room.run(HOSPITAL + 0.6);
+  const { shop, bed } = must("bed", me(1).inBed);
+  expect(me(1).gown).toBe("gown");
+  const house = must("hospital", me(0).hospitals.find((u) => u.house === shop.unit.house));
+  /** All beds that the owner can wake up in now: another one each time, by the clock. */
+  const beds = () => {
+    const all = new Set<string>();
+    for (let k = 0; k < 60; k++) {
+      room.run(0.04);
+      expect(me(0).wakeIn(house)).toBe(true);
+      const own = must("bed", me(0).inBed).bed;
+      all.add(`${own.a} ${own.b}`);
+    }
+    return all;
+  };
+  const theirs = `${bed.a} ${bed.b}`;
+  const taken = beds();
+  expect([taken.has(theirs), me(1).inBed?.bed]).toEqual([false, bed]);
+  leaves(1);
+  room.run(0.4);
+  const free = beds();
+  expect([free.has(theirs), free.size]).toEqual([true, taken.size + 1]);
+  comesBack(1);
+  // Healthy, in their own clothes, and without cash: that lies where they fell.
+  expect([how(1), me(1).vitals.health, me(1).inBed, me(1).gown]).toEqual(["up", FULL, null, null]);
+  expect([inTown(1).money, inTown(1).stats.lives, bags()]).toEqual([0, 1, [200]]);
+});
+
+test.each(
+  ROUNDS,
+)("$round, who is patched up leaves: it is paid once, and their bed is free for a friend", ({ inRound }) => {
   const { room, me, inTown, leaves, comesBack } = open(2);
   const house = must("hospital", me(0).hospitals[0]?.mall);
   const ward = must(
@@ -234,12 +295,13 @@ test("who is patched up leaves the game: it is paid once, and their bed is free 
   const left = me(1).vitals.health;
   expect(left).toBeGreaterThan(30);
   expect(left).toBeLessThan(FULL);
-  leaves(1);
+  expect(inTown(1).money).toBe(500 - PATCH_PRICE);
+  leaves(1, inRound);
   room.run(0.5);
   expect(comes(0)).toEqual(theirs);
   expect(inTown(0).money).toBe(500 - 2 * PATCH_PRICE);
   comesBack(1);
-  expect(inTown(1).money).toBe(500 - PATCH_PRICE);
+  expect(inTown(1).money).toBe(inRound ? 0 : 500 - PATCH_PRICE);
   expect([me(1).inBed, me(1).gown]).toEqual([null, null]);
   expect(me(1).vitals.health).toBeCloseTo(left, -1);
   expect(me(1).vitals.health).toBeLessThan(FULL);

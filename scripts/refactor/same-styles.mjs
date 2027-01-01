@@ -403,7 +403,7 @@ async function theMapMaker(eye) {
 }
 
 /**
- * Somebody goes down. Alone nobody can help them up, so they are on their way to the hospital at once: it gets black, then there is the bill, and
+ * Somebody goes down. Alone nobody can help them up, so they are on their way to the hospital at once: it gets black, in a room with the bill, and
  * then they lie in a bed and go outside. Time goes on while this looks, so how long a stop takes is why each waits for its own element. `where`:
  * what of this page knows who plays. That of a friend who helps, and of the police, is in `same-sheets.mjs`.
  */
@@ -430,8 +430,11 @@ async function goesDown(eye, name, where) {
   await me(3);
   await me("waits");
   await eye.until(".cod-eyes[data-shut]");
+  // The owner's device writes the bill. On the page of the map maker there is none, so there it is only black.
+  const isRoom = where === "codRoom";
+  if (isRoom) await eye.until(".cod-bill");
   await eye.run(1);
-  await sees(eye, `${name}, it is black, with the bill`);
+  await sees(eye, `${name}, it is black${isRoom ? ", with the bill" : ""}`);
   await me(0.1);
   await eye.until(".cod-bed");
   await eye.run(3);
