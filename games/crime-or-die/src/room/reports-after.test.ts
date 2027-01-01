@@ -9,9 +9,22 @@ import type { Head } from "./head";
 import type { Mirror } from "./mirror";
 import { type Frame, RoomPage } from "./page";
 import { Tempo } from "./tempo";
-import { type Both, CART, city, inner, LAMP, must, near, open, SEA, SETTINGS, SHOP, thing, unit } from "./testreports";
+import {
+  type Both,
+  CART,
+  city,
+  inner,
+  LAMP,
+  must,
+  near,
+  open,
+  SEA,
+  SETTINGS,
+  SHOP,
+  thing,
+  unit,
+} from "./testreports";
 import { type Controls, NEUTRAL, parseControls, type Report, type TownEvent } from "./wire";
-
 
 afterEach(() => {
   vi.restoreAllMocks();

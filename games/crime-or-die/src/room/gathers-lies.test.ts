@@ -1,10 +1,9 @@
 /** What the owner's device tells one player of what lies, burns and floats there, of what they heard before, and of themselves. See `gathers.test.ts`. */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { at, flying, idsOf, must, outside, pool, rig } from "./testgathers";
 import { drives, floats, openSea, pose, SEA, type Sea, stands, walks } from "./testsea";
 import type { Near } from "./wire";
-import { must, at, idsOf, pool, flying, rig, outside } from "./testgathers";
-
 
 afterEach(() => {
   vi.restoreAllMocks();

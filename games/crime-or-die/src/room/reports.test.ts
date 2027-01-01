@@ -16,9 +16,23 @@ import type { Shove } from "../play/shove";
 import type { Plank } from "../traffic/planks";
 import type { Mirror } from "./mirror";
 import packets from "./packets.json";
-import { BOAT, type Both, CART, CRATE, inner, LAMP, must, named, near, open, SEA, SHOP, TREE, unit } from "./testreports";
+import {
+  BOAT,
+  type Both,
+  CART,
+  CRATE,
+  inner,
+  LAMP,
+  must,
+  named,
+  near,
+  open,
+  SEA,
+  SHOP,
+  TREE,
+  unit,
+} from "./testreports";
 import type { Report } from "./wire";
-
 
 /** Where somebody buys cars. */
 const PAD = { what: "press" } as never;

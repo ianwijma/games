@@ -4,9 +4,8 @@ import { FOLK } from "../people/folk";
 import type { Kind } from "../people/look";
 import type { Loose } from "../play/loose";
 import { body, car, carLook, folkLook, HERE, near, walker } from "./testnear";
-import type { Near } from "./wire";
 import { must, onPage } from "./testpagehears";
-
+import type { Near } from "./wire";
 
 const { CAB, open, cars, words } = onPage();
 

@@ -15,7 +15,6 @@ import { TICK } from "./clock";
 import { about, DULL, kindsOf, TestDay, twoHomes } from "./testday";
 import { NEUTRAL, readSeats } from "./wire";
 
-
 const quota = (more = {}) => new TestDay({ mode: "quota", ...more });
 
 describe("the first tick", () => {

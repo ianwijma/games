@@ -15,9 +15,8 @@ import type { Loose } from "../play/loose";
 import { Town } from "../play/town";
 import type { Service } from "../traffic/body";
 import { body, car, carLook, folkLook, HERE, near, quiet, walker } from "./testnear";
-import { Page } from "./testroom";
 import { must, onPage } from "./testpagehears";
-
+import { Page } from "./testroom";
 
 const { city, CAB, open, cars, words } = onPage();
 

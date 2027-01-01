@@ -8,7 +8,6 @@ import { hourAt, TICK } from "./clock";
 import { about, HOMES, kindsOf, TestDay, twoHomes } from "./testday";
 import type { TownEvent } from "./wire";
 
-
 const quota = (more = {}) => new TestDay({ mode: "quota", ...more });
 /** A safehouse to be in, though this city has none: a test says who is inside, and who stands on NEXT DAY. */
 function housed(day: TestDay) {

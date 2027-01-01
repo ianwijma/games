@@ -3,9 +3,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { hashText } from "../map/num";
 import { badgeOf } from "../play/garage";
 import { car, carLook, near } from "./testnear";
-import type { NearCar } from "./wire";
 import { must, onPage } from "./testpagehears";
-
+import type { NearCar } from "./wire";
 
 const { LORRY, CAB, YACHT, CRATE, open, cars, words } = onPage();
 

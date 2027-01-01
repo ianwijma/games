@@ -5,7 +5,6 @@ import type { Flying } from "../features/helicopters/types";
 import type { Pool } from "../play/shells";
 import { SEA, type Sea } from "./testsea";
 
-
 export function must<T>(v: T | null | undefined): T {
   if (v === null || v === undefined) throw new Error("missing");
   return v;

@@ -11,10 +11,9 @@ import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
 import { hashText } from "../map/num";
 import { SHIP } from "../play/vessel";
+import { at, flying, idsOf, must, outside, pool, rig, type Spot } from "./testgathers";
 import { drives, floats, openSea, SEA, type Sea, stands, walks } from "./testsea";
 import { fleetAt, type Near } from "./wire";
-import { must, type Spot, at, idsOf, pool, flying, rig, outside } from "./testgathers";
-
 
 afterEach(() => {
   vi.restoreAllMocks();

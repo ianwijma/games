@@ -10,9 +10,8 @@ import type { Loose } from "../play/loose";
 import type { Rider } from "../play/vessel";
 import { Vessel } from "../play/vessel";
 import { car, carLook, folkLook, HERE, near, quiet, walker } from "./testnear";
-import type { NearOil, NearRaft } from "./wire";
 import { must, onPage } from "./testpagepieces";
-
+import type { NearOil, NearRaft } from "./wire";
 
 const { open } = onPage();
 

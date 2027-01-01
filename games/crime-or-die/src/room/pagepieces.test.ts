@@ -11,9 +11,8 @@ import type { Flying } from "../features/helicopters/types";
 import type { JobSight } from "../features/jobs/types";
 import type { Hook, Machine } from "../traffic/atwork";
 import { car, carLook, HERE, near } from "./testnear";
-import type { NearCrane } from "./wire";
 import { must, onPage } from "./testpagepieces";
-
+import type { NearCrane } from "./wire";
 
 const { open } = onPage();
 
