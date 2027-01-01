@@ -122,7 +122,7 @@ test("the order in which a page takes a message in", () => {
   called(Town.prototype, "free", "a new car");
   touched(flow.works, "mine", "cranes", "get");
   called(mirror.trailers, "push", "trailers");
-  called(mirror.fires, "push", "trees that burn");
+  called(mirror.systems.fire.all, "push", "trees that burn");
   vi.spyOn(mirror.systems.ships, "all", "get").mockImplementation(() => {
     says("what sails");
     return [];
@@ -200,7 +200,7 @@ describe("what goes in as it is", () => {
     expect(mirror.systems.desk.closed).toBe(closed);
     expect(closed).toEqual([]);
     expect(flow.brigade.jets).toEqual(jets);
-    expect(mirror.hosesFor()).toEqual(hoses);
+    expect(mirror.systems.fire.hosesFor()).toEqual(hoses);
     expect([flow.missing(4, 2), flow.missing(4, 1), flow.missing(2, 2)]).toEqual([
       ...[true, false, false],
     ]);
@@ -261,13 +261,13 @@ describe("trailers and trees that burn", () => {
     const fire = (dx: number, left: number) => ({ ...near(dx, 1), h: 2, left, water: left / 10 });
     mirror.now = 50;
     own.hears(101, { fires: [fire(1, 20)] });
-    const { fires } = mirror;
+    const fires = mirror.systems.fire.all;
     const [first] = fires;
     const tree = { ...near(1, 1), h: 2 };
     expect(first).toEqual({ ...fire(1, 20), tree, car: null, since: 50, high: 4.4, size: 2.6 });
     mirror.now = 51;
     own.hears(102, { fires: [fire(9, 5), fire(1.49, 18)] });
-    expect(mirror.fires).toBe(fires);
+    expect(mirror.systems.fire.all).toBe(fires);
     expect(fires).toHaveLength(2);
     expect(fires[0]).toMatchObject({ ...fire(9, 5), since: 51 });
     expect(fires[1]).toBe(first);
@@ -1231,7 +1231,7 @@ describe("after a night", () => {
       vi.spyOn(mirror.stands, "bringBack"),
     ];
     mirror.names.set("thing:1", { x: 1, y: 2, epoch: 0 }).set("thing:2", { x: 3, y: 4, epoch: -1 });
-    mirror.fires.push({} as never);
+    mirror.systems.fire.all.push({} as never);
     mirror.effects.push({ kind: "glass", ...HERE, since: 0, size: 1 });
     mirror.shells.all.push({} as never);
     mirror.shells.pools.push({} as never);
@@ -1239,9 +1239,12 @@ describe("after a night", () => {
     mirror.pay(2);
     mirror.dawn();
     expect(mirror.loose).toEqual([]);
-    expect([mirror.fires, mirror.effects, mirror.shells.all, mirror.shells.pools]).toEqual([
-      ...[[], [], [], []],
-    ]);
+    expect([
+      mirror.systems.fire.all,
+      mirror.effects,
+      mirror.shells.all,
+      mirror.shells.pools,
+    ]).toEqual([...[[], [], [], []]]);
     for (const spy of [clean, overnight, forgets]) expect(spy).toHaveBeenCalledTimes(1);
     expect(back.mock.calls).toEqual([
       ["thing:1", 1, 2],

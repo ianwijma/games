@@ -20,6 +20,8 @@ import { Playing } from "../features/casino/player";
 import { Casinos } from "../features/casino/rules";
 import { Docks } from "../features/docks/rules";
 import { FerryCars } from "../features/ferrycars/rules";
+import { Hoses } from "../features/fire/rules-hoses";
+import { Spread } from "../features/fire/rules-spread";
 import { Helicopters } from "../features/helicopters/rules";
 import { Aims } from "../features/hitlist/host";
 import { Robbing } from "../features/holdups/player";
@@ -31,6 +33,7 @@ import type { JobId } from "../features/jobs/types";
 import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
+import { Ragdolls } from "../features/ragdolls/rules";
 import { OnDeck } from "../features/ships/player";
 import { Ships } from "../features/ships/rules";
 import { Spills } from "../features/ships/rules-spills";
@@ -45,12 +48,10 @@ import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
 import { Dealers } from "../play/dealers";
-import { Dolls } from "../play/dolls";
 import { feels as feelsOf } from "../play/feels";
 import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
 import { Floors } from "../play/height";
-import { Hoses } from "../play/hoses";
 import { Buying } from "../play/indoors/buying";
 import { Care } from "../play/indoors/care";
 import { beforeDoor } from "../play/indoors/doors";
@@ -65,7 +66,6 @@ import { Police } from "../play/police";
 import { Sailing } from "../play/sailing";
 import { Samples } from "../play/samples";
 import { Sea } from "../play/sea";
-import { Spread } from "../play/spread";
 import { StationFloor } from "../play/stationfloor";
 import { StationPlan } from "../play/stationplan";
 import { StationWalk } from "../play/stationwalk";
@@ -198,6 +198,11 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
     // The rules have `eyes` of their own: those of each house.
     "systems.casinos.sees": "eyes",
+    // Its counter had a name that the town calls in a system.
+    ...{ "systems.ragdolls": "dolls", "systems.ragdolls.steps": "dolls!.tick" },
+    "systems.drivein.fronts": "fronts",
+    ...{ "systems.fire.spread": "spread", "systems.fire.hoses": "hoses" },
+    ...{ "systems.fire.all": "fires", "systems.fire.lines": "lines" },
     ...{ "systems.desk.strips": "strips", "systems.desk.closed": "closed" },
     ...{ "systems.desk.rolled": "rolled", "systems.desk.strength": "strength" },
     // The pieces of a page, in `room/mirror/`.
@@ -359,7 +364,7 @@ const UNORDERED: Fields = [
   [Callers, "free looks panics watched"],
   [Combos, "areas models"],
   [Burglaries, "rooms"],
-  [Dolls, "causes"],
+  [Ragdolls, "causes"],
   [Hoses, "known leaving"],
   [Jobs, "passed"],
   [Mess, "bled wet winces"],
@@ -825,12 +830,12 @@ export const crewOf = ({ officers }: Patrol) =>
 /** The helicopter over the town, or null. */
 export const flyingOver = ({ systems }: Town) => systems.helicopters.flying;
 /** What burns: bottles on the street, squares of a floor, and the fires that the fire brigade knows. */
-export const burning = ({ shells, spread }: Town) => ({
-  ...{ pools: shells.pools, floors: spread.all, blazes: spread.blazes },
+export const burning = ({ shells, systems }: Town) => ({
+  ...{ pools: shells.pools, floors: systems.fire.spread.all, blazes: systems.fire.spread.blazes },
 });
 /** Every building that burns does so for so many seconds more already. How long it takes until somebody calls stays as it is. */
-export function burnsLonger({ spread }: Town, seconds: number) {
-  for (const b of spread.blazes) b.since -= seconds;
+export function burnsLonger({ systems }: Town, seconds: number) {
+  for (const b of systems.fire.spread.blazes) b.since -= seconds;
 }
 /** Somebody on the street is on fire. */
 export const isOnFire = ({ mess }: Town, w: Walker): boolean => mess.burns(w);
@@ -842,7 +847,7 @@ export const firefightersIn = ({ flow }: Town) =>
 /** What flies now and did not come down yet. */
 export const inTheAir = ({ shells }: Town) => shells.all;
 /** The bodies that a page works out. */
-export const dollsOn = ({ town }: World) => town.dolls;
+export const dollsOn = ({ town }: World) => town.systems.ragdolls;
 /** Everything that is broken or gone, by its name. */
 export const goneIn = ({ stands }: Town): ReadonlySet<string> => stands.taken;
 /** Somebody gets this weapon with a box of bullets, has nothing else, and holds it. */

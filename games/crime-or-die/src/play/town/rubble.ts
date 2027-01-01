@@ -39,7 +39,7 @@ export function isSeen(
   { indoors }: Walker,
 ): boolean {
   if (!indoors) return true;
-  return indoors.level === 0 ? !town.hoses.isUp(who) : indoors.id === who.shop;
+  return indoors.level === 0 ? !town.systems.fire.hoses.isUp(who) : indoors.id === who.shop;
 }
 /** Whether these two are in the same place there: a shop that somebody drove into belongs to the street. */
 export function together(town: Town, a: number, b: number, x: number, y: number): boolean {
@@ -69,7 +69,7 @@ export function throughWindow(town: Town, x: number, y: number, h: number, by: G
     // A step further in, wherever that is from this side.
     const [ia, ib] = [clamp(a, 1.2, u.wide - 1.2), clamp(b, 1.2, u.deep - 1.2)];
     const [ix, iy] = onMapOf(u, ia, ib);
-    town.spread.catches(ix, iy, h, shopId(hashText(u.key)), 6, by);
+    town.systems.fire.spread.catches(ix, iy, h, shopId(hashText(u.key)), 6, by);
     return;
   }
 }

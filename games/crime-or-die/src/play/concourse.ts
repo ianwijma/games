@@ -15,7 +15,7 @@ import type { Person } from "../shops/person";
 import type { Point } from "../shops/spots";
 import type { Walker } from "../traffic/walker";
 import { APART } from "./height";
-import { THING } from "./ragdoll";
+import { THING } from "./limp";
 import { roundAhead, type Stop } from "./shots";
 import type { Solid } from "./solid";
 import { TALL } from "./stationfloor";

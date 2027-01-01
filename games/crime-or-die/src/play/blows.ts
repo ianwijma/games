@@ -54,7 +54,7 @@ export class Blows {
 
   /** `size`: how far it throws everything. `shop`: the one it was in, or 0 for the street and for a shop that is open to it. */
   blast(x: number, y: number, h: number, shop: number, size: number, by: Guest | null) {
-    const { stands, spread } = this.town;
+    const { stands, systems } = this.town;
     const at = shop === 0 ? this.shopAt(x, y) : stands.unitOf(shop, x, y);
     // A rocket against the front of a closed one is still on the street.
     const own = at && (shop !== 0 || stands.isOpen(at)) ? at : null;
@@ -63,7 +63,7 @@ export class Blows {
     const left = own ? all : Math.max(Math.min(NEAR, size * 0.5), all * OPEN_AIR);
     // Officers who came in after somebody. The others in there are for the page of who did it.
     if (shop !== 0) this.town.throwsDown(x, y, shop, left + 1.5, by);
-    spread.light(x, y, h, shop, Math.min(LIGHTS, left) + 1.2, 0.3, by);
+    systems.fire.spread.light(x, y, h, shop, Math.min(LIGHTS, left) + 1.2, 0.3, by);
     const todo = (own ? [own] : stands.unitsNear(x, y, left)).map((u) => ({ u, left }));
     const known = new Map<string, number>();
     const gone = new Set<string>();

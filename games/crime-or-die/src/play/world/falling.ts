@@ -1,6 +1,6 @@
 /**
  * Thrown over by a car or a push, in the air, what they bounce off, and down again: how hard that is, and the blood where they lie. What
- * hurts how much: `people/health.ts`. The body that you see: `dolls.ts`. No screen.
+ * hurts how much: `people/health.ts`. The body that you see: `features/ragdolls/`. No screen.
  */
 import { type Box, STEP } from "../../drive/car";
 import { hash, unit } from "../../map/num";
@@ -32,7 +32,7 @@ export function bleed(me: World) {
   else if (me.inside || me.aboard || hero.car) return;
   else if (hero.z <= 0 && hero.vx === 0 && hero.vy === 0) {
     const own = { x: hero.x, y: hero.y, size: 0.4 };
-    const { x, y, size } = me.town.dolls.pool(hero) ?? own;
+    const { x, y, size } = me.town.systems.ragdolls.pool(hero) ?? own;
     // Who cannot get up alone bleeds on.
     mess.rests(hero, x, y, me.vitals.condition === "up" ? size : size + 0.6);
   }
@@ -123,7 +123,7 @@ export function tumble(me: World) {
   const next = Math.max(0, v - 7 * STEP);
   if (v > 0) [hero.vx, hero.vy] = [(hero.vx * next) / v, (hero.vy * next) / v];
   // Rolling on, they leave a trail. Their ragdoll does that by itself.
-  if (next > 2 && !me.town.dolls.of(hero)) {
+  if (next > 2 && !me.town.systems.ragdolls.of(hero)) {
     me.mess.smear(hero.x, hero.y, hero.vx, hero.vy);
   }
   if (next === 0) hero.down -= STEP;

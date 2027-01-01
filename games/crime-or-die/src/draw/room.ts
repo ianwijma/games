@@ -1,6 +1,6 @@
 /** Draws a shop from the inside: floor, walls, what stands there and who is in it. What is broken in there is in `room/broken.ts`. */
 import { DESIGNS } from "../map/designs";
-import type { Dolls } from "../play/dolls";
+import type { Limps } from "../play/limp";
 import type { Mess } from "../play/mess";
 import { STRIP } from "../play/nearby/close";
 import { type Belt, onBelt } from "../shops/belt";
@@ -690,7 +690,7 @@ export function drawInside(
   seen: (x: number, y: number) => boolean,
   /** For who was hit just now. */
   mess: Mess | null = null,
-  dolls: Dolls | null = null,
+  dolls: Limps | null = null,
 ) {
   const { unit, room } = inside;
   const lost = lostIn(inside);

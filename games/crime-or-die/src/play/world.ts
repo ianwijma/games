@@ -34,7 +34,7 @@ import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
 import type { Drop } from "./drop";
-import type { Effect, Fire } from "./effects";
+import type { Effect } from "./effects";
 import { Fight } from "./fight";
 import { carOf, type Guest, type Hero } from "./guest";
 import { Indoors } from "./indoors";
@@ -232,9 +232,6 @@ export class World extends Indoors implements Guest {
   }
   get effects(): Effect[] {
     return this.town.effects;
-  }
-  get fires(): Fire[] {
-    return this.town.fires;
   }
   get mess(): Mess {
     return this.town.mess;

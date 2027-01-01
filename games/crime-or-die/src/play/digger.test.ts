@@ -138,7 +138,7 @@ describe("the button for what a vehicle does", () => {
   test("a fire engine sprays for as long as it is down", () => {
     const { me, run, seat } = start();
     const jet = { x: 1, y: 2, tx: 3, ty: 4 };
-    const spray = vi.spyOn(me.town, "spray").mockReturnValue(jet);
+    const spray = vi.spyOn(me.town.systems.fire, "spray").mockReturnValue(jet);
     const engine = seat("fire-engine");
     run(STEP / 2);
     expect(me.jet).toBeNull();

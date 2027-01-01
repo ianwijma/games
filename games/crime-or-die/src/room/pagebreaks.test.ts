@@ -82,7 +82,7 @@ function full() {
     ...{ cranes: mirror.systems.docks.cranes.size, doubts: mirror.systems.docks.doubts },
     ...{ had: mirror.systems.docks.had !== null, floats: mirror.systems.rafts.floats.size },
     ...{ rafts: mirror.systems.rafts.all.length, air: mirror.systems.helicopters.flying !== null },
-    ...{ fires: mirror.fires.length, effects: effects.length },
+    ...{ fires: mirror.systems.fire.all.length, effects: effects.length },
     ...{ shells: shells.all.length, pools: shells.pools.length },
     ...{ stains: mess.stains.length, sold: dealers.sold.get("cab") },
     ...{ callers: sizeOf(callers, "looks"), names: names.size },
@@ -197,7 +197,7 @@ describe("a night", () => {
     called(mirror.cars, "set", "what is theirs");
     called(mirror.stands, "bringBack", "what was gone");
     called(mirror.names, "clear", "its names");
-    emptied(mirror, "fires", "trees that burn");
+    emptied(mirror.systems.fire, "all", "trees that burn");
     emptied(mirror, "effects", "effects");
     emptied(mirror.shells, "all", "rockets");
     emptied(mirror.shells, "pools", "burning bottles");

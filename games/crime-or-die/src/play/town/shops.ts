@@ -9,8 +9,8 @@ import type { Company } from "../../shops/company";
 import { Inside } from "../../shops/inside";
 import { type Foe, HURT } from "../../shops/person";
 import type { Pad } from "../dealers";
-import { SHOP_FLOOR } from "../dolls";
 import type { Guest } from "../guest";
+import { SHOP_FLOOR } from "../limp";
 import type { Loose } from "../loose";
 import type { Shove } from "../shove";
 import type { Town } from "../town";
@@ -137,7 +137,7 @@ export function brawled(
   town.nick(x, y, vx, vy, h);
   mess.flinch(p);
   const [dx, dy] = place.wayOnMap(p.da, p.db);
-  town.dolls.flinch(p, x, y, h + SHOP_FLOOR, dx, dy, vx, vy, place);
+  town.systems.ragdolls.flinch(p, x, y, h + SHOP_FLOOR, dx, dy, vx, vy, place);
 }
 /** Whether a weapon of this one does something to that one. */
 export function reaches(town: Town, by: Guest | null, to: Guest): boolean {

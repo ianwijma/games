@@ -133,6 +133,22 @@ const ON_A_PAGE: {
     // For the owner's device alone: what a boat was tied to comes loose there.
     slips: "same",
   },
+  // The bodies are of each page itself. The owner's device tells nothing of them, and hears nothing.
+  ragdolls: {
+    ...{ of: "same", because: "same", flinch: "same", moves: "same" },
+    ...{ rides: "same", blast: "same", pool: "same" },
+  },
+  // Their own car breaks what it hits on the page too, at once. What goes up is each thing that breaks: `tearDown` of `Mirror`. No
+  // explosion runs on a page, so nobody asks one for `wrecks`.
+  drivein: { over: "same", breakIn: "same", ram: "same", wrecks: "same" },
+  fire: {
+    ...{ light: "page", spray: "page", hosesFor: "page", hears: "page" },
+    // Where that water goes is the same everywhere.
+    jetOf: "same",
+    // For the owner's device alone, as all that moves in its `spread` and `hoses`. Of a tree a page hears that it burns, and of a wreck it sees
+    // that by the car.
+    ...{ kindle: "same", blaze: "same" },
+  },
   desk: {
     // There are no police on a page: how strong they are it heard, and what somebody does goes up. Flat tyres only the town says.
     ...{ forces: "page", policed: "page", suspects: "page", caught: "page", yields: "page" },
@@ -168,7 +184,7 @@ test("a picture, a break and a night of a page go in the order of the game", () 
     ...["traffic.forgets", "street.forgets", "docks.forgets", "rafts.forgets"],
   ]);
   expect(called(NIGHTS)).toEqual([
-    ...["docks.overnight", "fires.splice(0)", "effects.splice(0)", "shells.overnight"],
+    ...["docks.overnight", "fire.all.splice(0)", "effects.splice(0)", "shells.overnight"],
     ...["mess.clean", "dealers.overnight", "callers.forgets"],
   ]);
 });

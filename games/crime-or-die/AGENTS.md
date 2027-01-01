@@ -151,7 +151,7 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
   than one layer: `sailing.test.ts`. A helper of the tests begins with `test`: `testrace.ts`. **Its scene stays in `scenes/`.**
 - From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which
   lists have one is under `contracts` in `structure.json`.
-- `hud.css` is loaded by `hud.tsx` alone, and gets its line under `sheets`.
+- `hud.css` is loaded by `hud.tsx` or `hud.ts` alone, and gets its line under `sheets`.
 - **`sound.ts` only gets a line in `sound/parts.ts` for what is asked in every picture.** What its own `hud.tsx` starts, such as the
   countdown of a race, is a function in there that `hud.tsx` calls. In that list it would be heard at another moment than it is seen.
 

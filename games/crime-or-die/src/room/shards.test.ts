@@ -227,15 +227,15 @@ describe("the money for an explosion", () => {
 });
 
 describe("the fire", () => {
-  const burns = () => room.live.town.spread.all.some((f) => f.in.key === SHOP.key);
+  const burns = () => room.live.town.systems.fire.spread.all.some((f) => f.in.key === SHOP.key);
   /** How many of so many explosions light the shop. Every one of them against a whole city. */
   const lit = (out: number, size: typeof CAR) => {
     let count = 0;
     for (let k = 0; k < 16; k++) {
       bang(0, out, size, 0.1);
       if (burns()) count++;
-      const { spread, stands } = room.live.town;
-      spread.quench(() => true);
+      const { systems, stands } = room.live.town;
+      systems.fire.spread.quench(() => true);
       for (const key of [...stands.taken]) {
         if (key.includes(SHOP.key)) stands.bringBack(key, SHOP.x, SHOP.y);
       }

@@ -217,6 +217,20 @@ describe("after somebody in a car", () => {
     const slow = chases([-12, 2, 0, 9], { theirs: [3, 0] });
     slow.steers(on(3 * (Math.hypot(12, 2) / 25)), 3 + (Math.hypot(12, 2) - 8) * 0.8, slow.theirs);
   });
+  test("the same when that one drives at a slant, where both ways count", () => {
+    /** So many metres along the way they go, and to the right of it. They go 4 by 3. */
+    const from = (way: 1 | -1, along: number, off: number) =>
+      [way * (along * 0.8 - off * 0.6), way * (along * 0.6 + off * 0.8)] as const;
+    const slant = Math.atan2(3, 4);
+    for (const side of [1, -1]) {
+      const close = chases([...from(1, -12, side * 2), slant, 20], { theirs: [8, 6] });
+      const far = Math.hypot(12, 2);
+      const lead = (10 * far) / 25;
+      close.steers(on(...from(1, lead, 2.7 * side)), 10 + (far - 8) * 0.8, close.theirs);
+      const comes = chases([...from(-1, 30, side * 4), slant, 8], { theirs: [-9.6, -7.2] });
+      comes.steers(on(...from(-1, 18, 5 * side)), 5, comes.theirs);
+    }
+  });
   test("when it is their turn they drive into the back of it, and then that turn is over as soon as they touch", () => {
     const rams = (x: number, turn: boolean, side = 1, heat = WAR) => {
       const own = wheel(x, side, -0.05 * side, 19);
@@ -508,6 +522,18 @@ describe("which way they take", () => {
       const wish = own.unit.follows(own.car, on(50, 1), fast);
       expect(wish).toEqual(steer(own.car, on(50, 1), most, noHands(), TICK, nothing));
     }
+    // Also there the hands remember that it does not get anywhere, and back out after a second.
+    const stuck = roads(0);
+    stuck.unit.follows(stuck.car, lost, 20);
+    stuck.unit.way = null;
+    const backs = Array.from({ length: 24 }, () => {
+      const { gas, brake } = stuck.unit.follows(stuck.car, on(50, 1), 20);
+      return gas === 0 && brake === 1;
+    });
+    expect(stuck.unit.way).toBeNull();
+    const first = backs.indexOf(true);
+    expect([first >= 8, first <= 12]).toEqual([true, true]);
+    expect(backs.slice(first, first + 12)).not.toContain(false);
   });
   test("at the end of it they look for another one", () => {
     const own = roads(0);
@@ -575,6 +601,81 @@ describe("which way they take", () => {
     expect([isThere(other, null), isThere(other, other), isThere(own.car, null)]).toEqual([
       ...[true, false, false],
     ]);
+  });
+});
+
+describe("with their real hands", () => {
+  /** Two patrols on the real roads: nothing of the wheel is made up. So what the hands remember from look to look counts here. */
+  function rides() {
+    const own = start();
+    vi.mocked(Patrol.prototype.tick).mockRestore();
+    vi.spyOn(own.police, "clear").mockReturnValue(true);
+    const units = [own.patrol(-40), own.patrol(-60)] as const;
+    const look = () => {
+      own.town.now += TICK;
+      for (const u of units) u.tick();
+    };
+    return { ...own, units, unit: units[0], car: units[0].car as Loose, look };
+  }
+  type Rides = ReturnType<typeof rides>;
+  const FAR = on(300);
+  const pursues = (own: Rides): void => {
+    const who = own.player();
+    own.police.accuse(who, 1);
+    for (const u of own.units) u.chase(own.police.fileOf(who));
+  };
+  const called = (own: Rides): void => {
+    for (const u of own.units) u.look(FAR);
+  };
+  const leaves = (own: Rides): void => void own.player();
+
+  test.each([
+    ["after somebody", pursues],
+    ["over the road to a place", called],
+    ["just away", leaves],
+  ] as const)("a stuck car backs out after a second, each with its own hands: %s", (_, goes) => {
+    const own = rides();
+    goes(own);
+    const backs = own.units.map(() => [] as boolean[]);
+    for (let k = 0; k < 24; k++) {
+      own.look();
+      own.units.forEach(({ wish }, n) => void backs[n]?.push(wish.brake === 1 && wish.gas === 0));
+    }
+    for (const all of backs) {
+      const first = all.indexOf(true);
+      expect(first).toBeGreaterThanOrEqual(8);
+      expect(first).toBeLessThanOrEqual(12);
+      expect(all.slice(first, first + 12)).not.toContain(false);
+    }
+  });
+  test("the second officer goes back to the right side, also when the driver is in it already", () => {
+    const own = rides();
+    own.unit.leaveCar();
+    const [driver, second] = own.unit.officers;
+    if (!driver?.w || !second?.w) throw new Error("nobody got out");
+    own.flow.people.leave(driver.w);
+    driver.w = null;
+    const door = own.car.wide / 2 + 0.5;
+    Object.assign(second.w, { x: own.car.x + 0.3, y: own.car.y + door + 4 });
+    own.look();
+    expect(second.w.dy).toBeCloseTo(-1, 6);
+    Object.assign(second.w, { x: own.car.x + 5, y: own.car.y + door });
+    own.look();
+    expect(second.w.dx).toBeCloseTo(-1, 6);
+  });
+  test("they drive in the look in which the last one gets in, and do not wait for who lies there", () => {
+    const own = rides();
+    own.unit.leaveCar();
+    own.unit.look(FAR);
+    for (const w of own.unit.onStreet) Object.assign(w, { x: own.car.x, y: own.car.y });
+    own.look();
+    expect([own.unit.onStreet.length, own.unit.wish.gas]).toEqual([0, 1]);
+    const down = rides();
+    down.unit.leaveCar(1);
+    down.unit.look(FAR);
+    for (const w of down.unit.onStreet) w.state = "lie";
+    down.look();
+    expect(down.unit.wish.gas).toBe(1);
   });
 });
 

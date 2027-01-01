@@ -145,19 +145,20 @@ export function paperShips() {
       if (at >= 0) loose.splice(at, 1);
     },
     ground: { wet, at: (x: number, y: number) => ({ water: wet(x, y) }) },
-    dolls: {
-      /** Who lies there. The real one moves the arms and legs too. */
-      rides(
-        isOn: (x: number, y: number, h: number) => boolean,
-        carry: (riders: Spot[]) => number,
-      ): number {
-        const own = bodies.filter((b) => isOn(b.x, b.y, b.h));
-        const turned = carry(own);
-        for (const b of own) b.turned += turned;
-        return turned;
-      },
-    },
     systems: {
+      ragdolls: {
+        /** Who lies there. The real one moves the arms and legs too. */
+        rides(
+          isOn: (x: number, y: number, h: number) => boolean,
+          carry: (riders: Spot[]) => number,
+        ): number {
+          const own = bodies.filter((b) => isOn(b.x, b.y, b.h));
+          const turned = carry(own);
+          for (const b of own) b.turned += turned;
+          return turned;
+        },
+      },
+      desk: { policed: () => true },
       jobs: { keeps: (car: Loose) => kept.has(car) },
       oil: {
         all: oil,
@@ -175,7 +176,6 @@ export function paperShips() {
       clear: () => true,
       accuse: (who: Guest, heat: number) => void told.push(["accuse", who, heat]),
     },
-    policed: () => true,
     driverOf: (car: Loose) => guests.find((g) => g.hero.car === car) ?? null,
     tellsWhere: (car: Loose) => guests.some((g) => g.hero.car === car),
     cameFrom: (car: Loose, name: string) => car.from === name,

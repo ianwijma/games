@@ -61,7 +61,7 @@ function start() {
   Object.assign(town, { now: 50, friendlyFire: true, lastBang: null });
   Object.assign(town, { banged: Number.NEGATIVE_INFINITY, lastTram: -9 });
   town.loose.length = 0;
-  town.fires.length = 0;
+  town.systems.fire.all.length = 0;
   town.chains.clear();
   town.guests.splice(0, 9, me);
   flow.bodies = [];
@@ -75,8 +75,8 @@ function start() {
     unpark: vi.spyOn(town, "unpark").mockReturnValue(null as never),
     outOfTraffic: vi.spyOn(town, "outOfTraffic").mockReturnValue(null),
     derail: vi.spyOn(town, "derail").mockReturnValue([]),
-    kindle: vi.spyOn(town, "kindle").mockImplementation(nothing),
-    wrecks: vi.spyOn(town, "wrecks").mockImplementation(nothing),
+    kindle: vi.spyOn(town.systems.fire, "kindle").mockImplementation(nothing),
+    wrecks: vi.spyOn(town.systems.drivein, "wrecks").mockImplementation(nothing),
     fells: vi.spyOn(town, "fells").mockImplementation(nothing),
     flee: vi.spyOn(town, "flee").mockImplementation(nothing),
     harms: vi.spyOn(town, "harms").mockImplementation(nothing),
@@ -84,7 +84,7 @@ function start() {
     takes: vi.spyOn(town.stands, "take").mockImplementation(nothing),
     shatters: vi.spyOn(town.shards, "blast").mockImplementation(nothing),
     lights: vi.spyOn(town.shards, "lights").mockImplementation(nothing),
-    spreads: vi.spyOn(town.spread, "light").mockImplementation(nothing),
+    spreads: vi.spyOn(town.systems.fire.spread, "light").mockImplementation(nothing),
     oil: vi.spyOn(town.systems.oil, "light").mockImplementation(nothing as never),
     holed: vi.spyOn(town.systems.ships.spills, "hit").mockImplementation(nothing),
     ignite: vi.spyOn(town.mess, "ignite").mockImplementation(nothing),

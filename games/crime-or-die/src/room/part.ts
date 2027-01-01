@@ -93,8 +93,6 @@ interface Itself {
     hears(drops: Near["drops"], ack: number, hearing: Hearing): void;
     sacks: Near["bags"];
   };
-  /** The hoses of the fire brigade, on the floor this player looks at. */
-  lines: Near["hoses"];
   /** Buses somebody drove off with. */
   readonly flow: { absent: Near["missing"] };
 
