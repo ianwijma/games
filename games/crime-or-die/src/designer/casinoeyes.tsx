@@ -3,31 +3,13 @@
  * looked at, that nobody looks, and that they were thrown out. See `casino/eyes.ts`.
  */
 import { nameOf } from "../casino/cards";
-import type { Watched } from "../casino/eyes";
 import { Card } from "./casinoparts";
+import { speaks } from "./law";
+import { type CasinoSeen, eyesText } from "./minded";
+import type { HudNow, HudPart } from "./part";
+import "./casinoeyes.css";
 
-export interface CasinoSeen {
-  watched: Watched | null;
-  plays: boolean;
-  evicted: boolean;
-}
-
-/** One line about who works there, or null when nobody minds them. */
-const eyesText = ({ nerves, blind }: Watched): string | null =>
-  blind
-    ? "Nobody looks at the tables now!"
-    : nerves === 2
-      ? "Everybody stares at you. Walk away"
-      : nerves === 1
-        ? "They are watching you"
-        : null;
-
-/** Whether there is something to say. Then the name of the shop does not stand there too. */
-export const minded = ({ watched, plays, evicted }: CasinoSeen): boolean =>
-  evicted ||
-  (watched !== null && ((!plays && watched.card !== null) || eyesText(watched) !== null));
-
-export function CasinoEyes({ watched, plays, evicted }: CasinoSeen) {
+function CasinoEyes({ watched, plays, evicted }: CasinoSeen) {
   if (evicted) {
     return (
       <p className="cod-watched" data-kind="out" role="alert">
@@ -54,3 +36,8 @@ export function CasinoEyes({ watched, plays, evicted }: CasinoSeen) {
     </div>
   );
 }
+
+const WhoStares = ({ seen }: HudNow) =>
+  !seen.unwanted && !speaks(seen.law) && <CasinoEyes {...seen.casino} />;
+
+export const CASINO: HudPart = { id: "who stares", Show: WhoStares };
