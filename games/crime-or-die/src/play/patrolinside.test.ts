@@ -248,6 +248,50 @@ describe("who does not see them any more", () => {
   });
 });
 
+/** In each of these one of them has something that the other one has not: once the first of them, and once the second. */
+describe("two of them in there, and only one is", () => {
+  /** What both of them come to, when `one` is so and the other one is not. The door is on the other side of them than who they are after. */
+  const both = (one: Partial<Officer>, more: Parameters<typeof inside>[1] = {}) => {
+    const away = { ...on(30), in: on(29), out: on(31) };
+    return [0, 1].map((k) => {
+      const own = inside(9, { ...more, place: { door: () => away } });
+      const second = own.someone(9, 1);
+      own.unit.enlist(second.look, Object.assign(second, { duty: true, indoors: own.floor }));
+      for (const [n, o] of own.unit.officers.entries()) {
+        Object.assign(o, { floor: own.floor, ...(n === k ? one : {}) });
+      }
+      own.look();
+      const all = own.unit.officers.map(({ w, tired, wrong, leaves }) => {
+        return { v: w?.v, way: Math.sign(w?.dx ?? 0), tired, wrong, leaves };
+      });
+      return k === 0 ? all : all.reverse();
+    });
+  };
+  const fast = expect.closeTo(SPRINT, 6);
+  const runs = { v: fast, way: -1, tired: false, wrong: false, leaves: false };
+  const twice = (one: object, other: object) => [
+    [one, other],
+    [one, other],
+  ];
+
+  test("out of breath: the other one still sprints", () => {
+    const slow = { ...runs, v: expect.closeTo(TIRED, 6), tired: true };
+    expect(both({ tired: true, puff: 1 })).toEqual(twice(slow, runs));
+    expect(both({ puff: 0.05 })).toEqual(twice({ ...slow, v: fast }, runs));
+  });
+  test("on the wrong side of a station: the other one still tries their own", () => {
+    const back = { ...runs, way: 1, wrong: true, leaves: true };
+    expect(both({ wrong: true })).toEqual(twice(back, runs));
+    // And in the look in which one of them finds that out.
+    const ends = { ...runs, v: 0, way: 1, wrong: true };
+    expect(both({ end: { ...on(0), h: 0 }, path: [] })).toEqual(twice(ends, runs));
+  });
+  test("on the way out: the other one still looks for who was there", () => {
+    const back = { ...runs, way: 1, leaves: true };
+    expect(both({ leaves: true }, { file: { seen: false, hidden: 1 } })).toEqual(twice(back, runs));
+  });
+});
+
 describe("the way through it", () => {
   test("they think about it again when that one is somewhere else, but not more than twice in a second", () => {
     const own = inside(25);

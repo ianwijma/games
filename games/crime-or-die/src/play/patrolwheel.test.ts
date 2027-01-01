@@ -729,6 +729,13 @@ describe("out of the window", () => {
       return [aims, fires, vi.mocked(police.dice)].map((spy) => spy.mock.calls.length);
     };
     expect(does("patrol", ({ unit }) => void unit.officers.pop())).toEqual([0, 0, 0]);
+    // Also when the other one is still one of them, but lies on the street. Whoever of the two that is.
+    for (const k of [0, 1]) {
+      const down = ({ unit, someone }: Wheel) => {
+        Object.assign(unit.officers[k] ?? {}, { w: someone(-12, 3, { state: "lie" }) });
+      };
+      expect(does("patrol", down)).toEqual([0, 0, 0]);
+    }
     const calm = ({ file }: { file: File }) => void Object.assign(file, { heat: 1 });
     expect(does("patrol", calm)).toEqual([1, 0, 0]);
   });

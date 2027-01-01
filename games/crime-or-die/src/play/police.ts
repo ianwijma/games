@@ -1,7 +1,7 @@
 /**
  * The police: who saw what, who calls them, how much they want somebody, where they look, and when somebody is caught. See
- * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
- * runs the town thinks about this. No screen, and dice that always fall the same way.
+ * docs/crime-or-die/police.md. What one patrol car does is in `patrol.ts`, and how it drives and what its officers do
+ * in `patrol/`. Only the device that runs the town thinks about this. No screen, and dice that always fall the same way.
  *
  * Here is what they remember, what happens in one look and in which order, and what whoever plays hears of it. The rest is done by a piece in
  * `police/`: `crimes.ts`, `calls.ts`, `eyes.ts`, `trail.ts`, `search.ts`, `premises.ts`, `arrest.ts`, `aims.ts` and `sending.ts`. They are
