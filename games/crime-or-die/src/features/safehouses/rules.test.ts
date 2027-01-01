@@ -1,6 +1,6 @@
 /**
  * Where the hatches of the safehouses lie, on paper: which boat one is beside, which spot there has room for it, and which safehouses have
- * one. The water, the boats and the doors are made up, and nothing runs along the map. In a real city: `waterdoor.test.ts`.
+ * one. The water, the boats and the doors are made up, and nothing runs along the map. In a real city: `visit.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import type { Kerb } from "../../play/kerb";

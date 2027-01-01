@@ -1,7 +1,8 @@
 /**
  * The water door of a safehouse (row 135): a hatch at the closest pier, with a passage to the safehouse under it. Whoever comes by
  * boat goes straight in, also with the police behind them. On every island at least one safehouse has one. Where they are follows
- * from the map alone, so every device knows the same ones. No screen: see `draw/waterdoor.ts`.
+ * from the map alone, so every device knows the same ones. Going through one is in `player.ts`. The building itself is `shops/den.ts`. No
+ * screen: see `draw.ts`.
  */
 import type { House } from "../../map/finder";
 import type { Kerb } from "../../play/kerb";

@@ -1,6 +1,6 @@
 /**
  * What somebody does in a safehouse: how they come home, what they do before the things in there, and going through its door at the water
- * (row 135). Where those doors are: `play/waterdoor.ts`. No screen.
+ * (row 135). Where those doors are: `rules.ts`. No screen.
  */
 import { speedOf } from "../../drive/car";
 import { isBoat } from "../../drive/vehicles";

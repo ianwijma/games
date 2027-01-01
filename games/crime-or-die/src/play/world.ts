@@ -677,7 +677,7 @@ export class World extends Indoors implements Guest {
     return visitStop(this, system);
   }
 
-  // --- The door of a safehouse at the water: see `world/safehouse.ts` ---
+  // --- The door of a safehouse at the water: see `features/safehouses/player.ts` ---
 
   waterDoor(): WaterDoor | null {
     return waterDoor(this);

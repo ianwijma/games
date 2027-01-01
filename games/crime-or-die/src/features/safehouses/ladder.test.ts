@@ -1,6 +1,6 @@
 /**
  * From where somebody can use the door of a safehouse at the water, with its many conditions one at a time, and what that does to them. How
- * that plays from begin to end: `waterdoor.test.ts`. With two at once: `safehouse.test.ts`.
+ * that plays from begin to end: `visit.test.ts`. With two at once: `player.test.ts`.
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";

@@ -577,7 +577,7 @@ export abstract class Indoors {
   /** The safehouse they are in for the night: its door stays shut (row 397). */
   shut: Unit | null = null;
 
-  // --- Safehouses, and who has a job: see `world/safehouse.ts` ---
+  // --- Safehouses, and who has a job: see `features/safehouses/player.ts` and `features/jobs/player.ts` ---
 
   comeHome(unit: Unit, n: number, night = true) {
     return comeHome(this, unit, n, night);
