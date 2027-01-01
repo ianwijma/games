@@ -377,6 +377,7 @@
       "play/blocks.ts",
       "play/blows.ts",
       "play/branches.ts",
+      "play/companyof.ts",
       "play/concourse.ts",
       "play/cutters.ts",
       "play/dealers.ts",

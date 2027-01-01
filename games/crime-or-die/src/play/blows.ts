@@ -10,6 +10,7 @@ import { frontKey, type Piece, paysFor } from "../shops/pieces";
 import type { Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
+import { companyOf } from "./companyof";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
 
@@ -158,7 +159,7 @@ export class Blows {
   private throwsAll(u: Unit, x: number, y: number, force: number, by: Guest | null) {
     const { town } = this;
     const id = idOf(u);
-    const place = town.shards.placeOf(u, id);
+    const place = companyOf(town, u, id);
     place.people.forEach((p, n) => {
       if (p.down > 0 || p.duty?.here === false || town.isFloored(id, n)) return;
       const [px, py] = place.toMap(p.a, p.b);

@@ -5,12 +5,12 @@
  * is the same for everybody, and whoever caused it gets the money. No screen, and dice that always fall the same way.
  */
 import { hash, hashText, unit } from "../map/num";
-import { type Company, shopId } from "../shops/company";
-import { Inside } from "../shops/inside";
+import { shopId } from "../shops/company";
 import { BLOWN, blownKey, type Piece, paysFor } from "../shops/pieces";
 import type { Point, Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
+import { companyOf } from "./companyof";
 import { crosses } from "./detour";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
@@ -164,7 +164,7 @@ export class Shards {
   private cuts(u: Unit, own: readonly Pane[], size: number, by: Guest | null, car: boolean) {
     const { town } = this;
     const id = idOf(u);
-    const place = this.placeOf(u, id);
+    const place = companyOf(town, u, id);
     place.people.forEach((p, n) => {
       // Who is at home now is not in there, and who lies there already feels nothing.
       if (p.down > 0 || p.duty?.here === false || town.isFloored(id, n)) return;
@@ -183,22 +183,6 @@ export class Shards {
       const { much, vx, vy } = this.harm(u, own, inUnit(u, g.hero.x, g.hero.y), size);
       if (much >= FEELS) g.mugged(Math.min(MOST_OWN, much * OWN), vx, vy, "blast");
     }
-  }
-  /**
-   * Who is in that shop. When no page here knows, they are where everybody finds them who comes in first: people in a shop only
-   * begin to walk when somebody is there.
-   */
-  placeOf(u: Unit, id: number): Company {
-    const { town } = this;
-    for (const g of town.guests) {
-      const own = g.knows?.(id);
-      if (own) return own;
-    }
-    const { room } = town.stands.roomIn(u);
-    const own = new Inside(u, room, town.stands.taken);
-    // Who has a round is somewhere on it, by the clock.
-    if (room.halls?.crew) own.step(0, null, town.flow.now, town.flow.hour);
-    return own;
   }
 
   // --- Fire ---
