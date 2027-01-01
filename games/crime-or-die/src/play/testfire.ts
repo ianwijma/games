@@ -12,7 +12,9 @@ import { DESIGNS } from "../map/designs";
 import { finderOf, type House } from "../map/finder";
 import { hashText } from "../map/num";
 import { BUILDING_STRIDE, type City } from "../map/types";
+import { SOLID } from "../shops/cells";
 import { shopId } from "../shops/company";
+import { Grid } from "../shops/grid";
 import type { ThingName } from "../shops/kind";
 import { floorsOf } from "../shops/mall";
 import { type Piece, piecesOf } from "../shops/pieces";
@@ -97,8 +99,13 @@ interface Inner {
 }
 const roomOf = ({ kind, wide, deep }: Unit, inner: Inner = {}): Room => {
   const { door = wide / 2, lifts = [], floor } = inner;
+  // Where somebody can walk: not through a wall, and not over what stands there.
+  const grid = new Grid(wide, deep);
+  for (const r of [...(inner.walls ?? []), ...(inner.things ?? []), ...(inner.counters ?? [])]) {
+    grid.fill(grid.col(r.a0), grid.row(r.b0), grid.col(r.a1) + 1, grid.row(r.b1) + 1, SOLID);
+  }
   return {
-    ...{ kind, wide, deep, door, half: 0.8, split: deep, inner: wide / 2 },
+    ...{ kind, wide, deep, door, half: 0.8, split: deep, inner: wide / 2, grid },
     walls: [...round(wide, deep, inner.front), ...(inner.walls ?? [])],
     ...{ counters: inner.counters ?? [], tills: [], things: inner.things ?? [], spots: [] },
     ...((inner.lifts || floor) && {
