@@ -51,7 +51,7 @@ The design to build by. Everything here that rows 493 to 497 do not say is a pro
 - **Room for players:** 27 cars fit on it, nine in each lane. Those of the game take six at most, in the left and the middle lane, and they
   leave the first two places of those free. The right lane has an arrow on the landing, and never one of them in it: so whoever plays can
   always drive on, and always drive off first.
-- **Those other cars** (`play/ferrycars.ts`, their ways in `traffic/ferrylanes.ts`) turn in from the traffic, wait in the lanes, drive on
+- **Those other cars** (`features/ferrycars/`, their ways in `traffic/ferrylanes.ts`) turn in from the traffic, wait in the lanes, drive on
   when everybody is off, and on the other side they go on into the traffic. As long as they drive they are cars of the traffic, which
   brake for whoever stands there. On deck each is a loose car with its driver in it, so anybody can steal one. At night there are fewer.
   They are only there close to who plays. Whoever is thrown out of one waits on deck, and walks off over the ramp.

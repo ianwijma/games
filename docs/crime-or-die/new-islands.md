@@ -123,4 +123,4 @@ From research [59](research/59-inside-a-prison.md). The setting is "Prison islan
 | `draw/guardpost.ts`     | The bars that go up                                                           |
 | `map/quays/ferries.ts`  | `ferriesFor`: the lines, and that they do not cross or come too close to land |
 | `traffic/ferries.ts`    | `FerryLine`: one line. `Ferries`: all of them, with a number per ship         |
-| `play/ferrycars.ts`     | The cars of the game on every line with a road on both sides                  |
+| `features/ferrycars/`   | The cars of the game on every line with a road on both sides                  |

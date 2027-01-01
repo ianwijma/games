@@ -1,23 +1,23 @@
 /**
- * The cars that take the ferry, on a sea of paper: see `testferrycars.ts`. First whole stories, with in `ferrywait.json` what happened and
- * a code of every number in every tick. Then each rule by itself, right before and right behind the point where it begins to count. What
- * has to be true of them in a real city is in `ferrycars.test.ts`.
+ * The cars that take the ferry, on a sea of paper: see `testferrycars.ts`. First whole stories, with in `rules.json` what happened and a
+ * code of every number in every tick. Then each rule by itself, right before and right behind the point where it begins to count. What
+ * has to be true of them in a real city is in `crossing.test.ts`.
  */
 // biome-ignore-all lint/complexity/useLiteralKeys: what is private there, and this is how TypeScript lets a test in.
 import { describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import type { ZoneName } from "../map/settings";
-import { pinsIn } from "../map/testpins";
-import { CREW, lookOf } from "../people/folk";
-import { saveOf } from "../room/saving";
-import { Body } from "../traffic/body";
-import { CRAFT, LIES } from "../traffic/ferries";
-import { codeOf } from "../traffic/testfilm";
-import { Walker } from "../traffic/walker";
-import type { Loose } from "./loose";
+import { vehicleOf } from "../../drive/vehicles";
+import type { ZoneName } from "../../map/settings";
+import { pinsIn } from "../../map/testpins";
+import { CREW, lookOf } from "../../people/folk";
+import type { Loose } from "../../play/loose";
+import { saveOf } from "../../room/saving";
+import { Body } from "../../traffic/body";
+import { CRAFT, LIES } from "../../traffic/ferries";
+import { codeOf } from "../../traffic/testfilm";
+import { Walker } from "../../traffic/walker";
 import { aboardOf, lineOf, ROADLESS, type Sea, sea } from "./testferrycars";
 
-const holds = pinsIn(new URL("./ferrywait.json", import.meta.url));
+const holds = pinsIn(new URL("./rules.json", import.meta.url));
 type Place = ReturnType<typeof sea>;
 
 /** Who waits in which lane and row (`!`: it drives on), who drives off (`<`: into the traffic), and where those on each ship get off. */

@@ -1,7 +1,7 @@
 /** Where the ferry leaves. Two of them, the closest one first: it takes cars too, so it stands apart from the stops. */
-import type { PlacePart } from "../placepart";
-import { farText } from "../placewords";
-import type { World } from "../world";
+import type { PlacePart } from "../../play/placepart";
+import { farText } from "../../play/placewords";
+import type { World } from "../../play/world";
 
 export const ferries: PlacePart<World["landings"][number]> = {
   list: ({ landings, hero }) => ({
