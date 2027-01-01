@@ -4,8 +4,7 @@ import { type Box, collide, harm } from "../../drive/car";
 import { vehicleOf } from "../../drive/vehicles";
 import type { Hauler } from "../../traffic/atwork";
 import type { Loose } from "../loose";
-import { TURNS, STILL, near6, beside, copy, moves, across, kerb, crashTown } from "./testcrash";
-
+import { across, beside, copy, crashTown, kerb, moves, near6, STILL, TURNS } from "./testcrash";
 
 vi.setConfig({ testTimeout: 60_000 });
 

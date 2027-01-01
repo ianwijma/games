@@ -10,8 +10,7 @@ import { type Box, collide, collideTrailer, hang, harm, harmAfloat } from "../..
 import { crashTips } from "../../drive/heft";
 import { vehicleOf } from "../../drive/vehicles";
 import type { Loose } from "../loose";
-import { TURNS, STILL, near6, OTHER, beside, copy, moves, across, crashTown } from "./testcrash";
-
+import { across, beside, copy, crashTown, moves, near6, OTHER, STILL, TURNS } from "./testcrash";
 
 vi.setConfig({ testTimeout: 60_000 });
 

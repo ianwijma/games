@@ -7,8 +7,17 @@ import { area, centroid, holds, type Poly, split } from "./poly";
 import { defaults, type Settings, ZONES } from "./settings";
 import { bigOnes, small, withSettings } from "./testing/testmap";
 import { measure, thingsOnLot } from "./things";
-import { BUILDING, BUILDING_STRIDE, type City, FIELD_STRIDE, type Island, PARK, PATH, SPORT, SPOT } from "./types";
-
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  FIELD_STRIDE,
+  type Island,
+  PARK,
+  PATH,
+  SPORT,
+  SPOT,
+} from "./types";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
@@ -25,7 +34,6 @@ function cityOf(settings: Settings): City {
 afterAll(() => cities.clear());
 
 describe("the city", () => {
-
   test("every zone is there, close to its share", () => {
     const city = cityOf(defaults());
     for (const island of bigOnes(city)) {

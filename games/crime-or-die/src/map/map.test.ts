@@ -11,7 +11,6 @@ import { small, withSettings } from "./testing/testmap";
 import { pinsIn, WRITES } from "./testpins";
 import type { City } from "./types";
 
-
 declare global {
   interface ImportMeta {
     /** Filled in by the test runner (Vite). */

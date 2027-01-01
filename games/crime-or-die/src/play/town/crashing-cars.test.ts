@@ -1,10 +1,17 @@
 /** Two cars or two boats that hit each other: who is pushed, who pays, who falls off and what tips over. See `crashing.test.ts`. */
 import { expect, test, vi } from "vitest";
-import { type Box, collide, collideTrailer, hang, harm, harmAfloat, ON_WATER } from "../../drive/car";
+import {
+  type Box,
+  collide,
+  collideTrailer,
+  hang,
+  harm,
+  harmAfloat,
+  ON_WATER,
+} from "../../drive/car";
 import { crashTips } from "../../drive/heft";
 import { vehicleOf } from "../../drive/vehicles";
-import { TURNS, STILL, near6, OTHER, beside, copy, moves, across, crashTown } from "./testcrash";
-
+import { across, beside, copy, crashTown, moves, near6, OTHER, STILL, TURNS } from "./testcrash";
 
 vi.setConfig({ testTimeout: 60_000 });
 

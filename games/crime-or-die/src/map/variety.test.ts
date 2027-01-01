@@ -11,7 +11,6 @@ import { bigOnes, joined, small, withSettings } from "./testing/testmap";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
 import { type City, SPOT, SPOT_STRIDE } from "./types";
 
-
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
 

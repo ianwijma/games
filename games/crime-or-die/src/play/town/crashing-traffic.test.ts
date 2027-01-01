@@ -5,8 +5,18 @@ import { vehicleOf } from "../../drive/vehicles";
 import type { Rounder } from "../../traffic/rounds";
 import { boxesOf, boxOfTractor } from "../boxes";
 import type { Dropped, Loose } from "../loose";
-import { TURNS, STILL, near6, OTHER, beside, copy, moves, across, kerb, crashTown } from "./testcrash";
-
+import {
+  across,
+  beside,
+  copy,
+  crashTown,
+  kerb,
+  moves,
+  near6,
+  OTHER,
+  STILL,
+  TURNS,
+} from "./testcrash";
 
 vi.setConfig({ testTimeout: 60_000 });
 
