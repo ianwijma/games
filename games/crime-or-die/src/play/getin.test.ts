@@ -319,6 +319,53 @@ describe("what is not loose yet", () => {
     expect(could()).toBeNull();
   });
 
+  /**
+   * Over the water they reach every boat within the length of their leap as easily. So of those it is not the closest that counts, but which
+   * of them is asked first. That is how it is today, and the order of these lists is a part of the rules.
+   */
+  test("of more boats within one leap the loose one goes first, then one on its round, and then one at its pier", () => {
+    const { me, town, lists, loose, beside } = start();
+    const [far, near] = [LEAPS - 0.1, 0.2];
+    const [first, second] = [loose("bobber", far), loose("bobber", near)];
+    const [off, pier] = [{} as Loose, {} as Loose];
+    vi.spyOn(town, "offRound").mockReturnValue(off);
+    vi.spyOn(town, "unpark").mockReturnValue(pier);
+    vi.spyOn(town.stands, "vehicleAt").mockReturnValue(vehicleOf("bobber"));
+    const size = afloat.boxOfRound({ dx: 1, dy: 0, v: 0, boat: "tug" } as never);
+    const round = { ...beside(size, far), dx: C, dy: S, v: 0, boat: "tug" };
+    lists.floaters.mockReturnValue([round as never]);
+    const kerb = { ...beside(vehicleOf("bobber"), near), dx: C, dy: S, what: "car", h: 0 };
+    me.near.kerbs = [{ ...kerb, key: "it" } as Kerb];
+    const gets = () => [first, second, off, pier].indexOf(me.within()?.get() as Loose);
+    expect(gets()).toBe(0);
+    town.remove(first);
+    expect(gets()).toBe(1);
+    town.remove(second);
+    expect(gets()).toBe(2);
+    // Only from further than that leap the closest one counts.
+    Object.assign(round, beside(size, LEAPS + 0.1));
+    expect(gets()).toBe(3);
+    lists.floaters.mockReturnValue([]);
+    expect(gets()).toBe(3);
+  });
+
+  test("the wheel of a ferry that they stand at goes before every boat within a leap, and that of a loose ship before both", () => {
+    const { me, hero, town, loose } = start();
+    const [boat, ferry] = [loose("bobber", 0.2), {} as Loose];
+    vi.spyOn(town.systems.ships, "ferryUnder").mockReturnValue({ n: 3 } as never);
+    vi.spyOn(town.systems.ships, "atWheel").mockReturnValue(true);
+    vi.spyOn(town, "offLine").mockReturnValue(ferry);
+    expect(me.within()?.get()).toBe(ferry);
+    const ship = loose("debtor", -5);
+    const vessel = { car: ship, holds: () => true, atHelm: () => true, carries: () => true };
+    vi.spyOn(town.systems.ships, "of").mockImplementation(
+      (c) => (c === ship ? vessel : null) as never,
+    );
+    // The boat is loose for longer, and right beside them: that makes no difference.
+    expect([town.loose.indexOf(boat), town.loose.indexOf(ship)]).toEqual([0, 1]);
+    expect([me.within()?.get(), hero.car]).toEqual([ship, null]);
+  });
+
   test("a car in the traffic that hardly moves, and a bus", () => {
     const own = start();
     const { me, town, flow, beside, could } = own;
