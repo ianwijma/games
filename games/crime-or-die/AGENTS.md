@@ -42,7 +42,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A car of the police     | A vehicle first. Then a file in `play/policecars/`, and a line in `play/policecars.ts`     |
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings.ts`         |
-| A casino game           | `casino/gamedef.ts` says how. Lines in `games.ts`, `makers.ts`. Then search for `crooks`   |
+| A casino game           | `casino/gamedef.ts` says how. Lines in `games.ts`, `makers.ts`, and `designer/panels.ts`   |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`   |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`  |
 | A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                               |

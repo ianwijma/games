@@ -390,7 +390,8 @@ A fight, a shot or a hold-up adds nothing: only who cheats is thrown out (row 51
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. `play/casinos.ts` knows no game by its name.
 - **A new game** is a class that plays it, a definition of it, and a line in two lists: `casino/games.ts` is light, and
-  `casino/makers.ts` has the engines. The steps stand at the top of `casino/gamedef.ts`. Then one panel.
+  `casino/makers.ts` has the engines. The steps stand at the top of `casino/gamedef.ts`. Then its panel: a folder in `designer/`, and a line in
+  `designer/panels.ts`, as the top of `designer/panel.ts` says.
 - **What it sounds like** is in the folder of each game in `designer/`, because every game makes its own sounds, where they move. Only
   what somebody wins at the race and in an arcade is in `sound/tables.ts`: see [sound.md](sound.md).
 - **The slot machine** is `@games/wheels/slots`: the four machines, the rules of a card, the advice, and all that moves, shines and

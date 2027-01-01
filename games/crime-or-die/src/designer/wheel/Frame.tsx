@@ -5,6 +5,7 @@ import { Clock } from "../casinoparts";
 import { Hint } from "../dice/Hint";
 import { hexOf } from "../dice/hooks";
 import { Party } from "../party";
+import { gained } from "../winwords";
 import { type News, newsText, placeOf } from "./news";
 import type { Table, WheelNow } from "./useWheel";
 import "../cardtable.css";
@@ -86,7 +87,7 @@ export function Frame({
         {text}
       </p>
       <div className="cod-bettable-bar">{bar}</div>
-      <Party table={seen} />
+      <Party table={seen} says={gained} />
     </div>
   );
 }
