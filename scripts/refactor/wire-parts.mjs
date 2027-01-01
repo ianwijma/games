@@ -359,12 +359,13 @@ function lineOf({ to, names }) {
     : `${start}\n${each.map((one) => `  ${one},\n`).join("")}${end}`;
 }
 
-/** Those lines in `wire.ts`: below its imports, by the name of the file, with those of an earlier step. */
+/** Those lines in `wire.ts`: below its imports, by the name of the file, with those of an earlier step. Not between its code further down. */
 function withLines(text, lines) {
   let now = text;
   for (const line of lines) {
     const tree = ts.createSourceFile("wire.ts", now, ts.ScriptTarget.ES2022, true);
-    const ways = tree.statements.filter(isWay);
+    const code = tree.statements.findIndex((node) => !isWay(node));
+    const ways = tree.statements.slice(0, code < 0 ? undefined : code).filter(isWay);
     const own = ways.filter(ts.isExportDeclaration);
     const next = own.find(
       (one) => byName(one.moduleSpecifier.text, specifierOf(WIRE, line.to)) > 0,

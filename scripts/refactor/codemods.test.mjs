@@ -803,6 +803,39 @@ export class Tour {
     assert.throws(() => move(all, plan), /src\/draw\/door takes the whole of src\/play\/town/);
   });
 
+  test("what a file hands on stays a value, also when its own code only needs the type now", () => {
+    const own = `import { Crew } from "../play/crew";
+
+export { Crew } from "../play/crew";
+export const isCrew = (o: unknown): boolean => o instanceof Crew;
+export const same = (c: Crew): Crew => c;
+`;
+    const plan = planOf({
+      name: "crew",
+      moves: [{ from: "src/draw/own", to: "src/draw/is", about: "Is it?", names: ["isCrew"] }],
+    });
+    const before = game({ "src/draw/own.ts": own });
+    const { files } = move(before, plan);
+    assert.equal(
+      textOf(files, "src/draw/own"),
+      `import type { Crew } from "../play/crew";
+
+export { Crew } from "../play/crew";
+
+export const same = (c: Crew): Crew => c;
+`,
+    );
+    assert.deepEqual(wrongs(before, files, plan), []);
+  });
+
+  test("a plan that hands everything on may take a name out of a whole", () => {
+    const door = 'import * as town from "../play/town";\n\nexport const a = town.isBig(1);\n';
+    const before = game({ "src/draw/a.ts": door });
+    assert.throws(() => move(before, OUT), /src\/draw\/a reads isBig there/);
+    const { files } = move(before, planOf({ ...OUT.data, handsOn: true }));
+    assert.equal(textOf(files, "src/draw/a"), door);
+  });
+
   test("when a value moves, nobody may use the whole of its file in another way than by a name", () => {
     const own = 'import * as town from "../play/town";';
     const door = 'import { town } from "./door";';
