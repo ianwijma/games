@@ -3,7 +3,8 @@
  *
  * A new job:
  * 1. A file of its own in `play/`, such as `cashvan.ts`: a class that is `Running`, and at the end of the file its definition, a `JobDef`.
- * 2. A line at the end of `LIST` in `jobs.ts`.
+ *    With `as const` behind its `id`: without that the compiler is red in `jobs.ts`, and does not say why.
+ * 2. A line at the end of `LIST` in `jobs.ts`. **Nobody tells you when you forget this one:** the job is just not in the game.
  * 3. Its picture in `room/jobscreens.tsx`, and what only this one shows. The compiler asks for it.
  * 4. Does it have a step with a new name? Then that word goes in `JobStep` of `jobsight.ts`.
  * 5. Until the jobs have a folder of their own (part X03): its file in `typeCircles` of `structure.json`, below `play/jobs.ts`. Every job knows
