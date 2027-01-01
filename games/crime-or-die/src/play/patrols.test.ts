@@ -38,6 +38,11 @@ test("who sits in a car looks where it points, or its turret, and who got out lo
   expect(police.patrols.eyes()).toEqual([onFoot]);
 });
 
+test("all of them together keep nothing of their own: what they did would be in no fingerprint of a scene", () => {
+  const { police } = policeTown(city, testSpot(city));
+  expect(Object.keys(police.patrols)).toEqual(["police"]);
+});
+
 test("a car that is of nobody of them has no unit: that is null", () => {
   const { police, patrol, seat } = policeTown(city, testSpot(city));
   const unit = patrol(-30);
