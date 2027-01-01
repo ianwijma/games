@@ -459,6 +459,58 @@ test("out of a car that is a wreck nobody leans", () => {
   expect(on.fight.leans).toBeNull();
 });
 
+describe("what comes first in a step", () => {
+  const tank = () => {
+    const on = paperFighter();
+    const own = on.sits("tank", "car", { vehicle: { name: "army-tank" }, arm: 0 });
+    on.step();
+    return { ...on, own };
+  };
+
+  test("the time to the next shot goes on, also while they can do nothing", () => {
+    const on = paperFighter();
+    on.holds("smg");
+    Object.assign(on.fight, { rests: 0.3 });
+    on.hero.swims = true;
+    expect(begins(on, 20, () => ({ fire: true }))).toEqual([]);
+    on.hero.swims = false;
+    expect(begins(on, 1, () => ({ fire: true }))).toEqual([1]);
+  });
+
+  test("the turret of a wreck stands still, and its cannon fires nothing", () => {
+    const on = tank();
+    const wish = { fire: true, aim: 2, exact: true };
+    expect(begins(on, 5, () => wish)).toEqual([]);
+    on.own.damage = 100;
+    const { arm } = on.own;
+    expect(begins(on, 100, () => wish)).toEqual([]);
+    expect([on.own.arm, arm]).toEqual([arm, near(0.2)]);
+  });
+
+  test("a tap in a tank without aiming fires in that same step", () => {
+    expect(begins(tank(), 30, (k) => ({ tap: k === 1 }))).toEqual([1]);
+  });
+
+  test("a mouse that is not there any more does not say how far any more", () => {
+    const on = paperFighter();
+    on.holds("grenade");
+    on.step({ aim: 1, exact: true, far: 5 });
+    expect(on.fight.sight(1).far).toBe(5);
+    on.step({ aim: 1 });
+    expect(on.fight.sight(1).far).toBe(16);
+  });
+
+  test("a tap waits for the weapon that they take meanwhile", () => {
+    const on = paperFighter();
+    on.holds("pistol");
+    Object.assign(on.fight, { rests: 0.1 });
+    on.step({ tap: true });
+    on.fight.take(numberOfArm("rifle"));
+    expect(begins(on, 40, () => ({}))).toHaveLength(1);
+    expect(on.fight.arm.id).toBe("rifle");
+  });
+});
+
 test("two who shoot in the same step each have their own button, bullets and barrels", () => {
   const on = paperFighter();
   const bob = on.fighter("bob", 50, 0);

@@ -23,7 +23,9 @@ import type { Kerb, Wall } from "./kerb";
 import type { Loose } from "./loose";
 import type { Stop } from "./shots";
 import type { Patch } from "./slick";
+import { SYSTEM_CLASSES } from "./systems";
 import { paperStreet } from "./testshells";
+import { launch } from "./town/gunfire";
 import { type Wish, World } from "./world";
 
 /** A weapon in every pocket, with so many bullets in each. */
@@ -40,8 +42,16 @@ export function paperFighter() {
   /** How many windows break when they ask for that. And the oil that is the closest to a flame. */
   const gives = { panes: 0, oil: null as { off: number; patch: Patch } | null };
   const own = { carry: "normal", now: 100 };
-  const asked = ["strike", "scald", "shootsInto", "launch", "kindles", "bang", "splash"];
+  const asked = ["strike", "scald", "shootsInto", "kindles", "bang", "splash"];
   Object.assign(town, own, Object.fromEntries(asked.map((name) => [name, tells(name)])));
+  // Out of the list, as a feature may be in a folder of its own. What it does up there: `shells.test.ts`.
+  Object.assign(town.systems, { shells: new SYSTEM_CLASSES.shells(town) });
+  Object.assign(town, {
+    launch(...all: Parameters<typeof launch> extends [unknown, ...infer More] ? More : never) {
+      tells("launch")(...all);
+      launch(town, ...all);
+    },
+  });
   /** It is not there any more, also for who walks along that list now. */
   const gone = <T>(list: readonly T[], is: (one: T) => boolean) => {
     const at = list.findIndex(is);
@@ -51,8 +61,10 @@ export function paperFighter() {
   /** How much somebody had already, on the street and in a shop. */
   const bruises = new Map<object, number>();
   const hadEnough = (who: object, much: number) => {
-    bruises.set(who, (bruises.get(who) ?? 0) + much);
-    return (bruises.get(who) ?? 0) >= 100;
+    const all = (bruises.get(who) ?? 0) + much;
+    // From then on it counts from nothing again.
+    bruises.set(who, all >= 100 ? 0 : all);
+    return all >= 100;
   };
   Object.assign(town, {
     punch(w: Walker, much: number, ...all: unknown[]) {
@@ -150,19 +162,19 @@ export function paperFighter() {
       Object.assign(who.hero, { car: null, rides: null, [as]: car });
       return car;
     },
-    /** Another player on this page. */
-    friend(id: string, x: number, y: number, more: Partial<Friend> = {}): Friend {
+    /** Another player, on the page of this one. */
+    friend(id: string, x: number, y: number, more: Partial<Friend> = {}, who = me): Friend {
       const f = named(id, { id, name: id, h: 0, shop: 0, state: "stand", x, y, ...more } as Friend);
-      me.friends = [...me.friends, f];
+      who.friends = [...who.friends, f];
       return f;
     },
     /**
      * A shop: they stand in it, so many metres along its front and into it. Or only `looks` into it from the street. It is that of
      * `testinside.ts`, so it stands at a slant.
      */
-    shop(plan: Plan = {}, { a = 30, b = 6, looks = false } = {}): Inside {
+    shop(plan: Plan = {}, { a = 30, b = 6, looks = false } = {}, who = me): Inside {
       const inside = named("shop", paperShop({ taken, ...plan }));
-      me.shops.set("shop", inside);
+      who.shops.set("shop", inside);
       for (const what of ["panic", "stagger", "floor"] as const) {
         Object.assign(inside, { [what]: tells(what) });
       }
@@ -171,15 +183,15 @@ export function paperFighter() {
         named(`person ${k}`, p);
       });
       const [x, y] = inside.toMap(a, b);
-      if (looks) Object.assign(me.holes, { hole: inside });
+      if (looks) Object.assign(who.holes, { hole: inside });
       else {
-        me.inside = inside;
-        Object.assign(me.hero, { x, y });
+        who.inside = inside;
+        Object.assign(who.hero, { x, y });
       }
       return inside;
     },
     /** A station, 500 metres further on. What stops a shot in there is up to the test. */
-    station(people: Partial<Person>[] = [], stop: Partial<Stop> = {}) {
+    station(people: Partial<Person>[] = [], stop: Partial<Stop> = {}, who = me) {
       const own = {
         ...{ id: 12, people, hosts: () => false, heightOf: () => -6, panic: tells("panic") },
         toMap: (a: number, b: number) => [500 + a, b],
@@ -190,8 +202,8 @@ export function paperFighter() {
         },
       };
       const hall = named("station", own);
-      Object.assign(me, { travels: { hall, now: null, nudge: tells("nudge") } });
-      Object.assign(me.hero, { x: 500, y: 0, h: -6 });
+      Object.assign(who, { travels: { hall, now: null, nudge: tells("nudge") } });
+      Object.assign(who.hero, { x: 500, y: 0, h: -6 });
       return hall;
     },
     told,
