@@ -1,15 +1,16 @@
 /** The police at heat 4 and 5: the helicopter and its light, hiding from it, shooting it down, vans, riot trucks and the pay. */
 import { describe, expect, test, vi } from "vitest";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { ARMS, numberOfArm } from "../people/arms";
-import { type Flying, HIGH, LIGHT } from "./chopper";
-import { AIR, ALL_OUT, FORCES, LASTS, MOST_HEAT, PAYS, WAR, WORSE } from "./law";
-import type { Loose } from "./loose";
-import { ARMOUR } from "./policecars";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { ARMS, numberOfArm } from "../../people/arms";
+import { AIR, ALL_OUT, FORCES, LASTS, MOST_HEAT, PAYS, WAR, WORSE } from "../../play/law";
+import type { Loose } from "../../play/loose";
+import { ARMOUR } from "../../play/policecars";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { HIGH, LIGHT } from "./rules";
+import type { Flying } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });

@@ -1,9 +1,10 @@
 /** The helicopter of the police and that of the army: its light, its gun, and how it comes down. */
-import { type Flying, LIGHT } from "../play/chopper";
-import { AMBER, BLUE, RED, RUBBER, STEEL } from "./lawcolours";
-import type { Layers } from "./layers";
-import type { Drawer, Drawing } from "./part";
-import { type Colour, PATTERN, type Solids } from "./solids";
+import { AMBER, BLUE, RED, RUBBER, STEEL } from "../../draw/lawcolours";
+import type { Layers } from "../../draw/layers";
+import type { Drawer, Drawing } from "../../draw/part";
+import { type Colour, PATTERN, type Solids } from "../../draw/solids";
+import { LIGHT } from "./rules";
+import type { Flying } from "./types";
 
 const [HULL, PANE, WHITE, PALE]: [Colour, Colour, Colour, Colour] = [
   [36, 46, 92],

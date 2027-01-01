@@ -1,8 +1,9 @@
 /** The helicopter of the police or the army, on a page. */
-import { type Flying, Helicopters } from "../../play/chopper";
 import { mixTurn } from "../../play/track";
-import type { PageTown } from "../pagetown";
-import type { Near } from "../wire/near";
+import type { PageTown } from "../../room/pagetown";
+import type { Near } from "../../room/wire/near";
+import { Helicopters } from "./rules";
+import type { Flying } from "./types";
 
 export class HelicoptersOnPage extends Helicopters {
   declare protected readonly town: PageTown;

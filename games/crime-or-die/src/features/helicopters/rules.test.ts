@@ -4,11 +4,11 @@
  * police on the ground: `chopper.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import type { Flying } from "./chopper";
-import type { Guest } from "./guest";
-import type { File } from "./policefile";
+import { STEP } from "../../drive/car";
+import type { Guest } from "../../play/guest";
+import type { File } from "../../play/policefile";
 import { AT, carAt, codeOf, paperSky, type Sky, wanted } from "./testair";
+import type { Flying } from "./types";
 
 const air = ({ chopper }: Sky): Flying => {
   if (!chopper.flying) throw new Error("There is no helicopter");

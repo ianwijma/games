@@ -31,11 +31,11 @@ import { BanksOnPage } from "../features/banks/page";
 import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { DocksOnPage } from "../features/docks/page";
+import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { HelicoptersOnPage } from "./mirror/helicopter";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 

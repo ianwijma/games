@@ -7,11 +7,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { STEP } from "../drive/car";
 import { FLEET } from "../drive/vehicles";
+import type { Flying } from "../features/helicopters/types";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { FOLK } from "../people/folk";
 import type { Kind } from "../people/look";
-import type { Flying } from "../play/chopper";
 import type { JobSight } from "../play/jobsight";
 import type { Loose } from "../play/loose";
 import type { Rider } from "../play/vessel";

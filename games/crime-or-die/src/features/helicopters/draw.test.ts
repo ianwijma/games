@@ -4,11 +4,11 @@
  * there changed. What it is stands beside it.
  */
 import { describe, expect, test } from "vitest";
-import type { Flying } from "../play/chopper";
-import { codeOf } from "../play/testair";
-import type { World } from "../play/world";
-import { NAMED } from "./drawers";
-import type { Life } from "./life";
+import { NAMED } from "../../draw/drawers";
+import type { Life } from "../../draw/life";
+import type { World } from "../../play/world";
+import { codeOf } from "./testair";
+import type { Flying } from "./types";
 
 const OVER: Flying = {
   ...{ x: 40, y: 70, h: 9, dir: 0.7, lx: 44, ly: 61, sees: false, whole: 1, falls: false },

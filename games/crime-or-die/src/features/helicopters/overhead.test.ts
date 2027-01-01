@@ -3,16 +3,16 @@
  * before or right behind the point where it begins to count.
  */
 import { expect, test, vi } from "vitest";
-import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { numberOfArm } from "../people/arms";
-import { CREW, lookOf } from "../people/folk";
-import type { Flying } from "./chopper";
-import type { Loose } from "./loose";
-import type { Muzzle } from "./muzzle";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
+import { type Rgb, vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { numberOfArm } from "../../people/arms";
+import { CREW, lookOf } from "../../people/folk";
+import type { Loose } from "../../play/loose";
+import type { Muzzle } from "../../play/muzzle";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import type { Flying } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
