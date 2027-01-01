@@ -1,7 +1,7 @@
 /** The army on the small map: its carriers, and the soldiers who are after somebody. */
 import { isSoldier } from "../../play/army";
 import { ofArmy } from "../../play/policecars";
-import { ARMED } from "../law";
+import { ARMED } from "../lawcolours";
 import { busy, lawAt } from "../lawmark";
 import type { MarkPart } from "../markpart";
 

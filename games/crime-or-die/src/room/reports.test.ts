@@ -237,10 +237,11 @@ const ROWS: Row[] = [
     town: ["launch", "ann", 5, MUZZLE, 9, false],
   },
   {
-    does: (m) => m.hitAir(7),
+    does: (m) => m.systems.helicopters.hit(7),
     sends: ["air", 7],
-    town: ["hitAir", 7, "ann"],
-    when: ({ town }) => vi.spyOn(town, "flying", "get").mockReturnValue(near(1, 1) as never),
+    town: ["systems.helicopters.hit", 7, "ann"],
+    when: ({ town }) =>
+      vi.spyOn(town.systems.helicopters, "flying", "get").mockReturnValue(near(1, 1) as never),
   },
   // --- What they have ---
   {

@@ -312,7 +312,8 @@ describe("the real game", async () => {
       ["src/draw/frames.json", "src/draw/frames.test.ts"],
     ]) {
       const chosen = await change(pins);
-      assert.ok(chosen.includes(own) && chosen.length < 6, `${pins}: ${chosen}`);
+      // Those of a screen run with every test that has the whole page on it, and the map maker's page can be played on.
+      assert.ok(chosen.includes(own) && chosen.length < 7, `${pins}: ${chosen}`);
     }
   });
 

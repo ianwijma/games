@@ -8,6 +8,8 @@
  * - `HUMS`: what goes on, such as an engine. `Hums.listen` walks it twenty times a second, and then hands everything to the
  *   loudspeaker. Its parts are in `hums/`.
  *
+ * A feature has its own in `sound.ts` of its folder.
+ *
  * `order.test.ts` guards that order, with a number of its own for every throw. A new part that throws goes at the end, or all behind it
  * get another number.
  *
@@ -15,6 +17,7 @@
  *
  * **A boat race has nothing in here.** Its line on the screen says when it is heard: see `features/races/sound.ts`.
  */
+import { rotor } from "../features/helicopters/sound";
 import { climbs, door, falls, pain, ride, swims } from "./ears/body";
 import { dents, seat, slams } from "./ears/cars";
 import { combo, found, money, table } from "./ears/money";
@@ -23,7 +26,7 @@ import { feet, friends, screams } from "./ears/people";
 import { caller, cuffs, guards, halts, heat } from "./ears/police";
 import { arms, clicks, shells, shots, swings } from "./ears/shots";
 import { bells, thunder } from "./ears/sky";
-import { jets, rotor, sirens } from "./hums/air";
+import { jets, sirens } from "./hums/air";
 import { engines } from "./hums/engines";
 import { barrels, burning, flamers, hoses } from "./hums/fire";
 import { honks, horns } from "./hums/horns";

@@ -5,10 +5,10 @@
  * throw the same dice, so another order is another evening. It is also who is asked first whose car it is. The helicopter has no turn in a
  * look: it flies in every step.
  */
+import { Chopper } from "../features/helicopters/rules";
 import { Beats } from "./beats";
 import { Blocks } from "./blocks";
 import type { Branch } from "./branch";
-import { Chopper } from "./chopper";
 import { Cutters } from "./cutters";
 import { Patrols } from "./patrols";
 import type { Police } from "./police";

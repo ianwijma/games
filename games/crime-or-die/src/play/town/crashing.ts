@@ -170,6 +170,10 @@ export function nick(town: Town, x: number, y: number, vx: number, vy: number, h
   town.flash("shout", x, y);
   town.show({ kind: "nick", x, y, h, vx, vy });
 }
+/** A car takes so much of its 100, as far as its armour lets that through. It does nothing else: nobody hears of it. */
+export function wears(car: Loose, much: number) {
+  car.damage = Math.min(100, car.damage + much * (ARMOUR[car.vehicle.name] ?? 1));
+}
 /** Somebody beats a car. Enough of it and it burns. */
 export function dent(
   town: Town,
@@ -184,7 +188,7 @@ export function dent(
   // It rocks a bit.
   const push = Math.min(0.2, 90 / car.mass);
   [car.vx, car.vy] = [car.vx + vx * push, car.vy + vy * push];
-  car.damage = Math.min(100, car.damage + much * (ARMOUR[car.vehicle.name] ?? 1));
+  wears(car, much);
   car.by = by;
   if (much >= 3) town.flash("glass", car.x, car.y);
   // A fist on the bonnet is a nudge, and a bat is not.

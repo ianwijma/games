@@ -61,6 +61,20 @@ node --max-semi-space-size=64 scripts/refactor/same-screens.mjs --base <the base
 - **It does not see** the maps, the feedback form, the order of the style sheets (the guard does), and what a button does: that is in
   `room/board.test.tsx`.
 
+## Move a style sheet, or a part of one
+
+**`same-styles.mjs` of part Q6** opens two finished builds in a browser, goes through the page of the map maker and a round in a room, and compares
+the computed style of every element at every stop: at four widths and on a phone, and once more with everything lit up as if a mouse were on it.
+
+```sh
+node scripts/refactor/same-styles.mjs --base <the base> --out <a folder> maker      # or room, player. 5 to 10 minutes for all three
+```
+
+- **Both sides need a build of their own,** made as `.github/workflows/crime-or-die-pictures.yml` does it.
+- It ends with "The same: every element, in every look", or says which element got which value. It also says how much CSS a player loads.
+- **A rule for something that no stop has on the screen is not proven by this.** It says which classes of the map maker those are. What is drawn on a
+  canvas is for the pictures.
+
 ## Change code of the map
 
 **`same-cities.mjs` of part Q2 stays until the end of the refactor.** The code of a city does not eat everything, so a change that should
