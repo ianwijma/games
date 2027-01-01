@@ -1,13 +1,13 @@
-/** The cars of the team that stand in a safehouse. The place itself, with its three doors, is drawn by `den.ts`. */
-import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { floats, type Garage } from "../play/garage";
-import { inBay, noseOf } from "../shops/den";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import { denIn } from "./indoors";
-import type { Drawer, Street } from "./part";
-import type { Colour, Solids } from "./solids";
-import { drawVehicle } from "./vehicles";
+/** The cars of the team that stand in a safehouse. The place itself, with its three doors, is drawn by `draw/den.ts`. */
+import { denIn } from "../../draw/indoors";
+import type { Drawer, Street } from "../../draw/part";
+import type { Colour, Solids } from "../../draw/solids";
+import { drawVehicle } from "../../draw/vehicles";
+import { type Rgb, vehicleOf } from "../../drive/vehicles";
+import { floats, type Garage } from "../../play/garage";
+import { inBay, noseOf } from "../../shops/den";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
 
 const BEAM: Colour = [138, 100, 66];
 

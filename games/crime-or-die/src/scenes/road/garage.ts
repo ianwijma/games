@@ -9,7 +9,7 @@ import { goes, must, wheelOf } from "./moves";
 const COLOUR = [40, 40, 200] as const;
 
 /**
- * What the rules of the game do with a deal (`room/round/garage.ts`), because there is no game round the room of a scene: the
+ * What the rules of the game do with a deal (`features/garages/round.ts`), because there is no game round the room of a scene: the
  * town asks, the garage of the team changes, and a car that was bought by day is sent out. `indoors/night` has the real one.
  */
 function settles(on: Stage, { costOf, dealt }: Door, before: TeamGarage) {

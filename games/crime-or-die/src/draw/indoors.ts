@@ -1,6 +1,6 @@
 /**
  * What moves in the shop somebody is in or looks into, and the way out of a safehouse. The room itself is made in `viewrooms.ts`. The cars
- * that the team keeps in there: `kept.ts`.
+ * that the team keeps in there: `features/garages/draw.ts`.
  */
 import type { Looking, Street } from "./part";
 import { drawInside } from "./room";

@@ -2,7 +2,7 @@
  * The garage of the safehouses (rows 104, 130 and 400): three places, the same ones in every safehouse. What the team bought
  * waits outside in the morning, and a wreck costs a fixed price before it does that again. In here is what half of the game asks:
  * what is for sale, what there is to do at a place and for how much, and what a car of the team is called. What happens to those cars
- * is in `garagerules.ts`, and where one stands in `room/city.ts`. No screen, and no town.
+ * is in `features/garages/rules.ts`, and where one stands in `room/city.ts`. No screen, and no town.
  */
 import { isBoat, type Rgb, vehicleOf } from "../drive/vehicles";
 import type { Goods } from "../shops/kind";

@@ -369,7 +369,7 @@ value of a feature. So there is a list, `room/cityparts.ts`, and the class stand
 - **It stays a field of `LiveCity` with its own name,** `live.aims`, made at the same moment. So the fingerprint, the door and the tests change nothing but an import.
 - **A system gets the `Town`, and cannot reach the live city.** So what needs that goes in `cityparts.ts`. All else is a system, and then a page can have a class of its own for it. Here a page has nothing.
 - **It outlives a night, whether it needs that or not.** What is about one town has to look whether that is still the same one, as `Aims` does for its boats: `this.known?.of !== town`.
-- Safehouses (X25), garages (X30) and dealers (X31) may need it: `sendsOut`, `ownCar` and `hides` are methods of `LiveCity` today.
+- Safehouses (X25) may need it. The garages (X30) and the buyers (X31) did not: `sendsOut`, `ownCar` and `hides` need the live city, and it was agreed that they stay methods of `LiveCity`.
 - **A picture that two apps show goes down to `designer/`,** because an app takes no values from `room/`: that of a car is in `designer/carpicture.tsx`, for the hit list and the cars that somebody wants (X31).
 
 **Your part of the message.** Every stretch of it is a `WirePart` in `room/wire/` already, with all four, and stands in all three lists. So:
@@ -429,7 +429,7 @@ night is one in `NIGHTS`. Do not make another way.
 - **`reads` forgives exactly what it forgives today.** The jobs take anything, the garage refuses what has the wrong shape. People have saves of both.
 - **What a part remembers keeps the name it has in the scratch today,** such as `empty`. It is in the fingerprint of every scene with a round under that name, and
   `MOVED` cannot put something back into `round.scratch`: then the scene stops. The compiler is red when two parts remember something under one name.
-- **Tests:** `room/testday.ts` ticks the real game over a small city in a millisecond. `garageround.test.ts` is an example, and goes along to your folder.
+- **Tests:** `room/testday.ts` ticks the real game over a small city in a millisecond. `features/garages/round.test.ts` is an example.
   `newfeature.test.ts` has a feature that is made up, with all of the table above in thirty lines.
 - **The scenes need nothing:** the pages in there hear of the head through the same function as the real one, in `scenes/round.ts`.
 - **Something new in the save** turns the tests red that have a whole save written out: `roundparts`, `saveround`, `oldsave`, `actsround`. Add it there, at the
@@ -657,21 +657,28 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 
 Checked on paper against the code of 1 January 2027. Where a reader would get stuck:
 
-| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                |
-| ---------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `features/fire/rules-spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                |
-| **Helicopter** (X14)         | State that only a page has, and no town of its own | Done. It has two classes in one `rules.ts`: see "A kind of police". `BROAD`, how wide one is for a bullet, went to `play/airborne.ts`, because bullets and rockets both ask it. `LIGHT` stayed: only its own drawer takes it                              |
-| **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers |
+| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                 |
+| ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `features/fire/rules-spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along |
+| **Helicopter** (X14)         | State that only a page has, and no town of its own | Done. It has two classes in one `rules.ts`: see "A kind of police". `BROAD`, how wide one is for a bullet, went to `play/airborne.ts`, because bullets and rockets both ask it. `LIGHT` stayed: only its own drawer takes it               |
+| **Garage** (X30)             | It is in the save of the round                     | Done. Its part of the round moved as it was, to `features/garages/round.ts`. `sendsOut` and `ownCar` stayed in `room/city.ts`. The same for jobs, hits and buyers                                                                          |
 
-**The garage, where a reviewer got stuck** when they tried it:
+**The garage,** of which half the game asks something:
 
-| What                                                   | What you do                                                                                                                                                                   |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `play/garage.ts` is only functions                     | No class: see step 2. What only `round.ts` takes goes to `rules.ts`: a deal, the evening, the morning, a wreck, a save                                                        |
-| The rest of it, that many ask                          | It stays in `play/garage.ts`: `placeOf`, `badgeOf`, `floats`, `tuneOf`, `dealsAt`, `goodsAt`, `leftBehind`, and the lists that a report counts in: `DEALS`, `PLACES`, `STOCK` |
-| `deals` of `Town`, that `Mirror` replaces              | Both stay, one line each. Without a class there is nothing in your folder that a page could replace                                                                           |
-| `town.garage`                                          | The field stays on `Town`: `buying.ts` and `selling.ts` of every shop read it. `tells` of your part fills it                                                                  |
-| `draw/garage.ts`, `shops/garages.ts`, `stands.garages` | **Not yours.** Those are the car parks, and so is `play/garages.test.ts`                                                                                                      |
+| What                                                   | What came of it                                                                                                                                                                          |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `play/garage.ts` was only functions                    | No class. What only the round takes is `rules.ts`: a deal, the evening, the morning, a wreck, a save                                                                                     |
+| The rest of it, that many ask                          | It stayed in `play/garage.ts`: `placeOf`, `badgeOf`, `floats`, `tuneOf`, `dealsAt`, `goodsAt`, `costOf`, `leftBehind`, and the lists that a report counts in: `DEALS`, `PLACES`, `STOCK` |
+| `play/tuning.ts`                                       | It stayed: steering, the police, the town and `play/garage.ts` ask what a step of nitro or tyres does. Only the tank went, to `rules-tank.ts`                                            |
+| `deals` of `Town`, that `Mirror` replaces              | Both stayed, one line each. Without a class there is nothing in the folder that a page could replace                                                                                     |
+| `town.garage`                                          | The field stayed on `Town`: `buying.ts` and `selling.ts` of every shop read it. `tells` of the round fills it                                                                            |
+| The flames, the sound and the bar of the nitro         | They stayed: each is in the middle of how any car is drawn, heard or shown                                                                                                               |
+| `draw/garage.ts`, `shops/garages.ts`, `stands.garages` | **Another garage:** those are the car parks, and so is `play/garages.test.ts`                                                                                                            |
+
+- **What goes needs what stays?** Then the program cannot cut that file: "… would need … of …". Turning it round does not help when the old name has to stay. So cut it by hand in step 2, letter by letter, and count the lines that
+  went and did not come back: only imports and the word `export` may be left. Then the folder is only whole files.
+- **Plant "only the first one" in the night and the morning too.** When only the first car went out in the morning, all was green: every test had one car at that moment.
+- **For a save, plant "too strict" too:** a field or a part that this version does not know may not stop it. And for dice: that somebody throws for whom it makes no difference, and over how many sides.
 
 **Something in the save of the city** (`room/saved.ts` and `saving.ts`) is no list either: cars, bags, found things and rafts, by name. Leave those lines there. They
 call your system: `town.systems.<f>`. Never change what is in a save, nor the order of its fields: `oldsave.test.ts` and `saveround.test.ts` hold it.
@@ -762,7 +769,7 @@ Which line is for whom:
 | Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too        |
 | ---------------------- | -------------- | ---------------------------------------------------------------------------- |
 | `rooms`                | Nobody: stays  | `drawRooms` draws the whole room, and says how high the floor is             |
-| `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                      |
+| `kept`                 | X30 garages    | `denSolids` in `den.ts`: the room itself. `denIn` in `indoors.ts`, for X25   |
 | `wayOut`, `waterDoors` | X25 safehouses |                                                                              |
 | `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                 |
 | `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                             |

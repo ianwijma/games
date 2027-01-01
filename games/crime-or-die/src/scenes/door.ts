@@ -24,6 +24,7 @@ import { FerryCars } from "../features/ferrycars/rules";
 import { Finds } from "../features/finds/rules";
 import { Hoses } from "../features/fire/rules-hoses";
 import { Spread } from "../features/fire/rules-spread";
+import { Nitro } from "../features/garages/player";
 import { Helicopters } from "../features/helicopters/rules";
 import { Aims } from "../features/hitlist/host";
 import { Robbing } from "../features/holdups/player";
@@ -81,7 +82,6 @@ import { Climbing } from "../play/world/climbing";
 import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
 import { Helping } from "../play/world/helping";
-import { Nitro } from "../play/world/nitro";
 import { Payouts } from "../play/world/payouts";
 import { Special } from "../play/world/special";
 import { Waking } from "../play/world/waking";
@@ -639,8 +639,8 @@ export function guestReloads(room: TestRoom, n: number, seconds: number) {
 
 // --- On the road (`road/`) ---
 
+export { dealt } from "../features/garages/rules";
 export { badgeOf, costOf, type Garage as TeamGarage, noGarage } from "../play/garage";
-export { dealt } from "../play/garagerules";
 /** Where somebody stands who wants something with this place in the garage of a safehouse. */
 export const beforeBay = (den: Unit, place: number): [x: number, y: number] => {
   const bay = BAYS[place];

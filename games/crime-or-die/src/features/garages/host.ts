@@ -1,6 +1,6 @@
 /** What the owner's device does when somebody in a safehouse wants something at a place of the garage. The round does the rest. */
 import { DEALS } from "../../play/garage";
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
 
 export const GARAGE = {
   garage(host, v, r) {

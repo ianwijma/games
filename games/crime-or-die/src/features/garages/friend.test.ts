@@ -1,12 +1,12 @@
 /** Nitro in a car of the team, as a friend beside it sees it (rows 71, 135 and 148). */
 import { expect, test, vi } from "vitest";
-import { speedOf } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { badgeOf, type Garage } from "../play/garage";
-import { testSpot } from "../play/testspot";
-import { type Page, TestRoom } from "./testroom";
+import { speedOf } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { badgeOf, type Garage } from "../../play/garage";
+import { testSpot } from "../../play/testspot";
+import { type Page, TestRoom } from "../../room/testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
