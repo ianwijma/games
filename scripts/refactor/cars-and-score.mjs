@@ -20,9 +20,12 @@ const STEPS = {
   vehicles: {
     name: "Q5, the vehicles",
     moves: [
-      part(CARS, `${CARS}/drives`, "How every vehicle drives. The numbers come from research 28 and 29.", [
-        ...["Drive", "drive", "floats", "DRIVES"],
-      ]),
+      part(
+        CARS,
+        `${CARS}/drives`,
+        "How every vehicle drives. The numbers come from research 28 and 29.",
+        [...["Drive", "drive", "floats", "DRIVES"]],
+      ),
       part(
         CARS,
         `${CARS}/kind`,
@@ -67,10 +70,27 @@ const STEPS = {
   score: {
     name: "Q5, how good a map is",
     moves: [
-      part(SCORE, "src/score/common", "What every check of a map is, and what it needs of an island.", [
-        ...["Spot", "Check", "Score", "round", "hypot", "min", "max", "abs", "percent", "mean", "median"],
-        ...["within", "far", "nearest", "Land", "EMPTY", "landOf", "at", "Finding", "apart"],
-      ]),
+      part(
+        SCORE,
+        "src/score/common",
+        "What every check of a map is, and what it needs of an island.",
+        [
+          ...[
+            "Spot",
+            "Check",
+            "Score",
+            "round",
+            "hypot",
+            "min",
+            "max",
+            "abs",
+            "percent",
+            "mean",
+            "median",
+          ],
+          ...["within", "far", "nearest", "Land", "EMPTY", "landOf", "at", "Finding", "apart"],
+        ],
+      ),
       part(SCORE, "src/score/musts", "What a map must have, or it is no good.", [
         ...["whole", "joined", "zones", "rivers", "basics"],
       ]),
