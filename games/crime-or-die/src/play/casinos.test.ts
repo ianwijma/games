@@ -357,6 +357,55 @@ describe("sitting down", () => {
     hall.casinos.stand(ann.self);
     expect(ann.cash).toBe(100_000);
   });
+  test("whoever hears no keeps the stool that they have, their bet and their money", () => {
+    /** Ann has $25 on a number, and asks for that stool of that thing. What she has before and after it, and what she hears. */
+    const asks = (
+      stool: number,
+      n: number | null,
+      first: (hall: PaperHouse) => void = () => {},
+    ) => {
+      const hall = new PaperHouse("casino", ["roulette", "blackjack"]);
+      const ann = hall.comes("ann");
+      const own = hall.placeOf("roulette");
+      hall.sits(ann, own);
+      hall.asks(ann, FIELD, 25);
+      first(hall);
+      const has = () => {
+        const { mine, sum } = hall.view<"roulette">(ann);
+        const taken = hall.casinos.taken(hall.unit, own.n, 0);
+        const { cash, earns, spent } = ann;
+        const all = { cash, earns, spent, owed: hall.casinos.owed(ann.self), mine, sum, taken };
+        return JSON.stringify(all);
+      };
+      const before = has();
+      expect(before).toContain('"cash":99975');
+      expect(before).toContain('"owed":25');
+      const hears = hall.casinos.sit(ann.self, hall.unit, n ?? own.n, stool);
+      return [hears, has() === before];
+    };
+    const no = [false, true];
+    const bobSits = (hall: PaperHouse) =>
+      expect(hall.sits(hall.comes("bob"), hall.placeOf("roulette"), 1)).toBe(true);
+    expect(asks(1, null, bobSits), "Bob sits there").toEqual(no);
+    expect(asks(9, null), "there is no such stool").toEqual(no);
+    expect(asks(0, 7), "there is no such table").toEqual(no);
+    expect(asks(0, 1), "it is too far away").toEqual(no);
+    const breaks = (hall: PaperHouse) => hall.taken.add(hall.keyOf(hall.placeOf("roulette")));
+    expect(asks(1, null, breaks), "it is broken").toEqual(no);
+    const isOut = ({ casinos, shop }: PaperHouse) => {
+      const { bans } = casinos as unknown as { bans: object[] };
+      bans.push({ who: "ann", shop: shop.key, door: 0, until: 99 });
+    };
+    expect(asks(1, null, isOut), "they are not welcome").toEqual(no);
+    const closes = ({ shop }: PaperHouse) =>
+      void Object.assign(shop, { kind: { ...shop.kind, id: "guns" } });
+    expect(asks(1, null, closes), "it is no casino").toEqual(no);
+    // And with a yes the chip comes along, also on the stool that they have.
+    expect([asks(1, null), asks(0, null)]).toEqual([
+      [true, false],
+      [true, false],
+    ]);
+  });
   test("in a mall it is the shop on that floor whose tables they are", () => {
     const hall = new PaperHouse("grand", ["bandit"], { mall: true });
     const ann = hall.comes("ann");
