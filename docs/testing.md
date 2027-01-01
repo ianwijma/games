@@ -125,6 +125,10 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
 
 - **A process is shared.** Put back what you change outside of your test: `vi.unstubAllGlobals()`,
   `vi.useRealTimers()`, `mockRestore()`.
+- **A helper that more files share has no hooks.** It only runs once in a process, so a `beforeEach`, an `afterEach` or a `vi.setConfig`
+  at its top counts for the first file that loads it and for no other, and nothing is red. Put those in each test file. What is made once
+  for a file, such as a town, comes out of a function that each file calls: `crashTown` in `play/town/testcrash.ts`.
+- **A file gets too big?** `scripts/refactor/cut-by-subject.mjs` cuts it by subject, and proves that no test changed.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `{ ...city }`.

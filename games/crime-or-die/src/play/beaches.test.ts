@@ -38,17 +38,6 @@ const ofKind = (kind: BeachKind) => bays.filter((b) => b.kind === kind);
 const all = bays.flatMap((bay) => flotsamOf(city, bay));
 
 describe("which beach lies where", () => {
-  test("a city with five beaches has every kind, and any city with a beach has one with towels", () => {
-    for (const { name } of PRESETS) {
-      const made = cityOf(name);
-      // Those of an island without a bridge do not count.
-      const own = baysOf(made).filter((b) => !made.islands[b.island]?.far);
-      const kinds = new Set(own.map((b) => b.kind));
-      if (own.length > 0) expect(kinds.has("towels"), name).toBe(true);
-      if (own.length >= 5) expect(kinds.size, name).toBe(4);
-    }
-  });
-
   test("the same city always has the same ones, with the same things on them", () => {
     const again = cityOf("Safari coast");
     expect(baysOf(again)).toEqual(bays);

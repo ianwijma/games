@@ -4,7 +4,8 @@
  *
  * **Only the street is made up.** What stops something on its way (`shots.ts`), which fires there are in one list (`town/fire.ts`), who is in
  * the same place as whom (`town/rubble.ts`) and who is the closest (`town/guests.ts`) is worked out by the game itself. What the town is asked
- * goes in one list, in its order, with a name in the place of everybody and everything.
+ * goes in one list, in its order, with a name in the place of everybody and everything. And **what the town does back at once happens here too:**
+ * a parked car comes loose, a helicopter that had enough falls. A bang does nothing by itself: who needs that puts it in `town.burst`.
  */
 import { type Box, parked } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
@@ -50,7 +51,16 @@ export function paperStreet() {
   const decks: { from: number; to: number; h: number }[] = [];
   /** The floors of buildings that burn. */
   const floors: Pool[] = [];
-  const helicopters = { flying: null as object | null, hit: tells("hit") };
+  /** It falls once it had enough, as in the game: also in the middle of a step. */
+  const helicopters = {
+    ...{ flying: null as (Partial<Spot> & { h?: number; falls?: unknown }) | null, lasts: 100 },
+    hit(much: number, by: Guest | null) {
+      tells("hit")(much, by);
+      const { flying } = helicopters;
+      helicopters.lasts -= much;
+      if (flying && helicopters.lasts <= 0) flying.falls = true;
+    },
+  };
 
   const town = {
     ...{ now: 100, friendlyFire: true, loose, guests },
@@ -89,7 +99,11 @@ export function paperStreet() {
       return flames(asTown);
     },
     ...{ show: tells("show"), flash: tells("flash"), burst: tells("burst"), boom: tells("boom") },
-    ...{ throwsDown: tells("throwsDown"), torch: tells("torch"), dent: tells("dent") },
+    ...{ throwsDown: tells("throwsDown"), torch: tells("torch") },
+    dent(c: Loose, much: number, ...all: unknown[]) {
+      tells("dent")(c, much, ...all);
+      c.damage = Math.min(100, c.damage + much);
+    },
     /** What stood or drove there is loose from then on, and out of its own list: so these lists change while somebody walks them. */
     unpark(k: Kerb) {
       tells("unpark")(k);
@@ -120,8 +134,26 @@ export function paperStreet() {
     return near as unknown as Nearby & { walls: Box[] };
   };
   const still = { vx: 0, vy: 0, spin: 0 };
+  const walker = (name: string, x: number, y: number, more: object = {}) => {
+    const own = { x, y, low: 0, state: "walk", kind: WALKER, ...more };
+    const w = named(name, own as unknown as Walker);
+    walkers.push(w);
+    return w;
+  };
   return {
-    ...{ town: asTown, told, named, open, decks, floors, helicopters, nearby, guests, loose },
+    ...{
+      town: asTown,
+      told,
+      tells,
+      named,
+      open,
+      decks,
+      floors,
+      helicopters,
+      nearby,
+      guests,
+      loose,
+    },
     /** What the town was asked since the last time, or only of these kinds. */
     heard(...kinds: string[]): Told[] {
       const all = told.splice(0);
@@ -142,15 +174,8 @@ export function paperStreet() {
       guests.push(guest);
       return guest;
     },
-    walker(name: string, x: number, y: number, more: object = {}) {
-      const own = { x, y, low: 0, state: "walk", kind: WALKER, ...more };
-      const w = named(name, own as unknown as Walker);
-      walkers.push(w);
-      return w;
-    },
-    soldier(name: string, x: number, y: number) {
-      return this.walker(name, x, y, { kind: CREW.soldier });
-    },
+    walker,
+    soldier: (name: string, x: number, y: number) => walker(name, x, y, { kind: CREW.soldier }),
     /** A tree, a parked car or something that breaks, round somebody. */
     kerb(name: string, near: Nearby, what: Kerb["what"], x: number, y: number, more: object = {}) {
       const own = { key: name, x, y, dx: 1, dy: 0, dice: 0.5, h: 0, what, ...more };

@@ -1,27 +1,25 @@
 /** Nitro and tyres for a car of the team (rows 71, 104 and 135). */
 import { describe, expect, test, vi } from "vitest";
-import { driveOf, speedOf, turnTo } from "../drive/car";
-import type { Strip } from "../features/police/types";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { badgeOf } from "./garage";
-import { policeTown } from "./testpolice";
-import { PLAIN as PLAIN_CITY, testSpot } from "./testspot";
+import { driveOf, speedOf, turnTo } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { badgeOf } from "../../play/garage";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN as PLAIN_CITY, testSpot } from "../../play/testspot";
 import {
   BOOST,
   burstOf,
-  FILLS,
   gripOf,
   holdsSpikes,
   PARTS,
   PLAIN,
   priceOfPart,
-  readTune,
   STEPS,
   saysOfPart,
-  Tank,
   type Tune,
-} from "./tuning";
+} from "../../play/tuning";
+import { readTune } from "./rules";
+import { FILLS, Tank } from "./rules-tank";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -150,6 +148,34 @@ describe("at the wheel", () => {
     expect(me.nitro).toBeNull();
   });
 
+  test("two cars of the team: each lets go of its own, and the one that nobody sits in fills up too", () => {
+    const { car: first, me, run, seat, town } = start({ nitro: 3, tyres: 0 });
+    const garage = town.garage?.places ?? [];
+    const van = { name: "packhorse", colour: [9, 9, 9], stands: "out" } as const;
+    const places = [garage[0] ?? null, garage[1] ?? null, { ...van, tune: { nitro: 1, tyres: 0 } }];
+    town.garage = { places, day: true };
+    run(0.3, { gas: 1, special: true });
+    expect(first.burst).toBe(true);
+    const second = seat("packhorse");
+    second.from = badgeOf(2);
+    run(0.1);
+    // The flames of the first one are gone with who drove it, and the second one is still full.
+    expect([first.burst, second.burst ?? false, me.nitro]).toEqual([
+      ...[false, false, { full: 1, burns: false, wait: 0 }],
+    ]);
+    run(1.4, { gas: 1, special: true });
+    // A small burst is over by now, and it only just began to fill.
+    expect(me.nitro).toMatchObject({ burns: false, wait: 18 });
+    expect(me.nitro?.full).toBeLessThan(0.05);
+    run(3);
+    const later = me.nitro?.full ?? 0;
+    me.hero.car = first;
+    // It burned on for over two seconds with nobody in it, and began to fill after that.
+    expect(me.nitro?.burns).toBe(false);
+    expect(me.nitro?.full).toBeGreaterThan(0);
+    expect(me.nitro?.full).toBeLessThan(later);
+  });
+
   test("better tyres hold in a corner, and the best ones do not mind spikes", () => {
     /** How far it came round, in radians, with the wheel all the way over. */
     const turns = (tyres: number) => {
@@ -163,12 +189,33 @@ describe("at the wheel", () => {
     const spiked = (tyres: number) => {
       const { car, town, police, run } = start({ nitro: 0, tyres });
       vi.spyOn(police.blocks, "tick").mockImplementation(() => {});
-      const strip: Strip = { id: 1, x: HERE.x + 5, y: HERE.y, dir: 0, long: 6, out: true };
+      const strip = { id: 1, x: HERE.x + 5, y: HERE.y, dir: 0, long: 6, out: true };
       town.systems.desk.strips.push(strip);
       run(3, { gas: 1 });
       return car.flat;
     };
     expect([0, 2, 3].map(spiked)).toEqual([true, true, false]);
+  });
+
+  test("the police want nothing for a car of theirs that the team owns, at whichever of the three places", () => {
+    const { me, town, police, seat } = policeTown(city, HERE);
+    /** Somebody gets into a patrol car that is called this. */
+    const takes = (from: string) => {
+      const car = seat("patrol");
+      car.from = from;
+      const stolen = police.stolen(car, me);
+      town.remove(car);
+      return [stolen, police.fileOf(me).heat];
+    };
+    expect([0, 1, 2].map((place) => takes(badgeOf(place)))).toEqual([
+      ...[
+        [false, 0],
+        [false, 0],
+        [false, 0],
+      ],
+    ]);
+    // There is no fourth one, so that is only a name.
+    expect(takes(badgeOf(3))).toEqual([true, 2]);
   });
 
   test("a car that is not of the team has nothing in it", () => {

@@ -50,6 +50,7 @@ import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
+import { Safehouses } from "../play/waterdoor";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -120,6 +121,7 @@ export const PAGE_CLASSES: {
   dealers: DealersOnPage,
   finds: FindsOnPage,
   desk: DeskOnPage,
+  safehouses: Safehouses,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
