@@ -3,12 +3,12 @@
  * pick it, and what they find in there, is in `features/burglary/player.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
+import type { Indoors } from "../../play/indoors";
+import { Part } from "../../play/part";
 import { levelsOf, roomOf } from "../../shops/floors";
 import type { Inside, Opened } from "../../shops/inside";
 import type { Lock } from "../../shops/roomparts";
 import type { Unit } from "../../shops/unit";
-import type { Indoors } from "../indoors";
-import { Part } from "../part";
 
 /** Seconds against a locked door before it gives way. */
 const KICK = 0.8;

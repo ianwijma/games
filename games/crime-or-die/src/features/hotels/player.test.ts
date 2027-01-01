@@ -6,14 +6,14 @@
 import { describe, expect, test } from "vitest";
 import { STEP } from "../../drive/car";
 import type { House } from "../../map/finder";
+import type { Indoors } from "../../play/indoors";
+import { Selling } from "../../play/indoors/selling";
 import { levelsOf, roomOf } from "../../shops/floors";
 import { Inside } from "../../shops/inside";
 import type { Lock } from "../../shops/roomparts";
 import type { Mall, Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
-import type { Indoors } from "../indoors";
-import { Rooms } from "./rooms";
-import { Selling } from "./selling";
+import { Rooms } from "./player";
 
 /** A hotel at a slant, with a lobby and two floors with rooms above it. */
 function hotel({ island = 0, index = 12 } = {}): Unit[] {
