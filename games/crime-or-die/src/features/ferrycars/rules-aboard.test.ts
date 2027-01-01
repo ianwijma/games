@@ -356,7 +356,7 @@ test("whoever took one, hit it hard or pulled somebody out has an ordinary car, 
   const spies = [
     () => vi.spyOn(town, "driverOf").mockReturnValue(place.world),
     () => vi.spyOn(town, "isHeld").mockReturnValue(true),
-    () => vi.spyOn(town.drivers, "has").mockReturnValue(true),
+    () => vi.spyOn(town.systems.drivers, "has").mockReturnValue(true),
   ];
   for (const says of spies) {
     const spy = says();

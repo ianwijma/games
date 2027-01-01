@@ -3,7 +3,6 @@ import { STEP } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import { parkedIn } from "../drive/parked";
 import type { TrailerName } from "../drive/vehicles";
-import type { Sits } from "../features/casino/types";
 import { hashText } from "../map/num";
 import { diceOf } from "../map/spotdice";
 import { dressedAs } from "../people/dressed";
@@ -16,6 +15,7 @@ import type { Shove } from "../play/shove";
 import { Town } from "../play/town";
 import type { Caller } from "../shops/comings";
 import { type Company, shopId } from "../shops/company";
+import type { Unit } from "../shops/unit";
 import type { Body } from "../traffic/body";
 import type { Flow } from "../traffic/flow";
 import { cm, turned } from "./rounded";
@@ -96,7 +96,7 @@ export class OpenTown extends Town {
   override runsDry(shop: number, x: number, y: number) {
     this.events.push({ k: "fled", shop, x: cm(x), y: cm(y) });
   }
-  override wins(by: Guest, much: number, at: Sits & { x: number; y: number }) {
+  override wins(by: Guest, much: number, at: { unit: Unit; x: number; y: number }) {
     // Only who is in there sees it.
     const { where } = this;
     this.where = shopId(hashText(at.unit.key));

@@ -54,6 +54,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | Something in the save   | Of a round: `HeadParts` in `room/head.ts`, and a part in `room/roundparts.ts`                                                                                                          |
 | An action for the round | `Action` in `room/head.ts`, and an act in `room/acts.ts`: what all have to agree on                                                                                                    |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                                                                                                                 |
+| What the ground asks    | Or the people, or a brigade: whether a deck carries somebody. `lends` of a `System`, and a line in `LENDS` there                                                                       |
 | Something in a picture  | A drawer: `draw/part.ts` says how, a line in `draw/drawers.ts`. The steps: `passes.ts`                                                                                                 |
 | Something on the screen | `designer/hudparts.ts`. What only a room has: `room/lines.ts`, or `room/boardparts.ts`                                                                                                 |
 | An app on the phone     | `designer/apppart.ts` says how. A line in `room/apps.tsx`, or without a room `ownapps.tsx`                                                                                             |

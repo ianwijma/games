@@ -87,12 +87,15 @@ export class Dealers {
   readonly sold = new Map<string, number>();
   /** What they are looking for today: see `rules-wanted.ts`. Whoever runs or shows the world says so. */
   wanted: Wanted = NOTHING_WANTED;
-  /** How many times the team made a better deal with them: see `play/upgrades.ts`. */
-  better = 0;
   /** Cubes that lie beside a press, with their colour. */
   readonly cubes: { x: number; y: number; colour: Loose["colour"]; turn: number }[] = [];
 
   constructor(protected readonly town: Town) {}
+
+  /** How many times the team made a better deal with them: see `play/upgrades.ts`. */
+  get better(): number {
+    return this.town.shared?.cars ?? 0;
+  }
 
   /** Hands a car to a buyer. Who still sat in it gets out. Gives back what it pays, or null. */
   sell(car: Loose, pad: Pad): number | null {

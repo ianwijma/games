@@ -10,6 +10,7 @@ import {
   BEGINS,
   DAYS,
   HEIRS,
+  LENDS,
   SAILORS,
   STAYS,
   STEERS,
@@ -38,6 +39,10 @@ test("a step goes in the order of the game", () => {
   ]);
   expect(called(AFTER)).toEqual(["ships.step(STEP)", "desk.spikes", "police.fly(STEP)"]);
 });
+test("who gives something to the ground, the people and the brigades. What that is: `lends.test.ts`", () => {
+  // The order makes no difference here. The army is no system, so nobody but this test asks for its line.
+  expect(called(LENDS)).toEqual(["ships.lends", "rafts.lends", "fire.lends", "police.army.lends"]);
+});
 /** What each line of the day calls, and what each heir takes from a town of yesterday. Here that one is the same town. */
 const days = () => called(DAYS.map((tell) => (town: Town) => tell(town, "the day" as never)));
 const heirs = (isSame = true) =>
@@ -63,7 +68,7 @@ test("every system has one line for each thing that it does", () => {
   const lines: Record<keyof System, readonly string[]> = {
     ...{ begin: called(BEGINS), step: called([...BEFORE, ...AFTER]), tick: called(TICKS) },
     ...{ has: steers.map((name) => `${name}.has`), wishOf: steers.map((name) => `${name}.wishOf`) },
-    ...{ today: days(), inherits: heirs() },
+    ...{ today: days(), inherits: heirs(), lends: called(LENDS) },
   };
   for (const [name, Kind] of Object.entries(SYSTEM_CLASSES)) {
     const own: System & object = new Kind(paper().town);

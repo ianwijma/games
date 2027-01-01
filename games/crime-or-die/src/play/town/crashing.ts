@@ -192,7 +192,7 @@ export function dent(
   car.by = by;
   if (much >= 3) town.flash("glass", car.x, car.y);
   // A fist on the bonnet is a nudge, and a bat is not.
-  if (by) town.drivers.upset(car, by, much, by.shoots === true);
+  if (by) town.systems.drivers.upset(car, by, much, by.shoots === true);
 }
 
 /**
@@ -270,5 +270,5 @@ export function meet(town: Town, a: Loose, b: Loose, hurt: (hard: number, other:
   if (driver && b.damage - before > 4) {
     town.harms(driver, { what: "dent", much: (b.damage - before) * 3 }, b.x, b.y);
   }
-  if (driver) town.drivers.upset(b, driver, hard, false);
+  if (driver) town.systems.drivers.upset(b, driver, hard, false);
 }
