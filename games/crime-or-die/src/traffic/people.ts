@@ -5,23 +5,55 @@
  * they stay down until an ambulance comes: see `rescue.ts`.
  */
 import type { BlockAt } from "../map/finder";
-import { Rng, hash, unit } from "../map/num";
+import { hash, Rng, unit } from "../map/num";
 import { inset, type Poly } from "../map/poly";
 import { outline } from "../map/taken";
 import { ROAD } from "../map/types";
 import { zebraShift } from "../map/zebras";
-import { ALLEY_FOLK, YARD_FOLK, kindFor, lookOf } from "../people/folk";
+import { ALLEY_FOLK, kindFor, lookOf, YARD_FOLK } from "../people/folk";
 import type { Kind, Look } from "../people/look";
 import type { Trouble } from "../people/temper";
 import { alleysOf } from "./alleys";
-import { together, type Area, wider, within } from "./areas";
+import { type Area, together, wider, within } from "./areas";
 import type { Flow } from "./flow";
-import { lightOf, type Crossing } from "./junctions";
+import {
+  alarm,
+  dodge,
+  faces,
+  fight,
+  fly,
+  hit,
+  panic,
+  provoke,
+  reacts,
+  run,
+  scare,
+  stagger,
+} from "./hurting";
+import { type Crossing, lightOf } from "./junctions";
 import { Line } from "./line";
 import { TICK } from "./pace";
-import { BODY, CROWD, KERB_PLACE, LANES, MOST, NEAR_DOOR, TOGETHER, TO_DOOR, briskOf, outside } from "./pavement";
-import { Walker, type Foe, type Ride, type Ring, type Spot, type State, type Zebra } from "./walker";
-import { alarm, dodge, faces, fight, fly, hit, panic, provoke, reacts, run, scare, stagger } from "./hurting";
+import {
+  BODY,
+  briskOf,
+  CROWD,
+  KERB_PLACE,
+  LANES,
+  MOST,
+  NEAR_DOOR,
+  outside,
+  TO_DOOR,
+  TOGETHER,
+} from "./pavement";
+import {
+  type Foe,
+  type Ride,
+  type Ring,
+  type Spot,
+  type State,
+  Walker,
+  type Zebra,
+} from "./walker";
 
 /** Metres round the screen where people walk. Less than for cars, because there are so many more. */
 const ROUND = 45;
