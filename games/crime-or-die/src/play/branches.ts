@@ -19,8 +19,8 @@
  * | `patrol.ts`    | `walks`        | `army.tends`: a medic who helps somebody does nothing else        |
  * | `patrol.ts`    | `drives`       | `army.rolls`: how a tank goes after somebody                      |
  */
+import { Army } from "../features/army/rules";
 import { Chopper } from "../features/helicopters/rules";
-import { Army } from "./armyrules";
 import { Beats } from "./beats";
 import { Blocks } from "./blocks";
 import type { Branch } from "./branch";

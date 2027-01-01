@@ -5,16 +5,16 @@
  * one player, without those that are gone. Of the carrier, the black car and the patrol car there is no end from some heat on, so nothing
  * below them comes then. A new one goes above those. One without `many` can stand anywhere: something else sends it.
  *
- * Numbers and types only, so the rules, the drawing and the sound can all ask it. `law.ts` never takes anything from here: these take
+ * What stands in a line are numbers and words only, so the rules, the drawing and the sound can all ask it. Those of the army are in the
+ * rules of its folder, that come along with it. `law.ts` never takes anything from here: these take
  * their heat from there.
  */
+import { carrier, tank } from "../features/army/rules";
 import type { PoliceCar, Side } from "./policecar";
 import { agents } from "./policecars/agents";
 import { boat } from "./policecars/boat";
-import { carrier } from "./policecars/carrier";
 import { patrol } from "./policecars/patrol";
 import { riot } from "./policecars/riot";
-import { tank } from "./policecars/tank";
 import { van } from "./policecars/van";
 
 const LIST = [

@@ -6,12 +6,13 @@
 // It draws single screens and needs no build. `same-styles.mjs` walks through the real pages: see README.md.
 //
 //   --base   The commit to compare with. It needs no checkout.
-//   --swap   Two sheets of the new side that change places, to see that this can be red: `room/line.css,room/jobhud.css`
+//   --swap   Two sheets of the new side that change places, to see that this can be red: `room/line.css,features/jobs/hud.css`
 //   --chrome A browser that is there already, when the one of Playwright is not
 //
 // The guard only says that the order of the sheets is another one. This says whether anybody can see that. It takes the sheets of both sides
 // in the order under `sheets` in `structure.json`, draws the same HTML with each of the two in a browser without a screen, and compares the
-// style of every element as the browser worked it out, also what stands before and behind it: every property, on four sizes of a screen.
+// style of every element as the browser worked it out, also what stands before and behind it: every property, on four sizes of a screen,
+// and on each of those once more for who asked their device to move less.
 //
 // The HTML is that of the game itself, as it is now: the lines, messages and screens of `room/`, each by itself and as many at once as fit.
 // **It only sees what is in `SCENES`.** What nobody draws there is not compared. It says at the end which rules of the new sheets met
@@ -62,14 +63,14 @@ const server = await createServer({
   ssr: { external: ["react", "react-dom"] },
 });
 const load = (file) => server.ssrLoadModule(`/src/${file}`);
-const { JobLine, JobTalk } = await load("room/jobhud.tsx");
-const { OddJobs } = await load("room/jobapp.tsx");
-const { JobCallCard } = await load("room/jobnext.tsx");
+const { JobLine, JobTalk } = await load("features/jobs/hud-line.tsx");
+const { OddJobs } = await load("features/jobs/app-oddjobs.tsx");
+const { JobCallCard } = await load("features/jobs/app-next.tsx");
 const { HitLine, YourHits } = await load("room/hitlist.tsx");
 const { NightLine } = await load("room/night.tsx");
 const { BuzzCard } = await load("room/buzz.tsx");
 const { RACES } = await load("features/races/hud.tsx");
-const { NO_SIGHT } = await load("play/jobconsts.ts");
+const { NO_SIGHT } = await load("features/jobs/rules-consts.ts");
 
 const never = () => {};
 const name = (id) => (id === "me" ? "You" : id);
@@ -233,12 +234,17 @@ await server.close();
 
 // --- How it looks
 
-const SCREENS = [
+const SIZES = [
   ["desktop", 1280, 800],
   ["phone", 390, 844],
   ["a phone on its side", 844, 390],
   ["a small window", 660, 900],
 ];
+/** Each of them twice: the second time for who asked their device to move less. */
+const SCREENS = SIZES.flatMap(([screen, width, height]) => [
+  [screen, width, height, "no-preference"],
+  [`${screen}, calm`, width, height, "reduce"],
+]);
 /** The style of everything on the page, and with `meets` the rules that fit nothing there. Runs in the browser. */
 function look() {
   const styleOf = (el, more) => {
@@ -264,7 +270,10 @@ function meets(css) {
     [...rules].flatMap((r) =>
       r.selectorText !== undefined
         ? [r.selectorText]
-        : r.cssRules && r.constructor.name !== "CSSKeyframesRule"
+        : // What is only for another screen, or for who wants it calm, meets nothing on this one.
+          r.cssRules &&
+            r.constructor.name !== "CSSKeyframesRule" &&
+            !(r instanceof CSSMediaRule && !matchMedia(r.conditionText).matches)
           ? all(r.cssRules)
           : [],
     );
@@ -281,8 +290,9 @@ const browser = await chromium.launch({ args: BROWSER, executablePath: values.ch
 const wrong = [];
 const met = new Map();
 let [elements, values_] = [0, 0];
-for (const [screen, width, height] of SCREENS) {
+for (const [screen, width, height, reducedMotion] of SCREENS) {
   const page = await browser.newPage({ viewport: { width, height } });
+  await page.emulateMedia({ reducedMotion });
   for (const [title, body] of html) {
     const looks = [];
     for (const css of sides) {

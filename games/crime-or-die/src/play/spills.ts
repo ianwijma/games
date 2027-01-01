@@ -115,7 +115,7 @@ export class Spills {
     const { x, y } = hero;
     const ship = this.town.loose.find((c) => isDoomed(c) && inBox(c, x, y, FAR_ENOUGH));
     if (!ship) return null;
-    const aboard = carOf(hero) === ship || this.town.ships.under(x, y, hero.h) !== null;
+    const aboard = carOf(hero) === ship || this.town.systems.ships.under(x, y, hero.h) !== null;
     return { left: max(0, 1 - this.burnsFor(ship) / JUMPS), aboard };
   }
   /** The container beside the boat that somebody sits in. */
@@ -183,7 +183,7 @@ export class Spills {
   /** A trail behind it while it sails, and a puddle round its stern when it lies still. */
   private leaks(ship: Loose) {
     const { town, oil, trail } = this;
-    const vessel = town.ships.of(ship);
+    const vessel = town.systems.ships.of(ship);
     if (!vessel) return;
     const part = min(1, (ship.damage - LEAKS) / (MOST_HOLES - LEAKS));
     const wide = DRIPS + (POURS - DRIPS) * part;
@@ -208,7 +208,7 @@ export class Spills {
   private explodes(ship: Loose) {
     const { town } = this;
     [ship.damage, ship.fuse, ship.sunk] = [100, -2, 0];
-    town.ships.letGo(ship);
+    town.systems.ships.letGo(ship);
     this.blown.set(ship, 0);
     this.falls(ship);
   }

@@ -12,14 +12,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { CHEAT_APPS } from "../designer/ownapps";
 import { Card, canvasOn, plainCanvas } from "../draw/testcard";
+import { cardsOf, JOBS } from "../features/jobs/rules-list";
+import { type JobNow, NO_JOBS } from "../features/jobs/types";
 import { makeCity } from "../map/generate";
 import { GENERATOR_VERSION, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
 import type { Hit } from "../play/hitlist";
-import { cardsOf, JOBS } from "../play/joblist";
-import { type JobNow, NO_JOBS } from "../play/jobsight";
 import { DOES, type Does } from "../play/keys";
 import { PLAIN, testSpot } from "../play/testspot";
 import { raised } from "../play/upgrades";
@@ -631,6 +631,19 @@ describe("what each part of the screen is handed, and what it says back", () => 
     press("Back", ".cod-talk");
     expect(box.querySelector(".cod-talk")).toBeNull();
     expect(said()).toHaveLength(1);
+  });
+  test("what they say stays the same one on the page while the city goes on, so nobody loses where they were", async () => {
+    await shows(headOf());
+    talks("snow-day");
+    const talk = box.querySelector(".cod-talk");
+    expect(talk).not.toBeNull();
+    expect(document.activeElement).toBe(talk);
+    const back = button("Back", ".cod-talk");
+    act(() => back?.focus());
+    draws({ ...now.head, friendly: false } as Head);
+    wait(400);
+    expect(box.querySelector(".cod-talk")).toBe(talk);
+    expect(document.activeElement).toBe(back);
   });
   test("the table in a safehouse has all jobs of the day, and at night those of tomorrow", async () => {
     const titles = () => [...box.querySelectorAll(".cod-talk h3")].map((h) => h.textContent);

@@ -2,8 +2,8 @@
  * Where somebody in the crew of a job has to go now, as one place (feedback 320). A job points at more than that: two boats to pick
  * from, what lies on the ground, rivals. No screen.
  */
+import type { JobSight } from "../features/jobs/types";
 import type { JobPlace, What } from "./goal";
-import type { JobSight } from "./jobsight";
 import type { World } from "./world";
 
 /** What goes first when it points at several kinds: what they are after, how they get at it, and then where it is. */

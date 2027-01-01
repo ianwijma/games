@@ -33,13 +33,14 @@ import { DocksOnPage } from "../features/docks/page";
 import { FerryCars } from "../features/ferrycars/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
+import { JobsOnPage } from "../features/jobs/page";
 import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
+import { RaftsOnPage } from "../features/rafts/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { JobsOnPage } from "./mirror/jobs";
-import { RaftsOnPage } from "./mirror/rafts";
 import { ShellsOnPage } from "./mirror/shells";
+import { ShipsOnPage } from "./mirror/ships";
 import type { PageHost } from "./part";
 
 /** A system on a page. */
@@ -64,6 +65,7 @@ export interface PageSystems extends Systems {
   readonly helicopters: HelicoptersOnPage;
   readonly oil: OilOnPage;
   readonly rafts: RaftsOnPage;
+  readonly ships: ShipsOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -90,6 +92,7 @@ export const PAGE_CLASSES: {
   oil: OilOnPage,
   ferrycars: FerryCars,
   rafts: RaftsOnPage,
+  ships: ShipsOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
@@ -140,7 +143,7 @@ export const FOLLOWS: readonly PageStep[] = [
   (page) => page.systems.oil.follows(),
   (page) => page.depths.follows(),
   // Not the people: where they are comes in. The bags of a page are in no list of its town.
-  (page) => page.ships.drags([], page.bags),
+  (page) => page.systems.ships.drags([], page.bags),
   (page) => page.dirty(),
   (page) => page.fades(),
 ];

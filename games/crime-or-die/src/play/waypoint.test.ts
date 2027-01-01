@@ -1,10 +1,10 @@
 /** A pin of your own on the maps (feedback 313), and where a job sends you next (feedback 320). */
 import { describe, expect, test } from "vitest";
+import { NO_SIGHT } from "../features/jobs/rules-consts";
+import type { JobSight } from "../features/jobs/types";
 import type { Goal } from "./goal";
 import { Waypoint } from "./guide";
-import { NO_SIGHT } from "./jobconsts";
 import { JobCalls, placeOf } from "./jobplace";
-import type { JobSight } from "./jobsight";
 import type { World } from "./world";
 
 type Knows = Pick<World, "hero" | "friends" | "town" | "job">;
