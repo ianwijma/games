@@ -5,7 +5,6 @@
  */
 import { isBoat } from "../drive/vehicles";
 import { drivable } from "../map/farislands";
-import { NONE, threatOf } from "../people/arms";
 import { carOf } from "../play/guest";
 import {
   A_DAY,
@@ -79,7 +78,7 @@ export class Aims {
     const at = this.islandAt(from.x, from.y);
     const home = at < islands.length ? at : 0;
     const can = (kind: HitKind) => {
-      if (kind === "store") return hasGun(v);
+      if (kind === "store") return v.hasGun;
       if (kind === "boat") return this.water.all.length > 1;
       // Without any police there is nothing to it.
       if (kind === "supply") return police && this.leafShops(home).length > 0;
@@ -331,6 +330,3 @@ function lengthOf(way: readonly number[]): number {
   }
   return sum;
 }
-/** They have something to shoot with, so they can hold up a shop (row 110). */
-const hasGun = ({ gear }: Visitor): boolean =>
-  gear.some((bullets, n) => bullets !== NONE && threatOf(n) >= 2);

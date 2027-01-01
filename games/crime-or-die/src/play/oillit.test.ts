@@ -11,6 +11,7 @@ import { POOL } from "./shells";
 import type { Patch } from "./slick";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
+import type { Vessel } from "./vessel";
 
 const city = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
@@ -74,8 +75,12 @@ describe("a flamethrower", () => {
 });
 
 describe("a burning bottle", () => {
-  const lands = (h: number, shop: number) => {
+  /** It goes twelve metres. `deck`: they stand on a ship that reaches so far, and that is as high as they are. */
+  const lands = (h: number, shop: number, deck = 0) => {
     const { me, town, oil } = start();
+    vi.spyOn(town.systems.ships, "under").mockImplementation((x, y, high) => {
+      return high === h && Math.hypot(x - HERE.x, y - HERE.y) < deck ? ({} as Vessel) : null;
+    });
     const light = vi.spyOn(oil, "light").mockReturnValue(false);
     vi.spyOn(town, "closest").mockReturnValue(null);
     vi.spyOn(town.spread, "light").mockImplementation((() => {}) as never);
@@ -96,5 +101,13 @@ describe("a burning bottle", () => {
   test("but not in a shop, or up on a bridge", () => {
     expect(lands(0, 77).calls).toEqual([]);
     expect([lands(1.49, 0), lands(1.5, 0)].map(({ calls }) => calls.length)).toEqual([1, 0]);
+  });
+
+  test("off the deck of a ship it falls to the sea, and burns on that deck when it stays there", () => {
+    const [beside, aboard] = [lands(6, 0, 11.9), lands(6, 0, 12.1)];
+    expect([beside.pool?.h, beside.calls.length]).toEqual([0, 1]);
+    expect([aboard.pool?.h, aboard.calls.length]).toEqual([6, 0]);
+    // From a bridge, where there is no deck at all, it stays as high as it was.
+    expect(lands(6, 0).pool?.h).toBe(6);
   });
 });

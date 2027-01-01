@@ -98,7 +98,7 @@ function picture(
 }
 /** The same for a job about a ship: a ring on the mat before its door, and a wide one on the water where it has to stop. */
 function onShip(life: Life, { job, hero, town }: World, clock: number) {
-  const vessel = town.ships.all.find((v) => town.numbered(job?.ship?.[0] ?? 0) === v.car);
+  const vessel = town.systems.ships.all.find((v) => town.numbered(job?.ship?.[0] ?? 0) === v.car);
   for (const [what, x, y] of job?.marks ?? []) {
     if (what === "door" && vessel) {
       // Their own page knows better where the ship is than the last message.

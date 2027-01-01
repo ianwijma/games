@@ -250,7 +250,7 @@ export class Shells {
       return;
     }
     // Off the deck of a ship it falls down to the sea.
-    const { ships } = town;
+    const { ships } = town.systems;
     const falls = s.shop === 0 && ships.under(s.x, s.y, s.h) && !ships.under(x, y, s.h);
     const h = falls ? 0 : s.h;
     this.pools.push({ x, y, h, left: POOL_BURNS, by: s.by, shop: s.shop, wide: POOL });

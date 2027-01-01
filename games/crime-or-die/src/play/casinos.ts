@@ -78,7 +78,7 @@ export class Casinos {
   private readonly houses = new Map<string, House>();
   private readonly games = new Map<string, Game>();
   private readonly seated = new Map<Guest, Seated>();
-  constructor(private readonly town: Town) {}
+  constructor(protected readonly town: Town) {}
 
   /** Every city and every day has luck of its own. And what they can lose follows from the day, when there are any. */
   today({ quota, alone, throws }: Day) {
@@ -103,7 +103,7 @@ export class Casinos {
   }
 
   /** Whether they play somewhere. */
-  has(by: Guest): boolean {
+  plays(by: Guest): boolean {
     return this.seated.has(by);
   }
   /** Whether somebody sits there. */
@@ -129,7 +129,7 @@ export class Casinos {
     if (this.bans.some((b) => b.who === nameOf(by) && b.shop === shop.key)) return false;
     const [x, y] = onMapOf(unit, at.a, at.b);
     if (Math.hypot(x - by.hero.x, y - by.hero.y) > REACH) return false;
-    this.stand(by);
+    this.getsUp(by);
     const house = this.houseOf(shop, level);
     const game = this.gameOf({ unit, place }, shop, house);
     game.sit(stool, nameOf(by));
@@ -138,6 +138,10 @@ export class Casinos {
   }
   /** They get up. What still turned for them they get now. */
   stand(by: Guest) {
+    this.getsUp(by);
+  }
+  /** Under a name of its own, because `sit` does it too: on a page `stand` sends. */
+  private getsUp(by: Guest) {
     const s = this.seated.get(by);
     if (!s) return;
     this.seated.delete(by);
@@ -314,7 +318,7 @@ export class Casinos {
     this.bans.push({ who: nameOf(who), shop: shop.key, door: door ?? 0, until });
   }
   /** Behind which doors they are not welcome any more. */
-  barred(who: Guest): number[] {
+  barred(who: Guest): readonly number[] {
     if (this.bans.length === 0) return [];
     return this.bans.flatMap((b) => (b.who === nameOf(who) && b.door > 0 ? [b.door] : []));
   }

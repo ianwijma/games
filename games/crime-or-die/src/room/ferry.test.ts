@@ -1,5 +1,6 @@
 /** Two friends on the ferry, over the wire (rows 493 to 496): each sees the other on the spot where they really are, at 90 km/h too. */
 import { expect, test, vi } from "vitest";
+import { STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { withQuays } from "../map/quays";
@@ -39,7 +40,7 @@ function open(late: number) {
   };
   /** Where on the deck that is, on the page of this player and as that page shows the ferry. */
   const onPage = (n: number, o: { x: number; y: number }) => {
-    const { ships } = me(n).town;
+    const { ships } = me(n).town.systems;
     const { flow } = pages[n] as Page;
     return onDeckFrom(ferries.at(0, ships.clock ?? flow.time), o.x, o.y);
   };
@@ -84,6 +85,23 @@ test("on foot each stays on their spot, in the town and on the page of the other
   expect(worst).toBeLessThan(0.15);
 });
 
+test("in the town a ferry goes on in every step, and not once for all steps of a tick", () => {
+  const { room, town } = open(0.12);
+  const moments: (number | null)[] = [];
+  const { begin } = town;
+  const spy = vi.spyOn(town, "begin").mockImplementation(function (this: typeof town) {
+    moments.push(town.systems.ships.clock);
+    begin.call(town);
+  });
+  const from = room.live.time;
+  room.run(TICK * 3);
+  spy.mockRestore();
+  const many = Math.round((TICK * 3) / STEP);
+  const each = Array.from({ length: many }, (_, k) => expect.closeTo(from + (k + 1) * STEP, 6));
+  expect(moments).toEqual(each);
+  expect(room.live.time).toBeCloseTo(from + TICK * 3, 6);
+});
+
 test("a page says of which moment it speaks on a ferry, and only there", () => {
   const { room, pages, put } = open(0.12);
   const [, page] = pages as [Page, Page];
@@ -111,8 +129,8 @@ test("a fire on its deck, and what somebody dropped there, sail along on every p
     top = Math.max(top, Math.abs(ferries.at(0, room.live.time).v));
     for (const [o, now] of [
       [town, room.live.time],
-      [me(0).town, me(0).town.ships.clock ?? 0],
-      [me(1).town, me(1).town.ships.clock ?? 0],
+      [me(0).town, me(0).town.systems.ships.clock ?? 0],
+      [me(1).town, me(1).town.systems.ships.clock ?? 0],
     ] as const) {
       const [fire] = o.shells.pools;
       const kit = o.supplies.all.find((d) => d.what === "bullets" && d.h > 1);
@@ -133,7 +151,7 @@ test("one of them takes the wheel, and the other one stays on deck, on both page
   put(1, -11, 6.6);
   // Until it sails at full speed.
   for (let k = 0; k < 60 && Math.abs(ferries.at(0, room.live.time).v) < 20; k++) room.run(1);
-  const before = me(1).town.ships.onFerry(me(1).hero.x, me(1).hero.y, me(1).hero.h);
+  const before = me(1).town.systems.ships.onFerry(me(1).hero.x, me(1).hero.y, me(1).hero.h);
   expect(before?.toShip(me(1).hero.x, me(1).hero.y)[0]).toBeCloseTo(-11, 0);
   expect(me(0).within()?.helm).toBe(true);
   expect(me(0).use()).toBe(true);
@@ -142,7 +160,7 @@ test("one of them takes the wheel, and the other one stays on deck, on both page
     room.run(TICK);
     const { x, y, h, swims } = me(1).hero;
     if (swims || h < 1) falls++;
-    const on = me(1).town.ships.onFerry(x, y, h);
+    const on = me(1).town.systems.ships.onFerry(x, y, h);
     const [a, b] = on?.toShip(x, y) ?? [99, 99];
     worst = Math.max(worst, Math.hypot(a + 11, b - 6.6));
   }

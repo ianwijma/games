@@ -210,6 +210,7 @@
       "room/pagesystems.ts": ["rules", "page"],
       "room/parts.ts": ["wire"],
       "room/handlers.ts": ["host"],
+      "room/cityparts.ts": ["host"],
       "room/roundparts.ts": ["round"],
       "room/acts.ts": ["round"],
       "room/tells.ts": ["round", "page"],
@@ -217,6 +218,7 @@
       "room/lines.ts": ["hud"],
       "room/boardparts.ts": ["hud"],
       "draw/drawers.ts": ["draw"],
+      "draw/hulls.ts": ["draw"],
       "draw/mapmarks.ts": ["marks"],
       "sound/parts.ts": ["sound"],
       "designer/hudparts.ts": ["hud"],
@@ -245,6 +247,7 @@
     "room/boardpart.ts": ["room/boardparts.ts"],
     "sound/part.ts": ["sound/parts.ts"],
     "draw/part.ts": ["draw/drawers.ts"],
+    "draw/hullpart.ts": ["draw/hulls.ts"],
     "draw/markpart.ts": ["draw/mapmarks.ts"]
   },
   "pure": ["map", "drive", "sky", "level", "score", "people", "shops", "traffic", "casino", "play"],
@@ -358,7 +361,6 @@
       "scenes/snap.ts": ["short"]
     },
     "scenes/kit.ts": { "scenes/door.ts": ["PLAIN"] },
-    "sound/hums.ts": { "sound/hums/horns.ts": ["abandons"] },
     "traffic/flow.ts": { "drive/vehicles.ts": ["TRAILERS"] }
   },
   "typeCircles": [
@@ -375,7 +377,6 @@
       "play/branches.ts",
       "play/casinos.ts",
       "play/concourse.ts",
-      "play/crew.ts",
       "play/cutters.ts",
       "play/dealers.ts",
       "play/depths.ts",
@@ -383,7 +384,6 @@
       "play/drivers.ts",
       "play/fight.ts",
       "play/floor.ts",
-      "play/guards.ts",
       "play/hoses.ts",
       "play/part.ts",
       "play/patrol.ts",
@@ -393,11 +393,9 @@
       "play/security.ts",
       "play/shards.ts",
       "play/shells.ts",
-      "play/ships.ts",
       "play/shots.ts",
       "play/shove.ts",
       "play/solid.ts",
-      "play/spills.ts",
       "play/spread.ts",
       "play/strays.ts",
       "play/supplies.ts",
@@ -417,7 +415,7 @@
       "play/nearby/bites.ts",
       "play/nearby/drivenin.ts"
     ],
-    ["room/aims.ts", "room/city.ts"],
+    ["room/aims.ts", "room/city.ts", "room/cityparts.ts"],
     ["room/pagesystems.ts", "room/part.ts"],
     [
       "traffic/belonging.ts",

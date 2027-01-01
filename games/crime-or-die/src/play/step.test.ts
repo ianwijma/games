@@ -205,7 +205,7 @@ describe("the order of a step", () => {
     move();
     const raft = { way: 0, toMap: () => [HERE.x, HERE.y], toOwn: () => [0, 0] } as never;
     me.stood = { on: raft, a: 0, b: 0, way: 0, x: me.hero.x, y: me.hero.y, car: null };
-    vi.spyOn(town.ships, "now").mockImplementation((on) => {
+    vi.spyOn(town.systems.ships, "now").mockImplementation((on) => {
       notes("goes along")();
       return on;
     });

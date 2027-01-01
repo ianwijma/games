@@ -272,7 +272,7 @@ function saysCamera({ s: { view, now }, keeps: { lens: l }, resized }: Steps): s
     `floor ${l.level ?? "none"} ${list([l.storey.now, l.storey.from, l.storey.since])} climb ${round(l.climb)}`,
     `zoom ${list([l.zoom, l.zoomed])} aimed ${list([l.aimed.times, l.aimed.at])}`,
     `drove ${l.drove} woke ${l.woke} ${round(l.wakes)}`,
-    `step ${round(view.stepAt(now))} ships ${round(play?.town.ships.clock ?? 0)}`,
+    `step ${round(view.stepAt(now))} ships ${round(play?.town.systems.ships.clock ?? 0)}`,
   ].join(" | ");
 }
 /** How sharp the picture is from every height, on every kind of screen. */

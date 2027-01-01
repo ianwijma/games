@@ -179,7 +179,7 @@ test("how high they stand then: on what holds the car, or else on the street, or
   expect(low(5)).toBe(5);
   carries.mockReturnValue(false);
   // On a ferry the closest street can be far away.
-  vi.spyOn(town.ships, "onFerry").mockReturnValue({} as Vessel);
+  vi.spyOn(town.systems.ships, "onFerry").mockReturnValue({} as Vessel);
   expect(low(5)).toBe(5);
   expect(join.mock.lastCall?.[4]).toBe(4000);
 });
@@ -325,7 +325,7 @@ test("who is shot falls out on the side of their seat, with some speed of the ca
   const flies = close(6, 3 - 2.4 + 1.6);
   expect(falls("merrow", left)).toEqual([close(a, -off), flies, 0]);
   // Up on a deck they lie on the deck.
-  vi.spyOn(town.ships, "onFerry").mockReturnValue({} as Vessel);
+  vi.spyOn(town.systems.ships, "onFerry").mockReturnValue({} as Vessel);
   expect(falls("merrow", left, { h: 4 })[2]).toBe(4);
   // A wall on that side: then on the other one. On both: then there anyway.
   const wall = { x: HERE.x + a, y: HERE.y - off, dir: 0, long: 1, wide: 0.5 };
@@ -351,7 +351,7 @@ test("who is shot falls out on the side of their seat, with some speed of the ca
 
 test("they lie at the height of the deck already when the blow comes, or their blood is on the street below", () => {
   const { town, make } = start();
-  vi.spyOn(town.ships, "onFerry").mockReturnValue({} as Vessel);
+  vi.spyOn(town.systems.ships, "onFerry").mockReturnValue({} as Vessel);
   const lows: number[] = [];
   vi.spyOn(town, "runDown").mockImplementation((w) => lows.push(w.low) > 0);
   const car = make("merrow", 1, { driven: true, h: 4 });
@@ -427,7 +427,7 @@ test("one after the other, and not off a ferry or a boat unless it burns", () =>
   hidden(town).empties(waits);
   expect(letOut).toHaveBeenCalledTimes(1);
   for (const says of [
-    () => vi.spyOn(town.ships, "has").mockReturnValue(true),
+    () => vi.spyOn(town.systems.ships, "has").mockReturnValue(true),
     () => vi.spyOn(town.systems.ferrycars, "keeps").mockReturnValue(true),
   ]) {
     letOut.mockClear();
@@ -508,7 +508,7 @@ test("then it is theirs: nobody steers it any more, the deck is empty, and who s
   const { town, flow, me, make } = start();
   const alarm = vi.spyOn(flow.people, "alarm");
   const jump = vi.spyOn(town, "allJump");
-  const letGo = vi.spyOn(town.ships, "letGo");
+  const letGo = vi.spyOn(town.systems.ships, "letGo");
   const car = make("merrow", 0, { driven: true, idle: 9, wild: true });
   town.board(me, car);
   expect(car).toMatchObject({ driven: false, idle: 0, wild: false, by: me });

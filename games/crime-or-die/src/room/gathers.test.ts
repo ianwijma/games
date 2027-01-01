@@ -1006,10 +1006,11 @@ describe("what they hear of themselves", () => {
     const { town } = live;
     const [table, job] = [{ game: "one", sum: 3 } as never, { part: 0.5, can: "take" } as never];
     const watched = { nerves: 1, blind: false, card: 5, told: true } as const;
+    const { casinos } = town.systems;
     const asked = [
-      vi.spyOn(town.casinos, "view").mockImplementation((by) => (by === ann ? table : null)),
-      vi.spyOn(town, "watched").mockImplementation((by) => (by === ann ? watched : null)),
-      vi.spyOn(town, "barred").mockImplementation((by) => (by === ann ? [4, 5] : [])),
+      vi.spyOn(casinos, "view").mockImplementation((by) => (by === ann ? table : null)),
+      vi.spyOn(casinos, "watched").mockImplementation((by) => (by === ann ? watched : null)),
+      vi.spyOn(casinos, "barred").mockImplementation((by) => (by === ann ? [4, 5] : [])),
       vi.spyOn(town.systems.jobs, "sight").mockImplementation((by) => (by === ann ? job : null)),
       vi.spyOn(town.supplies, "bagsFor"),
     ];

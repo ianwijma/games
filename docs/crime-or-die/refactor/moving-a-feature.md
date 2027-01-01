@@ -103,6 +103,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 - **Write that test first, and plant against it alone.** For hiding in bins the full run took 22 seconds so, with 112 of 119 seen. Against the old test, that
   makes a town each time, it had no end after 11 minutes: without `--fast` everything that it misses gets a process of its own. So ask the old test only
   about what the new one missed.
+- **A small thing in a slow file gets a test on paper of its own,** and not the stored pictures. `draw/loose.test.ts` has how a container floats: 29 of 29 in a second. Against the pictures the planter had no end,
+  and no picture had a container in the water at all.
 - **Look first at what a page does by itself, and at what it answers.** A report that goes missing is seen nearly always, that hardly ever.
 - **Pins:** let the test print the values, and put them in the `.json` with `Write`. Never `PINS=write`, and never again after this step.
 - **A code of all numbers only holds for the first ten seconds of traffic.** The last digit of a sine and of a power differs per version of Node: GitHub has 24, and a pin made with 22 was red there. That grows
@@ -217,6 +219,12 @@ best proof there is. The getter and the names in the tests go last, in a commit 
 the code. With the getter left there all six test files pass as they were: the reviewer tried it. A town that a test makes up gets both names:
 `{ races, systems: { races } }`.
 
+**Do a hundred places ask it, as `town.ships`?** Then a program gives them the new name: `scripts/refactor/ships-names.mjs` did 127. It asks TypeScript what stands before the dot, so only a town counts. Take the getter
+away after it, and the compiler names who takes it apart, as `const { ships } = town`. It does not see a town that a test makes up behind `as never`: only running that test does.
+
+**And test who asks your list, not only what is in it.** Both findings of the review of the ships' drawing were that: with the question to the list taken out of `draw/rounds.ts` a ship far away was gone, and all was green.
+The same for who asks your system from outside, such as a burning bottle that flies off a deck: `play/oillit.test.ts`.
+
 - **A feature without a class needs none.** The rules of the garage are only functions, and what it keeps is in the head of the round. Then `rules.ts` has those
   functions as they are, without a line in `SYSTEM_CLASSES`, and there is no class for a page either. Do not make one only for the table above. `page.ts` is there when
   it does something with an event.
@@ -315,6 +323,19 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **What lends something to a part keeps its shape.** `Machines` of a player holds a `yard`, and that is in the fingerprint with all that is in it. `MOVED` cannot put back what is gone. So
   the yard stayed, and only who makes it moved: `new Machines(yardOf(this))`.
 
+**What only the owner's device has of it, beside the town.** The hit list (X34) was the first with that: `Aims` finds the places of the jobs. `LiveCity` in `room/city.ts` made it by name, and a hub may take no
+value of a feature. So there is a list, `room/cityparts.ts`, and the class stands in `host.ts` of your folder:
+
+| Your class                                                                | Its list                            |
+| ------------------------------------------------------------------------- | ----------------------------------- |
+| Gets the town, and may begin again after every night                      | `SYSTEM_CLASSES` in `systems.ts`    |
+| Needs the live city (`housesOn`, `parks`, `robbed`), and outlives a night | `CITY_PARTS` in `room/cityparts.ts` |
+
+- **It stays a field of `LiveCity` with its own name,** `live.aims`, made at the same moment. So the fingerprint, the door and the tests change nothing but an import.
+- **Both have to be so.** With only one of the two it is a system, and a page can have a class of its own for it. Here a page has nothing.
+- Safehouses (X25), garages (X30) and dealers (X31) may need it: `sendsOut`, `ownCar` and `hides` are methods of `LiveCity` today.
+- **A picture that two apps show goes down to `designer/`,** because an app takes no values from `room/`: that of a car is in `designer/carpicture.tsx`, for the hit list and the cars that somebody wants (X31).
+
 **Your part of the message.** Every stretch of it is a `WirePart` in `room/wire/` already, with all four, and stands in all three lists. So:
 
 1. **Your piece in `room/mirror/` becomes the class of your page.** Its `hears` goes along as it is, `this.page` becomes `this.town`.
@@ -410,10 +431,12 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 - **The tests that you wrote in step 1 belong in the plan too.** The guard and the proof are green when you forget one, and then it stays behind in its old folder.
 - **A test of another feature can take your class.** The trial run names it. Give it a fake before the run, and look that one test outside both folders still walks through the two real ones:
   `indoors.test.ts` does that for the hotels and the burglary.
+- **A test file about two features is cut before the run,** or the proof does not hold. `scripts/refactor/ships-tests.mjs` takes one `describe` out, word for word, with the helpers and the imports that it uses. For
+  another feature only `CUTS` at its top changes.
 - **With the formatter the tree of the run is another one than without it.** Say in the text of the pull request which of the two you give, or a reviewer who makes the run again finds a difference.
 
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
-its example, and no test of the game says so.
+its example, and no test of the game says so. A new list for a layer that has one already shows there too, and not when you run only the guard.
 
 **And the lint, that `npm run check` does not do.** Between 266 warnings nobody sees the one error, so ask for errors only, from the top of the repository. It also looks at the
 tables in documents. Two pull requests were red by the width of a table, after "lint is green":
@@ -447,7 +470,7 @@ git cherry-pick <by hand> <the guide>                    # what came after the r
 ```
 
 **Develop moved while it is open?** Then one merge commit is enough, and no new run: the proof of the run stays true for its own commit. In each list both lines stay, in the order of the game. A
-pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs. **Run the
+pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs. So it goes for a folder on top of another pull request, as soon as that one is in: `git rev-parse HEAD^{tree}` before and after says that no file changed. **Run the
 types and the lint after every merge,** also after one without a conflict. The types see an import of a name that moved. An import that nobody uses any more is an error of the lint only in the lists that
 `biome.json` names, and in all other files a warning: so for the files that you changed, read the warnings too.
 
@@ -644,10 +667,14 @@ Which line is for whom:
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `pierholes.ts`: `viewground.ts` paints the holes |
 
 **`draw/room/holes.ts`, with `drawHoles`, goes along with `fronts` as a whole file:** nobody else takes it, and it has those three from `room/broken.ts`. It draws windows that are out too, so ask X20 (glass) first. The
-`drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
+`drawHoles` of `features/ships/draw-wreck.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
 the hook of who works one is in `me`, with whoever plays.
+
+**A drawing that a hub needs in the middle of its own (X07)** is no drawer. `loose.ts` lays a boat in the water, draws it, and goes on with the next. For the ships there is a list for that, `draw/hulls.ts`, asked by the name
+of the vehicle, and `draw/hullpart.ts` says what one is. **Such a list is right when two hubs ask for the same thing, and a next feature can use it too,** as the boats (X10) can. Only one place asks, and nobody comes after you? Then the file stays in
+`draw/`, as with the cranes. It is a look-up and no walk along a list: it is asked in every picture, for each loose boat and for each container ship far away.
 
 ## What the pilot did not prove
 

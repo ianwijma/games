@@ -111,7 +111,7 @@ export class Transit extends Part {
   /** The ferry they are on, by themselves or in a car. */
   ferry(): Sailing | null {
     const { hero, town } = this.me;
-    return town.ships.ferryUnder(carOf(hero) ?? hero);
+    return town.systems.ships.ferryUnder(carOf(hero) ?? hero);
   }
   /** Where the ferry leaves, for the maps and for "Go to". `to`: the island it goes to. */
   get landings(): { n: number; to: string; x: number; y: number }[] {

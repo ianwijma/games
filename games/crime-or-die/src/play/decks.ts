@@ -1,7 +1,7 @@
 /**
  * The decks that somebody can walk on (feedback 211 and 330): the container ship, the Tax Haven, the ferry and the barge. Each has a
- * plan in metres of its own: `a` along it to the bow, `b` to the right. The pictures in `draw/ship.ts`, `draw/yachts.ts` and
- * `draw/rounds.ts` follow the same plans. How such a plan lies on the map: see `vessel.ts`. No screen.
+ * plan in metres of its own: `a` along it to the bow, `b` to the right. The pictures in `features/ships/draw-hull.ts`,
+ * `draw/yachts.ts` and `draw/rounds.ts` follow the same plans. How such a plan lies on the map: see `vessel.ts`. No screen.
  */
 import { type Vehicle, vehicleOf } from "../drive/vehicles";
 

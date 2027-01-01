@@ -74,7 +74,7 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   Object.assign(hero, { car: null, rides: null });
   machines.holds = null;
 
-  const { shells, systems, ships, effects } = mirror;
+  const { shells, systems, effects } = mirror;
   // Away from the cars, so nothing stops it.
   shells.launch(me, numberOfArm("rocket"), { ...HERE, h: 0, dir: -Math.PI / 2 }, 30, me.near, 0);
   numbered(10).sunk = 0.1;
@@ -96,7 +96,7 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   changes(must(mirror.systems.rafts.all[0]), "x", "a raft floats");
   changes(must(systems.oil.all[0]), "old", "the oil gets wider");
   changes(numbered(10), "sunk", "10 goes down");
-  says(ships, "drags", (people: [], bags: []) => {
+  says(systems.ships, "drags", (people: [], bags: []) => {
     return `decks, with ${people.length} people and ${bags === mirror.bags ? "the" : "other"} bags`;
   });
   says(mirror, "dirty", () => "the blood");

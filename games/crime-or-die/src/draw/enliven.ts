@@ -54,7 +54,7 @@ export function enliven(me: Viewed, view: Bounds, floor: number): boolean {
   // because their clock stands still.
   park(me, me.play);
   // At the moment of the last step, as whoever stands on it.
-  alive.sails = me.play?.town.ships.clock ?? null;
+  alive.sails = me.play?.town.systems.ships.clock ?? null;
   alive.fill(flow, me.moment, view, camera.height, people);
   const { play, indoors } = me;
   if (play || indoors.peeked) {

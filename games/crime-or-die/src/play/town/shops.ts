@@ -47,7 +47,7 @@ export function tally(
   [own.bruises, own.struck] = [own.bruises + much, now];
   if (own.bruises < 100) return { down: false, again: false };
   // In a casino everybody looks at that now, and not at the tables.
-  if (by) town.casinos.scene(by);
+  if (by) town.systems.casinos.scene(by);
   const again = now - own.floored < IN_A_ROW;
   [own.bruises, own.floored] = [0, now];
   if (hurts || again) own.until = now + HURT;

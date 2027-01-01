@@ -18,6 +18,7 @@
  * **A boat race has nothing in here.** Its line on the screen says when it is heard: see `features/races/sound.ts`.
  */
 import { rotor } from "../features/helicopters/sound";
+import { alarm } from "../features/ships/sound";
 import { climbs, door, falls, pain, ride, swims } from "./ears/body";
 import { dents, seat, slams } from "./ears/cars";
 import { combo, found, money, table } from "./ears/money";
@@ -48,6 +49,6 @@ export const EARS: readonly (() => Ear)[] = [
 export const HUMS: readonly (() => Hum)[] = [
   ...[engines, sirens, rotor, jets],
   ...[burning, hoses, flamers, barrels],
-  ...[horns, honks],
+  ...[horns, alarm, honks],
   ...[places, rain, storm, rails, train],
 ];

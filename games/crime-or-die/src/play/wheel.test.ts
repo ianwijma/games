@@ -144,7 +144,7 @@ describe("at the wheel of a boat", () => {
   test("of a ship they stand on its bridge, and nothing throws them off that", () => {
     const { town, hero, car, move, holdOn, hurt } = sails("debtor");
     const toMap = vi.fn(() => [HERE.x + 5, HERE.y - 6]);
-    const of = vi.spyOn(town.ships, "of").mockReturnValue({ toMap } as never);
+    const of = vi.spyOn(town.systems.ships, "of").mockReturnValue({ toMap } as never);
     move();
     expect(hero).toMatchObject({ x: HERE.x + 5, y: HERE.y - 6, h: SHIP.deck });
     expect([hero.dx, hero.dy]).toEqual([expect.closeTo(NOSE.dx, 9), expect.closeTo(NOSE.dy, 9)]);
@@ -159,7 +159,7 @@ describe("at the wheel of a boat", () => {
 
   test("of a yacht with a deck they sit in it as in any other boat", () => {
     const { town, hero, car, move, holdOn } = sails("tax-haven");
-    vi.spyOn(town.ships, "of").mockReturnValue({ toMap: () => [0, 0] } as never);
+    vi.spyOn(town.systems.ships, "of").mockReturnValue({ toMap: () => [0, 0] } as never);
     move();
     expect(hero).toMatchObject({ x: car.x, y: car.y, h: 0 });
     expect(holdOn).toHaveBeenCalledTimes(1);

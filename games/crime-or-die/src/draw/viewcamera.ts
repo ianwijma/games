@@ -115,7 +115,7 @@ export function runPlay(me: Viewed, play: World, wide: number) {
   me.played = Math.max(me.played, me.moment - 0.1);
   while (me.played + STEP <= me.moment) {
     me.played += STEP;
-    play.town.ships.clock = me.played;
+    play.town.systems.ships.clock = me.played;
     play.step(me.wish());
   }
   enter(me, play, passed);

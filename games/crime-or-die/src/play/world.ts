@@ -13,6 +13,8 @@ import { Chores } from "../features/jobs/player";
 import type { JobSight } from "../features/jobs/types";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
+import { OnDeck } from "../features/ships/player";
+import type { Way } from "../features/ships/types";
 import type { System } from "../map/types";
 import { ARMS, type Gear, threatOf } from "../people/arms";
 import { type Friend, painOf } from "../people/health";
@@ -43,7 +45,6 @@ import type { Muzzle } from "./muzzle";
 import type { Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
-import type { Way } from "./ships";
 import { Town } from "./town";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
@@ -73,7 +74,6 @@ import { Helping } from "./world/helping";
 import { Hopping } from "./world/hopping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
-import { OnDeck } from "./world/ondeck";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
@@ -926,7 +926,7 @@ export class World extends Indoors implements Guest {
     this.deck.stands();
   }
 
-  // --- On a deck, or on a part of a pier that floats: see `world/ondeck.ts` ---
+  // --- On a deck, or on a part of a pier that floats: see `features/ships/player.ts` ---
 
   get stood(): OnDeck["stood"] {
     return this.deck.stood;
