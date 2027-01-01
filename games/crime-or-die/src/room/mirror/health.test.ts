@@ -1,5 +1,6 @@
 /** Helping a friend up, on paper: what a page sends, and when somebody gets up by the number that comes down. For two pages side by side. */
 import { expect, test } from "vitest";
+import { Mirror } from "../mirror";
 import type { PageHost } from "../part";
 import { FirstAidOnPage } from "./health";
 
@@ -41,6 +42,24 @@ test("they get up by another number, once, and not by the first one or the same"
   one.aid.knows(9);
   one.aid.hears(9);
   expect(one.did).toEqual(["up"]);
+});
+
+test("who was caught and helped up in one message is caught: nobody gets out of a cell by it", () => {
+  const { aid, did, me } = page();
+  const jailed = { ...me, jailed: () => did.push("jailed") };
+  /** The page itself, with only what it looks at for that. */
+  const mirror = Object.create(Mirror.prototype) as Mirror;
+  Object.assign(mirror, {
+    ...{ me: jailed, systems: { health: aid }, jails: 0, reports: [], first: 1, paid: 0 },
+    renumber: () => did.push("renumber"),
+  });
+  const near = { ack: 0, money: 7, car: 0, along: 0 };
+  mirror.hearsPlayer({ ...near, helped: 1, jails: 1 });
+  expect(did).toEqual(["jailed", "up", "renumber"]);
+  mirror.hearsPlayer({ ...near, helped: 2, jails: 1 });
+  expect(did.slice(3)).toEqual(["up", "renumber"]);
+  mirror.hearsPlayer({ ...near, helped: 2, jails: 1 });
+  expect(did.slice(5)).toEqual(["renumber"]);
 });
 
 test("a page that begins at 0 knows of nothing, and without a player in the city nobody gets up", () => {

@@ -143,6 +143,22 @@ test("who is down leaves while a friend helps them: they come back as they were,
   expect([how(1), inTown(1).money]).toEqual(["up", 200]);
 });
 
+test("a page that reloads does not get up by the help of before, and does by the next", () => {
+  const { room, me, inTown, put, helps, comesBack, how } = open(3);
+  me(1).hurt(200);
+  put(0, 10.8);
+  room.run(0.5);
+  helps([0], HELP_TIME + 0.5);
+  expect([how(1), inTown(1).helped]).toEqual(["up", 1]);
+  me(1).hurt(200);
+  room.run(0.5);
+  // The town never saw them leave, so it goes on counting.
+  comesBack(1);
+  expect([how(1), inTown(1).helped]).toEqual(["down", 1]);
+  helps([0], HELP_TIME + 0.5);
+  expect([how(1), inTown(1).helped]).toEqual(["up", 2]);
+});
+
 test("who gave up leaves before they wake up: one bag, and no second one when they are back", () => {
   const { room, me, inTown, leaves, comesBack, bags, how } = open(2);
   me(1).hurt(200, "fall");

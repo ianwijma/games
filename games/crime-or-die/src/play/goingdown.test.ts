@@ -62,6 +62,17 @@ describe("something hurts them", () => {
     expect(ends.mock.calls).toEqual([["wire"]]);
   });
 
+  test("going down goes by the name on the player, when it is already said why, and only for the last bit", () => {
+    const { me } = start();
+    const lies = vi.spyOn(me, "collapse").mockImplementation(() => {
+      expect(me.how).toBe("blast");
+    });
+    me.hurt(99, "car");
+    expect([lies.mock.calls.length, me.how]).toEqual([0, "other"]);
+    me.hurt(1, "blast");
+    expect(lies).toHaveBeenCalledTimes(1);
+  });
+
   test("what throws them is why it hurts for a moment", () => {
     const { me, town } = start();
     me.throws("car");
@@ -449,6 +460,47 @@ describe("in every step", () => {
       expect(burns(lit, true)).toEqual(["down", HELP_WINDOW - STEP, 0]);
       expect(burns(lit, false)).toEqual(["gone", HOSPITAL - STEP, 1]);
     }
+  });
+
+  test("who lies there since a moment ago catches fire all the same, and who is up stays on their feet", () => {
+    const { me, hero, town, waits, step } = start();
+    waits();
+    const lit = vi.spyOn(me.mess, "ignite").mockImplementation(() => {});
+    hero.down = 0;
+    step();
+    expect([hero.down, lit.mock.calls.length]).toEqual([0, 0]);
+    vi.spyOn(me.mess, "burns").mockReturnValue(true);
+    vi.spyOn(town.shells, "holds").mockReturnValue(true);
+    vi.spyOn(town.systems.oil, "heat").mockReturnValue(7);
+    step();
+    expect([hero.down, me.vitals.condition, lit.mock.calls.length]).toEqual([0, "up", 2]);
+    me.vitals.health = STEP / 100;
+    lit.mockClear();
+    step();
+    expect([me.vitals.condition, lit.mock.calls.map(([who]) => who === hero)]).toEqual([
+      "down",
+      [true, true],
+    ]);
+  });
+
+  test("first the fire on them, then petrol, then oil: each is asked after what the one before did", () => {
+    const { me, town, step } = start();
+    me.score = 0;
+    const asked: [string, number][] = [];
+    const left = () => Math.round((FULL - me.vitals.health) / STEP);
+    vi.spyOn(me.mess, "burns").mockImplementation(() => asked.push(["on them", left()]) > 0);
+    vi.spyOn(town.shells, "holds").mockImplementation(() => asked.push(["petrol", left()]) > 0);
+    vi.spyOn(town.systems.oil, "heat").mockImplementation(() => {
+      asked.push(["oil", left()]);
+      return 7;
+    });
+    step();
+    expect(asked.slice(0, 3)).toEqual([
+      ["on them", 0],
+      ["petrol", BURNS],
+      ["oil", BURNS + POOL_HURTS],
+    ]);
+    expect(left()).toBe(BURNS + POOL_HURTS + 7);
   });
 
   test("what burns somebody else in the same town does nothing to them", () => {
