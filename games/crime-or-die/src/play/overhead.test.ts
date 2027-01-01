@@ -6,9 +6,11 @@ import { expect, test, vi } from "vitest";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
+import { numberOfArm } from "../people/arms";
 import { CREW, lookOf } from "../people/folk";
 import type { Flying } from "./chopper";
 import type { Loose } from "./loose";
+import type { Muzzle } from "./muzzle";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 
@@ -47,6 +49,28 @@ test("a shot at the helicopter shows where it is, and not when there is none or 
   helicopters.hit(5, me);
   expect(show).toHaveBeenCalledWith({ kind: "glass", x: air.x, y: air.y, h: 9, size: 1 });
   expect(hit).toHaveBeenCalledWith(5, me);
+});
+
+test("a bullet and a rocket meet it up to 1.9 metres from its middle", () => {
+  const meets = (dy: number) => {
+    const { town, me, helicopters } = start();
+    const air = { x: HERE.x + 6, y: HERE.y + dy, h: 9, falls: false } as Flying;
+    vi.spyOn(helicopters, "flying", "get").mockReturnValue(air);
+    const from = { x: HERE.x, y: HERE.y, h: 0, dir: 0 };
+    const fight = me.fight as unknown as { upTo(from: Muzzle, reach: number): number | null };
+    const hit = vi.spyOn(helicopters, "hit").mockImplementation(() => {});
+    town.launch(me, numberOfArm("rocket"), from, 20);
+    for (let k = 0; k < 90; k++) town.systems.shells.step();
+    return [fight.upTo(from, 20) !== null, hit.mock.calls.length];
+  };
+  expect([meets(1.85), meets(-1.85)]).toEqual([
+    [true, 1],
+    [true, 1],
+  ]);
+  expect([meets(1.95), meets(-1.95)]).toEqual([
+    [false, 0],
+    [false, 0],
+  ]);
 });
 
 test("its bullet hits a player who is close enough, outside, and in the open", () => {
