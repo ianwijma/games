@@ -4,15 +4,16 @@
  * What people play with has its own pins: `gamethings.test.ts`.
  *
  * Whoever only moves this code changes none of them. When a change is meant, its new code goes into that file in the same commit: the
- * test says it. A new thing gets a line in there too.
+ * test says it, and for many at once see `map/testpins.ts`. A new thing gets a line in there too.
  */
 import { expect, test } from "vitest";
+import { pinsIn } from "../map/testpins";
 import { THING_SIZE, type ThingName } from "../shops/kind";
 import games from "./gamethings.json";
 import { drawThing, MOVES } from "./shopthings";
 import { codeOfStates, nth } from "./testcalls";
-import pins from "./thingcodes.json";
 
+const holds = pinsIn(new URL("./thingcodes.json", import.meta.url));
 const STATES = 30;
 const TONES = [
   [200, 60, 60],
@@ -54,5 +55,5 @@ test("everything that stands in a room is drawn as it was", () => {
     });
     return [name, code];
   });
-  expect(Object.fromEntries(now)).toEqual(pins);
+  holds("things", Object.fromEntries(now));
 });
