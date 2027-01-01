@@ -3,46 +3,31 @@
  * a loose car that they drive themselves. They get out and run after somebody, get in again, look around, and take who they
  * have to the station. Who they go after says `police.ts`. No screen and no dice of its own.
  */
-import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
+import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
 import { lies } from "../drive/heft";
 import type { Gun } from "../features/army/types";
-import { numberOfArm } from "../people/arms";
 import type { Look } from "../people/look";
 import type { Body } from "../traffic/body";
 import type { Walker } from "../traffic/walker";
 import { between, isAble, towards } from "./afoot";
-import { COMES, OFFICER, shooterFor, TANK } from "./army";
+import { COMES, TANK, shooterFor } from "./army";
 import type { OpenCar } from "./branch";
 import { noHands, type Way } from "./chase";
 import { carOf, type Guest } from "./guest";
 import { free } from "./keptout";
-import { ARM, FREES, FROM_WINDOW, RIDE, SHAKY, WAR } from "./law";
-import { shooterOf } from "./lives";
+import { ARM, FREES, RIDE, WAR } from "./law";
 import type { Loose } from "./loose";
 import { pushOut } from "./nearby";
-import { type Officer, OUTSIDE, PATROL, PUFF, REST, recruit } from "./officer";
+import { OUTSIDE, PATROL, PUFF, REST, recruit, type Officer } from "./officer";
 import { drives, follows, strolls, taken } from "./patrol/driving";
-import {
-  AWAY,
-  FAST,
-  FROM,
-  JOG,
-  LOOKS,
-  NEVER,
-  ROUNDS,
-  SEARCHES,
-  SPRINT,
-  STEPS,
-  TIRED,
-} from "./patrol/numbers";
+import { AWAY, FAST, FROM, JOG, LOOKS, NEVER, ROUNDS, SEARCHES, SPRINT, STEPS, TIRED } from "./patrol/numbers";
 import { TICK } from "./patroltick";
 import type { Police } from "./police";
-import type { Side } from "./policecar";
-import { ofArmy, type PatrolName, policeCar, sideOf } from "./policecars";
+import { ofArmy, policeCar, type PatrolName } from "./policecars";
 import type { File } from "./policefile";
 import type { Premises, Spot } from "./premises";
-import { windowOf } from "./shots";
 import { BODY } from "./shove";
+import { leansOut, shoots } from "./patrol/shooting";
 
 /** Metres from their post where they still wait for who comes, instead of running after them. */
 const POSTED = 14;
@@ -58,20 +43,12 @@ const [INDOORS, THINKS] = [0.8, 0.5];
 const [STAIR, ACROSS] = [0.3, 4];
 /** Metres per second of an officer who looks around. */
 const STROLL = 1.9;
-/** Metres between two officers who shoot into a shop beside each other. */
-const ELBOWS = 1.1;
 /** Seconds in which two officers on foot have to be where something happened. */
 const ON_FOOT = 16;
 /** Metres to the station that count as there, and seconds in which the officers have to be back in the car. */
 const [THERE, HURRY] = [24, 6];
 /** Seconds they need after somebody freed who sat in the back. */
 const DAZED = 4;
-const ROCKET = numberOfArm("rocket");
-/** Who sits beside the driver, and shoots out of the window. In a carrier of the army that is always one with a rifle. */
-const BESIDE = { police: "officer", fbi: "agent", army: "soldier" } as const satisfies Record<
-  Side,
-  string
->;
 /** Somewhere to look around, because somebody called. */
 export interface Place {
   x: number;
@@ -110,7 +87,7 @@ export class Patrol implements OpenCar {
   /** How damaged the car was when somebody got in the back. */
   private before = 0;
   /** When whoever sits beside the driver can shoot again. */
-  private shot = 0;
+  shot = 0;
 
   /** Of the army: see `army.ts`. Also when their carrier is a wreck already. */
   army = false;
@@ -601,76 +578,14 @@ export class Patrol implements OpenCar {
     if (between(w, post) > 0.5) this.goes(o, w, post, JOG);
     else [w.v, w.dx, w.dy] = [0, Math.cos(post.dir), Math.sin(post.dir)];
   }
-  /**
-   * At heat 3 they shoot, and arrest nobody any more: not who stands still, lies on the ground or stops the car (feedback
-   * 197). Every one of them does, at whoever is closest (feedback 255). True while they stand there with a gun in their hands.
-   */
-  private shoots(o: Officer, w: Walker): boolean {
-    const { police } = this;
-    const { floor } = o;
-    let gun = shooterFor(w.kind.name);
-    const target = police.targetFor(w, floor, gun.far);
-    if (!target) {
-      o.aims = 0;
-      return false;
-    }
-    const { who } = target;
-    const at = carOf(who.hero) ?? who.hero;
-    if (!floor && who.shop !== 0 && this.makesRoom(o, w, at)) return true;
-    // Nobody fires a rocket at who stands right before them, or in a shop.
-    const rocket = gun.arm === "rocket" && who.shop === 0 && between(w, at) >= gun.near;
-    if (gun.arm === "rocket" && !rocket) gun = OFFICER;
-    [w.state, w.v] = ["fight", 0];
-    [w.dx, w.dy] = towards(w, at);
-    this.breathes(o);
-    o.aims += TICK;
-    if (o.aims < gun.draws || police.now < o.shot) return true;
-    o.shot = police.now + gun.every * (0.8 + police.dice() * 0.5);
-    [w.swings, w.swungAt] = [(w.swings + 1) & 255, police.town.flow.now];
-    // The first one always goes past: that is the warning (row 325).
-    const from = { x: w.x, y: w.y, h: w.low };
-    if (rocket) {
-      // Where they are now, and not where they will be: whoever drives on is past it.
-      const off = (police.dice() - 0.5) * 0.06 + (o.warned ? 0 : police.dice() < 0.5 ? -0.2 : 0.2);
-      const dir = Math.atan2(w.dy, w.dx) + off;
-      const [x, y] = [w.x + Math.cos(dir), w.y + Math.sin(dir)];
-      police.town.bombards(who, ROCKET, { x, y, h: w.low, dir }, gun.far + 6);
-    } else {
-      police.fires(from, who, o.warned ? 1 : 0, shooterOf(w.kind.name), { floor, gun });
-    }
-    o.warned = true;
-    return true;
+
+  // --- With a gun: see `patrol/shooting.ts` ---
+
+  shoots(o: Officer, w: Walker): boolean {
+    return shoots(this, o, w);
   }
-  /**
-   * They all ran to the same door. Who shoots into a shop from the street stands beside the others, and not on top of them. True
-   * while they step aside. Whoever sees nothing there any more goes in.
-   */
-  private makesRoom(o: Officer, w: Walker, at: Spot): boolean {
-    const [close] = this.police.units
-      .flatMap((u) => u.inShop(0))
-      .filter((p) => p !== w && between(p, w) < ELBOWS)
-      .sort((p, q) => between(p, w) - between(q, w));
-    if (!close) return false;
-    const [ux, uy] = towards(w, at);
-    // Away from that one, across the line to who they shoot at.
-    const side = (w.y - close.y) * ux - (w.x - close.x) * uy;
-    const way = Math.abs(side) > 0.05 ? Math.sign(side) : w.id > close.id ? 1 : -1;
-    this.goes(o, w, { x: w.x - uy * way, y: w.y + ux * way }, JOG);
-    return true;
-  }
-  /** Whoever sits beside the driver shoots out of the window, when there are two of them. */
   leansOut(car: Loose) {
-    const { police } = this;
-    if (police.now < this.shot || this.officers.filter((o) => !o.w).length < 2) return;
-    const kind = BESIDE[sideOf(car.vehicle.name) as Side];
-    const gun = shooterFor(kind);
-    const target = police.targetFor(car, null, Math.max(FROM_WINDOW, gun.far));
-    if (!target) return;
-    const { who } = target;
-    const at = carOf(who.hero) ?? who.hero;
-    this.shot = police.now + gun.every * (1 + police.dice() * 0.8);
-    const window = windowOf(car, Math.atan2(at.y - car.y, at.x - car.x));
-    police.fires({ ...window, h: car.h }, who, SHAKY, shooterOf(kind), { own: car, gun });
+    return leansOut(this, car);
   }
 
   /** They are where somebody called about, and did not see enough of it yet. */
@@ -753,7 +668,7 @@ export class Patrol implements OpenCar {
   }
 
   /** One step to a spot: round walls and cars, and over a fence. */
-  private goes(o: Officer, w: Walker, goal: Spot, fast: number) {
+  goes(o: Officer, w: Walker, goal: Spot, fast: number) {
     const { town, now } = this.police;
     // Soldiers get out behind their own carrier, so they have to find a way round it.
     const round = this.army && between(w, goal) > 1.5;
