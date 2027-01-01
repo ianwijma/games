@@ -78,8 +78,8 @@ function full() {
   /** What there is of everything. */
   const has = () => ({
     ...{ traffic: sizeOf(mirror.traffic, "puppets"), street: sizeOf(mirror.street, "folk") },
-    ...{ cranes: mirror.hooks.cranes.size, doubts: mirror.hooks.doubts },
-    ...{ had: mirror.hooks.had !== null, floats: mirror.jetties.floats.size },
+    ...{ cranes: mirror.systems.docks.cranes.size, doubts: mirror.systems.docks.doubts },
+    ...{ had: mirror.systems.docks.had !== null, floats: mirror.jetties.floats.size },
     ...{ rafts: mirror.rafts.all.length, air: mirror.flying !== null },
     ...{ fires: mirror.fires.length, effects: effects.length },
     ...{ shells: shells.all.length, pools: shells.pools.length },
@@ -156,7 +156,7 @@ describe("a break in the connection", () => {
       "traffic",
     );
     called((mirror.street as unknown as { folk: Map<number, unknown> }).folk, "clear", "street");
-    called(mirror.hooks.cranes, "clear", "cranes");
+    called(mirror.systems.docks.cranes, "clear", "cranes");
     called(mirror.jetties.floats, "clear", "rafts");
     called(mirror, "remove", "a loose car");
     called(mirror.byId, "clear", "all numbers");
@@ -216,8 +216,8 @@ test("nobody asks meanwhile what was on their hook, or how long the town doubts 
   for (const what of ["forget", "dawn"] as const) {
     const { mirror } = full();
     const { said, touched } = notes();
-    touched(mirror.hooks, "had", "had", "get");
-    touched(mirror.hooks, "doubts", "doubts", "get");
+    touched(mirror.systems.docks, "had", "had", "get");
+    touched(mirror.systems.docks, "doubts", "doubts", "get");
     mirror[what]();
     expect(said, what).toEqual([]);
   }

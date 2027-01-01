@@ -16,8 +16,17 @@ export type PageTown = Town & {
   readonly me: World | null;
   /** Gives the number of the report. */
   send(r: Report): number;
-  /** What a car is called on the owner's device. */
+  /**
+   * What a car is called on the owner's device. And its number there, or 0 as long as only this page knows of it. The other way round, the car
+   * with a number, is `numbered` of every town.
+   */
   refTo(car: Loose): string;
+  numberOf(car: Loose): number;
+  /**
+   * Nobody holds it any more: from now on it moves by itself here for so many seconds, and then it slides to where the owner's device has
+   * it. Nothing happens when this page does not know it any more.
+   */
+  goesAlone(car: Loose, seconds: number): void;
   /** The number of the last report about money. News from before the town had that one is old. */
   paid: number;
   /** How strong the police are in this world: there are none on a page that could say so. */

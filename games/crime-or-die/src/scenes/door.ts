@@ -57,6 +57,7 @@ import { StationPlan } from "../play/stationplan";
 import { StationWalk } from "../play/stationwalk";
 import { Supplies } from "../play/supplies";
 import { SwingShift } from "../play/swing";
+import { SYSTEM_CLASSES } from "../play/systems";
 import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
@@ -165,8 +166,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.drivers": "drivers", "systems.shells": "shells", "systems.races": "races" },
     // What only a page has of it was a field of the page itself.
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
+    ...{ "systems.docks.cranes": "cranes", "systems.docks.doubts": "doubts" },
+    "systems.docks.had": "had",
     // The pieces of a page, in `room/mirror/`.
-    ...{ "hooks.cranes": "cranes", "hooks.doubts": "doubts", "hooks.had": "had" },
     ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
     ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
@@ -391,6 +393,14 @@ const OUT: ReadonlySet<string> = new Set(["out"]);
 /** A crossing of a car says which lane is behind it, by the number of that lane. The lane itself is in the pieces of its way. */
 const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).startsWith("lane ");
 
+/**
+ * A system that has nothing but its town, such as the docks of the host: all that it knows is with the players and in the map. Nobody has to
+ * know that it is there, and `MOVED` has nothing to put back. As soon as somebody gives it a field it is in the fingerprint.
+ */
+const keepsNothing = (o: object): boolean =>
+  Object.values(SYSTEM_CLASSES).some((Kind) => o instanceof Kind) &&
+  Object.keys(o).every((name) => name === "town");
+
 /** How the fingerprint looks at the things of the game. */
 export const SHAPE: Shape = {
   without: (o) => (saysLane(o) ? OUT : withoutIn(o)),
@@ -399,6 +409,7 @@ export const SHAPE: Shape = {
     if (Array.isArray(o) || o instanceof Map || o instanceof Set) return undefined;
     // Nearly every part of a town knows its town again.
     if (o instanceof Town || o instanceof LiveCity || MAP.some((k) => o instanceof k)) return null;
+    if (keepsNothing(o)) return null;
     if (o instanceof Floor) return `floor ${o.unit.key}`;
     const thing = THINGS.find(([fields]) => fields.every((k) => k in o));
     return thing?.[1](o as Any);

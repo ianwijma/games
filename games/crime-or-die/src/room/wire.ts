@@ -21,7 +21,6 @@ export {
   NEUTRAL,
   packControls,
   parseControls,
-  type Rig,
   type Wheels,
 } from "./wire/controls";
 export type { Dressed, Mood, PlayerLook, TownEvent, Whereabouts } from "./wire/events";

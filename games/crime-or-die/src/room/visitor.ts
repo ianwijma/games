@@ -12,6 +12,7 @@ import type { Loose } from "../play/loose";
 import type { Haul } from "../play/loot";
 import type { Muzzle } from "../play/muzzle";
 import type { Nearby } from "../play/nearby";
+import type { Rig } from "../play/rigs";
 import { isWeapon } from "../play/supplies";
 import type { Town } from "../play/town";
 import { type OwnSteps, showsFrom } from "../play/upgrades";
@@ -19,7 +20,7 @@ import { isShip, lookoutOf } from "../play/vessel";
 import { cm } from "./rounded";
 import type { Tally } from "./run";
 import type { Kept } from "./saved";
-import type { Rig, Wheels } from "./wire/controls";
+import type { Wheels } from "./wire/controls";
 import type { TownEvent } from "./wire/events";
 import { type Pose, soundsOf } from "./wire/pose";
 
