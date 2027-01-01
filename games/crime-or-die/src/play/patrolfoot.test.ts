@@ -9,7 +9,7 @@ import { defaults } from "../map/settings";
 import { numberOfArm } from "../people/arms";
 import type { Walker } from "../traffic/walker";
 import { OFFICER, shooterFor } from "./army";
-import type { Hero } from "./guest";
+import type { Guest, Hero } from "./guest";
 import { ARM, WAR } from "./law";
 import type { Loose } from "./loose";
 import type { Officer } from "./officer";
@@ -224,6 +224,9 @@ describe("after somebody nobody sees", () => {
       out.look();
       expect([out.o.tired, out.o.puff]).toEqual([tired, expect.closeTo(left, 9)]);
     }
+    const slow = lost(20);
+    Object.assign(slow.o, { tired: true, puff: 1 });
+    expect(slow.goes()).toBeCloseTo(TIRED * TICK, 6);
   });
   test("for sixteen seconds, and no further than they go from their car", () => {
     const back = (x: number, hidden: number) => {
@@ -518,6 +521,18 @@ describe("back to their car", () => {
     away.look();
     expect(away.o.w === away.w).toBe(true);
   });
+  test("with somebody in the back, who still is in a shop finds the way out of there first", () => {
+    const own = afoot([[10]]);
+    const floor = { id: 7 } as unknown as Premises;
+    own.o.floor = floor;
+    own.unit.prisoners.push(own.player(0) as Guest);
+    const inside = vi
+      .spyOn(own.unit as unknown as { indoors(...given: unknown[]): void }, "indoors")
+      .mockImplementation(() => {});
+    own.look();
+    expect(inside.mock.calls).toEqual([[own.o, own.w, floor]]);
+    expect(own.w.x).toBe(HERE.x + 10);
+  });
   test("who has no car any more, and nobody close enough to run after, gives up", () => {
     const own = hunts([[70]], { car: null });
     own.w.v = 3;
@@ -642,6 +657,16 @@ describe("from heat 3 on", () => {
     // On top of each other their numbers say who goes where.
     const same = beside(0, 0.04);
     expect(same.went[1]).toBeCloseTo((same.w.id > same.other.id ? -1 : 1) * JOG * TICK, 6);
+    // Of two of them the closest counts, whoever came first. Here they shoot along 3 by 4, so they step aside along 4 by 3.
+    const between = aims(8, { is: { shop: 7, away: true } });
+    Object.assign(between.w, on(3, 4));
+    for (const much of [0.6, -0.3]) between.officer(3 + 0.8 * much, 4 - 0.6 * much);
+    between.look();
+    const aside = JOG * TICK;
+    expect([between.w.x - HERE.x - 3, between.w.y - HERE.y - 4]).toEqual([
+      expect.closeTo(0.8 * aside, 6),
+      expect.closeTo(-0.6 * aside, 6),
+    ]);
     const inside = aims(8, { is: { shop: 7, away: true } });
     inside.officer(8, 0.5, {}, { id: 7 } as unknown as Premises);
     inside.look();
