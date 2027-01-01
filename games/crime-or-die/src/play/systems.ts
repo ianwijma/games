@@ -19,6 +19,7 @@ import { Helicopters } from "../features/helicopters/rules";
 import { Holdups } from "../features/holdups/rules";
 import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
+import { Rafts } from "../features/rafts/rules";
 import { Drivers } from "./drivers";
 import { Jobs } from "./jobs";
 import type { Loose } from "./loose";
@@ -80,6 +81,7 @@ export const SYSTEM_CLASSES = {
   helicopters: Helicopters,
   oil: Oil,
   ferrycars: FerryCars,
+  rafts: Rafts,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -115,7 +117,7 @@ export const BEFORE: readonly Step[] = [
   (town) => town.trade(),
   (town) => town.supplies.step(),
   (town) => town.systems.shells.step(),
-  (town) => town.goesAdrift(),
+  (town) => town.systems.rafts.step(),
   // First it gets wider and its fire runs on. Then the ships leak more of it, catch fire and explode. And then it burns what lies in it,
   // also what the ships just let go of.
   (town) => town.systems.oil.step(STEP),

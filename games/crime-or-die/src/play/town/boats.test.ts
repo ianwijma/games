@@ -24,9 +24,8 @@ import type { Fire } from "../effects";
 import type { Kerb } from "../kerb";
 import type { Loose } from "../loose";
 import { boxOfKerb } from "../nearby";
-import type { Raft } from "../rafts";
 import { sinksFor, UNDER } from "../sinking";
-import { at, DIR, guest, inner, type Sea, start } from "./testsea";
+import { at, DIR, guest, inner, type Raft, type Sea, start } from "./testsea";
 
 vi.setConfig({ testTimeout: 60_000 });
 const near6 = (n: number) => expect.closeTo(n, 6);
@@ -535,7 +534,8 @@ function sailing(more: Partial<Loose> = {}, name = "splashback") {
   me.hero.car = car;
   const driver = guest();
   const driverOf = vi.spyOn(town, "driverOf").mockReturnValue(driver);
-  for (const what of ["ploughs", "crash", "flash", "offRound"]) listens(town, what);
+  listens(town.systems.rafts, "ploughs");
+  for (const what of ["crash", "flash", "offRound"]) listens(town, what);
   listens(town.ships, "bumped");
   listens(driver, "bumped");
   /** Runs into a raft that is so hard. */
@@ -598,7 +598,7 @@ test("a wave takes a boat along only when somebody holds the wheel", () => {
 test("nobody at the wheel and a container ship break no pier. All others do that before they move", () => {
   const { town, car, driverOf, log } = sailing();
   const was = { x: car.x, y: car.y };
-  vi.mocked(town as unknown as { ploughs(): void }).ploughs = vi.fn(() => {
+  vi.mocked(town.systems.rafts.ploughs).mockImplementation(() => {
     log.push(["ploughs", car.x, car.y]);
   });
   town.sails(car, GAS);

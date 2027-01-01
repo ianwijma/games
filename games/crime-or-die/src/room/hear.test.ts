@@ -55,7 +55,7 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [
     ({ town }) => town,
     "suspects caught respray cough moors liftGate loadsUp jumped board " +
-      "rideAlong meet catchUp harms boards unboxes shove batter runDown knockDown smash trample splinter tearDown " +
+      "rideAlong meet catchUp harms boards unboxes shove batter runDown knockDown smash trample tearDown " +
       "uncouple unloads sell mend unknown punch dent shootsInto flash launch tally torch light kindles leaveBag",
   ],
   [({ town }) => town.casinos, "sit stand ask throws"],
@@ -65,6 +65,7 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.police, "crime"],
   [({ town }) => town.systems.callers, "leaves"],
   [({ town }) => town.systems.helicopters, "hit=hitAir"],
+  [({ town }) => town.systems.rafts, "splinter"],
   [({ live }) => live.flow.people, "alarm"],
 ];
 /** What it says then, when that is anything. A situation can have another answer. */
@@ -314,7 +315,7 @@ const kerb =
 /** The plank of the pier is 60 metres from where it was. */
 const floated: When = ({ town }) => {
   const toMap = (x: number, y: number) => [x + 60, y];
-  vi.spyOn(town.rafts, "of").mockImplementation(
+  vi.spyOn(town.systems.rafts, "of").mockImplementation(
     (key) => (key === "pier:0:0:0:0" ? { toMap } : undefined) as never,
   );
 };

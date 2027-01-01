@@ -1,14 +1,13 @@
 /**
- * Parts of a wooden pier that came fully loose from the land (feedback 305 and 306). They stay whole and float away with the wind, you
- * can stand on them, and a boat pushes them aside or breaks another piece off. The numbers come from
- * docs/crime-or-die/research/55-wind-that-turns.md. No screen.
+ * One part of a pier that floats: where it is, how the wind, the shore and a boat move it, how it falls apart, and when a boat is tied to
+ * it. The numbers come from docs/crime-or-die/research/55-wind-that-turns.md. All of them in a town: `rules.ts`. No screen.
  */
-import type { Wind } from "../drive/boat";
-import { type Box, collide, STEP } from "../drive/car";
-import { hash, hashText, unit } from "../map/num";
-import { cornersOf, isOn, type Plank, RIM } from "../traffic/planks";
-import { outward } from "./afloat";
-import type { Floating, Rider } from "./vessel";
+import type { Wind } from "../../drive/boat";
+import { type Box, collide } from "../../drive/car";
+import { hash, hashText, unit } from "../../map/num";
+import { outward } from "../../play/afloat";
+import type { Floating, Rider } from "../../play/vessel";
+import { cornersOf, isOn, type Plank, RIM } from "../../traffic/planks";
 
 const { abs, atan2, cos, exp, hypot, max, min, PI, sin } = Math;
 
@@ -21,13 +20,10 @@ const [TURNS, MOST_SPIN] = [0.006, 0.4] as const;
 /** Kilos of a square metre, with its beams. */
 const WEIGHS = 160;
 /** Steps between two looks at the shore, and the most metres that it pushes one back each time. */
-const [LOOKS, SHOVE] = [6, 0.3] as const;
-/** The most in one town. With more of them the smallest one falls apart. */
-export const MOST_RAFTS = 24;
+export const [LOOKS, SHOVE] = [6, 0.3] as const;
 /** Metres from its edge that a boat still counts as tied to it. */
 const TIED = 1.6;
-
-type Wet = (x: number, y: number) => boolean;
+export type Wet = (x: number, y: number) => boolean;
 export interface Pose {
   x: number;
   y: number;
@@ -214,100 +210,6 @@ export class Raft implements Floating {
     Object.assign(own, { vx: this.vx - this.spin * ry, vy: this.vy + this.spin * rx });
     own.spin = this.spin;
     return own;
-  }
-}
-
-/** All of them in a town. */
-export class Rafts {
-  readonly all: Raft[] = [];
-  /** The names of all pieces that ever floated away: there only the posts still stand. */
-  readonly floated = new Set<string>();
-  private steps = 0;
-  private made = 0;
-  /** Counts on with everything that comes loose or falls apart. Two bytes on the wire, and never 0. */
-  stamps = 0;
-
-  private next(): [id: number, stamp: number] {
-    this.stamps = (this.stamps % 65535) + 1;
-    do this.made = (this.made % 65535) + 1;
-    while (this.all.some((r) => r.id === this.made));
-    return [this.made, this.stamps];
-  }
-  /** On a page: the owner's device says that there is one, or that it is made of something else now. */
-  comes(id: number, stamp: number, part: readonly Plank[], at: Pose): Raft {
-    const old = this.all.find((r) => r.id === id);
-    if (old) this.drop(old);
-    const raft = new Raft(id, stamp, part).place(at);
-    for (const p of part) this.floated.add(p.key);
-    this.all.push(raft);
-    return raft;
-  }
-  /** A part of a pier comes loose. */
-  launch(part: readonly Plank[], at: Pose | null = null): Raft {
-    const raft = new Raft(...this.next(), part);
-    if (at) raft.place(at);
-    for (const p of part) this.floated.add(p.key);
-    this.all.push(raft);
-    return raft;
-  }
-  /** The one that this piece is a part of. */
-  of(key: string): Raft | null {
-    return this.all.find((r) => r.planks.has(key)) ?? null;
-  }
-  /** The one below a spot, for who is as high as a pier. */
-  under(x: number, y: number, h = 0): Raft | null {
-    if (this.all.length === 0 || h > 0.6 || h < -2) return null;
-    return this.all.find((r) => r.at(x, y)) ?? null;
-  }
-  /** The piece below a spot. */
-  plankAt(x: number, y: number): { raft: Raft; plank: Plank } | null {
-    for (const raft of this.all) {
-      const plank = raft.at(x, y);
-      if (plank) return { raft, plank };
-    }
-    return null;
-  }
-  near(x: number, y: number, far: number): boolean {
-    return this.all.some((r) => hypot(r.x - x, r.y - y) < r.far + far);
-  }
-  /** A piece breaks off. The rest can fall apart into more of them, and those are given back. */
-  loses(key: string): Raft[] {
-    const raft = this.of(key);
-    if (!raft) return [];
-    raft.planks.delete(key);
-    this.drop(raft);
-    // The biggest one keeps the number, so whoever stands there hardly notices.
-    const parts = raft.parts().sort((a, b) => b.length - a.length);
-    return parts.map((part, k) => {
-      const [id, stamp] = this.next();
-      const own = raft.splitOff(k === 0 ? raft.id : id, stamp, part);
-      this.all.push(own);
-      return own;
-    });
-  }
-  drop(raft: Raft) {
-    const at = this.all.indexOf(raft);
-    if (at >= 0) this.all.splice(at, 1);
-  }
-  /** That piece stands in its pier again, so it does not float around as well. */
-  back(key: string) {
-    this.floated.delete(key);
-    const raft = this.of(key);
-    if (raft) this.drop(raft);
-  }
-
-  /** One step for all of them. `wind`: what they feel at a spot. `boats`: those that steer themselves, so only the raft gives way. */
-  step(wet: Wet, wind: (x: number, y: number) => Wind, boats: readonly Box[]) {
-    this.steps++;
-    this.all.forEach((raft, k) => {
-      raft.drifts(wind(raft.x, raft.y), STEP);
-      for (const b of boats) raft.meets({ ...b });
-      if ((this.steps + k) % LOOKS !== 0) return;
-      const others = this.all.filter(
-        (o) => o !== raft && hypot(o.x - raft.x, o.y - raft.y) < o.far + raft.far + 2,
-      );
-      raft.bank(others.length === 0 ? wet : (x, y) => wet(x, y) && !others.some((o) => o.at(x, y)));
-    });
   }
 }
 

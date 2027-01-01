@@ -31,7 +31,7 @@ export function seated(s: Solids, l: Look, p: Pose) {
 
 /**
  * On a bike, measured from the middle of it: they sit `a` metres ahead, and hold something `far` metres before them. That is
- * null for who has a gun in their hands: see `gunner`.
+ * null for who has a gun in their hands: see `gunner` in `armed.ts`.
  */
 export function astride(o: Solids, l: Look, a: number, far: number | null) {
   const [top, legs, skin] = [l.top as Colour, l.legs as Colour, l.skin as Colour];

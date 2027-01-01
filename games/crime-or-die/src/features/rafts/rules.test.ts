@@ -1,19 +1,19 @@
 /**
  * Piers that break and float away, on the town alone: what goes along with a piece, what stays, what lies on a part that floats, and which
- * pieces a boat goes through. The sea is made by hand: see `testsea.ts`. How a pier is cut and what hangs on what is in
- * `traffic/planks.test.ts`, and how one floats in `play/rafts.test.ts`.
+ * pieces a boat goes through. The sea is made by hand: see `play/town/testsea.ts`. How a pier is cut and what hangs on what is in
+ * `traffic/planks.test.ts`, and how one floats in `rules-raft.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";
 import { LEE } from "../../drive/drift";
-import type { Cart } from "../../shops/carts";
+import { boxOfRound } from "../../play/afloat";
+import type { Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { at, DIR, deck, guest, type Sea, start } from "../../play/town/testsea";
 import type { Plank } from "../../traffic/planks";
 import type { Rounder } from "../../traffic/rounds";
-import { boxOfRound } from "../afloat";
-import type { Guest } from "../guest";
-import type { Loose } from "../loose";
-import { MOST_RAFTS, type Raft } from "../rafts";
-import { at, DIR, deck, guest, inner, type Sea, start } from "./testsea";
+import { MOST_RAFTS } from "./rules";
+import type { Raft } from "./rules-raft";
 
 vi.setConfig({ testTimeout: 60_000 });
 const near6 = (n: number) => expect.closeTo(n, 6);
@@ -51,10 +51,10 @@ test("a hatch and the foot of who buys boats hold the piece they are on, up to 1
   // From 9 to 12 metres out, and 3 metres wide.
   const p = piece(4);
   const holds = (hatches: object[], buyers: object[]) => {
-    Object.assign(town, { sturdy: null });
+    town.systems.rafts.sturdy = null;
     doors.mockReturnValue(hatches as never);
     pads.mockReturnValue(buyers as never);
-    return town.isSturdy(p);
+    return town.systems.rafts.isSturdy(p);
   };
   const tries = (a: number, b: number) => {
     const by = holds([at(a, b)], []);
@@ -79,7 +79,7 @@ test("which those are is looked up once", () => {
   const { town, piece } = start();
   const doors = vi.spyOn(town, "waterDoors", "get").mockReturnValue([at(10.5, 1.5)] as never);
   const pads = vi.spyOn(town.dealers, "all", "get").mockReturnValue([]);
-  expect([4, 7, 4].map((n) => town.isSturdy(piece(n)))).toEqual([true, false, true]);
+  expect([4, 7, 4].map((n) => town.systems.rafts.isSturdy(piece(n)))).toEqual([true, false, true]);
   expect([doors.mock.calls.length, pads.mock.calls.length]).toEqual([1, 1]);
 });
 
@@ -89,7 +89,7 @@ test("a piece breaks with what stands on it, and whoever walks there falls in th
   for (const by of [guest(), null]) {
     const sea = breaking();
     const { town, stands, piece, lays, walks, log, listens, kerbsNear } = sea;
-    listens(town, "hangsLoose");
+    listens(town.systems.rafts, "hangsLoose");
     const p = piece(4);
     const gone = lays(10, 1);
     stands.taken.add(gone.key);
@@ -102,7 +102,7 @@ test("a piece breaks with what stands on it, and whoever walks there falls in th
     walks(10, 1, { low: -1.01 });
     walks(12.01, 1);
     const [one, two] = [walks(10, 1, { low: 1 }), walks(11, 2, { low: -1 })];
-    town.splinter(p, 3, 4, by);
+    town.systems.rafts.splinter(p, 3, 4, by);
     expect(log).toEqual([
       ["rubble", by, "pier", 8, p.x, p.y],
       takes(p),
@@ -127,10 +127,10 @@ test("one that floats breaks where it is by now, and only the raft hears of it",
     const p = piece(6);
     lays(16.5, 1.5);
     walks(16.5, 1.5);
-    listens(town, "comesOff");
-    listens(town, "hangsLoose");
+    listens(town.systems.rafts, "comesOff");
+    listens(town.systems.rafts, "hangsLoose");
     log.length = 0;
-    town.splinter(p, 3, 4, by);
+    town.systems.rafts.splinter(p, 3, 4, by);
     const [x, y] = raft.toMap(p.x, p.y);
     expect(Math.hypot(x - p.x, y - p.y)).toBeGreaterThan(20);
     expect(log).toEqual([
@@ -146,14 +146,14 @@ test("one that is gone already does nothing more", () => {
   const { town, stands, piece, walks, log } = breaking();
   walks(10, 1);
   stands.taken.add(piece(4).key);
-  town.splinter(piece(4), 3, 4, null);
+  town.systems.rafts.splinter(piece(4), 3, 4, null);
   expect(log).toEqual([]);
 });
 
 test("a piece that breaks off a raft is the business of the rafts", () => {
   const { town, rafts, log, listens } = start();
   listens(rafts, "loses");
-  town.comesOff("pier:j:6:0");
+  town.systems.rafts.comesOff("pier:j:6:0");
   expect(log).toEqual([["loses", "pier:j:6:0"]]);
 });
 
@@ -163,8 +163,8 @@ test("a part floats away whole, unless one of its pieces has to stay. The next p
   const { town, planks, piece, log } = breaking();
   const [stays, goes, last] = [[1, 2, 3], [5, 6], [8]].map((all) => all.map(piece));
   const loosened = vi.spyOn(planks, "loosenedBy").mockReturnValue([stays, goes, last] as never);
-  const sturdy = vi.spyOn(town, "isSturdy").mockImplementation((p) => p === piece(3));
-  town.hangsLoose(piece(4));
+  const sturdy = vi.spyOn(town.systems.rafts, "isSturdy").mockImplementation((p) => p === piece(3));
+  town.systems.rafts.hangsLoose(piece(4));
   expect(loosened.mock.calls).toEqual([[piece(4)]]);
   expect(log.filter(([name]) => name === "launch")).toEqual([
     ["launch", goes],
@@ -176,12 +176,25 @@ test("a part floats away whole, unless one of its pieces has to stay. The next p
 /** Breaks the fifth piece, so what lies behind it comes loose: from 15 metres out to 30. */
 function loosens(sea: Sea) {
   const { town, planks, piece } = sea;
-  vi.spyOn(town, "isSturdy").mockReturnValue(false);
+  vi.spyOn(town.systems.rafts, "isSturdy").mockReturnValue(false);
   planks.tell(piece(5).key, true);
   sea.stands.taken.add(piece(5).key);
-  town.hangsLoose(piece(5));
+  town.systems.rafts.hangsLoose(piece(5));
   return [6, 7, 8, 9, 10].map(piece);
 }
+
+/** On a page that is so after a night, and after a break in the connection. */
+test("a pier that is whole again does not float around as well, and another part still does", () => {
+  const { stands, rafts, planks, piece, floats } = start();
+  const [other, raft] = [floats(1, 2), floats(6, 10)];
+  const { key, x, y } = piece(8);
+  expect([rafts.of(key), planks.at(x, y)]).toEqual([raft, null]);
+  stands.bringBack(key, x, y);
+  expect(rafts.all).toEqual([other]);
+  expect([rafts.floated.has(key), planks.at(x, y)]).toEqual([false, piece(8)]);
+  for (const n of [1, 2]) stands.bringBack(piece(n).key, piece(n).x, piece(n).y);
+  expect(rafts.all).toEqual([]);
+});
 
 test("first it floats, then what stands on it falls over and who walks there jumps off", () => {
   const sea = breaking();
@@ -292,37 +305,6 @@ test("with too many of them the smallest ones fall apart, the first of two that 
 
 // --- What floats ---
 
-test("somebody can stand on a ship and on a part of a pier, for as long as those are there", () => {
-  const { town, rafts, floats } = start();
-  const ship = {} as never;
-  vi.spyOn(town.ships, "decks", "get").mockReturnValue([{} as never, ship]);
-  const [first, raft] = [floats(1, 2), floats(5, 10)];
-  expect([ship, first, raft].map((on) => town.isAfloat(on))).toEqual([true, true, true]);
-  rafts.drop(raft);
-  expect([town.isAfloat(raft), town.isAfloat({} as never)]).toEqual([false, false]);
-});
-
-test("a boat that slips is nobody's any more, and all others stay tied up", () => {
-  const { town, boat } = start();
-  const tied = { x: 1, y: 2, rope: 0 };
-  const [own, next] = [boat(5, 5, { moor: tied }), boat(9, 9, { moor: tied })];
-  const [a, b, c] = [guest(), guest(), guest()];
-  for (const [who, car] of [
-    [a, own],
-    [b, next],
-    [c, own],
-  ] as const) {
-    town.moored.set(who, car);
-  }
-  town.slips(own);
-  expect([...town.moored]).toEqual([[b, next]]);
-  expect([own.moor, next.moor]).toEqual([null, tied]);
-  // One that is on nobody's list, because whoever tied it up has another one by now.
-  const first = boat(12, 12, { moor: tied });
-  town.slips(first);
-  expect([first.moor, [...town.moored]]).toEqual([null, [[b, next]]]);
-});
-
 /** One that only says who lies on it, and what it is asked to carry. `lies`: which spots are on it. */
 function fakeRaft(a: number, b: number, lies: (x: number, y: number) => boolean = () => false) {
   const carry = vi.fn();
@@ -334,7 +316,7 @@ function fakeRaft(a: number, b: number, lies: (x: number, y: number) => boolean 
 /** The step of the rafts itself: each goes a metre. */
 function stepping(sea: Sea) {
   const { rafts } = sea;
-  return vi.spyOn(rafts, "step").mockImplementation(() => {
+  return vi.spyOn(rafts, "drift").mockImplementation(() => {
     for (const r of rafts.all) [r.x, r.y, r.dir] = [r.x + 1, r.y + 2, r.dir + 0.1];
   });
 }
@@ -354,13 +336,13 @@ test("each takes along what lies on it, from where it was before the step", () =
   const was = [one, two].map(({ x, y, dir }) => ({ x, y, dir }));
   const w = walks(41, 0);
   const car = boat(81, 0, { h: 0 }, "merrow");
-  town.goesAdrift();
+  town.systems.rafts.step();
   expect(one.carry.mock.calls).toEqual([[was[0], [w]]]);
   expect(two.carry.mock.calls).toEqual([[was[1], [car]]]);
   expect(step).toHaveBeenCalledTimes(1);
   // One that is gone since is not carried on.
   rafts.all.shift();
-  town.goesAdrift();
+  town.systems.rafts.step();
   expect([one.carry.mock.calls.length, two.carry.mock.calls.length]).toEqual([1, 2]);
 });
 
@@ -371,7 +353,7 @@ test("what lies on two at once goes along with both", () => {
   const both = [fakeRaft(40, 0, () => true), fakeRaft(42, 0, () => true)];
   rafts.all.push(...both);
   const w = walks(41, 0);
-  town.goesAdrift();
+  town.systems.rafts.step();
   expect(both.map((raft) => raft.carry.mock.calls[0]?.[1])).toEqual([[w], [w]]);
 });
 
@@ -381,10 +363,10 @@ test("without one there is no step at all, and with one there is", () => {
   const step = stepping(sea);
   listens(town, "unpark");
   berths(40, 0);
-  town.goesAdrift();
+  town.systems.rafts.step();
   expect([step.mock.calls, log]).toEqual([[], []]);
   rafts.all.push(fakeRaft(40, 0));
-  town.goesAdrift();
+  town.systems.rafts.step();
   expect(step).toHaveBeenCalledTimes(1);
 });
 
@@ -403,7 +385,7 @@ test("it feels the wind behind houses, and gives way to boats that somebody stee
   const [car, own, next] = [boat(46, 0, {}, "merrow"), boat(47, 0), boat(48, 0)];
   const steered = [car, own, next];
   vi.spyOn(town, "driverOf").mockImplementation((c) => (steered.includes(c) ? OTHER : null));
-  town.goesAdrift();
+  town.systems.rafts.step();
   const [wet, wind, boats] = step.mock.calls[0] ?? [];
   expect(wet).toBe(ground.wet);
   expect(wind?.(3, 7)).toEqual([4, 5]);
@@ -428,7 +410,7 @@ test("about once a second a boat at a pier that one floats against comes loose t
     berths(40, 40);
     const all = [berths(40, 2), berths(41, 2)];
     town.now = now;
-    town.goesAdrift();
+    town.systems.rafts.step();
     expect(log).toEqual(log.length > 0 ? all.map((k) => ["unpark", k]) : []);
     return log.length > 0;
   };
@@ -445,7 +427,7 @@ test("for that only boats up to 40 metres from one are looked at", () => {
   rafts.all.push(fakeRaft(40, 0, () => true));
   const [far, close] = [berths(40, 1), berths(41, 1)];
   const near = vi.spyOn(rafts, "near").mockImplementation((x) => x === close.x);
-  town.goesAdrift();
+  town.systems.rafts.step();
   expect(near.mock.calls).toEqual([far, close].map(({ x, y }) => [x, y, 40]));
   expect(log).toEqual([["unpark", close]]);
 });
@@ -486,7 +468,7 @@ test("what lies on one: blood, fire, what is there to pick up, people, and cars 
   // And one with somebody in it who does not play.
   const sits = { h: 0, driven: true, aboard: [{} as never] };
   const cars = [...each((a, h) => boat(a, 0, { h }, "merrow")), boat(41, 0, sits, "merrow")];
-  town.goesAdrift();
+  town.systems.rafts.step();
   const [, riders] = raft.carry.mock.calls[0] as [unknown, object[]];
   const all = [...things, ...people, ...cars];
   expect(riders).toHaveLength(all.length);
@@ -514,7 +496,7 @@ function ploughs(more: Partial<Loose>, hits: Hits = {}, name = "splashback") {
   const { town, planks, rafts, boat, log, listens } = sea;
   const car = boat(20, 10, { dir: 0, vx: 10, mass: 1800, by: OTHER, ...more }, name);
   const was = { x: car.x, y: car.y };
-  listens(town, "splinter");
+  listens(town.systems.rafts, "splinter");
   const spies = {
     near: vi.spyOn(planks, "near").mockReturnValue(near ? [wood("x", 1)] : []),
     adrift: vi.spyOn(rafts, "near").mockReturnValue(adrift),
@@ -523,9 +505,9 @@ function ploughs(more: Partial<Loose>, hits: Hits = {}, name = "splashback") {
       .spyOn(rafts, "plankAt")
       .mockImplementation(() => (floating.shift() ?? null) as never),
     ashore: vi.spyOn(planks, "isAshore").mockReturnValue(false),
-    sturdy: vi.spyOn(town, "isSturdy").mockReturnValue(false),
+    sturdy: vi.spyOn(town.systems.rafts, "isSturdy").mockReturnValue(false),
   };
-  const go = () => inner(sea).ploughs(car, driver);
+  const go = () => rafts.ploughs(car, driver);
   return { car, was, driver, log, go, ...spies };
 }
 
@@ -673,34 +655,6 @@ test("beside a raft it also breaks the pier that still stands", () => {
   const { log, go } = ploughs({}, { adrift: true, floating: [null], below: [p] });
   go();
   expect(log).toEqual([["splinter", p, 5, 0, expect.anything()]]);
-});
-
-// --- A food cart ---
-
-test("somebody drives through a food cart: it pays once, and flies in three sorts of pieces", () => {
-  const { town, flow, stands, log, listens } = start();
-  const cart = { key: "9:9", ...at(3, 4) } as Cart;
-  const { x, y, key } = cart;
-  const by = guest();
-  for (const name of ["rubble", "show", "flash"]) listens(town, name);
-  listens(stands, "smashCart", ((k: string) => flow.carts.smashed.add(k)) as never);
-  const breaks = [
-    ["smashCart", key, x, y],
-    ...["wood", "metal", "bags"].map((made) => [
-      ...["show", { kind: "shatter", x, y, h: 0, vx: 5, vy: 6, made }],
-    ]),
-    ["flash", "shout", x, y],
-  ];
-  town.trample(cart, 5, 6, by);
-  expect(log).toEqual([["rubble", by, "cart", 40, x, y], ...breaks]);
-  log.length = 0;
-  town.trample(cart, 5, 6, by);
-  expect(log).toEqual(breaks);
-  flow.carts.smashed.delete(key);
-  log.length = 0;
-  town.trample(cart, 5, 6);
-  expect(log[0]).toEqual(["rubble", null, "cart", 40, x, y]);
-  flow.carts.smashed.delete(key);
 });
 
 test("which way the pier of these tests runs", () => {

@@ -1,6 +1,6 @@
 /**
  * Wooden piers in pieces of about 3 by 3 metres (row 469). A boat that is heavy and fast enough breaks those it hits, and what is
- * fully loose from the land after that floats away: see `play/rafts.ts`. The numbers come from
+ * fully loose from the land after that floats away: see `features/rafts/rules.ts`. The numbers come from
  * docs/crime-or-die/research/53-piers-that-break.md.
  * Which pieces are gone is a list of names that everybody gets, as with fences. No screen.
  */

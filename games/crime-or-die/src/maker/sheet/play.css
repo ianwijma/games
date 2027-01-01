@@ -1,0 +1,23 @@
+/*
+ * Who plays on this page sees a few things differently than in a room. The general rules of designer.css came behind the sheets of the apps
+ * and the casino here, so they won. Now the order is that of a room, and these keep the look that this page had. Nobody chose that look: take
+ * them out when it may change. Each is as strong as the rule that it beats, and none of them counts in a room.
+ */
+:where(.cod-designer:not(.cod-room)) .cod-sizes label {
+  font-weight: 500;
+}
+:where(.cod-designer:not(.cod-room)) .cod-stations label {
+  padding: 0;
+}
+:where(.cod-designer:not(.cod-room))
+  :is(.cod-stations, .cod-brakesmeters, .cod-cabinet-top)
+  strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+:where(.cod-designer:not(.cod-room)) :is(.cod-dome-guess, .cod-casino) kbd {
+  margin-right: 4px;
+}
+:where(.cod-designer:not(.cod-room)) .cod-sounds button:hover {
+  border-color: var(--amber);
+}

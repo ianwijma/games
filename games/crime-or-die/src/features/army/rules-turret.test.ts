@@ -3,12 +3,12 @@
  * police: what time it is, a throw of the dice, and to fire. So there is no city here, and somebody can stand exactly where it just counts.
  */
 import { expect, test } from "vitest";
-import { CANNON } from "../people/arms";
-import type { Guest } from "./guest";
-import type { Loose } from "./loose";
-import { TICK } from "./patroltick";
-import type { Police } from "./police";
-import { HOLDS, RELOADS, Turret } from "./turret";
+import { CANNON } from "../../play/army";
+import type { Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { TICK } from "../../play/patroltick";
+import type { Police } from "../../play/police";
+import { HOLDS, RELOADS, Turret } from "./rules-turret";
 
 type Spot = { x: number; y: number };
 const WHO = { name: "who they are after" } as unknown as Guest;

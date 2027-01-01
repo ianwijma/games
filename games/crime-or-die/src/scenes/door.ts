@@ -11,6 +11,7 @@ import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { Army } from "../features/army/rules";
 import { Burgling } from "../features/burglary/player";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
@@ -20,6 +21,7 @@ import { Helicopters } from "../features/helicopters/rules";
 import { Robbing } from "../features/holdups/player";
 import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
+import { Rafts } from "../features/rafts/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
 import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
@@ -183,8 +185,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.oil": "spills!.oil", "systems.oil.charred": "spills!.charred" },
     "systems.oil.oiled": "oiled",
     "systems.ferrycars": "passengers",
+    ...{ "systems.rafts": "rafts", "systems.rafts.rafted": "rafted" },
+    "systems.rafts.floats": "floats",
     // The pieces of a page, in `room/mirror/`.
-    "jetties.floats": "floats",
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
@@ -243,7 +246,8 @@ const WITHOUT: Fields = [
   [Rounds, "actors later"],
   [Works, "cells crew hauls later machines ways"],
   [FerryCars, "known"],
-  [Town, "berths byWater sturdy"],
+  [Town, "berths byWater"],
+  [Rafts, "sturdy"],
   // The same number as `ticks` of the ships in `Spills`, and a test asks for that: `room/spills.test.ts`.
   [Oil, "ticks"],
   [Dealers, "pads"],
@@ -412,17 +416,20 @@ const OUT: ReadonlySet<string> = new Set(["out"]);
 const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).startsWith("lane ");
 
 /**
- * Systems that have nothing but their town. Nobody has to know that one is there, and `MOVED` has nothing to put back. As soon as somebody
- * gives it a field it is in the fingerprint. **But not a `#private` one, nor what stands behind a getter:** then all of the system is hidden.
- * So each of them is here by name. Whoever adds one says why, and a reviewer agrees.
+ * Systems that have nothing but their town, and kinds of police that have nothing but the police. Nobody has to know that one is there, and
+ * `MOVED` has nothing to put back. It may have a field `town` or `police`, and nothing else: as soon as somebody gives it another one it is in
+ * the fingerprint. **But not a `#private` one, nor what stands behind a getter:** then all of the system is hidden. So each of them is here by
+ * name. Whoever adds one says why, and a reviewer agrees.
  *
  * - The docks of the host: who works a crane, and what hangs on it, is with the players. Where its hook hangs is in `mine` of `Works`.
  * - The helicopters of the host: the one that flies is a kind of police. It is in the fingerprint there, as `police.chopper`.
+ * - The army: how many tanks came and when the next one can is in the `files` of the police. Whom a medic helps and the gun of a tank are with
+ *   their patrol, in `units`.
  */
-const KEEPS_NOTHING = [Docks, Helicopters];
+const KEEPS_NOTHING = [Docks, Helicopters, Army];
 const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
-  Object.keys(o).every((name) => name === "town");
+  Object.keys(o).every((name) => name === "town" || name === "police");
 
 /** How the fingerprint looks at the things of the game. */
 export const SHAPE: Shape = {
@@ -481,15 +488,15 @@ function linesWith(cars: FerryCars): readonly object[] {
   });
 }
 /** No piece of a pier is gone, and none of them floats around. */
-const arePiersWhole = ({ ground, rafts }: Town): boolean =>
-  (ground["pieces"]?.holes.size ?? 0) === 0 && rafts.all.length === 0;
+const arePiersWhole = ({ ground, systems }: Town): boolean =>
+  (ground["pieces"]?.holes.size ?? 0) === 0 && systems.rafts.all.length === 0;
 /**
  * Where somebody gets in a boat, comes out of the water and sells one. All of that is worked out at the first question. As long as
  * the piers are whole everybody gets the same answer. After that it counts who asked already, so from then on it is in here.
  */
 function aboutPiers(town: Town): object | undefined {
   if (arePiersWhole(town)) return undefined;
-  const [berths, doors, sturdy] = [town["berths"], town["byWater"], town["sturdy"]];
+  const [berths, doors, { sturdy }] = [town["berths"], town["byWater"], town.systems.rafts];
   return { berths: Object.fromEntries(berths), doors, sturdy, docks: town.dealers["pads"] };
 }
 /** When the next lorry can turn in at a gate. How a yard lies follows from the map, and is worked out at the first question. */
@@ -716,7 +723,7 @@ export const waterOf = (town: Town) => ({
     return town.ground.planks;
   },
   get rafts() {
-    return town.rafts;
+    return town.systems.rafts;
   },
   get rounds() {
     return town.flow.rounds;
@@ -749,7 +756,7 @@ export function walkedThere(me: World) {
 
 // --- Crime and police (`law/`) ---
 
-export { SQUAD } from "../play/army";
+export { SQUAD } from "../features/army/rules-numbers";
 export { Patrol, type Walker };
 
 /** There is police in this world. The town and every page have to know it. */

@@ -319,7 +319,9 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
 - **Does `hear` read what another part brought?** Then it says so: `WirePart<"table", "ack">`. The compiler refuses it otherwise.
 - **Something on a deck:** `hearing.onDeck(o)`, for whoever stands behind `CARS` in `HEARS`.
-- **Rafts and oil share a byte, so they share `AFLOAT`.** Who of the two moves first only takes its `hears` along, and the part stays in `room/wire/`.
+- **A byte that two features share stays in `room/wire/`, and who gathers and hears it goes with each feature.** The rafts and the oil are the example: `AFLOAT` in
+  `wire/afloat.ts` is a `Packs`, so only bytes, and has the one line in `LIST`. `RAFTS` and `OIL` are each a `TellPart` in their own `wire.ts`, with `near` and `hear`, and
+  have a line in `GATHERS` and `HEARS`. So no feature knows the other one, and no byte changes.
 
 **You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
 Three parts found that only on CI.
@@ -454,10 +456,20 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 ## Traps
 
 - **Taking a helper from a screen file takes its style sheet along.** `useBeat` brought `oddjobs.css`. Shared helpers of a screen go down to `designer/`.
+- **Two pages load style sheets, a room and the map maker's, and they have to load them in the same order.** When they disagree, the bundler of the site
+  (Turbopack) takes it that the order makes no difference. Then it may join two sheets in one file, and both pages get that. Whether it does hangs on
+  their size, so moving a few rules is enough to set it off: in part Q6 a room lost the padding of its radio, and every rule in the source was right. The guard
+  is red when the two lists under `sheets` disagree. **After every move of a sheet compare the real build,** on both pages: `same-styles.mjs`, see
+  [the README](../../../scripts/refactor/README.md#move-a-style-sheet-or-a-part-of-one).
 - **`handleOf` gives out a number when somebody is named for the first time.** So the order of `GATHERS` is in the bytes, and a part that names people or
   cars cannot stand elsewhere. In `HEARS` a part that asks for a car stands behind `CARS`.
 - **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.
 - **From inside:** when the rules call their own method that a page replaces, the page sends where it did not. A test names those calls.
+  **Did that call go by way of the town, and so always meet the one of the page?** Then it still has to: `this.town.systems.rafts.comesOff(key)`, and not `this.comesOff(key)`.
+- **A test of another feature that needs your system** takes it out of the list: `new SYSTEM_CLASSES.rafts(town)`. So does `features/oil/testoil.ts`. Its type is `Systems["rafts"]`.
+- **"… would need … of …":** a piece that the run takes out may use nothing of the file that it leaves. Turn it round: move the whole file, and take out what stays behind. So
+  `draw/piers.ts` became `features/rafts/draw.ts`, and the holes went to `draw/pierholes.ts`.
+- **You cut a file in two, and both halves use `const { hypot } = Math`?** Then they take values from each other. Write `Math.hypot` in the smaller half, in a commit before the run.
 - **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.
 - **`scenes.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=6000`
   and a limit of 8 GB. With 5000 it was too little for a reviewer.
@@ -509,6 +521,26 @@ For the army (X15) and the police (X13). The helicopters were the first, and the
 - **`police.alone`, `hides`, `recognises`, `provoked`, `enraged` and `dice`** are all that it asks of the police. `testair.ts` in its folder has those on paper.
 - **Its old test in a real street, `chase.test.ts`, also has two things of the police alone:** how the heat goes up, and what heat 5 pays. X13 can take those out.
 
+**The army (X15) is a kind of police without a turn.** It comes in the cars of the police, as a `Patrol`. So it has one class, `Army`, last in `play/branches.ts`:
+
+- **`Police`, `Patrol` and `Town` call it by name,** seven times, each where that code stood. Who calls what, and when, is a table at the top of `branches.ts`. A method in
+  `Branch` that only one kind has would hide the order.
+- **No state moved.** What it knows of a war is in the `File`, and the gun of a tank and whom a medic helps are with the `Patrol`. The patrol asks `army.gun()` for its gun and
+  knows it by a type from `types.ts`. The class holds only `police`, and `KEEPS_NOTHING` allows that.
+- **TypeScript refuses a class that shares no name with `Branch`.** `declare readonly tick?: never` helps, and leaves nothing in the code: `having("tick")` does not see it.
+- **A line of `play/policecars.ts` comes from `rules.ts` too.** But only once that is in the folder: before, the guard counts that list into the circle of types. And the program
+  cannot empty a file. So both cars went in by hand, in a commit right before the run.
+- **Those rules take no values from `play/patrol.ts`,** or there is a circle of values: that one takes the list. Values that both need are in `play/afoot.ts`. They do take the
+  types `Patrol` and `Officer` from there.
+- **`people/arms.ts` is a list too.** A feature does not ask it for the number of a weapon. The cannon has its number in `play/army.ts`.
+- **The circle of types is still there.** The rules and the turret left `typeCircles` in `structure.json` only because the guard does not count the files of a feature in it. The
+  types still go round: `Police` has the list, the list has `Army`, and `Army` takes the type `Police`.
+- **For X13: so that has to be solved with a contract in `play/`.** Once `Police` is in a feature, the army and the helicopters may not take its type any more. What the army asks
+  of it: `now`, `town`, `strength`, `files`, `units`, `dice`, `clear`, `dispatch` and `nextFor`, and of a `Patrol` what is visible there.
+- **For X13: of the army, `patrol.ts` still has what depends on `this.army` in the middle of a function:** no siren, how far they run, where a carrier stops, the way round their own
+  car, and who shoots out of the window.
+- **`same-police.mjs` has an evening in a tank.** Play it with `--at tank --seconds 75`: in the usual 30 only the first squads come.
+
 ## Your sound
 
 The rotor (X14) was the first one with a line in `sound/parts.ts`:
@@ -551,17 +583,17 @@ export const OIL = { street: drawOil } satisfies Drawer;
 
 Which line is for whom:
 
-| Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too                  |
-| ---------------------- | -------------- | -------------------------------------------------------------------------------------- |
-| `rooms`                | X22 shoppers   | `room.ts`                                                                              |
-| `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                                |
-| `wayOut`, `waterDoors` | X25 safehouses |                                                                                        |
-| `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                           |
-| `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                                    |
-| `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                                       |
-| `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground |
+| Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too        |
+| ---------------------- | -------------- | ---------------------------------------------------------------------------- |
+| `rooms`                | X22 shoppers   | `room.ts`                                                                    |
+| `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                      |
+| `wayOut`, `waterDoors` | X25 safehouses |                                                                              |
+| `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                 |
+| `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                          |
+| `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                             |
+| `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `pierholes.ts`: `viewground.ts` paints the holes |
 
-**`drawHoles` of `room/broken.ts` can go along with `fronts`:** nobody else takes it, and those three are exported. It draws windows that are out too, so ask X20 (glass) first. The
+**`draw/room/holes.ts`, with `drawHoles`, goes along with `fronts` as a whole file:** nobody else takes it, and it has those three from `room/broken.ts`. It draws windows that are out too, so ask X20 (glass) first. The
 `drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below

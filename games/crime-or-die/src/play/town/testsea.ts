@@ -13,10 +13,12 @@ import type { Walker } from "../../traffic/walker";
 import type { Guest } from "../guest";
 import type { Kerb } from "../kerb";
 import type { Loose } from "../loose";
-import type { Raft } from "../rafts";
+import type { Systems } from "../systems";
 import { policeTown } from "../testpolice";
 import { PLAIN, testSpot } from "../testspot";
 
+/** A part of a pier that floats. By way of the list, because this helper stays when the rafts have their folder. */
+export type Raft = Systems["rafts"]["all"][number];
 const EMPTY = { islands: [] } as unknown as City;
 const RED: Rgb = [200, 60, 50];
 /** Where this sea begins, and which way its piers run. */
@@ -59,7 +61,8 @@ type Does = (...given: never[]) => unknown;
 export function start(decks: readonly (readonly [string, Poly])[] = JETTY) {
   vi.restoreAllMocks();
   const { town, me, flow } = TOWN;
-  const { ground, stands, rafts, sea } = town;
+  const { ground, stands, sea } = town;
+  const { rafts } = town.systems;
   /** Everything that `listens` looks at, in the order in which it was asked. */
   const log: Call[] = [];
   const listens = (of: object, name: string, does?: Does) => {
@@ -86,7 +89,8 @@ export function start(decks: readonly (readonly [string, Poly])[] = JETTY) {
   const moored: Kerb[] = [];
   Object.assign(stands, { moored });
   const kerbsNear = vi.spyOn(stands, "kerbsNear").mockImplementation(() => [...kerbs]);
-  Object.assign(town, { now: 50, sturdy: null, byWater: null, havens: null });
+  Object.assign(town, { now: 50, byWater: null, havens: null });
+  rafts.sturdy = null;
   town.berths.clear();
   town.moored.clear();
   town.sailed.clear();
@@ -146,7 +150,6 @@ export type Sea = ReturnType<typeof start>;
 
 /** What is private in the town, or was before it moved. */
 export interface Inner {
-  ploughs(car: Loose, driver: Guest): void;
   docks(): { x: number; y: number; dx: number; dy: number; foot: { x: number; y: number } }[];
 }
 export const inner = ({ town }: Sea) => town as unknown as Inner;

@@ -57,6 +57,8 @@ export const FORCES: Record<Exclude<Strength, "off">, Force> = {
 };
 /** The most of their cars at once, however many players they want: more do not fit in the streets around them. */
 export const TEAM = 14;
+/** Seconds between two patrol cars for the same player. */
+export const NEXT = 4;
 /** Which part of the usual chance one of them has when so many shoot at the same player. Twice as many is not twice as bad. */
 export const crowdOf = (many: number, guns: number): number =>
   many <= guns ? 1 : Math.sqrt(guns / many);

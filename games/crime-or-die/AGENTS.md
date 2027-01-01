@@ -35,30 +35,30 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 
 ## Where a new thing goes
 
-| You add                 | It starts in                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------ |
-| A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                   |
-| A thing on the map      | Its name and number: `map/spots.ts` says how. Its looks: `SPOT_PROPS` in `draw/props.ts`   |
-| A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles/`          |
-| A car of the police     | A vehicle first. Then a file in `play/policecars/`, and a line in `play/policecars.ts`     |
-| A kind of police        | `play/branch.ts` says how, and a line in `play/branches.ts`: the order of their turns      |
-| A weapon                | A file in `people/arms/`, and a line in `people/arms.ts`. `people/arm.ts` says how         |
-| A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings/`           |
-| A casino game           | `casino/gamedef.ts` says how: a line in five lists, and the compiler names each of them    |
-| A job for the group     | `play/jobcard.ts` says how. A file in `play/`, a line in `play/joblist.ts`, its picture    |
-| Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`  |
-| A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                               |
-| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`  |
-| Something others see    | `room/part.ts` says how, and a line in each of the three lists of `room/parts.ts`          |
-| News for every page     | `TownEvent` in `room/wire/events.ts`, and `room/happenings.ts`. Words: `room/boardpart.ts` |
-| Something in the save   | Of a round: `HeadParts` in `room/head.ts`, and a part in `room/roundparts.ts`              |
-| An action for the round | `Action` in `room/head.ts`, and an act in `room/acts.ts`: what all have to agree on        |
-| Something in every step | `play/systems.ts`: the order of a step, and who steers                                     |
-| Something in a picture  | A drawer: `draw/part.ts` says how, a line in `draw/drawers.ts`. The steps: `passes.ts`     |
-| Something on the screen | `designer/hudparts.ts`. What only a room has: `room/lines.ts`, or `room/boardparts.ts`     |
-| An app on the phone     | `designer/apppart.ts` says how. A line in `room/apps.tsx`, or without a room `ownapps.tsx` |
-| A mark on the maps      | `draw/markpart.ts` says how, and a line in `SMALL`, `BIG` or both of `draw/mapmarks.ts`    |
-| A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`   |
+| You add                 | It starts in                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                                             |
+| A thing on the map      | Its name and number: `map/spots.ts` says how. Its looks: `SPOT_PROPS` in `draw/props.ts`                             |
+| A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles/`                                    |
+| A car of the police     | A vehicle first. Then a file in `play/policecars/`, or `rules.ts` of its feature, and a line in `play/policecars.ts` |
+| A kind of police        | `play/branch.ts` says how, and a line in `play/branches.ts`: the order of their turns                                |
+| A weapon                | A file in `people/arms/`, and a line in `people/arms.ts`. `people/arm.ts` says how                                   |
+| A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings/`                                     |
+| A casino game           | `casino/gamedef.ts` says how: a line in five lists, and the compiler names each of them                              |
+| A job for the group     | `play/jobcard.ts` says how. A file in `play/`, a line in `play/joblist.ts`, its picture                              |
+| Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`                            |
+| A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                                                         |
+| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`                            |
+| Something others see    | `room/part.ts` says how, and a line in each of the three lists of `room/parts.ts`                                    |
+| News for every page     | `TownEvent` in `room/wire/events.ts`, and `room/happenings.ts`. Words: `room/boardpart.ts`                           |
+| Something in the save   | Of a round: `HeadParts` in `room/head.ts`, and a part in `room/roundparts.ts`                                        |
+| An action for the round | `Action` in `room/head.ts`, and an act in `room/acts.ts`: what all have to agree on                                  |
+| Something in every step | `play/systems.ts`: the order of a step, and who steers                                                               |
+| Something in a picture  | A drawer: `draw/part.ts` says how, a line in `draw/drawers.ts`. The steps: `passes.ts`                               |
+| Something on the screen | `designer/hudparts.ts`. What only a room has: `room/lines.ts`, or `room/boardparts.ts`                               |
+| An app on the phone     | `designer/apppart.ts` says how. A line in `room/apps.tsx`, or without a room `ownapps.tsx`                           |
+| A mark on the maps      | `draw/markpart.ts` says how, and a line in `SMALL`, `BIG` or both of `draw/mapmarks.ts`                              |
+| A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`                             |
 
 ## Which folder may import which
 
@@ -199,12 +199,13 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `play/testspot.ts`    | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts`  | One player in an empty street, with police where you put them. No network                       |
 | `play/teststreet.ts`  | The same street for a whole file of short tests, put back after each. One takes 40 MB and 0.5 s |
-| `play/testshops.ts`   | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
+| `play/testshops.ts`   | Shops with room for a car in front. `testshore.ts`: the edge of the water                       |
 | `play/testasked.ts`   | A list that only asks a player: somebody who answers, and writes down what they were asked      |
 | `level/testcity.ts`   | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
 | `draw/testworlds.ts`  | Moments to draw. What is new goes in one, and a new one at the end. `testmoments.ts`: rare ones |
 | `draw/teststeps.ts`   | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
 | `draw/testview.ts`    | The view of the game with its own clock: gives what is drawn, without a picture                 |
+| `draw/testcalls.ts`   | A code for how a thing is drawn. You change it? Its new code goes in the `.json` by the test    |
 | `draw/testcard.ts`    | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |
 | `maker/testmaker.tsx` | The whole page of the map maker, with the real view and worker. You say when time passes        |
 
@@ -272,6 +273,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   them, so red says where the change is. A move never changes them. When a feature does so on purpose, `GENERATOR_VERSION` in
   `map/link.ts` goes up, and old links and saves know it. How to store them again, and what to do after a merge, stands in that test.
 - **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
-  in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do.
+  in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do. Behind it the
+  map maker loads `maker/maker.css`, and **who only plays never does:** so no screen of the game may use a class that only that one has.
 - **The order of your imports is the order of the style sheets.** It is pinned under `sheets` in `structure.json`, and the guard
-  is red when a sheet moves. A new sheet gets its line there.
+  is red when a sheet moves. A new sheet gets its line there. **Both pages need the same order,** or the bundler may join sheets in the order
+  of one page and give that to the other: then a room looks different, and only the built site shows it.

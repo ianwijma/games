@@ -181,20 +181,21 @@ export class Oil {
   /** Wooden piers, whole and floating, fall apart one piece after the other. */
   private chars() {
     const { town, charred } = this;
-    const { ground, rafts, stands } = town;
+    const { ground, stands } = town;
+    const { rafts } = town.systems;
     const burns = (p: Plank, x: number, y: number, by: Guest | null) => {
       const so = (charred.get(p.key) ?? 0) + PIERS;
       charred.set(p.key, so);
       if (so < HOLDS + LONGER * unit(hash(Math.round(x), Math.round(y), 5, 318))) return;
       charred.delete(p.key);
-      town.splinter(p, 0, 0, by);
+      rafts.splinter(p, 0, 0, by);
     };
     const done = new Set<string>();
     for (const p of this.all.filter((o) => o.lit > 0.4)) {
       const far = reachOf(p);
       for (const q of ground.planks.near(p.x, p.y, far)) {
         if (done.has(q.key) || stands.taken.has(q.key) || ground.planks.isAshore(q)) continue;
-        if (!isOn(q, p.x, p.y, far * 0.7) || town.isSturdy(q)) continue;
+        if (!isOn(q, p.x, p.y, far * 0.7) || rafts.isSturdy(q)) continue;
         done.add(q.key);
         burns(q, q.x, q.y, p.by);
       }
