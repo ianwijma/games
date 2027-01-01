@@ -1,7 +1,7 @@
 /**
  * What every weapon looks like, and how somebody holds it: the sister of the list in `people/arms.ts`. The compiler says when one is missing
- * here. Who draws it where is in `arms.ts`, and the arms of who holds it in `gunner` of `folk/armed.ts`. How it looks while it flies is in `FLIES`
- * of `arms.ts`: that goes by its shot, and the compiler asks for that too.
+ * here. `gun.ts` draws one, and the arms of who holds it are in `gunner` of `folk/armed.ts`. How it looks while it flies is in `FLIES` of
+ * `arms.ts`: that goes by its shot, and the compiler asks for that too.
  */
 import type { ArmId } from "../people/arms";
 import { type Colour, PATTERN, type Solids } from "./solids";
