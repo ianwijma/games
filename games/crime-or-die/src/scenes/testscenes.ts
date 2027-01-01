@@ -1,7 +1,6 @@
 /** For the tests of the kit, `scenes*.test.ts`: the smallest scene that there is, and how to read what it kept. */
 import { EMPTY, type Film, PLAIN, type Scene } from "./kit";
 
-
 /** In the city of the example, and warm: most of what is tested here has nothing to do with that. */
 export const WALK: Scene = {
   name: "example/walk",

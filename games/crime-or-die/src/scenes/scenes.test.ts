@@ -15,9 +15,8 @@ import { type Film, play, type Scene, twice } from "./kit";
 import { LAW } from "./law";
 import { ROAD } from "./road";
 import type { Plain } from "./snap";
+import { heardBy, type Read, read, WALK } from "./testscenes";
 import { WATER } from "./water";
-import { WALK, type Read, read, heardBy } from "./testscenes";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 const film = (...prints: Plain[]): Film => ({

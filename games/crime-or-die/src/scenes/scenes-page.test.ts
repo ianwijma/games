@@ -7,7 +7,6 @@ import { printOf } from "./print";
 import { Round } from "./round";
 import { WALK } from "./testscenes";
 
-
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("a connection that breaks", () => {

@@ -6,8 +6,7 @@ import { EXAMPLE } from "./example";
 import { play, Stage } from "./kit";
 import { Line, printOf, together, unused } from "./print";
 import { Round } from "./round";
-import { WALK, read, heardBy } from "./testscenes";
-
+import { heardBy, read, WALK } from "./testscenes";
 
 vi.setConfig({ testTimeout: 60_000 });
 
