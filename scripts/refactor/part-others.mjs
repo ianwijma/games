@@ -65,7 +65,7 @@ export const HELPERS = [
   ],
   [
     "?",
-    "designer/marks.test.tsx",
+    "designer/testmarks.ts",
     "Object.defineProperty(of, name, { get, configurable: true });",
     "`askedOf` writes down what a map asks of a record that stands in for a player and a town, and gives the same answers",
   ],
