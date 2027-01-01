@@ -358,9 +358,15 @@ export function cut(text, { from, shared, into, tests: testers }) {
         .join(", ")}`,
     );
 
-  // All of it is made at once, so nothing else may happen in between. A hook only says what comes later, and `vi.setConfig` too.
+  // All of it is made at once, so nothing else may happen in between. A hook only says what comes later, and `vi.setConfig` too. A list of
+  // what is there already, as `[RUNS, FISTS]`, asks nobody anything.
+  const isList = (s) =>
+    isQuiet(
+      s,
+      declared(s).map((n) => n.text),
+    );
   const isNow = (s) =>
-    !isHook(s) && !s.getText().startsWith("vi.setConfig(") && (isLoud(s) || !isQuiet(s, still));
+    !isHook(s) && !s.getText().startsWith("vi.setConfig(") && (isLoud(s) || !isList(s));
   for (const s of rest)
     if (!common.has(s) && s.pos > made[0]?.pos && s.pos < made.at(-1).pos && isNow(s))
       fail(`${from}: this stands between what \`${shared.make}\` makes: ${shortOf(s)}`);
@@ -456,6 +462,10 @@ export function cut(text, { from, shared, into, tests: testers }) {
   if (common.size > 0) {
     const isAsked = (s) => declared(s).some((n) => asked.has(n.text));
     const body = plain.map((s) => copy(s, isAsked(s)));
+    // A type that only the tests use stands in their own files.
+    const inside = made.filter(
+      (s) => !isType(s) || made.some((o) => o !== s && uses.get(o)?.includes(s)),
+    );
     if (made.length > 0) {
       const gives = made
         .filter((s) => !isType(s))
@@ -463,10 +473,10 @@ export function cut(text, { from, shared, into, tests: testers }) {
         .map((n) => n.text)
         .filter((n) => asked.has(n));
       body.push(
-        `\n\n${shared.says}\nexport function ${shared.make}() {${made.map((s) => copy(s)).join("")}\nreturn { ${gives.join(", ")} };\n}`,
+        `\n\n${shared.says}\nexport function ${shared.make}() {${inside.map((s) => copy(s)).join("")}\nreturn { ${gives.join(", ")} };\n}`,
       );
     }
-    put(shared.file, shared.about, importsFor([...plain, ...made]), body.join(""));
+    put(shared.file, shared.about, importsFor([...plain, ...inside]), body.join(""));
   }
   return files;
 }

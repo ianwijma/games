@@ -129,6 +129,9 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
   at its top counts for the first file that loads it and for no other, and nothing is red. Put those in each test file. What is made once
   for a file, such as a town, comes out of a function that each file calls: `crashTown` in `play/town/testcrash.ts`.
 - **A file gets too big?** `scripts/refactor/cut-by-subject.mjs` cuts it by subject, and proves that no test changed.
+- **Some big files stay whole,** because a cut costs more than it is worth. Every piece makes its own city and town, and that is about 5 seconds
+  on CI: `play/step`, `play/falling`, `play/world`, `play/town/rolling`, `features/army/rules` and `sound/order`. Or all tests use one big table:
+  `play/actions`. `maker/makerpage` and `features/docks/player` are just over 600 lines, and about one thing.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `{ ...city }`.
