@@ -1058,14 +1058,14 @@ Owns: `features/<dir>/` (new), and its own lines in the hubs and the lists. Noth
 
 Done when: No hub file names it, but for one line in each list. Every scene is the same.
 
-Each one waits for W1, X0, F5, F6 and F7, and for what the table adds. **The first six (X16, X04, X02, X01, X12 and X26) do not wait for F7:** on 1 January 2027 that part added a made-up weapon for real, and none of the 12 files that it needed is theirs. They do meet it: burglary takes the type `Find` and names weapons, hold-ups ask `isWeapon`, and `play/fight.ts` calls the phone callers and asks about bins and docks. So F7 keeps those names as they are, and who has to change `fight.ts` asks the lead first.
+Each one waits for W1, X0, F5, F6 and F7, and for what the table adds. **The first six (X16, X04, X02, X01, X12 and X26) do not wait for F7:** on 1 January 2027 that part added a made-up weapon for real, and none of the 12 files that it needed is theirs. They do meet it: burglary takes the type `Find` and names weapons, hold-ups ask `isWeapon`, and `play/fight.ts` tells the callers of a shot and asks about bins and docks. So F7 keeps those names as they are, and who has to change `fight.ts` asks the lead first.
 
 | Part | Folder      | Name                      | Also waits for | Note    |
 | ---- | ----------- | ------------------------- | -------------- | ------- |
 | X01  | holdups     | Hold-ups                  | —              | —       |
 | X02  | burglary    | Burglary                  | —              | —       |
 | X03  | jobs        | Jobs                      | F3             | —       |
-| X04  | callers     | Phone callers             | —              | —       |
+| X04  | callers     | In and out of the shops   | —              | X04 (7) |
 | X05  | casino      | The casino house          | F1b            | —       |
 | X06  | warehouses  | Warehouses                | —              | —       |
 | X07  | ships       | Container ships           | —              | —       |
@@ -1105,10 +1105,11 @@ The notes:
 4. **X22:** `shops/inside.ts` (937 lines) is cut here.
 5. **X32:** Jobs and the quota meet in the same lines of a tick: the owner of `game.ts` merges them one after the other.
 6. **X34:** Found by part F6 on 1 January 2027: it has marks, an app, a line at the top and a part of the round, and stood nowhere in this plan. Its drawing, `drawHits`, is in `draw/jobs.ts`, and `room/aims.ts` finds the places for it.
+7. **X04:** It was called "Phone callers" here. It is everybody who walks in and out of the shops, and who runs out of one and calls the police.
 
 The order, from the pilot:
 
-- **First, side by side:** X16, X02, X04 and X01, which are small and hardly touch each other. With them X12 (state that only a page has) and X26 (sounds): the pilot had neither. What they find goes into [the guide](moving-a-feature.md) before the others start.
+- **First, side by side:** X16, X02, X04 and X01, which are small and hardly touch each other. With them X12 (state that only a page has) and X26 (a bit of everything). What they found is in [the guide](moving-a-feature.md). None of them had a sound of its own: X14 will be the first.
 - **Not at the same time:** X08 with X11 (one flag byte), X02 with X27 (hotel rooms), X13 with X17, X30 with X31, X03 with X34 (`draw/jobs.ts`), X25 with X26 (`features/banks/player.ts`), X17 with X24, and X24, X25 and X27 with each other (indoors).
 - **X10 after X07, X09 and X11.** Nearly everything on the water asks it.
 - **X14, then X15, then X13** (from part F4). The army drives in the cars of the police, so it goes out of `police.ts` and `patrol.ts` before those are cut. `Patrol` itself stays in `play/`: both use it, and a feature may not take from another one.

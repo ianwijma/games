@@ -37,7 +37,7 @@ does. And a diff in which files move and code changes cannot be read.
   two events. It was a field of `Town`, so its second step was real (#542).
 - **The example with a bit of everything is `features/banks/`:** rules, a player, a button with its picture, places, marks, a report, a page and words on the board. `features/holdups/` also has
   a drawer, and `features/burglary/` a part of a player that was cut out of a class of others.
-- **A small feature may put 1 and 2 in one pull request,** in separate commits, when the second can be read in ten minutes. All six after the pilot did. The folder is always one of its own.
+- **A small feature may put 1 and 2 in one pull request,** in separate commits, when the second can be read in ten minutes. Five of the six after the pilot did; for the bins step 2 was empty. The folder is always one of its own.
 - **Open first, and play the long evening after,** while CI and the reviewer are at work. With more features at once the lists move faster than you can prove: for the burglary develop moved three
   times between the proof and the opening.
 - **Is the second one big? Cut it in two:** first the town, the network and the page, then the drawing, the screen and the sound. The pilot did.
@@ -120,7 +120,7 @@ one by far: the town on paper was easier than the game.**
 | It faked what `World` says, and not the rule behind it               | Fake the lowest one: `inRing` of the races, and not `canRace`         |
 | The thing itself was not in the list of walls, as it is in the game  | Look at what fills a list that you make up: a bin is a wall too       |
 | On paper everything stood straight, and in the city at a slant       | Turn it once, with a negative `dy`                                    |
-| On paper `take` told the same news twice, and in the game once       | Copy the real rule of what you fake, such as `take` in `nearby.ts`    |
+| On paper `take` told the same news twice, and in the game once       | Copy the real rule of what you fake: `take` of `Stands`, `nearby.ts`  |
 | On paper somebody who was sent in was still free, and went in twice  | The same: what the real call changes in somebody, yours changes too   |
 | It only tried a page and the host                                    | Who plays alone uses the method that a page replaces: call it as well |
 | Only the first player was ever in the shop                           | Put the second one in there too                                       |
@@ -192,7 +192,8 @@ there is nothing to do for them in this step.** In step 3 that file moves, and i
 **A line takes the place that its code has today.** Another place is another game, another message or another picture.
 
 **You forgot a line?** From step 3 on the guard is red, and says in which list it goes. A sound that only your own `hud.tsx` calls needs none. The guard does
-not see a `rules.ts` or a `player.ts` without a line: look at those yourself.
+not see a `rules.ts` or a `player.ts` without a line: look at those yourself. And it only asks whether a list imports you: with the import, and without the line, it stays green. For a `hud` the
+test `boardparts.test.ts` is red then.
 
 **Leave the old name on the town until the end:** `get races() { return this.systems.races; }`. Then the tests of step 1 pass without an edit, and that is the
 best proof there is. The getter and the names in the tests go last, in a commit of their own. The pilot took it away at once, so its tests changed along with
@@ -239,7 +240,7 @@ What goes with it, and which test tells you:
 
 Two more, from the burglary:
 
-- **A class in `play/indoors/` of which only half is yours** is cut in two. Your half is a `Part` of its own, the last field of `Indoors`. It needs `[<the class>, "me"]` under `WITHOUT` in
+- **A class in `play/indoors/` of which only half is yours** is cut in two. Your half is a `Part` of its own, a field of `Indoors` beside the others, as `burgling`. It needs `[<the class>, "me"]` under `WITHOUT` in
   `scenes/door.ts`, and its state under `MOVED.player`. The getters on `Indoors` that the big button and the hint ask stay there.
 - **A rule whose answer `Town` only hands on,** as `by.hauled?.(…)`, tells it itself, at the same moment. Then it gives nothing back, and the class of a page can replace it.
 
@@ -367,27 +368,30 @@ node scripts/check-structure.mjs
 By hand, in a commit after it: all that the run lists, and in `structure.json` the name of the style sheet **at the same place** and your old file out of
 `typeCircles`. Then the formatter, a commit of its own. In the tests of `scripts/` most of those names are made up: leave them.
 
+- **`npm run format` also changes one line of `biome.json`.** Put it back with `git checkout -- biome.json`, or it goes along in your commit.
+- **With the formatter the tree of the run is another one than without it.** Say in the text of the pull request which of the two you give, or a reviewer who makes the run again finds a difference.
+
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
 its example, and no test of the game says so.
 
 **The proof compares the code and what is under `beside`. Look at the rest yourself:**
 
-| What                                                          | What the tool does                                                                      | What you do                                                                               |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Another file that changed: a pin, `vitest.config.ts`, a page  | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT` | Read it. In the commit of the run there should be none                                    |
-| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                             | Take it out of that sheet first, in a pull request of its own                             |
-| A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                | Change them. **Nothing turns red without it:** the test only loses its process of its own |
-| A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                          | Change them                                                                               |
-| The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                 | Read it again: it can tell of what is gone                                                |
-| A glob in a test that would find your file no more            | The run stops, and names the test                                                       | Let that test look at both places, in a commit before the run                             |
-| A file of which everything goes to `types.ts` by `moves`      | An empty file stays behind                                                              | Delete it, in the commit after the run                                                    |
+| What                                                          | What the tool does                                                                      | What you do                                                                                     |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Another file that changed: a pin, `vitest.config.ts`, a page  | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT` | Read it. In the commit of the run there should be none                                          |
+| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                             | Take it out of that sheet first, in a pull request of its own                                   |
+| A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                | Change them. **Nothing turns red without it:** the test only loses its process of its own       |
+| A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                          | Change them                                                                                     |
+| The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                 | Read it again: it can tell of what is gone                                                      |
+| A glob in a test that would find your file no more            | The run stops, and names the test                                                       | Let that test look at both places, in a commit before the run. Only for a file that moves whole |
+| A file of which everything goes to `types.ts` by `moves`      | An empty file stays behind                                                              | Delete it, in the commit after the run                                                          |
 
 **Develop moved before you open?** Do not merge it into the run. Make the branch again on the new develop. The same for `part-out.mjs`: it only looked at the tests of the
 develop that it ran on.
 
 ```sh
 git fetch origin
-git branch old && git switch -C <your branch> origin/develop
+git branch -f old && git switch -C <your branch> origin/develop   # on top of another pull request: its branch, and not develop
 git cherry-pick <the plan>                               # and the tests before it, when they are in this pull request
 node scripts/refactor/feature-<f>.mjs && git add -A games && git commit …
 node scripts/refactor/feature-<f>.mjs --verify HEAD~1    # now, and not after the next commits
@@ -398,7 +402,7 @@ git cherry-pick <by hand> <the guide>                    # what came after the r
 pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs.
 
 **A piece of the screen that stands in `designer/`,** such as the notice of the burglary, stops the run: the glob in `boardparts.test.ts` only finds a `hud.tsx` at the new place. Move that one file
-by hand after the run, and compare it as a picture.
+by hand after the run: `git diff -M` may show nothing but its import, and its line in `hudparts.ts` stays at the same place.
 
 **A line in `test-times.json` runs all tests in CI.** So that pull request takes as long as it can take. The line has to move along all the same.
 
@@ -432,7 +436,7 @@ done
 git -C <that checkout> checkout -- . && git -C <that checkout> clean -fd games   # it replaced the scenes in there, also with new files of yours
 ```
 
-Without `--against` it compares nothing, and still ends with 0. **Do you have to merge while it plays from your worktree?** Do that in another checkout, or the game changes under the run.
+Without `--against` it compares nothing, and ends with 0 when no rule breaks. **Do you have to merge while it plays from your worktree?** Do that in another checkout, or the game changes under the run.
 
 ## Traps
 
@@ -456,7 +460,7 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 
 | Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                                                                                         |
 | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                                                                                                    |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                                                                                             |
 | **Helicopter** (X14)         | State that only a page has, and no town of its own | `Chopper` is a line of `play/branches.ts`, and its contract is `play/branch.ts`: that line takes it from the folder. It stays a field of the police, `police.chopper`, because the scenes know its state by that name. `flying` is a field that `Mirror` replaces with a getter: see Traps. `BROAD` and `LIGHT` go to a small file |
 | **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers                                                                          |
 
@@ -521,8 +525,8 @@ the hook of who works one is in `me`, with whoever plays.
 ## What the pilot did not prove
 
 - **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. An example is `sound/ears/shots.ts`. The six after the pilot had no sound of their own either; the
-  helicopter (X14) is the first.
+  helicopter (X14) will have one.
 - **Lines in `BEGINS`, `TICKS` and `AFTER`.** The police and the ships have those. A step on a page the docks have: see "State that only a page has".
 - **`HUD`.** The race is a line of a room. `features/burglary/hud.tsx` is the first with a line in `designer/hudparts.ts`.
 
-**More than one feature at a time works,** since 1 January 2027, with six of them. Two that change the same list conflict in one line, and the second takes the first in.
+**More than one feature at a time works,** since 1 January 2027, with up to three at once. Two that change the same list conflict in one line, and the second takes the first in.
