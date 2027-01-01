@@ -33,6 +33,8 @@ does. And a diff in which files move and code changes cannot be read.
 - **The example of a small feature is `features/bins/`,** only `player.ts` and `actions.ts`, with `scripts/refactor/feature-bins.mjs`. It is a part of a player
   with a state of its own, and two buttons. Its field in `world.ts`, `binned` and its calls in a step stay there, and only the import changes. It has no
   `types.ts` and no `icons.tsx`: nobody else names a type of it, and its pictures are those of other buttons too.
+- **The example of one that nobody sees on the screen is `features/callers/`:** `rules.ts` with a step, `host.ts` with a report, and `page.ts` with what a page sends and
+  two events. It was a field of `Town`, so its second step was real (#542).
 - **A small feature may put 1 and 2 in one pull request,** as two commits, when the second can be read in ten minutes. The folder is always one of its own.
 - **Is the second one big? Cut it in two:** first the town, the network and the page, then the drawing, the screen and the sound. The pilot did.
 
@@ -82,7 +84,7 @@ $P $PLANT          # the list for your pull request
 It plants mistakes in memory and says which ones no test sees. Do that for every layer. What it misses gets a test, or a reason why nobody can see it.
 
 - **`<names>` are the members of the class, and what stands outside of it,** with commas: `here,climbsIn,climbsOut,boxOf`. Not the class itself: with `Hideout` it
-  says "There is no Hideout".
+  says "There is no Hideout". Of handlers and happenings it is the name of the whole object: with `leaves` it says "There is no leaves", and with `CALLERS` it works.
 - **What was missed comes at the very end.** When the time is up before that, you see nothing of it. Give it more, or do it in two halves: `--part 1/2`.
 - **Tests on paper are worth it.** `testrace.ts` is a town with only what a race asks of it. 46 tests take a second, and somebody can stand exactly where
   it just counts. They found what the scenes missed: of a sample of 32 mistakes the scenes missed 12.
@@ -195,6 +197,8 @@ the code. With the getter left there all six test files pass as they were: the r
   - a field that many ask for, such as `binned` on `Guest`.
 - **What is one answer on a screen that many share** stays too, such as holding the big button. No list takes that yet. Its value goes to a small file, and
   you name it in your report. A notice at the top about something that just happened does have a list: `says` of a `BoardPart`.
+- **A method of `Town` with a version for the owner's device stays on `Town`.** `OpenTown` in `room/opentown.ts` replaces it to push an event, and a system has a class for the town and one for
+  a page, and none for that device. So `welcomes` and `runsDry` stayed, and `features/callers/rules.ts` calls them as `this.town.welcomes(…)`.
 - **`take` in `room/city.ts` and `controls` in `room/mirror.ts` go on naming their features,** with one call each on `town.systems.<f>`. That is no mistake for part X7 to
   repair. What they share is one question about the pose of somebody, and a list with two moments in it would hide why each stands where it stands:
 
@@ -253,6 +257,8 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
   And it can do one thing for you: `releases(car, seconds)`. Nobody holds that car any more: it moves by itself here for so long, and then slides to where the town has it.
 
 - **Where something is between two messages:** `Track`, `mix`, `mixTurn` and `curve` stand in `play/track.ts`, because a `page.ts` takes its values as `play` does.
+- **Who somebody is, in an event about people:** `lookFrom`, `dressedAs` and the type `Dressed` stand in `people/dressed.ts`, for the same reason. The order of `KINDS` in there is on the
+  wire. **Another value of `room` that your `page.ts` needs?** When it knows nothing of a room, it goes down in a small file, in a commit before the lists.
 - **You need another question?** Add it to `PageTown` and to `Mirror`, with a name that says what it asks, and not who asks it.
 - **The rules of the town can be very few.** The docks have two methods, and a page replaces neither. A class without a line in any list of `systems.ts` does not compile, because it shares no
   word with `System`. `declare readonly step?: never` in it says that this is meant. It is only a type: there is no such field.
@@ -272,7 +278,8 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
    break in the connection) and `NIGHTS` (after a night). In your lines `page.<piece>` becomes `page.systems.<f>`, and they stay where they are. Your line under
    `Itself` goes there too. What a break leaves alone on purpose has no line, and a test: `pagebreaks.test.ts`.
    **Something new for your page?** A method `follows`, `forgets` or `overnight` asks for its line: `pagesystems.test.ts` names it until that is there. What a
-   picture does has another name for everybody, so nobody asks for a new one. Those that are there are pinned. A rule of the town that is called `forgets` already is something else.
+   picture does has another name for everybody, so nobody asks for a new one. Those that are there are pinned. A rule of the town that is called `forgets` already is something else:
+   when that one has a line, as `callers.forgets` in `NIGHTS`, only the test of the order holds it.
 5. **Do you keep the number of a report?** `begins` and `renumber` of `Mirror` name you then, and go on doing so: `this.systems.<f>.…`. Why, stands at `renumber`.
 
 - **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
@@ -380,6 +387,8 @@ diff -r <the one folder> <the other> && echo the same
 | Bytes                 | The pins of the wire. For more: `scripts/refactor/same-bytes.mjs`, see its README           |
 | Pictures              | `frames.test.ts` and `boxes.json` without an edit. In CI: the pictures of both sides        |
 | Sounds and the screen | A test that writes down what the mixer is told, and the HTML of every state: `hud.test.tsx` |
+
+**For the bytes, name scenes in which yours is there, and plant one mistake with `--plant`.** In a scene with nobody on the street it found none in how people look.
 
 ## Traps
 
