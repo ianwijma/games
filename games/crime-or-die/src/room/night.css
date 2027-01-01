@@ -304,7 +304,8 @@
   }
 }
 
-/* The app on the phone about the day. */
+/* The app on the phone about the day. It stands in here and not in a sheet of its own, because that would load with the other apps: before
+   the lines at the top, and not behind them. */
 .cod-today {
   display: grid;
   gap: 14px;

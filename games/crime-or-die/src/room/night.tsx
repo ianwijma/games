@@ -4,7 +4,6 @@
  * safehouses has nowhere to walk to: there everybody is ready with a button. As drawn in `mockups/screen-day-end.webp` and
  * `screen-game-over.webp`.
  */
-import "./night.css";
 import type { PlayerId } from "@games/game";
 import { useWorldSave } from "@games/react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";

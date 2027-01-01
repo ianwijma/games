@@ -30,6 +30,8 @@ import type { Props } from "./apppart";
 import { quitOf, ROOM_APPS } from "./apps";
 import type { BoardNow } from "./boardpart";
 import { useBuzz } from "./buzz";
+// What a message on the phone looks like: that of the day and that of a job.
+import "./buzz.css";
 import { tomorrow } from "./cities";
 import type { FromWorker, Job } from "./cityworker";
 import { floats, Gains } from "./gains";

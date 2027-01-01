@@ -1,4 +1,9 @@
-/** The day and its quota on the screen of a room, from the morning until the report at night. */
+/**
+ * The day and its quota on the screen of a room, from the morning until the report at night. This file loads the two style sheets of those
+ * screens, in this order, and no other one does.
+ */
+import "../morning.css";
+import "../night.css";
 import type { BoardNow, BoardPart } from "../boardpart";
 import { BuzzCard } from "../buzz";
 import { Morning } from "../morning";
