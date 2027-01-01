@@ -3,7 +3,6 @@
  * begin at. As drawn in `mockups/morning.webp`, option B (rows 305 and 306): only the map, and a card for the one you
  * tapped. With a quota that is a vote of the team, and else everybody says it for themselves.
  */
-import "./morning.css";
 import type { PlayerId } from "@games/game";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { countdown } from "../designer/clock";

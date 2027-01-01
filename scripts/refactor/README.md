@@ -78,11 +78,15 @@ lines, messages and screens of a room in a browser without a screen, and compare
 ```sh
 node scripts/refactor/same-sheets.mjs --base <commit>
 node scripts/refactor/same-sheets.mjs --base <commit> --swap room/line.css,features/jobs/hud.css    # does it still find a mistake?
+node scripts/refactor/same-sheets.mjs --base <commit> --of room/night.css,room/morning.css          # was my sheet on the screen at all?
 ```
 
-- **It only sees what is in `SCENES`,** and that is all with a line at the top, the phone with the jobs on it, and the talk about one. Yours is
-  another screen? Add it there.
-- It names every rule of a new sheet that met nothing. Each of those needs a scene, or a reason.
+- **It only sees what is in `SCENES`,** and that is all with a line at the top, the phone with the jobs or the day on it, the talk about a job, and
+  the morning, the report and the end of a run for three who play. Yours is another screen? Add it there.
+- **Take it out of its list:** `partOf("report")`, `appOf("today")`, or a line of `LINES`. Then your scene still works once the file has moved. What
+  only comes up after a while is hidden in the HTML: name the scene in `LATER`, and it is drawn once more with all of that.
+- It names every rule of a new sheet that met nothing, and with `--of` also those of a sheet that was there already. Each of those needs a scene, or
+  a reason, such as a mouse that is over a button.
 - Is the browser of Playwright not there? `--chrome <path>` takes another one.
 
 ### `same-styles.mjs`
@@ -98,6 +102,11 @@ node scripts/refactor/same-styles.mjs --build --base <the base> --out <a folder>
 - **Only the built site shows this.** In part Q6 every rule was right in the source and a room looked different. The two pages loaded their sheets in another
   order, and then the bundler joined them in one file for both. Later they agreed, and two sheets of a room stood between shared ones: those were joined,
   and the two came behind all of them. The guard is red for both, and this sees what else can happen there.
+- **To add a stop,** go there as somebody who plays does, in the walk that comes closest: with the cheats on the phone, and with what the page itself
+  can do, as `window.codRoom.world`. Wait for an element of yours with `eye.until`, that only knows plain CSS, let a second pass with `eye.run(1)`, and say
+  `sees(eye, "round, the night")`. `aNight` is an example: the quota, the night, the report and the next morning. Whoever plays in there is alone. What
+  needs a friend goes in `same-sheets.mjs`.
+- **Play the new stop old against old first,** and only then move a sheet.
 - `--build` builds both sides. Without it each has to have a build already, as `.github/workflows/crime-or-die-pictures.yml` makes it.
 - It ends with "The same: every element, in every look", or says which element got which value. It also says how much CSS a player loads.
 - **A rule for something that no stop has on the screen is not proven by this.** It says which classes of the map maker those are. What is drawn on a

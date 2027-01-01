@@ -491,6 +491,7 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
   `player.ts`? Put them together by hand in step 2, letter by letter, in a commit of its own. Then the run only moves whole files.
 - **It cannot take something out of a file without imports that still uses it** ("has no imports to add to"). Make that small file by hand in step 2, as `play/limp.ts` of the ragdolls.
 - **Does the run take a file away from the one that loaded its sheet?** Then the proof says "Not the same". Let both halves load the sheet for the run, and take the line that is too much out in the commit after it.
+  Does another feature wear that sheet too, as the message on the phone of a job does with that of the day? Then it is of neither: `Board.tsx` loads it itself, at the same place, in a commit before the run.
 - **With the formatter the tree of the run is another one than without it.** Say in the text of the pull request which of the two you give, or a reviewer who makes the run again finds a difference.
 
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
@@ -571,6 +572,12 @@ diff -r <the one folder> <the other> && echo the same
 
 **A sheet: was yours on the screen at all?** `same-styles.mjs` only compares what a walk of it has on the screen. Until #628 nobody cheated in one, so "the same" said nothing about the sheet of who stares at you in a casino. After a run ask `grep -rl 'cod-<yours>' <out>/head | wc -l`. With 0, let the game say that it is so: `whoStares` in that file gives the player an answer, and the real page draws it. Then change one pixel in the built sheet, and
 see it red.
+
+**Ask it rule by rule:** `same-sheets.mjs --base <commit> --of <your sheets>` names each rule of yours that met nothing. The day (X32) had none of its screens in there, and now 91 of its 94 rules meet something. How to add a
+stop or a scene, and what needs a friend: [the README](../../../scripts/refactor/README.md#cut-a-style-sheet-or-load-it-at-another-place).
+
+**A comparison can be green without you in it.** A name of a scene that does not exist is no error: the day asked for `indoors/days`, and every byte was the same, in three scenes without a day. So count the scenes, and look
+whether what is yours was there.
 
 **The speed, on a machine with others on it:** one run of old and then one of new says nothing. The police got +20% that way, and the old one differed 16% from itself. Let three play the same evening in turns, old, old once more
 and new, in the bundle and on one core with `taskset -c 9`, as `same-police.mjs --speed` does from #638 on. After 95 turns it was -2.0%, and old against old 0.4%. Give both numbers.
