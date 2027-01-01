@@ -55,7 +55,7 @@ export class Inside implements Company, ShopFloor {
   /** This shop, or this floor, as a number: the same on every device. Never 0, because that is the street. */
   readonly id: number;
   readonly rng: Rng;
-  private readonly shift: Shift;
+  readonly shift: Shift;
   constructor(
     readonly unit: Unit,
     readonly room: Room,
@@ -616,16 +616,17 @@ export class Inside implements Company, ShopFloor {
 
   // --- What breaks (feedback 187, 188, 204 and 209) ---
 
-  private all: readonly Piece[] | null = null;
-  private left: readonly Piece[] = [];
+  // These fields are for `inside/` alone. Everybody else asks `pieces`, `broken`, `scorched`, `shut` and `wears`.
+  all: readonly Piece[] | null = null;
+  left: readonly Piece[] = [];
   /** What is broken here, in the order of the room. */
-  private lost: readonly Piece[] = [];
+  lost: readonly Piece[] = [];
   /** Holes in the outside. */
-  private gaps: readonly Piece[] = [];
-  private known = -1;
-  private fresh: Piece[] = [];
+  gaps: readonly Piece[] = [];
+  known = -1;
+  fresh: Piece[] = [];
   /** Looks again when anything in the city broke, or is whole again. */
-  private look() {
+  look() {
     if (this.known === this.taken.size) return;
     this.all ??= piecesOf(this.unit, this.room);
     const gone = this.all.filter((p) => this.taken.has(p.key));
@@ -642,14 +643,14 @@ export class Inside implements Company, ShopFloor {
     this.left = gone.length > 0 ? this.all.filter((p) => !this.taken.has(p.key)) : this.all;
     this.gaps = gone.filter((p) => p.outer);
   }
-  private squares: readonly Square[] | null = null;
-  private burnt: readonly Square[] = [];
+  squares: readonly Square[] | null = null;
+  burnt: readonly Square[] = [];
   /** The floor that burns or burned, square by square (feedback 224). */
   get scorched(): readonly Square[] {
     this.look();
     return this.burnt;
   }
-  private closed: readonly Rect[] | null = null;
+  closed: readonly Rect[] | null = null;
   /** Storerooms that nobody gets into. They never break. */
   get shut(): readonly Rect[] {
     this.closed ??= shutIn(this.room);
@@ -682,7 +683,7 @@ export class Inside implements Company, ShopFloor {
   get open(): boolean {
     return this.taken.has(frontKey(this.unit));
   }
-  private readonly worn = new Map<Piece, number>();
+  readonly worn = new Map<Piece, number>();
   /** A weapon lands on it: whether it breaks now. What it took before counts too. */
   wears(p: Piece, much: number): boolean {
     const worn = (this.worn.get(p) ?? 0) + much;

@@ -37,6 +37,8 @@ export interface ThisShop
   closed: readonly Rect[] | null;
   readonly worn: Map<Piece, number>;
   look(): void;
+  /** What still stands. Asked of the shop, because a test can put something else there. */
+  readonly pieces: readonly Piece[];
   isUp(p: Piece): boolean;
   /** Doors of a hotel that are open for somebody, by the number of the room. */
   readonly opened: ReadonlyMap<number, unknown>;
