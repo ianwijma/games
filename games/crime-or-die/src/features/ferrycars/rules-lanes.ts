@@ -3,13 +3,13 @@
  * its deck, and on the other side off again and back into the traffic. Everything here is in metres to the right for who looks at the
  * sea, and metres from the shore, as in `ferryLanding` in `map/quays/ferries.ts`. Who drives them: `features/ferrycars/`. No screen.
  */
-import type { Point } from "../map/extras";
-import { APRON, QUEUE } from "../map/quays/ferries";
-import type { Landing } from "../map/quays/kinds";
-import { CRAFT, RAMP } from "./ferries";
-import type { Flow } from "./flow";
-import type { Lane } from "./lanes";
-import { Line, rounded } from "./line";
+import type { Point } from "../../map/extras";
+import { APRON, QUEUE } from "../../map/quays/ferries";
+import type { Landing } from "../../map/quays/kinds";
+import { CRAFT, RAMP } from "../../traffic/ferries";
+import type { Flow } from "../../traffic/flow";
+import type { Lane } from "../../traffic/lanes";
+import { Line, rounded } from "../../traffic/line";
 
 /** Which of the two lanes that they use, and how many stand before them. */
 export interface Slot {
