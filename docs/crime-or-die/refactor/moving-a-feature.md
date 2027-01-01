@@ -279,7 +279,7 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
    `Itself` goes there too. What a break leaves alone on purpose has no line, and a test: `pagebreaks.test.ts`.
    **Something new for your page?** A method `follows`, `forgets` or `overnight` asks for its line: `pagesystems.test.ts` names it until that is there. What a
    picture does has another name for everybody, so nobody asks for a new one. Those that are there are pinned. A rule of the town that is called `forgets` already is something else:
-   when that one has a line, as `callers.forgets` in `NIGHTS`, only the test of the order holds it.
+   when that one has a line, as `callers.forgets` in `NIGHTS`, `pagesystems.test.ts` does not ask for it by name. The tests of a night do.
 5. **Do you keep the number of a report?** `begins` and `renumber` of `Mirror` name you then, and go on doing so: `this.systems.<f>.…`. Why, stands at `renumber`.
 
 - **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
