@@ -3,7 +3,7 @@
  * police: what time it is, a throw of the dice, and to fire. So there is no city here, and somebody can stand exactly where it just counts.
  */
 import { expect, test } from "vitest";
-import { CANNON } from "../people/arms";
+import { CANNON } from "./army";
 import type { Guest } from "./guest";
 import type { Loose } from "./loose";
 import { TICK } from "./patroltick";

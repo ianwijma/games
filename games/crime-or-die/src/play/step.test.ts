@@ -253,7 +253,7 @@ describe("the order of a step", () => {
       return { z: 2, gx: 0, gy: 0 };
     });
     vi.spyOn(town, "flames", "get").mockReturnValue([]);
-    vi.spyOn(town.rafts, "under").mockImplementation(() => {
+    vi.spyOn(town.systems.rafts, "under").mockImplementation(() => {
       notes("stands")();
       return null;
     });

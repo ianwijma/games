@@ -101,7 +101,7 @@ describe("a save with everything in it", () => {
     expect(lorry?.trailer?.kind).toBe("livestock");
     expect(wreck).toMatchObject({ damage: 100, fuse: -4, doused: true });
     expect(town.trailers.map((t) => [t.id, t.kind, t.dice])).toEqual([[21, "tank", 0.3]]);
-    expect(town.rafts.all.map((r) => [...r.planks.keys()])).toEqual([
+    expect(town.systems.rafts.all.map((r) => [...r.planks.keys()])).toEqual([
       ["pier:0:0:0:0", "pier:0:0:1:0"],
     ]);
     expect(town.supplies.bags.map((b) => [b.much, b.whose])).toEqual([
@@ -168,7 +168,7 @@ describe("one of the first saves", () => {
     expect(ann).toMatchObject({ money: 300, health: 100, armour: 0 });
     expect(ann.gear.slice(0, 4)).toEqual([0, 0, -1, -1]);
     expect(ann.stats).toMatchObject({ lives: 0, past: [] });
-    expect([live.time, live.town.loose, live.town.rafts.all]).toEqual([9100, [], []]);
+    expect([live.time, live.town.loose, live.town.systems.rafts.all]).toEqual([9100, [], []]);
   });
 });
 

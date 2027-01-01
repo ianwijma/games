@@ -76,7 +76,7 @@ export function saveOf(me: Saves): SavedWorld {
       return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
     }),
     found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
-    rafts: town.rafts.all.map(({ planks, x, y, dir }) => {
+    rafts: town.systems.rafts.all.map(({ planks, x, y, dir }) => {
       return { keys: [...planks.keys()], x: cm(x), y: cm(y), dir: turned(dir) };
     }),
   };
@@ -95,7 +95,7 @@ export function loadInto(
   }
   for (const { keys, ...at } of rafts) {
     const part = keys.map((key) => town.ground.planks.of(key)).filter((p) => p !== undefined);
-    if (part.length > 0) town.rafts.launch(part, at);
+    if (part.length > 0) town.systems.rafts.launch(part, at);
   }
   // Now they count as taken at this moment. When it really was says when a new one comes.
   for (const [name, when] of yards) flow.works.taken.set(name, when);

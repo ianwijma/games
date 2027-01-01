@@ -11,13 +11,17 @@
  *
  * **Something new goes in all three:** the compiler says so when a name of `Near` is in one of them and not in another, or twice. When it
  * gives out no numbers and looks at nothing else on the page, the end is a good place in each.
+ *
+ * **Two features that share a byte** have one line in `LIST` together, and each their own one in the other two: `AFLOAT` packs what `RAFTS` and
+ * `OIL` tell.
  */
 import { CRANES } from "../features/docks/wire";
 import { AIR } from "../features/helicopters/wire";
 import { JOB, LOCKED } from "../features/jobs/wire";
+import { OIL } from "../features/oil/wire";
 import { RACES } from "../features/races/wire";
 import type { Around } from "./around";
-import type { Hearing, Host, PageHost, WirePart } from "./part";
+import type { Hearing, Host, PageHost, TellPart } from "./part";
 import type { Visitor } from "./visitor";
 import { AFLOAT } from "./wire/afloat";
 import { CARS, TRAILERS } from "./wire/cars";
@@ -28,6 +32,7 @@ import { CLOSED, LAW, STRIPS } from "./wire/law";
 import type { Near, Packs } from "./wire/near";
 import { WALKERS } from "./wire/people";
 import { PLAYER } from "./wire/player";
+import { RAFTS } from "./wire/rafts";
 import { BODIES, MISSING } from "./wire/traffic";
 
 /**
@@ -59,15 +64,15 @@ const LIST = [
   AIR,
   BODIES,
   WALKERS,
-] as const satisfies readonly WirePart[];
+] as const satisfies readonly Packs[];
 
 /**
  * **The order in which the owner's device looks round one player.** What leans on it:
  *
  * - **`BODIES` before `WALKERS`.** Only these two ask `host.handleOf`, that gives something its number at the first mention. In another
  *   order everybody has another number, and that is in the bytes, in the reports of a page (`b:7`) and in what is told a second time.
- * - **The first four come with looks.** Each list has a share of its own there, and the numbers under which `Around` keeps them never
- *   meet, so among those four only the first point counts.
+ * - **The first five come with looks.** Each list has a share of its own there, and the numbers under which `Around` keeps them never
+ *   meet, so among those five only the first point counts.
  * - **Behind the last one, `gathers` throws old names away:** `Around.forgets`. That is no part. What asked for its looks in this message
  *   is still there and stays known, so it can only come after everybody who asks. Any earlier, and a raft would come with its looks again.
  *
@@ -77,7 +82,8 @@ const GATHERS = [
   BODIES,
   WALKERS,
   CARS,
-  AFLOAT,
+  RAFTS,
+  OIL,
   FIRES,
   POOLS,
   PLAYER,
@@ -98,7 +104,7 @@ const GATHERS = [
   JOB,
   LOCKED,
   RACES,
-] as const satisfies readonly WirePart[];
+] as const satisfies readonly TellPart[];
 
 /**
  * What the page itself does between two parts. That is no part: it is about its own row of reports and about who sits where, for which it
@@ -128,7 +134,7 @@ const SITS: Step = { hear: (page, near) => page.sits(near) };
  *   reports get other numbers in there.
  * - **`BODIES` before `CARS`.** A car that came loose goes on from where it was in the traffic of this page.
  * - **`NUMBERED` before `CARS`,** or their own car would be there twice.
- * - **`AFLOAT` before `CARS`.** A car that was hosed down falls into the water when there is no floor below it, and a raft is one.
+ * - **`RAFTS` before `CARS`.** A car that was hosed down falls into the water when there is no floor below it, and a raft is one.
  * - **`CARS` before `CRANES`, `DROPS`, `BAGS`, `POOLS` and `SITS`.** Those look a car up by its number: what is on their hook, the ship on
  *   whose deck something lies, the car they sit in.
  * - **`LOCKED` anywhere,** as long as nobody in here asks `hasSeat`. Nobody does.
@@ -154,7 +160,8 @@ const HEARS = [
   BODIES,
   WALKERS,
   NUMBERED,
-  AFLOAT,
+  RAFTS,
+  OIL,
   CARS,
   CRANES,
   TRAILERS,
@@ -164,10 +171,10 @@ const HEARS = [
   POOLS,
   SITS,
   RACES,
-] as const satisfies readonly (WirePart | Step)[];
+] as const satisfies readonly (TellPart | Step)[];
 
 /** What a part is about, by its names in `Near`. A step of the page has none. */
-type NamesOf<P> = P extends Packs<infer K> ? K : never;
+type NamesOf<P> = P extends Packs<infer K> ? K : P extends TellPart<infer K, infer _> ? K : never;
 /** The names that are in more than one of them. */
 type Twice<List extends readonly unknown[]> = List extends readonly [infer First, ...infer Rest]
   ? (NamesOf<First> & NamesOf<Rest[number]>) | Twice<Rest>
@@ -181,8 +188,8 @@ const whole = <Part, const List extends readonly Part[]>(
   list: List & readonly Part[],
   _wrong: Record<Wrong<List>, never>,
 ): readonly Part[] => list;
-export const PARTS: readonly WirePart[] = whole(LIST, {});
-export const GATHERING: readonly WirePart[] = whole(GATHERS, {});
+export const PARTS: readonly Packs[] = whole(LIST, {});
+export const GATHERING: readonly TellPart[] = whole(GATHERS, {});
 export const HEARING: readonly Step[] = whole(HEARS, {});
 
 /** All that one player has to know now. */

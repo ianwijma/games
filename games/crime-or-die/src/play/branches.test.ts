@@ -9,7 +9,7 @@ import type { Town } from "./town";
 const made = () => new Police({} as Town);
 
 test("this is the order of their turns, and who is asked first whose car it is", () => {
-  expect(BRANCHES).toEqual(["blocks", "beats", "patrols", "cutters", "chopper"]);
+  expect(BRANCHES).toEqual(["blocks", "beats", "patrols", "cutters", "chopper", "army"]);
   expect(having("tick")).toEqual(["blocks", "beats", "patrols", "cutters"]);
   expect(having("fly")).toEqual(["chopper"]);
   // Who walks a beat is one of the patrols, so those go home with them.

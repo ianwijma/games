@@ -26,9 +26,9 @@ import {
   RAMP,
   type Sailing,
 } from "../../traffic/ferries";
-import { type Gateway, gatewayOf, placeOf, SLOTS, type Slot } from "../../traffic/ferrylanes";
 import type { Flow } from "../../traffic/flow";
 import type { Walker } from "../../traffic/walker";
+import { type Gateway, gatewayOf, placeOf, SLOTS, type Slot } from "./rules-lanes";
 
 /** Metres from somebody who plays to a landing and to a ship, where these cars are there. And where a ship is empty again. */
 const [LANDS, SAILS, GONE] = [190, 280, 340] as const;

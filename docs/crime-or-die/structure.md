@@ -137,7 +137,7 @@ more in there gives all later vehicles another number. Nothing of that changes i
 | `room/page.ts`, `room/game.ts`          | Each feature goes through the lists. The clock, day and controls stay   | 4     |
 | `designer/play.tsx`, `designer/top.tsx` | Files per part of the screen, in the HUD list                           | 4     |
 | `draw/play.ts`, `draw/view.ts`          | Lists: `draw/drawers.ts`, and `draw/passes.ts` for the steps of a frame | 4     |
-| `designer/designer.css`                 | Ten slices that one index file loads in today's order                   | 4     |
+| `designer/designer.css`                 | Ten slices behind one index file. The map maker has four of its own     | 4, 7  |
 
 ## The stages
 

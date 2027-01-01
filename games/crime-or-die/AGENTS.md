@@ -207,6 +207,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `draw/testworlds.ts`  | Moments to draw. What is new goes in one, and a new one at the end. `testmoments.ts`: rare ones |
 | `draw/teststeps.ts`   | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
 | `draw/testview.ts`    | The view of the game with its own clock: gives what is drawn, without a picture                 |
+| `draw/testcalls.ts`   | A code for how a thing is drawn. You change it? Its new code goes in the `.json` by the test    |
 | `draw/testcard.ts`    | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |
 | `maker/testmaker.tsx` | The whole page of the map maker, with the real view and worker. You say when time passes        |
 
@@ -274,6 +275,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   them, so red says where the change is. A move never changes them. When a feature does so on purpose, `GENERATOR_VERSION` in
   `map/link.ts` goes up, and old links and saves know it. How to store them again, and what to do after a merge, stands in that test.
 - **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
-  in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do.
+  in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do. Behind it the
+  map maker loads `maker/maker.css`, and **who only plays never does:** so no screen of the game may use a class that only that one has.
 - **The order of your imports is the order of the style sheets.** It is pinned under `sheets` in `structure.json`, and the guard
-  is red when a sheet moves. A new sheet gets its line there.
+  is red when a sheet moves. A new sheet gets its line there. **Both pages need the same order,** or the bundler may join sheets in the order
+  of one page and give that to the other: then a room looks different, and only the built site shows it.

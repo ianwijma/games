@@ -88,6 +88,7 @@
       "room/lobby.css"
     ],
     "maker/Designer.tsx": [
+      "designer/designer.css",
       "designer/cardtable.css",
       "designer/bettable.css",
       "designer/dice/table.css",
@@ -109,7 +110,7 @@
       "designer/arcade.css",
       "designer/hints.css",
       "designer/radio.css",
-      "designer/designer.css"
+      "maker/maker.css"
     ]
   },
   "host": { "start": "room/worker.ts", "never": ["draw", "sound", "designer", "maker"] },
@@ -368,6 +369,7 @@
       "play/world/*",
       "play/indoors.ts",
       "play/indoors/*",
+      "play/armyrules.ts",
       "play/beats.ts",
       "play/blocks.ts",
       "play/blows.ts",
@@ -388,6 +390,7 @@
       "play/patrol.ts",
       "play/patrols.ts",
       "play/police.ts",
+      "play/rafts.ts",
       "play/scuffles.ts",
       "play/security.ts",
       "play/shards.ts",

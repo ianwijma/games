@@ -29,7 +29,7 @@ test("a step goes in the order of the game", () => {
   expect(called(BEGINS)).toEqual(["spills.begin", "ships.begin"]);
   expect(called(TICKS)).toEqual(["police.tick", "ferrycars.tick", "crews.tick"]);
   expect(called(BEFORE)).toEqual([
-    ...["trade", "supplies.step", "shells.step", "goesAdrift"],
+    ...["trade", "supplies.step", "shells.step", "rafts.step"],
     ...["oil.step(STEP)", "spills.step", "oil.burns", "fall"],
     ...["spread.step(STEP)", "blows.step", "paysOut", "drivers.step(STEP)", "casinos.step"],
     ...["callers.step", "holdups.step(STEP)", "burglaries.step(STEP)", "jobs.step", "races.step"],

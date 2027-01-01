@@ -6,7 +6,7 @@
  * Everything lies in flat arrays and a step makes nothing new, so a phone never has to clean up after it.
  */
 
-/** The points, by their number. `L` is the side of `b` above zero, as in `draw/folk.ts`. */
+/** The points, by their number. `L` is the side of `b` above zero, as in `draw/folk/figure.ts`. */
 export const PART = {
   head: 0,
   shoulderL: 1,

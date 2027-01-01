@@ -538,6 +538,33 @@ describe("the order of the style sheets", () => {
     assert.equal(wrong(["designer/base.css"], later).length, 0);
   });
 
+  test("two pages that load the same sheets in another order are red, with both of them", () => {
+    const map = 'import { a } from "../designer/play";\nimport "../designer/base.css";';
+    const files = new Map(
+      Object.entries({
+        "room/worker.ts": "",
+        "room/page.tsx": 'import "../designer/base.css";\nimport { a } from "../designer/play";',
+        "designer/play.tsx": 'import "./casino.css";\nimport "./hints.css";',
+        "room/map.tsx": map,
+      }),
+    );
+    const [BASE, ...casino] = TODAY;
+    const judged = (sheets) => {
+      const rules = { ...RULES, sheets: { "room/page.tsx": TODAY, "room/map.tsx": sheets } };
+      return judge(look(files, rules), rules, "").problems;
+    };
+    // Each page is as its own list says, and still it is wrong.
+    const problems = judged([...casino, BASE]);
+    assert.equal(problems.length, 1);
+    assert.match(
+      problems[0],
+      /base\.css loads before designer\/casino\.css with room\/page\.tsx, and behind it with room\/map\.tsx/,
+    );
+    // What only one of them has may stand anywhere.
+    files.set("room/map.tsx", 'import "./map.css";\nimport "../designer/hints.css";');
+    assert.deepEqual(judged(["room/map.css", "designer/hints.css"]), []);
+  });
+
   test("an entry that is gone is red, or that rule would stop without a word", () => {
     const rules = { ...RULES, sheets: { "room/old.tsx": [] } };
     const { problems } = judge(look(new Map([["room/worker.ts", ""]]), rules), rules, "");

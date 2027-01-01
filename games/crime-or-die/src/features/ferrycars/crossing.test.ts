@@ -12,9 +12,9 @@ import type { Loose } from "../../play/loose";
 import { World } from "../../play/world";
 import type { Body } from "../../traffic/body";
 import { CRAFT, type FerryLine, LIES, onDeckFrom, onMapFrom } from "../../traffic/ferries";
-import { atLanding, onLanding } from "../../traffic/ferrylanes";
 import { Flow } from "../../traffic/flow";
 import { Rides } from "../../traffic/rides";
+import { atLanding, onLanding } from "./rules-lanes";
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
 const cities = new Map<string, City>();

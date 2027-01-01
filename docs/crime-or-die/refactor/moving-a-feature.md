@@ -322,7 +322,9 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
 - **Does `hear` read what another part brought?** Then it says so: `WirePart<"table", "ack">`. The compiler refuses it otherwise.
 - **Something on a deck:** `hearing.onDeck(o)`, for whoever stands behind `CARS` in `HEARS`.
-- **Rafts and oil share a byte, so they share `AFLOAT`.** Who of the two moves first only takes its `hears` along, and the part stays in `room/wire/`.
+- **A byte that two features share stays in `room/wire/`, and who gathers and hears it goes with each feature.** The rafts and the oil are the example: `AFLOAT` in
+  `wire/afloat.ts` is a `Packs`, so only bytes, and has the one line in `LIST`. `RAFTS` and `OIL` are each a `TellPart` in their own `wire.ts`, with `near` and `hear`, and
+  have a line in `GATHERS` and `HEARS`. So no feature knows the other one, and no byte changes.
 
 **You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
 Three parts found that only on CI.
@@ -475,6 +477,11 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 ## Traps
 
 - **Taking a helper from a screen file takes its style sheet along.** `useBeat` brought `oddjobs.css`. Shared helpers of a screen go down to `designer/`.
+- **Two pages load style sheets, a room and the map maker's, and they have to load them in the same order.** When they disagree, the bundler of the site
+  (Turbopack) takes it that the order makes no difference. Then it may join two sheets in one file, and both pages get that. Whether it does hangs on
+  their size, so moving a few rules is enough to set it off: in part Q6 a room lost the padding of its radio, and every rule in the source was right. The guard
+  is red when the two lists under `sheets` disagree. **After every move of a sheet compare the real build,** on both pages: `same-styles.mjs`, see
+  [the README](../../../scripts/refactor/README.md#move-a-style-sheet-or-a-part-of-one).
 - **`handleOf` gives out a number when somebody is named for the first time.** So the order of `GATHERS` is in the bytes, and a part that names people or
   cars cannot stand elsewhere. In `HEARS` a part that asks for a car stands behind `CARS`.
 - **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.
@@ -582,7 +589,7 @@ Which line is for whom:
 | `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                                       |
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground |
 
-**`drawHoles` of `room/broken.ts` can go along with `fronts`:** nobody else takes it, and those three are exported. It draws windows that are out too, so ask X20 (glass) first. The
+**`draw/room/holes.ts`, with `drawHoles`, goes along with `fronts` as a whole file:** nobody else takes it, and it has those three from `room/broken.ts`. It draws windows that are out too, so ask X20 (glass) first. The
 `drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below

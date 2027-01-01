@@ -1,5 +1,5 @@
 /** Another player, as a page shows them. */
-import type { Blow, Pose } from "./folk";
+import type { Blow, Pose } from "./folk/pose";
 import type { Colour } from "./solids";
 
 /** Another player in the same city. */

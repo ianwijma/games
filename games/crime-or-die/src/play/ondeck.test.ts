@@ -169,7 +169,7 @@ describe("what they stand on is known after every step", () => {
     const ship = { ...lies(HERE.x + 3, HERE.y - 2, DIR), car };
     const raft = lies(HERE.x - 1, HERE.y + 4, 0.7);
     const under = vi.spyOn(town.ships, "under").mockReturnValue(ship as unknown as Vessel);
-    const rafts = vi.spyOn(town.rafts, "under").mockReturnValue(raft as never);
+    const rafts = vi.spyOn(town.systems.rafts, "under").mockReturnValue(raft as never);
     return { ...own, ship, raft, under, rafts };
   };
   /** Exactly that, at that place, with that car. */

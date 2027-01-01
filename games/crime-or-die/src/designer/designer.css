@@ -1,10 +1,11 @@
 /*
- * The map maker's page, and the screen while you play. Whoever needs one slice loads this file, so all of them.
+ * The screen while you play. Whoever needs one slice loads this file, so all of them. The map maker does too, because somebody can play in
+ * its map, and has a sheet of its own behind it: `maker/maker.css`.
  * The order counts: a later rule wins from an earlier one that is as strong. So a slice keeps its place in this list.
  */
 
-/* The map maker's page: its bar, menus and pop-ups, the settings, the score, a building. */
-@import "./sheet/page.css";
+/* What both pages begin with: the colours, and how a button, a field and a bar look. */
+@import "./sheet/base.css";
 
 /* While you play: the whole screen, cash, minimap, clock, and who is after you. */
 @import "./sheet/hud.css";
@@ -24,11 +25,11 @@
 /* What you picked up, helping somebody, health, and what you see when it goes wrong. */
 @import "./sheet/health.css";
 
-/* Following a vehicle, and planning a trip. */
+/* The steps of a trip. */
 @import "./sheet/trips.css";
 
-/* The board of a stop, and the map itself with its names, buttons and status. */
+/* The city itself, from edge to edge. */
 @import "./sheet/map.css";
 
-/* All of the above on a narrow screen and a phone, and with less movement. */
+/* All of the above on a narrow screen and a phone. */
 @import "./sheet/narrow.css";
