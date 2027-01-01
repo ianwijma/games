@@ -1,0 +1,43 @@
+/** What is at work in the harbour, on building sites and in the quarry. `works.ts` says where it is. */
+
+export type MachineName =
+  | "crane"
+  | "gantry"
+  | "digger"
+  | "conveyor"
+  | "bucketwheel"
+  | "goliath"
+  | "gate"
+  /** The yard crane that takes boxes from the tractors. The map does not know it. */
+  | "strider";
+export interface Machine {
+  /** That of its spot, `spot:island:number`, so what is broken is gone here too. */
+  key: string;
+  what: MachineName;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  /** How deep it stands, in a quarry. */
+  floor: number;
+  /** The same dice as its picture has. */
+  dice: number;
+  /** Seconds its clock runs behind. */
+  phase: number;
+  /** For a harbour crane: it brings boxes from the ship, takes them there, or works alone. */
+  job: "import" | "export" | "alone";
+  /** Which tractors it works with, by the seed of their round. */
+  seed: number;
+  /** It has a grab for coal and ore, instead of a frame for boxes. */
+  grab: boolean;
+}
+/** Where the hook of a crane is, and what hangs on it. */
+export interface Hook {
+  /** The way its arm looks, from 0 to a whole turn. Only for a tower crane. */
+  turn: number;
+  /** Metres out along the arm, and metres up. */
+  out: number;
+  high: number;
+  /** The dice of what it carries, or null. */
+  load: number | null;
+}
