@@ -1252,7 +1252,8 @@ describe("after a night", () => {
     Object.assign(own.me.hero, { car: null, rides: null });
     own.mirror.dawn();
     own.mirror.step();
-    own.hears(101);
-    expect(own.says().r).toEqual([]);
+    // The town goes on counting after a night. One that began again would make them forget what waits here, and hide it.
+    own.hears(101, { ack: 1 });
+    expect(own.says()).toMatchObject({ n: 2, r: [] });
   });
 });
