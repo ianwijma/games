@@ -1,4 +1,4 @@
-/** What somebody can ask about the day: to end it or to begin the next one, and where. The rules: `run.ts`. */
+/** What somebody can ask about the day: to end it or to begin the next one, and where. The rules: `room/run.ts`. */
 import { GameError } from "@games/game";
 import { homesOf } from "../../play/homes";
 import { canForce } from "../../play/run";

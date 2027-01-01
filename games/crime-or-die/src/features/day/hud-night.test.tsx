@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * How a day went, word by word: the report by day and at night, the end of a run, the line at the top of the screen at night, and what keeps
- * the game. A code for the whole HTML of each state is stored in `night.json`.
+ * the game. A code for the whole HTML of each state is stored in `hud-night.json`.
  */
 import * as shell from "@games/react";
 import { act } from "react";

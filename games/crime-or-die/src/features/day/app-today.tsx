@@ -1,4 +1,4 @@
-/** The day while it goes on, in the app on the phone. What comes up about it by itself is in `daynotices.ts`. */
+/** The day while it goes on, in the app on the phone. What comes up about it by itself is in `hud-notices.ts`. */
 import type { PlayerId } from "@games/game";
 import { useEffect, useState } from "react";
 import { clockOf, countdown } from "../../designer/clock";

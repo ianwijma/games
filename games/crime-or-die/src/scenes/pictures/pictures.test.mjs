@@ -226,7 +226,7 @@ describe("for which files the pictures are taken", () => {
         "src/designer/play.tsx",
         "src/room/page.ts",
       ],
-      ...["src/designer/designer.css", "src/room/night.css", "src/sky/light.ts", "package.json"],
+      ...["src/designer/designer.css", "src/room/room.css", "src/sky/light.ts", "package.json"],
       ...["src/designer/dice/table.css", "src/scenes/pictures/trips.mjs", "src/play/new.css"],
     ]) {
       expect(counts(own(path)), path).toBe(true);

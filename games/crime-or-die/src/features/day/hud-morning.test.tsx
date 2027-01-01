@@ -2,7 +2,7 @@
 /**
  * Where a day begins: the map of the whole city with a number for every safehouse, what somebody says by tapping one, and where the numbers
  * and the friends stand on it. It is a small city with two safehouses. The map itself is not drawn, and a metre on it is always as many
- * pixels here. A code for the whole HTML of each state is stored in `morning.json`.
+ * pixels here. A code for the whole HTML of each state is stored in `hud-morning.json`.
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { BigMap } from "../../draw/bigmap";

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * What the day says by itself at the top of the screen, and when: one line at a time, and each of them once. What the other parts say of
- * something that happened: `notices.test.tsx`.
+ * something that happened: `room/notices.test.tsx`.
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import type { Run } from "../../play/run";

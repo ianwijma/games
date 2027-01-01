@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The six parts of the board that are about the day: when each of them is there, what it is handed, and what it asks the game. What they look
- * like has a test for each screen, and their places among the others are in `boardparts.test.ts` and `board.test.tsx`.
+ * like has a test for each screen, and their places among the others are in `boardparts.test.ts` and `board.test.tsx` of `room/`.
  */
 import * as shell from "@games/react";
 import type { ComponentType } from "react";

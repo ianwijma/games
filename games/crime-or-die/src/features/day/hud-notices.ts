@@ -39,7 +39,7 @@ export function useNotices(
       page.onNews = null;
     };
   }, [page, says]);
-  // That the quota is there says a card of the phone: see `buzz.tsx`.
+  // That the quota is there says a card of the phone: see `hud-message.tsx`.
   const { day = 0, phase = null, quota = 0 } = run ?? {};
   const waits = run !== null && isWaiting(run);
   const alone = (run?.crew ?? 1) < 2;
