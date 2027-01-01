@@ -290,7 +290,7 @@ export class Rafts {
     return null;
   }
   near(x: number, y: number, far: number): boolean {
-    return this.all.some((r) => hypot(r.x - x, r.y - y) < r.far + far);
+    return this.all.some((r) => Math.hypot(r.x - x, r.y - y) < r.far + far);
   }
   /** A piece breaks off. The rest can fall apart into more of them, and those are given back. */
   loses(key: string): Raft[] {
@@ -326,7 +326,7 @@ export class Rafts {
       for (const b of boats) raft.meets({ ...b });
       if ((this.steps + k) % LOOKS !== 0) return;
       const others = this.all.filter(
-        (o) => o !== raft && hypot(o.x - raft.x, o.y - raft.y) < o.far + raft.far + 2,
+        (o) => o !== raft && Math.hypot(o.x - raft.x, o.y - raft.y) < o.far + raft.far + 2,
       );
       raft.bank(others.length === 0 ? wet : (x, y) => wet(x, y) && !others.some((o) => o.at(x, y)));
     });
