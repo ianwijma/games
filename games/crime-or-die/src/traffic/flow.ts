@@ -9,33 +9,24 @@
  *
  * It knows nothing about drawing, so the game can run it as it is.
  */
-import {
-  colourOf,
-  type Rgb,
-  TRAILERS,
-  trafficIn,
-  trailerOf,
-  type Vehicle,
-  vehicleOf,
-} from "../drive/vehicles";
-import { finish } from "../map/bites";
-import { type Finder, finderOf } from "../map/finder";
-import { hash, Rng, unit } from "../map/num";
+import { TRAILERS, colourOf, trafficIn, trailerOf, type Rgb, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { finderOf, type Finder } from "../map/finder";
+import { Rng, hash, unit } from "../map/num";
 import type { ZoneName } from "../map/settings";
 import { DIRT_ROAD } from "../map/trails";
-import { type City, ROAD } from "../map/types";
+import { ROAD, type City } from "../map/types";
 import { Carts } from "../shops/carts";
-import { type Area, together, wider, within } from "./areas";
+import { together, type Area, wider, within } from "./areas";
 import { Body, busId, type Obstacle, type Phase, type Piece, type Service, type Way } from "./body";
-import { type Blaze, Brigade } from "./brigade";
+import { Brigade, type Blaze } from "./brigade";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
 import { Ferries } from "./ferries";
 import { Freight } from "./freight";
 import { Hollows } from "./hollows";
-import { type Crossing, Junctions, type Light, lightOf } from "./junctions";
+import { Junctions, lightOf, type Crossing, type Light } from "./junctions";
 import type { Junction, Lane, Stretch, Turn } from "./lanes";
-import { type Dot, Line } from "./line";
+import { Line, type Dot } from "./line";
 import { Overpasses } from "./overpasses";
 import { BUSY, LANE_PLACE, LONGEST, MOST_CARS, PACE, SPEED, TICK } from "./pace";
 import { People } from "./people";
@@ -44,6 +35,7 @@ import { Roads } from "./roads";
 import { Rounds } from "./rounds";
 import type { Walker } from "./walker";
 import { Works } from "./works";
+import { board, layWay, nextPhase, wayOf } from "./boarding";
 
 /** Metres round the screen where everything still drives. */
 const ROUND = 90;
@@ -106,7 +98,7 @@ export class Flow {
   private wanted = 0;
   private readonly rng: Rng;
   private readonly seed: number;
-  private readonly live = new Map<string, Body>();
+  readonly live = new Map<string, Body>();
   /** The places whose car drives around, and those that stay empty for a while. */
   private readonly out = new Set<number>();
   private readonly gone = new Map<number, number>();
@@ -125,8 +117,8 @@ export class Flow {
   /** Trams and buses whose way over the junctions is not worked out yet. */
   protected readonly lines: [Service, number][];
   private readonly zones = new Map<number, ZoneName | "highway">();
-  private readonly ways = new Map<string, Way>();
-  private readonly spot: Dot = { x: 0, y: 0 };
+  readonly ways = new Map<string, Way>();
+  readonly spot: Dot = { x: 0, y: 0 };
   private ticks = 0;
 
   constructor(
@@ -195,7 +187,7 @@ export class Flow {
     return this.chores.next().done !== true;
   }
   private *work(): Generator<void> {
-    for (let line = this.lines.pop(); line; line = this.lines.pop()) yield* this.layWay(...line);
+    for (let line = this.lines.pop(); line; line = this.lines.pop()) yield* layWay(this, ...line);
     yield* this.rounds.work();
     yield* this.works.work();
   }
@@ -271,7 +263,7 @@ export class Flow {
     const known = new Set(this.near.map((s) => s.id));
     this.bodies = this.bodies.filter((b) => this.keep(b));
     this.mark();
-    this.board();
+    board(this);
     this.recall();
     this.wanted = 0;
     // In a fixed order, so it does not matter from where you came.
@@ -306,7 +298,7 @@ export class Flow {
   private prepare() {
     if (this.enough()) return;
     const line = this.lines.pop();
-    if (line) this.wayOf(...line);
+    if (line) wayOf(this, ...line);
     for (let k = 0; k < 2; k++) {
       const s = this.soon.pop();
       if (!s) return;
@@ -348,7 +340,7 @@ export class Flow {
     return false;
   }
 
-  private drop(b: Body) {
+  drop(b: Body) {
     for (const c of b.crossings) this.junctions.leave(b, c);
     if (b.service) this.live.delete(`${b.service.id}:${b.number}`);
     else this.out.delete(b.id);
@@ -359,7 +351,7 @@ export class Flow {
     this.ticks++;
     this.mark();
     if (this.ticks % 5 === 0) {
-      this.board();
+      board(this);
       this.fill();
     }
     for (const b of this.bodies) this.drive(b);
@@ -478,7 +470,7 @@ export class Flow {
   }
 
   /** Puts everybody in the crowd again. */
-  private mark() {
+  mark() {
     const { crowd } = this;
     crowd.clear();
     for (const b of this.bodies) this.put(b);
@@ -486,7 +478,7 @@ export class Flow {
     this.people.mark();
   }
 
-  private put(b: Body) {
+  put(b: Body) {
     const { spot } = this;
     const r = b.wide / 2;
     const [from, to] = [b.s - b.long / 2 + r, b.s + b.long / 2 - r];
@@ -884,139 +876,8 @@ export class Flow {
     return true;
   }
 
-  // --- Trams and buses ---
+  // --- Trams and buses: see `boarding.ts` too ---
 
-  /** Trams and buses that come near leave the timetable and drive for real. */
-  private board() {
-    for (const service of this.services) {
-      for (let number = 0; number < service.count; number++) {
-        if (this.live.has(`${service.id}:${number}`) || this.missing(service.id, number)) continue;
-        const place = service.place(number, this.now);
-        const spot = place && service.legs[place.leg]?.spot(place.at);
-        if (!spot || !within(this.area, spot[0] as number, spot[1] as number)) continue;
-        this.launch(service, number, place);
-        // The others go on by the timetable, and come next time.
-        if (this.enough()) return;
-      }
-    }
-  }
-
-  private launch(service: Service, number: number, place: { leg: number; at: number }) {
-    const { kind, long, wide, phases } = service;
-    const b = new Body(busId(service.id, number), kind, long, wide, 0.5);
-    b.colour = service.colour ?? b.colour;
-    b.service = service;
-    b.number = number;
-    b.top = PACE[kind].top;
-    if (kind === "bus") b.vehicle = vehicleOf("citybus");
-    const time = service.timeOf(number, this.now);
-    let phase = phases.length - 1;
-    while (phase > 0 && (phases[phase] as Phase).time > time) phase--;
-    b.phase = phase;
-    const { from, to } = phases[phase] as Phase;
-    this.enterLeg(b, place.leg, place.at);
-    const touch = (car: boolean): Body | null => {
-      for (let s = b.s - long / 2; s <= b.s + long / 2 + 1; s += 1.5) {
-        b.locate(s, this.spot);
-        const skip = (o: Body | Walker) => !(o instanceof Body) || o.car !== car;
-        const who = this.crowd.hit(this.spot.x, this.spot.y, wide / 2, skip);
-        if (who) return who as Body;
-      }
-      return null;
-    };
-    // Where another one is already, it waits behind it.
-    while (touch(false)) {
-      if (b.s - 4 < from) return;
-      b.s -= 4;
-    }
-    for (let car = touch(true); car && this.bodies.includes(car); car = touch(true)) {
-      this.drop(car);
-      this.bodies.splice(this.bodies.indexOf(car), 1);
-      this.mark();
-    }
-    b.was = b.s;
-    this.join(b);
-    b.v = from === to ? 0 : Math.min(b.top * 0.7, Math.sqrt(1.5 * Math.max(0, to - b.s)));
-    this.bodies.push(b);
-    this.live.set(`${service.id}:${number}`, b);
-    this.put(b);
-  }
-
-  private wayOf(service: Service, leg: number): Way {
-    return this.ways.get(`${service.id}:${leg}`) ?? finish(this.layWay(service, leg));
-  }
-
-  /** The junctions of a leg, in order. For a ring they go on after the end. In small bites: it is a lot. */
-  private *layWay(service: Service, leg: number): Generator<void, Way> {
-    const key = `${service.id}:${leg}`;
-    const { long, ring, spot } = service.legs[leg] as Service["legs"][number];
-    const more = ring ? 160 : 0;
-    const [x, y, at]: [number[], number[], number[]] = [[], [], []];
-    for (let s = -more; ; s = Math.min(long + more, s + 2)) {
-      const p = spot(ring ? ((s % long) + long) % long : s);
-      x.push(p[0] as number);
-      y.push(p[1] as number);
-      at.push(s);
-      if (s >= long + more) break;
-    }
-    const crossings: Crossing[] = [];
-    let open: { junction: Junction; first: number } | null = null;
-    const close = (from: { junction: Junction; first: number }, last: number) => {
-      const { junction, first } = from;
-      if (last - first < 2) return;
-      const part = (list: number[]) => list.slice(first, last + 1);
-      const line = new Line(part(x), part(y));
-      const arm = this.roads.onJunction(junction, x[first] as number, y[first] as number);
-      const to = this.roads.onJunction(junction, x[last] as number, y[last] as number);
-      if (!arm) return;
-      const out = `${service.kind} ${to?.stretch.id}:${to?.end}`;
-      const own = { from: at[first] as number, to: at[last] as number, out };
-      crossings.push({ junction, arm, line, ...own, granted: false, since: Infinity });
-    };
-    for (let i = 0; i < x.length; i++) {
-      if (i % 50 === 49) yield;
-      const [px, py] = [x[i] as number, y[i] as number];
-      let here: Junction | null = null;
-      for (const j of this.roads.junctionsIn(px - 70, py - 70, px + 70, py + 70)) {
-        if ((j.x - px) ** 2 + (j.y - py) ** 2 > j.reach * j.reach) continue;
-        if (!this.roads.onJunction(j, px, py)) continue;
-        here = j;
-        if (j === open?.junction) break;
-      }
-      if (open && open.junction !== here) {
-        close(open, i - 1);
-        open = null;
-      }
-      if (here && !open) open = { junction: here, first: i };
-    }
-    if (open) close(open, x.length - 1);
-    // One that came near in the meantime worked it out already.
-    const made = this.ways.get(key) ?? { line: new Line(x, y, at), crossings };
-    this.ways.set(key, made);
-    return made;
-  }
-
-  private enterLeg(b: Body, leg: number, at: number) {
-    const { line } = this.wayOf(b.service as Service, leg);
-    b.leg = leg;
-    b.s = at;
-    b.was = at;
-    const start = line.at[0] as number;
-    b.pieces = [{ line, start, skip: start }];
-  }
-
-  /** Looks up the junctions from where it is. The ones it stands on are its own at once. */
-  private join(b: Body) {
-    for (const c of b.crossings) this.junctions.leave(b, c);
-    b.crossings = [];
-    const [tail, nose] = [b.s - b.long / 2, b.s + b.long / 2];
-    for (const c of this.wayOf(b.service as Service, b.leg).crossings) {
-      if (c.to < tail) continue;
-      const own = { ...c, granted: false, since: Infinity };
-      b.crossings.push(own);
-      if (own.from < nose) this.junctions.take(b, own);
-    }
-  }
 
   /** What the timetable says: stand, or drive on. False when it stands still at a stop. */
   private schedule(b: Body): boolean {
@@ -1036,37 +897,19 @@ export class Flow {
       b.braking = true;
       b.stood += TICK;
       if (left > 0 || b.stood < 4) return false;
-      this.nextPhase(b);
+      nextPhase(this, b);
       return true;
     }
     const far = phase.to - b.s;
     if (far < 0.2 && b.v < 0.5) {
       b.s = phase.to;
-      this.nextPhase(b);
+      nextPhase(this, b);
       return false;
     }
     const { top } = PACE[service.kind];
     // Early: take it easy. Late: a bit faster.
     b.top = Math.min(top, Math.max(top * 0.6, far / Math.max(1, left - 5)));
     return true;
-  }
-
-  private nextPhase(b: Body) {
-    const service = b.service as Service;
-    const before = service.phases[b.phase] as Phase;
-    b.stood = 0;
-    b.phase = (b.phase + 1) % service.phases.length;
-    const { leg, from } = service.phases[b.phase] as Phase;
-    if (leg !== before.leg) {
-      this.enterLeg(b, leg, from);
-      this.join(b);
-    } else if (Math.abs(b.s - from) > 1) {
-      // Round on a ring: the same spot has a lower number now.
-      const back = b.s - from;
-      b.s -= back;
-      b.was -= back;
-      this.join(b);
-    }
   }
 
   /** The junctions with lights in the area, for who wants to draw them. */
