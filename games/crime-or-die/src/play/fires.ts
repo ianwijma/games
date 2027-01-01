@@ -4,8 +4,7 @@
  * on the street, are not in here: see `town/fire.ts` and `shells.ts`. No screen.
  */
 import { STEP } from "../drive/car";
-import type { Jet } from "../traffic/brigade";
-import type { Fire } from "./effects";
+import type { Blaze, Jet } from "../traffic/brigade";
 import type { Guest } from "./guest";
 import { APART } from "./height";
 import { type HoseLine, Hoses } from "./hoses";
@@ -16,6 +15,12 @@ import type { Town } from "./town";
 
 /** Metres the water of a fire engine reaches. */
 const CANNON = 19;
+
+/** Something that burns: a tree, or what is left of a car. */
+export interface Fire extends Blaze {
+  tree: Kerb | null;
+  car: Loose | null;
+}
 
 /**
  * A page replaces `light`, `spray` and `hosesFor`. There `all` has the trees that it heard of, and `spread` and `hoses` stay empty: what

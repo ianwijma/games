@@ -46,7 +46,7 @@ export const PLAN = planOf({
   ],
   moves: [
     {
-      from: "src/play/effects",
+      from: "src/play/fires",
       to: `${HOME}/types`,
       about: "What others may know of fire: a tree or a wreck that burns, and where a hose lies.",
       names: ["Fire"],

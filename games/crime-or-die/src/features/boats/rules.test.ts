@@ -18,7 +18,7 @@ import { drifts, LEE } from "../../drive/drift";
 import { vehicleOf } from "../../drive/vehicles";
 import { DRIVES } from "../../drive/vehicles/drives";
 import { bank, boxOfRound, levelOf, rams, sail } from "../../play/afloat";
-import type { Fire } from "../../play/effects";
+import type { Fire } from "../../play/fires";
 import type { Kerb } from "../../play/kerb";
 import type { Loose } from "../../play/loose";
 import { boxOfKerb } from "../../play/nearby";

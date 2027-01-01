@@ -9,7 +9,7 @@ import { type Rgb, vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import type { Walker } from "../../traffic/walker";
-import type { Fire } from "../effects";
+import type { Fire } from "../fires";
 import type { Guest } from "../guest";
 import type { Kerb } from "../kerb";
 import type { Loose } from "../loose";

@@ -3,7 +3,7 @@
  * the street is in `burning.ts`.
  */
 import type { Spot } from "../play/between";
-import type { Fire } from "../play/effects";
+import type { Fire } from "../play/fires";
 import type { HoseLine } from "../play/hoses";
 import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
