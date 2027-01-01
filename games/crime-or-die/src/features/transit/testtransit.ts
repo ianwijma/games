@@ -37,7 +37,6 @@ import { FerryLine } from "../../traffic/ferries";
 import { Flow } from "../../traffic/flow";
 import { Rides } from "../../traffic/rides";
 import { type Travel, Travels } from "./rules";
-import { Transit } from "./rules-plan";
 
 /** Which way every line runs, but for those that cross one. To its left is where the trains run that go along with it. */
 const [DX, DY] = [0.6, -0.8] as const;
@@ -596,7 +595,7 @@ export function planner(
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   const world = new World(flow, ...spotAt(100, 30), parkedIn, undefined, rides);
   const guide = new Guide(world);
-  const plan = new Transit(world, guide);
+  const plan = world.transit.plans(guide);
   const { hero } = world;
   // The phone has a clock of its own, that began long before that of the trains: who takes the one for the other is hours off. Here it is
   // added for the test, so all that stands in a test is the clock of the trains.

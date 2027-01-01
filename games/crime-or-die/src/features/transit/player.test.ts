@@ -4,14 +4,19 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import { painOf } from "../../people/health";
+import { Guide } from "../../play/guide";
 import { APART } from "../../play/height";
 import { PLAIN, testSpot } from "../../play/testspot";
 import { sameStreet } from "../../play/teststreet";
 import { when } from "../../play/testwhen";
-import type { Wish } from "../../play/world";
+import type { Town } from "../../play/town";
+import { type Wish, World } from "../../play/world";
+import { Flow } from "../../traffic/flow";
+import { belowAt, type Paper, paperLines, STOP, spotAt } from "./testtransit";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
@@ -504,5 +509,87 @@ describe("what the signs say", () => {
       return when(flow, { city: { islands } }, () => me.railway);
     };
     expect([has(["tram", "bus"], []), has(["tram"], ["metro", "train"])]).toEqual([false, true]);
+  });
+});
+
+describe("what somebody gets when they come into a city", () => {
+  /** A city on paper where the railway lies in its cutting, as in the game: there it is the flow that knows how deep that is. */
+  const arrives = (paper = paperLines(), vehicles: Paper["rides"] | null = paper.rides) => {
+    const flow = new Flow(paper.city);
+    const deep = (x: number, y: number) => (belowAt(x, y) ? { z: -belowAt(x, y) } : null);
+    vi.spyOn(flow.hollows, "at").mockImplementation(deep as never);
+    const joins = (town?: Town) =>
+      new World(flow, ...spotAt(100, 30), parkedIn, undefined, vehicles, town);
+    return { ...paper, flow, joins };
+  };
+
+  test("trips of their own, that stay the same ones: two in one town do not share them", () => {
+    const { rides, joins } = arrives();
+    const ann = joins();
+    const bob = joins(ann.town);
+    expect(bob.town).toBe(ann.town);
+    const { travels } = ann;
+    if (!travels || !bob.travels) throw new Error("Nothing drives here");
+    expect(bob.travels).not.toBe(travels);
+    for (const who of [ann, bob]) who.move({ ...HANDS });
+    expect(ann.travels).toBe(travels);
+    // The same trains, and the town knows of those too.
+    expect(ann.town.trains).toBe(rides);
+    const hall = (who: World) => who.travels?.hallsNear(...spotAt(200, 0), 5)[0];
+    expect(hall(ann)).toBeDefined();
+    expect(hall(ann)).toBe(hall(ann));
+    expect(hall(ann)).not.toBe(hall(bob));
+  });
+
+  test("in the next city they have other trips, about that one", () => {
+    const [first, next] = [arrives(), arrives()];
+    const [then, now] = [first.joins(), next.joins()];
+    const at = spotAt(200, 0);
+    const [old, own] = [then, now].map((who) => who.travels?.hallsNear(...at, 5)[0]);
+    expect(own).not.toBe(old);
+    expect(own?.walk).not.toBe(old?.walk);
+    expect(own?.walk).toBe(now.travels?.walkOf(0, STOP.north));
+  });
+
+  test("where nothing drives they have none", () => {
+    const { joins } = arrives(paperLines(), null);
+    const ann = joins();
+    expect([ann.travels, ann.town.trains, ann.hall, ann.choices()]).toEqual([null, null, null, []]);
+  });
+
+  test("the floor of the cutting is the ground round a station of the railway", () => {
+    const { joins } = arrives();
+    const ann = joins();
+    // Onto the tracks beside its platform. On the street above nobody gets in there.
+    const [x, y] = spotAt(900, 1600 + 2.1);
+    Object.assign(ann.hero, { x, y });
+    expect(ann.travels?.enter(ann.hero)).toBe(true);
+    expect(ann.travels?.onRails).toBe(true);
+  });
+
+  test("a plan for each who asks, over their own guide, about who plays", () => {
+    const { joins } = arrives();
+    const [ann, bob] = [joins(), joins()];
+    const guide = new Guide(ann);
+    const plans = [
+      ann.transit.plans(guide),
+      ann.transit.plans(guide),
+      bob.transit.plans(new Guide(bob)),
+    ];
+    expect(new Set(plans).size).toBe(3);
+    const [own, other] = plans;
+    const [x, y] = spotAt(300, 200);
+    own?.go({ name: "Home", x, y });
+    own?.look(5);
+    expect([guide.goal?.name, own?.goal?.name, other?.goal]).toEqual(["Home", "Home", null]);
+    // It looks at who asked for it, and at nobody else.
+    Object.assign(bob.hero, { x, y });
+    guide.look(6);
+    own?.look(6);
+    expect(own?.news).toBeNull();
+    Object.assign(ann.hero, { x, y });
+    guide.look(7);
+    own?.look(7);
+    expect(own?.news).toEqual({ name: "Home", why: "there" });
   });
 });
