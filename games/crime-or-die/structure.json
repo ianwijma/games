@@ -214,6 +214,7 @@
     }
   },
   "contracts": {
+    "people/arm.ts": ["people/arms.ts"],
     "designer/part.ts": ["designer/hudparts.ts"],
     "designer/apppart.ts": ["designer/ownapps.tsx", "room/apps.tsx"],
     "room/apppart.ts": ["room/apps.tsx"],

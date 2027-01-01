@@ -118,9 +118,12 @@ them side by side.
 | Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                       | The same                                                      |
 | Phone apps                  | One file and one line, in `room/apps.tsx` or `designer/ownapps.tsx`                    | The same                                                      |
 | Map marks                   | One entry for both maps, and an ordered list for each: `draw/mapmarks.ts`              | The same                                                      |
-| Weapons                     | `people/arms.ts` and the files that name one                                           | One definition that rules, shops, drawing, sound and HUD read |
+| Weapons                     | Rules, shops, words: a file and a line in `people/arms.ts`. Looks and sound: by name   | The same for the drawing and the sound                        |
 | Vehicles                    | One entry, and a drawing by the same name                                              | The same. New ones behind the last group of `FLEET`           |
 | Pins of the map             | A code for a whole city                                                                | One pin per island next to it                                 |
+
+**A new car that drives around by itself has no place yet.** The traffic picks only out of `VEHICLES`, the first group of `FLEET`, and one
+more in there gives all later vehicles another number. Nothing of that changes in this refactor.
 
 ## What becomes of the hub files
 

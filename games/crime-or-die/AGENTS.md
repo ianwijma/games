@@ -40,7 +40,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A thing on the map      | Its name and number: `map/spots.ts` says how. Its looks: `SPOT_PROPS` in `draw/props.ts`   |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`        |
 | A car of the police     | A vehicle first. Then a file in `play/policecars/`, and a line in `play/policecars.ts`     |
-| A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
+| A weapon                | A file in `people/arms/`, and a line in `people/arms.ts`. `people/arm.ts` says how         |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings.ts`         |
 | A casino game           | `casino/gamedef.ts` says how. Lines in `games.ts`, `makers.ts`, and `designer/panels.ts`   |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`   |
@@ -240,8 +240,11 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   `DESIGNS`, `THEMES`, `SYSTEMS` and more. The number is on the network, in a save or in a city. Never sort one.
 - **`FLEET` is made of groups, and `VEHICLES` is the first.** One more in `VEHICLES` gives every group after it another
   number. So a new vehicle goes behind the last group of `FLEET`. But `trafficIn` picks the ordinary cars on the road from
-  `VEHICLES` only: a new one of those needs an answer to that first. What sails by a timetable is apart: the ferry is in
-  `traffic/ferries.ts`.
+  `VEHICLES` only. So **a new car that drives around by itself cannot be added today:** first `trafficIn` has to look further,
+  and that changes the traffic of every city. What sails by a timetable is apart: the ferry is in `traffic/ferries.ts`.
+- **Three orders of weapons are not that of `ARMS`:** within a slice of the wheel (`play/groups.ts`), the dice of the street
+  (`play/supplies.ts`) and what comes out by itself in a car (`play/fight.ts`). A new weapon comes last in each. One more that lies on
+  the street changes what lies there everywhere, because the dice are thrown over all of them together.
 - **The order of `SHOP_KINDS` counts too.** Another order gives other shops.
 - **The numbers of `SPOT` stand in `map/spots.ts`, by hand.** Another number is another code for every city.
 - **Rules are pure.** No `Math.random`, no clock, no timers, no screen in rows 1 to 4, and in `types`, `rules`, `player`, `wire`

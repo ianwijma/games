@@ -1,5 +1,6 @@
 /** What a kind of shop is made of, and how big everything is that can stand in one. The kinds are in `kinds.ts`. */
 import type { ZoneName } from "../map/settings";
+import type { SoldArm } from "../people/arms";
 import type { UpId } from "./upids";
 
 export type Rgb = readonly [number, number, number];
@@ -293,25 +294,13 @@ export interface Fixture {
 
 /**
  * `snack` and `cure`: better health, see `people/health.ts`. `vest`: armour. `room`: the key of a hotel room.
- * `floor`: the lift goes there. `bullets` and every weapon by its name: see `people/arms.ts`.
+ * `floor`: the lift goes there. `bullets` and every weapon that a shop has, by its name: see `sold` in `people/arm.ts`.
  */
 export type Effect =
   | "snack"
   | "cure"
   | "vest"
-  | "pistol"
-  | "smg"
-  | "shotgun"
-  | "molotov"
-  | "rocket"
-  | "flamer"
-  | "grenade"
-  | "minigun"
-  | "launcher"
-  | "fireworks"
-  | "revolver"
-  | "rifle"
-  | "sniper"
+  | SoldArm
   | "bullets"
   | "hair"
   // Something for on top, and something for their legs. Both in a colour that they pick: see `wear.ts`.
