@@ -10,8 +10,9 @@ import type { Body } from "../traffic/body";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { bangOf } from "./bang";
+import type { Loose } from "./loose";
 import { PLAIN, testSpot } from "./testspot";
-import { type Loose, World } from "./world";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 

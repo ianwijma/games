@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { STEP } from "../../drive/car";
 import { type ArmId, numberOfArm } from "../../people/arms";
 import { only, paperFighter } from "../testfight";
-import type { Wish } from "../world";
+import type { Wish } from "../wish";
 
 const near = (n: number) => expect.closeTo(n, 6);
 type On = ReturnType<typeof paperFighter>;

@@ -2,8 +2,9 @@
 import type { Float } from "../drive/boat";
 import { seatOf } from "../drive/boatseats";
 import { APART } from "../play/height";
+import type { Loose } from "../play/loose";
 import { HELM, isShip, SHIP } from "../play/vessel";
-import type { Loose, World } from "../play/world";
+import type { World } from "../play/world";
 import type { Flow } from "../traffic/flow";
 import { STOOL } from "./crews";
 import type { Life } from "./life";

@@ -5,8 +5,10 @@ import { vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import type { City } from "../../map/types";
+import type { Loose } from "../../play/loose";
 import type { Dealer } from "../../play/pads";
-import { type Loose, type Wish, World } from "../../play/world";
+import type { Wish } from "../../play/wish";
+import { World } from "../../play/world";
 import { Flow } from "../../traffic/flow";
 
 vi.setConfig({ testTimeout: 60_000 });

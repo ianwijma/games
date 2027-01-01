@@ -8,7 +8,8 @@ import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf } from "../bo
 import { APART } from "../height";
 import { boxOfKerb, pushOut } from "../nearby";
 import { BODY, HIT } from "../shove";
-import type { Wish, World } from "../world";
+import type { Wish } from "../wish";
+import type { World } from "../world";
 import { meetsCar } from "./falling";
 import { CRAWL, RUN, runs, SWIM, WALK } from "./pace";
 

@@ -5,7 +5,7 @@ import { collide, speedOf } from "../drive/car";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hashText } from "../map/num";
 import { FULL } from "../people/health";
-import type { Loose } from "../play/world";
+import type { Loose } from "../play/loose";
 import { Body } from "../traffic/body";
 import { Rides } from "../traffic/rides";
 import { type Page, TestRoom } from "./testroom";

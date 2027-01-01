@@ -2,7 +2,8 @@
  * Which way somebody on foot wants to go, and how fast: by a thumb or by the keys, on the street, in a station and on an escalator. What a
  * drink does to that: `drink.ts`. No screen.
  */
-import type { Wish, World } from "../world";
+import type { Wish } from "../wish";
+import type { World } from "../world";
 
 export const [WALK, RUN, SWIM, CRAWL] = [4, 7, 1.7, 3.2];
 /** A thumb stick pushed all the way runs. A key is always all the way, so there it takes Shift. */

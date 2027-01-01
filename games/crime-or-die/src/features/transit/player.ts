@@ -11,7 +11,7 @@ import type { Guide } from "../../play/guide";
 import { APART } from "../../play/height";
 import { Part } from "../../play/part";
 import { isStanding, trainAt } from "../../play/tracks";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 import { RUN, runs, WALK } from "../../play/world/pace";
 import type { Vehicles } from "../../traffic/departures";
 import type { Sailing } from "../../traffic/ferries";

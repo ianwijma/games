@@ -12,7 +12,8 @@ import { Overpasses } from "../traffic/overpasses";
 import { Rides } from "../traffic/rides";
 import type { Loose } from "./loose";
 import { isStanding, takesAlong, trainAt } from "./tracks";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 

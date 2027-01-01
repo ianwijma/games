@@ -4,7 +4,7 @@
  * line that hands it on: see `part.ts`. Everything that is not theirs alone is in `town.ts`, and the shops they go into in `indoors.ts`.
  * No screen and no dice of its own.
  */
-import { type Box, type Help, STEP, type Steering } from "../drive/car";
+import { type Box, type Help, STEP } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { Hideout } from "../features/bins/player";
 import { Hopping, Mooring } from "../features/boats/player";
@@ -59,6 +59,7 @@ import { Security } from "./security";
 import { Town } from "./town";
 import { showsFrom } from "./upgrades";
 import { isShip, lookoutOf } from "./vessel";
+import type { Wish } from "./wish";
 import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
 import {
   beside,
@@ -104,28 +105,6 @@ export type { Hero } from "./guest";
 export type { ParkedLook } from "./kerb";
 export type { Dropped, Loose } from "./loose";
 export { keyOf } from "./nearby";
-
-export interface Wish extends Steering {
-  run: boolean;
-  /** The special thing of what they drive, such as a water cannon. */
-  special?: boolean;
-  /** They lean on the horn. */
-  horn?: boolean;
-  /** Helps up the friend beside them, for as long as it is held. */
-  help?: boolean;
-  /** Hits with what they have in their hands, and which way. Null: at whatever is in front of them. */
-  fire?: boolean;
-  aim?: number | null;
-  /** They pressed it just now. It counts, also when what they hold is not ready yet. */
-  tap?: boolean;
-  /** They aim with a mouse, so nothing has to help them, and how many metres away it points. */
-  exact?: boolean;
-  far?: number;
-  /** With a thumb: how far it is out, from 0 to 1, for what they throw. Null: it did not move yet. */
-  out?: number | null;
-  /** They changed their mind, and do not throw what they hold back. */
-  off?: boolean;
-}
 
 export class World extends Indoors implements Guest {
   readonly hero: Hero;

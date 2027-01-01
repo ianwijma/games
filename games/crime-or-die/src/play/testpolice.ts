@@ -11,7 +11,8 @@ import { QUIET_BEAT } from "./law";
 import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { testSpot } from "./testspot";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 export function policeTown(
   city: City,

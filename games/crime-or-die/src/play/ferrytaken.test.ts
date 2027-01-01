@@ -13,7 +13,8 @@ import { CRAFT, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import type { Loose } from "./loose";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
 const city: City = withQuays(makeCity({ ...defaults(), seed: "b" }));

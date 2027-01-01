@@ -6,7 +6,8 @@ import { defaults } from "../map/settings";
 import type { Viaduct } from "../map/types";
 import { DECK_HIGH, Highline, RAISED } from "../map/viaducts";
 import { Flow } from "../traffic/flow";
-import { type Loose, World } from "./world";
+import type { Loose } from "./loose";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 

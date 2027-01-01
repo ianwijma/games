@@ -12,7 +12,8 @@ import type { Loose } from "./loose";
 import { UNDER } from "./mess";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

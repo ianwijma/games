@@ -8,8 +8,10 @@ import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import { HOSPITAL } from "../people/health";
 import { isOutOfPlace } from "../shops/fronts";
 import { Flow } from "../traffic/flow";
+import type { Loose } from "./loose";
 import { PLAIN, testSpot } from "./testspot";
-import { type Loose, type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 

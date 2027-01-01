@@ -14,7 +14,8 @@ import { PLAIN, testSpot } from "../../play/testspot";
 import { sameStreet } from "../../play/teststreet";
 import { when } from "../../play/testwhen";
 import type { Town } from "../../play/town";
-import { type Wish, World } from "../../play/world";
+import type { Wish } from "../../play/wish";
+import { World } from "../../play/world";
 import { Flow } from "../../traffic/flow";
 import { belowAt, type Paper, paperLines, STOP, spotAt } from "./testtransit";
 

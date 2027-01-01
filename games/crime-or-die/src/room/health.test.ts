@@ -16,8 +16,8 @@ import {
   painOf,
   painOfBlast,
 } from "../people/health";
+import type { Loose } from "../play/loose";
 import { testSpot } from "../play/testspot";
-import type { Loose } from "../play/world";
 import { POCKET } from "./city";
 import { type Page, TestRoom } from "./testroom";
 

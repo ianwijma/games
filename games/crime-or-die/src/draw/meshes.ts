@@ -30,7 +30,7 @@ import {
   type SpotName,
   type Terrain,
 } from "../map/types";
-import { keyOf } from "../play/world";
+import { keyOf } from "../play/nearby";
 import { bankOf } from "../shops/bank";
 import { civicOf } from "../shops/civic";
 import { denExits, denFloor, denOf } from "../shops/den";

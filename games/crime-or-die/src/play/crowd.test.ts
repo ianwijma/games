@@ -13,9 +13,11 @@ import { Flow } from "../traffic/flow";
 import { outside } from "../traffic/pavement";
 import { planesAt } from "../traffic/planes";
 import { Rides } from "../traffic/rides";
+import type { Loose } from "./loose";
 import { ridersOf } from "./riders";
 import { PLAIN, testSpot } from "./testspot";
-import { type Loose, type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 

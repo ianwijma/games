@@ -16,7 +16,7 @@ import { asked, newcomer, sameStreet } from "./teststreet";
 import { when } from "./testwhen";
 import { HELM } from "./vessel";
 import * as ways from "./ways";
-import type { Wish } from "./world";
+import type { Wish } from "./wish";
 import { FIRST_AID } from "./world/finding";
 
 vi.setConfig({ testTimeout: 60_000 });
