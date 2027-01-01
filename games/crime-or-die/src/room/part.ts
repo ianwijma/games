@@ -89,11 +89,6 @@ export type PageHost = PageTown &
  */
 interface Itself {
   // The pieces in `mirror/`. Each gets its own news, and nothing else of the message.
-  readonly gambling: {
-    hears(table: Near["table"], ack: number): void;
-    eyes: Near["watched"];
-    shutFor: Near["barred"];
-  };
   readonly jetties: { hears(rafts: Near["rafts"]): void };
   readonly finds: {
     hears(drops: Near["drops"], ack: number, hearing: Hearing): void;

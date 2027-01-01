@@ -31,7 +31,7 @@ import type { Walker } from "../traffic/walker";
 import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import { Casinos, type Sits } from "./casinos";
+import type { Sits } from "./casinos";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Crews } from "./crew";
@@ -261,8 +261,6 @@ export class Town {
   readonly systems: Systems;
   /** The sailors of the container ships. */
   readonly crews = new Crews(this);
-  /** Who plays in a casino, and what those have to lose. */
-  readonly casinos = new Casinos(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -500,6 +498,11 @@ export class Town {
   }
 
   // --- In a casino: see `casinos.ts` ---
+
+  /** The old name of it, for the scenes: they are played on the code from before this too. */
+  get casinos(): Systems["casinos"] {
+    return this.systems.casinos;
+  }
 
   /** They sit down there to play. */
   sitDown(by: Guest, at: Sits) {

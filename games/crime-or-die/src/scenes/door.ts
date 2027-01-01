@@ -183,10 +183,12 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.oil": "spills!.oil", "systems.oil.charred": "spills!.charred" },
     "systems.oil.oiled": "oiled",
     "systems.ferrycars": "passengers",
+    ...{ "systems.casinos": "casinos", "systems.casinos.table": "table" },
+    ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
+    // The rules have `eyes` of their own: those of each house.
+    "systems.casinos.sees": "eyes",
     // The pieces of a page, in `room/mirror/`.
     "jetties.floats": "floats",
-    ...{ "gambling.table": "table", "gambling.sat": "sat" },
-    ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },

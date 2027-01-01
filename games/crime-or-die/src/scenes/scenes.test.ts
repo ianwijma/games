@@ -311,7 +311,7 @@ describe("a fingerprint", () => {
     const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));
     // In `room/mirror/`. One that becomes a system of the page goes out of this list.
     expect(pieces.map(([name]) => name).sort()).toEqual([
-      ...["finds", "gambling", "jetties", "street", "traffic"],
+      ...["finds", "jetties", "street", "traffic"],
     ]);
     const before = look(on);
     for (const [name, piece] of pieces) {

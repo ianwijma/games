@@ -42,8 +42,8 @@ export const TABLE: WirePart<"table", "ack"> = {
   },
   pack: packTable,
   read: readTable,
-  hear({ gambling }, { table, ack }) {
-    gambling.hears(table, ack);
+  hear({ systems }, { table, ack }) {
+    systems.casinos.hears(table, ack);
   },
 };
 export const BARRED: WirePart<"barred"> = {
@@ -52,8 +52,8 @@ export const BARRED: WirePart<"barred"> = {
   },
   pack: packBarred,
   read: readBarred,
-  hear({ gambling }, { barred }) {
-    gambling.shutFor = barred;
+  hear({ systems }, { barred }) {
+    systems.casinos.shutFor = barred;
   },
 };
 export const WATCHED: WirePart<"watched"> = {
@@ -62,7 +62,7 @@ export const WATCHED: WirePart<"watched"> = {
   },
   pack: packWatched,
   read: readWatched,
-  hear({ gambling }, { watched }) {
-    gambling.eyes = watched;
+  hear({ systems }, { watched }) {
+    systems.casinos.sees = watched;
   },
 };
