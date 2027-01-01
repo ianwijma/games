@@ -27,7 +27,9 @@ import { drawShip, LAMPS } from "./ship";
 import { bubbles, drawSunk, drawSunkTrailer } from "./sinks";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { bobbing, drawDeckFires, drawHalves, drawHoles, sootOf } from "./spill";
-import { drawTrailer, drawVehicle, type Sitter } from "./vehicles";
+import { drawVehicle } from "./vehicles";
+import type { Sitter } from "./vehicles/dress";
+import { drawTrailer } from "./vehicles/trailers";
 import { lay } from "./water";
 
 /** How many containers a ship does not have any more. They do not come back when the job about it is over. */

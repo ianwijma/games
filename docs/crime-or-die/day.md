@@ -240,7 +240,7 @@ your bag fills for as long as you hold it.
   anybody behind the till there is nothing to hold up.
 - **You stand still** while you do it, and cannot shoot. Going down or being arrested ends it, and then you get nothing.
 - **It is cash on you,** as everything else you earn, and it counts for you in the report of the day.
-- **How it works:** `play/holdups.ts`. The page counts the seconds and shows what is in the bag. The owner's device checks that
+- **How it works:** `features/holdups/`. The page counts the seconds and shows what is in the bag. The owner's device checks that
   they stand there with a gun, that it is open, and that nobody was faster than they can be, and pays. A closed shop is one more
   name in the list of what is gone, `shut:<shop>`, so everybody knows it, it is in a save, and it is over the next morning.
 

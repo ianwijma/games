@@ -1,17 +1,17 @@
 /** Breaking into the rooms of a hotel (L9), in a real room: the lock, what is in there, and who hears it. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { Finder } from "../map/finder";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { lootOf, lootText, PICKS, SEARCHES, searchSpot } from "../play/burglary";
-import { levelsOf, roomOf, towerOf } from "../shops/floors";
-import { lootKey } from "../shops/hotel";
-import type { Inside } from "../shops/inside";
-import type { Lock } from "../shops/roomparts";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import { type Page, TestRoom } from "./testroom";
+import { Finder } from "../../map/finder";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { type Page, TestRoom } from "../../room/testroom";
+import { levelsOf, roomOf, towerOf } from "../../shops/floors";
+import { lootKey } from "../../shops/hotel";
+import type { Inside } from "../../shops/inside";
+import type { Lock } from "../../shops/roomparts";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import { lootOf, lootText, PICKS, SEARCHES, searchSpot } from "./rules";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
@@ -119,7 +119,7 @@ describe("a room", () => {
       expect(p.me.breakHere()).toBeNull();
     }
     const after = money(a);
-    a.me.town.searchesRoom(a.me, MOTEL, lock.number);
+    a.me.town.systems.burglaries.searches(a.me, MOTEL, lock.number);
     room.run(0.5);
     expect(money(a)).toBe(after);
   });

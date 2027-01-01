@@ -3,15 +3,15 @@
  * long as you stay. A friend in the shop makes it faster. After that the shop is closed for the day, and the police know what
  * you look like. See docs/crime-or-die/day.md. No screen.
  */
-import { hash, unit } from "../map/num";
-import { ZONES, type ZoneName } from "../map/settings";
-import type { City } from "../map/types";
-import type { Room } from "../shops/room";
-import type { Unit } from "../shops/unit";
-import { inUnit, onMapOf } from "../shops/units";
-import type { Guest } from "./guest";
-import { isWeapon } from "./supplies";
-import type { Town } from "./town";
+import { hash, unit } from "../../map/num";
+import { ZONES, type ZoneName } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Guest } from "../../play/guest";
+import { hasTill, isShut, mallKey, shutKey } from "../../play/tills";
+import type { Town } from "../../play/town";
+import type { Room } from "../../shops/room";
+import type { Unit } from "../../shops/unit";
+import { inUnit, onMapOf } from "../../shops/units";
 
 /** Seconds until a till is empty: alone, and with a friend in the shop. */
 export const [ALONE, HELPED] = [8, 4.5];
@@ -44,26 +44,6 @@ export function tillOf(city: City, u: Unit): number {
   const busy = 1 + (unit(hash(u.seed, 17, 3, 71)) - 0.5) * BUSY;
   const much = Math.round((PAYS[zoneOf(city, u)] * busy) / 10) * 10;
   return Math.max(LEAST, Math.min(MOST, much));
-}
-
-/** In the list of what is gone: this shop is closed for the day. */
-const shutKey = (u: Pick<Unit, "key">): string => `shut:${u.key}`;
-/** And every shop of this mall. */
-const mallKey = ({ house }: Unit): string => `shut:mall:${house.island}:${house.index}`;
-/** Whether nobody sells anything there any more. `floor`: the shop itself, or the floor of the mall it is on. */
-export const isShut = (taken: ReadonlySet<string>, floor: Unit, shop: Unit): boolean =>
-  taken.has(shutKey(shop)) || (floor.mall !== undefined && taken.has(mallKey(floor)));
-
-/**
- * Whether there is a till here that somebody can empty: in a shop on the street or in a mall. Not where people work, sleep or
- * bank, and not where they sell guns: those have more of them than you.
- */
-export function hasTill(floor: Unit, shop: Unit): boolean {
-  const { mall } = floor;
-  if (mall?.hotel || mall?.bank || mall?.civic || mall?.warehouse || mall?.den) return false;
-  // A lift is no shop, and neither is a floor of a mall.
-  const { goods } = shop.kind;
-  return goods.some((g) => g.price > 0) && !goods.some((g) => isWeapon(g.does));
 }
 /** Which shop of a floor this is, by its number. -1: it is a shop of its own, on the street. */
 export const stallOf = (room: Room, shop: Unit): number =>

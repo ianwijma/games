@@ -33,8 +33,8 @@ import {
   zonesOf,
 } from "../map/zebras";
 import { standsAlong } from "../traffic/fences";
-import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
 import { boundsIn, Packer, type Tile, tilesOf } from "./gl";
+import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./surfaces";
 
 export const NO_ZONE = 255;
 /** In how many directions the rows of a field can run. */
