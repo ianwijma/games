@@ -22,6 +22,10 @@ const DESIGNS = "src/map/designs";
 const SETTINGS = "src/map/settings";
 const QUAYS = "src/map/quays";
 const LOTS = "src/map/lots";
+const TRANSIT = "src/map/transit";
+const transit = (file, about, names) => ({
+  ...{ from: TRANSIT, to: `${TRANSIT}/${file}`, about, names },
+});
 const AIR = "src/map/airplans";
 /** One plan of an airport, in a file of its own. */
 const airport = (file, about, names) => ({ from: AIR, to: `${AIR}/${file}`, about, names });
@@ -297,6 +301,68 @@ export const STEPS = {
       ),
       ...shown(`${LOTS}/house`, ["roomIn"], "It was private, and `lots.ts` still asks it."),
     ],
+  },
+  // Before this `planner-functions.mjs` made functions of the sections of the class.
+  transit: {
+    name: "Q2, trams, trains, the metro and buses",
+    moves: [
+      transit(
+        "drive",
+        "How each system drives: how fast, how long a stop is, and how far from a crossing.",
+        [...["DRIVE", "OnRoad", "topOf", "rideTime", "rideAt", "STOP_LONG", "OFF_CROSSING"]],
+      ),
+      transit("input", "What an island gives its transit, and which systems it has.", [
+        ...["MIXES", "systemsOf", "Input", "timetable"],
+      ]),
+      transit(
+        "paths",
+        "Sums on a line that is a list of points: how long it is, a piece of it, and one that flows.",
+        [...["near", "lengthOf", "facing", "pieceOf", "STRAIGHT", "WIDE", "tightest", "flowing"]],
+      ),
+      transit(
+        "names",
+        "The name of every stop, and the letter of every exit with where it leads.",
+        [...["compass", "STREETS", "CHANGE", "nameStops"]],
+      ),
+      transit(
+        "planner",
+        "All that the systems of one island share while their lines are laid, and the questions that each of them asks.",
+        ["USUAL", "END", "Pavement", "Exits", "Known", "Planner"],
+      ),
+      transit("ways", "The best way over the roads for a tram, an elevated train or a bus.", [
+        ...["BENDS", "TIGHTEST", "TASTE", "ROOM", "costOf", "wayThrough", "driven", "smooth"],
+      ]),
+      transit(
+        "line",
+        "A way over the roads becomes a line: its stops, the road under it and the legs that carry it.",
+        [...["SWAY", "addLine", "splits", "legsUnder", "inStairs", "lastPlan"]],
+      ),
+      transit("overground", "Trams and elevated trains: from one side of the city to the other.", [
+        "layOverground",
+      ]),
+      transit("train", "The railway to another island.", ["layRailway"]),
+      transit(
+        "straits",
+        "The water between this island and the next ones, for lines that go on over there.",
+        ["straitsOf"],
+      ),
+      transit("metro", "The metro: its lines, its stations, and the tunnel to the next island.", [
+        ...["PAST", "layMetro", "digStations", "junctionNear", "tunnel", "entrances"],
+      ]),
+      transit("buses", "Buses, until nearly everybody has one close by.", [
+        ...["SERVED", "WALK", "RIDERS", "layBuses"],
+      ]),
+    ],
+    exports: [
+      ...["drive OnRoad", "input Input", "input timetable", "paths near", "paths lengthOf"],
+      ...["paths flowing", "names nameStops", "planner USUAL", "planner Pavement", "planner Exits"],
+      ...["planner Planner", "ways wayThrough", "ways driven", "ways smooth", "line addLine"],
+      ...["overground layOverground", "train layRailway", "straits straitsOf", "metro layMetro"],
+      "buses layBuses",
+    ].flatMap((one) => {
+      const [file, name] = one.split(" ");
+      return shown(`${TRANSIT}/${file}`, [name], "It was private, and another section uses it.");
+    }),
   },
   // Before this the types and the zones went to `settings/kinds.ts` by hand. `settings.ts` hands those on, because 363 files take them.
   // So did `settings/look.ts`: `map/index.ts` takes the whole of `settings.ts`, and then this moves nothing that is exported.
