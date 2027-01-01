@@ -1,5 +1,5 @@
 /** What you sit on or in without a door: bikes, and the golf cart. */
-import { astride } from "../folk";
+import { astride } from "../folk/low";
 import { type Colour, PATTERN, type Solids } from "../solids";
 import { BRAKE, CHROME, type Draw, type Dress, GLASS, LAMP, pale, TAIL, TYRE } from "./dress";
 
