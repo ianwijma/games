@@ -450,8 +450,10 @@ describe("what lies on a deck", () => {
     const over = vi.spyOn(own.mirror.shells, "over");
     own.hears(100.1, { cars: [SHIP], drops: [drop], bags: [bag], pools: [pool] });
     const there = near(12, 4);
-    expect(own.mirror.supplies.all).toEqual([{ ...drop, ...there, much: 0, from: "", shop: 0 }]);
-    expect(own.mirror.bags).toEqual([{ ...bag, ...there }]);
+    expect(own.mirror.systems.finds.all).toEqual([
+      { ...drop, ...there, much: 0, from: "", shop: 0 },
+    ]);
+    expect(own.mirror.systems.finds.marks).toEqual([{ ...bag, ...there }]);
     const { mine, ...fire } = pool;
     expect(own.mirror.shells.pools).toEqual([{ ...fire, ...there, by: own.me, shop: 0 }]);
     expect(over.mock.calls).toEqual([[there.x, there.y, 2]]);
@@ -470,8 +472,9 @@ describe("what lies on a deck", () => {
     own.hears(100.1, { cars: [ship], drops: [drop], bags: [bag], pools: [pool] });
     expect(own.numbered(7)).toBe(boat);
     const there = near(12, 4);
-    const { supplies, bags, shells } = own.mirror;
-    expect([supplies.all, bags, shells.pools]).toMatchObject([[there], [there], [there]]);
+    const { shells, systems } = own.mirror;
+    const { all: drops, marks } = systems.finds;
+    expect([drops, marks, shells.pools]).toMatchObject([[there], [there], [there]]);
     expect(all).toHaveBeenCalledTimes(1);
   });
 
@@ -482,7 +485,7 @@ describe("what lies on a deck", () => {
       { ...drop, id: 3, ...near(2, 30) },
     ];
     own.hears(100.1, { cars: [SHIP], drops });
-    expect(own.mirror.supplies.all).toMatchObject(drops);
+    expect(own.mirror.systems.finds.all).toMatchObject(drops);
   });
 
   test("a ship that is not in the message, or that has no number yet, moves nothing", () => {
@@ -495,7 +498,7 @@ describe("what lies on a deck", () => {
       const inner = own.mirror as unknown as { cars: Map<Loose, { id: number }> };
       must(inner.cars.get(own.numbered(7))).id = id;
       own.hears(100.1, { cars: [...cars], drops: [drop] });
-      expect(own.mirror.supplies.all).toMatchObject([drop]);
+      expect(own.mirror.systems.finds.all).toMatchObject([drop]);
     }
   });
 
@@ -505,8 +508,8 @@ describe("what lies on a deck", () => {
     own.mirror.systems.ships.clock = null;
     own.mirror.now = 55;
     own.hears(100.1, { drops: [drop], bags: [bag] });
-    expect(own.mirror.supplies.all).toMatchObject([{ id: 1, x: 1, y: 2 }]);
-    expect(own.mirror.bags).toEqual([{ ...bag, x: 1, y: 2 }]);
+    expect(own.mirror.systems.finds.all).toMatchObject([{ id: 1, x: 1, y: 2 }]);
+    expect(own.mirror.systems.finds.marks).toEqual([{ ...bag, x: 1, y: 2 }]);
     own.mirror.systems.ships.clock = 99.5;
     own.hears(100.2, { drops: [drop] });
     // A bag says nothing about how high it lies: then it is the deck.
@@ -759,7 +762,7 @@ describe("loose parts of a pier", () => {
     own.mirror.hear(100.2, quiet({ rafts: [float({ ...told, look: null })] }));
     mirror.mess.stains.splice(0, 9, ...(stains as never[]));
     mirror.shells.pools.splice(0, 9, ...(pools as never[]));
-    mirror.supplies.all.splice(0, 9, ...(drops as never[]));
+    mirror.systems.finds.all.splice(0, 9, ...(drops as never[]));
 
     const bodies: Rider[] = [{ x: raft.x - 1, y: raft.y }];
     const [before] = bodies.map((b) => ({ ...b }));
@@ -915,13 +918,13 @@ describe("after a break in the connection", () => {
   });
 
   const bag = { id: 5, what: "cash" as const, ...near(1, 1), h: 0 };
-  const lies = ({ mirror }: Own) => mirror.supplies.all.map((d) => d.id);
+  const lies = ({ mirror }: Own) => mirror.systems.finds.all.map((d) => d.id);
   test("a bag that they took lies there again when the town begins again from before that", () => {
     const own = open();
     own.mirror.pay(1);
     own.mirror.pay(2);
     own.hears(100.1, { ack: 2, drops: [bag] });
-    own.mirror.grab(own.me, must(own.mirror.supplies.all[0]));
+    own.mirror.systems.finds.picksUp(own.me, must(own.mirror.systems.finds.all[0]));
     own.hears(100.2, { ack: 2, drops: [bag] });
     expect(lies(own)).toEqual([]);
     own.mirror.forget();
@@ -931,7 +934,7 @@ describe("after a break in the connection", () => {
   test("a bag that they took a moment before a short break stays away until the town knows", () => {
     const own = open();
     own.hears(100.1, { drops: [bag] });
-    own.mirror.grab(own.me, must(own.mirror.supplies.all[0]));
+    own.mirror.systems.finds.picksUp(own.me, must(own.mirror.systems.finds.all[0]));
     own.mirror.forget();
     own.hears(100.2, { drops: [bag] });
     expect(lies(own)).toEqual([]);
@@ -941,7 +944,7 @@ describe("after a break in the connection", () => {
   test("a bag that they took stays away until the town knows, also when that counted further", () => {
     const own = open();
     own.hears(100.1, { drops: [bag] });
-    own.mirror.grab(own.me, must(own.mirror.supplies.all[0]));
+    own.mirror.systems.finds.picksUp(own.me, must(own.mirror.systems.finds.all[0]));
     // What they took is number 51 now.
     own.hears(100.2, { ack: 50, drops: [bag] });
     expect(lies(own)).toEqual([]);

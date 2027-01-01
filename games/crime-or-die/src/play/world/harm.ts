@@ -66,7 +66,7 @@ export class Harm extends Part {
     this.me.sentenced = this.me.heat >= SENTENCED && this.me.cells !== undefined;
     const { x, y } = this.me.hero;
     this.me.lost = this.me.score;
-    if (this.me.score > 0) this.me.town.leaveBag(this.me, this.me.score, x, y, true);
+    if (this.me.score > 0) this.me.town.systems.finds.leaveBag(this.me, this.me.score, x, y, true);
     this.me.score = 0;
     this.me.bill = null;
     this.me.town.ends(this.how);

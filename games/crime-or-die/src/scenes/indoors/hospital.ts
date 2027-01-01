@@ -9,7 +9,7 @@ export const HOSPITAL: Scene = {
   name: "indoors/hospital",
   players: 2,
   world: QUIET,
-  play(on, { HELP_TIME, HOSPITAL: away }) {
+  play(on, { bagsIn, HELP_TIME, HOSPITAL: away }) {
     const { x, y } = on.spot;
     const own = on.car("merrow", x - 6, y);
     on.put(0, x - 6, y + own.wide / 2 + 0.6);
@@ -40,7 +40,7 @@ export const HOSPITAL: Scene = {
     on.sure("a bill for that life", on.me(1).bill !== null && on.guest(1).stats.lives === 1);
     on.sure(
       "a bag with their cash",
-      on.town.supplies.bags.some((b) => b.much === money),
+      bagsIn(on.town).some((b) => b.much === money),
     );
     on.until("awake in the hospital", away, () => on.me(1).vitals.condition === "up");
     on.sure("in a bed", on.me(1).inside?.unit.mall?.civic?.site.what === "hospital");

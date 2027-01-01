@@ -257,7 +257,7 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   `VEHICLES` only. So **a new car that drives around by itself cannot be added today:** first `trafficIn` has to look further,
   and that changes the traffic of every city. What sails by a timetable is apart: the ferry is in `traffic/ferries.ts`.
 - **Three orders of weapons are not that of `ARMS`:** within a slice of the wheel (`play/groups.ts`), the dice of the street
-  (`play/supplies.ts`) and what comes out by itself in a car (`play/fight.ts`). A new weapon comes last in each. One more that lies on
+  (`play/findable.ts`) and what comes out by itself in a car (`play/fight.ts`). A new weapon comes last in each. One more that lies on
   the street changes what lies there everywhere, because the dice are thrown over all of them together.
 - **The order of `SHOP_KINDS` counts too.** Another order gives other shops.
 - **The numbers of `SPOT` stand in `map/spots.ts`, by hand.** Another number is another code for every city.

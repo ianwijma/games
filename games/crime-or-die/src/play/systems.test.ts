@@ -31,7 +31,7 @@ test("a step goes in the order of the game", () => {
   // Of the ships it is the crew.
   expect(called(TICKS)).toEqual(["police.tick", "ferrycars.tick", "ships.tick"]);
   expect(called(BEFORE)).toEqual([
-    ...["dealers.step", "supplies.step", "shells.step", "rafts.step"],
+    ...["dealers.step", "finds.step", "shells.step", "rafts.step"],
     ...["oil.step(STEP)", "ships.spills.step", "oil.burns", "fall"],
     ...["fire.spread.step(STEP)", "blows.step", "paysOut", "drivers.step(STEP)", "casinos.step"],
     ...["callers.step", "holdups.step(STEP)", "burglaries.step(STEP)", "jobs.step", "races.step"],

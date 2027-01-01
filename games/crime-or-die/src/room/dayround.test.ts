@@ -442,7 +442,7 @@ describe("a day begins", () => {
     // The city is small: where nobody picked anything is only a few metres further from it.
     expect(far()).toBeLessThan(before - 1);
     expect(day.head.home).toEqual(day.live.home);
-    expect(day.live.town.supplies.home).toEqual(day.live.home);
+    expect(day.live.town.systems.finds.home).toEqual(day.live.home);
   });
 
   test("and after a load at the one of that day, so no gun lies close to there either", () => {
@@ -450,7 +450,7 @@ describe("a day begins", () => {
     const { home } = live;
     live.begins(1);
     expect(live.home).not.toEqual(home);
-    expect(live.town.supplies.home).toEqual(live.home);
+    expect(live.town.systems.finds.home).toEqual(live.home);
   });
 
   test("as many votes for two: that of the owner counts", () => {

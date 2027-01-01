@@ -254,11 +254,12 @@ export class Rafts {
   /** What goes along with one because it lies there. Whoever plays does that on their own page: see `World.carried`. */
   private liesOn(raft: Raft): Rider[] {
     const { town } = this;
-    const { mess, supplies, shells, flow } = town;
+    const { mess, shells, flow } = town;
+    const { finds } = town.systems;
     const on = (o: Spot, h: number) => Math.abs(h) < 0.6 && raft.at(o.x, o.y) !== null;
     const cars = town.loose.filter((c) => !isBoat(c) && !town.driverOf(c) && on(c, c.h));
     return [
-      ...[...mess.stains, ...shells.pools, ...supplies.all].filter((o) => on(o, o.h)),
+      ...[...mess.stains, ...shells.pools, ...finds.all].filter((o) => on(o, o.h)),
       ...flow.people.walkers.filter((w) => on(w, w.low)),
       ...cars,
     ];

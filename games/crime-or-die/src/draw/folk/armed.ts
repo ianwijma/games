@@ -2,7 +2,7 @@
 import type { ArmId } from "../../people/arms";
 import type { Look } from "../../people/look";
 import { LOOKS } from "../armlooks";
-import { drawGun } from "../arms";
+import { drawGun } from "../gun";
 import type { Colour, Solids } from "../solids";
 import { BLACK, dark } from "./parts";
 import type { Blow } from "./pose";

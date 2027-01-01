@@ -35,6 +35,7 @@ import { DealersOnPage } from "../features/dealers/page";
 import { DocksOnPage } from "../features/docks/page";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
+import { FindsOnPage } from "../features/finds/page";
 import { FiresOnPage } from "../features/fire/page";
 import { Glass } from "../features/glass/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
@@ -79,6 +80,7 @@ export interface PageSystems extends Systems {
   readonly boats: BoatsOnPage;
   readonly fire: FiresOnPage;
   readonly dealers: DealersOnPage;
+  readonly finds: FindsOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -114,6 +116,7 @@ export const PAGE_CLASSES: {
   fire: FiresOnPage,
   glass: Glass,
   dealers: DealersOnPage,
+  finds: FindsOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
@@ -164,7 +167,7 @@ export const FOLLOWS: readonly PageStep[] = [
   (page) => page.systems.oil.follows(),
   (page) => page.depths.follows(),
   // Not the people: where they are comes in. The bags of a page are in no list of its town.
-  (page) => page.systems.ships.drags([], page.bags),
+  (page) => page.systems.ships.drags([], page.systems.finds.marks),
   (page) => page.dirty(),
   (page) => page.fades(),
 ];

@@ -1,40 +1,16 @@
 /**
  * What lies on the street to pick up (row 68): health, armour, bullets, guns and a crate with cash, which are yours when you
  * walk over them. And the bags with cash of who plays (row 342), which you only take when you choose to. The town says where
- * it lies and who has it. No screen.
+ * it lies and who has it. How often each thing lies there: `play/findable.ts`. No screen.
  */
-import { diceOf } from "../map/code";
-import { hash, unit } from "../map/num";
-import { ARMS, type ArmId, inOrder } from "../people/arms";
-import { type Find, isFound } from "../shops/finds";
-import type { BagMark, Drop } from "./drop";
-import type { Guest } from "./guest";
-import type { Town } from "./town";
+import { diceOf } from "../../map/code";
+import { hash, unit } from "../../map/num";
+import type { BagMark, Drop } from "../../play/drop";
+import { isWeapon, OFTEN } from "../../play/findable";
+import type { Guest } from "../../play/guest";
+import type { Town } from "../../play/town";
+import type { Find } from "../../shops/finds";
 
-/** All the others are not something you hold. */
-export type Weapon = Extract<Find, ArmId>;
-export const isWeapon = (what: string): what is Weapon =>
-  ARMS.some((a) => a.id === what && a.gun !== undefined);
-
-/**
- * In which order the dice walk along the weapons. Another order puts other things on the street, everywhere. One that is not named here
- * comes behind these.
- */
-const ORDER = inOrder([
-  ...(["pistol", "molotov", "grenade", "shotgun", "smg", "fireworks"] as const),
-  ...(["flamer", "rocket", "launcher", "minigun", "revolver", "rifle", "sniper"] as const),
-]);
-/** How often each of them lies somewhere, compared with the others. Of a weapon its own file says that: `found`. */
-export const OFTEN: readonly [Find, number][] = [
-  ["bullets", 28],
-  ["health", 24],
-  ["crate", 15],
-  ["armour", 11],
-  // Of a boom bear it is never.
-  ...ORDER.flatMap((a): [Find, number][] =>
-    isFound(a) && a.found.often > 0 ? [[a.id, a.found.often]] : [],
-  ),
-];
 /** Metres of one part of the city, and in how many of those something lies. */
 const [PART, SHARE] = [80, 0.5];
 /** Something lies there from this close on, in metres, and is put away beyond the second one. */
@@ -47,22 +23,22 @@ const AGAIN = 180;
 const GRASP = 1.3;
 /** To a bag it is a bit more: they bend down for it. And how far behind the town can be on that. */
 const [BENDS, BEHIND] = [1.8, 2.5];
-/** How much better the green box makes you. */
-export const FIRST_AID = 40;
 /** The most of what somebody dropped that stays. After that the one with the least in it goes. */
 export const MOST_DROPPED = 40;
 
-export class Supplies {
+export class Finds {
   readonly all: Drop[] = [];
   /** What lies in a part of the city, or null for nothing, and until when somebody has it. */
   private readonly parts = new Map<string, Omit<Drop, "id"> | null>();
   private readonly taken = new Map<string, number>();
-  private readonly seed: number;
   private made = 0;
   private looked = Number.NEGATIVE_INFINITY;
 
-  constructor(private readonly town: Town) {
-    this.seed = diceOf(town.flow.city);
+  constructor(protected readonly town: Town) {}
+
+  /** What all the dice in here begin with. A system reads nothing of its town when it is made, so it is asked when they are thrown. */
+  private get seed(): number {
+    return diceOf(this.town.flow.city);
   }
 
   private number(): number {
@@ -93,6 +69,24 @@ export class Supplies {
       return { id, x, y, much, mine };
     });
   }
+  /** Where all the bags lie, for the maps and for Navigate: everybody knows of them, however far. */
+  get marks(): readonly BagMark[] {
+    return this.bagsFor(this.town.guests[0]);
+  }
+  /**
+   * All they have on them falls there, in a bag (row 342): they put it down, or `lost`, because nobody helped them up. It
+   * remembers whose it was.
+   */
+  leaveBag(who: Guest, much: number, x: number, y: number, _lost = false) {
+    if (much <= 0) return;
+    const { shop, away, hero } = who;
+    // On a train or a platform nobody could go back for it, so there it ends up on the street.
+    const under = away && shop === 0;
+    const at = under ? { ...this.town.ground.pavement(x, y), h: 0 } : { x, y, h: hero.h };
+    this.drop("cash", at, { much, shop, of: who, whose: who.id });
+  }
+  /** What a friend who is down has on them falls beside them, in a bag. Nothing here: a page reports it. */
+  rob(_friend: string) {}
   private remove(d: Drop) {
     this.all.splice(this.all.indexOf(d), 1);
   }
@@ -192,7 +186,11 @@ export class Supplies {
     const all = this.bags.filter((d) => this.reaches(who, d, BENDS));
     return all.sort((a, b) => far(a) - far(b))[0] ?? null;
   }
-  /** They pick up this bag, by its number. False when somebody else was first. */
+  /** They pick up this bag. */
+  picksUp(who: Guest, bag: Drop) {
+    this.grab(who, bag.id);
+  }
+  /** The same by its number, for the device that runs the town. False when somebody else was first. */
   grab(who: Guest, id: number): boolean {
     const { town } = this;
     const d = this.bags.find((o) => o.id === id);

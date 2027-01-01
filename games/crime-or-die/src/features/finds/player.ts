@@ -1,23 +1,23 @@
 /**
  * The bag with cash: picking one up, putting down all they have on them, and taking what a friend who is down has. Where bags lie:
- * `supplies.ts`. No screen.
+ * `rules.ts`. No screen.
  */
 import { inBox } from "../../drive/car";
 import type { Friend } from "../../people/health";
-import type { Drop } from "../drop";
-import { carOf } from "../guest";
-import { BODY } from "../shove";
-import type { World } from "../world";
+import type { Drop } from "../../play/drop";
+import { carOf } from "../../play/guest";
+import { BODY } from "../../play/shove";
+import type { World } from "../../play/world";
 
 /** The bag beside them that they could pick up. */
 export function bagHere(me: World): Drop | null {
   const { vitals, machines, seat } = me;
   if (vitals.condition !== "up" || me.held || me.inBed || seat || machines.run) return null;
-  return me.town.supplies.bagBy(me);
+  return me.town.systems.finds.bagBy(me);
 }
 export function pickUp(me: World): boolean {
   const bag = me.bagHere();
-  if (bag) me.town.grab(me, bag);
+  if (bag) me.town.systems.finds.picksUp(me, bag);
   return bag !== null;
 }
 /** Whether they can put down all they have on them. Not where it would drive or float away. */
@@ -32,7 +32,7 @@ export function canPutDown(me: World): boolean {
 export function putDown(me: World): boolean {
   if (!me.canPutDown()) return false;
   const { x, y } = bagSpot(me);
-  me.town.leaveBag(me, me.score, x, y);
+  me.town.systems.finds.leaveBag(me, me.score, x, y);
   me.score = 0;
   return true;
 }
@@ -55,6 +55,6 @@ export function purse(me: World): Friend | null {
 /** Takes what that friend has on them. It falls beside them, so picking it up is a choice of its own. */
 export function rob(me: World): boolean {
   const friend = me.purse();
-  if (friend) me.town.rob(friend.id);
+  if (friend) me.town.systems.finds.rob(friend.id);
   return friend !== null;
 }

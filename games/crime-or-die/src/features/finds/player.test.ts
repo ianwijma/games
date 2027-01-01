@@ -1,15 +1,15 @@
 /** The bag with all the cash that somebody has on them: when they can pick one up or put theirs down, where it falls, and that of a friend. */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Friend } from "../people/health";
-import type { Drop } from "./drop";
-import type { Wall } from "./kerb";
-import { BODY } from "./shove";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
-import { when } from "./testwhen";
+import { STEP } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { Friend } from "../../people/health";
+import type { Drop } from "../../play/drop";
+import type { Wall } from "../../play/kerb";
+import { BODY } from "../../play/shove";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { when } from "../../play/testwhen";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
@@ -26,9 +26,10 @@ const start = () => {
   const car = seat();
   hero.car = null;
   const bag = { id: 5, x: hero.x, y: hero.y } as Drop;
-  const by = vi.spyOn(town.supplies, "bagBy").mockReturnValue(bag);
-  const grab = vi.spyOn(town, "grab").mockImplementation(() => {});
-  const leaves = vi.spyOn(town, "leaveBag").mockImplementation(() => {});
+  const { finds } = town.systems;
+  const by = vi.spyOn(finds, "bagBy").mockReturnValue(bag);
+  const grab = vi.spyOn(finds, "picksUp").mockImplementation(() => {});
+  const leaves = vi.spyOn(finds, "leaveBag").mockImplementation(() => {});
   return { ...own, car, bag, by, grab, leaves };
 };
 
@@ -144,7 +145,7 @@ describe("their own bag", () => {
 
 test("the cash of a friend who lies there falls beside them", () => {
   const { me, hero, town } = start();
-  const rob = vi.spyOn(town, "rob").mockImplementation(() => {});
+  const rob = vi.spyOn(town.systems.finds, "rob").mockImplementation(() => {});
   const lies = (cash?: boolean): Friend => ({
     ...{ id: "bo", name: "Bo", x: hero.x + 1, y: hero.y, h: hero.h, shop: 0, state: "down" },
     ...(cash !== undefined && { cash }),

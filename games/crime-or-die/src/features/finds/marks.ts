@@ -1,13 +1,13 @@
 /** The bags with cash on the maps, of anybody (feedback 185). */
+import type { Pin } from "../../draw/bigmap";
+import type { MarkPart } from "../../draw/markpart";
+import { SACK } from "../../draw/minimap";
 import { bagName } from "../../play/placewords";
-import type { Pin } from "../bigmap";
-import type { MarkPart } from "../markpart";
-import { SACK } from "../minimap";
 
 export const bags = {
   id: "bags",
   spots: ({ town }) =>
-    town.bags.map(({ id, x, y, much }): Pin => {
+    town.systems.finds.marks.map(({ id, x, y, much }): Pin => {
       return { x, y, colour: SACK, kind: "bag", name: bagName(much), bag: id };
     }),
   small: { shows: "closest" },

@@ -55,12 +55,12 @@ export const DAY: Scene = {
     const lamp = first("lamp", on.me(0).near.kerbs, (k) => k.what === "loose");
     on.me(0).town.smash(lamp, 4, 0);
     on.me(0).hurt(30, "fall");
-    const { supplies } = on.town;
+    const finds = door.findsIn(on.town);
     const isBox = (d: { from: string; what: string }) => d.from !== "" && d.what !== "bullets";
-    const find = first("box to pick up", supplies.all, isBox);
+    const find = first("box to pick up", finds.all, isBox);
     on.run(0.2);
     on.put(0, find.x, find.y);
-    on.until("something that they picked up", 1, () => supplies.away().length === 1);
+    on.until("something that they picked up", 1, () => finds.away().length === 1);
     const { home } = on.room.live;
     const lorry = on.car("goliard", home.x + 30, home.y);
     on.town.hangs(lorry, "box");
@@ -93,10 +93,10 @@ export const DAY: Scene = {
     on.sure("with their cash", money >= 90 && on.guest(0).money === money);
     on.sure("with what is in the bank", round.run.wallet === run.quota);
     on.sure("in the same car", on.guest(0).hero.car?.id === own.id);
-    const { loose, stands: city, supplies: found } = on.town;
+    const { loose, stands: city } = on.town;
     const hasBox = loose.some((c) => c.id === lorry.id && c.trailer?.kind === "box");
     on.sure("the lorry has its trailer", hasBox);
-    on.sure("the bag lies there", found.bags.length === 1);
+    on.sure("the bag lies there", door.bagsIn(on.town).length === 1);
     on.sure("the lamp is broken", city.taken.has(lamp.key));
     // They have enough, and do not want to wait for the evening.
     for (const n of [0, 1]) round.asks(n, { type: "ready", on: true });

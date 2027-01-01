@@ -384,7 +384,7 @@ const STATES: Record<string, readonly [state: () => void, also?: Also]> = {
       const { x, y } = me.hero;
       car("merrow");
       me.score = 300;
-      me.town.supplies.drop("cash", { x, y, h: 0 }, { much: 50 });
+      me.town.systems.finds.drop("cash", { x, y, h: 0 }, { much: 50 });
       is({ canClimb: () => true, canLeap: () => true });
     },
   ],

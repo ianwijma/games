@@ -79,7 +79,11 @@ const REACHES: [
   ],
   ["jets", 20, ({ live }) => puts(live.flow.brigade.jets, { ...SEA, tx: 3000, ty: 2000 })],
   ["cranes", 60, ({ bo }) => Object.assign(bo, { rig: rig("spot:0:1") }).rig],
-  ["drops", 4, ({ live }) => puts(live.town.supplies.all, { id: 1, what: "health", ...SEA, h: 0 })],
+  [
+    "drops",
+    4,
+    ({ live }) => puts(live.town.systems.finds.all, { id: 1, what: "health", ...SEA, h: 0 }),
+  ],
   ["pools", 9, ({ live }) => puts(live.town.shells.pools, pool())],
   ["pools", 9, (room) => puts(must(all(room, "smoke")), { ...SEA, h: 5 })],
   ["pools", 9, (room) => puts(must(all(room, "walls")), { ...SEA, h: 5, behind: "wall", out: 1 })],
@@ -279,7 +283,7 @@ describe("the most of each, and those are the closest", () => {
     east(22).forEach((spot, k) => {
       town.leaveAgain({ id: 50 + k, kind: "box", ...spot, dir: 0 });
       const drop = { id: 100 + k, what: "health" as const, ...spot, h: 0 };
-      town.supplies.all.push({ ...drop, much: 0, from: "", shop: 0 });
+      town.systems.finds.all.push({ ...drop, much: 0, from: "", shop: 0 });
       town.strips.push({ id: 200 + k, ...spot, dir: 1, long: 5, out: true });
     });
     const { trailers, drops, strips } = room.hears();
@@ -328,9 +332,10 @@ describe("the most of each, and those are the closest", () => {
 
   test("what they cannot see takes no place of what they can, however close it is", () => {
     const room = openSea();
-    const { supplies, shells, stands: doors } = room.live.town;
-    for (const spot of east(12)) supplies.drop("health", { ...spot, h: 0 }, { shop: 777_777 });
-    supplies.drop("pistol", { ...at(20, 0), h: 0 });
+    const { shells, stands: doors, systems } = room.live.town;
+    const { finds } = systems;
+    for (const spot of east(12)) finds.drop("health", { ...spot, h: 0 }, { shop: 777_777 });
+    finds.drop("pistol", { ...at(20, 0), h: 0 });
     vi.spyOn(doors, "isOpenAt").mockReturnValue(false);
     // In a station below the street.
     for (const spot of east(40, 0.5)) shells.pools.push(pool({ ...spot, shop: 1_001 }));
@@ -664,8 +669,8 @@ describe("what lies, burns and hangs there", () => {
   test("things to pick up in the same place as they are", () => {
     const room = openSea();
     const { town } = room.live;
-    town.supplies.drop("pistol", { ...at(2, 3), h: -1.5 });
-    town.supplies.drop("health", { ...at(4, 5), h: 0 }, { shop: 777_777 });
+    town.systems.finds.drop("pistol", { ...at(2, 3), h: -1.5 });
+    town.systems.finds.drop("health", { ...at(4, 5), h: 0 }, { shop: 777_777 });
     const drop = () => room.hears().drops.map(({ what, x, y, h }) => ({ what, x, y, h }));
     expect(drop()).toEqual([{ what: "pistol", ...at(2, 3), h: -1.5 }]);
     room.ann.pose = pose({ shop: 777_777 });
@@ -1015,10 +1020,10 @@ describe("what they hear of themselves", () => {
       vi.spyOn(casinos, "watched").mockImplementation((by) => (by === ann ? watched : null)),
       vi.spyOn(casinos, "barred").mockImplementation((by) => (by === ann ? [4, 5] : [])),
       vi.spyOn(town.systems.jobs, "sight").mockImplementation((by) => (by === ann ? job : null)),
-      vi.spyOn(town.supplies, "bagsFor"),
+      vi.spyOn(town.systems.finds, "bagsFor"),
     ];
     vi.spyOn(town.systems.jobs, "locked", "get").mockReturnValue(8);
-    town.supplies.drop("cash", { ...at(300, 0), h: 0 }, { much: 99, whose: "ann" });
+    town.systems.finds.drop("cash", { ...at(300, 0), h: 0 }, { much: 99, whose: "ann" });
     const own = { table, watched, barred: [4, 5], job, locked: 8 };
     expect(room.hears("ann")).toMatchObject(own);
     expect(room.hears("ann").bags).toMatchObject([{ ...at(300, 0), much: 99, mine: true }]);

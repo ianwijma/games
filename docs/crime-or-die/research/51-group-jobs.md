@@ -29,7 +29,7 @@ our own code and docs. I = my own idea or first guess. All jobs, names, seconds 
 | Somebody who calls the police, and who saw what                   | `play/police.ts`, `play/law.ts`                                  | The alarm of a job                              |
 | A closed bridge and spike strips                                  | `play/blocks.ts`                                                 | Toll Free, and a harder way home                |
 | The helicopter with its light                                     | `features/helicopters/`                                          | Comes by itself from heat 4 on                  |
-| Bags with cash that anybody can pick up                           | `play/supplies.ts`                                               | The start of every thing you carry              |
+| Bags with cash that anybody can pick up                           | `features/finds/`                                                | The start of every thing you carry              |
 | Cranes, forklifts and the Boxgrabber lift cars and containers     | `player.ts` and `rules.ts` in `features/docks/`                  | Swing Shift                                     |
 | Buyers with a mat: ship crane, press, shed, 60 to 70 chop shops   | `play/dealers.ts`, `play/chops.ts`                               | The drop-off                                    |
 | Lorries that go in and out of the harbour                         | `traffic/freight.ts`                                             | A way in that looks normal                      |
@@ -56,7 +56,7 @@ our own code and docs. I = my own idea or first guess. All jobs, names, seconds 
 | Boats you steer                     | None. Boats follow the clock, and nobody can touch them                                                    | `traffic/rounds.ts` |
 | Warehouses you can enter            | The buildings are there: `warehouse`, `warehouse-row`, `distribution-hall`, `factory`. You cannot drive in | `map/designs.ts`    |
 | Guards inside a building            | People inside live on every page by themselves. The town knows no rooms                                    | `into-the-game.md`  |
-| A thing in your hands               | A bag becomes a number as soon as you pick it up                                                           | `play/supplies.ts`  |
+| A thing in your hands               | A bag becomes a number as soon as you pick it up                                                           | `features/finds/`   |
 | Loads that stay on a truck          | A container trailer is one drawing. I found nothing that holds a box on a flatbed                          | `drive/car.ts`      |
 | Jobs, a hit list, holding up a shop | Nothing of it is built                                                                                     | -                   |
 
@@ -702,7 +702,7 @@ A job is a list of steps. Every step has a place, a thing to do, and what makes 
 | A. Board, steps, marker and clock         | All 19                                       | `room/run.ts`, `room/apps.tsx`            | Medium | Slow Money    |
 | B. Drop-off and equal split               | All 19                                       | The mats of `play/dealers.ts`             | Small  | Slow Money    |
 | C. A guard who shoots                     | 1, 2, 3, 4, 8, 19                            | The officers of `play/patrol.ts`          | Medium | Slow Money    |
-| D. A thing you carry, that can lose value | 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14          | The bags of `play/supplies.ts`            | Medium | Slow Money    |
+| D. A thing you carry, that can lose value | 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14          | The bags of `features/finds/`             | Medium | Slow Money    |
 | E. A vehicle that holds those things      | 2, 3, 5, 6, 7, 8, 11, 14                     | `Loose` in `play/world.ts`                | Small  | Slow Money    |
 | F. Hold a button: a door, a lock, a hose  | 1, 2, 3, 5, 11, 12, 18                       | Helping a friend up, `play/health.ts`     | Small  | Slow Money    |
 | G. An alarm that slowly fills             | 2, 3, 4, 5, 6, 8, 11, 12, 13, 14, 15, 16, 19 | The caller of `play/police.ts`            | Small  | Snow Day      |

@@ -8,6 +8,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import type { FenceKind } from "../drive/fencekind";
+import { Finds } from "../features/finds/rules";
 import { makeCity } from "../map/generate";
 import { hashText } from "../map/num";
 import { defaults } from "../map/settings";
@@ -36,6 +37,7 @@ import type { Piece } from "../shops/pieces";
 import { unitsOf } from "../shops/units";
 import type { Drop } from "./drop";
 import { OUT_FIRST } from "./fight";
+import { isWeapon, OFTEN } from "./findable";
 import { GROUPS, groupOf, nextOf, nextOfAll, ownIn } from "./groups";
 import type { Kerb, Panel, Wall } from "./kerb";
 import type { Loose } from "./loose";
@@ -51,7 +53,6 @@ import {
   spotOf,
   wideOf,
 } from "./shells";
-import { isWeapon, OFTEN, Supplies } from "./supplies";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
 import type { Town } from "./town";
@@ -679,9 +680,9 @@ describe("what lies on the street", () => {
       return { x: x + (sort > 1 ? 1 : 0), y: y + (sort === 1 ? 1 : 0) };
     };
     const town = { flow: { city: { root } }, ground: { pavement } } as unknown as Town;
-    const supplies = new Supplies(town);
-    supplies.home = home;
-    const parts = supplies as unknown as {
+    const finds = new Finds(town);
+    finds.home = home;
+    const parts = finds as unknown as {
       partOf(i: number, j: number): Omit<Drop, "id"> | null;
     };
     // Once they know what lies there, it stays that.

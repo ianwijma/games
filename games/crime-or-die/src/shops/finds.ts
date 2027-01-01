@@ -1,4 +1,4 @@
-/** The names of what somebody can find, on the street or in a machine. The rules are in `play/supplies.ts`. */
+/** The names of what somebody can find, on the street or in a machine. The rules are in `features/finds/`. */
 import { ARMS, type Arm, type FoundArm } from "../people/arms";
 
 /** `cash`: a bag with all that somebody had on them. */

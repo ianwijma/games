@@ -412,7 +412,7 @@ notice, and it is in a save.
 ## Things to pick up, as built
 
 They lie on the pavement, in about half of all parts of 80 by 80 metres, and always in the same places. Three
-minutes after somebody took one there is a new one. It is all in `play/supplies.ts`.
+minutes after somebody took one there is a new one. It is all in `features/finds/`, and how often each thing lies there is in `play/findable.ts`.
 
 | What            | How often | What it does                 |
 | --------------- | --------- | ---------------------------- |
@@ -432,7 +432,7 @@ minutes after somebody took one there is a new one. It is all in `play/supplies.
 
 - **Walk over it** and it is yours. What you cannot use stays there.
 - **A bag with the cash of a player** is the one thing you only take when you choose to (rows 342 and 417). It lies still,
-  and the rest floats. `play/supplies.ts` has the rules, and `room/bags.test.ts` plays them.
+  and the rest floats. `features/finds/rules.ts` has the rules, and `bags.test.ts` beside it plays them.
 - **No guns within 200 metres of where everybody begins**, or nobody would ever buy one.
 - **A reload brings nothing back:** a save knows what was taken.
 - **Guns for today only** (row 68) come with the day. Until then you keep what you find.

@@ -16,7 +16,7 @@ const job = (marks: JobSight["marks"], more: Partial<JobSight> = {}): JobSight =
 const world = (more: Partial<Record<keyof Knows, unknown>> = {}) =>
   ({
     hero: { x: 0, y: 0, car: null, rides: null },
-    ...{ friends: [], town: { bags: [] }, job: null },
+    ...{ friends: [], town: { systems: { finds: { marks: [] } } }, job: null },
     ...more,
   }) as unknown as Knows & { job: JobSight | null };
 const spot = (x: number, y: number, more: Partial<Goal> = {}): Goal => ({

@@ -1,6 +1,6 @@
 /** What everybody may ask of a till: whether there is one that somebody can empty, and whether the shop is closed after that. */
 import type { Unit } from "../shops/unit";
-import { isWeapon } from "./supplies";
+import { isWeapon } from "./findable";
 
 /** In the list of what is gone: this shop is closed for the day. */
 export const shutKey = (u: Pick<Unit, "key">): string => `shut:${u.key}`;
