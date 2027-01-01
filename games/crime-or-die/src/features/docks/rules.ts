@@ -1,36 +1,18 @@
 /**
  * What the town has to do with somebody who works a crane or drives a forklift: what a hook finds at a spot, and what the owner's device
- * believes of it. How a hook moves is in `machines.ts`: that is theirs alone. What comes off a pile and what is below something that falls
- * is of the town itself: `unstack` and `crush` in `town/lifting.ts`. No screen.
+ * believes of it. How a hook moves is in `player.ts`: that is theirs alone. What comes off a pile and what is below something that falls
+ * is of the town itself: `unstack` and `crush` in `play/town/lifting.ts`. The cranes as they work by themselves: `traffic/works.ts`. No
+ * screen.
  */
-import { inBox } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { boxesOf } from "./boxes";
-import type { Guest } from "./guest";
-import type { Loose } from "./loose";
-import { boxOfKerb } from "./nearby";
-import type { Town } from "./town";
+import { inBox } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { boxesOf } from "../../play/boxes";
+import type { Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { boxOfKerb } from "../../play/nearby";
+import type { Town } from "../../play/town";
+import type { Rig } from "./types";
 
-/** The crane somebody works or the forklift they drive, and what they lifted with it. */
-export interface Rig {
-  /** The key of the crane. Empty: it is a forklift, or the big grabber of the harbour. */
-  crane: string;
-  /** Where the hook hangs: on the crane, and on the map. */
-  turn: number;
-  out: number;
-  high: number;
-  x: number;
-  y: number;
-  load: {
-    ref: string;
-    x: number;
-    y: number;
-    h: number;
-    dir: number;
-    vx: number;
-    vy: number;
-  } | null;
-}
 /** Somebody who plays, as the owner's device knows them. */
 interface Lifter extends Guest {
   /** The crane they work or the forklift they drive, and what the town has on it. */
@@ -43,7 +25,7 @@ const touches = (top: number, h: number) => h < top + 0.8;
 
 export class Docks {
   /**
-   * Nothing of it runs by itself: everybody calls it by name, so it has no line in the lists of `systems.ts`. Without a word that it shares
+   * Nothing of it runs by itself: everybody calls it by name, so it has no line in the lists of `play/systems.ts`. Without a word that it shares
    * with `System` the compiler takes it for something else. Only a type: there is no such field.
    */
   declare readonly step?: never;

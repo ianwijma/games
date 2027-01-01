@@ -10,10 +10,10 @@
  * its name.
  */
 import { STEP, type Steering } from "../drive/car";
+import { Docks } from "../features/docks/rules";
 import { Races } from "../features/races/rules";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
-import { Docks } from "./rigs";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";

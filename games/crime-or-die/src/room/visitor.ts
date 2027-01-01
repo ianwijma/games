@@ -1,5 +1,6 @@
 /** A player as the owner's device knows them. */
 import type { Box } from "../drive/car";
+import type { Rig } from "../features/docks/types";
 import { armOf, type Gear, mostFor, NONE, numberOfArm, threatOf } from "../people/arms";
 import { FULL } from "../people/health";
 import type { Gain } from "../play/combo";
@@ -12,7 +13,6 @@ import type { Loose } from "../play/loose";
 import type { Haul } from "../play/loot";
 import type { Muzzle } from "../play/muzzle";
 import type { Nearby } from "../play/nearby";
-import type { Rig } from "../play/rigs";
 import { isWeapon } from "../play/supplies";
 import type { Town } from "../play/town";
 import { type OwnSteps, showsFrom } from "../play/upgrades";

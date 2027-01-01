@@ -7,10 +7,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
+import type { Rig } from "../features/docks/types";
 import { hashText } from "../map/num";
 import type { Flying } from "../play/chopper";
 import type { Raft } from "../play/rafts";
-import type { Rig } from "../play/rigs";
 import type { Pool } from "../play/shells";
 import { SHIP } from "../play/vessel";
 import { drives, floats, openSea, pose, SEA, type Sea, stands, walks } from "./testsea";
