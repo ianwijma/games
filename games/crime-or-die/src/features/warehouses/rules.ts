@@ -1,6 +1,6 @@
 /**
  * What the town does for who is in a warehouse or in a yard: the big door that goes up, and a thing that goes on a truck. It keeps nothing
- * itself: what is gone is in `Stands`, and how much is on a truck is with the truck. What fits: `stock.ts`. No screen.
+ * itself: what is gone is in `Stands`, and how much is on a truck is with the truck. What fits: `rules-stock.ts`. No screen.
  */
 import type { Guest } from "../../play/guest";
 import type { Kerb } from "../../play/kerb";

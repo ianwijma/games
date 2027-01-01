@@ -1,6 +1,6 @@
 /**
  * What the town does with a warehouse and a yard, on paper: the big door that goes up, what of a yard is worth anything, what fits on which
- * truck, and who the police look at for it. With whoever plays: `loading.test.ts`. In a real city: `warehouse.test.ts` and `yard.test.ts`.
+ * truck, and who the police look at for it. With whoever plays: `player.test.ts`. In a real city: `visit.test.ts` and `yard.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { FLEET } from "../../drive/vehicles";

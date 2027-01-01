@@ -476,7 +476,7 @@ export abstract class Indoors {
     return visitCart(this, id);
   }
 
-  // --- Warehouses: see `indoors/gates.ts` ---
+  // --- Warehouses: see `features/warehouses/player.ts` ---
 
   gateHere(): Unit | null {
     return gateHere(this);

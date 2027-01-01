@@ -1,6 +1,6 @@
 /**
  * Somebody in a warehouse or a yard, on paper: when they can pull the chain of the big door, what they can put on which truck, and what they
- * ask the town then. What the town does with it: `warehouses.test.ts`.
+ * ask the town then. What the town does with it: `rules.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { speedOf } from "../../drive/car";

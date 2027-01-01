@@ -1,6 +1,6 @@
 /**
  * Somebody in a warehouse or a yard: the big door that they open from inside by its chain, and supplies that they put on a truck that stands
- * close by. What the town does then: `play/warehouses.ts`. No screen.
+ * close by. What the town does then: `rules.ts`. No screen.
  */
 import { speedOf } from "../../drive/car";
 import { carOf } from "../../play/guest";
@@ -34,7 +34,7 @@ export function openGate(me: Indoors): boolean {
   return unit !== null;
 }
 
-// --- Supplies out of a yard: see `stock.ts` ---
+// --- Supplies out of a yard: see `rules-stock.ts` ---
 
 /** What they can put on a truck that stands close by. Null: there is nothing here, or no truck with room. */
 export function stockHere(me: World): { k: Kerb; car: Loose; label: string } | null {

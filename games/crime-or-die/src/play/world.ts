@@ -789,7 +789,7 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- Who buys what they stole: see `world/selling.ts`. And supplies out of a yard: `indoors/gates.ts` ---
+  // --- Who buys what they stole: see `world/selling.ts`. And supplies out of a yard: `features/warehouses/player.ts` ---
 
   sale(): { pad: Pad; price: number | null; label: string; load?: true } | null {
     return saleHere(this);

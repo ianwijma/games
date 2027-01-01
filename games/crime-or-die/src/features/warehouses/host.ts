@@ -1,4 +1,4 @@
-/** Warehouses: their big door, and what somebody takes out of them. */
+/** They open the big door of a warehouse, or put something out of a yard on a truck. */
 import type { Handlers } from "../../room/handler";
 
 export const WAREHOUSES = {
