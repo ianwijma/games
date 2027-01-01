@@ -205,6 +205,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `draw/testworlds.ts`  | Moments to draw. What is new goes in one, and a new one at the end. `testmoments.ts`: rare ones |
 | `draw/teststeps.ts`   | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
 | `draw/testview.ts`    | The view of the game with its own clock: gives what is drawn, without a picture                 |
+| `draw/testcalls.ts`   | A code for how a thing is drawn. You change it? Its new code goes in the `.json` by the test    |
 | `draw/testcard.ts`    | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |
 | `maker/testmaker.tsx` | The whole page of the map maker, with the real view and worker. You say when time passes        |
 

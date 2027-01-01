@@ -52,6 +52,7 @@ import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
 import { Patrol } from "../play/patrol";
 import { Police } from "../play/police";
+import { Rafts } from "../play/rafts";
 import { Sailing } from "../play/sailing";
 import { Samples } from "../play/samples";
 import { Sea } from "../play/sea";
@@ -183,8 +184,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.oil": "spills!.oil", "systems.oil.charred": "spills!.charred" },
     "systems.oil.oiled": "oiled",
     "systems.ferrycars": "passengers",
+    ...{ "systems.rafts": "rafts", "systems.rafts.rafted": "rafted" },
+    "systems.rafts.floats": "floats",
     // The pieces of a page, in `room/mirror/`.
-    "jetties.floats": "floats",
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
@@ -243,7 +245,8 @@ const WITHOUT: Fields = [
   [Rounds, "actors later"],
   [Works, "cells crew hauls later machines ways"],
   [FerryCars, "known"],
-  [Town, "berths byWater sturdy"],
+  [Town, "berths byWater"],
+  [Rafts, "sturdy"],
   // The same number as `ticks` of the ships in `Spills`, and a test asks for that: `room/spills.test.ts`.
   [Oil, "ticks"],
   [Dealers, "pads"],
@@ -481,15 +484,15 @@ function linesWith(cars: FerryCars): readonly object[] {
   });
 }
 /** No piece of a pier is gone, and none of them floats around. */
-const arePiersWhole = ({ ground, rafts }: Town): boolean =>
-  (ground["pieces"]?.holes.size ?? 0) === 0 && rafts.all.length === 0;
+const arePiersWhole = ({ ground, systems }: Town): boolean =>
+  (ground["pieces"]?.holes.size ?? 0) === 0 && systems.rafts.all.length === 0;
 /**
  * Where somebody gets in a boat, comes out of the water and sells one. All of that is worked out at the first question. As long as
  * the piers are whole everybody gets the same answer. After that it counts who asked already, so from then on it is in here.
  */
 function aboutPiers(town: Town): object | undefined {
   if (arePiersWhole(town)) return undefined;
-  const [berths, doors, sturdy] = [town["berths"], town["byWater"], town["sturdy"]];
+  const [berths, doors, { sturdy }] = [town["berths"], town["byWater"], town.systems.rafts];
   return { berths: Object.fromEntries(berths), doors, sturdy, docks: town.dealers["pads"] };
 }
 /** When the next lorry can turn in at a gate. How a yard lies follows from the map, and is worked out at the first question. */
@@ -716,7 +719,7 @@ export const waterOf = (town: Town) => ({
     return town.ground.planks;
   },
   get rafts() {
-    return town.rafts;
+    return town.systems.rafts;
   },
   get rounds() {
     return town.flow.rounds;

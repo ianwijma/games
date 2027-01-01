@@ -56,7 +56,7 @@ export const MOOR: Scene = {
       ["a car", tied, { vehicle: road }, null],
       ["in a race", ...inRace(me, true), null],
       ["beside a race", ...inRace(me, false), "tie"],
-      ["at what floats itself", me.town.rafts, { under: () => ({}) }, "anchor"],
+      ["at what floats itself", waterOf(me.town).rafts, { under: () => ({}) }, "anchor"],
     ]);
     says(
       on,

@@ -36,16 +36,11 @@ import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
 import { drawOthers } from "./others";
-import type { Drawer, Drawing, Street } from "./part";
-import { drawRafts, drawStumps, holesIn } from "./piers";
+import type { Drawer, Drawing } from "./part";
+import { RAFTS, STUMPS } from "./piers";
 import { drawWanted } from "./wanted";
 import { drawWaterDoors } from "./waterdoor";
 
-const stumps = ({ life, world, view, clock }: Street) => {
-  const { ground, rafts } = world.town;
-  const { torn } = ground;
-  if (torn) drawStumps(life, torn, holesIn(torn, view), clock, rafts.floated);
-};
 const mess = ({ life, world, clock }: Drawing) =>
   drawMess(life, world.flow, world.mess, clock, world.hero.h);
 const effects = ({ life, world }: Drawing) => drawEffects(life, world);
@@ -73,8 +68,8 @@ export const NAMED = {
     },
   },
   oil: OIL,
-  stumps: { street: stumps },
-  rafts: { street: ({ life, world, view }) => drawRafts(life, world.town.rafts, view) },
+  stumps: STUMPS,
+  rafts: RAFTS,
   mess: { street: mess, below: mess },
   dealers: { street: ({ life, world, clock }) => drawDealers(life, world, clock) },
   waterDoors: { street: ({ life, world, clock }) => drawWaterDoors(life, world, clock) },

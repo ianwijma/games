@@ -157,7 +157,7 @@ export function driftsOff(town: Town, car: Loose) {
   car.h = levelOf(car, flow.decks);
   bank(ground.wet, car);
   rams(car, flow);
-  for (const raft of town.rafts.all) raft.meets(car);
+  for (const raft of town.systems.rafts.all) raft.meets(car);
   for (const o of town.loose) {
     if (o === car || !isBoat(o) || town.isHeld(o) || isUnder(o) || isUnder(car)) continue;
     // What lies there tied up does not give way.
@@ -184,7 +184,7 @@ export function sails(town: Town, car: Loose, wish: Steering, boost: Boost | nul
   town.sailed.add(car);
   const manned = wish !== HANDS_OFF;
   const at = town.driverOf(car);
-  if (at && manned && !isShip(car)) town.ploughs(car, at);
+  if (at && manned && !isShip(car)) town.systems.rafts.ploughs(car, at);
   const loops = car.float?.loops ?? 0;
   const shore = sail(car, wish, { ground, decks: town.flow.decks, sea, manned, boost });
   // The wind got below it, and it went over backwards. Whoever steers it is strapped in.
@@ -198,7 +198,7 @@ export function sails(town: Town, car: Loose, wish: Steering, boost: Boost | nul
     if (mass > car.mass * TOWERS) continue;
     if (collide({ ...car }, boxOfRound(r)) > 1.5) town.offRound(r);
   }
-  const adrift = town.rafts.all.map((raft) => raft.meets(car));
+  const adrift = town.systems.rafts.all.map((raft) => raft.meets(car));
   const hard = Math.max(shore, rams(car, town.flow), ...adrift);
   town.crash(car);
   const driver = town.driverOf(car);

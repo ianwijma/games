@@ -290,7 +290,7 @@ describe("in the burning oil", () => {
   test("a wooden pier falls apart, one piece after the other", () => {
     const { town, run, hero } = start();
     const { planks } = town.ground;
-    const p = [...planks.all].find((o) => !planks.isAshore(o) && !town.isSturdy(o));
+    const p = [...planks.all].find((o) => !planks.isAshore(o) && !town.systems.rafts.isSturdy(o));
     if (!p) throw new Error("no pier");
     Object.assign(hero, { x: p.x + 60, y: p.y, h: 0 });
     town.systems.oil.spill(p.x, p.y, 8, { lit: 0, old: 30, burns: 120 });
