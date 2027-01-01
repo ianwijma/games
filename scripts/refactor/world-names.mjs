@@ -1,26 +1,23 @@
 // Part X7 of the refactor of Crime or Die: `World` kept one line for everything that its parts do, so that nobody had to change when those were
 // cut out. This gives everybody the part itself, for the names that no test and no page of a friend makes up. Then those lines can go:
 //
-//   me.stood          ->  me.deck.stood            and `overTheSide`
-//   me.halls          ->  me.transit.halls         and `rises`
 //   me.visitBoat(k)   ->  visitBoat(me, k)         with its import, for who is put somewhere to try it
+//   me.rises()        ->  me.transit.rises()
+//
+// **All other names of a deck and of public transport stay on `World`.** Tests put something in their place by a name in a text, or write them with
+// `Object.assign(me, { stood: null })`. Nobody sees that such a name has moved: then there is a loose field on a player, and the test goes on.
 //
 //   node scripts/refactor/world-names.mjs       run it once, and then the formatter on what it names
 //
-// It asks TypeScript what stands before the dot, so only somebody who plays counts: a shop has `halls` of its own. What it lists is by hand:
-// `const { halls } = me`, and a spy on one of the names. It does not see what a test makes up: only running those tests does.
+// It asks TypeScript what stands before the dot, so only somebody who plays counts. What it lists is by hand: `const { rises } = me`, and a
+// spy on one of the names.
 // It leaves the scenes alone, but for their door: the base has to play them too. It writes names and nothing else. The same as `finds-names.mjs`.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
 const GAME = path.join(import.meta.dirname, "../../games/crime-or-die");
-const DECK = ["overTheSide", "stood"];
-const TRANSIT = ["halls", "rises"];
-const PARTS = new Map([
-  ...DECK.map((name) => [name, "deck"]),
-  ...TRANSIT.map((name) => [name, "transit"]),
-]);
+const PARTS = new Map([["rises", "transit"]]);
 const VISITS = "src/play/world/visits.ts";
 const CALLS = new Set(["visitAirport", "visitBoat", "visitHighway", "visitMarina", "visitStop"]);
 const isOld = (name) => PARTS.has(name) || CALLS.has(name);
