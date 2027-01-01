@@ -4,14 +4,14 @@
  * it are up to `piers.ts`, and `frames.test.ts` has all of it in a real city.
  */
 import { describe, expect, test } from "vitest";
-import { pinsIn } from "../map/testpins";
-import { along, CORNER, deck, paperPier, SLANT, X0, Y0 } from "../play/testrafts";
-import type { World } from "../play/world";
-import { NAMED } from "./drawers";
-import type { Life } from "./life";
-import type { Street } from "./part";
+import { NAMED } from "../../draw/drawers";
+import type { Life } from "../../draw/life";
+import type { Street } from "../../draw/part";
+import { pinsIn } from "../../map/testpins";
+import type { World } from "../../play/world";
+import { along, CORNER, deck, paperPier, SLANT, X0, Y0 } from "./testrafts";
 
-const pinned = pinsIn(new URL("./rafts.json", import.meta.url));
+const pinned = pinsIn(new URL("./draw.json", import.meta.url));
 type Pier = ReturnType<typeof paperPier>;
 const WIDE = { x0: 0, y0: 0, x1: 200, y1: 200 };
 

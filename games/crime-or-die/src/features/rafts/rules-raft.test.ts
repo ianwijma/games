@@ -4,14 +4,15 @@
  * `rafts.test.ts`. `floating.json` has where one is after a while.
  */
 import { describe, expect, test, vi } from "vitest";
-import { type Box, STEP } from "../drive/car";
-import { pinsIn } from "../map/testpins";
-import { RIM } from "../traffic/planks";
-import { hangsOn, leansOn, MOST_RAFTS, type Raft } from "./rafts";
+import { type Box, STEP } from "../../drive/car";
+import { pinsIn } from "../../map/testpins";
+import type { Rider } from "../../play/vessel";
+import { RIM } from "../../traffic/planks";
+import { MOST_RAFTS } from "./rules";
+import { hangsOn, leansOn, type Raft } from "./rules-raft";
 import { along, CORNER, deck, paperPier, SLANT, tidy } from "./testrafts";
-import type { Rider } from "./vessel";
 
-const pinned = pinsIn(new URL("./floating.json", import.meta.url));
+const pinned = pinsIn(new URL("./rules-raft.json", import.meta.url));
 const close = (n: number) => expect.closeTo(n, 8);
 const poseOf = ({ x, y, dir, vx, vy, spin }: Raft) => tidy({ x, y, dir, vx, vy, spin });
 const still = { vx: 0, vy: 0, spin: 0 };

@@ -2,11 +2,11 @@
  * Which parts of piers float round a player, and what their page does with that. Their bytes share one with the oil, so those are in
  * `afloat.ts`.
  */
-import type { Raft } from "../../play/rafts";
-import type { Around } from "../around";
-import type { Host, TellPart } from "../part";
-import type { Visitor } from "../visitor";
-import type { NearRaft } from "./near";
+import type { Around } from "../../room/around";
+import type { Host, TellPart } from "../../room/part";
+import type { Visitor } from "../../room/visitor";
+import type { NearRaft } from "../../room/wire/near";
+import type { Raft } from "./rules-raft";
 
 /** Metres in which they hear of parts of piers that float, the most of them, and in every how many messages. */
 const [ADRIFT, MOST_ADRIFT, SLOWLY] = [260, 12, 4] as const;

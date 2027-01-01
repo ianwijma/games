@@ -6,13 +6,14 @@
 import { expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";
 import { LEE } from "../../drive/drift";
+import { boxOfRound } from "../../play/afloat";
+import type { Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { at, DIR, deck, guest, type Sea, start } from "../../play/town/testsea";
 import type { Plank } from "../../traffic/planks";
 import type { Rounder } from "../../traffic/rounds";
-import { boxOfRound } from "../afloat";
-import type { Guest } from "../guest";
-import type { Loose } from "../loose";
-import { MOST_RAFTS, type Raft } from "../rafts";
-import { at, DIR, deck, guest, type Sea, start } from "./testsea";
+import { MOST_RAFTS } from "./rules";
+import type { Raft } from "./rules-raft";
 
 vi.setConfig({ testTimeout: 60_000 });
 const near6 = (n: number) => expect.closeTo(n, 6);
