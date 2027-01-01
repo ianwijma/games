@@ -158,7 +158,7 @@ const prison: Look = {
   trim: [0.6, 0.6, 0.64],
   roof: 0,
 };
-const PAINT: Record<string, Look> = {
+const USUAL: Record<string, Look> = {
   tower: base,
   "slab-tower": {
     ...base,
@@ -541,51 +541,9 @@ const PAINT: Record<string, Look> = {
     lit: 1,
     roof: 1,
   },
-  terminal: {
-    ...pale,
-    wall: [0.5, 0.5, 0.54],
-    roofs: [
-      [0.52, 0.52, 0.58],
-      [0.52, 0.52, 0.58],
-      [0.52, 0.52, 0.58],
-    ],
-    trim: [0.86, 0.86, 0.9],
-    bay: 5,
-    glass: 0.8,
-    floor: 5,
-    lit: 1.7,
-  },
-  concourse: {
-    ...pale,
-    wall: [0.46, 0.47, 0.52],
-    roofs: [
-      [0.47, 0.49, 0.56],
-      [0.47, 0.49, 0.56],
-      [0.47, 0.49, 0.56],
-    ],
-    trim: [0.8, 0.82, 0.88],
-    glass: 0.84,
-    lit: 1.7,
-  },
-  hangar: {
-    ...works,
-    wall: [0.38, 0.41, 0.46],
-    roofs: [
-      [0.42, 0.45, 0.5],
-      [0.36, 0.42, 0.44],
-      [0.46, 0.44, 0.44],
-    ],
-    trim: [0.78, 0.6, 0.34],
-    bay: 0,
-  },
-  "control-tower": {
-    ...pale,
-    wall: [0.52, 0.5, 0.54],
-    trim: [0.84, 0.8, 0.78],
-    bay: 0,
-    lit: 1.7,
-    roof: 0,
-  },
+  greenhouses: { ...farm, wall: [0.42, 0.5, 0.46], trim: [0.7, 0.78, 0.72], lit: 1.5, roof: 3 },
+};
+const BUSIER: Record<string, Look> = {
   // A busier city. Dark walls for what lives at night, so the neon has something to shine against.
   "crown-tower": {
     ...base,
@@ -825,17 +783,6 @@ const PAINT: Record<string, Look> = {
     trim: [0.86, 0.5, 0.3],
     lit: 1.6,
   },
-  // The places a player looks for: one clear colour each, so you know the roof.
-  bank: { ...pale, wall: [0.56, 0.52, 0.4], roofs: one([0.3, 0.46, 0.34]), trim: [0.9, 0.8, 0.5] },
-  safehouse: { ...brick, roofs: one([0.42, 0.3, 0.5]), trim: [0.86, 0.7, 0.94], roof: 0 },
-  hospital: {
-    ...pale,
-    wall: [0.66, 0.66, 0.68],
-    roofs: one([0.62, 0.62, 0.66]),
-    trim: [0.92, 0.4, 0.4],
-    lit: 1.7,
-    roof: 0,
-  },
   "lantern-block": {
     ...brick,
     wall: [0.5, 0.18, 0.16],
@@ -918,6 +865,64 @@ const PAINT: Record<string, Look> = {
     ],
     trim: [0.98, 0.76, 0.4],
     bay: 3,
+  },
+};
+const SPECIAL: Record<string, Look> = {
+  terminal: {
+    ...pale,
+    wall: [0.5, 0.5, 0.54],
+    roofs: [
+      [0.52, 0.52, 0.58],
+      [0.52, 0.52, 0.58],
+      [0.52, 0.52, 0.58],
+    ],
+    trim: [0.86, 0.86, 0.9],
+    bay: 5,
+    glass: 0.8,
+    floor: 5,
+    lit: 1.7,
+  },
+  concourse: {
+    ...pale,
+    wall: [0.46, 0.47, 0.52],
+    roofs: [
+      [0.47, 0.49, 0.56],
+      [0.47, 0.49, 0.56],
+      [0.47, 0.49, 0.56],
+    ],
+    trim: [0.8, 0.82, 0.88],
+    glass: 0.84,
+    lit: 1.7,
+  },
+  hangar: {
+    ...works,
+    wall: [0.38, 0.41, 0.46],
+    roofs: [
+      [0.42, 0.45, 0.5],
+      [0.36, 0.42, 0.44],
+      [0.46, 0.44, 0.44],
+    ],
+    trim: [0.78, 0.6, 0.34],
+    bay: 0,
+  },
+  "control-tower": {
+    ...pale,
+    wall: [0.52, 0.5, 0.54],
+    trim: [0.84, 0.8, 0.78],
+    bay: 0,
+    lit: 1.7,
+    roof: 0,
+  },
+  // The places a player looks for: one clear colour each, so you know the roof.
+  bank: { ...pale, wall: [0.56, 0.52, 0.4], roofs: one([0.3, 0.46, 0.34]), trim: [0.9, 0.8, 0.5] },
+  safehouse: { ...brick, roofs: one([0.42, 0.3, 0.5]), trim: [0.86, 0.7, 0.94], roof: 0 },
+  hospital: {
+    ...pale,
+    wall: [0.66, 0.66, 0.68],
+    roofs: one([0.62, 0.62, 0.66]),
+    trim: [0.92, 0.4, 0.4],
+    lit: 1.7,
+    roof: 0,
   },
   "hospital-tower": {
     ...pale,
@@ -1061,7 +1066,8 @@ const PAINT: Record<string, Look> = {
     bay: 4,
     lit: 1.5,
   },
-  greenhouses: { ...farm, wall: [0.42, 0.5, 0.46], trim: [0.7, 0.78, 0.72], lit: 1.5, roof: 3 },
+};
+const MANSIONS: Record<string, Look> = {
 
   // The mansions of the rich island: see `map/mansiondesigns.ts`. Mostly glass, and a lamp behind every window.
   "glass-bar": {
@@ -1213,6 +1219,12 @@ const PAINT: Record<string, Look> = {
     glass: 0.66,
   },
   "palm-house": { ...mansion, wall: [0.5, 0.6, 0.56], roofs: one([0.4, 0.56, 0.5]), roof: 3 },
+};
+const PAINT: Record<string, Look> = {
+  ...USUAL,
+  ...BUSIER,
+  ...SPECIAL,
+  ...MANSIONS,
 };
 
 /** Six colours per design, for the texture the building shader reads. */
