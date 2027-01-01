@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { Finder } from "../map/finder";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
+import type { Machine } from "./atwork";
 import { Hollows } from "./hollows";
-import { CYCLE, digging, type Machine, Works } from "./works";
+import { CYCLE, digging } from "./hooks";
+import { Works } from "./works";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), "downtown-place": "centre", "more-centres": "none" });

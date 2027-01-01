@@ -6,7 +6,7 @@
 import { expect, test, vi } from "vitest";
 import { type Vehicle, vehicleOf } from "../../drive/vehicles";
 import type { Tool } from "../../people/temper";
-import type { State, Walker } from "../../traffic/people";
+import type { State, Walker } from "../../traffic/walker";
 import { detour } from "../detour";
 import type { Kerb } from "../kerb";
 import type { Loose } from "../loose";

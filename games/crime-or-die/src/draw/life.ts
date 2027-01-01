@@ -5,6 +5,7 @@ import { heightAt } from "../map/terrain";
 import { type City, SPOT, SPOT_STRIDE, type Terrain } from "../map/types";
 import { toolOf } from "../people/temper";
 import { ofArmy } from "../play/army";
+import type { Bite } from "../play/bites";
 import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
 import type { Sea } from "../play/sea";
@@ -12,11 +13,12 @@ import type { Strays } from "../play/strays";
 import type { Garage } from "../shops/garages";
 import type { Inside } from "../shops/inside";
 import { alleysOf } from "../traffic/alleys";
+import type { Body } from "../traffic/body";
 import { rampsOf } from "../traffic/ferries";
-import type { Body, Flow } from "../traffic/flow";
+import type { Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
-import type { Walker } from "../traffic/people";
 import { isSmall } from "../traffic/roads";
+import type { Walker } from "../traffic/walker";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
 import { drawDoll } from "./doll";
@@ -93,6 +95,8 @@ const waves = (w: Walker, now: number) =>
 export class Life implements Layers {
   readonly solids: Solids;
   readonly glows = new Packer();
+  /** What to cut out of the houses, where there is a hole in one. */
+  bites: Bite[] = [];
   /** Whoever is in a shop. That has light and a floor of its own, `level` metres high. */
   readonly inner = new Solids((x, y) => (this.below ? heightAt(this.terrain, x, y) : this.level));
   level = 0;
@@ -207,6 +211,8 @@ export class Life implements Layers {
       s.tips.clear();
     }
     this.glows.clear();
+    // A new list: the houses still have the last one.
+    this.bites = [];
   }
   /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
   fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {

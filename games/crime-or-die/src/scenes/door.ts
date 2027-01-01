@@ -108,11 +108,12 @@ import { Hollows } from "../traffic/hollows";
 import { Junctions } from "../traffic/junctions";
 import { Line } from "../traffic/line";
 import { Overpasses } from "../traffic/overpasses";
-import { People, type Walker } from "../traffic/people";
+import { People } from "../traffic/people";
 import { Piers } from "../traffic/piers";
 import { Rides } from "../traffic/rides";
 import { Roads } from "../traffic/roads";
 import { Rounds } from "../traffic/rounds";
+import type { Walker } from "../traffic/walker";
 import { aheadOf } from "../traffic/ways";
 import { Works } from "../traffic/works";
 import { digest, type Shape } from "./snap";
@@ -648,10 +649,10 @@ export { quaysOf, withQuays } from "../map/quays";
 export { ROCKET } from "../play/shells";
 export { fromShore, testShore } from "../play/testshore";
 export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
+export type { Machine } from "../traffic/atwork";
 export { CRAFT, LIES, onMapFrom } from "../traffic/ferries";
 export { onLanding } from "../traffic/ferrylanes";
 export type { Plank } from "../traffic/planks";
-export type { Machine } from "../traffic/works";
 
 /**
  * The parts of a town that are about the water. When one of them moves, only its line changes, and no scene. The game works some of them

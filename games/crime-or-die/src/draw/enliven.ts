@@ -1,28 +1,22 @@
 /**
  * Lets the streets live up to the moment of a picture, and hands all that lives to the graphics card. **The order counts:** the weather
  * before the traffic goes on, and the ferries after it. It fills `live` of the view.
+ *
+ * In here is only what is always there: the hour, the traffic and its people. What somebody who plays brings along is a drawer, with a
+ * line in `drawers.ts`.
  */
 import { numberOf } from "../map/settings";
-import { cutOf, drawBite } from "./bites";
+import type { Inside } from "../shops/inside";
 import { setBreeze } from "./breeze";
-import { drawGarage } from "./den";
 import type { Bounds } from "./gl";
-import { drawOthers } from "./others";
-import { drawRafts, drawStumps, holesIn } from "./piers";
-import { drawPlay } from "./play";
-import { drawHoles, drawInside } from "./room";
-import { MOST_BITES } from "./shaders";
+import { drawPeek, drawPlay } from "./play";
 import { SOLID_BYTES, TILTED_BYTES } from "./solids";
-import { drawOil, drawOilFire } from "./spill";
 import { GLOW_BYTES } from "./viewfields";
 import { levelOf, park } from "./viewrooms";
 import type { Viewed } from "./viewstate";
-import { drawHatch } from "./waterdoor";
 
 /** From higher than this, in metres of map on the screen, trams, buses and all that lives in the streets are left out. */
 export const RIDES = 1600;
-/** Metres from which the holes of a shop are seen. */
-const FAR_HOLES = 70;
 
 /** Lets the streets live up to this moment, and hands them to the graphics card. */
 export function enliven(me: Viewed, view: Bounds, floor: number): boolean {
@@ -56,57 +50,24 @@ export function enliven(me: Viewed, view: Bounds, floor: number): boolean {
   alive.hall = me.play?.hall ?? null;
   alive.sea = me.play?.town.sea ?? null;
   flow.advance(me.moment, view);
+  // Not before the traffic: that works for so many milliseconds of the picture, and `park` can use up some of those. No test sees it,
+  // because their clock stands still.
   park(me, me.play);
   // At the moment of the last step, as whoever stands on it.
   alive.sails = me.play?.town.ships.clock ?? null;
   alive.fill(flow, me.moment, view, camera.height, people);
-  if (me.play || me.indoors.peeked) {
-    const { shop } = me.indoors;
-    if (shop) {
-      const seen = (x: number, y: number) =>
-        x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
-      // Their own one last, because the floor there is the one that all the rest stands on.
-      for (const s of [...me.indoors.beside, shop]) {
-        alive.level = levelOf(me, s);
-        if (me.indoors.gone <= 0) continue;
-        drawInside(alive.inner, s, me.moment, seen, alive.mess, alive.dolls);
-      }
-      const { play } = me;
-      if (me.indoors.gone > 0 && play && shop.unit.mall?.den) {
-        const { garage } = play.town;
-        if (garage) drawGarage(alive.inner, shop.unit, garage.places);
-        drawHatch(alive.inner, shop.unit, play);
-      }
-    }
-    for (const s of me.play?.shops.values() ?? []) {
-      if (s !== shop && !s.open) drawHoles(alive.solids, s.unit, s.broken);
-    }
-    if (me.play) {
-      const { x, y } = me.play.hero;
-      for (const { unit, broken } of me.play.town.stands.openNear(x, y, FAR_HOLES)) {
-        if (unit.key !== shop?.unit.key) drawHoles(alive.solids, unit, broken);
-      }
-    }
-    me.live.bites = [];
-    if (me.play) {
-      const { taken, town } = me.play;
-      const near = town.stands.bitesNear(camera.x, camera.y, FAR_HOLES).slice(0, MOST_BITES);
-      for (const b of near) drawBite(alive.solids, b, taken);
-      me.live.bites = near.map((b) => cutOf(b, taken));
-    }
-    if (me.play) {
-      const passed = Math.min(0.1, Math.max(0, me.moment - me.live.sprayed));
-      me.live.sprayed = me.moment;
-      if (passed > 0) me.live.spray.draw(alive.solids, me.play.town, camera, passed);
-      const { ground, rafts, spills } = me.play.town;
-      const { torn } = ground;
-      drawOil(alive, spills, view);
-      drawOilFire(alive, spills, view, me.moment);
-      if (torn) drawStumps(alive, torn, holesIn(torn, view), me.moment, rafts.floated);
-      drawRafts(alive, rafts, view);
-    }
-    if (me.play) drawPlay(alive, me.others, me.play, me.moment);
-    if (me.play) drawOthers(alive, me.others, me.play, me.moment);
+  const { play, indoors } = me;
+  if (play || indoors.peeked) {
+    const level = (shop: Inside) => levelOf(me, shop);
+    const looking = { life: alive, clock: me.moment, view, camera, indoors, level };
+    if (play) {
+      const { others, live } = me;
+      const passed = Math.min(0.1, Math.max(0, me.moment - live.sprayed));
+      live.sprayed = me.moment;
+      drawPlay({ ...looking, world: play, others, passed, spray: live.spray });
+    } else drawPeek(looking);
+    // While nobody plays or looks into a shop the houses keep the holes they had.
+    me.live.bites = alive.bites;
     me.refill(me.live.inner, alive.inner.out.done(), SOLID_BYTES);
     me.refill(me.live.tipped.inner, alive.inner.tips.done(), TILTED_BYTES);
   }

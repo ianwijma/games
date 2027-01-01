@@ -7,7 +7,7 @@ import { hashText } from "../../map/num";
 import { shopId } from "../../shops/company";
 import { paysFor } from "../../shops/pieces";
 import { onMapOf } from "../../shops/units";
-import type { Walker } from "../../traffic/people";
+import type { Walker } from "../../traffic/walker";
 import type { Hit } from "../combo";
 import type { Guest } from "../guest";
 import type { Kerb } from "../kerb";
