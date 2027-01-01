@@ -460,8 +460,8 @@ function whyNoSheet({ from, to }, rules) {
   // Not a second file: another layer may use that, and would load the sheet with it.
   if (a?.feature === b?.feature && a.isMain && a.layer === b.layer) return undefined;
   return (
-    "The style sheet of a feature is `hud.css`, and that of its app on the phone `app.css`. Only the `.tsx` of the same name loads" +
-    " that, and no other one. That one loads a second sheet too, such as `hud-line.css`."
+    "The style sheet of a feature is `hud.css`, and that of its app on the phone `app.css`. Only the file of the same name loads" +
+    " that (`hud.tsx`, or `hud.ts` when it has no picture), and no other one. That one loads a second sheet too, such as `hud-line.css`."
   );
 }
 

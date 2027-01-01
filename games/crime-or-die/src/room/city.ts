@@ -569,7 +569,7 @@ export class LiveCity {
   }
   /** The loose car with this name. What is still parked or in the traffic comes loose. */
   find(v: Visitor, ref: string): Loose | null {
-    const { town, flow } = this;
+    const { town } = this;
     const close = (o: { x: number; y: number }) =>
       Math.hypot(o.x - v.hero.x, o.y - v.hero.y) < REACH;
     const [kind, name] = [ref.slice(0, ref.indexOf(":")), ref.slice(ref.indexOf(":") + 1)];

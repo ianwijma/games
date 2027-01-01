@@ -4,14 +4,7 @@
  * Whoever does something else gets another plan from where they are. The walks go by `play/guide.ts`.
  */
 import { titleOf } from "../../map/board";
-import {
-  type Journey,
-  type Leg,
-  leavingAt,
-  type Place,
-  type Ride,
-  type Walk,
-} from "../../map/journey";
+import { type Journey, type Leg, leavingAt, type Ride, type Walk } from "../../map/journey";
 import type { TransitLine, TransitStop } from "../../map/types";
 import type { Goal, News } from "../../play/goal";
 import { follow, type Guide } from "../../play/guide";

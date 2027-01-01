@@ -51,7 +51,6 @@ const { worldOf, BAGS, oneOfAll, paper, frames } = marked();
 
 let root: Root;
 let box: HTMLElement;
-let clock = 0;
 /** What went wrong in something that listens to a finger. Without this it would stop all tests, and not only its own. */
 let broke: unknown = null;
 const breaks = (e: ErrorEvent) => {
@@ -64,7 +63,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   let number = 0;
   frames.clear();
-  clock = 1000;
   vi.stubGlobal("requestAnimationFrame", (call: FrameRequestCallback) => {
     frames.set(++number, call);
     return number;
