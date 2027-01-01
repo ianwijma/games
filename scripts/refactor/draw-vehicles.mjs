@@ -89,10 +89,11 @@ const PLAN = {
   exports: [
     ...shown(
       "dress",
+      // `BRAKE` is one statement with `TAIL`, and `WHITE` with `WOOD` and `SKIN`.
       [
-        ...["Draw", "GLASS", "SCREEN", "TYRE", "FRAME", "CHROME", "LAMP", "BRAKE", "TAIL"],
-        ...["AMBER", "WHITE", "WOOD", "SKIN", "dark", "pale"],
-      ].filter((name) => name !== "TAIL"),
+        ...["Draw", "GLASS", "SCREEN", "TYRE", "FRAME", "CHROME", "LAMP", "BRAKE"],
+        ...["AMBER", "WHITE", "dark", "pale"],
+      ],
       "Vehicles in other files use it.",
     ),
     ...shown(
