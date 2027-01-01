@@ -251,7 +251,7 @@ function evening(side, { place, strength, heat, players, seed }) {
   };
   tapes(flow, "dispatch");
   tapes(flow.people, "join leave serves phones hangUp");
-  tapes(town, "shootsAt outOfTraffic looseFrom patrolCar remove earn bombards burst");
+  tapes(town, "shootsAt outOfTraffic looseFrom remove earn bombards burst");
 
   let now = 100;
   const wishes = all.map(() => ({ ...HANDS_OFF, run: false }));
@@ -347,7 +347,8 @@ function evening(side, { place, strength, heat, players, seed }) {
     boats: police.cutters.all.map((c) => [idOf(c.car), c.wish, idOf(c.file), c.gone]),
     air: police.chopper.flying,
     closed: police.blocks.closed.map((c) => [c.mouth, c.units?.length]),
-    strips: town.strips,
+    // A base from before part X13 has the spikes on the town itself.
+    strips: (town.systems.desk ?? town).strips,
     known: [[...police.known].map(([c, t]) => [idOf(c), t]), [...police.faces.values()]],
     asks: [police.calls.length, police.jobs, police.sought.size, police.raids.size],
     cars: town.loose.map((c) => [
