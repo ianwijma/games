@@ -81,7 +81,7 @@ All numbers are a first guess, to be tuned by playing. They are together in `peo
 
 ## Fists and the bat, as built
 
-The numbers are a first guess too, together in `people/arms.ts`. What a blow does is in `play/fight.ts`.
+The numbers are a first guess too. Each weapon has a file with all of its own in `people/arms/`. What a blow does is in `play/fight.ts`.
 
 |                     | Fists                       | Bat                                         |
 | ------------------- | --------------------------- | ------------------------------------------- |
@@ -109,7 +109,7 @@ The numbers are a first guess too, together in `people/arms.ts`. What a blow doe
 
 ## Guns, as built
 
-Also a first guess, in `people/arms.ts`. The way of a bullet is in `play/shots.ts`.
+Also a first guess, in `people/arms/`. The way of a bullet is in `play/shots.ts`.
 
 |                     | Pistol    | SMG                 | Shotgun            |
 | ------------------- | --------- | ------------------- | ------------------ |
@@ -157,7 +157,7 @@ Asked for in feedback 229, 233 and 241. A first guess too (proposed, questions 1
 
 - **One pocket for all pistols** (row 428): the pistol and the revolver use the same bullets, and a box counts once.
 - **A soldier takes twice as many bullets of every gun, but one of a sniper rifle is enough** (feedback 349): nothing that
-  somebody wears stops it (`pierces` in `people/arms.ts`).
+  somebody wears stops it (`pierces` in `people/arms/sniper.ts`).
 - **With a sniper rifle you see further:** while you aim the picture goes almost twice as far away. Beyond 34 metres only
   buildings stop its bullet, because nothing else is known that far away.
 
