@@ -407,6 +407,9 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 `typeCircles`. Then the formatter, a commit of its own. In the tests of `scripts/` most of those names are made up: leave them.
 
 - **`npm run format` also changes one line of `biome.json`.** Put it back with `git checkout -- biome.json`, or it goes along in your commit.
+- **The tests that you wrote in step 1 belong in the plan too.** The guard and the proof are green when you forget one, and then it stays behind in its old folder.
+- **A test of another feature can take your class.** The trial run names it. Give it a fake before the run, and look that one test outside both folders still walks through the two real ones:
+  `indoors.test.ts` does that for the hotels and the burglary.
 - **With the formatter the tree of the run is another one than without it.** Say in the text of the pull request which of the two you give, or a reviewer who makes the run again finds a difference.
 
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
@@ -519,6 +522,7 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 - **A table that is joined from lists has no compiler against a name in two of them.** When you cut the list of things in a room, of vehicles or of the colours of buildings, give the new list a line in
   `draw/listed.test.ts`: it asks that each name is there exactly once.
 - **After `npm ci` look whether `node_modules/.bin/biome` is there.** On one machine it left 19 packages out without an error, and then the lint said nothing.
+- **A getter on `Indoors` or `World` that only hands on** what your part keeps can go: who asked it asks the part, as `me.rooms.kick`. The field of the part stays.
 - **Look whether the name of your new file is free, before you write it.** `play/docks.ts` was there already, about something else: where boats are sold.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
 - **Do not repair what you see.** An old bug is an issue on GitHub.
