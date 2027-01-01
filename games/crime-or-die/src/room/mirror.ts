@@ -9,7 +9,7 @@ import { hashText } from "../map/num";
 import { heightAt } from "../map/terrain";
 import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
-import { SWIMS, lastsFor } from "../play/effects";
+import { lastsFor, SWIMS } from "../play/effects";
 import { DEALS, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
 import type { Kerb, ParkedLook } from "../play/kerb";
@@ -30,17 +30,28 @@ import type { Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
 import { happened } from "./happenings";
 import type { Gone } from "./head";
-import { OWN, followed, hearsCar, rolls, type Followed } from "./mirror/cars";
-import { Shown, type MirrorFlow } from "./mirror/flow";
+import { type Followed, followed, hearsCar, OWN, rolls } from "./mirror/cars";
+import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
 import { felt, meets } from "./mirror/ramming";
+import { getsNumber, leftSeat, leftWheel, sits, stepOut } from "./mirror/seats";
 import { StreetOnPage } from "./mirror/street";
 import { TrafficOnPage } from "./mirror/traffic";
-import { BREAKS, FOLLOWS, NIGHTS, PICTURES, pageSystemsOf, type PageSystems } from "./pagesystems";
+import { BREAKS, FOLLOWS, NIGHTS, type PageSystems, PICTURES, pageSystemsOf } from "./pagesystems";
 import { hears } from "./parts";
 import type { Took } from "./saved";
-import { MOST_LINES, MOST_REPORTS, NEUTRAL, packControls, soundOfCar, type Controls, type Near, type Pose, type Report, type TownEvent } from "./wire";
-import { getsNumber, leftSeat, leftWheel, sits, stepOut } from "./mirror/seats";
+import {
+  type Controls,
+  MOST_LINES,
+  MOST_REPORTS,
+  NEUTRAL,
+  type Near,
+  type Pose,
+  packControls,
+  type Report,
+  soundOfCar,
+  type TownEvent,
+} from "./wire";
 
 /**
  * Whoever drives a car that is not the player's. What stands round them only their own page knows, so here that is nothing.
