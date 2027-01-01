@@ -34,17 +34,22 @@ export function must<T>(v: T | null | undefined): T {
 export const looseIn = (live: LiveCity) =>
   live.town.loose.filter((c) => whichOf(c.from) < 0 && aimed(c.from) < 0);
 /**
- * The city of the last table, and with which settings. Nearly all tests ask for the same small one, and making it was most of their time. Nobody
- * changes a city, so the next table can stand on it. With one other setting the game makes its own, as always. It keeps only one.
+ * The map of the last table, and with which settings. Nearly all tests ask for the same small one, and making it was most of their time. With one
+ * other setting the game makes its own, as always. It keeps only one.
+ *
+ * Only the map is kept, and not what hangs on it. A lot is worked out once for a city and remembered by it (`WeakMap`), such as who works in the
+ * yards that somebody came by. So every table gets a copy of its own, down to the last part, as a page gets one from its worker.
  */
 let kept: { key: string; city: City } | null = null;
-/** What `does` gives, and a city that is asked for in there is the one of before when that is the same one. */
+/** What `does` gives, and a city that is asked for in there is a copy of the one of before when that is the same one. */
 function onKept<T>(does: () => T): T {
   const { makeCity } = maker;
+  // Somebody has the map maker in their own hands: the test, or the table in which this one is made.
+  if (vi.isMockFunction(makeCity)) return does();
   const spy = vi.spyOn(maker, "makeCity").mockImplementation((settings) => {
     const key = JSON.stringify(settings);
     if (kept?.key !== key) kept = { key, city: makeCity(settings) };
-    return kept.city;
+    return structuredClone(kept.city);
   });
   try {
     return does();
@@ -66,7 +71,8 @@ export function tracked() {
     world: {
       ...world,
       create: (input: Parameters<typeof world.create>[0]) => {
-        const city = onKept(() => world.create(input));
+        // A save has to find its city again: that is only tested when it is really made once more.
+        const city = input.save ? world.create(input) : onKept(() => world.create(input));
         made.push(city);
         return city;
       },

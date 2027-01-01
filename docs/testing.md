@@ -138,9 +138,10 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `{ ...city }`.
 - **One city for a file**, made at the top. Making one takes about a second and a half.
-- **On the whole runtime too:** `room/testtable.ts` keeps the city of the last table, and with the same settings the next one stands on it. The
-  game made it again for each test before that, and that was half of the time of the three slowest files. So ask for other settings only when
-  your test is about them.
+- **On the whole runtime too:** `room/testtable.ts` keeps the map of the last table, and with the same settings the next one gets a copy of it.
+  The game made it again for each test before that, and that was half of the time of the three slowest files. So ask for other settings only when
+  your test is about them. **Only the map is kept, and not what hangs on it,** such as who works in the yards that somebody came by: with one
+  city for two tables the second one saw four times as many people there. A save always gets a map that is made for it.
 - **Every test has a minute,** and so has what runs before and after it, by `testTimeout` and `hookTimeout` in `vitest.config.ts`. It
   was the 5 seconds of Vitest. The first test that makes a street takes 3 to 5 seconds, and more than 10 on a busy machine: such a test
   was red without a mistake. A file that needs more says so itself, with `vi.setConfig`.

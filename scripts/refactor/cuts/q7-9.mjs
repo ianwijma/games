@@ -32,13 +32,52 @@ export default [
         file: "workday.test.ts",
         about:
           "/** What there is to do in a day on the whole runtime. What a save keeps: `workday-save.test.ts`. */",
-        takes: ["the days and the quota"],
+        takes: [
+          {
+            of: "the days and the quota",
+            takes: [["a friend who is new on a later day", "at night the team gets all"]],
+          },
+        ],
       },
       {
         file: "workday-save.test.ts",
         about:
           "/** What a save keeps on the whole runtime, and which cities a world with Random goes to. See `workday.test.ts`. */",
-        takes: ["the seeds of a world with Random", "a save"],
+        takes: [
+          "the seeds of a world with Random",
+          { of: "the days and the quota", takes: ["a save goes on in the middle"] },
+          "a save",
+        ],
+      },
+    ],
+  },
+  {
+    from: "src/room/quota.test.ts",
+    into: [
+      {
+        file: "quota.test.ts",
+        about:
+          "/** The days on the whole runtime: how one begins, and the cash that counts in it. How one ends, and the night: `quota-night.test.ts`. */",
+        takes: [
+          {
+            of: "the days and the quota",
+            takes: [
+              ["the day begins when the first one", "cash counts once"],
+              "whoever leaves in the middle",
+            ],
+          },
+        ],
+      },
+      {
+        file: "quota-night.test.ts",
+        about:
+          "/** How a day on the whole runtime ends, the night after it, and the next day in the same city or in another one. See `quota.test.ts`. */",
+        takes: [
+          {
+            of: "the days and the quota",
+            takes: [["once the quota is there", "without the quota it ends"]],
+          },
+        ],
       },
     ],
   },
