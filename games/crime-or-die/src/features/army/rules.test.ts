@@ -1,7 +1,7 @@
 /**
  * What the army does in one look of the police: whom its medic helps, who takes a rocket launcher, how its tank drives, where no ambulance
  * comes, and how a war begins. One look at a time, in a real street with only who the test puts there, so everybody stands exactly where it
- * just counts. Whole fights are in `army.test.ts` and `tanks.test.ts`, which car comes when in `policelists.test.ts`.
+ * just counts. Whole fights are in `squads.test.ts` and `tanks.test.ts`, which car comes when in `play/policelists.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF } from "../../drive/car";

@@ -1,7 +1,7 @@
 /**
  * The gun of a tank that the army drives (feedback 230). It turns slowly after whom they are after, holds still for a moment, and
  * then sends a shell to where they were. So whoever keeps moving is past it, and whoever is right beside the tank cannot be hit
- * at all. Where the tank drives is in `armyrules.ts`. No screen.
+ * at all. Where the tank drives is `rolls` in `rules.ts`. No screen.
  */
 import { turnTo } from "../../drive/car";
 import { CANNON, trains } from "../../play/army";

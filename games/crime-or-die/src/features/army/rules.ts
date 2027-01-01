@@ -1,8 +1,8 @@
 /**
  * The army, that comes at heat 6 instead of the police and the FBI (feedback 228 to 235): who it sends and when, who of a squad takes a
  * rocket launcher, whom its medic helps, and how its tank drives. It comes in the cars of the police, so each of them is a `Patrol`: what a
- * squad does like any officer is in `patrol.ts`. The gun of its tank is in `turret.ts`, and what others ask about a soldier or a tank in
- * `army.ts`. Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
+ * squad does like any officer is in `play/patrol.ts`. The gun of its tank is in `rules-turret.ts`, its numbers are in `rules-numbers.ts`, and
+ * what others ask about a soldier or a tank is in `play/army.ts`. See docs/crime-or-die/army.md. No screen.
  */
 import { HANDS_OFF, type Steering, speedOf } from "../../drive/car";
 import { CREW, lookOf } from "../../people/folk";
@@ -60,7 +60,7 @@ export const isOurs = (name: string | undefined): boolean => OURS.has(name);
 
 /**
  * All of the army, as one kind of police. It has no turn of its own in a look: the police and every patrol call it by name, each at the
- * moment where that counts. `branches.ts` says which calls there are. It keeps nothing: how a war goes is in the `File` of who it is after,
+ * moment where that counts. `play/branches.ts` says which calls there are. It keeps nothing: how a war goes is in the `File` of who it is after,
  * and what a soldier is busy with, and the gun of a tank, are with their `Patrol`.
  */
 export class Army implements Branch {
@@ -194,7 +194,7 @@ export class Army implements Branch {
   }
   /**
    * A tank stops a bit away from whom they are after, as soon as it sees them, and goes on when they leave. Its crew stays in it,
-   * and its gun follows them: see `turret.ts`.
+   * and its gun follows them: see `rules-turret.ts`.
    */
   rolls(unit: Patrol, car: Loose, file: File): Steering {
     const { police } = this;
