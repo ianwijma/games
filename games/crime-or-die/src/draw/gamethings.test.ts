@@ -83,6 +83,28 @@ test.each(names)("%s is drawn as it always was", (name) => {
   expect(now.join(", ")).toBe(pins[name]);
 });
 
+test("what is made to measure is as long and as deep as the room says, and the rest always has one size", () => {
+  const asWideAs = (name: ThingName, more: number) => {
+    const o = new Told();
+    const [long, deep] = THING_SIZE[name];
+    drawThing(name, o, [long + more, deep + more], 0.5, TONES, undefined, 7.7);
+    return hashText(o.calls.join("\n")).toString(36);
+  };
+  const grows = names.filter((name) => asWideAs(name, 0) !== asWideAs(name, 1));
+  expect(Object.fromEntries(grows.map((name) => [name, asWideAs(name, 1)]))).toEqual({
+    // The cabinets along a wall, and a claw with two of them in one.
+    ...{
+      fighter: "1mubqqz",
+      lightgun: "fx2ex7",
+      racer: "jo9g2x",
+      moto: "xfh8i3",
+      jetski: "2the0c",
+    },
+    ...{ claws: "y4ogrv", capsules: "15ilso5", prizewall: "1l5zd55", pitrope: "1il78v0" },
+    ...{ stage: "mq6uru", smallstage: "o5ai80", dancefloor: "1hy7d70" },
+  });
+});
+
 describe("what moves", () => {
   const looks = (name: ThingName) =>
     new Set(MOMENTS.map(([, clock]) => drawn(name, 0.5, clock).calls.join()));
