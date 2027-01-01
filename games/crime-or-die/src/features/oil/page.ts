@@ -1,9 +1,9 @@
 /** Oil on the sea, on a page. It gets wider and burns on here by itself, but the owner's device says where it lies and what burns. */
 import { STEP } from "../../drive/car";
-import { Oil } from "../../play/oil";
 import type { Patch } from "../../play/slick";
-import type { PageTown } from "../pagetown";
-import type { NearOil } from "../wire/near";
+import type { PageTown } from "../../room/pagetown";
+import type { NearOil } from "../../room/wire/near";
+import { Oil } from "./rules";
 
 /** Seconds without a word about a patch of oil, and then it is not there any more. They hear of each every three. */
 const FORGETS_OIL = 9;

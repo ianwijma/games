@@ -3,18 +3,18 @@
  * would be. `oil.json` has every box of a few small moments.
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { pinsIn } from "../map/testpins";
-import { MOST_PATCHES } from "../play/oil";
-import type { Patch } from "../play/slick";
-import { paperSea } from "../play/testoil";
-import type { World } from "../play/world";
-import { setBreeze } from "./breeze";
-import { NAMED } from "./drawers";
-import type { Life } from "./life";
-import { oilLight } from "./oillight";
-import type { Street } from "./part";
+import { setBreeze } from "../../draw/breeze";
+import { NAMED } from "../../draw/drawers";
+import type { Life } from "../../draw/life";
+import { oilLight } from "../../draw/oillight";
+import type { Street } from "../../draw/part";
+import { pinsIn } from "../../map/testpins";
+import type { Patch } from "../../play/slick";
+import type { World } from "../../play/world";
+import { MOST_PATCHES } from "./rules";
+import { paperSea } from "./testoil";
 
-const pinned = pinsIn(new URL("./oil.json", import.meta.url));
+const pinned = pinsIn(new URL("./draw.json", import.meta.url));
 beforeEach(() => setBreeze([3, -1.5]));
 
 type Some = Partial<Patch> & { x: number; y: number; wide: number };

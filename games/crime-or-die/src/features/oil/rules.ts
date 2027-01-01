@@ -6,15 +6,15 @@
  * How a ship leaks it, and what it does to the ship itself, is up to the ships: see `spills.ts`. See docs/crime-or-die/ships.md. No
  * screen, no dice.
  */
-import { type Box, STEP } from "../drive/car";
-import { isBoat, isCargo } from "../drive/vehicles";
-import { hash, unit } from "../map/num";
-import { isOn, type Plank } from "../traffic/planks";
-import { boxOfRound } from "./afloat";
-import type { Guest } from "./guest";
-import { type Patch, reachOf } from "./slick";
-import type { Town } from "./town";
-import { isShip } from "./vessel";
+import { type Box, STEP } from "../../drive/car";
+import { isBoat, isCargo } from "../../drive/vehicles";
+import { hash, unit } from "../../map/num";
+import { boxOfRound } from "../../play/afloat";
+import type { Guest } from "../../play/guest";
+import { type Patch, reachOf } from "../../play/slick";
+import type { Town } from "../../play/town";
+import { isShip } from "../../play/vessel";
+import { isOn, type Plank } from "../../traffic/planks";
 
 const { cos, hypot, min, sin } = Math;
 
