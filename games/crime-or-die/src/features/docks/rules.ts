@@ -24,11 +24,7 @@ interface Lifter extends Guest {
 const touches = (top: number, h: number) => h < top + 0.8;
 
 export class Docks {
-  /**
-   * Nothing of it runs by itself: everybody calls it by name, so it has no line in the lists of `play/systems.ts`. Without a word that it shares
-   * with `System` the compiler takes it for something else. Only a type: there is no such field.
-   */
-  declare readonly step?: never;
+  // Nothing of it runs by itself: everybody calls it by name, so it has no line in the lists of `play/systems.ts`.
   constructor(protected readonly town: Town) {}
 
   /** What a hook or a fork finds at a spot, `h` metres up: it comes loose there. */

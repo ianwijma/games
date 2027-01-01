@@ -12,17 +12,18 @@
 //   --time   So many turns of each side, each in a process of its own, and how long a city takes. It compares nothing.
 //
 // The code of a city does not eat everything: not the kind of a shore, the labels, the exits of a station or the harbours of `quays.ts`.
-// **This takes every field there is:** of the finished city, and of what `quays.ts` makes of it. Lists of numbers by their bytes, so -0 is
-// not 0, and of every object its fields and their order. It stops at anything that it does not know, such as a function in a city.
+// **This takes every field there is:** of the finished city, and of the whole city that `withQuays` gives back. Lists of numbers by their
+// bytes, so -0 is not 0, and of every object its fields and their order. It stops at anything that it does not know, such as a function in
+// a city.
 //
 // It also compares what every file of `map/` exports, by name: so the words and the order of the settings, which no city has in it. Of a
 // function only that it is one. It does not matter in which file a name is, and a new name is only told.
 //
 // Each side is made into one program first, as the site does it, in memory. So it is that code which plays, and not one import at a time.
 // **What it does not see:** whether two things in a city are the same object, and code that none of these cities comes by: `--misses`.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync } from "node:fs";
+import { readdirSync, realpathSync } from "node:fs";
 import { Session } from "node:inspector/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -201,8 +202,11 @@ function fieldsOf({ makeCity, withQuays, quaysOf, piersOf, ferriesOf }, settings
   fields.eat("quays.ts: quays", quaysOf(whole));
   fields.eat("quays.ts: piers", piersOf(whole));
   fields.eat("quays.ts: ferries", ferriesOf(whole));
-  whole.islands.forEach(({ later, paths, spots, spotKind }, n) => {
-    fields.eat(`quays.ts: island ${n}`, { later, paths, spots, spotKind });
+  // All of the city that it gives back, also what it should only hand on.
+  const { islands, ...rest } = whole;
+  fields.eat("quays.ts: city", rest);
+  islands.forEach((island, n) => {
+    fields.eat(`quays.ts: island ${n}`, island);
   });
   // And it left the city itself alone.
   const after = new Fields();
@@ -247,6 +251,19 @@ async function* linesOf(...args) {
 }
 const othersOf = (was, is) =>
   [...new Set([...Object.keys(was), ...Object.keys(is)])].filter((name) => was[name] !== is[name]);
+
+/** Stops when the base is this checkout, or another one of the same commit without a change in either: that is always the same. */
+function checkSides(base) {
+  const roots = [realpathSync(base), realpathSync(ROOT)];
+  const git = (root, ...what) =>
+    execFileSync("git", ["-C", root, ...what], { encoding: "utf8" }).trim();
+  const [was, is] = roots.map((root) => realpathSync(git(root, "rev-parse", "--show-toplevel")));
+  if (was === is) throw new Error(`The base is this checkout itself: ${is}`);
+  const commits = roots.map((root) => git(root, "rev-parse", "HEAD"));
+  const isClean = roots.every((root) => git(root, "status", "--porcelain", "--", "games") === "");
+  if (commits[0] === commits[1] && isClean)
+    throw new Error(`Both sides are ${commits[0]}, and nothing is changed in either`);
+}
 
 async function compares(base) {
   const [old, now] = [resolve(base), ROOT].map((root) =>
@@ -294,17 +311,23 @@ async function compares(base) {
 
 /** Mistakes in what the code of a city does not eat. When a text moved to another file it is still found, as long as it is there once. */
 const PLANTS = [
+  [
+    "the city with its harbours",
+    "const whole: City = { ...city, islands };",
+    "const whole: City = { ...city, islands, pavement: city.pavement + 1 };",
+  ],
+  [
+    "an island with its harbours",
+    "      later,\n      paths: joinedPaths(",
+    "      later,\n      station: island.station + 1,\n      paths: joinedPaths(",
+  ],
   ["the wall at the shore", "drop[i] = 3.5;", "drop[i] = 3.6;"],
   [
     "a label",
     "labels.push({ text: name, sub: about, x, y, big: false });",
     "labels.push({ text: name, x, y, big: false });",
   ],
-  [
-    "the paths of a lot",
-    "lotPaths.push(firstPath, extras.pathCount);",
-    "lotPaths.push(firstPath + 1, extras.pathCount);",
-  ],
+  ["the paths of a lot", "lotPaths.push(firstPath, ", "lotPaths.push(firstPath + 1, "],
   ["an airfield", "airfields: extras.airfields,", "airfields: extras.airfields.slice(1),"],
   ["a walk on the nature island", "walks: paths.map(", "walks: paths.slice(1).map("],
   ["whom an exit serves", "k.serves = used.get(index) ?? k.serves;", "k.serves = 1;"],
@@ -430,5 +453,8 @@ if (values.make) {
 else if (values.bites) await bites();
 else if (values.misses) await misses(values.misses);
 else if (!values.base) throw new Error("Which checkout is the base?");
-else if (values.time) await times(values.base, Number(values.time));
-else await compares(values.base);
+else {
+  checkSides(values.base);
+  if (values.time) await times(values.base, Number(values.time));
+  else await compares(values.base);
+}

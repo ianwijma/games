@@ -2,23 +2,32 @@
  * Weapons by kind, for the wheel with eight slices (rows 415 and 416). One slice is one group, always in the same place, and
  * gives them the weapon of it that they used last. Only what belongs together: no screen, and what they have is in `fight.ts`.
  */
-import { ARMS, type ArmId, armOf, type Gear, NONE, numberOfArm } from "../people/arms";
+import type { GroupId } from "../people/arm";
+import { ARMS, type ArmId, armOf, type Gear, inOrder, NONE, numberOfArm } from "../people/arms";
 
 export interface Group {
-  id: "hands" | "pistols" | "smg" | "shotgun" | "rifles" | "sniper" | "heavy" | "throw";
+  id: GroupId;
   label: string;
   arms: readonly ArmId[];
 }
+/**
+ * In which order they come within a slice: that is what fingers know. Each weapon says itself in which slice it is, and one that is not
+ * named here comes behind these.
+ */
+const ORDER = inOrder(["minigun", "rocket", "launcher", "flamer", "fireworks"]);
+const slice = (id: GroupId, label: string): Group => ({
+  ...{ id, label, arms: ORDER.filter((a) => a.group === id).map((a) => a.id) },
+});
 /** With the clock, from the top, and on the keys 1 to 8. */
 export const GROUPS: readonly Group[] = [
-  { id: "hands", label: "Hands", arms: ["fists", "bat"] },
-  { id: "pistols", label: "Pistols", arms: ["pistol", "revolver"] },
-  { id: "smg", label: "SMG", arms: ["smg"] },
-  { id: "shotgun", label: "Shotgun", arms: ["shotgun"] },
-  { id: "rifles", label: "Rifles", arms: ["rifle"] },
-  { id: "sniper", label: "Sniper", arms: ["sniper"] },
-  { id: "heavy", label: "Heavy", arms: ["minigun", "rocket", "launcher", "flamer", "fireworks"] },
-  { id: "throw", label: "Throw", arms: ["molotov", "grenade", "teddy"] },
+  slice("hands", "Hands"),
+  slice("pistols", "Pistols"),
+  slice("smg", "SMG"),
+  slice("shotgun", "Shotgun"),
+  slice("rifles", "Rifles"),
+  slice("sniper", "Sniper"),
+  slice("heavy", "Heavy"),
+  slice("throw", "Throw"),
 ];
 const IN: readonly number[] = ARMS.map((a) => GROUPS.findIndex((g) => g.arms.includes(a.id)));
 /** In which group a weapon is, by both of their numbers. The cannon of a tank is in none of them, so that is -1. */

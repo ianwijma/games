@@ -10,6 +10,7 @@ import { finderOf, type House } from "../map/finder";
 import { hash, Rng } from "../map/num";
 import { ZONES, type ZoneName } from "../map/settings";
 import type { City } from "../map/types";
+import { ARMS } from "../people/arms";
 import { DENS, type DenStyle } from "./buildingsites";
 import { Grid, WALL } from "./grid";
 import type { Goods, Rgb, ShopKind, ThingName } from "./kind";
@@ -21,6 +22,7 @@ import { onHouse } from "./sides";
 import type { Placed, Rect, Stand, Turn } from "./spots";
 import type { Mall, Unit } from "./unit";
 import { onMapOf } from "./units";
+import { waresOf } from "./wares";
 
 /** What says how a safehouse is built. */
 type Built = Pick<Unit, "mall">;
@@ -294,16 +296,10 @@ export const denDoor = (unit: Unit, far = 1.5): [number, number] =>
 // --- What is for sale ---
 
 const item = (name: string, price: number, does: Goods["does"]): Goods => ({ name, price, does });
-/** Everything smaller they already sell on every corner (row 399). */
+/** Everything smaller they already sell on every corner (row 399). The cheapest first, and which ones says `sold` of each weapon. */
 const GUNS: readonly Goods[] = [
   item("Bullets for all you have", 60, "bullets"),
-  item("Fireworks", 600, "fireworks"),
-  item("Flamethrower", 1800, "flamer"),
-  item("Assault rifle", 2200, "rifle"),
-  item("Grenade launcher", 2800, "launcher"),
-  item("Sniper rifle", 3000, "sniper"),
-  item("Rocket launcher", 3500, "rocket"),
-  item("Minigun", 6500, "minigun"),
+  ...waresOf(ARMS.filter((a) => a.sold?.den)).sort((a, b) => a.price - b.price),
 ];
 const CARE: readonly Goods[] = [
   item("Plaster and a lollipop", 25, "cure"),
