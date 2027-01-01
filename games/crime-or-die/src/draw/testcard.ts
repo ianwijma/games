@@ -12,14 +12,38 @@
  */
 import { hashText } from "../map/num";
 import { boundsIn } from "./gl";
-import * as shaders from "./shaders";
-import * as skies from "./skyshaders";
+import {
+  BUILDING_FRAGMENT,
+  BUILDING_VERTEX,
+  FIELD_FRAGMENT,
+  FIELD_VERTEX,
+  GLOW_FRAGMENT,
+  GLOW_VERTEX,
+  GROUND_FRAGMENT,
+  GROUND_VERTEX,
+  ROAD_FRAGMENT,
+  ROAD_VERTEX,
+  SHADOW_FRAGMENT,
+  SHADOW_VERTEX,
+  SIGNS_FRAGMENT,
+  SIGNS_VERTEX,
+  SOLID_FRAGMENT,
+  SOLID_SHADOW_VERTEX,
+  SOLID_VERTEX,
+  SPRITE_FRAGMENT,
+  SPRITE_VERTEX,
+} from "./shaders";
+import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 
-/** What the shaders are called in the code, by their text. */
+/** What the shaders are called in the code, by their text. One that is not in here is "a shader without a name", and a pin is red. */
 const NAMES = new Map(
-  [...Object.entries(shaders), ...Object.entries(skies)].flatMap(([name, text]) =>
-    typeof text === "string" && /_(?:VERTEX|FRAGMENT)$/.test(name) ? [[text, name]] : [],
-  ),
+  Object.entries({
+    ...{ BUILDING_FRAGMENT, BUILDING_VERTEX, FIELD_FRAGMENT, FIELD_VERTEX },
+    ...{ GLOW_FRAGMENT, GLOW_VERTEX, GROUND_FRAGMENT, GROUND_VERTEX, ROAD_FRAGMENT, ROAD_VERTEX },
+    ...{ SHADOW_FRAGMENT, SHADOW_VERTEX, SIGNS_FRAGMENT, SIGNS_VERTEX },
+    ...{ SOLID_FRAGMENT, SOLID_SHADOW_VERTEX, SOLID_VERTEX, SPRITE_FRAGMENT, SPRITE_VERTEX },
+    ...{ FALL_FRAGMENT, FALL_VERTEX },
+  }).map(([name, text]) => [text, name] as const),
 );
 const nameOf = (source: string): string => {
   for (const [text, name] of NAMES) {
