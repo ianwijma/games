@@ -327,11 +327,12 @@ test("what is made is made where it was: behind what stood above it, and before 
   );
   // Only the first test uses this one, so it stays there. A list may stand in between, and something that is made may not.
   const own = 'test("own", () => {\n  expect(all.length + made.length).toBe(1);\n});';
-  const list = (value) => {
+  const list = (value, reads = []) => {
     const { old, plan } = small(
       `const first = make();\nconst all = ${value};\nconst made = [first, make()];`,
       own,
     );
+    plan.shared.reads = reads;
     const into = plan.into.map((p, k) => (k ? p : { ...p, takes: ["one", "own"] }));
     const files = cut(old, { ...plan, into });
     assert.deepEqual(problems(old, files, { ...plan, into }), []);
@@ -342,6 +343,9 @@ test("what is made is made where it was: behind what stood above it, and before 
     /const \{ first, made \} = makes\(\);\nconst all = \[first, 2\];/,
   );
   assert.throws(() => list("[first, make()]"), /stands between what `makes` makes: const all/);
+  // Unless the list of the cut says that it only looks.
+  assert.match(list("[first.size()]", ["all"]), /makes\(\);\nconst all = \[first\.size\(\)\];/);
+  assert.throws(() => list("[first.size()]", ["nobody"]), /has no nobody/);
   const above = small(`${spy}\n${MADE}\nbeforeEach(() => {});`);
   const call = "const { made } = makes();";
   const text = cut(above.old, above.plan).get("src/all.test.ts");
