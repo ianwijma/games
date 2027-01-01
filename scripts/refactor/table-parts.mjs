@@ -15,7 +15,8 @@ function tableIn(source, table) {
     const [one] = node.declarationList.declarations;
     if (one?.name.getText(source) !== table) continue;
     let literal = one.initializer;
-    while (ts.isSatisfiesExpression(literal) || ts.isAsExpression(literal)) literal = literal.expression;
+    while (ts.isSatisfiesExpression(literal) || ts.isAsExpression(literal))
+      literal = literal.expression;
     if (!ts.isObjectLiteralExpression(literal)) throw new Error(`${table} is no table`);
     return { node, one, literal };
   }
@@ -51,7 +52,9 @@ export function split(file, table, lists, { type, fits } = {}) {
   const left = [...entries.keys()].filter((key) => !named.includes(key));
   if (left.length > 0 && !lists.some(({ rest }) => rest)) fail(`In no list: ${left.join(", ")}`);
   const made = lists.map(({ name, about, keys = [], rest }) => {
-    const all = [...entries.keys()].filter((key) => keys.includes(key) || (rest && left.includes(key)));
+    const all = [...entries.keys()].filter(
+      (key) => keys.includes(key) || (rest && left.includes(key)),
+    );
     const body = all.map((key) => `${entries.get(key)},`).join("");
     const head = `${about ? `/** ${about} */\n` : ""}const ${name}${type ? `: ${type}` : ""} = {`;
     return `${head}${body}\n}${type ? "" : ` satisfies ${fits}`};\n`;
@@ -102,7 +105,9 @@ export function sameEntries(old, table, news, lists) {
   }
   for (const key of before.keys()) if (!seen.has(key)) wrong.push(`${key} is gone`);
   if (wrong.length > 0) fail(`Not the same: ${wrong.join(", ")}`);
-  console.log(`The same: ${seen.size} entries of ${table}, word for word, in ${lists.length} lists.`);
+  console.log(
+    `The same: ${seen.size} entries of ${table}, word for word, in ${lists.length} lists.`,
+  );
 }
 
 function fail(why) {

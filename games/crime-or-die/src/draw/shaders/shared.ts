@@ -86,7 +86,10 @@ vec3 zone(int z) {
 }
 ${SKY}`;
 
-export const S = Object.fromEntries(Object.entries(SURFACE)) as Record<keyof typeof SURFACE, number>;
+export const S = Object.fromEntries(Object.entries(SURFACE)) as Record<
+  keyof typeof SURFACE,
+  number
+>;
 
 export const BOX_INPUT = `
 layout(location=0) in vec3 aCorner;  // left/right and front/back from -0.5 to 0.5; 0 floor, 1 top, 2 ridge

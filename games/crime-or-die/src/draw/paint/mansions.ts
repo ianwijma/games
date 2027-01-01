@@ -15,7 +15,6 @@ const mansion: Look = {
   lit: 1.3,
 };
 export const MANSIONS: Record<string, Look> = {
-
   // The mansions of the rich island: see `map/mansiondesigns.ts`. Mostly glass, and a lamp behind every window.
   "glass-bar": {
     ...mansion,

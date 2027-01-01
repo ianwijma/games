@@ -220,7 +220,12 @@ describe("for which files the pictures are taken", () => {
 
   it("everything that draws, the screen and the CSS", () => {
     for (const path of [
-      ...["src/draw/view.ts", "src/draw/shaders/ground.ts", "src/designer/play.tsx", "src/room/page.ts"],
+      ...[
+        "src/draw/view.ts",
+        "src/draw/shaders/ground.ts",
+        "src/designer/play.tsx",
+        "src/room/page.ts",
+      ],
       ...["src/designer/designer.css", "src/room/night.css", "src/sky/light.ts", "package.json"],
       ...["src/designer/dice/table.css", "src/scenes/pictures/trips.mjs", "src/play/new.css"],
     ]) {

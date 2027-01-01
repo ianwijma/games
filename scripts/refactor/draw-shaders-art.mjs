@@ -128,5 +128,10 @@ if (how === "split") {
   const news = ["usual", "busier", "special", "mansions"].map((one) =>
     fs.readFileSync(`${GAME}/${PAINT}/${one}.ts`, "utf8"),
   );
-  sameEntries(old, "PAINT", news, LISTS.map(({ name }) => name));
+  sameEntries(
+    old,
+    "PAINT",
+    news,
+    LISTS.map(({ name }) => name),
+  );
 } else await run(planOf(PLAN));
