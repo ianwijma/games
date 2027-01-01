@@ -117,7 +117,7 @@ export function paperSea(
   const [spills, oil] = [new Spills(town as unknown as Town), new Oil(town as unknown as Town)];
   Object.assign(town, { spills, systems: { oil } });
 
-  /** One step of all that the oil does, in the order of the game: see `BEFORE` in `systems.ts`. */
+  /** One step of all that the oil does, in the order of the game: see `BEFORE` in `play/systems.ts`. */
   const step = () => {
     town.now += STEP;
     oil.step(STEP);

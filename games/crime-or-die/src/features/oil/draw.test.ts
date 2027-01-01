@@ -1,6 +1,6 @@
 /**
  * What is drawn of oil on the sea, box by box: the oil, its flames and its light. On a sea of paper: nothing is drawn, it only says what
- * would be. `oil.json` has every box of a few small moments.
+ * would be. `draw.json` has every box of a few small moments.
  */
 import { beforeEach, describe, expect, test } from "vitest";
 import { setBreeze } from "../../draw/breeze";

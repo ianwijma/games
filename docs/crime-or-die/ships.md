@@ -117,8 +117,9 @@ You can walk about on three more, wherever they are: at their pier, on their rou
 - **A ship that is lost:** `play/shipwreck.ts` has the numbers, and `play/spills.ts` how one leaks, burns and explodes, and its containers
   that float. Only the owner's device decides. How far a wreck is goes in `Loose.sunk`, as for every boat, and every page counts that by
   itself.
-- **The oil is a feature of its own,** `town.systems.oil` in `play/oil.ts`: the patches, how fire goes from one to the next, and what that
-  does to boats, people, piers and whoever plays. What both have to know of one patch is in `play/slick.ts`. Who asks whom:
+- **The oil is a feature of its own,** `features/oil/`, with `town.systems.oil` as its rules: the patches, how fire goes from one to the
+  next, and what that does to boats, people, piers and whoever plays. What both have to know of one patch is in `play/slick.ts`. Who asks
+  whom:
 
   | Who asks         | What                                                                                        |
   | ---------------- | ------------------------------------------------------------------------------------------- |
