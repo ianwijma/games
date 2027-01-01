@@ -106,8 +106,26 @@ describe("a friend wants to go on", () => {
     expect(say.mock.calls).toEqual([[true]]);
     // The first of the two alone again: that one they answered.
     shows(made({ yes: ["bo"] }), { here });
+    wait(0);
+    expect([title(), buzz.news]).toEqual([null, false]);
     wait(30_000);
+    expect([title(), buzz.news]).toEqual([null, false]);
+  });
+
+  test("two of them ran out, and neither comes back", () => {
+    shows(made());
+    wait(3400 + 24_000);
+    shows(made({ yes: ["bo"] }));
+    wait(0);
+    expect(title()).toBe("Bo calls it a day");
+    wait(24_000);
     expect(title()).toBeNull();
+    // Bo takes it back, and says it again. Nobody looked at either of the two, so both are still new in the app.
+    for (const yes of [[], ["bo"], []]) {
+      shows(made({ yes }));
+      wait(3400);
+      expect([title(), buzz.news], yes.join()).toEqual([null, true]);
+    }
   });
 
   test("it takes the place of what was there, and its time begins again", () => {
