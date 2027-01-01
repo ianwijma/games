@@ -9,7 +9,8 @@
 //   from     The old file, from `games/crime-or-die`.
 //   shared   `file` gets what more than one piece uses, with `about` at its top. Without `shared` every piece has its own copy.
 //            `make` is the name of a function in there, with `says` above it: see below. `still` names constants that nobody writes on.
-//            `twice` names what is too small to share.
+//            `twice` names what is too small to share. `reads` names what one piece works out for itself between the things that `make` makes, and
+//            that only looks at them: somebody has to have read that.
 //   into     The pieces. `file`, `about` for its top (without it: what the old file has there), and `takes`: first words of a title at the
 //            top of the file, of a `test` or of a whole `describe`, or `[first, last]` for all from the one to the other. For some tests of
 //            one `describe`: `{ of: "its first words", takes: [...] }`. For some rows of a `test.each` at the top of the file:
@@ -285,7 +286,9 @@ export function cut(text, { from, shared, into, tests: testers }) {
   const still = shared?.still ?? [];
   const twice = shared?.twice ?? [];
   const known = new Set(rest.flatMap(declared).map((n) => n.text));
-  for (const name of [...still, ...twice]) if (!known.has(name)) fail(`${from} has no ${name}`);
+  const reads = shared?.reads ?? [];
+  for (const name of [...still, ...twice, ...reads])
+    if (!known.has(name)) fail(`${from} has no ${name}`);
 
   const pieces = into.map((piece) => ({ ...piece, ...taken(tests, piece.takes) }));
   const inParts = pieces.flatMap((p) => [...p.some.keys()]).flatMap((d) => inside(d).statements);
@@ -367,7 +370,10 @@ export function cut(text, { from, shared, into, tests: testers }) {
       declared(s).map((n) => n.text),
     );
   const isNow = (s) =>
-    !isHook(s) && !s.getText().startsWith("vi.setConfig(") && (isLoud(s) || !isList(s));
+    !isHook(s) &&
+    !(declared(s).length > 0 && declared(s).every((n) => reads.includes(n.text))) &&
+    !s.getText().startsWith("vi.setConfig(") &&
+    (isLoud(s) || !isList(s));
   for (const s of rest)
     if (!common.has(s) && s.pos > made[0]?.pos && s.pos < made.at(-1).pos && isNow(s))
       fail(`${from}: this stands between what \`${shared.make}\` makes: ${shortOf(s)}`);
