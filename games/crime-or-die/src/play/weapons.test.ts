@@ -51,7 +51,7 @@ import {
   spotOf,
   wideOf,
 } from "./shells";
-import { isWeapon, OFTEN, Supplies } from "./supplies";
+import { Finds, isWeapon, OFTEN } from "./supplies";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
 import type { Town } from "./town";
@@ -679,9 +679,9 @@ describe("what lies on the street", () => {
       return { x: x + (sort > 1 ? 1 : 0), y: y + (sort === 1 ? 1 : 0) };
     };
     const town = { flow: { city: { root } }, ground: { pavement } } as unknown as Town;
-    const supplies = new Supplies(town);
-    supplies.home = home;
-    const parts = supplies as unknown as {
+    const finds = new Finds(town);
+    finds.home = home;
+    const parts = finds as unknown as {
       partOf(i: number, j: number): Omit<Drop, "id"> | null;
     };
     // Once they know what lies there, it stays that.

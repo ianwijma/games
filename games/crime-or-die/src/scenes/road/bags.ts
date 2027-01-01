@@ -11,7 +11,7 @@ export const BAGS: Scene = {
   world: { ...PLAIN, ...EMPTY },
   from: quietRoad,
   play(on, door) {
-    const { bagsIn } = door;
+    const { bagsIn, bagsSeen } = door;
     const { x, y } = on.spot;
     const [me, friend] = [on.me(1), on.me(0)];
     const moneyOf = (n: number) => on.guest(n).money;
@@ -28,7 +28,7 @@ export const BAGS: Scene = {
     on.sure("a bag with all of it", bag.much === own);
     on.sure(
       "both pages have it",
-      [me, friend].every((w) => w.town.bags.length === 1),
+      [me, friend].every((w) => bagsSeen(w.town).length === 1),
     );
     // A few steps away nobody can reach it.
     on.put(0, bag.x - 2.6, bag.y);

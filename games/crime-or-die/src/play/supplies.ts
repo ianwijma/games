@@ -52,17 +52,19 @@ export const FIRST_AID = 40;
 /** The most of what somebody dropped that stays. After that the one with the least in it goes. */
 export const MOST_DROPPED = 40;
 
-export class Supplies {
+export class Finds {
   readonly all: Drop[] = [];
   /** What lies in a part of the city, or null for nothing, and until when somebody has it. */
   private readonly parts = new Map<string, Omit<Drop, "id"> | null>();
   private readonly taken = new Map<string, number>();
-  private readonly seed: number;
   private made = 0;
   private looked = Number.NEGATIVE_INFINITY;
 
-  constructor(private readonly town: Town) {
-    this.seed = diceOf(town.flow.city);
+  constructor(protected readonly town: Town) {}
+
+  /** What all the dice in here begin with. A system reads nothing of its town when it is made, so it is asked when they are thrown. */
+  private get seed(): number {
+    return diceOf(this.town.flow.city);
   }
 
   private number(): number {
@@ -93,6 +95,24 @@ export class Supplies {
       return { id, x, y, much, mine };
     });
   }
+  /** Where all the bags lie, for the maps and for Navigate: everybody knows of them, however far. */
+  get marks(): readonly BagMark[] {
+    return this.bagsFor(this.town.guests[0]);
+  }
+  /**
+   * All they have on them falls there, in a bag (row 342): they put it down, or `lost`, because nobody helped them up. It
+   * remembers whose it was.
+   */
+  leaveBag(who: Guest, much: number, x: number, y: number, _lost = false) {
+    if (much <= 0) return;
+    const { shop, away, hero } = who;
+    // On a train or a platform nobody could go back for it, so there it ends up on the street.
+    const under = away && shop === 0;
+    const at = under ? { ...this.town.ground.pavement(x, y), h: 0 } : { x, y, h: hero.h };
+    this.drop("cash", at, { much, shop, of: who, whose: who.id });
+  }
+  /** What a friend who is down has on them falls beside them, in a bag. Nothing here: a page reports it. */
+  rob(_friend: string) {}
   private remove(d: Drop) {
     this.all.splice(this.all.indexOf(d), 1);
   }
@@ -192,7 +212,11 @@ export class Supplies {
     const all = this.bags.filter((d) => this.reaches(who, d, BENDS));
     return all.sort((a, b) => far(a) - far(b))[0] ?? null;
   }
-  /** They pick up this bag, by its number. False when somebody else was first. */
+  /** They pick up this bag. */
+  picksUp(who: Guest, bag: Drop) {
+    this.grab(who, bag.id);
+  }
+  /** The same by its number, for the device that runs the town. False when somebody else was first. */
   grab(who: Guest, id: number): boolean {
     const { town } = this;
     const d = this.bags.find((o) => o.id === id);

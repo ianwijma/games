@@ -32,7 +32,7 @@ const EVERYTHING: readonly Answer[] = [
     ],
   ],
   [
-    "town.bags",
+    "town.systems.finds.marks",
     [
       { id: 1, x: 500, y: 0, much: 1200, mine: false },
       { id: 2, x: 200, y: 0, much: 50, mine: true },

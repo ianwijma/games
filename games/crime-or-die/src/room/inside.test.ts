@@ -336,10 +336,10 @@ describe("a friend inside", () => {
     use(0, 0.05);
     room.run(0.8);
     expect(at(1).vitals.condition).toBe("down");
-    expect(room.live.town.bags).toHaveLength(0);
+    expect(room.live.town.systems.finds.marks).toHaveLength(0);
     at(1).giveUp();
     room.run(0.4);
-    const [bag] = room.live.town.supplies.bags;
+    const [bag] = room.live.town.systems.finds.bags;
     expect(bag).toMatchObject({ much: money, shop: at(0).shop });
     const before = inTown(0).money;
     Object.assign(at(0).hero, { x: bag?.x, y: bag?.y });

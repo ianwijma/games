@@ -181,7 +181,7 @@ test("everything that lies on the street", () => {
   const drawn = FINDS.map((what) => {
     const all = [{ id: 4, what, x: 5, y: 3, h: 1, shop: 0, much: 90, from: "" }];
     const { life, code } = page();
-    drawFinds(life, flow, worldOf({ town: { supplies: { all } } }), 2.2);
+    drawFinds(life, flow, worldOf({ town: { systems: { finds: { all } } } }), 2.2);
     return [what, code()];
   });
   holds("on the street", Object.fromEntries(drawn));

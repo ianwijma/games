@@ -113,6 +113,7 @@ function worldOf(
     flying = null,
     ships = { all: [] },
     systems = {},
+    bags = [],
     ...town
   }: Partial<Record<string, object | null>> = {},
 ): World {
@@ -130,9 +131,12 @@ function worldOf(
       finder: { areaAt: () => ({ name: "Mint Row" }) },
     },
     town: {
-      ...{ marinas: [], waterDoors: [], bags: [], closed: [], strips: [] },
+      ...{ marinas: [], waterDoors: [], closed: [], strips: [] },
       sea: { wind: [3, 4] },
-      systems: { races: { course: null }, helicopters: { flying }, ships, ...systems },
+      systems: {
+        ...{ races: { course: null }, helicopters: { flying }, ships, finds: { marks: bags } },
+        ...systems,
+      },
       ...{ numbered: () => null, hasSiren: () => false, crewed: () => false },
       ...town,
     },
@@ -151,6 +155,7 @@ function askedOf(world: World) {
       Object.defineProperty(of, name, { get, configurable: true });
     }
   };
+  writes(world.town.systems.finds, "town.finds.");
   writes(world.town, "town.");
   writes(world, "");
   const read = () => {
@@ -597,7 +602,8 @@ describe("the small map", () => {
     // New ones in all lists. Only of what can change something shows.
     const now = world as unknown as Record<string, unknown>;
     now.job = null;
-    Object.assign(town, { marinas: [], bags: [] });
+    Object.assign(town, { marinas: [] });
+    Object.assign(town.systems.finds, { marks: [] });
     Object.assign(now, { banks: [], dens: [], landings: [], ownCars: [], givers: [], hits: [] });
     Object.assign(now, { ownBoat: null, dealers: { all: [] } });
     Object.assign(town.systems.races, { course: null });
@@ -618,7 +624,7 @@ describe("the small map", () => {
     const every = read();
     expect(every).toEqual([
       ...["flow", "friends", "givers", "hits", "job", "loose", "ownBoat", "ownCars", "race"],
-      ...["town.bags", "town.closed", "town.strips"],
+      ...["town.closed", "town.finds.marks", "town.strips"],
       "town.systems",
     ]);
     expect(first.filter((name) => !every.includes(name))).toEqual([
@@ -849,7 +855,8 @@ describe("the big map", () => {
     expect(pins()).toHaveLength(24);
     expect(pins().at(-1)).toBe(line("haul", TODO, "9,0", "What you are after"));
     now.job = null;
-    Object.assign(world.town, { marinas: [], waterDoors: [], bags: [] });
+    Object.assign(world.town, { marinas: [], waterDoors: [] });
+    Object.assign(world.town.systems.finds, { marks: [] });
     Object.assign(world.town.systems.races, { course: null });
     Object.assign(now, { ...PLACES(), banks: [], dens: [], hospitals: [], landings: [] });
     Object.assign(now, {
@@ -872,7 +879,7 @@ describe("the big map", () => {
     const every = read();
     expect(every).toEqual([
       ...["flow", "friends", "givers", "hits", "job", "ownBoat", "ownCars", "race"],
-      ...["town.bags", "town.closed", "town.systems", "wanted"],
+      ...["town.closed", "town.finds.marks", "town.systems", "wanted"],
     ]);
     expect(first.filter((name) => !every.includes(name))).toEqual([
       ...["banks", "dealers", "dens", "hospitals", "landings", "town.marinas", "town.waterDoors"],

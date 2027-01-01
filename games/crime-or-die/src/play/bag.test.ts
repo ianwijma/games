@@ -26,9 +26,10 @@ const start = () => {
   const car = seat();
   hero.car = null;
   const bag = { id: 5, x: hero.x, y: hero.y } as Drop;
-  const by = vi.spyOn(town.supplies, "bagBy").mockReturnValue(bag);
-  const grab = vi.spyOn(town, "grab").mockImplementation(() => {});
-  const leaves = vi.spyOn(town, "leaveBag").mockImplementation(() => {});
+  const { finds } = town.systems;
+  const by = vi.spyOn(finds, "bagBy").mockReturnValue(bag);
+  const grab = vi.spyOn(finds, "picksUp").mockImplementation(() => {});
+  const leaves = vi.spyOn(finds, "leaveBag").mockImplementation(() => {});
   return { ...own, car, bag, by, grab, leaves };
 };
 
@@ -144,7 +145,7 @@ describe("their own bag", () => {
 
 test("the cash of a friend who lies there falls beside them", () => {
   const { me, hero, town } = start();
-  const rob = vi.spyOn(town, "rob").mockImplementation(() => {});
+  const rob = vi.spyOn(town.systems.finds, "rob").mockImplementation(() => {});
   const lies = (cash?: boolean): Friend => ({
     ...{ id: "bo", name: "Bo", x: hero.x + 1, y: hero.y, h: hero.h, shop: 0, state: "down" },
     ...(cash !== undefined && { cash }),

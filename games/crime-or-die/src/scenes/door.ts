@@ -69,7 +69,7 @@ import { Sea } from "../play/sea";
 import { StationFloor } from "../play/stationfloor";
 import { StationPlan } from "../play/stationplan";
 import { StationWalk } from "../play/stationwalk";
-import { Supplies } from "../play/supplies";
+import { Finds } from "../play/supplies";
 import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
@@ -206,8 +206,10 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.fire.spread": "spread", "systems.fire.hoses": "hoses" },
     ...{ "systems.fire.all": "fires", "systems.fire.lines": "lines" },
     "systems.glass": "shards",
+    // The last two only a page has.
+    ...{ "systems.finds": "supplies", "systems.finds.grabbed": "grabbed" },
+    "systems.finds.sacks": "sacks",
     // The pieces of a page, in `room/mirror/`.
-    ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
   /** `Visitor`: a player as the host knows them. */
@@ -341,7 +343,7 @@ const WITHOUT: Fields = [
   [World, "everyMall everyShop unexplored"],
   [Inside, "all burnt closed fresh gaps known left lost squares"],
   [Sea, "made"],
-  [Supplies, "parts"],
+  [Finds, "parts"],
   [Spread, "floors known"],
   [Police, "denIds floors stations"],
   [Blocks, "mouths"],
@@ -480,6 +482,8 @@ export const SHAPE: Shape = {
     if (o instanceof LiveCity) return { settings: digest(o.settings) };
     if (o instanceof Rounds) return madeBy(o);
     if (o instanceof Works) return workedOut(o);
+    // What its dice begin with was a field, and is asked of the city now.
+    if (o instanceof Finds) return { seed: o["seed"] };
     // Which pieces of the piers are gone, the first one first.
     if (o instanceof Ground) return { holes: [...(o["pieces"]?.holes.keys() ?? [])] };
     // How far they are with a station, and where you can go from every spot. With `exits` and `ready` that says when its people
@@ -702,11 +706,11 @@ export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: 
   return { hall, depot };
 }
 /** The bags with cash that lie somewhere, and what is in each. */
-export const bagsIn = (town: Town) => town.supplies.bags;
+export const bagsIn = (town: Town) => town.systems.finds.bags;
 /** All that lies there to pick up, where somebody took something, and a way to put something down. */
-export const findsIn = (town: Town) => town.supplies;
+export const findsIn = (town: Town) => town.systems.finds;
 /** The bags with cash that whoever plays there knows of, on their own page. */
-export const bagsSeen = (town: Town) => town.bags;
+export const bagsSeen = (town: Town) => town.systems.finds.marks;
 /** The car park buildings that you can drive into. */
 export const carParks = (world: World) => world.garages.all;
 export { fencesOf } from "../traffic/fences";
@@ -1025,7 +1029,7 @@ export function aroundThem({ near, town }: World): { x: number; y: number }[] {
     ...town.loose,
     ...near.doors.map(beforeDoor),
     ...town.flow.people.walkers,
-    ...town.supplies.all,
+    ...town.systems.finds.all,
   ];
 }
 type Rect = { a0: number; a1: number; b0: number; b1: number; less?: number };

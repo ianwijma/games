@@ -74,10 +74,10 @@ export function saveOf(me: Saves): SavedWorld {
     }),
     traffic: me.flow.away(),
     yards: [...me.flow.works.taken],
-    cash: town.supplies.bags.map(({ x, y, h, much, shop, whose }) => {
+    cash: town.systems.finds.bags.map(({ x, y, h, much, shop, whose }) => {
       return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
     }),
-    found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
+    found: town.systems.finds.away().map(([part, seconds]) => [part, cm(seconds)]),
     rafts: town.systems.rafts.all.map(({ planks, x, y, dir }) => {
       return { keys: [...planks.keys()], x: cm(x), y: cm(y), dir: turned(dir) };
     }),
@@ -89,8 +89,8 @@ export function loadInto(
   { log, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld,
 ) {
   const { town, flow } = me;
-  town.supplies.keepAway(found);
-  for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
+  town.systems.finds.keepAway(found);
+  for (const { x, y, h, ...bag } of cash) town.systems.finds.drop("cash", { x, y, h }, bag);
   for (const [name, x, y] of log) {
     town.stands.gone(name, x, y);
     town.systems.holdups.wasShut(name, x, y);

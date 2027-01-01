@@ -258,7 +258,7 @@ describe("what a drawer leaves to others", () => {
     const { me, drawn } = someoneIn("metro");
     Object.defineProperty(me, "hall", { get: () => null });
     const before = sizeOf(drawn());
-    me.town.supplies.drop("cash", me.hero, { much: 50 });
+    me.town.systems.finds.drop("cash", me.hero, { much: 50 });
     expect(sizeOf(drawn())).toBe(before);
   });
 });

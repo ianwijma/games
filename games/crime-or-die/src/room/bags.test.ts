@@ -85,7 +85,7 @@ describe("your own bag", () => {
     expect(inTown(0).money).toBe(0);
     expect(at(0).score).toBe(0);
     expect(labels(0)).not.toContain("Drop your bag");
-    for (const p of pages) expect(p.mirror.bags).toHaveLength(1);
+    for (const p of pages) expect(p.mirror.systems.finds.marks).toHaveLength(1);
     // Walking over it changes nothing.
     put(1, 0.6);
     room.run(1);
@@ -100,7 +100,7 @@ describe("your own bag", () => {
     expect(inTown(1).money).toBe(theirs + mine);
     expect(at(1).score).toBe(theirs + mine);
     expect(at(1).found?.what).toBe("cash");
-    for (const p of pages) expect(p.mirror.bags).toHaveLength(0);
+    for (const p of pages) expect(p.mirror.systems.finds.marks).toHaveLength(0);
     // It was earned before, and dropping it by choice is not losing it.
     expect(inTown(1).tally.earned).toBe(0);
     expect(inTown(0).tally.lost).toBe(0);
@@ -119,7 +119,7 @@ describe("your own bag", () => {
     expect(got).toHaveLength(1);
     expect(inTown(0).money).toBe(got[0] === 0 ? mine : 0);
     expect(inTown(1).money).toBe(got[0] === 1 ? theirs + mine : theirs);
-    expect(room.live.town.bags).toHaveLength(0);
+    expect(room.live.town.systems.finds.marks).toHaveLength(0);
   });
 
   test("it is hot for a friend as long as the police are after whoever dropped it, and free after that", () => {
@@ -158,17 +158,17 @@ describe("your own bag", () => {
   test("far away it is still on the map, to the metre, and it is there after a save", () => {
     at(0).putDown();
     room.run(0.4);
-    const [bag] = room.live.town.supplies.bags;
+    const [bag] = room.live.town.systems.finds.bags;
     put(1, -8, 900);
     room.run(0.5);
-    const [seen] = (pages[1] as Page).mirror.bags;
+    const [seen] = (pages[1] as Page).mirror.systems.finds.marks;
     expect(Math.abs((seen?.x ?? 0) - (bag?.x ?? 0))).toBeLessThan(1.5);
     expect(Math.abs((seen?.y ?? 0) - (bag?.y ?? 0))).toBeLessThan(1.5);
     const { cash } = room.save();
     expect(cash).toMatchObject([{ much: bag?.much }]);
     const late = new TestRoom(city, settings, 1);
     late.live.load(room.save());
-    expect(late.live.town.supplies.bags).toMatchObject([{ much: bag?.much }]);
+    expect(late.live.town.systems.finds.bags).toMatchObject([{ much: bag?.much }]);
   });
 
   test("yours are at the top of the list of places, the closest first, and still yours after a save (feedback 277)", () => {
@@ -196,11 +196,13 @@ describe("your own bag", () => {
     expect(list(1)[0]).toEqual(["Your bags", "Bag with $90"]);
     expect(list(1)[2]).toHaveLength(3);
     // After a load the town knows nobody any more, but the bag still says whose it is.
-    const [mine] = live.town.supplies.bags;
+    const [mine] = live.town.systems.finds.bags;
     const late = new TestRoom(city, settings, 2);
     late.live.load(room.save());
     late.run(1);
-    const isMine = late.pages.map((p) => p.mirror.bags.find((b) => b.much === mine?.much)?.mine);
+    const isMine = late.pages.map(
+      (p) => p.mirror.systems.finds.marks.find((b) => b.much === mine?.much)?.mine,
+    );
     expect(isMine).toEqual([true, false]);
   });
 
@@ -215,7 +217,7 @@ describe("your own bag", () => {
     if (!spot) throw new Error("No bag in the list");
     guide.go({ name: first.name, ...spot });
     guide.look(1);
-    expect(guide.goal?.bag).toBe(room.live.town.supplies.bags[0]?.id);
+    expect(guide.goal?.bag).toBe(room.live.town.systems.finds.bags[0]?.id);
     expect(guide.metres).toBeGreaterThan(200);
     put(1, 0.6);
     room.run(0.4);
@@ -237,7 +239,7 @@ describe("your own bag", () => {
     expect(tap(0)?.label).toBe("Get out");
     expect(at(0).putDown()).toBe(true);
     room.run(0.4);
-    const [bag] = room.live.town.supplies.bags;
+    const [bag] = room.live.town.systems.finds.bags;
     const off = Math.abs((bag?.y ?? 0) - car.y);
     expect(off).toBeGreaterThan(car.wide / 2);
     expect(off).toBeLessThan(car.wide / 2 + 1);
@@ -255,7 +257,7 @@ describe("your own bag", () => {
     const { x, y } = at(0).hero;
     const car = room.live.town.free(vehicleOf("merrow"), [200, 60, 50], 0.4, x + 2.4, y + 1.6, 0);
     car.driven = false;
-    room.live.town.supplies.drop("cash", { x: x + 0.5, y, h: 0 }, { much: 60 });
+    room.live.town.systems.finds.drop("cash", { x: x + 0.5, y, h: 0 }, { much: 60 });
     room.run(0.5);
     expect(tap(0)?.place).toBe("pick up");
     // With keys E does the same.
@@ -267,15 +269,15 @@ describe("your own bag", () => {
   });
 
   test("with too many of them the one with the least in it goes", () => {
-    const { supplies } = room.live.town;
+    const { finds } = room.live.town.systems;
     for (let k = 0; k <= MOST_DROPPED; k++) {
       const much = k === 7 ? 1 : 100 + k;
-      supplies.drop("cash", { x: HERE.x + 40, y: HERE.y + k, h: 0 }, { much });
+      finds.drop("cash", { x: HERE.x + 40, y: HERE.y + k, h: 0 }, { much });
     }
-    expect(supplies.bags).toHaveLength(MOST_DROPPED);
-    expect(supplies.bags.some((b) => b.much === 1)).toBe(false);
+    expect(finds.bags).toHaveLength(MOST_DROPPED);
+    expect(finds.bags.some((b) => b.much === 1)).toBe(false);
     room.run(0.4);
-    for (const p of pages) expect(p.mirror.bags).toHaveLength(MOST_DROPPED);
+    for (const p of pages) expect(p.mirror.systems.finds.marks).toHaveLength(MOST_DROPPED);
   });
 });
 
@@ -291,9 +293,9 @@ describe("who leaves the game", () => {
     Object.assign(inTown(0), { money: 500 });
     leaves(0);
     room.run(0.3);
-    expect(live.town.supplies.bags).toEqual([]);
+    expect(live.town.systems.finds.bags).toEqual([]);
     live.join("p0");
-    expect([inTown(0).money, live.town.supplies.bags.length]).toEqual([500, 0]);
+    expect([inTown(0).money, live.town.systems.finds.bags.length]).toEqual([500, 0]);
   });
 
   test("leaves the bag that they put down: a friend can have it, and it is still theirs when they are back", () => {
@@ -303,8 +305,8 @@ describe("who leaves the game", () => {
     room.run(0.4);
     leaves(0);
     room.run(0.3);
-    expect(live.town.supplies.bags.map((b) => b.much)).toEqual([mine]);
-    const isMine = (n: number) => live.town.supplies.bagsFor(inTown(n)).map((b) => b.mine);
+    expect(live.town.systems.finds.bags.map((b) => b.much)).toEqual([mine]);
+    const isMine = (n: number) => live.town.systems.finds.bagsFor(inTown(n)).map((b) => b.mine);
     live.join("p0");
     expect([isMine(0), isMine(1)]).toEqual([[true], [false]]);
     leaves(0);
@@ -314,7 +316,7 @@ describe("who leaves the game", () => {
     room.run(0.4);
     expect(inTown(1).money).toBe(theirs + mine);
     live.join("p0");
-    expect([inTown(0).money, live.town.supplies.bags.length]).toEqual([0, 0]);
+    expect([inTown(0).money, live.town.systems.finds.bags.length]).toEqual([0, 0]);
   });
 });
 
@@ -326,7 +328,7 @@ test("a save has the bags of everybody, each with what is in it and whose it is"
   room.run(0.4);
   const late = new TestRoom(city, settings, 2);
   late.live.load(room.save());
-  expect(late.live.town.supplies.bags.map((b) => [b.much, b.whose])).toEqual([
+  expect(late.live.town.systems.finds.bags.map((b) => [b.much, b.whose])).toEqual([
     [300, "p0"],
     [70, "p1"],
   ]);
@@ -363,23 +365,23 @@ describe("the bag of a friend", () => {
     const { mirror } = pages[0] as Page;
     put(1, 1);
     room.run(0.4);
-    mirror.rob("p1");
+    mirror.systems.finds.rob("p1");
     room.run(0.4);
     expect(inTown(1).money).toBe(money);
     put(1, -30);
     room.run(0.4);
     at(1).hurt(200);
     room.run(0.6);
-    mirror.rob("p1");
+    mirror.systems.finds.rob("p1");
     room.run(0.4);
     expect(inTown(1).money).toBe(money);
     // Nor a bag that lies somewhere else.
     at(1).giveUp();
     room.run(0.5);
-    const [bag] = room.live.town.supplies.bags;
+    const [bag] = room.live.town.systems.finds.bags;
     if (!bag) throw new Error("no bag");
-    mirror.grab(at(0), bag);
+    mirror.systems.finds.picksUp(at(0), bag);
     room.run(0.4);
-    expect(room.live.town.bags).toHaveLength(1);
+    expect(room.live.town.systems.finds.marks).toHaveLength(1);
   });
 });

@@ -7,9 +7,9 @@ import { describe, expect, test } from "vitest";
 import type { Find } from "../shops/finds";
 import type { Drop } from "./drop";
 import type { Guest, Hero } from "./guest";
-import { MOST_DROPPED, Supplies } from "./supplies";
+import { Finds, MOST_DROPPED } from "./supplies";
 import type { Town } from "./town";
-import { earn, leaveBag } from "./town/guests";
+import { earn } from "./town/guests";
 
 type Spot = { x: number; y: number };
 /** No street anywhere: the pavement is where the dice said, and then nothing lies there. */
@@ -32,11 +32,10 @@ function paper(pavement: (x: number, y: number) => Spot = NOWHERE, root = "a cit
       handed: (who: Guest) => told.push(["handed", who.id]),
     },
   } as unknown as Town;
-  const supplies = new Supplies(town);
-  Object.assign(town, { supplies });
+  const supplies = new Finds(town);
   /** They put down so much there, or lose it. */
   const leaves = (who: Guest, much: number, x = who.hero.x, y = who.hero.y) =>
-    leaveBag(town, who, much, x, y);
+    supplies.leaveBag(who, much, x, y);
   /** Somebody comes in there. `uses`: what they have a use for. */
   const comes = (id: string | undefined, x: number, y = 0, uses = (_: Find) => true) => {
     const hero = { x, y, h: 0, z: 0, down: 0, car: null, rides: null } as unknown as Hero;

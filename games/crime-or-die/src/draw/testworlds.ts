@@ -132,7 +132,7 @@ function fight(s: Studio, city: City): Picture {
     { ...pool, x: x - 9, y: y + 7, behind: "smoke" },
   );
   for (const [k, what] of (["cash", "health", "pistol"] as const).entries()) {
-    town.supplies.drop(what, { x: x - 4 - k * 2, y: y - 4, h: 0 }, { much: 50 });
+    town.systems.finds.drop(what, { x: x - 4 - k * 2, y: y - 4, h: 0 }, { much: 50 });
   }
   for (const [k, arm] of (["rocket", "grenade", "molotov", "teddy"] as const).entries()) {
     const from = { x: x + 1, y: y - 6 - k, h: 0, dir: 0.4 };
@@ -339,7 +339,7 @@ function shop(s: Studio): Picture {
       ...{ shop: id, arm: numberOfArm("flamer"), blow: { part: 0.4, side: 1 } },
     }),
   ];
-  town.supplies.drop("cash", { x: x + 1, y: y + 1, h: 0 }, { much: 50, shop: id });
+  town.systems.finds.drop("cash", { x: x + 1, y: y + 1, h: 0 }, { much: 50, shop: id });
   town.mess.splash(x, y, 3, 0);
   s.run(0.05);
   const line = [
@@ -402,7 +402,7 @@ function station(s: Studio, city: City, system: string, hour: number): Picture {
   const { mess } = town;
   mess.splash(x, y, 3, 0);
   town.effects.push({ kind: "money", x, y, h, since: town.now - 0.3, size: 1, place: mess.place });
-  town.supplies.drop("cash", { x: x + 1, y, h }, { much: 50, shop: me.shop });
+  town.systems.finds.drop("cash", { x: x + 1, y, h }, { much: 50, shop: me.shop });
   s.view.others = [friend(1, x + 2, y, { state: "station", h, shop: me.shop })];
   // What flies and burns there, and an officer who came down after them.
   const { shop: hall, flow, fight: own } = me;
@@ -755,7 +755,7 @@ function everything(s: Studio, city: City): Picture {
   town.systems.fire.all.push({ ...burns, tree: { x: burns.x, y: burns.y } as never, car: null });
   town.leaveAgain({ id: 900, kind: "low", x: x - 7, y: y - 1, dir: 1.4 });
   town.effects.push({ kind: "money", x: x + 1, y: y + 1, since: town.now - 0.4, size: 1 });
-  town.supplies.drop("cash", { x: x - 4, y: y - 4, h: 0 }, { much: 50 });
+  town.systems.finds.drop("cash", { x: x - 4, y: y - 4, h: 0 }, { much: 50 });
   const pool = { h: 0, left: 5, by: null, shop: 0, wide: 2.6 };
   town.shells.pools.push({ ...pool, x: x + 6, y: y - 5 });
   const from = { x: x + 1, y: y - 6, h: 0, dir: 0.4 };

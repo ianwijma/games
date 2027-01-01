@@ -175,7 +175,7 @@ describe("more than fits in one message", () => {
       town.leaveAgain({ id: 100 + k, kind: "box", x: SEA.x - k, y: SEA.y + 9, dir: 0 });
     }
     for (let k = 0; k < 60; k++) {
-      town.supplies.drop("cash", { x: SEA.x + k, y: SEA.y, h: 0 }, { much: 10 + k });
+      town.systems.finds.drop("cash", { x: SEA.x + k, y: SEA.y, h: 0 }, { much: 10 + k });
     }
     const bodies = Array.from({ length: 14 }, (_, k) => drives(room, 20 + k));
     const walkers = Array.from({ length: 130 }, (_, k) => walks(room, 1 + k / 10));
@@ -195,7 +195,7 @@ describe("more than fits in one message", () => {
       for (const id of withLooks(near.walkers)) often.set(`w${id}`, (often.get(`w${id}`) ?? 0) + 1);
     };
     counts(first);
-    for (const list of [town.loose, town.trailers, town.supplies.all]) list.length = 0;
+    for (const list of [town.loose, town.trailers, town.systems.finds.all]) list.length = 0;
     flow.people.walkers.length = 40;
     for (let k = 0; k < 12; k++) counts(hears());
     const { bodies: cars, walkers: folk } = hears();
@@ -235,8 +235,8 @@ describe("a town with everything in it", () => {
     Object.assign(ann.law, { heat: 2, seen: true, grip: 0.25, known: 60 });
     Object.assign(ann, { money: 4321, helped: 3, jails: 1, done: 17, armour: 55 });
     town.systems.fire.all.push({ ...SEA, h: 2, left: 20, water: 1, tree: "tree:1" } as never);
-    town.supplies.drop("pistol", { x: SEA.x + 2, y: SEA.y + 2, h: 0 });
-    town.supplies.drop("cash", { x: SEA.x + 3, y: SEA.y, h: 0 }, { much: 99, whose: "ann" });
+    town.systems.finds.drop("pistol", { x: SEA.x + 2, y: SEA.y + 2, h: 0 });
+    town.systems.finds.drop("cash", { x: SEA.x + 3, y: SEA.y, h: 0 }, { much: 99, whose: "ann" });
     ann.pose = pose({ state: "along", health: 42.4 });
     bo.pose = pose({ state: "drive", arm: 2, blows: 7, sound: 5 });
     holds("everything: ann", inLines(room.text("ann")));
