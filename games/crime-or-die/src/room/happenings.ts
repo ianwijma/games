@@ -12,6 +12,7 @@ import type { Happenings, Happens } from "./happening";
 import type { HeadParts } from "./head";
 import { EVENTS } from "./mirror/events";
 import type { ThisPage } from "./mirror/piece";
+import { SHELLS } from "./mirror/shells";
 import type { NamesIn, Some, WrongFor } from "./table";
 import type { TownEvent } from "./wire/events";
 
@@ -22,6 +23,7 @@ const LIST = [
   BURGLARY,
   HIT_NEWS,
   HOLDUPS,
+  SHELLS,
 ] as const;
 
 /**

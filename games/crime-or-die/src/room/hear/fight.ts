@@ -1,7 +1,5 @@
-/** Blows, shots and fire: on people, on cars, on each other and on whoever is in a shop. */
-import { ARMS_INSIDE, armOf, NONE } from "../../people/arms";
-import { isTank } from "../../play/army";
-import { carOf } from "../../play/guest";
+/** Blows, shots and fire: on people, on cars, on each other and on whoever is in a shop. What flies by itself: `shells.ts`. */
+import { ARMS_INSIDE, armOf } from "../../people/arms";
 import type { Line } from "../../play/seats";
 import type { Handlers } from "../handler";
 
@@ -44,24 +42,6 @@ export const FIGHT = {
     const o = host.guests.get(to);
     if (!o || o === v || !town.friendlyFire || !host.isInReach(v, o)) return;
     town.events.push({ k: "burn", to, by: v.id, much });
-  },
-  launch(host, v, r) {
-    const { town } = host;
-    const { hero } = v;
-    const [, arm, x, y, h, dir, far] = r;
-    const own = armOf(arm);
-    // Only what they have, from where they are, and no further than it goes.
-    if (own.mounted ? !isTank(hero.car) : (v.gear[arm] ?? NONE) < 0) return;
-    // Out of a shop it begins at the window.
-    const out = host.isOut(v, x, y);
-    const begun = Math.hypot(x - hero.x, y - hero.y);
-    if (begun > (out ? own.reach : host.armOf(v))) return;
-    const from = { x, y, h, dir };
-    const car = carOf(hero);
-    const goes = Math.min(far, own.reach - (out ? begun : 0) + (car ? car.long / 2 : 0));
-    town.launch(v, arm, from, goes, out);
-    const what = { arm, far: goes, shop: out ? 0 : v.shop, car: car?.id ?? 0 };
-    town.events.push({ k: "shell", by: v.id, ...what, ...from });
   },
   inside(host, v, r) {
     const { town } = host;

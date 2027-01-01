@@ -31,6 +31,7 @@ import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";
 import { LIFE } from "./hear/life";
 import { MONEY } from "./hear/money";
+import { SHELLS } from "./hear/shells";
 import type { Host } from "./part";
 import type { Some, WrongFor } from "./table";
 import type { Visitor } from "./visitor";
@@ -44,6 +45,7 @@ const LIST = [
   RACES,
   BREAKING,
   FIGHT,
+  SHELLS,
   FIRES,
   HELICOPTERS,
   MONEY,

@@ -3,7 +3,6 @@
  */
 import { blast, hasHeft } from "../../drive/heft";
 import { BOOM } from "../../play/bang";
-import { PATROL } from "../../play/officer";
 import type { Happenings } from "../happening";
 import type { ThisPage } from "./piece";
 
@@ -62,13 +61,6 @@ export const EVENTS = {
 
   shot(page, e) {
     page.me?.glimpse(e, e.arm, e.shop);
-  },
-  shell(page, e, myself) {
-    if (e.by === myself || !page.me) return;
-    const car = page.byId.get(e.car) ?? null;
-    // Of nobody who plays: then it is of the army.
-    const by = e.by === "" ? PATROL : null;
-    page.shells.launch(by, e.arm, e, e.far, page.me.near, e.shop, car);
   },
   /** In a shop: `see` is for on the street. */
   boom(page, e, myself) {

@@ -3,7 +3,7 @@
  * leaves on the street. On every page they only fly; what they do is for the town to say. No screen.
  */
 import { inBox, STEP } from "../drive/car";
-import { ARMS, armOf, type Flying, type Gun } from "../people/arms";
+import { ARMS, armOf, type Gun } from "../people/arms";
 import type { Walker } from "../traffic/walker";
 import { BROAD } from "./airborne";
 import { isSoldier } from "./army";
@@ -15,6 +15,15 @@ import type { Nearby } from "./nearby";
 import { roundAhead, trace } from "./shots";
 import type { Town } from "./town";
 
+/** What flies for a while before it does something, by the word that it has for that. */
+export type Flying = Exclude<Gun["shot"], "bullets" | "flame">;
+/** The word for what this weapon sends off, by its number. Null: bullets, a flame, or nothing at all. */
+export function fliesFrom(arm: number): Flying | null {
+  const { gun } = armOf(arm);
+  return !gun || gun.shot === "bullets" || gun.shot === "flame" ? null : gun.shot;
+}
+/** Metres that this weapon reaches, by its number. */
+export const reachOf = (arm: number): number => armOf(arm).reach;
 type Flight = NonNullable<Gun["flies"]>;
 const ofEach = <T>(what: (flies: Flight) => T) =>
   Object.fromEntries(
@@ -117,8 +126,8 @@ export class Shells {
   private ticks = 0;
   constructor(protected readonly town: Town) {}
 
-  /** Somebody who plays sends off a rocket or a burning bottle, `far` metres. `out`: see `Town.launch`. */
-  shoots(by: Guest, arm: number, from: Muzzle, far: number, out: boolean) {
+  /** Somebody who plays sends off a rocket or a burning bottle, `far` metres. `out`: from the window on, out of the shop they are in. */
+  shoots(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
     this.launch(by, arm, from, far, by.near, out ? 0 : by.shop, carOf(by.hero));
   }
   /** From now on it flies, whoever it is from. On a page too, when that heard of it. */
@@ -131,13 +140,13 @@ export class Shells {
     shop: number,
     out: Loose | null = null,
   ) {
-    const { gun } = armOf(arm);
-    if (!gun || gun.shot === "bullets" || gun.shot === "flame") return;
+    const what = fliesFrom(arm);
+    if (what === null) return;
     const { x, y, h, dir } = from;
     // Nobody drives into their own rocket.
     const rush = out ? Math.max(0, out.vx * Math.cos(dir) + out.vy * Math.sin(dir)) : 0;
     const flies = { x, y, h, dir, far, gone: 0, lies: 0, rests: 0, rush };
-    this.all.push({ what: gun.shot, by, near, shop, out, ...flies });
+    this.all.push({ what, by, near, shop, out, ...flies });
   }
 
   step() {

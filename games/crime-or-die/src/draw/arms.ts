@@ -1,10 +1,19 @@
 /** What comes out of guns, and fire on the street. One gun: `gun.ts`. What lies there to pick up: `features/finds/draw.ts`. */
-import { ARMS, type ArmId, armOf, comesDown, type Flying, numberOfArm } from "../people/arms";
+import { ARMS, type ArmId, armOf, comesDown, numberOfArm } from "../people/arms";
 import { FLASH, MUZZLE } from "../play/fight/numbers";
 import { carOf } from "../play/guest";
 import type { Loose } from "../play/loose";
 import type { Muzzle } from "../play/muzzle";
-import { FUSE, fuseOf, highAt, POOL, type Shell, spotOf, wideOf } from "../play/shells";
+import {
+  type Flying,
+  FUSE,
+  fuseOf,
+  highAt,
+  POOL,
+  type Shell,
+  spotOf,
+  wideOf,
+} from "../play/shells";
 import { outOf } from "../play/shots";
 import type { World } from "../play/world";
 import type { Flow } from "../traffic/flow";
@@ -84,7 +93,7 @@ interface InTheAir {
  */
 function ticks(
   { life, clock, shell: { h, dir, what, lies }, x, y, z, turned }: InTheAir,
-  id: ArmId,
+  id: "grenade" | "teddy",
   is: {
     from: number;
     times: number;
