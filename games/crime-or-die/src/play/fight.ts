@@ -3,39 +3,19 @@
  * on whom or what. What that does to the town is in `town.ts`, the weapons themselves are in `people/arms.ts`, and the
  * way of a bullet is in `shots.ts`. No screen.
  */
-import { inBox, STEP, turnTo } from "../drive/car";
+import { STEP, inBox, turnTo } from "../drive/car";
 import { hash, unit } from "../map/num";
-import {
-  ARMS,
-  ARMS_INSIDE,
-  type Arm,
-  type ArmId,
-  armOf,
-  type Carry,
-  comesDown,
-  FLOORS,
-  type Gear,
-  type Gun,
-  inOrder,
-  isThrown,
-  mostFor,
-  NONE,
-  numberOfArm,
-  START,
-  takesBullets,
-} from "../people/arms";
+import { ARMS, ARMS_INSIDE, FLOORS, NONE, START, armOf, comesDown, inOrder, isThrown, mostFor, numberOfArm, takesBullets, type Arm, type ArmId, type Carry, type Gear, type Gun } from "../people/arms";
 import type { Friend } from "../people/health";
-import type { Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import type { Piece } from "../shops/pieces";
-import type { Walker } from "../traffic/walker";
 import { BROAD } from "./airborne";
 import { CANNON, isTank, paddingOf } from "./army";
 import { boxesOf } from "./boxes";
 import { give, never, put, refill, wear } from "./fight/bullets";
 import { CLOSE_BY, LINGERS, MOST_TRACES } from "./fight/numbers";
 import { mans, shooting, winding } from "./fight/trigger";
-import { groupOf, nextOf, type Only, pickOf } from "./groups";
+import { groupOf, nextOf, pickOf, type Only } from "./groups";
 import { carOf } from "./guest";
 import { APART } from "./height";
 import type { End } from "./lives";
@@ -43,30 +23,13 @@ import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb } from "./nearby";
 import { Part } from "./part";
-import { type Line, lineThrough } from "./seats";
-import { fuseOf, SPEED } from "./shells";
+import { lineThrough, type Line } from "./seats";
+import { SPEED, fuseOf } from "./shells";
 import { endOf, outOf, roundAhead, type Stop } from "./shots";
 import type { Shove } from "./shove";
-import { further, isAtStreet, leaves, wayOf } from "./ways";
+import { further, wayOf } from "./ways";
 import type { Wish, World } from "./world";
-
-/**
- * How another player has to be for a blow to land on them. "inside" and "gown" are on their feet in a building, and
- * "station" is that on a platform or its stairs.
- */
-const STANDS = new Set(["stand", "walk", "run", "climb", "help", "inside", "gown", "station"]);
-/** Somebody who does not play: on the street, or in a shop by their number there. */
-interface Somebody {
-  x: number;
-  y: number;
-  h: number;
-  walker?: Walker;
-  person?: number;
-  /** The shop they are in, when whoever hits them is not in there. */
-  place?: Company;
-}
-/** How far to each side somebody looks for who to hit, in radians, when they do not aim. */
-const AHEAD = 1.5;
+import { facing, folk, helped, mates, outdoors, rim, rivals, targets, type Somebody } from "./fight/around";
 
 /**
  * In a car: which gun comes out by itself, the first of these that they have bullets for. Everything with a `gun` that somebody can carry is
@@ -334,55 +297,31 @@ export class Fight extends Part {
   /** They let go of the button, but their arm is not ready yet. */
   lets = false;
 
-  /** The other players that something can land on. Never who sits in the same car: that counts as one (row 99). */
-  private get mates(): Friend[] {
-    const { friends, shop, town, safe } = this.me;
-    if (!town.friendlyFire || safe) return [];
-    return friends.filter((f) => STANDS.has(f.state) && f.shop === shop);
+  // --- Who is there, and whom they mean: see `fight/around.ts` ---
+
+  get mates(): Friend[] {
+    return mates(this);
   }
-  /** Those and the ones on the other side of a window: for what flies (feedback 344 and 345). */
-  private get rivals(): Friend[] {
-    const { friends, inside, hole, hall, town } = this.me;
-    const other = inside ? 0 : hall ? null : (hole?.id ?? null);
-    const { mates } = this;
-    if (other === null || !town.friendlyFire || this.me.safe) return mates;
-    return [...mates, ...friends.filter((f) => STANDS.has(f.state) && f.shop === other)];
+  get rivals(): Friend[] {
+    return rivals(this);
   }
-  /** Everybody on the street whom they see through a window or the door of the shop they are in, for a gun. */
-  private get outdoors(): Somebody[] {
-    const { inside, flow, hero, town } = this.me;
-    const { gun, reach } = this.arm;
-    if (!inside || !gun || !isAtStreet(inside.unit)) return [];
-    return flow.people.walkers.flatMap((walker): Somebody[] => {
-      const { state, x, y, low, indoors } = walker;
-      const far = Math.hypot(x - hero.x, y - hero.y);
-      if (indoors || state === "fly" || state === "lie" || far > reach) return [];
-      const line = { x: hero.x, y: hero.y, h: hero.h, dir: Math.atan2(y - hero.y, x - hero.x) };
-      if (leaves(town.stands, inside.unit, line, far) === null) return [];
-      return [{ x, y, h: low, walker }];
-    });
+  get outdoors(): Somebody[] {
+    return outdoors(this);
   }
-  /** Metres from their middle to where their own car ends that way. On their feet: none. */
-  private rim(dir: number): number {
-    const car = carOf(this.me.hero);
-    return car ? endOf(car, dir) : 0;
+  rim(dir: number): number {
+    return rim(this, dir);
   }
-  /** Everybody on their feet who does not play: on the street, or in the shop or the station they are in. */
-  private get folk(): Somebody[] {
-    const { company, flow, hole } = this.me;
-    const within = (place: Company, more: Pick<Somebody, "place"> = {}) =>
-      place.people.flatMap((p, person): Somebody[] => {
-        if (p.down > 0) return [];
-        const [x, y] = place.toMap(p.a, p.b);
-        return [{ x, y, h: place.heightOf(p), person, ...more }];
-      });
-    const onFeet = (walker: Walker): Somebody[] => {
-      const { state, x, y, low } = walker;
-      return state === "fly" || state === "lie" ? [] : [{ x, y, h: low, walker }];
-    };
-    if (company) return [...within(company), ...this.me.raiders.flatMap(onFeet)];
-    const out = flow.people.walkers.flatMap(onFeet);
-    return hole ? [...out, ...within(hole, { place: hole })] : out;
+  get folk(): Somebody[] {
+    return folk(this);
+  }
+  targets(reach: number): { far: number; to: number }[] {
+    return targets(this, reach);
+  }
+  facing(): number {
+    return facing(this);
+  }
+  helped(aim: number): number {
+    return helped(this, aim);
   }
   /** Something of theirs lands on somebody who does not play. */
   private harm(
@@ -421,43 +360,6 @@ export class Fight extends Part {
     me.town.tearDown(piece.key, x, y, vx, vy, piece.kind.name, me);
     // Who guards the place comes for them (decision 562).
     if (shop === me.inside) shop.panic(shop.toRoom(x, y), "blow", me.foeIn(shop), "runs");
-  }
-  /** Everybody who stands on this floor, and how far away and which way that is. */
-  targets(reach: number): { far: number; to: number }[] {
-    const { hero } = this.me;
-    const { flying } = this.me.town.systems.helicopters;
-    // Whoever aims at the helicopter with a thumb gets some help too.
-    const { gun, mounted } = this.arm;
-    const air = flying && !flying.falls && !this.me.company && gun && !mounted ? [flying] : [];
-    const up = air.map(({ x, y }) => ({ x, y, h: hero.h }));
-    const all = [...this.folk, ...this.outdoors, ...this.mates, ...up];
-    return all.flatMap(({ x, y, h }) => {
-      const [dx, dy] = [x - hero.x, y - hero.y];
-      const [far, to] = [Math.hypot(dx, dy), Math.atan2(dy, dx)];
-      return far < reach + this.rim(to) && Math.abs(h - hero.h) <= APART ? [{ far, to }] : [];
-    });
-  }
-  /** Which way a blow goes when they do not aim: at who stands closest in front of them, or straight on. */
-  facing(): number {
-    const { hero } = this.me;
-    const { gun, reach } = this.arm;
-    const ahead = Math.atan2(hero.dy, hero.dx);
-    // Out of a car they shoot to every side.
-    const wide = carOf(hero) ? Math.PI : gun ? AHEAD / 2 : AHEAD;
-    // Whoever is just out of reach for a fist is worth turning to as well.
-    const [best] = this.targets(gun ? reach : reach + 0.7)
-      .filter((t) => Math.abs(turnTo(ahead, t.to)) <= wide)
-      .sort((a, b) => a.far - b.far);
-    return best?.to ?? ahead;
-  }
-  /** Bends to whoever is closest to where they aim, when that is only a little off. */
-  helped(aim: number): number {
-    const { reach, wide } = this.arm;
-    const off = (t: { to: number }) => Math.abs(turnTo(aim, t.to));
-    const [best] = this.targets(reach)
-      .filter((t) => off(t) < wide)
-      .sort((a, b) => off(a) - off(b));
-    return best?.to ?? aim;
   }
 
   // --- Shooting ---
