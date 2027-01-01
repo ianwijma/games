@@ -336,18 +336,22 @@ describe("what is not loose yet", () => {
     lists.floaters.mockReturnValue([round as never]);
     const kerb = { ...beside(vehicleOf("bobber"), near), dx: C, dy: S, what: "car", h: 0 };
     me.near.kerbs = [{ ...kerb, key: "it" } as Kerb];
-    const gets = () => [first, second, off, pier].indexOf(me.within()?.get() as Loose);
-    expect(gets()).toBe(0);
+    const gets = () =>
+      wordFor(me.within()?.get(), { first, second, "on its round": off, "at its pier": pier });
+    expect(gets()).toBe("first");
     town.remove(first);
-    expect(gets()).toBe(1);
+    expect(gets()).toBe("second");
     town.remove(second);
-    expect(gets()).toBe(2);
+    expect(gets()).toBe("on its round");
     // Only from further than that leap the closest one counts.
     Object.assign(round, beside(size, LEAPS + 0.1));
-    expect(gets()).toBe(3);
+    expect(gets()).toBe("at its pier");
     lists.floaters.mockReturnValue([]);
-    expect(gets()).toBe(3);
+    expect(gets()).toBe("at its pier");
   });
+  /** What a boat is called in a test, so one that is red does not print all of it. */
+  const wordFor = (one: unknown, names: Readonly<Record<string, Loose>>) =>
+    Object.keys(names).find((name) => names[name] === one) ?? "none of them";
 
   test("the wheel of a ferry that they stand at goes before every boat within a leap, and that of a loose ship before both", () => {
     const { me, hero, town, loose } = start();
@@ -355,7 +359,7 @@ describe("what is not loose yet", () => {
     vi.spyOn(town.systems.ships, "ferryUnder").mockReturnValue({ n: 3 } as never);
     vi.spyOn(town.systems.ships, "atWheel").mockReturnValue(true);
     vi.spyOn(town, "offLine").mockReturnValue(ferry);
-    expect(me.within()?.get()).toBe(ferry);
+    expect(wordFor(me.within()?.get(), { boat, ferry })).toBe("ferry");
     const ship = loose("debtor", -5);
     const vessel = { car: ship, holds: () => true, atHelm: () => true, carries: () => true };
     vi.spyOn(town.systems.ships, "of").mockImplementation(
@@ -363,7 +367,9 @@ describe("what is not loose yet", () => {
     );
     // The boat is loose for longer, and right beside them: that makes no difference.
     expect([town.loose.indexOf(boat), town.loose.indexOf(ship)]).toEqual([0, 1]);
-    expect([me.within()?.get(), hero.car]).toEqual([ship, null]);
+    expect(wordFor(me.within()?.get(), { boat, ferry, ship })).toBe("ship");
+    // It only looks: they are in none of them yet.
+    expect(hero.car === null).toBe(true);
   });
 
   test("a car in the traffic that hardly moves, and a bus", () => {
