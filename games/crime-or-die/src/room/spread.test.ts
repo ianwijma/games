@@ -52,7 +52,7 @@ describe("fire in a shop, in a room", () => {
     room.run(0.2);
     a.wish = {};
     room.run(9);
-    expect(room.live.town.spread.all.length).toBeGreaterThan(0);
+    expect(room.live.town.systems.fire.spread.all.length).toBeGreaterThan(0);
     expect(fires(a)).toBeGreaterThan(0);
     expect(a.me.town.flames.every((p) => !p.behind)).toBe(true);
     expect(fires(b)).toBeGreaterThan(0);
@@ -66,11 +66,11 @@ describe("fire in a shop, in a room", () => {
   test("when a wall burns, the street sees flames on it and not only smoke", () => {
     const { town } = room.live;
     const { x, y } = a.me.hero;
-    town.spread.light(x, y, 0, a.me.shop, 9, 1, null);
+    town.systems.fire.spread.light(x, y, 0, a.me.shop, 9, 1, null);
     room.run(0.6);
     const seen = b.me.town.flames.filter((p) => p.behind === "wall");
     expect(seen.length).toBeGreaterThan(0);
-    const real = town.spread.walls;
+    const real = town.systems.fire.spread.walls;
     for (const p of seen) {
       const same = real.find((w) => Math.hypot(w.x - p.x, w.y - p.y) < 0.2);
       expect(same).toBeDefined();
@@ -85,7 +85,7 @@ describe("fire in a shop, in a room", () => {
   test("whoever stands in the flames burns", () => {
     const { town } = room.live;
     const { x, y } = a.me.hero;
-    town.spread.catches(x, y, 0, a.me.shop, 9, null);
+    town.systems.fire.spread.catches(x, y, 0, a.me.shop, 9, null);
     room.run(0.4);
     const [flame] = a.me.town.flames;
     if (!flame) throw new Error("Nothing burns");
@@ -98,12 +98,12 @@ describe("fire in a shop, in a room", () => {
   test("once it is down, both walk in from the street", () => {
     const { town } = room.live;
     const { x, y } = a.me.hero;
-    town.spread.catches(x, y, 0, a.me.shop, 9, null);
+    town.systems.fire.spread.catches(x, y, 0, a.me.shop, 9, null);
     // They wait outside until it is over.
     const at = outside(SHOP, 6);
     a.me.inside = null;
     Object.assign(a.me.hero, { x: at.x, y: at.y, ...still });
-    const own = () => town.spread.all.filter((f) => f.in.key === SHOP.key);
+    const own = () => town.systems.fire.spread.all.filter((f) => f.in.key === SHOP.key);
     // Nobody comes to put it out.
     room.live.flow.brigade.step = () => {};
     for (let k = 0; k < 60 && own().length > 0; k++) room.run(4);

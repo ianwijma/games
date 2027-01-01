@@ -85,10 +85,11 @@ const ASKED = {
   kindles: ["at", "n", "shop", "who"],
   shootsInto: ["who", "many", "who"],
   brawl: ["who", "n", "n", "blow", "who"],
-  light: ["who"],
   flash: ["n", "at"],
   bang: ["at", "who"],
 } as const satisfies Partial<Record<keyof Town, readonly string[]>>;
+/** And the fire in it. */
+const LIT = { light: ["who"] } as const;
 /** The same for whoever plays. */
 const OWN = { cracks: ["at", "n", "push"], booms: ["at"], offends: ["who", "n", "n"] } as const;
 
@@ -139,6 +140,11 @@ function stage(number: number) {
       // On the street, and in a shop by their number.
       if (name === "punch") struck.push(all[0]);
       if (name === "brawl") struck.push((all[0] as Inside).people[all[1] as number]);
+    });
+  }
+  for (const [name, kinds] of Object.entries(LIT)) {
+    vi.spyOn(town.systems.fire, name as "light").mockImplementation((...all: unknown[]) => {
+      log.push(`${name} ${say(kinds, all)}`);
     });
   }
   for (const [name, kinds] of Object.entries(OWN)) {
@@ -526,7 +532,11 @@ describe("what flies", () => {
     write("flash", (kind: string, x: number, y: number) => `${kind} ${spot(x, y)}`);
     write("throwsDown", (x: number, y: number) => spot(x, y));
     for (const name of ["catches", "light"] as const) {
-      vi.spyOn(town.spread, name).mockImplementation(((x: number, y: number, ...all: number[]) => {
+      vi.spyOn(town.systems.fire.spread, name).mockImplementation(((
+        x: number,
+        y: number,
+        ...all: number[]
+      ) => {
         log.push(`spread ${name} ${spot(x, y)} ${all.slice(0, 4).map(round).join(" ")}`);
       }) as never);
     }

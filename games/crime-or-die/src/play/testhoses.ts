@@ -14,6 +14,7 @@ import type { Walker } from "../traffic/walker";
 import type { Spot } from "./between";
 import type { Floor } from "./floor";
 import { Hoses } from "./hoses";
+import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
 import type { Nearby } from "./nearby";
 import { paperFire } from "./testfire";
@@ -28,11 +29,11 @@ export function paperHoses() {
   const p = paperFire();
   const loose: Loose[] = [];
   /** What stands round whoever asks: nothing, until a test puts something there. */
-  const near = { kerbs: [], wallsAt: () => [] as unknown[] };
+  const near = { kerbs: [] as Kerb[], wallsAt: () => [] as unknown[] };
   const people = { walkers: [] as Walker[] };
   Object.assign(p.flow, { people });
   const town = Object.assign(p.town, {
-    ...{ loose, spread: p.spread },
+    ...{ loose, systems: { fire: { spread: p.spread } } },
     around: () => near as unknown as Nearby,
     wayRound: (w: Spot & Walker, to: Spot, by: Nearby | null): Spot | null =>
       wayRound(town as unknown as Town, w, to, by),
@@ -69,6 +70,8 @@ export function paperHoses() {
   const tick = () => {
     p.flow.now += TICK;
     p.town.now += TICK;
+    // As in the game: in every step of the traffic it is a new list, with the same people in it.
+    people.walkers = [...people.walkers];
   };
   return {
     ...p,
@@ -90,6 +93,23 @@ export function paperHoses() {
         tick();
         const done = hoses.back(run);
         if (each?.(k * TICK) === true || done) return k * TICK;
+      }
+      return seconds;
+    },
+    /**
+     * More engines at once, as the fire brigade does it: one after the other in the same tick, and each is asked for what it is at. `each`:
+     * after every tick. It stops when that gives true.
+     */
+    both(
+      runs: readonly (readonly [Run, "works" | "back"])[],
+      seconds: number,
+      each?: (after: number) => unknown,
+    ): number {
+      const many = Math.round(seconds / TICK);
+      for (let k = 1; k <= many; k++) {
+        tick();
+        for (const [run, what] of runs) hoses[what](run);
+        if (each?.(k * TICK) === true) return k * TICK;
       }
       return seconds;
     },

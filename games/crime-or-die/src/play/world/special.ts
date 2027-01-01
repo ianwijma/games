@@ -46,7 +46,7 @@ export class Special extends Part {
     machines.follow(hero.car);
     if (hero.car.vehicle.name === "moleclaw") this.swing(hero.car, pushed);
     const cannon = hero.car.vehicle.name === "fire-engine" && hero.car.damage < 100;
-    if (wish.special && cannon) this.me.jet = this.me.town.spray(hero.car);
+    if (wish.special && cannon) this.me.jet = this.me.town.systems.fire.spray(hero.car);
   }
 
   /** The arm of a digger goes round once and takes along whatever stands there. */

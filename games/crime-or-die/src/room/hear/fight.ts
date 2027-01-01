@@ -82,11 +82,6 @@ export const FIGHT = {
     if (!w || Math.hypot(w.x - hero.x, w.y - hero.y) > host.reachOf(v)) return;
     town.torch(w, r[2], r[3], v);
   },
-  light(host, v, r) {
-    const { town } = host;
-    const k = v.near.kerbs.find((o) => o.key === r[1] && o.what === "tree");
-    if (k) town.light(k);
-  },
   kindle(host, v, r) {
     const { town } = host;
     const { hero } = v;

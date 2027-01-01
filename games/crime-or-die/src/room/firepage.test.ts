@@ -49,15 +49,15 @@ test("somebody in the flames burns on this page at once, for as long as the news
 
 test("a tree goes up once in two seconds too, and does not burn here before there is news of it", () => {
   const { mirror } = page;
-  for (const key of ["thing:1", "thing:1", "thing:2"]) mirror.light(tree(key));
+  for (const key of ["thing:1", "thing:1", "thing:2"]) mirror.systems.fire.light(tree(key));
   mirror.now += 2.01;
-  mirror.light(tree("thing:1"));
+  mirror.systems.fire.light(tree("thing:1"));
   expect(sent()).toEqual([
     ["light", "thing:1"],
     ["light", "thing:2"],
     ["light", "thing:1"],
   ]);
-  expect(mirror.fires).toEqual([]);
+  expect(mirror.systems.fire.all).toEqual([]);
 });
 
 test("it remembers sixty of those, and then begins anew", () => {
@@ -83,7 +83,7 @@ test("the end of a flamethrower's flame goes up four times a second at most, whe
     ["kindle", ...at(1)],
     ["kindle", ...at(3)],
   ]);
-  expect(mirror.spread.all).toEqual([]);
+  expect(mirror.systems.fire.spread.all).toEqual([]);
 });
 
 test("the water of their own engine is only to look at: it puts nothing out here", () => {
@@ -103,10 +103,10 @@ test("the water of their own engine is only to look at: it puts nothing out here
     tree: tree("a"),
     car: null,
   };
-  mirror.fires.push(own);
+  mirror.systems.fire.all.push(own);
   mirror.shells.pools.push({ x, y, h: 0, left: 7, by: null, shop: 0, wide: 2.6 });
-  const jet = mirror.spray(engine);
-  expect(jet).toEqual(mirror.jetOf(engine));
+  const jet = mirror.systems.fire.spray(engine);
+  expect(jet).toEqual(mirror.systems.fire.jetOf(engine));
   expect(Math.hypot(jet.tx - jet.x, jet.ty - jet.y)).toBeCloseTo(19, 6);
   expect([own.water, mirror.shells.pools[0]?.left]).toEqual([4, 7]);
   expect(sent()).toEqual([]);
@@ -114,15 +114,15 @@ test("the water of their own engine is only to look at: it puts nothing out here
 
 test("hoses are those of the last news, whoever asks", () => {
   const { mirror } = page;
-  expect(mirror.hosesFor()).toEqual([]);
+  expect(mirror.systems.fire.hosesFor()).toEqual([]);
   const hoses = [{ line: [near(1, 1), near(2, 2)], spray: near(3, 3) }];
   page.hears(101, 101, packNear(quiet({ hoses })).text, "", []);
-  const [hose] = mirror.hosesFor();
+  const [hose] = mirror.systems.fire.hosesFor();
   expect(hose?.line).toHaveLength(2);
   expect(hose?.spray?.x).toBeCloseTo(near(3, 3).x, 1);
   // Nothing in the next message: then they are gone.
   page.hears(102, 102, packNear(quiet({})).text, "", []);
-  expect(mirror.hosesFor()).toEqual([]);
+  expect(mirror.systems.fire.hosesFor()).toEqual([]);
 });
 
 test("where there is news of fire, a bottle that came down there is gone", () => {

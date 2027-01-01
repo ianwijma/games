@@ -57,8 +57,9 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
     ({ town }) => town,
     "suspects caught respray moors jumped board " +
       "rideAlong meet catchUp harms boards shove batter runDown knockDown smash trample tearDown " +
-      "uncouple unloads sell mend unknown punch dent shootsInto flash launch tally torch light kindles leaveBag",
+      "uncouple unloads sell mend unknown punch dent shootsInto flash launch tally torch kindles leaveBag",
   ],
+  [({ town }) => town.systems.fire, "light"],
   [({ town }) => town.systems.casinos, "sit stand ask throws cough"],
   [({ town }) => town.systems.holdups, "begins ends"],
   [({ town }) => town.supplies, "grab"],

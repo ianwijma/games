@@ -132,9 +132,9 @@ describe("what a drawer leaves to others", () => {
     const before = sizeOf(drawn());
     const { x, y } = me.hero;
     const fire = { x, y, h: 0, high: 2, size: 2, since: me.now, left: 9, water: 9, car: null };
-    me.town.fires.push({ ...fire, tree: null });
+    me.town.systems.fire.all.push({ ...fire, tree: null });
     expect(sizeOf(drawn())).toBe(before);
-    me.town.fires.push({ ...fire, tree: { x, y } as never });
+    me.town.systems.fire.all.push({ ...fire, tree: { x, y } as never });
     expect(sizeOf(drawn())).toBeGreaterThan(before);
   });
 

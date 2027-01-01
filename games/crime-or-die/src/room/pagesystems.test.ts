@@ -141,6 +141,14 @@ const ON_A_PAGE: {
   // Their own car breaks what it hits on the page too, at once. What goes up is each thing that breaks: `tearDown` of `Mirror`. No
   // explosion runs on a page, so nobody asks one for `wrecks`.
   drivein: { over: "same", breakIn: "same", ram: "same", wrecks: "same" },
+  fire: {
+    ...{ light: "page", spray: "page", hosesFor: "page", hears: "page" },
+    // Where that water goes is the same everywhere.
+    jetOf: "same",
+    // For the owner's device alone, as all that moves in its `spread` and `hoses`. Of a tree a page hears that it burns, and of a wreck it sees
+    // that by the car.
+    ...{ kindle: "same", blaze: "same" },
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
@@ -171,7 +179,7 @@ test("a picture, a break and a night of a page go in the order of the game", () 
     ...["traffic.forgets", "street.forgets", "docks.forgets", "rafts.forgets"],
   ]);
   expect(called(NIGHTS)).toEqual([
-    ...["docks.overnight", "fires.splice(0)", "effects.splice(0)", "shells.overnight"],
+    ...["docks.overnight", "fire.all.splice(0)", "effects.splice(0)", "shells.overnight"],
     ...["mess.clean", "dealers.overnight", "callers.forgets"],
   ]);
 });

@@ -246,7 +246,7 @@ export class Shells {
         town.burst({ x, y, h }, bang, by, null, s.out);
       } else town.boom(x, y, h, shop, by, FLIGHTS[s.what].inside);
       // Whatever is left there burns.
-      if (party) town.spread.catches(x, y, h, shop, 4, by);
+      if (party) town.systems.fire.spread.catches(x, y, h, shop, 4, by);
       return;
     }
     // Off the deck of a ship it falls down to the sea.
@@ -277,7 +277,7 @@ export class Shells {
       if (p.left <= 0) {
         this.pools.splice(this.pools.indexOf(p), 1);
         // On a bare floor it still finds something that burns.
-        this.town.spread.catches(p.x, p.y, p.h, p.shop, FINDS, p.by);
+        this.town.systems.fire.spread.catches(p.x, p.y, p.h, p.shop, FINDS, p.by);
       } else if (now) this.scorch(p);
     }
   }
@@ -286,7 +286,7 @@ export class Shells {
     const { town } = this;
     const near = (o: { x: number; y: number }, more = 0) =>
       Math.hypot(o.x - p.x, o.y - p.y) < POOL + more;
-    town.spread.light(p.x, p.y, p.h, p.shop, p.wide * 0.6, LIGHTS, p.by);
+    town.systems.fire.spread.light(p.x, p.y, p.h, p.shop, p.wide * 0.6, LIGHTS, p.by);
     // The people in a shop burn on the page of who threw it: see `World`. But not who came in from the street.
     if (p.shop !== 0) {
       town.throwsDown(p.x, p.y, p.shop, POOL * 0.7, p.by);
@@ -298,7 +298,7 @@ export class Shells {
     const kerbs = town.closest(p.x, p.y)?.guest.near.kerbs ?? [];
     for (const k of [...kerbs]) {
       if (Math.abs(k.h - p.h) > 1) continue;
-      if (k.what === "tree" && near(k, 0.5)) town.light(k);
+      if (k.what === "tree" && near(k, 0.5)) town.systems.fire.light(k);
       else if (k.what === "car" && near(k, 0.6)) town.unpark(k);
     }
     for (const b of [...town.flow.bodies]) {

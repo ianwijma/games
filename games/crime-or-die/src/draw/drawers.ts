@@ -27,8 +27,7 @@ import { OIL } from "../features/oil/draw";
 import { RACES } from "../features/races/draw";
 import { RAFTS, STUMPS } from "../features/rafts/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
-import { drawJets, drawTreeFires } from "./brigade";
-import { drawHoses } from "./burning";
+import { HOSES, JETS, TREES } from "./brigade";
 import { drawDealers } from "./dealers";
 import { drawEffects } from "./effects";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
@@ -80,8 +79,8 @@ export const NAMED = {
   hits: { street: ({ life, world, clock }) => drawHits(life, world, clock) },
   races: RACES,
   loose: { street: ({ life, world, others, clock }) => drawLoose(life, others, world, clock) },
-  treeFires: { street: ({ life, world, clock }) => drawTreeFires(life, world, clock) },
-  jets: { street: ({ life, world, clock }) => drawJets(life, world, clock) },
+  treeFires: TREES,
+  jets: JETS,
   trailers: { street: ({ life, world, clock }) => drawTrailers(life, world, clock) },
   effects: { street: effects, below: effects },
   halls: {
@@ -91,10 +90,7 @@ export const NAMED = {
   raiders: { below: ({ life, world, clock }) => drawRaiders(life, world, clock) },
   finds: { street: finds, below: inHall(finds) },
   pools: { street: pools, below: inHall(pools) },
-  hoses: {
-    street: ({ life, world, clock }) =>
-      drawHoses(life, world.flow, world.town.hosesFor(world), clock),
-  },
+  hoses: HOSES,
   till: HOLDUPS,
   strips: {
     street: ({ life, world, clock }) => {

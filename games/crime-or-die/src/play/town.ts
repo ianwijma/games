@@ -21,7 +21,6 @@ import type { Breaks } from "../shops/pieces";
 import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import { Body } from "../traffic/body";
-import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
@@ -35,12 +34,11 @@ import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import type { Dock } from "./docks";
 import type { BagMark, Drop } from "./drop";
-import { type Effect, type Fire, lastsFor, type Sight } from "./effects";
+import { type Effect, lastsFor, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import { type HoseLine, Hoses } from "./hoses";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
@@ -56,7 +54,6 @@ import { Shards } from "./shards";
 import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
-import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { Supplies } from "./supplies";
 import {
@@ -121,19 +118,7 @@ import {
   unpark,
 } from "./town/cars";
 import { crash, dent, meet, nick, rammed, wears } from "./town/crashing";
-import {
-  blaze,
-  fall,
-  flames,
-  hosesFor,
-  jetOf,
-  kindle,
-  kindles,
-  light,
-  scald,
-  spray,
-  torch,
-} from "./town/fire";
+import { fall, flames, kindles, scald, torch } from "./town/fire";
 import {
   around,
   bags,
@@ -205,7 +190,6 @@ export class Town {
   readonly loose: Loose[] = [];
   readonly trailers: Dropped[] = [];
   readonly effects: Effect[] = [];
-  readonly fires: Fire[] = [];
   /** Blood, fire and wreckage. */
   readonly mess = new Mess();
   readonly stands: Stands;
@@ -293,7 +277,7 @@ export class Town {
     flow.duty = () => {
       for (const go of TICKS) go(this);
     };
-    flow.brigade.hosing = this.hoses;
+    flow.brigade.hosing = this.systems.fire.hoses;
   }
   /** A page makes its own class of some of them: see `room/pagesystems.ts`. The constructor calls this, so it only makes them. */
   protected makesSystems(): Systems {
@@ -715,7 +699,8 @@ export class Town {
       // Whoever plays feels it on their own page.
       if (Math.abs(c.h) > ON_STREET && !this.driverOf(c)) this.rammed(c);
     }
-    this.blaze();
+    // By its name and in no list: every car of this step that explodes has by now, and what it set on fire counts from this step on.
+    this.systems.fire.blaze();
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i] as Effect;
@@ -1042,7 +1027,7 @@ export class Town {
   /** Who runs around on fire, until when, and who did it. */
   readonly torched = new Map<Walker, { until: number; by: Guest | null }>();
 
-  // --- Fire and water: see `town/fire.ts` ---
+  // --- Fire that is everybody's: see `town/fire.ts`. A building, trees and wrecks are in `systems.fire` ---
 
   torch(w: Walker, dx: number, dy: number, by: Guest | null) {
     return torch(this, w, dx, dy, by);
@@ -1050,32 +1035,14 @@ export class Town {
   fall() {
     return fall(this);
   }
-  light(tree: Kerb) {
-    return light(this, tree);
-  }
   scald(_friend: string, _much: number) {
     return scald(this, _friend, _much);
-  }
-  hosesFor(who: Pick<Guest, "shop" | "hero">): readonly HoseLine[] {
-    return hosesFor(this, who);
   }
   get flames(): Pool[] {
     return flames(this);
   }
   kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
     return kindles(this, x, y, h, shop, by);
-  }
-  kindle(tree: Kerb | null, car: Loose | null) {
-    return kindle(this, tree, car);
-  }
-  blaze() {
-    return blaze(this);
-  }
-  jetOf(car: Loose): Jet {
-    return jetOf(this, car);
-  }
-  spray(car: Loose): Jet {
-    return spray(this, car);
   }
 
   // --- What breaks, and what that pays: see `town/rubble.ts` ---
@@ -1131,13 +1098,8 @@ export class Town {
     return trample(this, cart, vx, vy, by);
   }
 
-  // --- Fire in a building: see `spread.ts` ---
-
-  readonly spread = new Spread(this);
   /** What an explosion does to the shops round it: their windows, who is behind those, and fire. */
   readonly shards = new Shards(this);
-  /** Firefighters who go in there with a hose: see `hoses.ts`. */
-  readonly hoses = new Hoses(this);
 
   // --- What an explosion does to walls, and what is not paid for yet: see `blows.ts` ---
 

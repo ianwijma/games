@@ -73,11 +73,11 @@ export class Depths {
   /** It goes in, when there is water below it. True: it just did. */
   takes(car: Loose): boolean {
     if (isBoat(car) || bobs(car) || fellIn(car) || !this.isOver(car)) return false;
-    const { police, fires } = this.town;
+    const { police, systems } = this.town;
     // Their car is gone, so whoever they had in the back is free, and somebody else comes.
     const unit = police.unitOf(car);
     if (unit instanceof Patrol) unit.car = null;
-    for (const f of fires) if (f.car === car) f.left = 0;
+    for (const f of systems.fire.all) if (f.car === car) f.left = 0;
     this.begins(car, car.damage < 100 || car.whole === true);
     car.next = CLIMBS;
     return true;

@@ -97,11 +97,11 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
   };
   const flames = around.closest(town.flames, 9, Number.POSITIVE_INFINITY);
   const burns = flames.filter((p) => seenAs(p) === "fire").slice(0, MOST_FLAMES);
-  const roofs = v.shop === 0 ? around.closest(town.spread.smoke, 9, MOST_SMOKE) : [];
+  const roofs = v.shop === 0 ? around.closest(town.systems.fire.spread.smoke, 9, MOST_SMOKE) : [];
   const smokes = [...flames.filter((p) => seenAs(p) === "smoke"), ...roofs]
     .slice(0, MOST_SMOKE)
     .map(({ x, y, h }) => ({ x, y, h, behind: "smoke" as const }));
-  const walls = v.shop === 0 ? around.closest(town.spread.walls, 9, MOST_WALLS) : [];
+  const walls = v.shop === 0 ? around.closest(town.systems.fire.spread.walls, 9, MOST_WALLS) : [];
   near.pools = [
     ...burns.map(({ x, y, h, wide, left, by }) => {
       return { x, y, h, left: Math.min(7, left), wide, mine: by === v };
@@ -111,16 +111,16 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
 }
 /** Trees that burn: one that is there already goes on from what it was here. */
 function hearFires(page: PageHost, list: Near["fires"]) {
-  const old = [...page.fires];
-  page.fires.length = 0;
+  const old = [...page.systems.fire.all];
+  page.systems.fire.all.length = 0;
   for (const f of list) {
     const same = old.find((o) => Math.hypot(o.x - f.x, o.y - f.y) < 0.5);
     if (same) {
-      page.fires.push(Object.assign(same, { left: f.left, water: f.water }));
+      page.systems.fire.all.push(Object.assign(same, { left: f.left, water: f.water }));
       continue;
     }
     const tree = { x: f.x, y: f.y, h: f.h } as Kerb;
-    page.fires.push({ ...f, tree, car: null, since: page.now, high: 4.4, size: 2.6 });
+    page.systems.fire.all.push({ ...f, tree, car: null, since: page.now, high: 4.4, size: 2.6 });
   }
 }
 /** Fire on the street, or in the shop they are in. Whatever came down there is gone then. */
@@ -135,7 +135,7 @@ function hearPools({ me, shells }: PageHost, list: Near["pools"], hearing: Heari
 }
 export const FIRES: WirePart<"fires"> = {
   near({ town }, _v, near, around) {
-    const trees = town.fires.filter((f) => f.tree && around.inside(f, 20));
+    const trees = town.systems.fire.all.filter((f) => f.tree && around.inside(f, 20));
     near.fires = trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water }));
   },
   pack: packFires,
@@ -164,11 +164,13 @@ export const POOLS: WirePart<"pools"> = {
 };
 export const HOSES: WirePart<"hoses"> = {
   near({ town }, v, near, around) {
-    near.hoses = town.hosesFor(v).filter(({ line }) => line.some((p) => around.inside(p, 6)));
+    near.hoses = town.systems.fire
+      .hosesFor(v)
+      .filter(({ line }) => line.some((p) => around.inside(p, 6)));
   },
   pack: packHoses,
   read: readHoses,
-  hear(page, { hoses }) {
-    page.lines = hoses;
+  hear({ systems }, { hoses }) {
+    systems.fire.hears(hoses);
   },
 };

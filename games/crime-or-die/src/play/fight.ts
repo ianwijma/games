@@ -811,7 +811,7 @@ export class Fight extends Part {
     }
     if (company && !out) return;
     const trees = near.kerbs.filter((k) => k.what === "tree");
-    for (const k of among(trees, (o) => o.h, 0.5)) town.light(k);
+    for (const k of among(trees, (o) => o.h, 0.5)) town.systems.fire.light(k);
     const car = stop.car?.();
     if (car) town.dent(car, arm.car, 0, 0, me);
   }
