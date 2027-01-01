@@ -1,7 +1,7 @@
 /**
  * Somebody who breaks into a room of a hotel: the lock that they pick, the room that they go through, and what they found. How long that
  * takes and what it gives is in `rules.ts`. Kicking a door in goes by itself, for whoever keeps walking against it: that is in
- * `play/indoors/rooms.ts`, with the rooms that are open for them. No screen.
+ * `features/hotels/player.ts`, with the rooms that are open for them. No screen.
  */
 import { STEP } from "../../drive/car";
 import type { Indoors } from "../../play/indoors";
