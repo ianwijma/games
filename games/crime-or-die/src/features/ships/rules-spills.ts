@@ -238,7 +238,7 @@ export class Spills {
       people.leave(w);
       town.flash("plunge", w.x, w.y, SWIMS + w.look.dice);
     }
-    for (const bag of town.supplies.all) {
+    for (const bag of town.systems.finds.all) {
       if (abs(bag.h - SHIP.deck) < 1.5 && inBox(ship, bag.x, bag.y, 1)) bag.h = 0;
     }
     // All the oil that was still in it.

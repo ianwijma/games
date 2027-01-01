@@ -10,7 +10,6 @@ import { hashText } from "../map/num";
 import { heightAt } from "../map/terrain";
 import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
-import type { Drop } from "../play/drop";
 import { lastsFor, SWIMS } from "../play/effects";
 import { DEALS, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
@@ -33,7 +32,6 @@ import type { Walker } from "../traffic/walker";
 import { happened } from "./happenings";
 import type { Gone } from "./head";
 import { type Followed, followed, hearsCar, nothing, PUSH, passesOn, rolls } from "./mirror/cars";
-import { FindsOnPage } from "./mirror/finds";
 import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
 import { StreetOnPage } from "./mirror/street";
@@ -97,8 +95,6 @@ const STRANGER: Guest = {
 export class Mirror extends Town {
   /** Who plays on this page. */
   me: World | null = null;
-  /** What lies about, and what they picked up of that. */
-  readonly finds: FindsOnPage = new FindsOnPage(this);
   /** What drives by itself, and who walks on the street. */
   readonly traffic: TrafficOnPage = new TrafficOnPage(this);
   readonly street: StreetOnPage = new StreetOnPage(this);
@@ -274,7 +270,7 @@ export class Mirror extends Town {
       this.reports.length = 0;
       [this.first, this.boarded, this.outed, this.paid] = [near.ack + 1, 0, 0, 0];
       [this.joined, this.systems.casinos.sat] = [0, 0];
-      this.finds.grabbed.clear();
+      this.systems.finds.grabbed.clear();
       // That they got into this one never arrived, and it has no number to ask for.
       const own = me?.hero.car;
       if (own && this.cars.get(own)?.id === 0) this.stepOut(own, near);
@@ -342,7 +338,7 @@ export class Mirror extends Town {
       later(this.paid),
       later(this.joined),
     ];
-    const { grabbed } = this.finds;
+    const { grabbed } = this.systems.finds;
     for (const [id, when] of grabbed) grabbed.set(id, later(when));
     this.first += more;
   }
@@ -847,21 +843,6 @@ export class Mirror extends Town {
   stats: Stats | null = null;
   asksStats() {
     this.send(["stats"]);
-  }
-  override get bags(): Near["bags"] {
-    return this.finds.sacks;
-  }
-  override leaveBag(_who: Guest, _much: number, x: number, y: number, lost = false) {
-    this.paid = this.send(["bag", x, y, lost]);
-  }
-  /** What is in it the town says a moment later. */
-  override grab(_who: Guest, bag: Drop) {
-    const { all } = this.supplies;
-    all.splice(0, all.length, ...all.filter((d) => d !== bag));
-    this.finds.grabbed.set(bag.id, this.send(["grab", bag.id]));
-  }
-  override rob(friend: string) {
-    this.send(["rob", friend]);
   }
   override respray(car: Loose, colour: Loose["colour"]) {
     super.respray(car, colour);

@@ -405,7 +405,7 @@ export function bagOn(o: Solids, z: number, clock: number) {
 }
 
 export function drawFinds(life: Layers, flow: Flow, world: World, clock: number) {
-  for (const { id, what, x, y, h, shop } of world.town.supplies.all) {
+  for (const { id, what, x, y, h, shop } of world.town.systems.finds.all) {
     if (shop !== world.shop) continue;
     // A bag lies where it fell. All the rest floats, because it is yours when you walk over it.
     const lies = what === "cash";

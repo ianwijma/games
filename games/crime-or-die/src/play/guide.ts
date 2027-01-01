@@ -28,7 +28,7 @@ export function follow(
     Object.assign(goal, { x: friend.x, y: friend.y, name: friend.name });
   }
   if (goal.bag !== undefined) {
-    const bag = town.bags.find((b) => b.id === goal.bag);
+    const bag = town.systems.finds.marks.find((b) => b.id === goal.bag);
     if (!bag) return "taken";
     const { x, y } = bag;
     if (Math.hypot(x - goal.x, y - goal.y) > SHIFTS) Object.assign(goal, { x, y });

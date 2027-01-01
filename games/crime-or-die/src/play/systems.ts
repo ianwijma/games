@@ -34,6 +34,7 @@ import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Desk } from "./police";
 import { Shells } from "./shells";
+import { Finds } from "./supplies";
 import type { Day } from "./theday";
 import type { Town } from "./town";
 
@@ -101,6 +102,7 @@ export const SYSTEM_CLASSES = {
   fire: Fires,
   glass: Glass,
   dealers: Dealers,
+  finds: Finds,
   desk: Desk,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
@@ -135,7 +137,7 @@ export const TICKS: readonly Step[] = [
 /** A step before the cars move. */
 export const BEFORE: readonly Step[] = [
   (town) => town.systems.dealers.step(),
-  (town) => town.supplies.step(),
+  (town) => town.systems.finds.step(),
   (town) => town.systems.shells.step(),
   (town) => town.systems.rafts.step(),
   // First it gets wider and its fire runs on. Then the ships leak more of it, catch fire and explode. And then it burns what lies in it,

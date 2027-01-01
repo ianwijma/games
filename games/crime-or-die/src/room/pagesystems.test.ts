@@ -161,6 +161,15 @@ const ON_A_PAGE: {
     // A page has no town of yesterday.
     inherits: "same",
   },
+  finds: {
+    // What somebody does with a bag goes up. Where they all lie the page heard.
+    ...{ leaveBag: "page", picksUp: "page", rob: "page", marks: "page", hears: "page" },
+    // Which bag they can reach: for who plays there, of those that the page knows of.
+    bagBy: "same",
+    // For the owner's device alone: what lies where, who has it, and what of that is in a save.
+    ...{ drop: "same", grab: "same", bagsFor: "same", isFree: "same" },
+    ...{ away: "same", keepAway: "same" },
+  },
   desk: {
     // There are no police on a page: how strong they are it heard, and what somebody does goes up. Flat tyres only the town says.
     ...{ forces: "page", policed: "page", suspects: "page", caught: "page", yields: "page" },
@@ -178,7 +187,7 @@ const replacedIn = (name: keyof Systems): string[] => {
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
     ...["dealers.follows", "leftWheel", "leftSeat", "docks.follows", "rollsOn", "shells.follows"],
-    ...["rafts.follows", "oil.follows", "depths.follows", "ships.drags([], bags)"],
+    ...["rafts.follows", "oil.follows", "depths.follows", "ships.drags([], finds.marks)"],
     ...["dirty", "fades"],
   ]);
 });
@@ -225,7 +234,7 @@ test("every system and every piece of a page has its line in the lists, and no l
   }
   const pieces = Object.entries(atSea().mirror).filter(([, v]) => v instanceof Piece);
   // Each feature that gets its folder takes its piece away, so this number only goes down.
-  expect(pieces.length).toBeGreaterThan(2);
+  expect(pieces.length).toBeGreaterThan(1);
   for (const [name, piece] of pieces) expect(withoutLine(name, piece)).toEqual([]);
 });
 
@@ -238,12 +247,12 @@ test("whoever forgets that line is called by name here", () => {
   expect(withoutLine("drivers", made, SYSTEM_CLASSES.drivers.prototype)).toEqual([
     ...["drivers.forgets: 0 lines and not 1", "drivers.overnight: 0 lines and not 1"],
   ]);
-  const finds = Object.assign(Object.create(atSea().mirror.finds), {
-    ...{ follows() {}, forgets() {}, overnight() {} },
+  // A piece of a page. It has a line for a break already.
+  const street = Object.assign(Object.create(atSea().mirror.street), {
+    ...{ follows() {}, overnight() {} },
   });
-  expect(withoutLine("finds", finds)).toEqual([
-    ...["finds.follows: 0 lines and not 1", "finds.forgets: 0 lines and not 1"],
-    "finds.overnight: 0 lines and not 1",
+  expect(withoutLine("street", street)).toEqual([
+    ...["street.follows: 0 lines and not 1", "street.overnight: 0 lines and not 1"],
   ]);
   // A line that stayed behind, and a word that the rules had first.
   expect(withoutLine("traffic", {})).toEqual(["traffic.forgets: 1 lines and not 0"]);
@@ -326,7 +335,7 @@ test("while a page is being made it is only asked for its systems", () => {
   }
   const page = new Page("ann", withQuays(pierCity(HERE.x + 20, HERE.y)));
   expect(asked).toEqual(["makesSystems"]);
-  expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(2);
+  expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(1);
 });
 
 test("a page walks its own list once in a step, and of the town only what begins one", () => {

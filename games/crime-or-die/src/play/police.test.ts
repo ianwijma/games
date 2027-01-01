@@ -670,7 +670,7 @@ describe("with friends", () => {
     const { me, town, police, run } = start();
     const { score } = me;
     const spot = { x: me.hero.x, y: me.hero.y, h: 0 };
-    town.supplies.drop("cash", spot, { much: 80 });
+    town.systems.finds.drop("cash", spot, { much: 80 });
     run(0.5);
     // Not by walking over it.
     expect(me.score).toBe(score);

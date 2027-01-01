@@ -31,7 +31,6 @@ import { policeOf } from "./branches";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Depths } from "./depths";
-import type { BagMark, Drop } from "./drop";
 import { type Effect, lastsFor, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
@@ -50,7 +49,6 @@ import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
 import { dogsOf, Strays } from "./strays";
-import { Supplies } from "./supplies";
 import {
   AFTER,
   BEFORE,
@@ -116,19 +114,16 @@ import { crash, dent, meet, nick, rammed, wears } from "./town/crashing";
 import { fall, flames, kindles, scald, torch } from "./town/fire";
 import {
   around,
-  bags,
   cameFrom,
   closest,
   driverOf,
   earn,
-  grab,
   harms,
   hasPassenger,
   hasSeat,
   holdsOthers,
   isHeld,
   jumped,
-  leaveBag,
   looseFrom,
   nearTo,
   numbered,
@@ -186,8 +181,6 @@ export class Town {
   readonly stands: Stands;
   readonly ground: Ground;
   readonly floors: Floors;
-  /** What lies on the street to pick up. */
-  readonly supplies: Supplies;
   /** Dogs that ran away from whoever walked them. */
   readonly strays = new Strays();
   /** Off, until whoever runs this town says how strong they are. */
@@ -235,7 +228,6 @@ export class Town {
       this.berths.clear();
     };
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
-    this.supplies = new Supplies(this);
     this.systems = this.makesSystems();
     flow.rescue.avoids = (w) => this.police.army.inWar(w);
     flow.people.glide = (w, dt) => {
@@ -329,15 +321,6 @@ export class Town {
   earn(who: Guest | null, much: number, x: number, y: number, found = false) {
     return earn(this, who, much, x, y, found);
   }
-  leaveBag(who: Guest, much: number, x: number, y: number, _lost = false) {
-    return leaveBag(this, who, much, x, y, _lost);
-  }
-  grab(who: Guest, bag: Drop) {
-    return grab(this, who, bag);
-  }
-  get bags(): readonly BagMark[] {
-    return bags(this);
-  }
   tuneOf(car: Loose): Tune {
     return tuned(this, car);
   }
@@ -372,7 +355,7 @@ export class Town {
   /** What damage pays by now: see `combo.ts`. */
   readonly combos = new Combos<Guest>();
 
-  // The town itself does nothing with these seven: they are for whoever keeps count of everybody, and a guest's page reports them.
+  // The town itself does nothing with these six: they are for whoever keeps count of everybody, and a guest's page reports them.
 
   /** Somebody bought something, or has other clothes or hair now. */
   pay(_price: number) {}
@@ -380,8 +363,6 @@ export class Town {
   lose(_much: number) {}
   /** An ambulance or the police take them: this life is over. For who counts what everybody did: see `lives.ts`. */
   ends(_how: End) {}
-  /** What a friend who is down has on them falls beside them, in a bag. */
-  rob(_friend: string) {}
   /** Somebody buys something with the money of the team: see `wallet`. */
   spends(_price: number) {}
   /** Somebody wants something with a place in the garage. */

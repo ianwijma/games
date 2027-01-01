@@ -15,7 +15,7 @@ import type { JobId, Wants } from "../features/jobs/types";
 import type { Run } from "../play/run";
 import type { World } from "../play/world";
 import type { Props } from "./apppart";
-import type { Buzz } from "./buzz";
+import type { Buzz } from "./card";
 import type { Action, Head } from "./head";
 import type { JobCall } from "./jobcall";
 import type { RoomPage } from "./page";

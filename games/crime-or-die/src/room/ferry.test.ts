@@ -122,7 +122,7 @@ test("a fire on its deck, and what somebody dropped there, sail along on every p
   const [[x, y], [px, py]] = [at(-6, -3.3), at(-10, -3.3)];
   const h = CRAFT.deck;
   town.shells.pools.push({ x, y, h, left: 1000, by: null, shop: 0, wide: 1.6 });
-  town.supplies.drop("bullets", { x: px, y: py, h });
+  town.systems.finds.drop("bullets", { x: px, y: py, h });
   let [top, worst] = [0, 0];
   for (let k = 0; k < 120; k++) {
     room.run(0.25);
@@ -133,7 +133,7 @@ test("a fire on its deck, and what somebody dropped there, sail along on every p
       [me(1).town, me(1).town.systems.ships.clock ?? 0],
     ] as const) {
       const [fire] = o.shells.pools;
-      const kit = o.supplies.all.find((d) => d.what === "bullets" && d.h > 1);
+      const kit = o.systems.finds.all.find((d) => d.what === "bullets" && d.h > 1);
       if (k < 2) continue;
       if (!fire || !kit) throw new Error(`Gone after ${k / 4} s`);
       const [a, b] = onDeckFrom(ferries.at(0, now), fire.x, fire.y);

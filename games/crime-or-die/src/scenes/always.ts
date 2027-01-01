@@ -100,12 +100,12 @@ const RULES: Readonly<Record<string, (sample: Sample) => Iterable<Found>>> = {
     }
   },
   *"money is never below zero"(sample) {
-    const { on } = sample;
+    const { on, door } = sample;
     for (const { id, me, guest } of players(sample)) {
       if (!(guest.money >= 0)) yield [id, `${guest.money} in the town`];
       if (!(me.score >= 0)) yield [id, `${me.score} on their own page`];
     }
-    for (const [k, bag] of on.town.supplies.bags.entries()) {
+    for (const [k, bag] of door.bagsIn(on.town).entries()) {
       if (!(bag.much >= 0)) yield [`bag ${k}`, `${bag.much}`];
     }
   },

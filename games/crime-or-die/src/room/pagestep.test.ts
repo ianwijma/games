@@ -97,7 +97,7 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   changes(must(systems.oil.all[0]), "old", "the oil gets wider");
   changes(numbered(10), "sunk", "10 goes down");
   says(systems.ships, "drags", (people: [], bags: []) => {
-    return `decks, with ${people.length} people and ${bags === mirror.bags ? "the" : "other"} bags`;
+    return `decks, with ${people.length} people and ${bags === mirror.systems.finds.marks ? "the" : "other"} bags`;
   });
   says(mirror, "dirty", () => "the blood");
 

@@ -115,7 +115,7 @@ export function paperShips() {
   };
 
   const mess = { stains: [] as (Spot & { h: number })[] };
-  const supplies = { all: [] as Drop[] };
+  const finds = { all: [] as Drop[] };
   const shells = { pools: [] as (Spot & { h: number })[] };
   const stands = {
     ...{ taken, floating: [] as readonly Wall[] },
@@ -137,7 +137,7 @@ export function paperShips() {
     vehicleAt: (k: Kerb) => vehicleOf(k.name ?? "merrow"),
   };
   const town = {
-    ...{ now: 100, loose, guests, flow, mess, supplies, shells, stands, lastBang: null },
+    ...{ now: 100, loose, guests, flow, mess, shells, stands, lastBang: null },
     free,
     remove(car: Loose) {
       told.push(["remove", car.id]);
@@ -146,6 +146,7 @@ export function paperShips() {
     },
     ground: { wet, at: (x: number, y: number) => ({ water: wet(x, y) }) },
     systems: {
+      finds,
       ragdolls: {
         /** Who lies there. The real one moves the arms and legs too. */
         rides(
@@ -211,7 +212,7 @@ export function paperShips() {
 
   return {
     ...{ town: real, told, loose, walkers, guests, kerbs, sails, floaters, bodies, land, courses },
-    ...{ taken, gone, lines, kept, held, oil, timetable, mess, supplies, shells, stands, flow },
+    ...{ taken, gone, lines, kept, held, oil, timetable, mess, finds, shells, stands, flow },
     ...{ ships, crews, spills, walker },
     boat: (name: string, x: number, y: number, dir = 0, from = "") =>
       free(vehicleOf(name), [200, 60, 50], 0.4, x, y, dir, from),

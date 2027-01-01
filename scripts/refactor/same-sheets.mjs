@@ -7,6 +7,7 @@
 //
 //   --base   The commit to compare with. It needs no checkout.
 //   --swap   Two sheets of the new side that change places, to see that this can be red: `room/line.css,features/jobs/hud.css`
+//   --of     Says of these sheets too which rules met nothing, though they are not new: `room/night.css,room/morning.css`
 //   --chrome A browser that is there already, when the one of Playwright is not
 //
 // The guard only says that the order of the sheets is another one. This says whether anybody can see that. It takes the sheets of both sides
@@ -30,7 +31,10 @@ import { BROWSER } from "../../games/crime-or-die/src/scenes/pictures/shoot.mjs"
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const GAME = "games/crime-or-die";
 const { values } = parseArgs({
-  options: { base: { type: "string" }, swap: { type: "string" }, chrome: { type: "string" } },
+  options: {
+    ...{ base: { type: "string" }, swap: { type: "string" }, chrome: { type: "string" } },
+    of: { type: "string" },
+  },
 });
 if (!values.base) throw new Error("Say with --base which commit to compare with");
 
@@ -69,10 +73,10 @@ const { JobCallCard } = await load("features/jobs/app-next.tsx");
 // These come out of their lists, so it does not matter in which file they are.
 const { LINES } = await load("room/lines.ts");
 const { ROOM_APPS } = await load("room/apps.tsx");
+const { BESIDE, OVER } = await load("room/boardparts.ts");
 const HitLine = LINES.find((line) => line.id === "hit list").Line;
 const appOf = (id) => ROOM_APPS.find((one) => one.id === id).Screen;
-const { NightLine } = await load("room/night.tsx");
-const { BuzzCard } = await load("room/buzz.tsx");
+const partOf = (id) => [...BESIDE, ...OVER].find((one) => one.id === id).Show;
 const { RACES } = await load("features/races/hud.tsx");
 const { NO_SIGHT } = await load("features/jobs/rules-consts.ts");
 
@@ -137,12 +141,16 @@ const rule = h(
   h("strong", null, "Your hit list"),
   h("span", null, "Done"),
 );
-const buzz = h(BuzzCard, {
+const ANSWERS = [
+  ["End the day", "yes"],
+  ["Keep going", "away"],
+];
+const buzz = h(partOf("message"), {
   buzz: {
-    ...{ news: 1, read: never },
-    card: { key: "a", title: "You made it", about: "Call it a day?", answers: ["yes", "away"] },
+    ...{ news: true, read: never },
+    card: { key: "a", title: "You made it", about: "Call it a day?", answers: ANSWERS },
   },
-  say: never,
+  act: never,
 });
 const call = h(JobCallCard, {
   ...{ world: pageOf({ job: sight() }).world, title: "Snow Day", says: "Bring it", read: never },
@@ -180,19 +188,71 @@ const wantedApp = h(appOf("wanted"), {
   },
   ...{ me: "me", run: null, page: pageOf(), lead: never },
 });
-const night = (making) =>
-  h(NightLine, {
-    ...{ run: { day: 2, yes: [], until: 0, patience: 0 }, page: pageOf(), me: "me" },
-    ...{
-      here: [
-        { id: "me", name: "Ann" },
-        { id: "bo", name: "Bo" },
+// --- The day. Three who play, because the walk of `same-styles.mjs` is alone: who waits for whom is only in here.
+
+const who = (id, more = {}) => ({
+  ...{ id, name: id, earned: 0, banked: 0, haul: 0, lost: 0, downs: 0, crashes: 0, arrests: 0 },
+  ...{ jump: 0, combo: 0, hits: 0, ...more },
+});
+const ROWS = [
+  who("me", { earned: 900, haul: 800, lost: 120, crashes: 3 }),
+  who("bo", { earned: 4100, haul: 2500, jump: 14, combo: 150, arrests: 1 }),
+  who("cy"),
+];
+const REPORT = {
+  day: 2,
+  quota: 5000,
+  banked: 6100,
+  line: [0, 900, 6100],
+  heats: [0, 3, 1],
+  rows: ROWS,
+};
+const runOf = (more = {}) => ({
+  ...{ rules: { difficulty: "normal", growth: "step", minutes: 10 }, phase: "day", day: 2 },
+  ...{ since: 0, until: 400, place: 0, picks: {}, crew: 3, quota: 5000, banked: 6100, total: 9000 },
+  ...{ wallet: 2000, ups: { cars: 0, jobs: 0, damage: 0 }, line: [], heats: [], yes: [] },
+  ...{ report: REPORT, sums: ROWS, ...more },
+});
+const atNight = (more) => runOf({ phase: "night", until: 0, ...more });
+const AWAY = { asleep: false, reading: false, picks: false, asking: null };
+/** The first safehouse is somewhere in this district. */
+const CITY = {
+  islands: [
+    {
+      ...{ shore: [-500, -500, 500, -500, 500, 500, -500, 500], labels: [], districts: [] },
+      ...{ transit: { lines: [], stops: [] }, x: 0, y: 0 },
+      places: [
+        { kind: "safehouse", x: 10, y: 20 },
+        { kind: "safehouse", x: -90, y: 60 },
       ],
-      making,
-      isOwner: true,
     },
-    go: never,
-  });
+  ],
+};
+/** What the board hands to one of its parts. */
+const now = (more = {}) => ({
+  page: { now: 100, mate: (id) => (id === "cy" ? null : { x: 0, y: 0 }) },
+  world: {
+    flow: { city: CITY, finder: { areaAt: () => ({ name: "Mint Row", zone: "downtown" }) } },
+    ...{ banks: [], dealers: { all: [] } },
+  },
+  ...{ inside: true, head: { dice: null }, run: atNight(), me: "me", isOwner: true, making: null },
+  here: ["me", "bo", "cy"].map((id) => ({ id, name: id })),
+  ...{ nameOf: name, name, colour: () => "rgb(9, 90, 200)", over: AWAY, says: {} },
+  chat: { inline: () => h("div", null, h("h2", null, "Chat"), h("p", null, "Hello")) },
+  ...{ act: never, again: never, stopsReading: never, begins: never },
+  ...more,
+});
+const night = (making) => h(partOf("night line"), now({ making }));
+const report = (run, over) => h(partOf("report"), now({ run, over: { ...AWAY, ...over } }));
+const morning = (run) => h(partOf("morning"), now({ run, over: { ...AWAY, picks: true } }));
+const vote = (more) => runOf({ phase: "wait", until: 0, ...more });
+const today = (run) =>
+  phone(
+    h(appOf("today"), {
+      ...{ run, me: "me", here: ["me", "bo", "cy"], act: never, buzz: { news: true, read: never } },
+      page: { now: 100, world: { town: { sea: { air: [3, 1] } } } },
+    }),
+  );
 const LOOKS = [
   sight({ clues, said: null }),
   sight({ carries: true, can: "load", into: "van", loaded: 2 }),
@@ -253,15 +313,38 @@ const SCENES = {
   "the table at night": [[play(), night(null)], [talk(null, { tomorrow: true })]],
   "nobody knows yet": [[play()], [talk(null, { tomorrow: false })]],
   "one with a job": [[play()], [talk(null, { at: "slow-money", cards: ["slow-money"] })]],
+  "the report by day": [[rule], [report(runOf(), { reading: true })]],
+  "the report at night, and two still have to come": [
+    [rule],
+    [report(atNight({ yes: ["me"] }), { asleep: true })],
+  ],
+  "it is over": [[rule], [report(atNight({ phase: "over" }), { asleep: true })]],
+  "the vote, and one is not there yet": [[], [morning(vote({ picks: { me: 0, bo: 1 } }))]],
+  "the vote, on its clock": [[], [morning(vote({ until: 109, picks: { me: 1, bo: 1, cy: 1 } }))]],
+  "who roams free, and their friends": [[], [morning(null)]],
+  "today, with the quota": [[play(today(runOf({ yes: ["bo"] }))), buzz]],
+  "today, and not enough": [[play(today(runOf({ banked: 100 })))]],
+  "today, at night": [[play(today(atNight())), night(null)]],
 };
-const html = Object.entries(SCENES).map(([title, [map, over = []]]) => [
+/** What only comes up after a while, such as the button of the owner who waited long enough, and the names of friends on the map. */
+const LATER = new Set([
+  ...["the night", "the report at night, and two still have to come"],
+  "who roams free, and their friends",
+]);
+const withLater = Object.entries(SCENES).flatMap(([title, what]) => [
+  [title, what, (text) => text],
+  ...(LATER.has(title) ? [[`${title}, later`, what, (t) => t.replaceAll(' hidden=""', "")]] : []),
+]);
+const html = withLater.map(([title, [map, over = []], shown]) => [
   title,
-  renderToStaticMarkup(
-    h(
-      "div",
-      { className: "cod-designer cod-room" },
-      h("div", { className: "cod-map" }, h("canvas"), ...map),
-      ...over,
+  shown(
+    renderToStaticMarkup(
+      h(
+        "div",
+        { className: "cod-designer cod-room" },
+        h("div", { className: "cod-map" }, h("canvas"), ...map),
+        ...over,
+      ),
     ),
   ),
 ]);
@@ -318,9 +401,12 @@ function meets(css) {
 
 const sides = [sheetsOf(was), sheetsOf(is, values.swap?.split(","))];
 const before = new Set(JSON.parse(was("structure.json")).sheets["room/module.ts"]);
+const named = values.of?.split(",") ?? [];
 const fresh = JSON.parse(is("structure.json")).sheets["room/module.ts"].filter(
-  (sheet) => !before.has(sheet),
+  (sheet) => !before.has(sheet) || named.includes(sheet),
 );
+const unknown = named.filter((sheet) => !fresh.includes(sheet));
+if (unknown.length > 0) throw new Error(`There is no such sheet: ${unknown}`);
 const browser = await chromium.launch({ args: BROWSER, executablePath: values.chrome });
 const wrong = [];
 const met = new Map();
@@ -369,7 +455,7 @@ await browser.close();
 
 const never_ = [...met].filter(([, hits]) => !hits).map(([key]) => key);
 console.log(
-  `New sheets: ${fresh.join(", ") || "none"}. Of their ${met.size} rules ${never_.length} met nothing:`,
+  `New sheets, and those to look at: ${fresh.join(", ") || "none"}. Of their ${met.size} rules ${never_.length} met nothing:`,
 );
 for (const key of never_) console.log(`  ${key}`);
 if (wrong.length > 0) {
