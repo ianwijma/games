@@ -120,10 +120,10 @@ You can walk about on three more, wherever they are: at their pier, on their rou
 - **The oil is a feature of its own,** `town.systems.oil` in `play/oil.ts`: the patches, how fire goes from one to the next, and what that
   does to boats, people, piers and whoever plays. What both have to know of one patch is in `play/slick.ts`. Who asks whom:
 
-  | Who asks         | What                                                                                       |
-  | ---------------- | ------------------------------------------------------------------------------------------ |
+  | Who asks         | What                                                                                        |
+  | ---------------- | ------------------------------------------------------------------------------------------- |
   | The ship the oil | `spill` when it leaks or breaks, `light` at a blast, and `all`: what burns against its hull |
-  | The oil the ship | `roasts`: what the fires on its deck do to who stands there. Nothing else                  |
+  | The oil the ship | `roasts`: what the fires on its deck do to who stands there. Nothing else                   |
 
   One step is three lines in `BEFORE` of `play/systems.ts`, in this order: the oil spreads and its fire runs, the ships leak and explode, and
   then it burns what lies in it.
