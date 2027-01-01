@@ -26,6 +26,7 @@ import type { Handlers, Hears } from "./handler";
 import { BREAKING } from "./hear/breaking";
 import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";
+import { HEALTH } from "./hear/health";
 import { LIFE } from "./hear/life";
 import { MONEY } from "./hear/money";
 import { POLICE } from "./hear/police";
@@ -55,6 +56,7 @@ const LIST = [
   BURGLARY,
   POLICE,
   CASINO,
+  HEALTH,
   LIFE,
 ] as const;
 

@@ -52,6 +52,7 @@ import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
 import { feels as feelsOf } from "../play/feels";
+import { FirstAid } from "../play/firstaid";
 import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
 import { Floors } from "../play/height";
@@ -207,6 +208,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     // The last two only a page has.
     ...{ "systems.finds": "supplies", "systems.finds.grabbed": "grabbed" },
     "systems.finds.sacks": "sacks",
+    // Only a page has it.
+    "systems.health.helped": "helped",
     // The pieces of a page, in `room/mirror/`.
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
@@ -448,8 +451,9 @@ const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).st
  * - The army: how many tanks came and when the next one can is in the `files` of the police. Whom a medic helps and the gun of a tank are with
  *   their patrol, in `units`.
  * - The warehouses, on a page too: what is gone is in `taken` of `Stands`, and how much is on a truck is `load` of that car.
+ * - Helping a friend up, on the host: how often somebody was helped is `helped` of each player. A page has that number in a field: see `MOVED`.
  */
-const KEEPS_NOTHING = [Docks, Helicopters, Army, Warehouses];
+const KEEPS_NOTHING = [Docks, Helicopters, Army, Warehouses, FirstAid];
 const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
   Object.keys(o).every((name) => name === "town" || name === "police");

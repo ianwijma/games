@@ -161,6 +161,8 @@ const ON_A_PAGE: {
     // A page has no town of yesterday.
     inherits: "same",
   },
+  // `knows` is the first message, or the first after a break: nobody gets up by that one.
+  health: { helpUp: "page", knows: "page", hears: "page" },
   finds: {
     // What somebody does with a bag goes up. Where they all lie the page heard.
     ...{ leaveBag: "page", picksUp: "page", rob: "page", marks: "page", hears: "page" },

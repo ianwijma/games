@@ -383,6 +383,7 @@
       "play/depths.ts",
       "play/drivers.ts",
       "play/fight.ts",
+      "play/firstaid.ts",
       "play/floor.ts",
       "play/headquarters.ts",
       "play/keptout.ts",

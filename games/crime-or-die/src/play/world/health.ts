@@ -67,7 +67,7 @@ export class Helping extends Part {
     if (far > 0.1) [hero.dx, hero.dy] = [dx / far, dy / far];
     this.me.tending.t += STEP;
     if (this.me.tending.t < this.me.aids) return true;
-    this.me.town.helpUp(patient.id);
+    this.me.town.systems.health.helpUp(patient.id);
     this.me.tending = null;
     return true;
   }
