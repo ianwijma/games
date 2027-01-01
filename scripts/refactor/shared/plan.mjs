@@ -9,6 +9,8 @@
 //   exports something private that another file needs now, `{ file, name, why }`: it gets the word `export`, and nothing else
 //   edits   what no move can do in a comment, `{ file, in, was, is, why }`: in the statement that declares `in`, or in the
 //           comment above the imports (`"top"`), this one text becomes that one. Code cannot change like this
+//   handsOn whether every file that something leaves hands that on under its old name. Then who takes the whole of it finds the same.
+//           Only for a program that proves that itself, as `wire-parts.mjs` does
 //
 // The proof expects exactly these exports and edits, and nothing else. Their `file` is where the thing is after the run.
 import ts from "typescript";
@@ -16,6 +18,7 @@ import { fail } from "./files.mjs";
 
 export function planOf(data) {
   const { name, files = [], beside = [], moves = [], barrel, exports = [], edits = [] } = data;
+  const { handsOn = false } = data;
   const whole = new Map(files);
   const along = new Map(beside);
   const goes = new Map(
@@ -41,6 +44,7 @@ export function planOf(data) {
     barrel,
     exports,
     edits,
+    handsOn,
     /** Where a name of a file is after the run. */
     placeOf: (file, one) =>
       goes.get(`${file} ${one}`) ?? whole.get(file) ?? along.get(file) ?? file,

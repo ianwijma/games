@@ -55,6 +55,8 @@ export const STEPS = {
     direct: [],
     plan: planOf({
       name: "X7, what is in a fingerprint and what is not",
+      // `cli/speed-step.ts` and a test take the whole of the door.
+      handsOn: true,
       moves: [
         {
           from: DOOR,
