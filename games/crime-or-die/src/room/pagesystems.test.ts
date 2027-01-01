@@ -92,6 +92,18 @@ const ON_A_PAGE: {
   },
   // They only move on the owner's device. A page knows of none, so there it says no about every car.
   ferrycars: { keeps: "same" },
+  rafts: {
+    // A piece that breaks is seen at once, and goes up. What comes loose by that, or falls apart in two, the owner's device says.
+    ...{ splinter: "page", hangsLoose: "page", comesOff: "page" },
+    ...{ hears: "page", forgets: "page" },
+    // Their own boat breaks a pier on the page, and asks there what holds: each piece it breaks is a `splinter`.
+    ...{ ploughs: "same", isSturdy: "same" },
+    // Which of them is where: of those that the page knows of.
+    ...{ of: "same", under: "same", plankAt: "same", near: "same" },
+    // `comes` is for the news. The others make and move them in the town, and `back` is for a pier that is whole again.
+    ...{ comes: "same", drop: "same", back: "same" },
+    ...{ launch: "same", loses: "same", drift: "same" },
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
@@ -104,7 +116,7 @@ const replacedIn = (name: keyof Systems): string[] => {
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
     ...["trade", "leftWheel", "leftSeat", "docks.follows", "rollsOn", "shells.follows"],
-    ...["jetties.floatOn", "oil.follows", "depths.follows", "ships.drags([], bags)"],
+    ...["rafts.follows", "oil.follows", "depths.follows", "ships.drags([], bags)"],
     ...["dirty", "fades"],
   ]);
 });
@@ -119,7 +131,7 @@ test("a picture, a break and a night of a page go in the order of the game", () 
     ...["helicopters.flies(passed)", "docks.swings(now)"],
   ]);
   expect(called(BREAKS)).toEqual([
-    ...["traffic.forgets", "street.forgets", "docks.forgets", "jetties.forgets"],
+    ...["traffic.forgets", "street.forgets", "docks.forgets", "rafts.forgets"],
   ]);
   expect(called(NIGHTS)).toEqual([
     ...["docks.overnight", "fires.splice(0)", "effects.splice(0)", "shells.overnight"],
@@ -150,7 +162,8 @@ test("every system and every piece of a page has its line in the lists, and no l
     expect(withoutLine(name, own, SYSTEM_CLASSES[name].prototype)).toEqual([]);
   }
   const pieces = Object.entries(atSea().mirror).filter(([, v]) => v instanceof Piece);
-  expect(pieces.length).toBeGreaterThan(4);
+  // Each feature that gets its folder takes its piece away, so this number only goes down.
+  expect(pieces.length).toBeGreaterThan(3);
   for (const [name, piece] of pieces) expect(withoutLine(name, piece)).toEqual([]);
 });
 
@@ -171,7 +184,7 @@ test("whoever forgets that line is called by name here", () => {
     "gambling.overnight: 0 lines and not 1",
   ]);
   // A line that stayed behind, and a word that the rules had first.
-  expect(withoutLine("jetties", {})).toEqual(["jetties.forgets: 1 lines and not 0"]);
+  expect(withoutLine("traffic", {})).toEqual(["traffic.forgets: 1 lines and not 0"]);
   expect(withoutLine("police", { forgets() {} }, { forgets() {} })).toEqual([]);
 });
 
@@ -251,7 +264,7 @@ test("while a page is being made it is only asked for its systems", () => {
   }
   const page = new Page("ann", withQuays(pierCity(HERE.x + 20, HERE.y)));
   expect(asked).toEqual(["makesSystems"]);
-  expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(4);
+  expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(3);
 });
 
 test("a page walks its own list once in a step, and of the town only what begins one", () => {

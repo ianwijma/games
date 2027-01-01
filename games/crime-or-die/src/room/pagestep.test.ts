@@ -93,7 +93,7 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   changes(must((mirror as unknown as Inner).cars.get(numbered(9))), "held", "lets go of 9");
   says(mirror, "roll", (c: Loose) => `${[7, 8, 9, 10].find((id) => numbered(id) === c)} rolls`);
   changes(must(shells.all[0]), "gone", "a rocket flies");
-  changes(must(mirror.rafts.all[0]), "x", "a raft floats");
+  changes(must(mirror.systems.rafts.all[0]), "x", "a raft floats");
   changes(must(systems.oil.all[0]), "old", "the oil gets wider");
   changes(numbered(10), "sunk", "10 goes down");
   says(ships, "drags", (people: [], bags: []) => {

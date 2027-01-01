@@ -204,19 +204,19 @@ test("what comes loose from a pier floats on every page, carries who stands on i
   put(0, rides);
   put(1, { x: one.x + 30, y: one.y });
   room.run(1);
-  town.splinter(one, 0, 0, null);
-  const [raft] = town.rafts.all;
+  town.systems.rafts.splinter(one, 0, 0, null);
+  const [raft] = town.systems.rafts.all;
   if (!raft) throw new Error("it did not come loose");
   const end = [...raft.planks.values()].at(-1) as Plank;
   put(0, end);
   room.run(1);
   /** The same one on every page, at the same place. */
   const same = () => {
-    const [own] = room.live.town.rafts.all;
+    const [own] = room.live.town.systems.rafts.all;
     if (!own) throw new Error("it is gone");
     for (const n of [0, 1]) {
-      const [there] = at(n).town.rafts.all;
-      expect(at(n).town.rafts.all).toHaveLength(1);
+      const [there] = at(n).town.systems.rafts.all;
+      expect(at(n).town.systems.rafts.all).toHaveLength(1);
       expect([...(there?.planks.keys() ?? [])].sort()).toEqual([...own.planks.keys()].sort());
       const [[x, y], [i, j]] = [own.toMap(end.x, end.y), there?.toMap(end.x, end.y) ?? [0, 0]];
       expect(Math.hypot(x - i, y - j)).toBeLessThan(0.3);
@@ -231,7 +231,7 @@ test("what comes loose from a pier floats on every page, carries who stands on i
   same();
   expect(Math.hypot(at(0).hero.x - end.x, at(0).hero.y - end.y)).toBeGreaterThan(0.4);
   expect(at(0).hero.swims).toBe(false);
-  expect(at(0).town.rafts.under(at(0).hero.x, at(0).hero.y)?.id).toBe(raft.id);
+  expect(at(0).town.systems.rafts.under(at(0).hero.x, at(0).hero.y)?.id).toBe(raft.id);
   expect(inTown(0).swims).toBe(false);
   // The device of the owner begins again from a save.
   const was = raft.toMap(end.x, end.y);
@@ -240,17 +240,17 @@ test("what comes loose from a pier floats on every page, carries who stands on i
   const now = same().toMap(end.x, end.y);
   expect(Math.hypot(now[0] - was[0], now[1] - was[1])).toBeLessThan(0.5);
   // A piece breaks off, and it is two of them everywhere.
-  const { rafts } = room.live.town;
+  const { rafts } = room.live.town.systems;
   const middle = [...(rafts.all[0]?.planks.values() ?? [])].find((o) => {
     const own = rafts.all[0];
     const left = o.joins.filter((q) => own?.planks.has(q.key));
     return left.length === 2 && left.every((q) => q.joins.length > 1);
   });
   if (!middle) return;
-  room.live.town.splinter(middle, 0, 0, null);
+  room.live.town.systems.rafts.splinter(middle, 0, 0, null);
   room.run(1);
   const many = rafts.all.length;
-  for (const n of [0, 1]) expect(at(n).town.rafts.all).toHaveLength(many);
+  for (const n of [0, 1]) expect(at(n).town.systems.rafts.all).toHaveLength(many);
 });
 
 describe("a boat with two in it", () => {

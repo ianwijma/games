@@ -7,12 +7,13 @@ import type { Rafts } from "../play/rafts";
 import { cornersOf, isOn, type Plank, type Planks, RIM } from "../traffic/planks";
 import type { Bounds, Packer } from "./gl";
 import type { Life } from "./life";
+import type { Drawer, Street } from "./part";
 import { type Colour, PATTERN } from "./solids";
 import { SURFACE } from "./surfaces";
 
 const NO_ZONE = 255;
 /** Metres outside of the screen that one still counts. */
-const ROUND = 6;
+export const ROUND = 6;
 /** The holes that somebody can see. */
 export function holesIn({ holes }: Planks, view: Bounds): Plank[] {
   const out: Plank[] = [];
@@ -140,3 +141,14 @@ export function drawStumps(
     }
   }
 }
+
+export const STUMPS = {
+  street({ life, world, view, clock }: Street) {
+    const { ground, systems } = world.town;
+    const { torn } = ground;
+    if (torn) drawStumps(life, torn, holesIn(torn, view), clock, systems.rafts.floated);
+  },
+} satisfies Drawer;
+export const RAFTS = {
+  street: ({ life, world, view }: Street) => drawRafts(life, world.town.systems.rafts, view),
+} satisfies Drawer;

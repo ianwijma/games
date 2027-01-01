@@ -63,7 +63,7 @@ export function floats({ live }: Sea, long = 6) {
   const y = [0, 0, 3, 3].map((v) => SEA.y + v);
   const empty = { islands: [] } as unknown as City;
   const deck = { x, y, tag: [0, 0, 0, 0] };
-  return live.town.rafts.launch([...new Planks(empty, () => true, [["1:7", deck]]).all]);
+  return live.town.systems.rafts.launch([...new Planks(empty, () => true, [["1:7", deck]]).all]);
 }
 
 /** How somebody is there, as their own page says. */

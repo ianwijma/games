@@ -80,8 +80,8 @@ function full() {
   const has = () => ({
     ...{ traffic: sizeOf(mirror.traffic, "puppets"), street: sizeOf(mirror.street, "folk") },
     ...{ cranes: mirror.systems.docks.cranes.size, doubts: mirror.systems.docks.doubts },
-    ...{ had: mirror.systems.docks.had !== null, floats: mirror.jetties.floats.size },
-    ...{ rafts: mirror.rafts.all.length, air: mirror.systems.helicopters.flying !== null },
+    ...{ had: mirror.systems.docks.had !== null, floats: mirror.systems.rafts.floats.size },
+    ...{ rafts: mirror.systems.rafts.all.length, air: mirror.systems.helicopters.flying !== null },
     ...{ fires: mirror.fires.length, effects: effects.length },
     ...{ shells: shells.all.length, pools: shells.pools.length },
     ...{ stains: mess.stains.length, sold: dealers.sold.get("cab") },
@@ -158,7 +158,7 @@ describe("a break in the connection", () => {
     );
     called((mirror.street as unknown as { folk: Map<number, unknown> }).folk, "clear", "street");
     called(mirror.systems.docks.cranes, "clear", "cranes");
-    called(mirror.jetties.floats, "clear", "rafts");
+    called(mirror.systems.rafts.floats, "clear", "rafts");
     called(mirror, "remove", "a loose car");
     called(mirror.byId, "clear", "all numbers");
     called(mirror.cars, "set", "what is theirs");
@@ -193,7 +193,7 @@ describe("a night", () => {
       "clear",
       "traffic",
     );
-    called(mirror.jetties.floats, "clear", "rafts");
+    called(mirror.systems.rafts.floats, "clear", "rafts");
     called(mirror.cars, "set", "what is theirs");
     called(mirror.stands, "bringBack", "what was gone");
     called(mirror.names, "clear", "its names");

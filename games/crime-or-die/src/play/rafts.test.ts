@@ -15,6 +15,7 @@ import type { Loose } from "./loose";
 import { boxOfKerb } from "./nearby";
 import { hangsOn, Rafts } from "./rafts";
 import { testSpot } from "./testspot";
+import type { Town } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -30,11 +31,11 @@ describe("one raft", () => {
   /** Ten pieces in a row, from x = 0 to x = 30. */
   const row = () => {
     const planks = new Planks(EMPTY, () => true, [["r", box(0, 0, 30, 3)]]);
-    const rafts = new Rafts();
+    const rafts = new Rafts({} as Town);
     return { rafts, raft: rafts.launch([...planks.all]) };
   };
   const step = (rafts: Rafts, seconds: number, wind: [number, number], wet = () => true) => {
-    for (let t = 0; t < seconds; t += STEP) rafts.step(wet, () => wind, []);
+    for (let t = 0; t < seconds; t += STEP) rafts.drift(wet, () => wind, []);
   };
 
   test("lies where the pier was, and goes slowly with the wind", () => {
@@ -79,7 +80,7 @@ describe("one raft", () => {
   test("the shore stops it, and a boat pushes it aside", () => {
     const { rafts, raft } = row();
     const wet = (x: number) => x < 34;
-    for (let t = 0; t < 400; t += STEP) rafts.step(wet, () => [6, 0], []);
+    for (let t = 0; t < 400; t += STEP) rafts.drift(wet, () => [6, 0], []);
     const right = Math.max(...[...raft.planks.values()].map((p) => raft.toMap(p.x, p.y)[0]));
     expect(right).toBeGreaterThan(29);
     expect(right).toBeLessThan(34);
@@ -90,7 +91,7 @@ describe("one raft", () => {
     for (let t = 0; t < 3; t += STEP) {
       tug.y += tug.vy * STEP;
       hard = Math.max(hard, raft.meets(tug));
-      rafts.step(wet, () => [0, 0], []);
+      rafts.drift(wet, () => [0, 0], []);
     }
     expect(hard).toBeGreaterThan(2);
     expect(raft.y).toBeGreaterThan(y + 1);
@@ -154,9 +155,9 @@ describe("a pier of the city", () => {
     Object.assign(hero, { car: null, x: at.x, y: at.y, swims: false, h: 0, z: 0 });
     run(0.2);
     town.sea.wind = [8, 5];
-    town.splinter(p, 0, 0, null);
-    expect(town.rafts.all).toHaveLength(1);
-    const [raft] = town.rafts.all;
+    town.systems.rafts.splinter(p, 0, 0, null);
+    expect(town.systems.rafts.all).toHaveLength(1);
+    const [raft] = town.systems.rafts.all;
     expect(raft?.planks.size).toBe(part.length);
     run(45);
     expect(raft?.planks.size).toBe(part.length);
@@ -178,7 +179,7 @@ describe("a pier of the city", () => {
     const own = town.unpark(first);
     town.moors(town.guests[0] as World, own, { x: own.x, y: own.y, rope: 0 });
     town.sea.wind = [8, 5];
-    town.splinter(p, 0, 0, null);
+    town.systems.rafts.splinter(p, 0, 0, null);
     expect(own.moor).toBeNull();
     for (const k of others) expect(stands.taken.has(k.key), k.key).toBe(true);
     const boats = town.loose.filter((c) => isBoat(c));
@@ -194,8 +195,8 @@ describe("a pier of the city", () => {
 
   test("whoever swims to it can climb on, and a boat cannot be tied to it", () => {
     const { world, town, hero, run, p } = start();
-    town.splinter(p, 0, 0, null);
-    const [raft] = town.rafts.all;
+    town.systems.rafts.splinter(p, 0, 0, null);
+    const [raft] = town.systems.rafts.all;
     if (!raft) throw new Error("no raft");
     // Out on open water.
     const { wet } = town.ground;
