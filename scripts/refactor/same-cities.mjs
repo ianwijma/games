@@ -262,7 +262,12 @@ async function compares(base) {
       const all = othersOf(was.codes, is.codes);
       const fresh = all.filter(isNew);
       if (fresh.length > 0) console.log(`New names: ${fresh.join(", ")}`);
-      const wrong = all.filter((name) => !isNew(name));
+      // What was there has to be there still. Another file may have got a name that is in use already.
+      const isGone = (name) => {
+        const own = is.codes[name]?.split(",") ?? [];
+        return was.codes[name].split(",").some((code) => !own.includes(code));
+      };
+      const wrong = all.filter((name) => !isNew(name) && isGone(name));
       if (wrong.length > 0) {
         console.log(`NOT THE SAME, what map/ exports: ${wrong.join(", ")}`);
         others++;
