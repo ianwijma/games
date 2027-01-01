@@ -5,9 +5,12 @@
  */
 import { expect, test, vi } from "vitest";
 import { partCodesOf } from "./code";
+import { DESIGNS } from "./designs";
 import { makeCity } from "./generate";
+import { openCasino } from "./lots/after";
+import type { Works } from "./lots/works";
 import { hashText } from "./num";
-import type { Settings } from "./settings";
+import { type Settings, ZONES } from "./settings";
 import { withSettings } from "./testing/testmap";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -60,4 +63,25 @@ test.each<[string, Settings, built: string, more: number]>([
     hashText(rest.map((o) => JSON.stringify(o)).join()),
   ];
   expect(now).toEqual([built, more]);
+});
+
+// On paper, because hardly any city has a big building downtown on a slope that is just too steep.
+test("a building becomes the grand casino where the ground under it climbs less than half a metre", () => {
+  /** One building downtown of 50 by 40 metres, on ground that climbs so much from its left side to its right. */
+  const becomes = (climb: number): boolean => {
+    const buildings = [0, 0, 1, 0, 50, 40, 30, 0.5, 0];
+    const kinds = [-1];
+    const up = Float32Array.of(0, climb * 4, 0, climb * 4);
+    openCasino(
+      {
+        ...{ kinds, buildings, variety: 1, plan: { x: 0, y: 0 } },
+        terrain: { x: -100, y: -100, cell: 200, wide: 2, high: 2, up },
+        candidates: [{ building: 0, x: 0, y: 0, zone: ZONES.indexOf("downtown"), main: true }],
+        at: (_: number, k: number) => buildings[k],
+      } as unknown as Works,
+      new Set(),
+    );
+    return DESIGNS[kinds[0] as number]?.name === "casino";
+  };
+  expect([0, 0.45, 0.55, 3].map(becomes)).toEqual([true, true, false, false]);
 });

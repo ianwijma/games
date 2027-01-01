@@ -181,7 +181,7 @@ describe("which cars there are", () => {
     const back = (now: number) => {
       flow.now = now;
       flow.bodies = [];
-      flow["out"].clear();
+      flow.out.clear();
       flow.crowd.clear();
       return flow.lanesNear().includes(lane) && flow.away().some(([id]) => id === b.id);
     };
@@ -196,8 +196,8 @@ describe("trams and buses", () => {
 
   test("over which junctions each of them comes", () => {
     const flow = new Flow(city, services);
-    while (flow["ways"].size < legs && flow.ahead());
-    const own = [...flow["ways"]].map(([key, { line, crossings }]) => {
+    while (flow.ways.size < legs && flow.ahead());
+    const own = [...flow.ways].map(([key, { line, crossings }]) => {
       const all = crossings.map((c) => [
         ...[c.from, c.to, c.out, c.granted, c.since, c.junction.id, c.arm.stretch.id, c.arm.end],
         ...[c.line.long, c.line.x[0], c.line.y[0]],
