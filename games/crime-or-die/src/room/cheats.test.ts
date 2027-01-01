@@ -70,11 +70,11 @@ function peeks(p: Page, game: GameName) {
   goes(p, { a: at.a + 0.62, b: at.b });
   room.run(0.4);
 }
-const house = () => room.live.town.casinos.houseOf(HALL, 1);
+const house = () => room.live.town.systems.casinos.houseOf(HALL, 1);
 beforeEach(() => {
   room = new TestRoom(city, settings, 2, 0.06);
   [a, b] = room.pages as [Page, Page];
-  room.live.town.casinos.stakes = { ...FREE, free: false };
+  room.live.town.systems.casinos.stakes = { ...FREE, free: false };
   const [x, y] = onMapOf(HALL, HALL.wide / 2, -3);
   for (const v of room.live.guests.values()) Object.assign(v.hero, { x, y });
   room.run(1);
@@ -223,7 +223,7 @@ describe("a scene", () => {
       room.run(k % 2 ? 1 : 6.3);
     }
     expect(b.me.inside).not.toBeNull();
-    expect(room.live.town.casinos.barred(visitor(b))).toEqual([]);
+    expect(room.live.town.systems.casinos.barred(visitor(b))).toEqual([]);
   });
 });
 

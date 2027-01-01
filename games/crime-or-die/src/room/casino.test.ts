@@ -67,7 +67,7 @@ const visitor = (p: Page) => {
   return v;
 };
 const slots = (p: Page) => p.me.table as SlotsView;
-const house = () => room.live.town.casinos.houseOf(HALL, 1);
+const house = () => room.live.town.systems.casinos.houseOf(HALL, 1);
 beforeEach(() => {
   room = new TestRoom(city, settings, 2, 0.06);
   [a, b] = room.pages as [Page, Page];
@@ -99,7 +99,7 @@ describe("sitting down", () => {
     expect(other?.place.n === a.me.seat?.place.n && other?.stool === a.me.seat?.stool).toBe(false);
     // Also when their page did not know yet.
     const { place, stool } = a.me.seat as NonNullable<typeof a.me.seat>;
-    expect(room.live.town.casinos.sit(visitor(b), HALL, place.n, stool)).toBe(false);
+    expect(room.live.town.systems.casinos.sit(visitor(b), HALL, place.n, stool)).toBe(false);
   });
 
   test("the walking keys leave them there, and E or somebody who knocks them down gets them up", () => {
@@ -111,19 +111,19 @@ describe("sitting down", () => {
     room.run(2.5);
     a.wish = {};
     expect(a.me.seat).not.toBeNull();
-    expect(room.live.town.casinos.plays(visitor(a))).toBe(true);
+    expect(room.live.town.systems.casinos.plays(visitor(a))).toBe(true);
     a.me.use();
     room.run(0.2);
     expect(a.me.seat).toBeNull();
     room.run(0.4);
-    expect(room.live.town.casinos.plays(visitor(a))).toBe(false);
+    expect(room.live.town.systems.casinos.plays(visitor(a))).toBe(false);
     expect(a.me.inside).not.toBeNull();
     b.me.play();
     room.run(1);
     b.me.hero.down = 1;
     room.run(0.4);
     expect(b.me.seat).toBeNull();
-    expect(room.live.town.casinos.plays(visitor(b))).toBe(false);
+    expect(room.live.town.systems.casinos.plays(visitor(b))).toBe(false);
   });
 });
 
@@ -195,12 +195,12 @@ describe("playing", () => {
   test("after a reload of the owner nobody sits there any more", () => {
     b.me.play();
     room.run(0.6);
-    expect(room.live.town.casinos.plays(visitor(b))).toBe(true);
+    expect(room.live.town.systems.casinos.plays(visitor(b))).toBe(true);
     room.reload(room.save());
     room.run(5);
     // Their page still thought that they sat there.
     expect(b.me.seat).toBeNull();
-    expect(room.live.town.casinos.plays(visitor(b))).toBe(false);
+    expect(room.live.town.systems.casinos.plays(visitor(b))).toBe(false);
   });
 });
 
@@ -268,7 +268,7 @@ describe("one table for two", () => {
 });
 
 test("fast poker: a friend's cards are never on your page before the end, and no dollar is lost", () => {
-  const { casinos } = room.live.town;
+  const { casinos } = room.live.town.systems;
   const unit = [...new Finder(city).everyHouse()]
     .flatMap((h) => unitsOf(city, h))
     .find((u) => levelOf(u) === 0 && placesOf(roomOf(u)).some((p) => p.game === "poker")) as Unit;

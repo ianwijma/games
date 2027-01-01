@@ -448,10 +448,6 @@ export class Town {
 
   // --- In a casino: see `systems.casinos` ---
 
-  /** The old name of it, for the scenes: they are played on the code from before this too. */
-  get casinos(): Systems["casinos"] {
-    return this.systems.casinos;
-  }
   /** Somebody won so much. Everybody in there sees it: with others that is an event, see `OpenTown`. */
   wins(_by: Guest, much: number, { x, y }: Sits & { x: number; y: number }) {
     this.show({ kind: "money", x, y, h: 0, size: much });

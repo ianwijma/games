@@ -54,7 +54,7 @@ function start() {
   town.guests.splice(0, town.guests.length, ann, bob);
   const harms = vi.spyOn(town, "harms").mockImplementation(() => {});
   const fells = vi.spyOn(town, "fells").mockImplementation(() => {});
-  const scene = vi.spyOn(town.casinos, "scene").mockImplementation(() => {});
+  const scene = vi.spyOn(town.systems.casinos, "scene").mockImplementation(() => {});
   const make = (name = "merrow", more: Partial<Loose> = {}): Loose =>
     Object.assign(town.free(vehicleOf(name), [200, 60, 50], 0.5, HERE.x, HERE.y, 0), {
       ...{ driven: false, aboard: [], damage: 0 },
