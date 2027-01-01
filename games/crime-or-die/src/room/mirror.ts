@@ -120,8 +120,7 @@ export class Mirror extends Town {
   paid = 0;
   /** The last report about a seat beside somebody who drives. */
   private joined = 0;
-  /** How often somebody helped them up, and how often they were brought to a station, as far as this page knows. */
-  private helped = 0;
+  /** How often they were brought to a station, as far as this page knows. */
   private jails = 0;
   /** The car they drove after the last step, and the one they sat in beside the driver. */
   wheel: Loose | null = null;
@@ -279,7 +278,8 @@ export class Mirror extends Town {
     if (this.arrives) me?.comeBack(near.health, near.armour, near.gear);
     this.returns = this.arrives;
     this.arrives = false;
-    [this.helped, this.jails] = [near.helped, near.jails];
+    this.systems.health.knows(near.helped);
+    this.jails = near.jails;
   }
   /** What happened to them, which of their reports the town knows by now, and their money. */
   hearsPlayer(near: Pick<Near, "ack" | "money" | "helped" | "jails" | "car" | "along">) {
@@ -288,10 +288,7 @@ export class Mirror extends Town {
       this.jails = near.jails;
       me?.jailed();
     }
-    if (near.helped !== this.helped) {
-      this.helped = near.helped;
-      me?.getUp();
-    }
+    this.systems.health.hears(near.helped);
     this.renumber(near.ack);
     if (near.car === 0 && near.along === 0) this.returns = false;
     while (this.reports.length > 0 && this.first <= near.ack) {
@@ -849,9 +846,6 @@ export class Mirror extends Town {
     this.send(["paint", this.refTo(car), colour]);
   }
 
-  override helpUp(friend: string) {
-    this.send(["help", friend]);
-  }
   override dress(...[top, hair, legs]: Parameters<Town["dress"]>) {
     this.send(["look", top, hair, legs]);
   }

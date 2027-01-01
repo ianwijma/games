@@ -81,7 +81,7 @@ All numbers are a first guess, to be tuned by playing. They are together in `peo
 
 ## Fists and the bat, as built
 
-The numbers are a first guess too. Each weapon has a file with all of its own in `people/arms/`. What a blow does is in `play/fight.ts`.
+The numbers are a first guess too. Each weapon has a file with all of its own in `people/arms/`. What a blow does is in `play/fight/hitting.ts`.
 
 |                     | Fists                       | Bat                                         |
 | ------------------- | --------------------------- | ------------------------------------------- |

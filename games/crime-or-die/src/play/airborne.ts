@@ -1,5 +1,5 @@
 /**
- * How big something in the air is for whoever shoots at it. Apart, because bullets (`fight.ts`) and rockets (`shells.ts`) both ask it, and
+ * How big something in the air is for whoever shoots at it. Apart, because bullets (`fight/shooting.ts`) and rockets (`shells.ts`) both ask it, and
  * the helicopter itself does not.
  */
 

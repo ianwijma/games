@@ -13,7 +13,7 @@
  * `shops/kinds.json`, and `weapons.test.ts` of `play`, `shops`, `draw`, `sound` and `designer`. How to store those again:
  * `map/testpins.ts`. Of the older weapons no line may change, but for its slice of the wheel, the gun shop, and what lies on the street.
  *
- * What does nothing else than these can say, such as another way to hit, is code in `play/fight.ts` or `play/shells.ts`.
+ * What does nothing else than these can say, such as another way to hit, is code in `play/fight/` or `play/shells.ts`.
  *
  * - **Only numbers, words and types in those files.** Every step and every picture asks them, and so does a page that draws no weapon.
  * - **What there is nothing of is written out as `null`.** So nobody forgets that a weapon can lie on the street or stand in a shop.
