@@ -18,10 +18,10 @@ import { World } from "./world";
 const WIDE = 38;
 const across = (unit: Unit, a: number) => (unit === BOATS ? WIDE - a : a);
 
-/** A town with two hatches. The first one of the list is never the closest. */
+/** A town with two hatches, that look another way. The first one of the list is never the closest. */
 function paper() {
-  const door = (unit: Unit, x: number): WaterDoor => ({ unit, x, y: 50, dx: 0.8, dy: 0.6 });
-  const [hall, boats] = [door(HALL, 400), door(BOATS, 430)];
+  const hall: WaterDoor = { unit: HALL, x: 400, y: 50, dx: 0.8, dy: 0.6 };
+  const boats: WaterDoor = { unit: BOATS, x: 430, y: 50, dx: -0.28, dy: 0.96 };
   return {
     hall,
     boats,
@@ -105,6 +105,17 @@ describe("coming home", () => {
       expect(hero).toMatchObject({ dx: -unit.uy, dy: unit.ux, v: 0, down: 0, h: 0 });
       // Whoever was on a train is not any more.
       expect(me.travels?.now).toBeNull();
+    }
+  });
+
+  test("out of a car or a boat, and that stays where it was", () => {
+    for (const by of ["car", "rides"] as const) {
+      const { me, hero, spot } = player();
+      const car = parked(vehicleOf("merrow"), 7, 8, 0);
+      Object.assign(hero, { [by]: car });
+      me.comeHome(HALL, 0);
+      expect([hero.car, hero.rides, spot()]).toEqual([null, null, [15, 15.6]]);
+      expect([car.x, car.y]).toEqual([7, 8]);
     }
   });
 
@@ -270,8 +281,27 @@ describe("two at one hatch", () => {
     expect(one.spot()).toEqual([11.7, 2.4]);
     expect(one.me.usesWaterDoor()).toBe(true);
     expect(one.me.inside).toBeNull();
-    expect(one.hero).toMatchObject({ x: 430, y: 50, dx: 0.8, dy: 0.6 });
+    expect(one.hero).toMatchObject({ x: 430, y: 50, dx: -0.28, dy: 0.96 });
     expect([other.me.inside?.unit, other.spot()]).toEqual([BOATS, [11.7, 2.4]]);
+  });
+
+  test("each comes up at the hatch of their own safehouse, and looks at the water there", () => {
+    const town = paper();
+    const [one, other] = [at(town, 399), at(town, 431)];
+    for (const p of [one, other]) p.me.usesWaterDoor();
+    expect([one, other].map((p) => p.me.inside?.unit)).toEqual([HALL, BOATS]);
+    expect([one, other].map((p) => p.me.usesWaterDoor())).toEqual([true, true]);
+    expect(one.hero).toMatchObject({ x: 400, y: 50, dx: 0.8, dy: 0.6 });
+    expect(other.hero).toMatchObject({ x: 430, y: 50, dx: -0.28, dy: 0.96 });
+  });
+
+  test("of two within reach it is the first of the list, and not the closest", () => {
+    const town = paper();
+    Object.assign(town.boats, { x: 401 });
+    const { me } = at(town, 400);
+    expect(me.waterDoor()).toBe(town.boats);
+    town.waterDoors = [town.hall, town.boats];
+    expect(me.waterDoor()).toBe(town.hall);
   });
 
   test("out of a boat and out of the water at once. The boat stays, and nobody is wet in there", () => {

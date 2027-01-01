@@ -385,6 +385,27 @@ describe("where somebody comes in", () => {
   });
 });
 
+test("who has the second seat gets that one: at night, in the morning, and when they come in", () => {
+  const rooms = withRooms();
+  const { page, me, mirror, hears } = opens();
+  if (!me) throw new Error("nobody");
+  Object.assign(page, { me: "bo" });
+  const [dawn, comes] = [vi.spyOn(me, "dawn"), vi.spyOn(me, "comeHome")];
+  dawn.mockImplementation(() => {});
+  comes.mockImplementation(() => {});
+  vi.spyOn(mirror, "dawn").mockImplementation(() => {});
+  const home = { x: 50, y: 60 };
+  hears({ run: runOf({ day: 2, phase: "night", place: 1 }), home });
+  hears({ run: runOf({ day: 3, phase: "day", place: 0 }) });
+  page.begin(1, 2);
+  expect(comes.mock.calls).toEqual([
+    [rooms[1], 1],
+    [rooms[0], 1, false],
+    [rooms[1], 2, false],
+  ]);
+  expect(dawn.mock.calls).toEqual([[...besideHome(home, 1)]]);
+});
+
 describe("after a break", () => {
   test("the clock and the others begin again, and the town forgets", () => {
     const { page, mirror, hears } = opens();
