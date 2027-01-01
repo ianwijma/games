@@ -55,7 +55,7 @@ import type { Square } from "./squares";
 import type { Unit } from "./unit";
 import { onMapOf } from "./units";
 import { lookAt, PLACES } from "./visits";
-import { walled } from "./walled";
+import { hasRoom, walled } from "./walled";
 
 /** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
 export type Opened = "key" | "picked" | "kicked";
@@ -428,8 +428,10 @@ export class Inside implements Company, ShopFloor {
       const [ua, ub] = [da * c - db * s, db * c + da * s];
       // With a bit of room behind their back, or they end up in a shelf or in the post of a door.
       const back = { a: q.a + ua * 0.4, b: q.b + ub * 0.4 };
-      if (grid.at(grid.col(back.a), grid.row(back.b)) === 1 || this.walled(q, back, true)) continue;
-      [q.a, q.b] = [q.a + ua * 0.07, q.b + ub * 0.07];
+      if (grid.at(grid.col(back.a), grid.row(back.b)) === 1) continue;
+      const to = { a: q.a + ua * 0.07, b: q.b + ub * 0.07 };
+      if (!hasRoom(this.room.walls, q, to, back)) continue;
+      [q.a, q.b] = [to.a, to.b];
       return;
     }
   }

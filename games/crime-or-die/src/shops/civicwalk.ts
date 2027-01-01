@@ -134,10 +134,12 @@ export class Walk {
     // Before a door they come in by that door. Measured from where they really stand: from the middle of the wall they lean against, the
     // floor behind it is just as close, and then they went right through (feedback 366).
     const [own, beside] = this.onPlan(p);
+    // In metres: a sign of the drawing is not as wide as it is deep.
+    const [deep, wide] = [this.site.deep / down, this.site.wide / across];
     let [best, least] = [0, Number.POSITIVE_INFINITY];
     for (let l = 0; l < down; l++) {
       for (let k = 0; k < across; k++) {
-        const far = Math.hypot(l - own, k - beside);
+        const far = Math.hypot((l - own) * deep, (k - beside) * wide);
         if (far < least && this.open(l, k)) [best, least] = [l * across + k, far];
       }
     }

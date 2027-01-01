@@ -8,7 +8,7 @@ import { GUN } from "../lawconsts";
 import { hasDuty, type Person } from "../person";
 import { ARM, isHunter, sendAfter } from "../shift";
 import type { Point } from "../spots";
-import { walled } from "../walled";
+import { hasRoom } from "../walled";
 import type { ThisShop } from "./shop";
 
 /** Metres from which an officer in a station sees what somebody does. */
@@ -95,7 +95,7 @@ export function apart(inside: ThisShop) {
       const [a, b] = [p.a + ua * by, p.b + ub * by];
       // The floor knows a wall by the half metre. Beside a door that is too coarse, and they went into the post (feedback 366).
       const side = { a: a + ua * SHOULDERS, b: b + ub * SHOULDERS };
-      if (walled(inside.room.walls, p, side, true)) continue;
+      if (!hasRoom(inside.room.walls, p, { a, b }, side)) continue;
       if (grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
     }
   });

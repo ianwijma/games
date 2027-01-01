@@ -307,6 +307,11 @@ describe("in a police station", () => {
             walls.push(`${p.duty.crew.who} at ${p.a.toFixed(2)}, ${p.b.toFixed(2)}`);
           }
         }
+        // And they do get there: standing still is no way to stay out of a wall.
+        const near = s.people.filter(
+          (p) => (p.duty?.hunts ?? 0) > 0 && Math.hypot(p.a - a, p.b - b) < 7,
+        );
+        expect(near.length, `${name}, ${a}, ${b}`).toBeGreaterThan(5);
       }
       expect(steps).toBeGreaterThan(5000);
       expect(walls, name).toEqual([]);

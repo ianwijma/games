@@ -33,7 +33,7 @@ const STAYS: ReadonlySet<JobName> = new Set<JobName>(["patient", "newface"]);
 /** Metres per second of an officer who goes after somebody, between those of who walks and who runs, and for how long. */
 const [HUNTS, KEEN] = [5.4, 14];
 /** Seconds from one look for the way to who they go after to the next, and the least of it when a wall came in between. */
-const [AGAIN, SOON] = [0.4, 0.05];
+const [AGAIN, SOON] = [0.4, 0.2];
 /** Metres from which they hold on to somebody. */
 export const ARM = 1.05;
 /** Who of a station or a hospital goes after somebody. All the others only look up. */
@@ -169,11 +169,21 @@ export class Shift {
       return p.path[0] ?? hero;
     };
     let next = ahead();
-    // Pushed aside by another one, the corner they were going to can lie behind a wall. Then they look for a way from here (feedback 366).
-    if (duty.again < AGAIN - SOON && walled(this.room.walls, p, next, true)) {
+    // Pushed aside by another one, the corner they were going to can lie behind a wall. Then they look for a way from here, and when there
+    // is none they stand there: nobody goes through it (feedback 366). Who is in a wall already may get out.
+    const { walls } = this.room;
+    const shut = () => walled(walls, p, next, true) && !walled(walls, p, p, true);
+    let stands = shut();
+    if (stands && duty.again < AGAIN - SOON) {
       p.path = this.way(p, hero);
       duty.again = AGAIN;
       next = ahead();
+      stands = shut();
+    }
+    if (stands) {
+      p.v = 0;
+      facing(p, ha / far, hb / far, dt);
+      return;
     }
     const [da, db] = [next.a - p.a, next.b - p.b];
     const long = Math.hypot(da, db) || 1;
