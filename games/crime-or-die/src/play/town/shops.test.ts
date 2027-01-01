@@ -243,7 +243,7 @@ function floorOf(id: number) {
 test("who went down while nobody looked lies there for whoever comes in, for what is left of it", () => {
   const { town } = start();
   const [shop, other] = [another(), another()];
-  const opens = vi.spyOn(town.callers, "opens").mockImplementation(() => {});
+  const opens = vi.spyOn(town.systems.callers, "opens").mockImplementation(() => {});
   town.remembers(shop, 3);
   town.now = NOW + 100;
   town.remembers(shop, 1);
@@ -280,7 +280,7 @@ test("who went down while nobody looked lies there for whoever comes in, for wha
 
 test("a shop is forgotten once everybody in there got up, and no sooner", () => {
   const { town } = start();
-  vi.spyOn(town.callers, "opens").mockImplementation(() => {});
+  vi.spyOn(town.systems.callers, "opens").mockImplementation(() => {});
   // The clock goes back afterwards, to see what it still knows.
   const knows = (shop: number) => {
     const { place, lay } = floorOf(shop);
@@ -307,10 +307,11 @@ test("a shop is forgotten once everybody in there got up, and no sooner", () => 
 
 test("somebody walks out of a door: who saw it, which shop and who it is", () => {
   const { town, bob } = start();
-  const leaves = vi.spyOn(town.callers, "leaves").mockImplementation(() => {});
+  const { callers } = town.systems;
+  const leaves = vi.spyOn(callers, "leaves").mockImplementation(() => {});
   const unit = { key: "0:12" };
   const who = { who: 3, trip: 4, door: 1, haste: null } as unknown as Leaver;
-  town.leaves(bob, { unit } as Inside, who);
+  callers.sees(bob, { unit } as Inside, who);
   expect(leaves.mock.calls).toEqual([[bob, unit, who]]);
   expect(leaves.mock.calls[0]?.[0]).toBe(bob);
 });

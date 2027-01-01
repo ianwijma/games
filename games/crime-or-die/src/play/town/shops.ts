@@ -4,7 +4,7 @@
  * `play/dealers.ts`, and how people behave in a shop in `shops/inside.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
-import type { Caller, Leaver } from "../../shops/comings";
+import type { Caller } from "../../shops/comings";
 import type { Company } from "../../shops/company";
 import { HURT, Inside } from "../../shops/inside";
 import type { Foe } from "../../shops/person";
@@ -67,18 +67,14 @@ export function remembers(town: Town, shop: number, n: number) {
 }
 /** Somebody is about to see this shop for the first time. */
 export function opens(town: Town, place: Inside) {
-  town.callers.opens(place);
+  town.systems.callers.opens(place);
   for (const { n, until } of town.fallen.get(place.id) ?? []) {
     if (until > town.now) place.lay(n, until - town.now);
   }
 }
 
-// --- In and out of a shop: see `callers.ts` ---
+// --- In and out of a shop, for who is in there. For who is on the street: `callers.ts` ---
 
-/** On the page of `by` somebody went out of a door of this shop. */
-export function leaves(town: Town, by: Guest, place: Inside, who: Leaver) {
-  town.callers.leaves(by, place.unit, who);
-}
 /** Somebody from the street is in the door of this shop. */
 export function welcomes(town: Town, shop: number, caller: Caller, door: number) {
   for (const g of town.guests) {

@@ -12,6 +12,7 @@ import { RACES } from "../features/races/host";
 import type { Handlers, Hears } from "./handler";
 import { BOATS } from "./hear/boats";
 import { BREAKING } from "./hear/breaking";
+import { CALLERS } from "./hear/callers";
 import { CASINO } from "./hear/casino";
 import { CRIME } from "./hear/crime";
 import { DRIVING } from "./hear/driving";
@@ -34,6 +35,7 @@ const LIST = [
   FIGHT,
   MONEY,
   CRIME,
+  CALLERS,
   HOLDUPS,
   POLICE,
   CASINO,

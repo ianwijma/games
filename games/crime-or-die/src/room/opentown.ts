@@ -5,6 +5,7 @@ import { parkedIn } from "../drive/parked";
 import type { TrailerName } from "../drive/vehicles";
 import { hashText } from "../map/num";
 import { diceOf } from "../map/spotdice";
+import { dressedAs } from "../people/dressed";
 import { BOOM } from "../play/bang";
 import type { Sits } from "../play/casinos";
 import type { Sight } from "../play/effects";
@@ -20,7 +21,6 @@ import type { Flow } from "../traffic/flow";
 import { cm, turned } from "./rounded";
 import { Visitor } from "./visitor";
 import type { TownEvent } from "./wire/events";
-import { dressedAs } from "./wire/looks";
 
 /** The most seconds that a car moves on by itself, because the news that somebody hit it took that long. */
 const MOST_LATE = 0.6;

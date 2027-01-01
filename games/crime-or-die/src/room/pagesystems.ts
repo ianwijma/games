@@ -31,6 +31,7 @@ import { DocksOnPage } from "../features/docks/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
+import { CallersOnPage } from "./mirror/callers";
 import { HoldupsOnPage } from "./mirror/holdups";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
@@ -49,6 +50,7 @@ export interface PageSystems extends Systems {
   readonly shells: ShellsOnPage;
   readonly races: RacesOnPage;
   readonly docks: DocksOnPage;
+  readonly callers: CallersOnPage;
   readonly holdups: HoldupsOnPage;
 }
 /**
@@ -67,6 +69,7 @@ export const PAGE_CLASSES: {
   shells: ShellsOnPage,
   races: RacesOnPage,
   docks: DocksOnPage,
+  callers: CallersOnPage,
   holdups: HoldupsOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
@@ -164,5 +167,5 @@ export const NIGHTS: readonly PageStep[] = [
   (page) => page.systems.shells.overnight(),
   (page) => page.mess.clean(),
   (page) => page.dealers.overnight(),
-  (page) => page.callers.forgets(),
+  (page) => page.systems.callers.forgets(),
 ];

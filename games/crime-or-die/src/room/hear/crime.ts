@@ -1,6 +1,5 @@
 /** The jobs of the group, warehouses and hotels. */
 import { DOES } from "../../play/jobsight";
-import { HASTES } from "../../shops/comings";
 import type { Handlers, Hears } from "../handler";
 
 const hotelRoom: Hears<"door" | "search"> = (host, v, r) => {
@@ -33,13 +32,4 @@ export const CRIME = {
   },
   door: hotelRoom,
   search: hotelRoom,
-  leaves(host, v, r) {
-    const { town } = host;
-    const { hero } = v;
-    const [, shop, door, who, trip, how] = r;
-    // Only of a shop that they are in or look into.
-    const unit = host.shopBy(hero, shop);
-    const haste = HASTES[how];
-    if (unit && haste) town.callers.leaves(v, unit, { door, who, trip, haste });
-  },
 } satisfies Partial<Handlers>;

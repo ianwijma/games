@@ -266,9 +266,11 @@ const ROWS: Row[] = [
   },
   {
     does: (m, { me }) =>
-      m.leaves(me, { id: SHOP } as never, { door: 1, who: 2, trip: 3, haste: "runs" }),
+      m.systems.callers.sees(me, { id: SHOP } as never, {
+        ...{ door: 1, who: 2, trip: 3, haste: "runs" },
+      }),
     sends: ["leaves", SHOP, 1, 2, 3, 1],
-    town: ["callers.leaves", "ann", "0:12", { door: 1, who: 2, trip: 3, haste: "runs" }],
+    town: ["systems.callers.leaves", "ann", "0:12", { door: 1, who: 2, trip: 3, haste: "runs" }],
   },
   {
     does: (m, { me }) => m.systems.holdups.holdsUp(me, unit, 3),

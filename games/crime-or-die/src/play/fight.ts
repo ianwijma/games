@@ -737,7 +737,7 @@ export class Fight extends Part {
     }
     if (company) {
       company.panic(company.toRoom(hero.x, hero.y), "shot", this.me.foeIn(company));
-      town.callers.loud(this.me, company.id, hero.x, hero.y);
+      town.systems.callers.loud(this.me, company.id, hero.x, hero.y);
     } else {
       town.bang(hero.x, hero.y, this.me);
       // Also who is in a shop close by, or in the one they shoot into.

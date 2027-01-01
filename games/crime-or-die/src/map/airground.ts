@@ -2,7 +2,7 @@
  * Fills the ground of an airport after its plan: runways, bent taxiways, concrete, terminal, planes,
  * hangars, and the road with its car parks. Everything is placed in `u` and `v`: see `Site`.
  */
-import type { Box, Parts, Spot } from "./airplans";
+import type { Box, Parts, Spot } from "./airplans/kinds";
 import { onMap, onSite, type Raise } from "./airport";
 import { type Stand, type Track, waysOf } from "./airroutes";
 import { bendy, circle, type Extras, type Point, rounded } from "./extras";

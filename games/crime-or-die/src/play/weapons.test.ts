@@ -142,7 +142,7 @@ function stage(number: number) {
       return 1;
     });
   }
-  vi.spyOn(town.callers, "loud").mockImplementation(() => {});
+  vi.spyOn(town.systems.callers, "loud").mockImplementation(() => {});
   vi.spyOn(me.mess, "noise").mockImplementation((what) => {
     log.push(`noise ${what}`);
   });

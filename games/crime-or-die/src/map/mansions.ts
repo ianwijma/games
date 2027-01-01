@@ -11,7 +11,7 @@ import { layExtras, layGarden } from "./mansiongardens";
 import { clamp, type Rng } from "./num";
 import { area, extent, holds } from "./poly";
 import { PATH, type SpotName } from "./types";
-import { Yard } from "./yards";
+import { Yard } from "./yards/yard";
 
 type Range = [least: number, most: number];
 /** By where a plot lies: what you look at from the house, metres from the road to its front, and points to spend on extras. */

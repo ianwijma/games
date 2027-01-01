@@ -5,7 +5,7 @@
  */
 import type { Raise } from "./airport";
 import type { Extras } from "./extras";
-import { Plot } from "./landmarks";
+import { Plot } from "./landmarks/plot";
 import type { Rng } from "./num";
 import type { Poly } from "./poly";
 import type { ZoneName } from "./settings";
