@@ -82,6 +82,21 @@ test("what leaves, and what comes down and lies there before it goes off: only a
   });
 });
 
+test("what flies in a shop is only heard in there, and it does not hide what flies behind it in the list", () => {
+  const hears = (shop: number) => {
+    const shell = { x: 3, y: 0, h: 0, lies: 0 };
+    const all = [
+      { ...shell, shop: 77, what: "rocket" },
+      { ...shell, shop: 0, what: "bomb" },
+    ];
+    const town = { systems: { shells: { all, pools: [] } } };
+    const { at, heard } = listens({ town, shop });
+    shells().listen(at);
+    return heard.map((one) => one.split(" ")[0]);
+  };
+  expect([hears(0), hears(77), hears(88)]).toEqual([["launcher"], ["rocket"], []]);
+});
+
 test("a bottle that breaks: once, and not the fire of one thing in a shop, nor behind a wall", () => {
   const breaks = (wide: number, shop: number, first = false) => {
     const pools = [{ x: 3, y: 0, wide, shop }];

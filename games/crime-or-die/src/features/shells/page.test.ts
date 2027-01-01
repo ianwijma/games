@@ -10,6 +10,8 @@ import { POOL } from "../../play/flying";
 import type { Guest } from "../../play/guest";
 import { paperStreet } from "../../play/testshells";
 import type { PageTown } from "../../room/pagetown";
+import type { Hearing, PageHost } from "../../room/part";
+import { POOLS } from "../../room/wire/pools";
 import { ShellsOnPage } from "./page";
 
 const near = (n: number) => expect.closeTo(n, 6);
@@ -119,6 +121,22 @@ test("a fire burns here until there is news of it: it does not get less by itsel
   steps(30);
   expect([shells.pools.length, pool.left]).toEqual([1, 0.1]);
   expect(heard()).toEqual([]);
+});
+
+test("news of the fires takes away every bottle that came down in one, and puts the fires in the same list", () => {
+  const { shells, comes, steps } = start();
+  const { pools } = shells;
+  const [one, two, other] = [0, 9, 20].map((y) => comes("molotov", { y, far: 0 }));
+  steps(1);
+  const fire = { x: 0, h: 0, left: 5, wide: POOL, mine: false };
+  const news = [0, 9].map((y) => ({ ...fire, y }));
+  const page = { me: null, systems: { shells } } as unknown as PageHost;
+  const hearing = { onDeck: <T>(o: T) => o } as unknown as Hearing;
+  POOLS.hear(page, { pools: news }, hearing);
+  expect(shells.all.map((s) => [s === one, s === two, s === other])).toEqual([
+    [false, false, true],
+  ]);
+  expect([shells.pools === pools, pools.map((p) => p.y)]).toEqual([true, [0, 9]]);
 });
 
 test("news of a bang takes away what came down there, and what is on its way there still: no further than it says", () => {
