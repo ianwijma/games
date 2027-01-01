@@ -926,7 +926,7 @@ export class World extends Indoors implements Guest {
     this.deck.stands();
   }
 
-  // --- On a deck, or on a part of a pier that floats: see `world/ondeck.ts` ---
+  // --- On a deck, or on a part of a pier that floats: see `features/ships/player.ts` ---
 
   get stood(): OnDeck["stood"] {
     return this.deck.stood;

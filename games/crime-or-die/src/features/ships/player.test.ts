@@ -1,6 +1,6 @@
 /**
  * Somebody on something that floats: it takes them along, and how they get on it and off it again. The decks here are made up and lie on a
- * street, so everything stands exactly where a test wants it. Real boats at sea: `decks.test.ts`.
+ * street, so everything stands exactly where a test wants it. Real boats at sea: `play/decks.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../../drive/vehicles";

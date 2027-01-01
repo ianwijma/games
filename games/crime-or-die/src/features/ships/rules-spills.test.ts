@@ -1,6 +1,6 @@
 /**
  * How a container ship is lost, on paper: the holes, the oil that it leaves, when it catches fire, its blasts, how it breaks, and its
- * containers that float. See `testships.ts`. In a real city: `spills.test.ts`, and for two players `room/spills.test.ts`.
+ * containers that float. See `testships.ts`. In a real city: `lost.test.ts`, and for two players `room/spills.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { STEP } from "../../drive/car";

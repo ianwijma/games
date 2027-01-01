@@ -1,6 +1,7 @@
 /**
  * A container ship that is lost, for who looks at it (feedback 316 to 318): the smoke, the fire on its deck, and its two halves that go
- * down. Its containers that float are drawn with the other loose ones: `loose.ts`. What happens is up to `play/spills.ts`. The oil that it leaves on the sea is a feature: `features/oil/`.
+ * down. Its containers that float are drawn with the other loose ones: `draw/loose.ts`. What happens is up to `rules-spills.ts`. The oil that
+ * it leaves on the sea is another feature.
  */
 import { puff } from "../../draw/blast";
 import { smokeGoes } from "../../draw/breeze";

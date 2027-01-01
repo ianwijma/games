@@ -1,7 +1,7 @@
 /**
  * On the deck of a ship, or on a part of a pier that floats: it takes them along, and how they get on it and off it again. Also the container
  * that fell off one. A container ship far away is only a picture, so who is put straight onto it waits a moment for the real one. The decks
- * themselves: `ships.ts` and `rafts.ts`. No screen.
+ * themselves: `rules.ts`, and for a part of a pier the rafts of the town. No screen.
  */
 import { inBox } from "../../drive/car";
 import { isBoat } from "../../drive/vehicles";

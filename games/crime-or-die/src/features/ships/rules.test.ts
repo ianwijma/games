@@ -1,6 +1,7 @@
 /**
  * The decks of ships and ferries, on paper: which ones are there, what stands on them and goes along, how somebody gets on board, and how one
- * comes off its round and goes back to it. See `testships.ts`. In a real city: `ships.test.ts`, `decks.test.ts` and `ferrytaken.test.ts`.
+ * comes off its round and goes back to it. See `testships.ts`. In a real city: `sailing.test.ts`, and in `play/` `decks.test.ts` and
+ * `ferrytaken.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../../drive/car";

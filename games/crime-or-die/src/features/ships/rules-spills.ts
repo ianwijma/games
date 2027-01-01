@@ -1,7 +1,7 @@
 /**
  * What a container ship that is lost does to the town (feedback 316 to 318, rows 483 to 486): how it leaks, how it catches fire when its
- * oil does, how it burns and explodes, and its containers that float away. How it is lost, in numbers: see `shipwreck.ts`. The oil itself,
- * and everything else that lies in those flames, is a system of its own: `town.systems.oil`. See docs/crime-or-die/ships.md. No screen.
+ * oil does, how it burns and explodes, and its containers that float away. How it is lost, in numbers: see `play/shipwreck.ts`. The oil
+ * itself, and everything else that lies in those flames, is a system of its own: `town.systems.oil`. See docs/crime-or-die/ships.md. No screen.
  */
 import { inBox, STEP, speedOf } from "../../drive/car";
 import { BOX_PAINT, isBoat, vehicleOf } from "../../drive/vehicles";

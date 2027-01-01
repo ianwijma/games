@@ -1,7 +1,7 @@
 /**
  * The container ships of a town. Far away one is only a picture on its round (`traffic/rounds.ts`). When somebody comes close
  * it becomes a real one: it keeps its course by itself, carries everybody on its deck, and somebody can take the wheel. See
- * docs/crime-or-die/ships.md. No screen.
+ * docs/crime-or-die/ships.md. The deck of a ferry or a big yacht is kept here too: whoever stands on one goes along in the same way. No screen.
  */
 import { HANDS_OFF, parked, STEP, type Steering, turnTo } from "../../drive/car";
 import { colourOf, isBoat, ON_ROUND, vehicleOf } from "../../drive/vehicles";

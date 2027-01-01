@@ -1,6 +1,6 @@
 /**
  * Which picture of a container ship there is when: whole, with holes, on fire, broken, and far away. What those look like is pinned in
- * `frames.test.ts`, with a real city round it. Here every state is one step from the next.
+ * `draw/frames.test.ts`, with a real city round it. Here every state is one step from the next.
  */
 import { expect, test } from "vitest";
 import { swell } from "../../draw/afloat";

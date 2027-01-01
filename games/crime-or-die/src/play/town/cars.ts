@@ -227,7 +227,7 @@ export function offField(town: Town, r: Rounder): Loose {
   return car;
 }
 
-/** Boats on their round close by. Not the big ships: see `ships.ts`. */
+/** Boats on their round close by. Not the big ships: see `features/ships/rules.ts`. */
 export function floaters(town: Town, x: number, y: number): Rounder[] {
   const { rounds, time } = town.flow;
   const all = rounds.at(time, x - 25, y - 25, x + 25, y + 25);

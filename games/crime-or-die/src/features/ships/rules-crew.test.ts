@@ -1,6 +1,6 @@
 /**
  * The crew of a container ship, on paper: who comes on deck and where, what each of them does when somebody is on board, and how they get off
- * a ship that burns. See `testships.ts`. In a real city: `crew.test.ts`, and for two players `room/crew.test.ts`.
+ * a ship that burns. See `testships.ts`. In a real city: `crew.test.ts`, and for two players `crew-together.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { hash, hashText, unit } from "../../map/num";

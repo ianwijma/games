@@ -1,6 +1,6 @@
 /**
  * A container ship in the picture: far away on its round, close by with its lamps, with holes in it, on fire, and in two halves. What it looks
- * like is in `ship.ts`, and what comes of one that is lost in `spill.ts`. Its line: `hulls.ts`.
+ * like is in `draw-hull.ts`, and what comes of one that is lost in `draw-wreck.ts`. Its line: `draw/hulls.ts`.
  */
 import type { HullPart } from "../../draw/hullpart";
 import { bubbles } from "../../draw/sinks";
