@@ -83,10 +83,10 @@ export const [FLASH, MOST_TRACES] = [0.09, 24];
  * In a car: which gun comes out by itself, the first of these that they have bullets for. Everything with a `gun` that somebody can carry is
  * in here, and one that is not named comes behind these.
  */
-const OUT_FIRST: readonly number[] = inOrder([
+export const OUT_FIRST: readonly ArmId[] = inOrder([
   ...(["smg", "rifle", "pistol", "revolver", "shotgun", "minigun", "flamer"] as const),
   ...(["molotov", "grenade", "fireworks", "launcher", "rocket", "sniper", "teddy"] as const),
-]).flatMap(({ id, gun, mounted }) => (gun && !mounted ? [numberOfArm(id)] : []));
+]).flatMap(({ id, gun, mounted }) => (gun && !mounted ? [id] : []));
 
 /** Whether a bullet stopped in somebody or in a car, and not in a wall or in nothing. */
 const isSomebody = ({ walker, friend, car, person }: Stop): boolean =>
@@ -241,7 +241,7 @@ export class Fight extends Part {
     }
     if (this.arm.gun || !this.fromCar) return;
     const loaded = (n: number) => armOf(n).gun !== undefined && (this.bullets[n] ?? NONE) > 0;
-    const out = [this.before, ...OUT_FIRST].find(loaded);
+    const out = [this.before, ...OUT_FIRST.map(numberOfArm)].find(loaded);
     if (out === undefined) return;
     [this.kept, this.armed, this.blow] = [this.armed, out, null];
   }

@@ -20,7 +20,7 @@ import { sameStreet } from "../play/teststreet";
 import type { World } from "../play/world";
 import { FINDS } from "../shops/finds";
 import type { Flow } from "../traffic/flow";
-import { drawAim, drawFinds, drawFlame, drawGun, drawShells } from "./arms";
+import { drawAim, drawFinds, drawFlame, drawGun, drawPools, drawShells, drawShots } from "./arms";
 import { type Blow, figure } from "./folk";
 import type { Layers } from "./layers";
 import type { Life } from "./life";
@@ -201,6 +201,32 @@ test("the light of what lies there blinks faster and faster, and the fire of a t
   expect([12, 16.1].map((gone) => shows("shell", { gone }).split(" ")[0])).toEqual(["8", "2"]);
   // What flies in a shop is only seen in there.
   expect(shows("rocket", { shop: 77 })).toBe("nothing");
+});
+
+test("the line of a bullet with the light at the end of the gun, and the fire where a bottle broke", () => {
+  const trace = { x: 5, y: 3, h: 1, dir: 0.6, far: 12, arm: 2, car: null, hard: false };
+  const shot = (since: number, first: boolean, calm = false) => {
+    const { life, code } = page(calm);
+    const fight = { traces: [{ ...trace, since, first }] };
+    drawShots(life, flow, worldOf({ fight, hero: { rides: null } }));
+    return code();
+  };
+  const fire = (left: number, wide: number) => {
+    const { life, code } = page();
+    const flames = [{ x: 5, y: 3, h: 1, left, wide, shop: 0, by: null }];
+    drawPools(life, flow, worldOf({ town: { flames, together: () => true } }), 2.2);
+    return code();
+  };
+  holds("a bullet and a fire", {
+    "just now": shot(2.99, true),
+    "a moment ago": shot(2.94, true),
+    "not the first one": shot(2.99, false),
+    "without flashes": shot(2.99, true, true),
+    "long ago": shot(2.8, true),
+    "a bottle": fire(5, 2.6),
+    "almost out": fire(0.4, 2.6),
+    "one thing in a shop": fire(5, 1.1),
+  });
 });
 
 test("its flame, and where it would hit or come down", () => {

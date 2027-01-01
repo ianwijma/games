@@ -144,6 +144,61 @@
     "Bullets for your rifle",
     "Bullets for your sniper"
   ],
+  "bought and found": {
+    "pistol": [
+      "yes, paid 400, pistol -1 to 48 / no / no / no",
+      "yes, pistol -1 to 48 / yes, pistol 1 to 49 / yes, pistol 239 to 240 / no"
+    ],
+    "smg": [
+      "yes, paid 1200, smg -1 to 90 / no / no / no",
+      "yes, smg -1 to 90 / yes, smg 1 to 91 / yes, smg 449 to 450 / no"
+    ],
+    "shotgun": [
+      "yes, paid 900, shotgun -1 to 16 / no / no / no",
+      "yes, shotgun -1 to 16 / yes, shotgun 1 to 17 / yes, shotgun 79 to 80 / no"
+    ],
+    "molotov": [
+      "yes, paid 90, molotov -1 to 3 / yes, paid 90, molotov 1 to 4 / yes, paid 90, molotov 11 to 12 / no",
+      "yes, molotov -1 to 3 / yes, molotov 1 to 4 / yes, molotov 11 to 12 / no"
+    ],
+    "rocket": [
+      "yes, paid 3500, rocket -1 to 2 / yes, paid 400, rocket 1 to 3 / yes, paid 400, rocket 7 to 8 / no",
+      "yes, rocket -1 to 2 / yes, rocket 1 to 3 / yes, rocket 7 to 8 / no"
+    ],
+    "flamer": [
+      "yes, paid 1800, flamer -1 to 100 / yes, paid 80, flamer 1 to 101 / yes, paid 80, flamer 299 to 300 / no",
+      "yes, flamer -1 to 100 / yes, flamer 1 to 101 / yes, flamer 299 to 300 / no"
+    ],
+    "grenade": [
+      "yes, paid 150, grenade -1 to 3 / yes, paid 150, grenade 1 to 4 / yes, paid 150, grenade 11 to 12 / no",
+      "yes, grenade -1 to 3 / yes, grenade 1 to 4 / yes, grenade 11 to 12 / no"
+    ],
+    "minigun": [
+      "yes, paid 6500, minigun -1 to 300 / yes, paid 250, minigun 1 to 301 / yes, paid 250, minigun 1199 to 1200 / no",
+      "yes, minigun -1 to 300 / yes, minigun 1 to 301 / yes, minigun 1199 to 1200 / no"
+    ],
+    "launcher": [
+      "yes, paid 2800, launcher -1 to 6 / yes, paid 320, launcher 1 to 7 / yes, paid 320, launcher 23 to 24 / no",
+      "yes, launcher -1 to 6 / yes, launcher 1 to 7 / yes, launcher 23 to 24 / no"
+    ],
+    "fireworks": [
+      "yes, paid 600, fireworks -1 to 10 / yes, paid 120, fireworks 1 to 11 / yes, paid 120, fireworks 39 to 40 / no",
+      "yes, fireworks -1 to 10 / yes, fireworks 1 to 11 / yes, fireworks 39 to 40 / no"
+    ],
+    "revolver": [
+      "yes, paid 700, revolver -1 to 48 / no / no / no",
+      "yes, revolver -1 to 48 / yes, revolver 1 to 49 / yes, revolver 239 to 240 / no"
+    ],
+    "rifle": [
+      "yes, paid 2200, rifle -1 to 60 / no / no / no",
+      "yes, rifle -1 to 60 / yes, rifle 1 to 61 / yes, rifle 359 to 360 / no"
+    ],
+    "sniper": [
+      "yes, paid 3000, sniper -1 to 10 / no / no / no",
+      "yes, sniper -1 to 10 / yes, sniper 1 to 11 / yes, sniper 49 to 50 / no"
+    ],
+    "teddy": ["not for sale", "yes, teddy -1 to 1 / yes, teddy 1 to 2 / yes, teddy 2 to 3 / no"]
+  },
   "the gun shop": {
     "before": [
       "Pistol 400",

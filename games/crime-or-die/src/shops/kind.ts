@@ -122,7 +122,7 @@ export const THING_SIZE = {
   traybar: [3, 1, 1.2],
   grilltable: [2, 2, 0.8],
   linen: [2, 2, 0.8],
-  // Arcades: see `draw/gamethings.ts`.
+  // Arcades: see `draw/arcadethings.ts`, and `draw/gamethings.ts` for what somebody can play.
   fighter: [1, 1, 1.8],
   lightgun: [1, 1, 1.8],
   cocktail: [1, 1, 0.7],

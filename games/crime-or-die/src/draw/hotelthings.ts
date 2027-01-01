@@ -1,8 +1,7 @@
 /** What stands in a hotel, from above: beds somebody sleeps in, a shower, a cart full of towels. */
-import type { Ask } from "./gamethings";
 import { type Colour, PATTERN } from "./solids";
+import type { Drawing } from "./thing";
 
-type Drawing = (ask: Ask) => void;
 const WHITE: Colour = [240, 240, 244];
 const WOOD: Colour = [120, 80, 54];
 const DARK: Colour = [36, 34, 42];

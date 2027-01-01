@@ -40,10 +40,11 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A thing on the map      | Its name and number: `map/spots.ts` says how. Its looks: `SPOT_PROPS` in `draw/props.ts`   |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`        |
 | A car of the police     | A vehicle first. Then a file in `play/policecars/`, and a line in `play/policecars.ts`     |
+| A kind of police        | `play/branch.ts` says how, and a line in `play/branches.ts`: the order of their turns      |
 | A weapon                | A file in `people/arms/`, and a line in `people/arms.ts`. `people/arm.ts` says how         |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings.ts`         |
-| A casino game           | `casino/gamedef.ts` says how. Lines in `games.ts`, `makers.ts`, and `designer/panels.ts`   |
-| A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`   |
+| A casino game           | `casino/gamedef.ts` says how: a line in five lists, and the compiler names each of them    |
+| A job for the group     | `play/jobcard.ts` says how. A file in `play/`, a line in `play/jobs.ts`, and its picture   |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`  |
 | A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                               |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`  |
@@ -223,6 +224,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | body, loose    | A car in the traffic (`Body`). Hit or stolen, it becomes a real one with weight (`Loose`)        |
 | walker, person | Somebody on the street (`traffic/people.ts`), and somebody in a shop (`shops/person.ts`)         |
 | unit           | In `shops`: one shop in a building. In the police: one patrol car with its officers              |
+| branch         | One kind of police: all their cars, their boats, the helicopter. A list: `play/branches.ts`      |
 | kind           | One entry of a list of data: a kind of shop, of person, of thing                                 |
 | spot           | A place, `x` and `y`. In a shop `a` and `b`. `SPOT`, in capitals: a thing on the map, as a crane |
 | stands, nearby | All that stands in the city and what of it is gone, and what stands round one player             |

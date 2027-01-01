@@ -4,10 +4,9 @@ import type { BankParts } from "../shops/roomparts";
 import type { Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
-import type { Ask } from "./gamethings";
 import { type Colour, PATTERN, type Solids } from "./solids";
+import type { Drawing } from "./thing";
 
-type Drawing = (ask: Ask) => void;
 const STEEL: Colour = [150, 156, 172];
 const DARK: Colour = [40, 42, 54];
 const GOLD: Colour = [230, 188, 92];

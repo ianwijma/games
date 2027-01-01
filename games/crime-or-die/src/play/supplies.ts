@@ -25,7 +25,7 @@ const ORDER = inOrder([
   ...(["flamer", "rocket", "launcher", "minigun", "revolver", "rifle", "sniper"] as const),
 ]);
 /** How often each of them lies somewhere, compared with the others. Of a weapon its own file says that: `found`. */
-const OFTEN: readonly (readonly [Find, number])[] = [
+export const OFTEN: readonly [Find, number][] = [
   ["bullets", 28],
   ["health", 24],
   ["crate", 15],

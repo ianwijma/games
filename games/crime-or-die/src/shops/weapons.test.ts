@@ -95,7 +95,8 @@ test("what the button says: without it, with a few, with one box less than fits,
   expect(box(["smg", 450], ["rifle", 360])).toBe("No more bullets fit (idle)");
 });
 
-test("who has all of them already gets what goes in, or nothing", () => {
+/** At the till of a gun shop. */
+function atTheTill() {
   const flow = new Flow(city);
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   const { x, y } = testSpot(city);
@@ -109,6 +110,11 @@ test("who has all of them already gets what goes in, or nothing", () => {
   if (!till || !inside) throw new Error("Nobody sells guns here");
   const [a, b] = inside.toMap(till.pay.a, till.pay.b);
   Object.assign(me.hero, { x: a, y: b });
+  return me;
+}
+
+test("who has all of them already gets what goes in, or nothing", () => {
+  const me = atTheTill();
   const goods = () =>
     me.offer()?.goods.map((g) => `${g.name} ${g.price}${g.theirs ? " theirs" : ""}`);
   const before = goods();
@@ -116,4 +122,65 @@ test("who has all of them already gets what goes in, or nothing", () => {
   const after = goods();
   expect(before?.length).toBe(after?.length);
   holds("the gun shop", { before, after });
+});
+
+test("what they paid and what they have after buying or finding it: new, with one left, almost full and full", () => {
+  const me = atTheTill();
+  const { fight } = me;
+  const RICH = 50_000;
+  /** Only the bullets of what shoots, and only of what changed. */
+  const changes = (was: readonly number[]) =>
+    fight.gear.flatMap((n, k) => (n === was[k] ? [] : [`${armOf(k).id} ${was[k]} to ${n}`]));
+  const begins = (number: number, has: number | null) => {
+    me.score = RICH;
+    fight.wear(START.map((n, k) => (k === number && has !== null ? has : n)));
+    return [...fight.gear];
+  };
+  const stories = (number: number, gets: () => boolean) => {
+    const most = mostFor(number, "normal");
+    const all = [null, 1, most - 1, most].map((has) => {
+      const was = begins(number, has);
+      const done = gets();
+      const paid = RICH - me.score;
+      return [done ? "yes" : "no", ...(paid ? [`paid ${paid}`] : []), ...changes(was)].join(", ");
+    });
+    return all.join(" / ");
+  };
+  const told = FINDS.filter(isWeapon).map((id) => {
+    const number = numberOfArm(id);
+    const index = me.offer()?.goods.findIndex((g) => g.does === id) ?? -1;
+    const bought = index < 0 ? "not for sale" : stories(number, () => me.buy(index));
+    return [id, [bought, stories(number, () => me.finds(id))]];
+  });
+  holds("bought and found", Object.fromEntries(told));
+
+  // One box is for every gun that takes it, and once for the pistol and the revolver together.
+  const box = me.offer()?.goods.findIndex((g) => g.does === "bullets") ?? -1;
+  const boxes = (...own: [id: string, has: number][]) => {
+    const of = new Map(own);
+    me.score = RICH;
+    fight.wear(ARMS.map((a, n) => of.get(a.id) ?? START[n] ?? -1));
+    const was = [...fight.gear];
+    return [me.buy(box) ? `paid ${RICH - me.score}` : "no", ...changes(was)];
+  };
+  expect(boxes()).toEqual(["no"]);
+  expect(boxes(["pistol", 10], ["revolver", 10])).toEqual([
+    ...["paid 60", "pistol 10 to 58", "revolver 10 to 58"],
+  ]);
+  expect(boxes(["pistol", 230], ["revolver", 230], ["smg", 450])).toEqual([
+    ...["paid 60", "pistol 230 to 240", "revolver 230 to 240"],
+  ]);
+  expect(boxes(["pistol", 240], ["smg", 450])).toEqual(["no"]);
+  // Of what it does not fit in, nothing changes.
+  expect(boxes(["minigun", 5], ["rocket", 1], ["sniper", 0])).toEqual([
+    "paid 60",
+    "sniper 0 to 10",
+  ]);
+  // Whoever has the one gets the other with what they have and a box, for both.
+  me.score = RICH;
+  fight.wear(ARMS.map((a, n) => (a.id === "pistol" ? 5 : (START[n] ?? -1))));
+  expect(me.finds("revolver")).toBe(true);
+  expect(["pistol", "revolver"].map((id) => fight.gear[numberOfArm(id as "pistol")])).toEqual([
+    ...[53, 53],
+  ]);
 });

@@ -37,7 +37,7 @@ import { type Crossing, Junctions, type Light, lightOf } from "./junctions";
 import type { Junction, Lane, Stretch, Turn } from "./lanes";
 import { type Dot, Line } from "./line";
 import { Overpasses } from "./overpasses";
-import { BUSY, LONGEST, MOST_CARS, PACE, PLACE, SPEED, TICK } from "./pace";
+import { BUSY, LANE_PLACE, LONGEST, MOST_CARS, PACE, SPEED, TICK } from "./pace";
 import { People } from "./people";
 import { Rescue, type Route } from "./rescue";
 import { Roads } from "./roads";
@@ -736,7 +736,7 @@ export class Flow {
   private populate(s: Stretch, before: readonly Area[] | null) {
     for (const way of [1, -1] as const) {
       for (const lane of this.roads.lanesOf(s, way)) {
-        const places = Math.floor((lane.line.long + PLACE / 2) / PLACE);
+        const places = Math.floor((lane.line.long + LANE_PLACE / 2) / LANE_PLACE);
         for (let k = 0; k < places; k++) this.enter(lane, k, false, before);
       }
     }
@@ -758,7 +758,7 @@ export class Flow {
     if (this.out.has(id) || (this.gone.get(id) ?? 0) > this.now) return false;
     const roll = (question: number) => unit(hash(this.seed, question, id, place >> 6));
     const lanes = this.roads.lanesOf(stretch, 1).length + this.roads.lanesOf(stretch, -1).length;
-    const perPlace = (this.cars * (BUSY[stretch.road] as number) * PLACE) / 1000 / lanes;
+    const perPlace = (this.cars * (BUSY[stretch.road] as number) * LANE_PLACE) / 1000 / lanes;
     if (roll(201) >= perPlace) return false;
 
     const zone = this.zoneOf(stretch);
@@ -771,7 +771,7 @@ export class Flow {
     // Everything in a lane has moved on alike since the clock began, so nobody stands on somebody else.
     const free = line.long - 10;
     const at =
-      (place * PLACE + 6 + roll(208) * 12 + (SPEED[stretch.road] as number) * this.now) % free;
+      (place * LANE_PLACE + 6 + roll(208) * 12 + (SPEED[stretch.road] as number) * this.now) % free;
     const s = 5 + at;
     const { spot } = this;
     line.locate(s, spot);
@@ -813,7 +813,7 @@ export class Flow {
       // A deck has one direction only.
       const lanes = this.roads.lanesOf(s, this.rng.next() < 0.5 || s.deck ? 1 : -1);
       const lane = lanes[this.rng.int(lanes.length)] as Lane;
-      this.enter(lane, this.rng.int(Math.max(1, Math.floor(lane.line.long / PLACE))), true);
+      this.enter(lane, this.rng.int(Math.max(1, Math.floor(lane.line.long / LANE_PLACE))), true);
     }
     // Too many, or stuck for good: they go when nobody looks.
     let spare = cars.length - want * 1.15;
