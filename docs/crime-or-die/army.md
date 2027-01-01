@@ -100,7 +100,7 @@ still have it.
 | `squads.test.ts`        | Plays the squads. `tanks.test.ts` and `room/tank.test.ts`: the tanks, in one town and over the wire     |
 | `play/army.ts`          | What many files ask: who is a soldier, how each of them shoots, what a tank is. `trains` turns a turret |
 | `play/branches.ts`      | The army is a kind of police. Who calls it, and when in a step                                          |
-| `play/patrol.ts`        | A carrier is a patrol: how it stops, and who gets out                                                   |
+| `play/patrol.ts`        | A carrier is a patrol. How it stops, and when all get out: `play/patrol/driving.ts`                     |
 | `features/helicopters/` | Their helicopter, and that of the police: `rules.ts` is how both fly, `rules-gun.ts` the gun of theirs  |
 | `play/fight.ts`         | `mans`: your own cannon. It is a weapon with `mounted`, so nobody carries, buys or finds it             |
 | `play/shells.ts`        | How fast a shell flies and what it does. What of that gets through a tank: `tank` in `rules.ts`         |

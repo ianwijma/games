@@ -8,7 +8,7 @@ import { hashText } from "../../map/num";
 import { between, type Spot } from "../../play/between";
 import { Floor } from "../../play/floor";
 import type { Guest } from "../../play/guest";
-import { free } from "../../play/patrol";
+import { free } from "../../play/keptout";
 import type { Door } from "../../play/premises";
 import type { Town } from "../../play/town";
 import { shopId } from "../../shops/company";

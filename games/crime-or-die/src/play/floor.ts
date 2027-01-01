@@ -1,7 +1,7 @@
 /**
  * The floor of a shop for officers who come in after somebody (feedback 257 and 259): what they can see from where they stand,
  * the way from one spot to the next, and where they look. A shop lies on the map where its building is, so who walks in there
- * is somebody on the street with other walls round them. What they do in there is in `patrol.ts`. No screen.
+ * is somebody on the street with other walls round them. What they do in there is in `patrol/inside.ts`. No screen.
  */
 import { type Piece, shutIn } from "../shops/pieces";
 import type { Exit, Lift, Room } from "../shops/room";
