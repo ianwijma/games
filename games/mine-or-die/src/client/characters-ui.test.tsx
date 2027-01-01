@@ -12,7 +12,7 @@ import { emptyInventory } from "../inventory";
 import { M } from "../messages";
 import { createRig } from "../testing";
 import { TUNING } from "../tuning";
-import type { Character, Config, State } from "../types";
+import type { Character, State } from "../types";
 import { GoOnSlip } from "./GoOn";
 import { type JoinControls, JoinSection } from "./Join";
 import { PlayersSheet } from "./Players";
@@ -66,11 +66,6 @@ const startingWith = (within: ParentNode, label: string): HTMLButtonElement => {
   const b = [...within.querySelectorAll("button")].find((x) => x.textContent?.startsWith(label));
   if (!b) throw new Error(`no button starting "${label}"`);
   return b;
-};
-const lastConfig = (fn: ReturnType<typeof vi.fn>): Config => {
-  const call = fn.mock.calls.at(-1);
-  if (!call) throw new Error("no call");
-  return call[0] as Config;
 };
 const click = (el: Element) => act(() => (el as HTMLElement).click());
 const clickAsync = (el: Element) => act(async () => (el as HTMLElement).click());
