@@ -65,7 +65,7 @@ export function roll(town: Town, car: Loose) {
     return;
   }
   if (bobs(car)) {
-    town.drifts(car);
+    town.systems.boats.drifts(car);
     return;
   }
   if (fellIn(car)) {
@@ -74,11 +74,11 @@ export function roll(town: Town, car: Loose) {
   }
   if (isBoat(car)) {
     // A wreck explodes first, and then it goes under.
-    if (isSinking(car)) town.goesUnder(car);
+    if (isSinking(car)) town.systems.boats.goesUnder(car);
     if (isShip(car) ? speedOf(car) > 0.05 || Math.abs(car.spin) > 0.02 : isGliding(car)) {
-      town.sails(car, HANDS_OFF);
+      town.systems.boats.sails(car, HANDS_OFF);
     } else if (isShip(car)) [car.vx, car.vy, car.spin] = [0, 0, 0];
-    else town.drifts(car);
+    else town.systems.boats.drifts(car);
     return;
   }
   const flies = town.floors.flies(car);

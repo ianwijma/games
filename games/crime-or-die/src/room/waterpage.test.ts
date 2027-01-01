@@ -36,7 +36,7 @@ test("a guest sails through a pier: their page breaks it and says so, and what c
   const { mirror, boat, pier, planks } = both;
   const loosened = vi.spyOn(planks, "loosenedBy").mockReturnValue([[must(pier[3])]]);
   Object.assign(boat, { ...near(36, -4.6), dir: Math.PI / 2, vx: 0, vy: 16, spin: 0 });
-  mirror.sails(boat, GAS);
+  mirror.systems.boats.sails(boat, GAS);
   const gone = pier.filter((p) => mirror.stands.taken.has(p.key));
   expect(gone.length).toBeGreaterThan(0);
   const half = expect.any(Number);
@@ -74,7 +74,7 @@ test("a guest runs into a boat on its round: their page asks for it, and does no
   const round = { id: "1:2", x: x + 6.5, y: y + 0.4, dx: -1, dy: 0, v: 6, dice: 0.5 };
   const comesBy = { ...round, tractor: null, boat: "speedboat" } as Rounder;
   vi.spyOn(mirror, "floaters").mockReturnValue([comesBy]);
-  mirror.sails(boat, GAS);
+  mirror.systems.boats.sails(boat, GAS);
   // First that it is a real boat now, and then that they hit it.
   expect(comes().r.map(([what, about]) => [what, about])).toEqual([
     ["pull", "field:1:2"],
@@ -91,7 +91,7 @@ test("a boat that a guest left goes with the wind on their page, past what hangs
     Object.assign(boat, { ...near(8, 20), dir: 0, vx: 3, vy: 0, spin: 0, moor: null });
     Object.assign(next, { ...near(10, 21), dir: 0, vx: 0, vy: 0, spin: 0, moor: null });
     vi.spyOn(mirror, "isHeld").mockReturnValue(held);
-    mirror.drifts(boat);
+    mirror.systems.boats.drifts(boat);
     return at(next);
   };
   expect(goes(true)).toEqual({ ...near(10, 21), dir: 0, vx: 0, vy: 0, spin: 0 });
@@ -100,7 +100,7 @@ test("a boat that a guest left goes with the wind on their page, past what hangs
   mirror.loose.splice(mirror.loose.indexOf(next), 1);
   const same = { ...boat };
   drifts(same, mirror.sea.windAt(boat.x, boat.y, 0.4), STEP, null);
-  mirror.drifts(boat);
+  mirror.systems.boats.drifts(boat);
   expect(at(boat)).toEqual(at(same));
 });
 
@@ -109,7 +109,7 @@ test("on the owner's device every page hears of a boat that comes loose with its
   const boat = own(3);
   town.changed.length = 0;
   town.moors(ann, boat, { x: boat.x, y: boat.y, rope: 0 });
-  expect([town.changed, town.moored.get(ann)]).toEqual([[3], boat]);
+  expect([town.changed, town.systems.boats.moored.get(ann)]).toEqual([[3], boat]);
   const pier = [...town.ground.planks.all].sort((p, q) => p.x - q.x) as [Plank, Plank, Plank];
   const [, hit, end] = pier;
   // Its stern lies along the last pieces of the pier, and its bow out at sea.
@@ -118,5 +118,5 @@ test("on the owner's device every page hears of a boat that comes loose with its
   vi.spyOn(town.systems.rafts, "isSturdy").mockReturnValue(false);
   town.changed.length = 0;
   town.systems.rafts.splinter(hit, 0, 0, null);
-  expect([town.changed, boat.moor, town.moored.size]).toEqual([[3], null, 0]);
+  expect([town.changed, boat.moor, town.systems.boats.moored.size]).toEqual([[3], null, 0]);
 });

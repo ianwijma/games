@@ -46,9 +46,9 @@ describe("at the wheel of a boat", () => {
     const car = seat(name, DIR);
     Object.assign(car, { vx: 3, vy: -2, h: -1.1, idle: 7 });
     Object.assign(hero, { dx: 1, dy: 0, h: 2 });
-    const sail = vi.spyOn(town, "sails").mockImplementation(nothing);
+    const sail = vi.spyOn(town.systems.boats, "sails").mockImplementation(nothing);
     const burns = vi.spyOn(me.bottles, "burns").mockReturnValue(null);
-    const drifts = vi.spyOn(town, "drifts").mockImplementation(nothing);
+    const drifts = vi.spyOn(town.systems.boats, "drifts").mockImplementation(nothing);
     const moors = vi.spyOn(town, "moors").mockImplementation(nothing);
     const race = vi.spyOn(me, "race", "get").mockReturnValue(null);
     return { ...own, car, sail, burns, drifts, moors, race };

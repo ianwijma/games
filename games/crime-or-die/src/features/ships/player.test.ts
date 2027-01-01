@@ -205,7 +205,7 @@ describe("what they stand on is known after every step", () => {
 
   test("but not in a boat, beside somebody, or in a shop", () => {
     const boat = stands();
-    vi.spyOn(boat.town, "sails").mockImplementation(() => {});
+    vi.spyOn(boat.town.systems.boats, "sails").mockImplementation(() => {});
     boat.seat("bobber");
     boat.me.move(HANDS);
     expect(boat.me.stood).toBeNull();
