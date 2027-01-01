@@ -544,10 +544,10 @@ describe("a look of the police", () => {
       ...{ blocks: police.blocks, beats: police.beats },
       ...{ chopper: police.chopper, cutters: police.cutters },
     })) {
-      for (const what of ["tick", "rest"]) {
+      for (const what of ["tick", "fly", "rest"]) {
         if (!(what in of)) continue;
         vi.spyOn(of as unknown as Record<string, () => void>, what).mockImplementation(() => {
-          all.push(what === "tick" ? name : `${name} ${what}`);
+          all.push(what === "rest" ? `${name} rest` : name);
         });
       }
     }
@@ -654,7 +654,7 @@ describe("a look of the police", () => {
     const whose = (given: unknown) => (given as typeof files).map(({ who }) => who === me);
     expect(whose(vi.mocked(police.blocks.tick).mock.calls[0]?.[0])).toEqual([true, false]);
     expect(whose(vi.mocked(police.cutters.tick).mock.calls[0]?.[0])).toEqual([true, false]);
-    const [asked, dt] = vi.mocked(police.chopper.tick).mock.calls[0] ?? [];
+    const [asked, dt] = vi.mocked(police.chopper.fly).mock.calls[0] ?? [];
     expect([whose(asked), dt]).toEqual([[true, false], 0.25]);
   });
 
@@ -1140,6 +1140,24 @@ describe("what they drive", () => {
     ]);
     // Not everything out there is one of the fleet.
     expect(sees(undefined as never)).toBe(false);
+  });
+
+  test("and who drives by sees only what is before them, close enough and on the same level", () => {
+    const { me, police, flow } = start();
+    vi.spyOn(police, "clear").mockReturnValue(true);
+    const sees = (is: Partial<Body>) => {
+      police.forgives(me);
+      const { x, y } = me.hero;
+      const body = { x: x - 20, y, h: 0, dx: 1, dy: 0, vehicle: vehicleOf("patrol"), ...is };
+      flow.bodies = [body as Body];
+      police.crime(me, "theft", x, y);
+      flow.bodies = [];
+      return police.fileOf(me).heat > 0;
+    };
+    const { x, y } = me.hero;
+    expect([sees({}), sees({ x: x - 54 }), sees({ x: x - 56 })]).toEqual([true, true, false]);
+    expect([sees({ y: y + 12 }), sees({ y: y + 60 })]).toEqual([true, false]);
+    expect([sees({ dx: -1 }), sees({ h: 5 }), sees({ h: 7 })]).toEqual([false, true, false]);
   });
 
   test("a blow hurts these less than any other car, and nothing else is of steel", () => {

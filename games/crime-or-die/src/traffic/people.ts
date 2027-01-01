@@ -18,18 +18,18 @@ import { type Area, together, wider, within } from "./areas";
 import type { Flow } from "./flow";
 import { type Crossing, lightOf } from "./junctions";
 import { Line } from "./line";
+import { TICK } from "./pace";
 import {
   BODY,
   briskOf,
   CLASH,
   CROWD,
   KEEPS,
+  KERB_PLACE,
   LANES,
   MOST,
   NEAR_DOOR,
   outside,
-  PLACE,
-  TICK,
   TO_DOOR,
   TOGETHER,
 } from "./pavement";
@@ -208,7 +208,7 @@ export class People {
       const much = this.muchOf(b) / this.thin;
       if (much <= 0) continue;
       const { line } = this.ringOf(b, 1);
-      for (let s = PLACE / 2; s < line.long; s += PLACE) {
+      for (let s = KERB_PLACE / 2; s < line.long; s += KERB_PLACE) {
         line.locate(s, spot);
         if (within(this.area, spot.x, spot.y)) sum += much * TOGETHER;
       }
@@ -218,7 +218,7 @@ export class People {
   /** How many people there are on average for one place. */
   private muchOf(b: BlockAt): number {
     const busy = CROWD[b.zone] * outside(this.flow.hour, b.zone);
-    return Math.min(8, (this.flow.walkers * busy * PLACE * this.thin) / 1000);
+    return Math.min(8, (this.flow.walkers * busy * KERB_PLACE * this.thin) / 1000);
   }
 
   private drop(w: Walker) {
@@ -287,7 +287,7 @@ export class People {
     const much = this.muchOf(b);
     if (much <= 0) return;
     const ring = this.ringOf(b, 1);
-    const places = Math.floor(ring.line.long / PLACE);
+    const places = Math.floor(ring.line.long / KERB_PLACE);
     for (let k = 0; k < places; k++) {
       for (let n = 0; n < much && this.walkers.length < MOST; n++) {
         this.enter(b, k, n, much - n, hidden);
@@ -314,7 +314,7 @@ export class People {
     if (ring.line.long < 30) return false;
     const spot = { x: 0, y: 0 };
     const way = roll(4) < 0.5 ? 1 : -1;
-    const s = (((place + roll(5)) * PLACE) % ring.line.long) + (kind.pace > 0 ? 0 : 6);
+    const s = (((place + roll(5)) * KERB_PLACE) % ring.line.long) + (kind.pace > 0 ? 0 : 6);
     ring.line.locate(s % ring.line.long, spot);
     if (within(hidden, spot.x, spot.y) || !within(this.area, spot.x, spot.y)) return false;
     let leader: Walker | null = null;
@@ -516,7 +516,7 @@ export class People {
     for (let k = 0; k < 24 && this.near.length > 0 && this.walkers.length < MOST; k++) {
       const b = this.near[this.rng.int(this.near.length)] as BlockAt;
       const much = this.muchOf(b);
-      const places = Math.floor(this.ringOf(b, 1).line.long / PLACE);
+      const places = Math.floor(this.ringOf(b, 1).line.long / KERB_PLACE);
       if (much <= 0 || places === 0) continue;
       const n = this.rng.int(Math.ceil(much));
       this.enter(b, this.rng.int(places), n, much - n, view);

@@ -1,0 +1,144 @@
+{
+  "by itself": {
+    "fists": "nothing, nothing, nothing",
+    "bat": "nothing, nothing, nothing",
+    "pistol": "1 b9443d7edc, 1 5cfc8c7dfa, 1 b9443d7edc",
+    "smg": "3 1128a66fe1, 3 42893c3983, 3 1128a66fe1",
+    "shotgun": "3 7dabde8ba2, 3 c02d8965e9, 3 7dabde8ba2",
+    "molotov": "3 570df32e44, 3 fa84d3c70b, 3 570df32e44",
+    "rocket": "4 e923ef1e85, 4 19f4a1644c, 4 e923ef1e85",
+    "flamer": "3 8aa22982ed, 3 2927abffe1, 3 8aa22982ed",
+    "grenade": "4 ef9ae6533c, 4 73edbfabb8, 4 ef9ae6533c",
+    "minigun": "11 b76c205e7e, 11 69d44fff35, 11 70a53416bb",
+    "launcher": "5 849d020c6e, 5 e7404c274b, 5 849d020c6e",
+    "fireworks": "5 520f2875e2, 5 4822e4c147, 5 520f2875e2",
+    "revolver": "3 bfa77ef818, 3 8c5ecf6970, 3 bfa77ef818",
+    "rifle": "5 005ebffe05, 5 e4c6de2c9f, 5 005ebffe05",
+    "sniper": "7 593c005e10, 7 aaee1e7106, 7 593c005e10",
+    "cannon": "nothing, nothing, nothing",
+    "teddy": "12 786f739ac7, 12 cc4101feaf, 12 786f739ac7"
+  },
+  "in their hands": {
+    "fists": "12 69266793eb, 12 5d0ebad21c, 12 1b6456f85f, 12 50d3b24d9f, 12 2c58d77584, 12 5d0ebad21c, 12 b593946430",
+    "bat": "13 9c45339d6b, 18 acfcc88956, 18 6015558e40, 18 175e2d8027, 18 e1ce6c443d, 13 ec9c45be93, 18 e1ce6c443d",
+    "pistol": "12 b407601e9b, 12 9e65a568f7, 12 acdf496c07, 12 749a225da8, 12 e3c31da201, 12 b407601e9b, 12 e3c31da201",
+    "smg": "15 011e16d585, 15 154137f925, 15 3aa2cd09cb, 15 cbb23b4713, 15 f310bca466, 15 011e16d585, 15 f310bca466",
+    "shotgun": "15 9d2a69b887, 15 03767efa03, 15 11841af63e, 15 0990ca6f58, 15 4b73c19b08, 15 9d2a69b887, 15 4b73c19b08",
+    "molotov": "14 7c7ba5908c, 14 cdb255a1cc, 14 33f42484ca, 11 93397ba81c, 11 5234f7b6ac, 11 5234f7b6ac, 11 5234f7b6ac",
+    "rocket": "15 f0dc45dcf6, 15 e2d5f462a7, 15 430e073e37, 15 d1002b9386, 15 54eaba72ce, 15 f0dc45dcf6, 15 54eaba72ce",
+    "flamer": "23 f1aca00d44, 23 f1aca00d44, 23 f1aca00d44, 23 f1aca00d44, 23 f1aca00d44, 23 f1aca00d44, 23 f1aca00d44",
+    "grenade": "15 d583e34d80, 15 3260f6b5e1, 15 8b0acbada1, 11 93397ba81c, 11 5234f7b6ac, 11 5234f7b6ac, 11 5234f7b6ac",
+    "minigun": "23 6b2c1457a8, 23 7c4766c745, 23 afa44b85fd, 23 f0bb2bd389, 23 e4e44500e0, 23 adc62672aa, 23 e4e44500e0",
+    "launcher": "17 839f45d20e, 17 80e5a737ef, 17 aa35c04edc, 17 0aeb77d727, 17 5aa462b3e0, 17 839f45d20e, 17 5aa462b3e0",
+    "fireworks": "17 6d49154bfc, 17 96ce24c0dc, 17 7eee8aea4e, 17 1ea1610500, 17 c312755e74, 17 6d49154bfc, 17 c312755e74",
+    "revolver": "14 e6128f6751, 14 5a428fb16d, 14 0544d64c23, 14 35bf19716a, 14 cde53038b1, 14 e6128f6751, 14 cde53038b1",
+    "rifle": "17 2524096d0c, 17 b01dca35a1, 17 d004293c83, 17 565b7ce52d, 17 a1a9910df7, 17 2524096d0c, 17 a1a9910df7",
+    "sniper": "19 a1bec0be56, 19 44a2039588, 19 aa5244a890, 19 42f63bd84a, 19 79f50fbf90, 19 a1bec0be56, 19 79f50fbf90",
+    "cannon": "12 6fb820fef6, 12 4a828c3467, 12 f42581c91f, 12 8dc5a77d5c, 12 a7e6f4d324, 12 6fb820fef6, 12 a7e6f4d324",
+    "teddy": "23 54365ec661, 23 b2e2f67f1f, 23 af11f7550a, 11 93397ba81c, 11 5234f7b6ac, 11 5234f7b6ac, 11 5234f7b6ac"
+  },
+  "tools": {
+    "fists": "12 5d0ebad21c, 12 2c58d77584",
+    "cane": "11 c978e30a68, 11 c978e30a68",
+    "bat": "13 9c45339d6b, 18 e1ce6c443d",
+    "knife": "14 8df862b9ea, 14 f2151c3628",
+    "pistol": "12 b407601e9b, 12 e3c31da201",
+    "shotgun": "15 9d2a69b887, 15 4b73c19b08",
+    "rifle": "17 2524096d0c, 17 a1a9910df7",
+    "sniper": "19 a1bec0be56, 19 79f50fbf90",
+    "rocket": "15 f0dc45dcf6, 15 54eaba72ce"
+  },
+  "out of a car and on a bike": {
+    "fists": "12 5ea16db506, nothing",
+    "bat": "13 8959502cc9, nothing",
+    "pistol": "12 8f032201a2, 4 27fdea3d24",
+    "smg": "15 f7f95c10b8, 7 a21bd8a061",
+    "shotgun": "15 7e31883b21, 7 e17e7fbe6c",
+    "molotov": "14 0c062ed7b7, 6 9142367ffe",
+    "rocket": "15 d5ac76a6e0, 7 2dd6e5eea2",
+    "flamer": "23 b0980d6b4e, 15 270d3184b6",
+    "grenade": "15 b0cae614bc, 7 62209b64f1",
+    "minigun": "23 2fcd3974d2, 15 8b3c37f073",
+    "launcher": "17 8b6a1f229f, 9 24b5e5b72d",
+    "fireworks": "17 a203c815b2, 9 a5ab1b6e21",
+    "revolver": "14 88ee0976d8, 6 60a635bf7b",
+    "rifle": "17 6d5d38839e, 9 6eab68d10e",
+    "sniper": "19 761be60880, 11 14494ff580",
+    "cannon": "12 417d4a1a5e, 4 6951e5f570",
+    "teddy": "23 4058268b6b, 15 435b8bbbb0"
+  },
+  "on the street": {
+    "cash": "15 and 1 lights baed316329",
+    "crate": "12 and 1 lights 20aab9ea62",
+    "health": "11 and 1 lights 129e781d84",
+    "armour": "12 and 1 lights 34ea04e1da",
+    "bullets": "12 and 1 lights 3f71922827",
+    "pistol": "9 and 1 lights 6fc9b92474",
+    "smg": "11 and 1 lights e681f46742",
+    "shotgun": "11 and 1 lights 089d269193",
+    "molotov": "11 and 1 lights 575fcb059c",
+    "rocket": "12 and 1 lights 3539214efe",
+    "flamer": "11 and 1 lights 5724a06a7e",
+    "grenade": "12 and 1 lights 0c21cc17ed",
+    "minigun": "19 and 1 lights 221292e31e",
+    "launcher": "13 and 1 lights c21e8f0f69",
+    "fireworks": "13 and 1 lights 88d448458a",
+    "revolver": "11 and 1 lights 1d0aa780de",
+    "rifle": "13 and 1 lights 08b9343153",
+    "sniper": "15 and 1 lights b0299260b7",
+    "teddy": "20 and 1 lights db131aaf70"
+  },
+  "in the air": {
+    "molotov": [
+      "8 and 1 lights a3c037b116, 8 and 1 lights 9e75c323cf, 8 and 1 lights 336c3bfeee, 8 and 1 lights e3fb571e98"
+    ],
+    "rocket": [
+      "3 and 1 lights f1ab677c10, 14 and 1 lights aa9cc71958, 15 and 1 lights e93ac4253d, 15 and 1 lights e93ac4253d"
+    ],
+    "grenade": [
+      "4 45aebc96e7, 4 5750bf712e, 5 and 1 lights 3948696b97, 5 and 1 lights 69bbdf450d",
+      "4 45aebc96e7, 4 5750bf712e, 5 0edf128ada, 5 82f1d14d8b"
+    ],
+    "bomb": ["2 9d6e751206, 8 6e30eca6ec, 8 7e361d96d9, 8 8e021982fb"],
+    "party": [
+      "3 and 1 lights cbe6e534ea, 15 and 1 lights 2aa396adc4, 15 and 1 lights 572bd32aed, 15 and 1 lights 9f2b2e47fa"
+    ],
+    "shell": [
+      "8 and 2 lights 6491ef609c, 8 and 2 lights 4c3b9aeeba, 8 and 2 lights e41daa34d1, 8 and 2 lights e41daa34d1",
+      "8 and 1 lights 798ee37dbb, 8 and 1 lights edceec67e0, 8 and 1 lights e48cdc9676, 8 and 1 lights e48cdc9676"
+    ],
+    "teddy": [
+      "12 cdf4ed5870, 12 f2b0a1891a, 13 and 1 lights 18bf118fce, 13 and 1 lights d0454d4e5b",
+      "12 cdf4ed5870, 12 f2b0a1891a, 13 6a5ce34f98, 13 e496d72115"
+    ]
+  },
+  "a bullet and a fire": {
+    "just now": "3 and 1 lights 8a16a7a9ed",
+    "a moment ago": "1 5ace9f3c40",
+    "not the first one": "1 0d6b312361",
+    "without flashes": "1 0d6b312361",
+    "long ago": "nothing",
+    "a bottle": "46 and 1 lights 50ca71580b",
+    "almost out": "46 and 1 lights 90a4cc10a1",
+    "one thing in a shop": "6 and 1 lights e2ddeb4ead"
+  },
+  "its flame, its aim, and held back": {
+    "fists": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "bat": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "pistol": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "smg": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "shotgun": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "molotov": "nothing, 28 f1f7180725, 30 9fa26b4b50",
+    "rocket": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "flamer": "18 and 1 lights bc9c9cad0c, 12 ca409c97c0, 12 ca409c97c0",
+    "grenade": "nothing, 28 db73449861, 30 f72629a0e4",
+    "minigun": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "launcher": "nothing, 28 90a74e2300, 30 beba63e424",
+    "fireworks": "nothing, 28 bb5732f0ee, 30 a5cdbf9189",
+    "revolver": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "rifle": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "sniper": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "cannon": "nothing, 12 ca409c97c0, 12 ca409c97c0",
+    "teddy": "nothing, 28 3f901fa3e4, 30 0dab35d5bd"
+  }
+}

@@ -39,7 +39,7 @@ import { Fields } from "./Fields";
 import { CLOTH_SHOT, rouletteLook, rouletteScenery, WHEEL_SHOT } from "./look";
 import { ANSWERS, useTaps } from "./useTaps";
 import "../cardtable.css";
-import "./table.css";
+import "../bettable.css";
 import { endText, nameOf, on, pileOf, total, whoText } from "./words";
 
 type Table = BoardView;

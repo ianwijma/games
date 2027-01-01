@@ -8,6 +8,7 @@ import { act, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { BET, DEAL, SEEN, STAND } from "../casino/blackjack";
+import type { GameDef } from "../casino/gamedef";
 import { GAMES, type GameName } from "../casino/games";
 import { takingsOf } from "../casino/moments";
 import { entryOf, IN, STAY } from "../casino/poker";
@@ -16,6 +17,7 @@ import type { TableView } from "../casino/table";
 import { type HouseName, PaperHouse } from "../play/testcasino";
 import type { ThingName } from "../shops/kind";
 import { mixer } from "../sound/mixer";
+import { Tables } from "../sound/tables";
 import { Baccarat } from "./baccarat/Baccarat";
 import { Blackjack } from "./blackjack/Blackjack";
 import { Bonk } from "./bonk/Bonk";
@@ -474,6 +476,27 @@ describe("the coins when they win", () => {
       const cards = { ...after.cards, phase };
       expect(wins(before, { ...after, cards })[0]).toBe(`+$${(much - bet).toLocaleString("en")}`);
     }
+  });
+  describe("and the sound of a win", () => {
+    /** What is heard when somebody at this game wins, from the list of all games in `sound/tables.ts`. */
+    function heard(game: GameName) {
+      const table = seatAt(game);
+      const names: string[] = [];
+      const tables = new Tables({ play: (name) => void names.push(name), keep() {} });
+      tables.listen(table, 0);
+      const own: GameDef<never> = GAMES[game];
+      vi.spyOn(own, "takings").mockReturnValue({ round, won: 900, bet: 5 });
+      for (const now of [1, 2, 3]) tables.listen({ ...table }, now);
+      return names;
+    }
+    const all = Object.keys(SEATS) as GameName[];
+    test.each(all.filter((game) => !SEATS[game].coins))(
+      "%s shows the end in its own time, so nothing tells it before that",
+      (game) => expect(heard(game)).toEqual([]),
+    );
+    test("a machine that leaves the coins to the panel is heard, or the test above says nothing", () => {
+      expect(heard("bonk")).toEqual(["jackpot"]);
+    });
   });
   test("a coin pusher has the place for it, and never uses it: its coins are real", () => {
     expect(wins(seatAt("pusher"), { round: 6, won: 50, paid: 200 })).toEqual([null, null]);
