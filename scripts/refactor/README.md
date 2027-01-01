@@ -192,7 +192,8 @@ node scripts/refactor/cut-by-subject.mjs scripts/refactor/cuts/q7-1.mjs --verify
 
 **`same-fight.mjs` of part X19 stays until part X24 (health) is in.** Thirty who play shoot, throw, burn and hit each other in one street, with
 people, cars and the helicopter around them. It compares both sides after every step: what each of them holds, aims at and sees, everybody on
-the street, every car, what flies and what burns.
+the street, every car, what flies and what burns, and what the town was asked. At the end it counts how often each of those happened: what is not
+in that list was not compared.
 
 ```sh
 node --max-semi-space-size=64 scripts/refactor/same-fight.mjs --base <the base> --evenings 6
