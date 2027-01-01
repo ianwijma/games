@@ -1,5 +1,5 @@
 /** What the police know about one player, and who of them can see something. Only types, so every kind of police can have them. */
-import type { Walker } from "../traffic/people";
+import type { Walker } from "../traffic/walker";
 import type { Guest } from "./guest";
 import type { Crime, Sight } from "./law";
 import type { Loose } from "./loose";
