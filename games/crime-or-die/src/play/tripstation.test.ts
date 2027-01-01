@@ -2,8 +2,8 @@
 import { describe, expect, test } from "vitest";
 import { onMap } from "../map/stations";
 import { heightAt } from "../map/terrain";
-import { hallId } from "../shops/company";
 import type { City } from "../map/types";
+import { hallId } from "../shops/company";
 import { LINE, paperLines, STOP, stacked, traveller, tripsOn, type Who } from "./testtransit";
 
 /** The same two stations, and the upper one was built first. So whoever stops at the first one they meet stops at the other one. */

@@ -28,8 +28,7 @@ const by = ({ own, end, island }: At, out: number, aside = 0) => {
   const [x, y] = spotAt(along + out * way, left + aside * way);
   return { x, y };
 };
-const sign = (at: At, now: number, out = -5) =>
-  ferrySign(ferries, islands, now, by(at, out), null);
+const sign = (at: At, now: number, out = -5) => ferrySign(ferries, islands, now, by(at, out), null);
 /** What stands on every sign of it. `to`: the island where it goes. */
 const about = (to: number) =>
   ({ title: "Ferry", system: "ferry", colour: LIVERY, towards: NAMES[to] }) as const;
