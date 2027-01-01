@@ -634,7 +634,8 @@ export function guestReloads(room: TestRoom, n: number, seconds: number) {
 
 // --- On the road (`road/`) ---
 
-export { badgeOf, costOf, dealt, type Garage as TeamGarage, noGarage } from "../play/garage";
+export { badgeOf, costOf, type Garage as TeamGarage, noGarage } from "../play/garage";
+export { dealt } from "../play/garagerules";
 /** Where somebody stands who wants something with this place in the garage of a safehouse. */
 export const beforeBay = (den: Unit, place: number): [x: number, y: number] => {
   const bay = BAYS[place];
