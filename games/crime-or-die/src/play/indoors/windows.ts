@@ -1,4 +1,4 @@
-/** Shop windows that break. No screen. */
+/** A shop window that somebody breaks themselves: with a blow, a bullet or their car, from the street or in a shop. No screen. */
 import type { Indoors } from "../indoors";
 
 /**

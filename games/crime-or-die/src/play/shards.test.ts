@@ -14,7 +14,7 @@ import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import type { Walker } from "../traffic/walker";
 import type { Guest } from "./guest";
-import { Shards } from "./shards";
+import { Glass } from "./shards";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 
@@ -131,7 +131,7 @@ function start(turn = 0.6) {
     if (making.den) dens.add(idOf(u));
     return u;
   };
-  const glass = new Shards(town);
+  const glass = new Glass(town);
   const me = { name: "me" } as unknown as Guest;
   /** Whose page knows who is in all of these shops. They are far away themselves. */
   const places = new Map<number, Company>();

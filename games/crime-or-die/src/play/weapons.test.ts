@@ -528,7 +528,9 @@ describe("what flies", () => {
       return `${spot(x, y)} size ${size ?? "usual"}`;
     });
     write("show", ({ kind, size }: { kind: string; size: number }) => `${kind} ${size}`);
-    write("throughWindow", (x: number, y: number) => spot(x, y));
+    vi.spyOn(town.systems.glass, "throughWindow").mockImplementation((x, y) => {
+      log.push(`throughWindow ${spot(x, y)}`);
+    });
     write("flash", (kind: string, x: number, y: number) => `${kind} ${spot(x, y)}`);
     write("throwsDown", (x: number, y: number) => spot(x, y));
     for (const name of ["catches", "light"] as const) {

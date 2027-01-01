@@ -252,10 +252,10 @@ describe("the fire", () => {
     expect(lit(9, TANKER)).toBeGreaterThan(3);
   });
   test("a wreck that burns before a broken window can do it too, and before a whole one never", () => {
-    const { shards, stands } = room.live.town;
+    const { stands, systems } = room.live.town;
     const fire = [{ ...street(1.5, 2), h: 0, by: guest(0) }];
     const waits = (seconds: number) => {
-      for (let k = 0; k < seconds * 2 && !burns(); k++) shards.litBy(0.5, fire);
+      for (let k = 0; k < seconds * 2 && !burns(); k++) systems.glass.litBy(0.5, fire);
       return burns();
     };
     expect(waits(900)).toBe(false);

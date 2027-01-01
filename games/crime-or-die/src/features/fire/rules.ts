@@ -65,7 +65,7 @@ export class Fires {
       else if (f.tree && f.water > 0) town.stands.take(f.tree.key, f.tree.x, f.tree.y);
       all.splice(i, 1);
     }
-    town.shards.litBy(
+    town.systems.glass.litBy(
       STEP,
       all.filter((f) => Math.abs(f.h) <= APART).map((f) => ({ ...f, by: f.car?.by ?? null })),
     );

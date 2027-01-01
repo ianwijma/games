@@ -1,8 +1,14 @@
 /**
- * What an explosion does to the shops round it (feedback 273 to 275). Every window within reach breaks, and the glass flies away
- * from the blast: from the street that is into the shop, further when it is bigger. Whoever stands close behind that window is
- * cut by it, and can die of it. A shop that is close enough begins to burn. Only the device that runs the town works it out, so it
- * is the same for everybody, and whoever caused it gets the money. No screen, and dice that always fall the same way.
+ * Shop windows that break, and what comes in through them. Three things that you see:
+ *
+ * - **An explosion on the street** (feedback 273 to 275): every window within reach breaks, and the glass flies away from the blast. From the
+ *   street that is into the shop, further when it is bigger. Whoever stands close behind that window is cut by it, and can die of it.
+ * - **A bottle** against a window goes in, and burns on the other side.
+ * - **Fire right before a shop,** of an explosion or of a wreck, goes in where its front is broken.
+ *
+ * Only the device that runs the town works this out, so it is the same for everybody, and whoever caused it gets the money. A window that
+ * somebody breaks by hand, with a bullet or with a car is `cracks`, on their own page. How anything breaks, and what that pays, is
+ * `play/town/rubble.ts`. No screen, and dice that always fall the same way.
  */
 import { hash, hashText, unit } from "../map/num";
 import { shopId } from "../shops/company";
@@ -52,7 +58,7 @@ const isFlat = (r: Rect): boolean => r.a1 - r.a0 > r.b1 - r.b0;
 const inward = (u: Unit, p: Rect, mid: Point): 1 | -1 =>
   (isFlat(p) ? mid.b < u.deep / 2 : mid.a < u.wide / 2) ? 1 : -1;
 
-export class Shards {
+export class Glass {
   private thrown = 0;
   private rests = LOOKS;
   constructor(private readonly town: Town) {}

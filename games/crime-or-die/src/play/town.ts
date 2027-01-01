@@ -1057,9 +1057,6 @@ export class Town {
   isOut(who: Guest): boolean {
     return isOut(this, who);
   }
-  throughWindow(x: number, y: number, h: number, by: Guest | null) {
-    return this.systems.glass.throughWindow(x, y, h, by);
-  }
   tearDown(
     key: string,
     x: number,
@@ -1094,11 +1091,6 @@ export class Town {
   }
   trample(cart: Cart, vx: number, vy: number, by: Guest | null = null) {
     return trample(this, cart, vx, vy, by);
-  }
-
-  /** What an explosion does to the shops round it: their windows, who is behind those, and fire. */
-  get shards() {
-    return this.systems.glass;
   }
 
   // --- What an explosion does to walls, and what is not paid for yet: see `blows.ts` ---
