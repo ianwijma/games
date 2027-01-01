@@ -1,10 +1,11 @@
 /** One line at the top of the screen, as long as they are in the middle of a job on their own list (row 50). */
-import { useBeat } from "../designer/beat";
-import { countdown } from "../designer/clock";
-import { moneyText } from "../designer/moneytext";
-import { cargoOf, type HitKind } from "../play/hitlist";
-import { placeOf } from "./hitwhere";
-import type { RoomPage } from "./page";
+import { useBeat } from "../../designer/beat";
+import { countdown } from "../../designer/clock";
+import { moneyText } from "../../designer/moneytext";
+import type { RoomPage } from "../../room/page";
+import { placeOf } from "./app-where";
+import { cargoOf } from "./rules";
+import type { HitKind } from "./types";
 
 /** Seconds left from which on the line warns. */
 const HURRY = 20;

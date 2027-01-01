@@ -1,7 +1,7 @@
 /** Where somebody has to be for a job on their own list, on the maps. */
-import { goalOf } from "../../play/hitlist";
-import type { MarkPart } from "../markpart";
-import { AIM } from "../minimap";
+import type { MarkPart } from "../../draw/markpart";
+import { AIM } from "../../draw/minimap";
+import { goalOf } from "./rules";
 
 export const hits = {
   id: "hits",

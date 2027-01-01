@@ -1,8 +1,8 @@
 /** Their own hit list on the screen of a room: the line at the top, and what it says about a job. Of that of somebody else it says nothing. */
-import { newsOf } from "../../play/hitlist";
-import type { BoardPart } from "../boardpart";
-import { HitLine } from "../hitline";
-import type { LinePart } from "../linepart";
+import type { BoardPart } from "../../room/boardpart";
+import type { LinePart } from "../../room/linepart";
+import { HitLine } from "./hud-line";
+import { newsOf } from "./rules";
 
 /** What they are in the middle of. */
 export const HITS: LinePart = { id: "hit list", Line: HitLine };

@@ -6,10 +6,10 @@
  * What costs time or takes a big city is quiet here, until a test puts its own in the place: nobody hides a car that is wanted, and
  * everybody has the same dull list. The whole of it, with a real city and the relay: `testtable.ts`.
  */
+import type { Hit, HitList } from "../features/hitlist/types";
 import { testCity } from "../level/testcity";
 import { codeOf } from "../map/code";
 import type { City, Island, Place } from "../map/types";
-import type { Hit, HitList } from "../play/hitlist";
 import { LiveCity } from "./city";
 import { type Config, settingsOf, tidyConfig } from "./config";
 import { game, type Scratch } from "./game";

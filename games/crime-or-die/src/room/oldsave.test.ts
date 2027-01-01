@@ -6,12 +6,13 @@
  * Their city is a small one made by hand, that comes from a level file. So another map maker changes nothing here.
  */
 import { beforeAll, describe, expect, test } from "vitest";
+import { KINDS } from "../features/hitlist/types";
 import { packLevel } from "../level/index";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES } from "../people/arms";
+import { aimOf } from "../play/aimed";
 import { badgeOf, STANDS } from "../play/garage";
-import { aimOf, KINDS } from "../play/hitlist";
 import { STRENGTHS } from "../play/law";
 import { COUNTS } from "../play/lives";
 import { DIFFICULTIES, GROWTHS, LENGTHS } from "../play/quota";

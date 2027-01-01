@@ -7,24 +7,26 @@
  */
 // biome-ignore-all lint/complexity/useLiteralKeys: what is private there, and this is how TypeScript lets a test in.
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { drivable } from "../map/farislands";
-import type { House } from "../map/finder";
-import { makeCity } from "../map/generate";
-import { Rng } from "../map/num";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { numberOfArm } from "../people/arms";
-import { aimOf, type Hit, type HitKind, KINDS, MOST_AIMS, paysOf, timeFor } from "../play/hitlist";
-import type { Loose } from "../play/loose";
-import { PLAIN } from "../play/testspot";
-import { hasTill } from "../play/tills";
-import { MODELS } from "../play/wanted";
-import { sortOf } from "../shops/sorts";
-import { unitsOf } from "../shops/units";
-import PINS from "./aims.json";
-import { LiveCity } from "./city";
-import type { Visitor } from "./visitor";
+import { vehicleOf } from "../../drive/vehicles";
+import { drivable } from "../../map/farislands";
+import type { House } from "../../map/finder";
+import { makeCity } from "../../map/generate";
+import { Rng } from "../../map/num";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { numberOfArm } from "../../people/arms";
+import { aimOf, MOST_AIMS } from "../../play/aimed";
+import type { Loose } from "../../play/loose";
+import { PLAIN } from "../../play/testspot";
+import { hasTill } from "../../play/tills";
+import { MODELS } from "../../play/wanted";
+import { LiveCity } from "../../room/city";
+import type { Visitor } from "../../room/visitor";
+import { sortOf } from "../../shops/sorts";
+import { unitsOf } from "../../shops/units";
+import PINS from "./host.json";
+import { paysOf, timeFor } from "./rules";
+import { type Hit, type HitKind, KINDS } from "./types";
 
 const SETTINGS = { ...defaults(), ...PLAIN };
 let known: City | null = null;

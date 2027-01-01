@@ -3,9 +3,10 @@
  * gone or lost. What a look says, without a round: `play/hitlist.test.ts`. Where the jobs are: `aims.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import type { Facts, Hit, HitList } from "../play/hitlist";
-import type { Aims } from "./aims";
-import { about, DULL, kindsOf, TestDay } from "./testday";
+import { about, DULL, kindsOf, TestDay } from "../../room/testday";
+import type { Aims } from "./host";
+import type { Facts } from "./rules";
+import type { Hit, HitList } from "./types";
 
 const parcel = (n: number, more: Partial<Hit> = {}): Hit => ({
   ...{ kind: "parcel", text: n, pays: 700 + n, x: 10 * n, y: 5, to: [500, n], seconds: 90 },

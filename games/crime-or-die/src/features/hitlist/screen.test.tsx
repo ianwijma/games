@@ -6,12 +6,12 @@
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { hashText } from "../map/num";
-import type { Hit, HitKind } from "../play/hitlist";
-import type { RoomScreen } from "./apppart";
-import { ROOM_APPS } from "./apps";
-import type { LineNow } from "./linepart";
-import { LINES } from "./lines";
+import { hashText } from "../../map/num";
+import type { RoomScreen } from "../../room/apppart";
+import { ROOM_APPS } from "../../room/apps";
+import type { LineNow } from "../../room/linepart";
+import { LINES } from "../../room/lines";
+import type { Hit, HitKind } from "./types";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;

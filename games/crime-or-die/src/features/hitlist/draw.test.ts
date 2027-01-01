@@ -3,11 +3,12 @@
  * list of the drawers, so it stays as it is when that code moves.
  */
 import { expect, test } from "vitest";
-import { DOCKS, type Hit, type HitKind } from "../play/hitlist";
-import { NAMED } from "./drawers";
-import { AIM } from "./minimap";
-import type { Street } from "./part";
-import { SEEN } from "./ring";
+import { NAMED } from "../../draw/drawers";
+import { AIM } from "../../draw/minimap";
+import type { Street } from "../../draw/part";
+import { SEEN } from "../../draw/ring";
+import { DOCKS } from "./rules";
+import type { Hit, HitKind } from "./types";
 
 /** To a thousandth, and without a minus before nothing. */
 const short = (v: number) => Math.round(v * 1000) / 1000 + 0;

@@ -9,7 +9,7 @@
  * It goes on after a night, when there is another town: what is about one town has to look whether it is still that one. No page has any of
  * this, and no save: after a load it begins again with nothing.
  */
-import { Aims } from "./aims";
+import { Aims } from "../features/hitlist/host";
 import type { LiveCity } from "./city";
 
 export const CITY_PARTS = {

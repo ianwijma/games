@@ -3,56 +3,12 @@
  * who has it. Only the rules: where they are is in `room/aims.ts`. No screen, no dice and no clock of its own. See
  * docs/crime-or-die/day.md.
  */
-import { type Rgb, VEHICLES } from "../drive/vehicles";
-import { labelOf } from "./wanted";
+import { VEHICLES } from "../../drive/vehicles";
+import { labelOf } from "../../play/wanted";
+import { type Hit, type HitKind, type HitList, KINDS, type What } from "./types";
 
-/**
- * - wreck: destroy this car. parcel: bring something somewhere in time. boat: the same over water, and without a clock.
- * - store: empty the till of this shop. escape: have the police after you with four lights, and lose them.
- * - supply: bring a coffee shop, the other kind, what it sells. Without a clock, but nobody of the police may want you (L1).
- */
-export const KINDS = ["wreck", "parcel", "boat", "store", "escape", "supply"] as const;
-export type HitKind = (typeof KINDS)[number];
-
-export interface Hit {
-  kind: HitKind;
-  /** Which of its texts. */
-  text: number;
-  /** What it pays, the same however it goes. */
-  pays: number;
-  /** Where the car, what they have to pick up, or the door of the shop is. For an escape there is no such spot. */
-  x: number;
-  y: number;
-  /** Where it has to go. */
-  to?: readonly [x: number, y: number];
-  /** The model of the car, or what the shop is called. */
-  name?: string;
-  /** What the city knows that car or shop by. */
-  key?: string;
-  colour?: Rgb;
-  /** How long they have for it. */
-  seconds?: number;
-  /** open: to do. on: they have it with them, or four lights on. */
-  state: "open" | "on" | "done";
-  /** On the clock of the city: until when, or since when it is done. */
-  until: number;
-}
-export interface HitList {
-  /** The day this is the list of. */
-  nr: number;
-  hits: readonly Hit[];
-}
 /** How many everybody has. */
 export const A_DAY = 3;
-
-/** What a parked car is called in the town that only one player is after, in `Loose.from`. And which number that is, or -1. */
-export const aimOf = (n: number): string => `hit:${n}`;
-export const aimed = (from: string): number => {
-  const n = /^hit:\d+$/.test(from) ? Number(from.slice(4)) : -1;
-  return n < MOST_AIMS ? n : -1;
-};
-/** So many of those can stand in a city: everybody could have one, also who left today. */
-export const MOST_AIMS = 24;
 
 /** What they pay, from and to (row 126). A till pays on top of it. */
 export const PAYS: Readonly<Record<HitKind, readonly [number, number]>> = {
@@ -96,11 +52,6 @@ export interface Facts {
   /** How the car or the shop is: nobody touched it, this one did it, or something else did. */
   fate: "there" | "mine" | "gone";
 }
-/**
- * on: it began. late: the time is over. lost: they went down or were caught. gone: somebody or something else was first. heat:
- * the police want them, so they threw it away.
- */
-export type What = "on" | "done" | "late" | "lost" | "gone" | "heat";
 
 /** One look at a job. `gone` asks for another one instead of it (row 135). */
 export function lookAt(hit: Hit, now: number, f: Facts): [Hit, What | null] {

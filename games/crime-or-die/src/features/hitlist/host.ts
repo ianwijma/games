@@ -3,35 +3,24 @@
  * on an island. And what became of the car or the shop since. Only the owner's device does this. The rules are in
  * `play/hitlist.ts`.
  */
-import { isBoat } from "../drive/vehicles";
-import { drivable } from "../map/farislands";
-import { carOf } from "../play/guest";
-import {
-  A_DAY,
-  aimOf,
-  type Facts,
-  type Hit,
-  type HitKind,
-  type HitList,
-  MOST_AIMS,
-  paysOf,
-  picksOf,
-  ROUTES,
-  TEXTS,
-  timeFor,
-} from "../play/hitlist";
-import { beforeDoor } from "../play/indoors/doors";
-import type { Kerb } from "../play/kerb";
-import type { Loose } from "../play/loose";
-import { Sailing } from "../play/sailing";
-import { Streets } from "../play/streets";
-import { hasTill, isShut } from "../play/tills";
-import { MODELS } from "../play/wanted";
-import { sortOf } from "../shops/sorts";
-import type { Unit } from "../shops/unit";
-import { unitsOf } from "../shops/units";
-import type { LiveCity } from "./city";
-import type { Visitor } from "./visitor";
+import { isBoat } from "../../drive/vehicles";
+import { drivable } from "../../map/farislands";
+import { aimOf, MOST_AIMS } from "../../play/aimed";
+import { carOf } from "../../play/guest";
+import { beforeDoor } from "../../play/indoors/doors";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import { Sailing } from "../../play/sailing";
+import { Streets } from "../../play/streets";
+import { hasTill, isShut } from "../../play/tills";
+import { MODELS } from "../../play/wanted";
+import type { LiveCity } from "../../room/city";
+import type { Visitor } from "../../room/visitor";
+import { sortOf } from "../../shops/sorts";
+import type { Unit } from "../../shops/unit";
+import { unitsOf } from "../../shops/units";
+import { A_DAY, type Facts, paysOf, picksOf, ROUTES, TEXTS, timeFor } from "./rules";
+import type { Hit, HitKind, HitList } from "./types";
 
 type Dice = () => number;
 /** All boats at a pier, and the water between them. There is another town after every night. */

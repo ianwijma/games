@@ -10,6 +10,7 @@ import { type Boost, type Box, drive, STEP, type Steering, speedOf } from "../dr
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
+import type { Hit as Errand } from "../features/hitlist/types";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
 import type { Caller } from "../shops/comings";
@@ -44,7 +45,6 @@ import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import type { Hit as Errand } from "./hitlist";
 import { type HoseLine, Hoses } from "./hoses";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";

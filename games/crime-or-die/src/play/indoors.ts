@@ -9,6 +9,7 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { deposit, teller } from "../features/banks/player";
 import { Burgling } from "../features/burglary/player";
 import type { Break, Haul } from "../features/burglary/types";
+import type { Hit } from "../features/hitlist/types";
 import { Rooms } from "../features/hotels/player";
 import { offers, talks } from "../features/jobs/player";
 import type { Giver, JobId } from "../features/jobs/types";
@@ -33,7 +34,6 @@ import { feels } from "./drink";
 import { type LeftCar, leftBehind } from "./garage";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
-import type { Hit } from "./hitlist";
 import {
   banks,
   cartSpot,

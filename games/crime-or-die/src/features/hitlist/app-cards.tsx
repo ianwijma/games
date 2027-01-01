@@ -4,16 +4,17 @@
  * style sheet: `wanted.css`.
  */
 import type { ReactElement } from "react";
-import { useBeat } from "../designer/beat";
-import { Picture } from "../designer/carpicture";
-import { countdown } from "../designer/clock";
-import { moneyText } from "../designer/moneytext";
-import type { Goal } from "../play/goal";
-import { goalOf, type Hit, type HitKind, saysOf } from "../play/hitlist";
-import { farText } from "../play/placewords";
-import type { World } from "../play/world";
-import { placeOf } from "./hitwhere";
-import type { RoomPage } from "./page";
+import { useBeat } from "../../designer/beat";
+import { Picture } from "../../designer/carpicture";
+import { countdown } from "../../designer/clock";
+import { moneyText } from "../../designer/moneytext";
+import type { Goal } from "../../play/goal";
+import { farText } from "../../play/placewords";
+import type { World } from "../../play/world";
+import type { RoomPage } from "../../room/page";
+import { placeOf } from "./app-where";
+import { goalOf, saysOf } from "./rules";
+import type { Hit, HitKind } from "./types";
 
 const PICTURES: Record<Exclude<HitKind, "wreck">, ReactElement> = {
   // A box with tape on it.
