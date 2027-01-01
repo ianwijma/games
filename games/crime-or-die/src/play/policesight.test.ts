@@ -12,6 +12,8 @@ import type { Walker } from "../traffic/walker";
 import { Floor } from "./floor";
 import type { Hero } from "./guest";
 import { ALL_OUT, ALL_ROUND, FORCES, FROM_CAR, GO_IN, ON_FOOT, UNLIT, WAR } from "./law";
+import { bareIn } from "./police/eyes";
+import { inDen } from "./police/premises";
 import type { File } from "./policefile";
 import type { Premises } from "./premises";
 import type { StationFloor } from "./stationfloor";
@@ -142,7 +144,7 @@ describe("an officer sees", () => {
       if (station) own.police["floors"].set(SHOP, { id: SHOP } as Floor);
       own.police.bares(who);
       own.town.now += ago;
-      return own.police["bareIn"](who) !== null;
+      return bareIn(own.police, who) !== null;
     };
     expect([bare(5.9), bare(6.1), bare(1, true)]).toEqual([true, false, false]);
     for (const is of ["off", "officer"] as const) {
@@ -308,8 +310,8 @@ describe("in there with them", () => {
     const own = start();
     const [den] = densOf(city);
     if (!den) throw new Error("no safehouse");
-    const inDen = (shop: number) => own.police["inDen"](own.player(0, 0, { shop }));
-    expect([inDen(shopId(hashText(den.key))), inDen(SHOP), inDen(0)]).toEqual([true, false, false]);
+    const isDen = (shop: number) => inDen(own.police, own.player(0, 0, { shop }));
+    expect([isDen(shopId(hashText(den.key))), isDen(SHOP), isDen(0)]).toEqual([true, false, false]);
   });
   test("a station they get to know a bit at a time, one of them in every look", () => {
     const own = start();

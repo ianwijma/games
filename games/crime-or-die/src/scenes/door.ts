@@ -302,6 +302,11 @@ const WITHOUT: Fields = [
   // The same for all patrol cars together: it holds nothing but the police, so nothing is hidden here. The cars themselves are in `units`.
   // As soon as it gets state of its own this line has to go.
   [Police, "patrols"],
+  // The same kinds of police once more, in rows by what they answer. Each of them is a field of the police too, `blocks` to `army`, and is in the
+  // fingerprint there. A row is made with the town and never changes, and what its order does is in every throw of the dice.
+  [Police, "flies haves kinds owners"],
+  // Three functions that the police are handed, always the same: they make the kinds, and look a car up in a list of numbers and words.
+  [Police, "lists"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.
@@ -787,6 +792,8 @@ export function withoutBuses({ flow }: Town) {
 }
 /** The police want somebody this much, and know where they are. */
 export const accuse = ({ police }: Town, who: Visitor, heat: number) => police.accuse(who, heat);
+/** An officer in a station saw what this player did there. Only their own page knows that, and says it to the town. */
+export const suspected = (me: World, heat: number) => me.town.suspects(me, heat);
 /** What the police know about somebody. */
 export const fileOn = ({ police }: Town, who: Visitor) => police.fileOf(who);
 /** Every car of the police and the army, with who came in it. */

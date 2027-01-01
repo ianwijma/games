@@ -709,6 +709,85 @@ describe("from heat 3 on", () => {
   });
 });
 
+/** In each of these one of them has something that the other one has not: once the first of them, and once the second. */
+describe("two of them, and only one is", () => {
+  const TWO = [0, 1] as const;
+  /** What both of them come to, when `one` is so and the other one is not. */
+  const only = <T>(k: 0 | 1, one: T, other: T): T[] => (k === 0 ? [one, other] : [other, one]);
+  const close = (n: number) => expect.closeTo(n, 6);
+
+  test("too far away to run there: the other one still runs", () => {
+    for (const k of TWO) {
+      const own = hunts(only<[number, number]>(k, [70, 0], [20, 2]), { car: null });
+      own.look();
+      expect(own.all.map(({ v }) => v)).toEqual(only(k, 0, close(TROT)));
+      expect(own.unit.file).toBeNull();
+    }
+  });
+  test("out of breath: the other one still sprints, after somebody and to where they were last", () => {
+    for (const k of TWO) {
+      for (const seen of [true, false]) {
+        const both = () =>
+          hunts([[9], [9, 2]], { file: { seen, hidden: seen ? 0 : 2, crumbs: [] } });
+        const own = both();
+        Object.assign(own.unit.officers[k] as Officer, { tired: true, puff: 1 });
+        own.look();
+        expect(own.all.map(({ v }) => v)).toEqual(only(k, close(TIRED), close(SPRINT)));
+        expect(own.unit.officers.map(({ tired }) => tired)).toEqual(only(k, true, false));
+        // And in the look in which the last of it is gone.
+        const last = both();
+        Object.assign(last.unit.officers[k] as Officer, { puff: 0.01 });
+        last.look();
+        expect(last.unit.officers.map(({ tired }) => tired)).toEqual(only(k, true, false));
+      }
+      // Side by side at their posts the one has it back, and the other one not yet.
+      const posted = afoot([[9], [9, 2]]);
+      posted.unit.post = { ...on(9), dir: 0 };
+      posted.unit.look(on(0));
+      for (const [n, o] of posted.unit.officers.entries()) {
+        Object.assign(o, { tired: true, puff: n === k ? 1 : 3 });
+      }
+      posted.look();
+      expect(posted.unit.officers.map(({ tired }) => tired)).toEqual(only(k, true, false));
+    }
+  });
+  test("where they saw somebody last: the other one still runs there", () => {
+    for (const k of TWO) {
+      const at = only<[number]>(k, [1.7], [20]);
+      const own = hunts(at, { car: 50, file: { seen: false, hidden: 2, crumbs: [] } });
+      vi.spyOn(own.town.ground, "pavement").mockImplementation((x, y) => ({ x, y }));
+      own.look();
+      expect(own.unit.officers.map(({ there }) => there)).toEqual(only(k, true, false));
+      expect(own.all.map(({ v }) => v)).toEqual(only(k, close(JOG), close(SPRINT)));
+    }
+  });
+  test("done with their warning: the other one still fires past somebody first, also with a rocket", () => {
+    for (const k of TWO) {
+      const ready = (x: number, kind: string) => {
+        const own = hunts([[x], [x, 2]], { heat: WAR, kind });
+        vi.spyOn(own.police, "dice").mockReturnValue(0.5);
+        for (const [n, o] of own.unit.officers.entries()) {
+          Object.assign(o, { aims: 9, warned: n === k });
+        }
+        return own;
+      };
+      const own = ready(9, "officer");
+      const fires = vi.spyOn(own.police, "fires").mockImplementation(() => {});
+      own.look();
+      expect(fires.mock.calls.map(([, , hits]) => hits)).toEqual(only(k, 1, 0));
+      expect(own.unit.officers.map(({ warned }) => warned)).toEqual([true, true]);
+      const far = ready(20, "rocketeer");
+      const bombs = vi.spyOn(far.town, "bombards").mockImplementation(() => {});
+      far.look();
+      const past = far.all.map(({ dx, dy }, n) => {
+        const dir = bombs.mock.calls[n]?.[2].dir ?? Number.NaN;
+        return dir - Math.atan2(dy, dx);
+      });
+      expect(past).toEqual(only(k, close(0), close(0.2)));
+    }
+  });
+});
+
 describe("what stands in between", () => {
   /** One look of somebody who jogs east, back to a car on the other side of what is there. */
   const past = (
