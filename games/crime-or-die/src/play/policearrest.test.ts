@@ -243,9 +243,12 @@ describe("in the back of their car", () => {
     const unit = own.patrol(-20);
     unit.prisoners.push(who);
     own.police.fileOf(who).heat = 2;
+    // All of that is so already when they hear that they are there.
+    const then: unknown[] = [];
+    who.jailed = vi.fn(() => void then.push(own.police.fileOf(who).heat, unit.prisoners.length));
     own.police.jails(who);
     expect(who.jailed).toHaveBeenCalledTimes(1);
-    expect([own.police.fileOf(who).heat, unit.prisoners]).toEqual([0, []]);
+    expect(then).toEqual([0, 0]);
   });
   test("somebody stopped it: they are free, wanted for it, and nobody sees them at first", () => {
     const own = start();
