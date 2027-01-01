@@ -23,7 +23,6 @@ import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import type { Body } from "../traffic/body";
 import type { Flow } from "../traffic/flow";
-import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
 import { type Bang, BOOM } from "./bang";
