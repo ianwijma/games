@@ -74,8 +74,6 @@ export {
   type Setting,
   type Settings,
   SUBURBS,
-  type TextSetting,
-  type ToggleSetting,
   tidy,
   ULTRA,
   type Value,
@@ -83,6 +81,7 @@ export {
   ZONES,
   type ZoneName,
 } from "./settings";
+export type { TextSetting, ToggleSetting } from "./settings/kinds";
 export { LOOK_SETTINGS, VIEW_SETTINGS } from "./settings/look";
 export { hasAwning } from "./shops";
 export {

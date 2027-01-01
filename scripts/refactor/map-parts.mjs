@@ -21,6 +21,7 @@ const LANDMARKS = "src/map/landmarks";
 const DESIGNS = "src/map/designs";
 const SETTINGS = "src/map/settings";
 const QUAYS = "src/map/quays";
+const LOTS = "src/map/lots";
 const AIR = "src/map/airplans";
 /** One plan of an airport, in a file of its own. */
 const airport = (file, about, names) => ({ from: AIR, to: `${AIR}/${file}`, about, names });
@@ -269,6 +270,32 @@ export const STEPS = {
         "It was private, and `quays.ts` still picks the place.",
       ),
       ...shown(`${QUAYS}/ferries`, ["ferriesFor"], "It was private, and `quays.ts` still asks it."),
+    ],
+  },
+  // After this `buildLots` itself is cut by hand.
+  lots: {
+    name: "Q2, what stands beside buildLots",
+    moves: [
+      {
+        from: LOTS,
+        to: `${LOTS}/rules`,
+        about: "The rules of each zone for its lots, and how wide its pavement is.",
+        names: ["ZoneRules", "rulesFor", "withTheme", "pavementOf", "SHOPPING"],
+      },
+      {
+        from: LOTS,
+        to: `${LOTS}/house`,
+        about: "One building on a lot, and what stands around it.",
+        names: ["Room", "roomIn"],
+      },
+    ],
+    exports: [
+      ...shown(
+        `${LOTS}/rules`,
+        ["ZoneRules", "rulesFor", "withTheme"],
+        "It was private, and `lots.ts` still asks it.",
+      ),
+      ...shown(`${LOTS}/house`, ["roomIn"], "It was private, and `lots.ts` still asks it."),
     ],
   },
   // Before this the types and the zones went to `settings/kinds.ts` by hand. `settings.ts` hands those on, because 363 files take them.

@@ -14,8 +14,6 @@ export {
   type Setting,
   type Settings,
   SUBURBS,
-  type TextSetting,
-  type ToggleSetting,
   ULTRA,
   type Value,
   ZONE_LABELS,

@@ -14,7 +14,7 @@ import {
   Coastline,
   frameAt,
   GOOD,
-  gapOf,
+  gapSquared,
   HIGH,
   lengthOf,
   type Room,
@@ -85,7 +85,8 @@ function piersFor(
   const homes = all.filter((a) => a.near < HOME).sort((a, b) => a.near - b.near || a.i - b.i);
   const piers: Pier[] = [];
   for (const { island, i, x, y } of [...homes, ...all]) {
-    const isClose = (o: { x: number; y: number }, far: number) => gapOf(o.x, o.y, x, y) < far * far;
+    const isClose = (o: { x: number; y: number }, far: number) =>
+      gapSquared(o.x, o.y, x, y) < far * far;
     if (piers.some((o) => isClose(o, SPREAD))) continue;
     if (quays.some((q) => isClose(q, BESIDE_QUAY))) continue;
     const own = coastOf(island);
@@ -127,7 +128,7 @@ function madeFor(city: City): Made {
   PLANS.forEach((plan, k) => {
     for (const { island, i } of placesFor(city, plan)) {
       const [x, y] = pieceOf(city.islands[island] as Island, i).at(0);
-      if (quays.some((q) => gapOf(q.x, q.y, x, y) < APART * APART)) continue;
+      if (quays.some((q) => gapSquared(q.x, q.y, x, y) < APART * APART)) continue;
       const own = coastOf(island);
       const f = frameAt(own, i, plan);
       if (!f) continue;
@@ -209,7 +210,7 @@ export function isBuiltOver(city: City, island: number, n: number): boolean {
   const [x, y] = [own.spots[n * SPOT_STRIDE] as number, own.spots[n * SPOT_STRIDE + 1] as number];
   const covered = (q: Quay | Pier | Landing, far: number) =>
     q.island === island &&
-    gapOf(q.x, q.y, x, y) < far * far &&
+    gapSquared(q.x, q.y, x, y) < far * far &&
     q.covers.some((shape) => holds(shape, x, y));
   if (ferriesOf(city).some((f) => f.landings.some((q) => covered(q, 280)))) return true;
   return quaysOf(city).some((q) => covered(q, 200)) || piersOf(city).some((q) => covered(q, 90));
