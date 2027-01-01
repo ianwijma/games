@@ -134,6 +134,18 @@ describe("whom the medic helps", () => {
     expect(tasks.map((w) => [near, far].indexOf(w as Walker))).toEqual([0, 1, -1]);
   });
 
+  test("who waits for a medic that was thrown down waits for that one, and for nobody else", () => {
+    const own = start();
+    const down = own.lies("soldier", 20);
+    const [first, second] = [0, 2].map((y) => own.squad([own.someone("warmedic", 0, y)]));
+    if (!first || !second) throw new Error("no squads");
+    own.look(first);
+    Object.assign(officerOf(first).w as Walker, { state: "fly" });
+    own.look(first, second);
+    expect(officerOf(first).task === down).toBe(true);
+    expect(officerOf(second).task).toBeNull();
+  });
+
   test("she stays with who she went to, until that one stands again or is gone", () => {
     const begins = () => {
       const own = start();
@@ -403,6 +415,39 @@ describe("a rocket launcher", () => {
     expect(kindsOf(unit)).toEqual(["warmedic", "sharpshooter", ROCKETS]);
     expect(unit.car?.aboard).toEqual([officerOf(unit, 2).look]);
   });
+
+  test("not while they have to come to their senses, and then they do", () => {
+    const own = start();
+    own.seat(TANK);
+    const unit = own.aboard(CARRIER, SQUAD, -60);
+    Object.assign(unit, { dazed: own.town.now + TICK * 1.5 });
+    own.look(unit);
+    expect(kindsOf(unit)).not.toContain(ROCKETS);
+    own.look(unit);
+    expect(kindsOf(unit)).toContain(ROCKETS);
+  });
+
+  test("nobody throws the dice for it when nobody can take one", () => {
+    const own = start();
+    own.seat(TANK);
+    const unit = onStreet(own, [own.someone("warmedic", -30), own.someone("sharpshooter", -30, 2)]);
+    const dice = vi.spyOn(own.police, "dice");
+    own.look(unit);
+    expect(dice).not.toHaveBeenCalled();
+    unit.enlist(lookOf(CREW.soldier, 77), null as never);
+    own.look(unit);
+    expect(dice).toHaveBeenCalledTimes(1);
+  });
+
+  test("also in the look in which nobody wants that one any more", () => {
+    const own = start();
+    own.seat(TANK);
+    const unit = own.aboard(CARRIER, SQUAD, -60);
+    Object.assign(own.file, { heat: 0 });
+    own.look(unit);
+    expect(unit.file).toBeNull();
+    expect(kindsOf(unit)).toContain(ROCKETS);
+  });
 });
 
 describe("how a tank drives", () => {
@@ -523,6 +568,22 @@ describe("how a tank drives", () => {
     expect(asked(own.gun, { car: own.car })).toEqual([["car", null, null]]);
   });
 
+  test("its crew stays in it, also before the door of a shop that they saw somebody go into", () => {
+    const own = tankAt(30);
+    const { x, y } = own.car;
+    const door = { in: { x: x + 6, y }, out: { x: x + 4, y } };
+    Object.assign(own.file, { inside: { id: 7, door: () => door } as unknown as Premises });
+    const room = vi.spyOn(own.police, "hasRoom").mockReturnValue(true);
+    own.look(own.unit);
+    expect(own.unit.officers.map(({ w }) => w)).toEqual([null, null]);
+    expect(own.gun).toHaveBeenCalledTimes(1);
+    // A squad gets out there and goes in.
+    const carrier = own.aboard(CARRIER, SQUAD, -30);
+    own.look(carrier);
+    expect(room).toHaveBeenCalled();
+    expect(carrier.onStreet).toHaveLength(SQUAD.length);
+  });
+
   test("no other car of theirs moves a gun, whatever it does", () => {
     const own = start();
     const unit = own.aboard(CARRIER, SQUAD, -60);
@@ -569,6 +630,17 @@ describe("a war", () => {
     Object.assign(police.fileOf(me), mine);
     police.accuse(me, ALL_OUT);
     expect(police.fileOf(me)).toMatchObject(mine);
+  });
+
+  test("is over when who it was about leaves the game", () => {
+    const { hero, police, flow, town, file } = start();
+    const here = () => flow.rescue.avoids({ x: hero.x, y: hero.y } as Walker);
+    Object.assign(file, { hidden: 0 });
+    police.tick();
+    expect(here()).toBe(true);
+    town.guests.length = 0;
+    police.tick();
+    expect(here()).toBe(false);
   });
 
   test("is where no ambulance goes: 120 metres round everybody at heat 6, and nowhere else", () => {
