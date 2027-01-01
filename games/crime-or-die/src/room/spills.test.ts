@@ -1,11 +1,11 @@
 /** A container ship that is lost, for two players: the oil, the fire and what floats go over the wire. */
 import { expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { MOST_PATCHES } from "../features/oil/rules";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import type { Loose } from "../play/loose";
-import { MOST_PATCHES } from "../play/oil";
 import { ROCKET } from "../play/shells";
 import { FLOATS, isBroken, isDoomed, LEAKS } from "../play/shipwreck";
 import { sinksFor } from "../play/sinking";
