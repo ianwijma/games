@@ -7,9 +7,8 @@ import { defaults } from "../../map/settings";
 import { PLAIN } from "../../play/testspot";
 import { mayRace } from "./rules";
 import { courseOf, passes, RING } from "./rules-course";
-import type { Mark, RaceSight } from "./types";
 import { sailingIn } from "./testsailing";
-
+import type { Mark, RaceSight } from "./types";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 

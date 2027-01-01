@@ -7,7 +7,6 @@ import { type Settings, ZONES } from "./settings";
 import { withSettings } from "./testing/testmap";
 import type { City, Island } from "./types";
 
-
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
 

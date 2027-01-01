@@ -6,7 +6,6 @@ import { PRESETS } from "../map/presets";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 
-
 // One of them makes the city of every preset, and that takes long on a busy machine.
 vi.setConfig({ testTimeout: 180_000 });
 const cityOf = (name: string): City =>

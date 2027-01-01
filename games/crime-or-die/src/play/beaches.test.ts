@@ -6,7 +6,15 @@ import { POINT } from "../draw/ground/triangles";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type Bay, type BeachKind, bayAt, baysOf, inDunes, isOffBeach, isOffCourt } from "../map/beaches";
+import {
+  type Bay,
+  type BeachKind,
+  bayAt,
+  baysOf,
+  inDunes,
+  isOffBeach,
+  isOffCourt,
+} from "../map/beaches";
 import { finderOf } from "../map/finder";
 import { bulkOf, type Flotsam, flotsamOf } from "../map/flotsam";
 import { makeCity } from "../map/generate";
@@ -19,7 +27,6 @@ import { Flow } from "../traffic/flow";
 import { Ground } from "./ground";
 import { type Wish, World } from "./world";
 
-
 // One of them makes the city of every preset, and that takes long on a busy machine.
 vi.setConfig({ testTimeout: 180_000 });
 const cityOf = (name: string): City =>
@@ -31,7 +38,6 @@ const ofKind = (kind: BeachKind) => bays.filter((b) => b.kind === kind);
 const all = bays.flatMap((bay) => flotsamOf(city, bay));
 
 describe("which beach lies where", () => {
-
   test("the same city always has the same ones, with the same things on them", () => {
     const again = cityOf("Safari coast");
     expect(baysOf(again)).toEqual(bays);

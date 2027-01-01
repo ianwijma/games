@@ -8,7 +8,6 @@ import { Stream } from "./stream";
 import { joined, withSettings } from "./testing/testmap";
 import { type City, type Island, PATH, SHORE } from "./types";
 
-
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
 

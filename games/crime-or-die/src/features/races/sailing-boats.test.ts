@@ -5,14 +5,12 @@ import { DRIVES } from "../../drive/vehicles/drives";
 import { lapsFor, timesFor } from "./rules";
 import { sailingIn } from "./testsailing";
 
-
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 
 const { course, inRing } = sailingIn();
 const RACING = ["tunnel-vision", "sea-ya", "shallow-grave", "jet-lag"];
 
 describe("a race", () => {
-
   test("the boats of the game find their way round with every kind of boat, close behind each other", () => {
     for (const name of [...RACING, "bobber"]) {
       const { me, run, foes, races } = inRing(name);

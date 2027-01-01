@@ -8,7 +8,6 @@ import { heightAt } from "./terrain";
 import { withSettings } from "./testing/testmap";
 import { type City, type Island, SPOT, SPOT_STRIDE } from "./types";
 
-
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
 
