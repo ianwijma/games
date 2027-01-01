@@ -5,34 +5,46 @@
  */
 import type { Box } from "../drive/car";
 import type { FenceKind } from "../drive/fencekind";
-import { DEAR, TRUCKS, mooredBy, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { DEAR, mooredBy, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import { baysOf, isOffBeach } from "../map/beaches";
 import { DESIGNS } from "../map/designs";
 import type { Finder, House } from "../map/finder";
-import { FENCE, bulkOf, flotsamOf, type Flotsam } from "../map/flotsam";
+import { bulkOf, FENCE, type Flotsam, flotsamOf } from "../map/flotsam";
 import { berthDice, mooringsOf } from "../map/moorings";
 import { isBuiltOver } from "../map/quays";
-import { THINGS, measure, thingsOnBlock, type Totals } from "../map/things";
-import { SPOT, SPOT_STRIDE, type City } from "../map/types";
+import { measure, THINGS, type Totals, thingsOnBlock } from "../map/things";
+import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Cart } from "../shops/carts";
 import { doorsOf } from "../shops/floors";
 import { isOutOfPlace, mayBeOutOfPlace } from "../shops/fronts";
-import { garagesOf, type Garage, type Garages } from "../shops/garages";
+import { type Garage, type Garages, garagesOf } from "../shops/garages";
 import { doorOf } from "../shops/layout";
 import { homeOf, type Piece } from "../shops/pieces";
 import type { Room } from "../shops/room";
 import type { Unit } from "../shops/unit";
 import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
-import { FENCES, fencesOf, panelKey, type Fences } from "../traffic/fences";
+import { FENCES, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { BODY_OF } from "../traffic/planes";
 import { AFLOAT } from "./afloat";
 import type { Bite, blocksOf } from "./bites";
 import { APART, EARTH_RAMP, type Ramp } from "./height";
 import type { Kerb, Panel, ParkedLook, Wall } from "./kerb";
-import { CLOSE, STILL, idOf } from "./nearby/close";
 import { bitesNear, blocksOnce, without } from "./nearby/bites";
-import { hollow, isDen, isOpen, isOpenAt, isScorched, openAt, openNear, piecesNear, roomIn, unitOf, unitsNear } from "./nearby/drivenin";
+import { CLOSE, idOf, STILL } from "./nearby/close";
+import {
+  hollow,
+  isDen,
+  isOpen,
+  isOpenAt,
+  isScorched,
+  openAt,
+  openNear,
+  piecesNear,
+  roomIn,
+  unitOf,
+  unitsNear,
+} from "./nearby/drivenin";
 
 /** By the setting that counts them on the street, and by their name on a place of their own. */
 const MADE: Record<string, string> = {
