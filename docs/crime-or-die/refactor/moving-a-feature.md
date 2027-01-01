@@ -154,37 +154,37 @@ through the code loop by loop: with one thing in a list `continue`, `return` and
 **What the planter does not think of.** Reviewers planted mistakes by hand after the planter was done, 89 in the pilot and a dozen or more in each feature after it. These went through. **The other common
 one: the town on paper was easier than the game.**
 
-| It stayed green because                                              | So in your test                                                       |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Everybody had the same boat, so nobody saw whose was asked           | Give two players different things                                     |
-| It looked at a whole second, and the order inside one tick was wrong | Go one tick at a time: `advance(10)` until it happens, and look there |
-| It looked at the end, and the sound came forty seconds late          | Look right after the first moment, and then that nothing comes twice  |
-| It never looked at a room without days                               | Ask that something does **not** happen, with a spy                    |
-| It tried none and four boats                                         | Try none, one and many                                                |
-| It asked a page once                                                 | Ask twice in one picture: the news may not change by being read       |
-| It gave a line of the screen one `world` for good                    | Give a new one every time: in another city it is somebody new         |
-| It faked what `World` says, and not the rule behind it               | Fake the lowest one: `inRing` of the races, and not `canRace`         |
-| The thing itself was not in the list of walls, as it is in the game  | Look at what fills a list that you make up: a bin is a wall too       |
-| On paper everything stood straight, and in the city at a slant       | Turn it once, with a negative `dy`                                    |
-| On paper `take` told the same news twice, and in the game once       | Copy the real rule of what you fake: `take` of `Stands`, `nearby.ts`  |
-| On paper somebody who was sent in was still free, and went in twice  | The same: what the real call changes in somebody, yours changes too   |
-| It only tried a page and the host                                    | Who plays alone uses the method that a page replaces: call it as well |
-| Only the first player was ever in the shop                           | Put the second one in there too                                       |
-| The planter makes no mistake in a text, such as the key `0:12`       | Try the same number on another island, and the same words twice       |
-| Whoever plays stood in the way of a shot, and was hit first          | Let them step aside before something is fired at somebody else        |
-| Every throw of the dice gave the same                                | Give two different ones, and ask for what comes of both, in order     |
-| The clock on paper never moved                                       | Let it jump a few seconds: what had to happen in between?             |
-| On paper a list stayed the same one for ever                         | Make a new one each tick, as the game does with `people.walkers`      |
-| The others took the dice first, and then the one it looked at missed | Throw that one first, and ask whether the two really touched          |
-| A spy gave its answer for everybody, or never said for whom          | Answer only for the one who is meant, and store who was asked         |
-| It gave new hands at the wheel at every look                         | Keep what the game keeps: a car that is stuck backs out after a while |
-| It looked at a list only before something changed                    | Look before, and again right after                                    |
-| Who went out had the first door of the list                          | Let two go out, each by their own, and let the doors look another way |
-| The page was always that of the first player                         | `Object.assign(page, { me: "bo" })`: then a seat of 0 is a mistake    |
-| The next call put back what the mistake had changed                  | Look right after the first one                                        |
+| It stayed green because                                              | So in your test                                                                                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Everybody had the same boat, so nobody saw whose was asked           | Give two players different things                                                                                                  |
+| It looked at a whole second, and the order inside one tick was wrong | Go one tick at a time: `advance(10)` until it happens, and look there                                                              |
+| It looked at the end, and the sound came forty seconds late          | Look right after the first moment, and then that nothing comes twice                                                               |
+| It never looked at a room without days                               | Ask that something does **not** happen, with a spy                                                                                 |
+| It tried none and four boats                                         | Try none, one and many                                                                                                             |
+| It asked a page once                                                 | Ask twice in one picture: the news may not change by being read                                                                    |
+| It gave a line of the screen one `world` for good                    | Give a new one every time: in another city it is somebody new                                                                      |
+| It faked what `World` says, and not the rule behind it               | Fake the lowest one: `inRing` of the races, and not `canRace`                                                                      |
+| The thing itself was not in the list of walls, as it is in the game  | Look at what fills a list that you make up: a bin is a wall too                                                                    |
+| On paper everything stood straight, and in the city at a slant       | Turn it once, with a negative `dy`                                                                                                 |
+| On paper `take` told the same news twice, and in the game once       | Copy the real rule of what you fake: `take` of `Stands`, `nearby.ts`                                                               |
+| On paper somebody who was sent in was still free, and went in twice  | The same: what the real call changes in somebody, yours changes too                                                                |
+| It only tried a page and the host                                    | Who plays alone uses the method that a page replaces: call it as well                                                              |
+| Only the first player was ever in the shop                           | Put the second one in there too                                                                                                    |
+| The planter makes no mistake in a text, such as the key `0:12`       | Try the same number on another island, and the same words twice                                                                    |
+| Whoever plays stood in the way of a shot, and was hit first          | Let them step aside before something is fired at somebody else                                                                     |
+| Every throw of the dice gave the same                                | Give two different ones, and ask for what comes of both, in order                                                                  |
+| The clock on paper never moved                                       | Let it jump a few seconds: what had to happen in between?                                                                          |
+| On paper a list stayed the same one for ever                         | Make a new one each tick, as the game does with `people.walkers`                                                                   |
+| The others took the dice first, and then the one it looked at missed | Throw that one first, and ask whether the two really touched                                                                       |
+| A spy gave its answer for everybody, or never said for whom          | Answer only for the one who is meant, and store who was asked                                                                      |
+| It gave new hands at the wheel at every look                         | Keep what the game keeps: a car that is stuck backs out after a while                                                              |
+| It looked at a list only before something changed                    | Look before, and again right after                                                                                                 |
+| Who went out had the first door of the list                          | Let two go out, each by their own, and let the doors look another way                                                              |
+| The page was always that of the first player                         | `Object.assign(page, { me: "bo" })`: then a seat of 0 is a mistake                                                                 |
+| The next call put back what the mistake had changed                  | Look right after the first one                                                                                                     |
 | Who left the game kept their cash, and the real room takes it        | Read what `room/game.ts` does around a call of `LiveCity`, as `playerGone`. `TestRoom` has `leaves(n, inRound)` and `comesBack(n)` |
-| A spy on a system only said where                                    | Ask for every argument: how high, and who                             |
-| The town on paper did nothing back                                   | It does in the same step what the real one does: who fell enough is down, what breaks is gone, a grenade flies |
+| A spy on a system only said where                                    | Ask for every argument: how high, and who                                                                                          |
+| The town on paper did nothing back                                   | It does in the same step what the real one does: who fell enough is down, what breaks is gone, a grenade flies                     |
 
 **A cut of a file into pieces makes the last two, the one about the clock, and "every throw of the dice gave the same":** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
 those by hand before you cut. For the people in shops nine of 15 such mistakes went through tests that saw 1,094 of the 1,128 of the planter. **Then plant the same ones against the code after the cut:** each has to be
@@ -301,13 +301,13 @@ the big door of the warehouse, and its own test stayed green.
 - **`take` in `room/city.ts` and `controls` in `room/mirror.ts` go on naming their features,** with one call each on `town.systems.<f>`. That is no mistake for part X7 to
   repair. What they share is one question about the pose of somebody, and a list with two moments in it would hide why each stands where it stands:
 
-  | In `take`, in this order | Part       | Why there                                                                                            |
-  | ------------------------ | ---------- | ---------------------------------------------------------------------------------------------------- |
-  | `callers.loud`           | X04        | It needs the pose from before. After `town.bang`, that calls it too with shop 0: the last one counts |
-  | `v.binned`               | X16        | With the new pose. A field that many ask                                                             |
-  | `police.forgives`        | X13        | Before their health is replaced: it asks for the old one                                             |
+  | In `take`, in this order | Part                       | Why there                                                                                            |
+  | ------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------- |
+  | `callers.loud`           | X04                        | It needs the pose from before. After `town.bang`, that calls it too with shop 0: the last one counts |
+  | `v.binned`               | X16                        | With the new pose. A field that many ask                                                             |
+  | `police.forgives`        | X13                        | Before their health is replaced: it asks for the old one                                             |
   | `mess.ignite`            | None: `play/mess.ts` stays | After they have their new spot                                                                       |
-  | `docks.lifts`            | X12        | Last: it asks where they stand, and whose car it is                                                  |
+  | `docks.lifts`            | X12                        | Last: it asks where they stand, and whose car it is                                                  |
 
   In `controls` it is `docks.rig`, and the moment of a ferry. `leave` in `city.ts` names three in the same way: the casino, the jobs and the docks.
 
