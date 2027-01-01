@@ -465,6 +465,11 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
   cars cannot stand elsewhere. In `HEARS` a part that asks for a car stands behind `CARS`.
 - **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.
 - **From inside:** when the rules call their own method that a page replaces, the page sends where it did not. A test names those calls.
+  **Did that call go by way of the town, and so always meet the one of the page?** Then it still has to: `this.town.systems.rafts.comesOff(key)`, and not `this.comesOff(key)`.
+- **A test of another feature that needs your system** takes it out of the list: `new SYSTEM_CLASSES.rafts(town)`. So does `features/oil/testoil.ts`. Its type is `Systems["rafts"]`.
+- **"… would need … of …":** a piece that the run takes out may use nothing of the file that it leaves. Turn it round: move the whole file, and take out what stays behind. So
+  `draw/piers.ts` became `features/rafts/draw.ts`, and the holes went to `draw/pierholes.ts`.
+- **You cut a file in two, and both halves use `const { hypot } = Math`?** Then they take values from each other. Write `Math.hypot` in the smaller half, in a commit before the run.
 - **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.
 - **`scenes.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=6000`
   and a limit of 8 GB. With 5000 it was too little for a reviewer.
@@ -558,15 +563,15 @@ export const OIL = { street: drawOil } satisfies Drawer;
 
 Which line is for whom:
 
-| Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too                  |
-| ---------------------- | -------------- | -------------------------------------------------------------------------------------- |
-| `rooms`                | X22 shoppers   | `room.ts`                                                                              |
-| `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                                |
-| `wayOut`, `waterDoors` | X25 safehouses |                                                                                        |
-| `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                           |
-| `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                                    |
-| `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                                       |
-| `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground |
+| Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too        |
+| ---------------------- | -------------- | ---------------------------------------------------------------------------- |
+| `rooms`                | X22 shoppers   | `room.ts`                                                                    |
+| `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                      |
+| `wayOut`, `waterDoors` | X25 safehouses |                                                                              |
+| `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                 |
+| `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                          |
+| `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                             |
+| `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `pierholes.ts`: `viewground.ts` paints the holes |
 
 **`draw/room/holes.ts`, with `drawHoles`, goes along with `fronts` as a whole file:** nobody else takes it, and it has those three from `room/broken.ts`. It draws windows that are out too, so ask X20 (glass) first. The
 `drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.

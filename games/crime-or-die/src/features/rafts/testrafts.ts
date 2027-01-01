@@ -2,11 +2,11 @@
  * For the tests of rafts: piers on paper, that nobody has to make a city for. The one that most of them use has a corner in it and lies at a
  * slant, so who takes `x` for `y`, or one end for the other, comes somewhere else. The pieces are cut by the game itself.
  */
-import type { Poly } from "../map/poly";
-import type { City } from "../map/types";
-import { type Plank, Planks } from "../traffic/planks";
-import { Rafts } from "./rafts";
-import type { Town } from "./town";
+import type { Poly } from "../../map/poly";
+import type { City } from "../../map/types";
+import type { Town } from "../../play/town";
+import { type Plank, Planks } from "../../traffic/planks";
+import { Rafts } from "./rules";
 
 /** Where the first corner of it lies, and which way it runs. */
 export const [X0, Y0, SLANT] = [100, 50, 0.4] as const;

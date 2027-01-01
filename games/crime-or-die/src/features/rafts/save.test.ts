@@ -1,14 +1,14 @@
 /**
  * A part of a pier that floats, in the save of a city: what is written of it, and that it floats in the same place after a load. Beside it a
- * boat that somebody tied up, and a container ship. Saves of before are in `oldsave.test.ts`.
+ * boat that somebody tied up, and a container ship. Saves of before are in `room/oldsave.test.ts`.
  */
 import { expect, test } from "vitest";
-import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { defaults } from "../map/settings";
-import type { Loose } from "../play/loose";
-import { LiveCity } from "./city";
-import { readWorld } from "./saved";
-import { pierCity } from "./testnear";
+import { type Rgb, vehicleOf } from "../../drive/vehicles";
+import { defaults } from "../../map/settings";
+import type { Loose } from "../../play/loose";
+import { LiveCity } from "../../room/city";
+import { readWorld } from "../../room/saved";
+import { pierCity } from "../../room/testnear";
 
 const RED: Rgb = [200, 60, 50];
 const SETTINGS = { ...defaults(), traffic: 0, walkers: 0, "day-length": 0, weather: "clear" };

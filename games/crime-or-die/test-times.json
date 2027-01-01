@@ -92,7 +92,7 @@
   "src/scenes/long.test.ts": 17,
   "src/traffic/rides.test.ts": 17,
   "src/play/chops.test.ts": 16,
-  "src/play/rafts.test.ts": 16,
+  "src/features/rafts/adrift.test.ts": 16,
   "src/play/security.test.ts": 16,
   "src/play/tanks.test.ts": 16,
   "src/room/through.test.ts": 16,

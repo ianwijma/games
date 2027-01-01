@@ -1,6 +1,6 @@
 /**
  * What is in `piers.ts`, on the town alone: whether what somebody stands on is still there, a boat that is tied to nothing any more, and
- * somebody who drives through a food cart. The sea is made by hand: see `testsea.ts`. How a pier breaks is in `piers.test.ts`.
+ * somebody who drives through a food cart. The sea is made by hand: see `testsea.ts`. How a pier breaks is in `features/rafts/rules.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import type { Cart } from "../../shops/carts";

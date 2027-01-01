@@ -1,18 +1,19 @@
 /**
  * Piers that break and float away, on the town alone: what goes along with a piece, what stays, what lies on a part that floats, and which
- * pieces a boat goes through. The sea is made by hand: see `testsea.ts`. How a pier is cut and what hangs on what is in
- * `traffic/planks.test.ts`, and how one floats in `play/rafts.test.ts`.
+ * pieces a boat goes through. The sea is made by hand: see `play/town/testsea.ts`. How a pier is cut and what hangs on what is in
+ * `traffic/planks.test.ts`, and how one floats in `rules-raft.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";
 import { LEE } from "../../drive/drift";
+import { boxOfRound } from "../../play/afloat";
+import type { Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import { at, DIR, deck, guest, type Sea, start } from "../../play/town/testsea";
 import type { Plank } from "../../traffic/planks";
 import type { Rounder } from "../../traffic/rounds";
-import { boxOfRound } from "../afloat";
-import type { Guest } from "../guest";
-import type { Loose } from "../loose";
-import { MOST_RAFTS, type Raft } from "../rafts";
-import { at, DIR, deck, guest, type Sea, start } from "./testsea";
+import { MOST_RAFTS } from "./rules";
+import type { Raft } from "./rules-raft";
 
 vi.setConfig({ testTimeout: 60_000 });
 const near6 = (n: number) => expect.closeTo(n, 6);
@@ -181,6 +182,19 @@ function loosens(sea: Sea) {
   town.systems.rafts.hangsLoose(piece(5));
   return [6, 7, 8, 9, 10].map(piece);
 }
+
+/** On a page that is so after a night, and after a break in the connection. */
+test("a pier that is whole again does not float around as well, and another part still does", () => {
+  const { stands, rafts, planks, piece, floats } = start();
+  const [other, raft] = [floats(1, 2), floats(6, 10)];
+  const { key, x, y } = piece(8);
+  expect([rafts.of(key), planks.at(x, y)]).toEqual([raft, null]);
+  stands.bringBack(key, x, y);
+  expect(rafts.all).toEqual([other]);
+  expect([rafts.floated.has(key), planks.at(x, y)]).toEqual([false, piece(8)]);
+  for (const n of [1, 2]) stands.bringBack(piece(n).key, piece(n).x, piece(n).y);
+  expect(rafts.all).toEqual([]);
+});
 
 test("first it floats, then what stands on it falls over and who walks there jumps off", () => {
   const sea = breaking();

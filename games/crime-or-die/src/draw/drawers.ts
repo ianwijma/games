@@ -21,6 +21,7 @@ import { HELICOPTERS } from "../features/helicopters/draw";
 import { HOLDUPS } from "../features/holdups/draw";
 import { OIL } from "../features/oil/draw";
 import { RACES } from "../features/races/draw";
+import { RAFTS, STUMPS } from "../features/rafts/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
 import { drawJets, drawTreeFires } from "./brigade";
 import { drawHoses } from "./burning";
@@ -38,7 +39,6 @@ import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
 import { drawOthers } from "./others";
 import type { Drawer, Drawing } from "./part";
-import { RAFTS, STUMPS } from "./piers";
 import { drawWanted } from "./wanted";
 import { drawWaterDoors } from "./waterdoor";
 
