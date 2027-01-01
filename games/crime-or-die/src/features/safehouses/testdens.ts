@@ -2,10 +2,10 @@
  * For tests: two safehouses on paper, that are no twins. The second one is built the other way round, with another look and at another slant.
  * Only where they stand is made up. Their floor and their walls are those of the game.
  */
-import type { House } from "../map/finder";
-import type { DenStyle } from "../shops/buildingsites";
-import { denFloor } from "../shops/den";
-import type { Unit } from "../shops/unit";
+import type { House } from "../../map/finder";
+import type { DenStyle } from "../../shops/buildingsites";
+import { denFloor } from "../../shops/den";
+import type { Unit } from "../../shops/unit";
 
 interface Site {
   index: number;

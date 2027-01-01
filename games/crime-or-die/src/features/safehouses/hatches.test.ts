@@ -1,11 +1,11 @@
 /**
  * The hatches of the safehouses, on the town alone: what of its houses, its streets and what stands there is in the way of one. The sea is made
- * by hand: see `testsea.ts`. Which boat and which spot it takes, on paper: `play/hatches.test.ts`.
+ * by hand: see `play/town/testsea.ts`. Which boat and which spot it takes, on paper: `rules.test.ts`.
  */
 import { expect, test, vi } from "vitest";
+import type { Kerb } from "../../play/kerb";
+import { at, DIR, start } from "../../play/town/testsea";
 import { denDoor, densOf } from "../../shops/den";
-import type { Kerb } from "../kerb";
-import { at, DIR, start } from "./testsea";
 
 vi.setConfig({ testTimeout: 60_000 });
 const near6 = (n: number) => expect.closeTo(n, 6);
