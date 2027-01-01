@@ -224,7 +224,7 @@ function shops(s: Studio): string[] {
   own.next(4);
   const [bx, by] = onMapOf(unit, unit.wide / 2, 4);
   const pool = { h: 0, left: 5, by: null, shop: inside.id, wide: 2.6 };
-  town.shells.pools.push({ ...pool, x: bx, y: by });
+  town.systems.shells.pools.push({ ...pool, x: bx, y: by });
   own.next(12, "it burns");
   goes(-3, 8, "out");
   opens(me, unit);

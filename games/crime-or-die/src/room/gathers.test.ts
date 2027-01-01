@@ -57,7 +57,7 @@ const REACHES: [
     4,
     ({ live }) => puts(live.town.systems.finds.all, { id: 1, what: "health", ...SEA, h: 0 }),
   ],
-  ["pools", 9, ({ live }) => puts(live.town.shells.pools, pool())],
+  ["pools", 9, ({ live }) => puts(live.town.systems.shells.pools, pool())],
   ["pools", 9, (room) => puts(must(all(room, "smoke")), { ...SEA, h: 5 })],
   ["pools", 9, (room) => puts(must(all(room, "walls")), { ...SEA, h: 5, behind: "wall", out: 1 })],
   [
@@ -286,7 +286,7 @@ describe("the most of each, and those are the closest", () => {
 
   test("40 flames, 12 columns of smoke and 18 flames on the outside", () => {
     const room = openSea();
-    const { shells } = room.live.town;
+    const { shells } = room.live.town.systems;
     for (const spot of east(43, 0.5)) shells.pools.push(pool({ ...spot, left: 3 }));
     const kinds = () => {
       const { pools } = room.hears();
@@ -306,8 +306,8 @@ describe("the most of each, and those are the closest", () => {
 
   test("what they cannot see takes no place of what they can, however close it is", () => {
     const room = openSea();
-    const { shells, stands: doors, systems } = room.live.town;
-    const { finds } = systems;
+    const { stands: doors, systems } = room.live.town;
+    const { finds, shells } = systems;
     for (const spot of east(12)) finds.drop("health", { ...spot, h: 0 }, { shop: 777_777 });
     finds.drop("pistol", { ...at(20, 0), h: 0 });
     vi.spyOn(doors, "isOpenAt").mockReturnValue(false);

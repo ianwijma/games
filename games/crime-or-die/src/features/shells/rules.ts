@@ -1,59 +1,34 @@
 /**
  * What flies for a while before it does something: a rocket and a bottle that burns. And the fire that a bottle
- * leaves on the street. On every page they only fly; what they do is for the town to say. No screen.
+ * leaves on the street. On every page they only fly; what they do is for the town to say. How fast, how high and how wide each of them is stands in
+ * `play/flying.ts`, because others ask that too. No screen.
  */
-import { inBox, STEP } from "../drive/car";
-import { ARMS, armOf, type Flying, type Gun } from "../people/arms";
-import type { Walker } from "../traffic/walker";
-import { BROAD } from "./airborne";
-import { isSoldier } from "./army";
-import type { Bang } from "./bang";
-import { carOf, type Guest } from "./guest";
-import type { Loose } from "./loose";
-import type { Muzzle } from "./muzzle";
-import type { Nearby } from "./nearby";
-import { roundAhead, trace } from "./shots";
-import type { Town } from "./town";
+import { inBox, STEP } from "../../drive/car";
+import { BROAD } from "../../play/airborne";
+import { isSoldier } from "../../play/army";
+import {
+  BANGS,
+  FLIGHTS,
+  FUSE,
+  fliesFrom,
+  fuseOf,
+  highAt,
+  POOL,
+  POOL_BURNS,
+  type Pool,
+  SPEED,
+} from "../../play/flying";
+import { carOf, type Guest } from "../../play/guest";
+import type { Loose } from "../../play/loose";
+import type { Muzzle } from "../../play/muzzle";
+import type { Nearby } from "../../play/nearby";
+import { roundAhead, trace } from "../../play/shots";
+import type { Town } from "../../play/town";
+import type { Walker } from "../../traffic/walker";
+import type { Shell } from "./types";
 
-type Flight = NonNullable<Gun["flies"]>;
-const ofEach = <T>(what: (flies: Flight) => T) =>
-  Object.fromEntries(
-    ARMS.flatMap(({ gun }) => (gun?.flies ? [[gun.shot, what(gun.flies)]] : [])),
-  ) as Readonly<Record<Flying, T>> & Readonly<Partial<Record<Gun["shot"], T>>>;
-/** How each of them flies, by its own word for that. Every weapon says that itself: see `flies` in `people/arm.ts`. */
-const FLIGHTS = ofEach((flies) => flies);
-/** Metres per second. */
-export const SPEED = ofEach(({ speed }) => speed);
-/** Seconds something lies there before it goes off: 0 for what goes off where it lands. */
-export const fuseOf = (what: Gun["shot"]): number => FLIGHTS[what]?.fuse ?? 0;
-/** Of a grenade. */
-export const FUSE = fuseOf("grenade");
 /** Seconds it stays where it came down on a page, until the news of the bang is there. */
 const WAITS = 0.45;
-export interface Shell extends Muzzle {
-  /** `bomb`: out of a grenade launcher. `party`: fireworks. `shell`: out of a tank. */
-  what: Flying;
-  /** Seconds a grenade or a bear has been lying there. */
-  lies: number;
-  by: Guest | null;
-  /** Metres it goes, and has gone. */
-  far: number;
-  gone: number;
-  /** What stands round who shot it. */
-  near: Nearby;
-  /** Seconds since it came down. */
-  rests: number;
-  /** The shop it flies through, or 0. There `far` is already where it stops: only that page knows the room. */
-  shop: number;
-  /** The car it came out of, which it does not hit, and how much faster it goes because of that car. */
-  out: Loose | null;
-  rush: number;
-}
-/** How high something that comes down is, on that part of its way. Out of a tube it goes flatter than out of a hand. */
-export function highAt(what: Gun["shot"], part: number, far: number): number {
-  const flat = FLIGHTS[what]?.goes === "lobbed";
-  return 1.3 * (1 - part) + Math.sin(part * Math.PI) * (flat ? 0.2 + far * 0.05 : 0.5 + far * 0.15);
-}
 /** Where it is now, and how high above the ground it began. */
 export function spotOf(s: Shell): { x: number; y: number; z: number } {
   const part = s.far > 0 ? s.gone / s.far : 1;
@@ -63,51 +38,13 @@ export function spotOf(s: Shell): { x: number; y: number; z: number } {
   const z = high ?? (s.lies > 0 ? 0.08 + hop : highAt(s.what, part, s.far));
   return { x: s.x + Math.cos(s.dir) * s.gone, y: s.y + Math.sin(s.dir) * s.gone, z };
 }
-
-/** Fire on the street. */
-export interface Pool {
-  x: number;
-  y: number;
-  h: number;
-  /** Seconds it still burns. */
-  left: number;
-  by: Guest | null;
-  /** The shop it burns in, or 0. */
-  shop: number;
-  /** Metres from its middle to its side. */
-  wide: number;
-  /** For who is outside of the building it burns in: what they see of it, and which way the wall there looks. */
-  behind?: Outside;
-  out?: number;
-}
-/** Smoke over the roof, or flames against a wall or over the edge of the roof (feedback 266). */
-export const OUTSIDE = ["smoke", "wall", "roof"] as const;
-export type Outside = (typeof OUTSIDE)[number];
-/** Metres from its middle to its side, and seconds that it burns. */
-export const [POOL, POOL_BURNS] = [2.6, 7];
-/** The same for one thing in a shop that burns: see `features/fire/rules-spread.ts`. */
-export const FLAME = 1.1;
 /** How likely something in a shop begins to burn that stands in a pool, in one look. */
 const LIGHTS = 0.05;
 /** Metres from the middle of a pool to what it lights for sure when it goes out. */
 const FINDS = 4.5;
-/** Health a second for who stands in it, on top of what burning does. */
-export const POOL_HURTS = 14;
 /** Seconds between two times that it does something, and what it does to a car, a second. */
 const [EVERY, CAR] = [0.1, 26];
 const MOST_POOLS = 24;
-/** What each of them does where it goes off. It pays nothing itself, only for what explodes after it. Null: it burns. */
-const BANGS = ofEach(({ bang }): Bang | null => {
-  if (!bang) return null;
-  const { wrecks, pushes, ...more } = bang;
-  return { wrecks, pushes, spreads: false, pays: 0, ...more };
-});
-export const ROCKET = BANGS.rocket as Bang;
-/** Metres round the spot where it comes down: the fire of a bottle, or what the bang wrecks. */
-export const wideOf = (what: Gun["shot"]): number => {
-  const bang = BANGS[what];
-  return bang ? Math.max(1.2, bang.wrecks) : POOL;
-};
 /** What a rocket does to the police helicopter, of the 100 it can take, and how big that looks up there. */
 const [INTO_IT, IN_THE_AIR] = [50, 5];
 
@@ -117,8 +54,8 @@ export class Shells {
   private ticks = 0;
   constructor(protected readonly town: Town) {}
 
-  /** Somebody who plays sends off a rocket or a burning bottle, `far` metres. `out`: see `Town.launch`. */
-  shoots(by: Guest, arm: number, from: Muzzle, far: number, out: boolean) {
+  /** Somebody who plays sends off a rocket or a burning bottle, `far` metres. `out`: from the window on, out of the shop they are in. */
+  shoots(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
     this.launch(by, arm, from, far, by.near, out ? 0 : by.shop, carOf(by.hero));
   }
   /** From now on it flies, whoever it is from. On a page too, when that heard of it. */
@@ -131,13 +68,13 @@ export class Shells {
     shop: number,
     out: Loose | null = null,
   ) {
-    const { gun } = armOf(arm);
-    if (!gun || gun.shot === "bullets" || gun.shot === "flame") return;
+    const what = fliesFrom(arm);
+    if (what === null) return;
     const { x, y, h, dir } = from;
     // Nobody drives into their own rocket.
     const rush = out ? Math.max(0, out.vx * Math.cos(dir) + out.vy * Math.sin(dir)) : 0;
     const flies = { x, y, h, dir, far, gone: 0, lies: 0, rests: 0, rush };
-    this.all.push({ what: gun.shot, by, near, shop, out, ...flies });
+    this.all.push({ what, by, near, shop, out, ...flies });
   }
 
   step() {

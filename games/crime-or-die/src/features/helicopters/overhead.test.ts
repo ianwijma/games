@@ -59,7 +59,7 @@ test("a bullet and a rocket meet it up to 1.9 metres from its middle", () => {
     const from = { x: HERE.x, y: HERE.y, h: 0, dir: 0 };
     const fight = me.fight as unknown as { upTo(from: Muzzle, reach: number): number | null };
     const hit = vi.spyOn(helicopters, "hit").mockImplementation(() => {});
-    town.launch(me, numberOfArm("rocket"), from, 20);
+    town.systems.shells.shoots(me, numberOfArm("rocket"), from, 20);
     for (let k = 0; k < 90; k++) town.systems.shells.step();
     return [fight.upTo(from, 20) !== null, hit.mock.calls.length];
   };
@@ -123,23 +123,25 @@ test("a rocket in a shop stays in there", () => {
 
 test("a rocket of who plays goes over what stands in the street, and one of the army does not", () => {
   /** How often it hit the helicopter, and after how many metres it came down. `where`: that of a car on its way. */
-  const goes = (whose: "launch" | "bombards", where: number | null) => {
+  const goes = (whose: "theirs" | "the army's", where: number | null) => {
     const { town, me, make, hit } = over(14);
     if (where !== null) make("merrow", { x: HERE.x + where });
     // That of the army hits whoever plays, so they step aside.
     Object.assign(me.hero, { y: HERE.y + 40 });
     const burst = vi.spyOn(town, "burst").mockImplementation(() => {});
-    town[whose](me, numberOfArm("rocket"), AHEAD, 20);
-    for (let k = 0; k < 90; k++) town.systems.shells.step();
+    const { shells } = town.systems;
+    if (whose === "theirs") shells.shoots(me, numberOfArm("rocket"), AHEAD, 20);
+    else town.bombards(me, numberOfArm("rocket"), AHEAD, 20);
+    for (let k = 0; k < 90; k++) shells.step();
     return [hit.mock.calls.length, burst.mock.calls.map(([at]) => Math.round(at.x - HERE.x))];
   };
-  expect(goes("launch", 6)).toEqual([1, []]);
-  const [hits, [far = 0]] = goes("bombards", 6) as [number, number[]];
+  expect(goes("theirs", 6)).toEqual([1, []]);
+  const [hits, [far = 0]] = goes("the army's", 6) as [number, number[]];
   expect(hits).toBe(0);
   expect(far).toBeGreaterThan(2);
   expect(far).toBeLessThan(6);
   // With nothing in its way it flies on below it: that one is their own.
-  expect(goes("bombards", null)).toEqual([0, [20]]);
+  expect(goes("the army's", null)).toEqual([0, [20]]);
 });
 
 test("its bullet hits a player who is close enough, outside, and in the open", () => {

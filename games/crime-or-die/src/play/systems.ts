@@ -32,11 +32,11 @@ import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
 import { Ragdolls } from "../features/ragdolls/rules";
 import { Safehouses } from "../features/safehouses/rules";
+import { Shells } from "../features/shells/rules";
 import { Ships } from "../features/ships/rules";
 import { Warehouses } from "../features/warehouses/rules";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
-import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";
 

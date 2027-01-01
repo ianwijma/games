@@ -9,7 +9,7 @@ import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
 import { BOOM } from "../play/bang";
-import { FUSE, fuseOf, ROCKET } from "../play/shells";
+import { FUSE, fuseOf, ROCKET } from "../play/flying";
 import { testSpot } from "../play/testspot";
 import { doesFor } from "../shops/uses";
 import type { Walker } from "../traffic/walker";
@@ -163,7 +163,7 @@ describe("the grenade launcher", () => {
     }
     expect(["fly", "lie"]).toContain(w.state);
     expect(at(0).vitals.health).toBe(FULL);
-    for (const n of [0, 1]) expect((pages[n] as Page).mirror.shells.all).toHaveLength(0);
+    for (const n of [0, 1]) expect((pages[n] as Page).mirror.systems.shells.all).toHaveLength(0);
   });
 
   test("as long as they hold it the next one comes, and then it clicks", () => {
@@ -171,7 +171,7 @@ describe("the grenade launcher", () => {
     holds(0, armOf(LAUNCHER).every * boxOf(LAUNCHER) + 0.5);
     expect(at(0).fight.left).toBe(0);
     room.run(1.5);
-    expect(room.live.town.shells.all).toHaveLength(0);
+    expect(room.live.town.systems.shells.all).toHaveLength(0);
     expect(seen(0, "blast").length).toBe(boxOf(LAUNCHER));
     const { clicks } = at(0).fight;
     holds(0, 0.1);
@@ -229,14 +229,14 @@ describe("a bear with something in it", () => {
     gets(0, TEDDY);
     holds(0, 0.05, { exact: true, far: 10 });
     room.run(1 + FUSE);
-    expect(room.live.town.shells.all).toHaveLength(1);
+    expect(room.live.town.systems.shells.all).toHaveLength(1);
     for (const n of [0, 1]) expect(seen(n, "blast")).toHaveLength(0);
     // So there is time to run.
     put(0, -10);
     room.run(fuseOf("teddy"));
-    expect(room.live.town.shells.all).toHaveLength(0);
+    expect(room.live.town.systems.shells.all).toHaveLength(0);
     for (const n of [0, 1]) {
-      expect(at(n).town.shells.all).toHaveLength(0);
+      expect(at(n).town.systems.shells.all).toHaveLength(0);
       expect(seen(n, "blast")[0]?.size ?? 0).toBeGreaterThan(ROCKET.pushes);
     }
     expect(near.damage).toBe(100);

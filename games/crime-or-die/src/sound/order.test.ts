@@ -10,6 +10,7 @@ import { expect, test, vi } from "vitest";
 import type { TableView } from "../casino/table";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
+import type { Shell } from "../features/shells/types";
 import { pointAt } from "../map/along";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
@@ -20,7 +21,6 @@ import { CREW, FOLK, lookOf } from "../people/folk";
 import type { Kind } from "../people/look";
 import type { Trace } from "../play/fight";
 import type { Loose } from "../play/loose";
-import type { Shell } from "../play/shells";
 import { fromShore, testShore } from "../play/testshore";
 import { testSpot } from "../play/testspot";
 import { World } from "../play/world";
@@ -164,7 +164,7 @@ function stage({ x, y }: { x: number; y: number }) {
   };
   const flies = (what: Shell["what"], dx: number, more: Partial<Shell> = {}) => {
     const own = { h: 0, dir: 0, lies: 0, by: null, far: 20, gone: 0, near: me.near };
-    town.shells.all.push({
+    town.systems.shells.all.push({
       ...at(dx, 3),
       ...own,
       what,
@@ -176,7 +176,7 @@ function stage({ x, y }: { x: number; y: number }) {
     });
   };
   const burns = (dx: number, wide: number, shop = 0) =>
-    town.shells.pools.push({ ...at(dx), h: 0, left: 5, by: null, shop, wide });
+    town.systems.shells.pools.push({ ...at(dx), h: 0, left: 5, by: null, shop, wide });
   const noise = (what: string, dx: number, hard = 1) => {
     const to = at(dx, 2);
     me.mess.noise(what, to.x, to.y, hard);

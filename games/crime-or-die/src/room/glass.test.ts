@@ -1,11 +1,12 @@
 /** Shop windows that break, for everybody, and grenades that lie there for a moment first. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { spotOf } from "../features/shells/rules";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
-import { FUSE, spotOf } from "../play/shells";
+import { FUSE } from "../play/flying";
 import { testSpot } from "../play/testspot";
 import type { World } from "../play/world";
 import type { Inside } from "../shops/inside";
@@ -207,7 +208,7 @@ describe("a grenade", () => {
     expect(at(0).fight.left).toBe(2);
     for (const n of [0, 1]) {
       expect(
-        at(n).town.shells.all.map((s) => s.what),
+        at(n).town.systems.shells.all.map((s) => s.what),
         `page ${n}`,
       ).toEqual(["grenade"]);
       expect(bangs(n)).toBe(0);
@@ -215,7 +216,7 @@ describe("a grenade", () => {
     room.run(FUSE + 0.6);
     for (const n of [0, 1]) {
       expect(bangs(n), `page ${n}`).toBe(1);
-      expect(at(n).town.shells.all).toHaveLength(0);
+      expect(at(n).town.systems.shells.all).toHaveLength(0);
     }
   });
 
@@ -237,7 +238,7 @@ describe("a grenade", () => {
     thumb(0.3, 0.8);
     room.run(1.5);
     expect(fight.left).toBe(3);
-    expect(at(0).town.shells.all).toHaveLength(0);
+    expect(at(0).town.systems.shells.all).toHaveLength(0);
     const { winds } = fight;
     if (!winds) throw new Error("Nothing in their hand");
     expect(winds.far).toBeGreaterThan(near + 5);
@@ -250,7 +251,7 @@ describe("a grenade", () => {
     expect(fight.left).toBe(2);
     expect(fight.winds).toBeNull();
     for (const n of [0, 1]) {
-      const [s] = at(n).town.shells.all;
+      const [s] = at(n).town.systems.shells.all;
       if (!s) throw new Error(`Page ${n} sees no grenade`);
       const { x, y } = spotOf(s);
       expect(Math.hypot(x - goal.x, y - goal.y), `page ${n}`).toBeLessThan(0.6);
@@ -282,7 +283,7 @@ describe("a grenade", () => {
     fight.take(1);
     (pages[0] as Page).wish = {};
     room.run(0.8);
-    expect(at(0).town.shells.all).toHaveLength(0);
+    expect(at(0).town.systems.shells.all).toHaveLength(0);
     expect(fight.gear[numberOfArm("grenade")]).toBe(3);
   });
 

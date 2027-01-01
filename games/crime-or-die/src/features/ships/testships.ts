@@ -137,7 +137,7 @@ export function paperShips() {
     vehicleAt: (k: Kerb) => vehicleOf(k.name ?? "merrow"),
   };
   const town = {
-    ...{ now: 100, loose, guests, flow, mess, shells, stands, lastBang: null },
+    ...{ now: 100, loose, guests, flow, mess, stands, lastBang: null },
     free,
     remove(car: Loose) {
       told.push(["remove", car.id]);
@@ -146,7 +146,7 @@ export function paperShips() {
     },
     ground: { wet, at: (x: number, y: number) => ({ water: wet(x, y) }) },
     systems: {
-      finds,
+      ...{ finds, shells },
       ragdolls: {
         /** Who lies there. The real one moves the arms and legs too. */
         rides(

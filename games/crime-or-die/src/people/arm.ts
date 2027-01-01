@@ -6,14 +6,15 @@
  *
  * 1. What it looks like and how it is held: `LOOKS` in `draw/armlooks.ts`.
  * 2. Its picture on the button: `designer/hit.tsx`.
- * 3. What it sounds like: `sound/ears/shots.ts`, when it shoots bullets, or when it has a new word for what flies.
- * 4. Only with such a new word: how that looks on its way, `FLIES` in `draw/arms.ts`.
+ * 3. What it sounds like, when it shoots bullets: `sound/ears/shots.ts`.
+ * 4. Only when it has a new word for what flies: how that looks on its way and what it sounds like, `FLIES` in `features/shells/draw.ts` and
+ *    `LAUNCH` in `features/shells/sound.ts`.
  *
  * And the pins want to know it: `room/lists.json` and `room/bigguns.test.ts`, because its number on the network means something from then on,
  * `shops/kinds.json`, and `weapons.test.ts` of `play`, `shops`, `draw`, `sound` and `designer`. How to store those again:
  * `map/testpins.ts`. Of the older weapons no line may change, but for its slice of the wheel, the gun shop, and what lies on the street.
  *
- * What does nothing else than these can say, such as another way to hit, is code in `play/fight/` or `play/shells.ts`.
+ * What does nothing else than these can say, such as another way to hit, is code in `play/fight/` or `features/shells/rules.ts`.
  *
  * - **Only numbers, words and types in those files.** Every step and every picture asks them, and so does a page that draws no weapon.
  * - **What there is nothing of is written out as `null`.** So nobody forgets that a weapon can lie on the street or stand in a shop.
@@ -34,7 +35,7 @@ export interface Blast {
   /** Made to go through armour: so many times as much gets through. */
   pierces?: number;
 }
-/** What flies for a while before it does something: see `play/shells.ts`. */
+/** What flies for a while before it does something: see `play/flying.ts`. */
 export interface Flight {
   /** Metres per second. */
   speed: number;

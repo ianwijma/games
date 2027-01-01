@@ -735,7 +735,7 @@ export type { Course, RaceSight } from "../features/races/types";
 export { baysOf } from "../map/beaches";
 export { type Flotsam, flotsamOf } from "../map/flotsam";
 export { quaysOf, withQuays } from "../map/quays";
-export { ROCKET } from "../play/shells";
+export { ROCKET } from "../play/flying";
 export { fromShore, testShore } from "../play/testshore";
 export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
 export type { Machine } from "../traffic/atwork";
@@ -855,8 +855,8 @@ export const crewOf = ({ officers }: Patrol) =>
 /** The helicopter over the town, or null. */
 export const flyingOver = ({ systems }: Town) => systems.helicopters.flying;
 /** What burns: bottles on the street, squares of a floor, and the fires that the fire brigade knows. */
-export const burning = ({ shells, systems }: Town) => ({
-  ...{ pools: shells.pools, floors: systems.fire.spread.all, blazes: systems.fire.spread.blazes },
+export const burning = ({ systems: { shells, fire } }: Town) => ({
+  ...{ pools: shells.pools, floors: fire.spread.all, blazes: fire.spread.blazes },
 });
 /** Every building that burns does so for so many seconds more already. How long it takes until somebody calls stays as it is. */
 export function burnsLonger({ systems }: Town, seconds: number) {
@@ -870,7 +870,7 @@ export const clicksOf = ({ fight }: World): number => fight.clicks;
 export const firefightersIn = ({ flow }: Town) =>
   flow.people.walkers.filter((w) => w.kind.name === "firefighter");
 /** What flies now and did not come down yet. */
-export const inTheAir = ({ shells }: Town) => shells.all;
+export const inTheAir = ({ systems }: Town) => systems.shells.all;
 /** The bodies that a page works out. */
 export const dollsOn = ({ town }: World) => town.systems.ragdolls;
 /** Everything that is broken or gone, by its name. */

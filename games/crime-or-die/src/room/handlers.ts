@@ -23,6 +23,7 @@ import { HOLDUPS } from "../features/holdups/host";
 import { JOBS } from "../features/jobs/host";
 import { POLICE } from "../features/police/host";
 import { RACES } from "../features/races/host";
+import { SHELLS } from "../features/shells/host";
 import { SHIPS } from "../features/ships/host";
 import { WAREHOUSES } from "../features/warehouses/host";
 import type { Handlers, Hears } from "./handler";
@@ -44,6 +45,7 @@ const LIST = [
   RACES,
   BREAKING,
   FIGHT,
+  SHELLS,
   FIRES,
   HELICOPTERS,
   MONEY,

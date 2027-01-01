@@ -179,7 +179,7 @@ describe("fighting in a station (feedback 200)", () => {
     room.run(0.3);
     a.wish = {};
     room.run(1.5);
-    expect(a.mirror.shells.pools[0]?.h).toBeCloseTo(hero.h, 1);
+    expect(a.mirror.systems.shells.pools[0]?.h).toBeCloseTo(hero.h, 1);
   });
 
   test("a bang there is neither heard nor seen on the street above", () => {

@@ -6,12 +6,13 @@
 //   --evenings  So many, each with other dice.
 //   --speed     Only measures it: the old one, the old one once more, and the new one, in turns. On one core: `taskset -c 9`.
 //
-// Thirty who play stand in one street, with friendly fire on, and sixty people and twenty cars around them. Each has every weapon, takes another
+// Thirty who play stand in one street, two by two, with friendly fire on, and sixty people and twenty cars around them. Each has every weapon, takes another
 // one every two seconds, and holds the button, taps, aims, lets go and changes their mind by the dice of that evening. Some sit in a car, two
 // drive a tank, and now and then the helicopter of the police flies over. Nobody runs out of health or bullets, or it would be over in a second.
 //
 // Both sides are the bundle as a player gets it. After every step it compares, as text: what each of them holds, aims at and sees, everybody on
-// the street, every car, what flies and what burns. It stops at the first difference.
+// the street, every car, what flies and what burns. And what the town was asked in that step, in order: a blow on another player leaves nothing
+// behind here, because their own page does that. It stops at the first difference.
 import { fork } from "node:child_process";
 import { once } from "node:events";
 import { createRequire } from "node:module";
@@ -54,8 +55,45 @@ async function bundled(root) {
   return { ...all, city: all.makeCity({ ...all.defaults(), ...all.PLAIN }) };
 }
 
-/** One evening. After every step it gives how long the thirty took, in nanoseconds, and everything that somebody could see. */
-function* evening(side, seed) {
+/** What a fight asks of the town: to whom, how much and which way. */
+const ASKED = [
+  ...["strike", "scald", "punch", "dent", "smash", "trample", "shootsInto", "bang", "flash"],
+  ...["torch", "kindles"],
+];
+/** From now on everything that it asks is in this list too. */
+function listens(town, all) {
+  const asked = [];
+  const text = (v) => {
+    if (v === null || typeof v !== "object") return v ?? null;
+    if (Array.isArray(v)) return v.map(text);
+    const who = all.indexOf(v);
+    if (who >= 0) return `p${who}`;
+    return [v.id, v.key, v.x, v.y, v.h, v.dir, v.a, v.b, v.way].filter((one) => one !== undefined);
+  };
+  const hears = (of, what) => {
+    const does = of[what];
+    if (typeof does !== "function") throw new Error(`The town has no ${what}`);
+    of[what] = (...given) => {
+      asked.push([what, ...given.map(text)]);
+      return does.apply(of, given);
+    };
+  };
+  for (const what of ASKED) hears(town, what);
+  // Whether it goes out of a window is always said there on the one side, and only when it does on the other.
+  const { shells } = town.systems;
+  const { shoots } = shells;
+  shells.shoots = (by, arm, from, far, out = false) => {
+    asked.push(["shoots", ...[by, arm, from, far, out].map(text)]);
+    shoots.call(shells, by, arm, from, far, out);
+  };
+  return asked;
+}
+
+/**
+ * One evening. After every step it gives how long the thirty took, in nanoseconds, and everything that somebody could see. `heard`: also what
+ * the town was asked. Not when it is about the time.
+ */
+function* evening(side, seed, heard = false) {
   const { city, policeTown, testSpot, World, parkedIn, Rng, vehicleOf, lookOf, FOLK, ARMS } = side;
   const spot = testSpot(city);
   const { me, town, flow, police } = policeTown(city, spot);
@@ -66,9 +104,10 @@ function* evening(side, seed) {
   while (all.length < MANY) {
     all.push(new World(flow, spot.x, spot.y, parkedIn, undefined, null, town));
   }
+  // In pairs, so close that a fist or a bat reaches the other one.
   const at = all.map((_, k) => ({
-    x: spot.x + ((k % 10) - 4.5) * 4 + rng.next(),
-    y: spot.y + (Math.floor(k / 10) - 1) * 3 + rng.next(),
+    x: spot.x + (Math.floor((k % 10) / 2) - 2) * 8 + (k % 2) * 1.2 + rng.next() * 0.6,
+    y: spot.y + (Math.floor(k / 10) - 1) * 3 + rng.next() * 0.6,
   }));
   const carry = ARMS.flatMap((a, n) => (a.mounted ? [] : [n]));
   for (const [k, who] of all.entries()) {
@@ -91,6 +130,7 @@ function* evening(side, seed) {
   const own = new Set(all.flatMap(({ hero }) => (hero.car ? [hero.car] : [])));
   const wishes = all.map(() => ({}));
   const plain = FOLK.find((k) => k.name === "walker");
+  const asked = heard ? listens(town, all) : [];
   let now = 100;
   for (let n = 0; n < LASTS * 60; n++) {
     now += STEP;
@@ -163,16 +203,18 @@ function* evening(side, seed) {
     for (const [k, who] of all.entries()) who.fight.step(wishes[k]);
     const took = process.hrtime.bigint() - from;
     town.step();
-    yield { took, sees: () => seen(all, town, flow) };
+    yield { took, sees: () => seen(all, town, flow, asked) };
+    asked.length = 0;
     // A tap is there for one step.
     for (const [k, wish] of wishes.entries()) wishes[k] = { ...wish, tap: false };
   }
 }
 /** All that is the same on both sides when a fight is. */
-function seen(all, town, flow) {
+function seen(all, town, flow, asked) {
   const { shells, fire, helicopters } = town.systems;
   const spot = ({ x, y, h }) => [x, y, h];
   return JSON.stringify({
+    asked,
     fights: all.map(({ fight: f, hero, shake }) => [
       ...[
         f.armed,
@@ -241,7 +283,7 @@ const counted = new Map();
 const counts = (what, n = 1) => counted.set(what, (counted.get(what) ?? 0) + n);
 function compares(was, is) {
   for (let seed = 0; seed < Number(values.evenings); seed++) {
-    const [a, b] = [evening(was, seed), evening(is, seed)];
+    const [a, b] = [evening(was, seed, true), evening(is, seed, true)];
     for (let n = 0; ; n++) {
       const [one, two] = [a.next(), b.next()];
       if (one.done || two.done) break;
@@ -254,7 +296,8 @@ function compares(was, is) {
         return false;
       }
       counts("steps");
-      const { fights, flies, burns, people } = JSON.parse(y);
+      const { asked, fights, flies, burns, people } = JSON.parse(y);
+      for (const [what] of asked) counts(`asked: ${what}`);
       counts("blows and shots", fights.filter((f) => f[4]?.landed && f[4].t < STEP * 1.5).length);
       counts(
         "bullets to see",

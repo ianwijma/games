@@ -260,8 +260,8 @@ describe("after a night", () => {
     mirror.names.set("thing:1", { x: 1, y: 2, epoch: 0 }).set("thing:2", { x: 3, y: 4, epoch: -1 });
     mirror.systems.fire.all.push({} as never);
     mirror.effects.push({ kind: "glass", ...HERE, since: 0, size: 1 });
-    mirror.shells.all.push({} as never);
-    mirror.shells.pools.push({} as never);
+    mirror.systems.shells.all.push({} as never);
+    mirror.systems.shells.pools.push({} as never);
     mirror.pay(1);
     mirror.pay(2);
     mirror.dawn();
@@ -269,8 +269,8 @@ describe("after a night", () => {
     expect([
       mirror.systems.fire.all,
       mirror.effects,
-      mirror.shells.all,
-      mirror.shells.pools,
+      mirror.systems.shells.all,
+      mirror.systems.shells.pools,
     ]).toEqual([...[[], [], [], []]]);
     for (const spy of [clean, overnight, forgets]) expect(spy).toHaveBeenCalledTimes(1);
     expect(back.mock.calls).toEqual([

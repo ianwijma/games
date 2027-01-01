@@ -25,7 +25,6 @@ import type { Stop } from "./shots";
 import type { Patch } from "./slick";
 import { SYSTEM_CLASSES } from "./systems";
 import { paperStreet } from "./testshells";
-import { launch } from "./town/gunfire";
 import { type Wish, World } from "./world";
 
 /** A weapon in every pocket, with so many bullets in each. */
@@ -44,12 +43,14 @@ export function paperFighter() {
   const own = { carry: "normal", now: 100 };
   const asked = ["strike", "scald", "shootsInto", "kindles", "bang", "splash"];
   Object.assign(town, own, Object.fromEntries(asked.map((name) => [name, tells(name)])));
-  // Out of the list, as a feature may be in a folder of its own. What it does up there: `shells.test.ts`.
-  Object.assign(town.systems, { shells: new SYSTEM_CLASSES.shells(town) });
-  Object.assign(town, {
-    launch(...all: Parameters<typeof launch> extends [unknown, ...infer More] ? More : never) {
+  // Out of the list, because it is a feature with a folder of its own. What it does up there: `features/shells/rules.test.ts`.
+  const shells = new SYSTEM_CLASSES.shells(town);
+  const { shoots } = shells;
+  Object.assign(town.systems, { shells });
+  Object.assign(shells, {
+    shoots(...all: Parameters<typeof shoots>) {
       tells("launch")(...all);
-      launch(town, ...all);
+      shoots.apply(shells, all);
     },
   });
   /** It is not there any more, also for who walks along that list now. */

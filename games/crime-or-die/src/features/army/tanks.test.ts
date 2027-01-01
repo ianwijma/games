@@ -101,7 +101,7 @@ describe("in a tank", () => {
     const own = start();
     const { run, seat, town } = own;
     const tank = seat(TANK);
-    const launch = vi.spyOn(town, "launch");
+    const launch = vi.spyOn(town.systems.shells, "shoots");
     run(1 / 60, { tap: true, aim: Math.PI / 2, exact: true });
     run(0.2);
     expect(launch).not.toHaveBeenCalled();
@@ -129,7 +129,7 @@ describe("in a tank", () => {
       return car;
     };
     const shells = (car: Loose, enough: number): number => {
-      const launch = vi.spyOn(town, "launch");
+      const launch = vi.spyOn(town.systems.shells, "shoots");
       until(20, () => car.damage >= enough, { fire: true, aim: 0, exact: true });
       const { length } = launch.mock.calls;
       launch.mockRestore();

@@ -59,7 +59,7 @@ describe("fire in a shop, in a room", () => {
     expect(b.me.town.flames.every((p) => p.behind)).toBe(true);
     // Smoke does not hurt anybody.
     const [flame] = b.me.town.flames;
-    expect(flame && b.me.town.shells.holds(flame.x, flame.y, 0, 0)).toBe(false);
+    expect(flame && b.me.town.systems.shells.holds(flame.x, flame.y, 0, 0)).toBe(false);
     expect(b.me.vitals.health).toBe(FULL);
   });
 
@@ -76,7 +76,7 @@ describe("fire in a shop, in a room", () => {
       expect(same).toBeDefined();
       expect(Math.cos((same?.out ?? 9) - (p.out ?? 0))).toBeGreaterThan(0.99);
       // Whoever walks past it does not burn.
-      expect(b.me.town.shells.holds(p.x, p.y, 0, 0)).toBe(false);
+      expect(b.me.town.systems.shells.holds(p.x, p.y, 0, 0)).toBe(false);
     }
     // Who is in there sees the fire itself.
     expect(a.me.town.flames.some((p) => p.behind)).toBe(false);

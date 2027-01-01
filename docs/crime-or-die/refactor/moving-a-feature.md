@@ -714,11 +714,29 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 
 Checked on paper against the code of 1 January 2027. Where a reader would get stuck:
 
-| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                               |
-| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `features/fire/rules-spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/harm.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along |
-| **Helicopter** (X14)         | State that only a page has, and no town of its own | Done. It has two classes in one `rules.ts`: see "A kind of police". `BROAD`, how wide one is for a bullet, went to `play/airborne.ts`, because bullets and rockets both ask it. `LIGHT` stayed: only its own drawer takes it             |
-| **Garage** (X30)             | It is in the save of the round                     | Done. Its part of the round moved as it was, to `features/garages/round.ts`. `sendsOut` and `ownCar` stayed in `room/city.ts`. The same for jobs, hits and buyers                                                                        |
+| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                   |
+| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | Done. What everybody asks of something that flies is in `play/flying.ts`. Who fights stayed: see "Weapons" below                                                                                                             |
+| **Helicopter** (X14)         | State that only a page has, and no town of its own | Done. It has two classes in one `rules.ts`: see "A kind of police". `BROAD`, how wide one is for a bullet, went to `play/airborne.ts`, because bullets and rockets both ask it. `LIGHT` stayed: only its own drawer takes it |
+| **Garage** (X30)             | It is in the save of the round                     | Done. Its part of the round moved as it was, to `features/garages/round.ts`. `sendsOut` and `ownCar` stayed in `room/city.ts`. The same for jobs, hits and buyers                                                            |
+
+**Weapons (X19),** of which only what flies is a feature:
+
+| What                                                                 | What came of it                                                                                                                       |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| What flies, and the fire of a bottle                                 | `features/shells/`, in every layer: rules, page, host, drawer and sound                                                               |
+| How fast, how high and how wide each of them is, and the type `Pool` | `play/flying.ts`. Who fights, the fire, who wakes up, the message and who aims all take it                                            |
+| `play/fight.ts`                                                      | It stayed, and is cut by subject into `play/fight/`: a field of every player, that the police, the cars, the shops and the screen ask |
+| `play/shots.ts`, `town/gunfire.ts`, `town/blasts.ts`, `play/bang.ts` | They stayed: bullets of everybody, and every explosion, also that of a car                                                            |
+| `town.bombards`, `town.flames`                                       | They stayed. The owner's device has its own `bombards`, and `flames` is two features in one list                                      |
+
+- **No feature takes anything from `people/arms.ts`, also no type.** So `play/flying.ts` asks it: `fliesFrom(arm)` and `reachOf(arm)`, and it says itself what `Flying` is. On the owner's device `hasArm(arm)`
+  of `Visitor` says whether somebody has one.
+- **The drawer and the sound had no step 2.** They stood in a file with others, and `moves` took them out by name. Only what they took from a list had to go before it.
+- **`import * as` in a test stops the run too.** Give it the names first.
+- **A thin method with something that it takes when nobody gives it, as `out = false`:** once it is gone, the class and that of the page both need that. Call each of them without it in a test.
+- **A comparison sees nothing of what leaves nothing behind.** A blow on another player only asks the town, and their own page does the rest. So `same-fight.mjs` also compares what the town was asked. **And then it
+  still said "The same" for a blow twice as hard:** in that street nobody stood close enough to be hit. So plant in the comparison as well, and let it count how often everything happened.
 
 **The garage,** of which half the game asks something:
 

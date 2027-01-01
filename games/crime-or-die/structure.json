@@ -399,7 +399,6 @@
       "play/patrol/shooting.ts",
       "play/scuffles.ts",
       "play/security.ts",
-      "play/shells.ts",
       "play/shots.ts",
       "play/shove.ts",
       "play/solid.ts",

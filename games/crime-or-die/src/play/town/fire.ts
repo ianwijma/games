@@ -1,11 +1,11 @@
 /**
  * Fire that is everybody's: who runs around on fire until they fall, all that burns on the ground in one list, and where the flame of a
- * flamethrower ends. What burns until somebody puts it out is in `features/fire/rules.ts`, and the fire of a bottle in `play/shells.ts`. No
- * screen.
+ * flamethrower ends. What burns until somebody puts it out is in `features/fire/rules.ts`, and what the fire of a bottle does in
+ * `features/shells/rules.ts`. No screen.
  */
 import type { Walker } from "../../traffic/walker";
+import type { Pool } from "../flying";
 import type { Guest } from "../guest";
-import type { Pool } from "../shells";
 import type { Town } from "../town";
 
 /** Sets somebody on fire. They run away from it, and fall a moment later. */
@@ -32,8 +32,8 @@ export function scald(town: Town, _friend: string, _much: number) {}
 /** All fire on the ground: where bottles broke, and the floors that burn. */
 export function flames(town: Town): Pool[] {
   const { all } = town.systems.fire.spread;
-  if (all.length === 0) return town.shells.pools;
-  return [...town.shells.pools, ...all];
+  if (all.length === 0) return town.systems.shells.pools;
+  return [...town.systems.shells.pools, ...all];
 }
 /** The flame of a flamethrower ends there, in a shop or in one that is open to the street. */
 export function kindles(

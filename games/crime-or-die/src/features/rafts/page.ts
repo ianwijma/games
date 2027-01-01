@@ -63,7 +63,7 @@ export class RaftsOnPage extends Rafts {
     for (const [raft, at] of this.floats) {
       [at.x, at.y, at.dir] = [at.x + at.vx * STEP, at.y + at.vy * STEP, at.dir + at.spin * STEP];
       const was = { x: raft.x, y: raft.y, dir: raft.dir };
-      const things = [...town.mess.stains, ...town.shells.pools, ...town.systems.finds.all];
+      const things = [...town.mess.stains, ...town.systems.shells.pools, ...town.systems.finds.all];
       const isOn = (x: number, y: number, h: number) => Math.abs(h) < 0.6 && !!raft.at(x, y);
       const on = things.filter((o) => isOn(o.x, o.y, o.h));
       const k = 0.06;
