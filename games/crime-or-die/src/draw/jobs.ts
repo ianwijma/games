@@ -1,4 +1,4 @@
-/** What a job for the whole group puts in the city: sacks, on the ground and on somebody's back, and where to be. */
+/** What a job for the whole group puts in the city: who has one, sacks on the ground and on pallets, and where to be. */
 import { CAMERA } from "../play/filming";
 import { APART } from "../play/height";
 import type { JobSight, SPOTS } from "../play/jobsight";

@@ -1,4 +1,7 @@
-/** What everybody in the crew sees of a job, and what they can do there. The jobs are in `jobs.ts`. */
+/**
+ * What others may know of the jobs for the whole group: their names, how the one that goes on stands, what everybody in the crew sees of it,
+ * and what they can do there. The jobs are in `joblist.ts`.
+ */
 import type { Clue } from "./boxyards";
 
 /** What the screen says to do now: see `room/oddjobs.tsx`. */

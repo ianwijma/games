@@ -1,4 +1,7 @@
-/** Every job for the whole group: the list of them, which ones a day has, what each pays, and how close a crew is to enough of it. Who runs one: `jobs.ts`. No screen. */
+/**
+ * Every job for the whole group: the list of them, which ones a day has, what each pays, and how close a crew is to enough of it. Who runs
+ * one: `jobs.ts`. No screen.
+ */
 import { hash, hashText } from "../map/num";
 import { SLOW_MONEY } from "./cashvan";
 import { COMPACT_CARS } from "./compact";

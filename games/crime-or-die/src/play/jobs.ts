@@ -1,7 +1,7 @@
 /**
- * Jobs for the whole group: what there is to do, who is in it, what it pays, and what everybody sees of it. How a job itself
- * goes is in a file of its own, such as `cashvan.ts`. Only the town on the owner's device runs one. See
- * docs/crime-or-die/jobs.md. No screen.
+ * Who does a job for the whole group, and how it stands: who is in it, its clock, and who is paid. Only the town on the owner's device runs
+ * one. Which jobs there are is in `joblist.ts`, and how one goes in a file of its own, such as `cashvan.ts`. See docs/crime-or-die/jobs.md.
+ * No screen.
  */
 import { HANDS_OFF, STEP, type Steering } from "../drive/car";
 import { hash, unit } from "../map/num";

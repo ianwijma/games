@@ -1,6 +1,6 @@
 /**
- * The job of the group, as one of them has it in their hands: what they see of it, a sack on their back, and what the button does. The jobs
- * themselves: `jobs.ts`. No screen.
+ * The job of the group, as one of them has it in their hands: what they see of it, a sack on their back, and what the button does. And who
+ * has one for them where they stand. The jobs themselves: `jobs.ts`. No screen.
  */
 import { isAtBoard } from "../../shops/den";
 import { type Giver, TALKS } from "../givers";

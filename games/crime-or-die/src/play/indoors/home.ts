@@ -1,4 +1,4 @@
-/** In a safehouse: how they come home, and what they do before the things in there. And who has a job for them. No screen. */
+/** In a safehouse: how they come home, and what they do before the things in there. No screen. */
 import { arrivesAt, isAtControl, isAtGo } from "../../shops/den";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
