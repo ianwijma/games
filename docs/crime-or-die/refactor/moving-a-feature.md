@@ -550,6 +550,7 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
 its example, and no test of the game says so. A new list for a layer that has one already shows there too, and not when you run only the guard.
+A new `"*"` under `lists` in `structure.json` needs its file in the made-up game of that test, or some 40 of its tests do not run at all (X7).
 
 **And the lint, that `npm run check` does not do.** Between 266 warnings nobody sees the one error, so ask for errors only, from the top of the repository. It also looks at the
 tables in documents. Two pull requests were red by the width of a table, after "lint is green":
