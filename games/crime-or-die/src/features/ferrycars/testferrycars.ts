@@ -17,9 +17,9 @@ import { type City, type Island, ROAD } from "../../map/types";
 import type { Loose } from "../../play/loose";
 import { World } from "../../play/world";
 import { CRAFT, FerryLine, onDeckFrom, onMapFrom } from "../../traffic/ferries";
-import { onLanding } from "../../traffic/ferrylanes";
 import { Flow } from "../../traffic/flow";
 import type { FerryCars } from "./rules";
+import { onLanding } from "./rules-lanes";
 
 /** From the shore to the middle of its road, and to where you come in from that. */
 const [INLAND, GATE] = [-33, -25] as const;

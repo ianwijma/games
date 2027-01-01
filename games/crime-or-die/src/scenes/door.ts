@@ -682,6 +682,7 @@ export { fencesOf } from "../traffic/fences";
 
 // --- On the water (`water/`) ---
 
+export { onLanding } from "../features/ferrycars/rules-lanes";
 export { courseOf } from "../features/races/rules-course";
 export type { Course, RaceSight } from "../features/races/types";
 export { baysOf } from "../map/beaches";
@@ -692,7 +693,6 @@ export { fromShore, testShore } from "../play/testshore";
 export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
 export type { Machine } from "../traffic/atwork";
 export { CRAFT, LIES, onMapFrom } from "../traffic/ferries";
-export { onLanding } from "../traffic/ferrylanes";
 export type { Plank } from "../traffic/planks";
 
 /**
