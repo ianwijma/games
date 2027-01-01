@@ -192,7 +192,7 @@ Before, all the pain came when you were thrown, by the speed of the car. The num
 | What                              | Where                                      |
 | --------------------------------- | ------------------------------------------ |
 | How far a blow throws             | `push` in `people/arms.ts`                 |
-| How far a car throws              | `hit` in `traffic/people.ts`               |
+| How far a car throws              | `hit` in `traffic/hurting.ts`              |
 | How much they turn                | `fling` in `play/dolls.ts`                 |
 | How rough the street is, bouncing | `ROUGH` and `BOUNCE` in `play/ragdoll.ts`  |
 | How fast it starts to bleed       | `LANDS` and `SMACKS` in `play/dolls.ts`    |
