@@ -161,6 +161,17 @@ describe("what somebody does goes as a number", () => {
     expect(hastes).toEqual(placed(HASTES));
   });
 
+  test("who leaves a shop before anybody knew which visit that was, as visit 0", () => {
+    const { mirror, page, says } = open();
+    for (const trip of [Number.NaN, 7]) {
+      mirror.leaves(page.me, { id: 9 } as never, { door: 1, who: 2, trip, haste: "walks" });
+    }
+    expect(says().r).toEqual([
+      ["leaves", 9, 1, 2, 0, 0],
+      ["leaves", 9, 1, 2, 7, 0],
+    ]);
+  });
+
   test("a shop by the hash of its name, a car by its number", () => {
     const { mirror, page, says } = open({ cars: [car(7, { look: carLook() })] });
     const [lorry] = mirror.loose;
