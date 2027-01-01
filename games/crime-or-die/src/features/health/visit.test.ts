@@ -1,21 +1,21 @@
 /** Waking up in a hospital, walking out in a gown, and being patched up there. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { makeCity } from "../map/generate";
-import { PRESETS } from "../map/presets";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { numberOfArm } from "../people/arms";
-import { FULL, HOSPITAL, PATCH_PRICE, PATCH_TIME } from "../people/health";
-import { poseOf } from "../room/mirror";
-import { civicDoor } from "../shops/civic";
-import { HOSPITAL_PLANS } from "../shops/hospitalplans";
-import type { Inside } from "../shops/inside";
-import type { Point, Stand } from "../shops/spots";
-import { Flow } from "../traffic/flow";
-import { PLAIN, testSpot } from "./testspot";
-import { type Wish, World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { makeCity } from "../../map/generate";
+import { PRESETS } from "../../map/presets";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { numberOfArm } from "../../people/arms";
+import { FULL, HOSPITAL, PATCH_PRICE, PATCH_TIME } from "../../people/health";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { type Wish, World } from "../../play/world";
+import { poseOf } from "../../room/mirror";
+import { civicDoor } from "../../shops/civic";
+import { HOSPITAL_PLANS } from "../../shops/hospitalplans";
+import type { Inside } from "../../shops/inside";
+import type { Point, Stand } from "../../shops/spots";
+import { Flow } from "../../traffic/flow";
 
 vi.setConfig({ testTimeout: 60_000 });
 const settings = { ...defaults(), ...PLAIN, "more-centres": "none" };

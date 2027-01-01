@@ -3,19 +3,19 @@
  * just does not. How it plays from begin to end: `hospital.test.ts`, `prison.test.ts` and `lives.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { makeCity } from "../map/generate";
-import { withQuays } from "../map/quays";
-import { defaults } from "../map/settings";
-import { BURNS, type Friend, FULL, HELP_WINDOW, HELPED, HOSPITAL } from "../people/health";
-import type { Unit } from "../shops/unit";
-import { feltOf } from "./drink";
-import { APART } from "./height";
-import { POOL_HURTS } from "./shells";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
-import { when } from "./testwhen";
-import { World } from "./world";
+import { STEP } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { withQuays } from "../../map/quays";
+import { defaults } from "../../map/settings";
+import { BURNS, type Friend, FULL, HELP_WINDOW, HELPED, HOSPITAL } from "../../people/health";
+import { feltOf } from "../../play/drink";
+import { APART } from "../../play/height";
+import { POOL_HURTS } from "../../play/shells";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { when } from "../../play/testwhen";
+import { World } from "../../play/world";
+import type { Unit } from "../../shops/unit";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city = withQuays(makeCity({ ...defaults(), ...PLAIN, "prison-island": true }));

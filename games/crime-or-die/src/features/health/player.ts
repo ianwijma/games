@@ -10,18 +10,18 @@
  */
 import { STEP } from "../../drive/car";
 import { BESIDE, type Friend, FULL, HELP_WINDOW, PATCH_TIME } from "../../people/health";
+import { carOf } from "../../play/guest";
+import { APART } from "../../play/height";
+import type { Indoors } from "../../play/indoors";
+import type { Past } from "../../play/lives";
+import { Part } from "../../play/part";
+import { aidOf } from "../../play/upgrades";
+import type { Wish } from "../../play/world";
 import { civicDoor } from "../../shops/civic";
 import { levelsOf, roomOf } from "../../shops/floors";
 import type { Inside } from "../../shops/inside";
 import type { Bed } from "../../shops/roomparts";
 import type { Unit } from "../../shops/unit";
-import { carOf } from "../guest";
-import { APART } from "../height";
-import type { Indoors } from "../indoors";
-import type { Past } from "../lives";
-import { Part } from "../part";
-import { aidOf } from "../upgrades";
-import type { Wish } from "../world";
 
 /** Who goes down with this much heat wakes up in the prison (row 541). */
 const SENTENCED = 5;

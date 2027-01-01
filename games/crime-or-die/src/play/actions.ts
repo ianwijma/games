@@ -13,6 +13,7 @@ import { reads } from "../features/day/actions";
 import { sells } from "../features/dealers/actions";
 import { climbsDown, worksCrane } from "../features/docks/actions";
 import { drops, picksUp, robs } from "../features/finds/actions";
+import { helps } from "../features/health/actions";
 import { lifts, putsDown, talks, works } from "../features/jobs/actions";
 import { races } from "../features/races/actions";
 import { usesWaterDoor } from "../features/safehouses/actions";
@@ -21,7 +22,6 @@ import { boards, boardsLater } from "../features/transit/actions";
 import { loads, opensGate } from "../features/warehouses/actions";
 import type { ActionOf, ActionPart, HoldPart, Look, Place } from "./actionpart";
 import { dropsTrailer, getsIn, getsOut, takesWheel, wears } from "./actions/driving";
-import { helps } from "./actions/health";
 import type { Does } from "./keys";
 import type { World } from "./world";
 

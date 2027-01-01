@@ -2,8 +2,8 @@
  * What somebody sees who cannot get up, who is brought away and who wakes up in a bed, as parts of the screen. The bill that they get on
  * the way: `bill.tsx`. How they are doing, as the whole screen knows it, and the bar at the top: `vitals.tsx`.
  */
+import { Bill } from "../features/health/hud-bill";
 import { BLACK } from "../people/health";
-import { Bill } from "./bill";
 import { Key } from "./ownkeys";
 import type { HudNow, HudPart } from "./part";
 import type { Vitals } from "./vitals";

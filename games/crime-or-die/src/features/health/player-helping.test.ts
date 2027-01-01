@@ -1,13 +1,13 @@
 /** Helping a friend up who cannot get up alone: whom they can help, how long it takes, and when it begins again. */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { BESIDE, type Friend, HELP_TIME } from "../people/health";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
-import { when } from "./testwhen";
-import { aidOf, noOwn } from "./upgrades";
+import { STEP } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { BESIDE, type Friend, HELP_TIME } from "../../people/health";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { when } from "../../play/testwhen";
+import { aidOf, noOwn } from "../../play/upgrades";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
