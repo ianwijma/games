@@ -103,6 +103,9 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
   about what the new one missed.
 - **Look first at what a page does by itself, and at what it answers.** A report that goes missing is seen nearly always, that hardly ever.
 - **Pins:** let the test print the values, and put them in the `.json` with `Write`. Never `PINS=write`, and never again after this step.
+- **A code of all numbers only holds for the first ten seconds of traffic.** The last digit of a sine and of a power differs per version of Node: GitHub has 24, and a pin made with 22 was red there. That grows
+  until a car brakes a tick later. So pin what happens in words, and try it before the push: `npx -y --package=node@24 -- node ../../node_modules/vitest/vitest.mjs run <the test>`. And never begin a
+  story exactly on a tick, nor with two things that are exactly as far away: then that digit decides at once.
 - **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
   mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
 - The pilot used the planter of #400 before its repairs, for most of it. What it lists now can be longer.
