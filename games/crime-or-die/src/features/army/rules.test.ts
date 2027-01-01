@@ -288,6 +288,21 @@ describe("how the medic helps", () => {
     expect(long(second)).toBe(first);
   });
 
+  test("who is thrown down herself helps nobody until she is up again", () => {
+    const { look, unit, medic, o, kneels } = helps(1);
+    Object.assign(medic, { state: "fly" });
+    look(unit);
+    expect([o.task, kneels()]).toEqual([null, false]);
+    Object.assign(medic, { state: "work" });
+    look(unit);
+    const { mends } = o;
+    expect(kneels()).toBe(true);
+    expect(mends).toBeCloseTo(MENDS - TICK, 9);
+    Object.assign(medic, { state: "fly" });
+    look(unit);
+    expect(o.mends).toBe(mends);
+  });
+
   test("she stands up when who lies there is somewhere else", () => {
     const { look, unit, down, kneels } = helps(1);
     look(unit);
@@ -516,6 +531,26 @@ describe("how a tank drives", () => {
       return Math.sign(own.unit.wish.turn);
     };
     expect([turns(20), turns(-20)]).toEqual([1, -1]);
+  });
+
+  test("when it does not get any further it backs away for a moment, and turns the other way", () => {
+    for (const side of [20, -20]) {
+      const { unit, look, hero } = tankAt(60);
+      Object.assign(hero, { y: HERE.y + side });
+      const goesOn = () => unit.wish.brake === 0;
+      let looks = 0;
+      do {
+        look(unit);
+        looks++;
+      } while (goesOn() && looks < 50);
+      // Nine tenths of a second of gas, and then it gives up.
+      expect(looks * TICK).toBeGreaterThan(0.9);
+      expect(looks * TICK).toBeLessThan(1.3);
+      expect(unit.wish).toEqual({ ...HANDS_OFF, brake: 1, turn: -Math.sign(side) });
+      for (looks = 0; !goesOn() && looks < 50; looks++) look(unit);
+      expect(looks).toBeGreaterThan(10);
+      expect(unit.wish.gas).toBe(1);
+    }
   });
 
   test("its gun hears whom it sees, or only where they were", () => {
