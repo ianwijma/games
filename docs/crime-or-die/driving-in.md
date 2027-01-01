@@ -146,15 +146,15 @@ Measured with nobody in their way, for a fire that begins in the middle of a gro
 - **You can help:** with the water of a stolen engine.
 - **When everybody is more than 260 metres away** it goes out by itself, two minutes after it began.
 - **An ambulance** needs time as well: somebody calls after 20 to 32 seconds.
-- **How:** `shops/squares.ts` cuts the floor in squares, and knows which walls and stairs are beside each. `play/spread.ts` lets it
-  burn, only on the owner's device. `traffic/brigade.ts` has the fire brigade, and `play/hoses.ts` who goes inside. For the others a
+- **How:** `shops/squares.ts` cuts the floor in squares, and knows which walls and stairs are beside each. `features/fire/rules-spread.ts` lets it
+  burn, only on the owner's device. `traffic/brigade.ts` has the fire brigade, and `features/fire/rules-hoses.ts` who goes inside. For the others a
   flame is a small pool of fire, a hose a line with a few bends, and a black square is one more name in the list of what is broken,
   `char:<floor>:<column>_<row>`. So it is in a save too. Who is upstairs only hears of who is on that floor.
 
 ## Houses and offices: off for now
 
 The owner played this and found that it makes little sense without an inside (feedback 216, row 373). So these buildings hold
-again, against cars and explosions. The code stays, behind `fronts` in `play/town.ts`, until houses and offices have an inside.
+again, against cars and explosions. The code stays, behind `fronts` in `features/drivein/rules.ts`, until houses and offices have an inside.
 
 Nobody can walk into these, so there is no shop behind the front. A car or an explosion takes a bite out of it (row 360).
 
@@ -169,14 +169,17 @@ Nobody can walk into these, so there is no shop behind the front. A car or an ex
 - **It pays $60** a bite, and it is the same crime as driving into a shop.
 - **Car parks** have walls of their own, and those stay.
 - **How:** `play/bites.ts` works out where a bite is from its name alone, `bite:<building>:<part>:<side>:<number>`. The building
-  itself is not made anew: its shader leaves out what lies in one of the closest 16 (`draw/shaders/building.ts`), and `draw/bites.ts`
-  draws the room.
+  itself is not made anew: its shader leaves out what lies in one of the closest 16 (`draw/shaders/building.ts`), and
+  `features/drivein/draw-bites.ts` draws the room.
+- **Off in the game:** `fronts` of `features/drivein/rules.ts` is false, and only tests set it (row 373).
 
 ## How it is made
 
 - **Every building is cut in pieces** of about 1.6 metres (`shops/pieces.ts`). Each has a name made of where it stands, such as
   `wall:<shop>:<spot>` and `stuff:<shop>:<spot>`. All that is broken is one list for the whole city, `Stands.taken`, that lamps
   and windows were in already. So it is the same for everybody, it is in a save, and whoever comes in later hears of it.
+- **Who makes a hole, and who draws it from the street,** is in `features/drivein/`: a car, and an explosion before a front. What is left of a
+  building with a hole in it is a question about the building: that is in `play/nearby/` and `play/bites.ts`.
 - **Until something breaks nothing changes.** A building is a solid block for cars, bullets and the eyes of the police. With the
   name `front:<shop>` in the list it is hollow (`hollow` in `play/nearby/drivenin.ts`): the walls that are left stand round it, and for a
   car all that stands in there is a fence with its own strength.

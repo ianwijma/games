@@ -234,7 +234,7 @@ describe("a town with everything in it", () => {
     Object.assign(ann.hero, { rides: mine });
     Object.assign(ann.law, { heat: 2, seen: true, grip: 0.25, known: 60 });
     Object.assign(ann, { money: 4321, helped: 3, jails: 1, done: 17, armour: 55 });
-    town.fires.push({ ...SEA, h: 2, left: 20, water: 1, tree: "tree:1" } as never);
+    town.systems.fire.all.push({ ...SEA, h: 2, left: 20, water: 1, tree: "tree:1" } as never);
     town.supplies.drop("pistol", { x: SEA.x + 2, y: SEA.y + 2, h: 0 });
     town.supplies.drop("cash", { x: SEA.x + 3, y: SEA.y, h: 0 }, { much: 99, whose: "ann" });
     ann.pose = pose({ state: "along", health: 42.4 });

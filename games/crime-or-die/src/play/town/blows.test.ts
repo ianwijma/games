@@ -1,7 +1,7 @@
 /**
  * Blows at people on the street, on the town alone: who falls, who only staggers, what the police make of it, and what somebody does who
  * hits back or walks round a car to get at you. Everything stands right before or right behind the point where it begins to count. With a
- * whole fight and a second player: `room/temper.test.ts` and `room/dolls.test.ts`. Who shoots: `gunfire.test.ts`.
+ * whole fight and a second player: `room/temper.test.ts` and `features/ragdolls/together.test.ts`. Who shoots: `gunfire.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { type Vehicle, vehicleOf } from "../../drive/vehicles";

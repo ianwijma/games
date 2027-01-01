@@ -250,7 +250,8 @@ What is only for the boats that somebody can take is in `features/boats/`:
   of rope it has: 0 is tied up. `draw/breeze.ts` has the flags, the windsocks and where smoke goes.
 - `draw/water.ts` hands both to the shader, draws the wakes as flat pieces on the water, and has the spray.
 - `play/afloat.ts` has the rest: `bank` is how the shore stops a boat, `ashore` where somebody steps off, `hullsBy` what else is on the
-  water, and `paddle` how a ship of a hundred metres goes.
+  water, and `paddle` how a ship of a hundred metres goes. `sail`, `levelOf` and `rams` in there are only asked by `features/boats/`, and stay
+  because the rest of that file is of everybody on the water.
 - `traffic/planks.ts` cuts the piers in pieces and knows what hangs on what. The rest is in `features/rafts/`: `Rafts.ploughs` of
   `rules.ts` breaks them, and `draw.ts` draws what is left. The open water under a hole is painted with the ground, by
   `draw/pierholes.ts`. A piece that is gone is a name in `Stands.taken`, as a fence.

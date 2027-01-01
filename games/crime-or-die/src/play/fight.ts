@@ -532,7 +532,7 @@ export class Fight extends Part {
     const { gun, swings } = this.arm;
     const cause = gun?.shot === "bullets" ? "shot" : swings ? "swing" : "blow";
     const who = walker ?? company?.people[person ?? -1];
-    if (who) town.dolls.because(who, cause);
+    if (who) town.systems.ragdolls.because(who, cause);
     if (walker) {
       town.punch(walker, much, blow.vx, blow.vy, me, blow.hurts);
     } else if (company && person !== undefined) town.brawl(company, person, much, blow, me);
@@ -811,7 +811,7 @@ export class Fight extends Part {
     }
     if (company && !out) return;
     const trees = near.kerbs.filter((k) => k.what === "tree");
-    for (const k of among(trees, (o) => o.h, 0.5)) town.light(k);
+    for (const k of among(trees, (o) => o.h, 0.5)) town.systems.fire.light(k);
     const car = stop.car?.();
     if (car) town.dent(car, arm.car, 0, 0, me);
   }

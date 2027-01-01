@@ -1,13 +1,4 @@
-/** What burns, and what you see happen for a moment. */
-import type { Blaze } from "../traffic/brigade";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-
-/** Something that burns: a tree, or what is left of a car. */
-export interface Fire extends Blaze {
-  tree: Kerb | null;
-  car: Loose | null;
-}
+/** What you see happen for a moment. */
 
 export interface Effect {
   kind: "blast" | "smoke" | "money" | "glass" | "shout" | "party" | "plunge";

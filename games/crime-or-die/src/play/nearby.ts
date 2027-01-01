@@ -3,7 +3,8 @@
  * `Stands` knows it for the whole city and remembers what is gone. `Nearby` is what stands round one spot,
  * looked up again when that spot moves on. Everybody who plays has one. No screen.
  *
- * Two sections of `Stands` are functions in files of their own: `nearby/bites.ts` and `nearby/drivenin.ts`. What they remember is here.
+ * Two sections of `Stands` are functions in files of their own: `nearby/bites.ts` and `nearby/drivenin.ts`. What they remember is here. Who
+ * makes those holes is in `features/drivein/`.
  */
 import type { Box } from "../drive/car";
 import type { FenceKind } from "../drive/fencekind";

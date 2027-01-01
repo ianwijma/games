@@ -95,7 +95,7 @@ describe("a car in the water", () => {
     Object.assign(hero, { x: car.x, y: car.y + 1.6, swims: true });
     run(0.1);
     expect(world.getIn()).toBe(false);
-    expect(town.fires).toHaveLength(0);
+    expect(town.systems.fire.all).toHaveLength(0);
     // One that burns does not explode any more.
     const other = rolls();
     Object.assign(other, { damage: 90, fuse: 4 });

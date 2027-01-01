@@ -32,13 +32,16 @@ import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { CasinosOnPage } from "../features/casino/page";
 import { DocksOnPage } from "../features/docks/page";
+import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
+import { FiresOnPage } from "../features/fire/page";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { JobsOnPage } from "../features/jobs/page";
 import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
 import { RaftsOnPage } from "../features/rafts/page";
+import { Ragdolls } from "../features/ragdolls/rules";
 import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
@@ -72,6 +75,7 @@ export interface PageSystems extends Systems {
   readonly casinos: CasinosOnPage;
   readonly warehouses: WarehousesOnPage;
   readonly boats: BoatsOnPage;
+  readonly fire: FiresOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -102,6 +106,9 @@ export const PAGE_CLASSES: {
   casinos: CasinosOnPage,
   warehouses: WarehousesOnPage,
   boats: BoatsOnPage,
+  ragdolls: Ragdolls,
+  drivein: DriveIn,
+  fire: FiresOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
@@ -190,7 +197,7 @@ export const BREAKS: readonly PageStep[] = [
  */
 export const NIGHTS: readonly PageStep[] = [
   (page) => page.systems.docks.overnight(),
-  (page) => page.fires.splice(0),
+  (page) => page.systems.fire.all.splice(0),
   (page) => page.effects.splice(0),
   (page) => page.systems.shells.overnight(),
   (page) => page.mess.clean(),

@@ -18,7 +18,6 @@ import { drifts, LEE } from "../../drive/drift";
 import { vehicleOf } from "../../drive/vehicles";
 import { DRIVES } from "../../drive/vehicles/drives";
 import { bank, boxOfRound, levelOf, rams, sail } from "../../play/afloat";
-import type { Fire } from "../../play/effects";
 import type { Kerb } from "../../play/kerb";
 import type { Loose } from "../../play/loose";
 import { boxOfKerb } from "../../play/nearby";
@@ -63,9 +62,9 @@ test("a wreck that is gone is taken away, with a splash where it was", () => {
 test("the water puts its fire out once, and no other one", () => {
   const { town, boat } = start();
   const [wreck, next] = [boat(20, 5, { damage: 100, fuse: -2 }), boat(30, 5)];
-  const burns = [next, wreck, wreck].map((car) => ({ car, left: 9 }) as Fire);
+  const burns = [next, wreck, wreck].map((car) => ({ car, left: 9 }));
   const left = () => burns.map((f) => f.left);
-  town.fires.push(...burns);
+  town.systems.fire.all.push(...(burns as never[]));
   wreck.sunk = UNDER - (STEP / sinksFor(wreck)) * 1.5;
   town.systems.boats.goesUnder(wreck);
   expect([wreck.doused, left()]).toEqual([false, [9, 9, 9]]);
