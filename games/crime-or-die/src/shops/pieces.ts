@@ -128,7 +128,7 @@ export const frontKey = (u: Pick<Unit, "key">): string => `front:${u.key}`;
 export const liftKey = (u: Pick<Unit, "key">): string => `lift:${u.key}`;
 /** The same thing, but it burned: then ash lies there. */
 export const ashKey = (stuff: string): string => stuff.replace(/^\w+:/, "ash:");
-/** An explosion on the street blew the glass of its windows so many metres into this shop, and there it lies: see `play/shards.ts`. */
+/** An explosion on the street blew the glass of its windows so many metres into this shop, and there it lies: see `features/glass/rules.ts`. */
 export const blownKey = (u: Pick<Unit, "key">, metres: number): string =>
   `blown:${u.key}:${metres}`;
 /** The most of those metres. */

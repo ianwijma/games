@@ -242,7 +242,7 @@ export class Shells {
       const { h, shop, by } = s;
       if (shop === 0) {
         if (party) town.show({ kind: "party", x, y, h, size: bang.pushes });
-        if (party) town.throughWindow(x, y, h, by);
+        if (party) town.systems.glass.throughWindow(x, y, h, by);
         town.burst({ x, y, h }, bang, by, null, s.out);
       } else town.boom(x, y, h, shop, by, FLIGHTS[s.what].inside);
       // Whatever is left there burns.
@@ -257,7 +257,7 @@ export class Shells {
     if (this.pools.length > MOST_POOLS) this.pools.shift();
     if (s.shop !== 0) return;
     if (Math.abs(h) < 1.5) town.systems.oil.light(x, y, POOL, s.by);
-    town.throughWindow(x, y, s.h, s.by);
+    town.systems.glass.throughWindow(x, y, s.h, s.by);
     town.flash("glass", x, y);
     town.flow.people.alarm(x, y, 12);
     this.scorch(this.pools[this.pools.length - 1] as Pool);

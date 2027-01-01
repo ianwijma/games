@@ -35,6 +35,7 @@ import { DocksOnPage } from "../features/docks/page";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { FiresOnPage } from "../features/fire/page";
+import { Glass } from "../features/glass/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { JobsOnPage } from "../features/jobs/page";
@@ -109,6 +110,7 @@ export const PAGE_CLASSES: {
   ragdolls: Ragdolls,
   drivein: DriveIn,
   fire: FiresOnPage,
+  glass: Glass,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

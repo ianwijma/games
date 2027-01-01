@@ -157,7 +157,24 @@ describe("an explosion in a small shop", () => {
     bangs(u, 7);
     run(0.5);
     expect(floored()).toBe(0);
+    const cut = vi.spyOn(town, "cut");
     bangs(u, 32);
+    // The glass cuts people too, but never as much as exactly 100.
+    const thrown = cut.mock.calls.filter(([place, , much]) => {
+      return place.id === idOf(next) && much === 100;
+    });
+    cut.mockRestore();
+    expect(thrown.length).toBeGreaterThan(0);
+    /** Somebody at that spot goes straight away from where it was. */
+    const isAway = (px: number, py: number, vx: number, vy: number) => {
+      const [far, v] = [Math.hypot(px - x, py - y), Math.hypot(vx, vy)];
+      expect(((px - x) * vx + (py - y) * vy) / (far * v)).toBeCloseTo(1, 6);
+    };
+    for (const [place, n, , { vx, vy }, by] of thrown) {
+      const { a = 0, b = 0 } = place.people[n] ?? {};
+      isAway(...place.toMap(a, b), vx, vy);
+      expect(by).toBe(me);
+    }
     run(0.5);
     expect(floored()).toBeGreaterThan(0);
     const { a, b } = inUnit(next, x, y);
@@ -166,7 +183,10 @@ describe("an explosion in a small shop", () => {
     Object.assign(other.hero, { x: hx, y: hy });
     other.inside = new Inside(next, stands.roomIn(next).room, stands.taken);
     expect(other.shop).toBe(idOf(next));
+    const mugged = vi.spyOn(other, "mugged");
     bangs(u, 32);
+    for (const [, vx, vy] of mugged.mock.calls) isAway(hx, hy, vx, vy);
+    expect(mugged).toHaveBeenCalled();
     town.guests.pop();
     expect(other.vitals.health).toBeLessThan(80);
     // Whoever is not in there feels nothing of it.

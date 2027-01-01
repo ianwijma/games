@@ -19,6 +19,7 @@ import { Docks } from "../features/docks/rules";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { Fires } from "../features/fire/rules";
+import { Glass } from "../features/glass/rules";
 import { Helicopters } from "../features/helicopters/rules";
 import { Holdups } from "../features/holdups/rules";
 import { Jobs } from "../features/jobs/rules";
@@ -96,6 +97,7 @@ export const SYSTEM_CLASSES = {
   ragdolls: Ragdolls,
   drivein: DriveIn,
   fire: Fires,
+  glass: Glass,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {

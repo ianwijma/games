@@ -50,7 +50,6 @@ import { type Nearby, Stands } from "./nearby";
 import { Police } from "./police";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
-import { Shards } from "./shards";
 import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
@@ -157,7 +156,6 @@ import {
   rubble,
   smash,
   tearDown,
-  throughWindow,
   throwsDown,
   together,
 } from "./town/rubble";
@@ -1059,9 +1057,6 @@ export class Town {
   isOut(who: Guest): boolean {
     return isOut(this, who);
   }
-  throughWindow(x: number, y: number, h: number, by: Guest | null) {
-    return throughWindow(this, x, y, h, by);
-  }
   tearDown(
     key: string,
     x: number,
@@ -1097,9 +1092,6 @@ export class Town {
   trample(cart: Cart, vx: number, vy: number, by: Guest | null = null) {
     return trample(this, cart, vx, vy, by);
   }
-
-  /** What an explosion does to the shops round it: their windows, who is behind those, and fire. */
-  readonly shards = new Shards(this);
 
   // --- What an explosion does to walls, and what is not paid for yet: see `blows.ts` ---
 
