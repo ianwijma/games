@@ -113,8 +113,8 @@ them side by side.
 | --------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Casino games                | Rules: one definition, a line in `casino/games.ts` and `makers.ts`. The rest: by name  | The same for the screen, the sound and the furniture          |
 | Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts` | The same                                                      |
-| Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                             | One file and one line                                         |
-| Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                | One file and one line                                         |
+| Jobs for the group          | One file, a line in `play/jobs.ts`, and a picture in `room/`                           | The same                                                      |
+| Police units and their cars | One file and one line, in `play/branches.ts` or `play/policecars.ts`                   | The same                                                      |
 | Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                       | The same                                                      |
 | Phone apps                  | One file and one line, in `room/apps.tsx` or `designer/ownapps.tsx`                    | The same                                                      |
 | Map marks                   | One entry for both maps, and an ordered list for each: `draw/mapmarks.ts`              | The same                                                      |

@@ -20,7 +20,8 @@ export interface Panel<V extends View> {
   Show: ComponentType<CasinoProps & { table: V }>;
   /**
    * What the coins over the panel say. **"own": it shows how it ends in its own time,** because the cards, the ball, the drums or the dice have
-   * to say it first. Then it draws a `Party` itself, or none.
+   * to say it first. Then it has to draw a `Party` itself: without one nobody sees coins when they win, and **the compiler does not say so.** The
+   * slot machine has none, because its own coins are real.
    */
   party: Says<V> | "own";
   /** What stands beside the name of the house. "none": not even that name, because the game has more to say there. */

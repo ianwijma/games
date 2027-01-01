@@ -37,7 +37,7 @@ import { hexOf, useEngine, useWent } from "./hooks";
 import { BLANK, type Cloth, closeTo, diceLook, WHOLE } from "./look";
 import { fieldOf, NEWS, type News, newsNow, newsText, putTells } from "./news";
 import "../cardtable.css";
-import "../roulette/table.css";
+import "../bettable.css";
 import "./table.css";
 import { fieldName, fieldSays, fieldText, lineOf, money, sumOf } from "./words";
 

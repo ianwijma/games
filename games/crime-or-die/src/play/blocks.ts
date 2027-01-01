@@ -6,10 +6,12 @@ import { speedOf } from "../drive/car";
 import { hash } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import { aheadOf } from "../traffic/ways";
+import type { Branch } from "./branch";
 import { carOf } from "./guest";
 import { type Force, WAR } from "./law";
 import { Patrol } from "./patrol";
-import type { File, Police } from "./police";
+import type { Police } from "./police";
+import type { File } from "./policefile";
 
 type Spot = { x: number; y: number };
 /** Spikes across a road. Who drives over them has flat tyres. */
@@ -65,7 +67,7 @@ const WAITS = 26;
 
 const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export class Blocks {
+export class Blocks implements Branch {
   readonly closed: Closed[] = [];
   private readonly traps: Trap[] = [];
   private mouths: Mouth[] | null = null;
