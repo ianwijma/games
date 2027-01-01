@@ -1,5 +1,5 @@
 /** What somebody found in a room of a hotel, for a moment in the middle of the screen. */
-import type { HudNow, HudPart } from "./part";
+import type { HudNow, HudPart } from "../../designer/part";
 
 function RoomHaul({ seen: { haul } }: HudNow) {
   if (!haul) return null;

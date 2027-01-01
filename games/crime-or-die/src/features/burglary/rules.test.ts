@@ -1,6 +1,6 @@
 /**
  * Breaking into the rooms of a hotel, on paper: from where it is just possible and where it just is not, what is in which room, who hears
- * it, and when a room is worth something again. In a real motel, with a page for each player: `room/burglary.test.ts`.
+ * it, and when a room is worth something again. In a real motel, with a page for each player: `motel.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { pinsIn } from "../../map/testpins";

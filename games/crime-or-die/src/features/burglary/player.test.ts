@@ -1,6 +1,6 @@
 /**
  * Somebody at a door of a hotel that is not theirs, on paper: from where they can pick it and go through the room, how long they have to
- * hold the button, and when they begin again. What the town does with it: `play/burglary.test.ts`.
+ * hold the button, and when they begin again. What the town does with it: `rules.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { STEP } from "../../drive/car";

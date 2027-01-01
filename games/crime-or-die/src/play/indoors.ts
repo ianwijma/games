@@ -259,7 +259,7 @@ export abstract class Indoors {
   force(shop: Inside, da: number, db: number) {
     return this.rooms.force(shop, da, db);
   }
-  // And breaking into one: see `indoors/breaking.ts`.
+  // And breaking into one: see `features/burglary/player.ts`.
   get breaking(): Burgling["breaking"] {
     return this.burgling.breaking;
   }
