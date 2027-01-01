@@ -1,96 +1,20 @@
 /**
- * A container ship that is lost, for who looks at it (feedback 316 to 318): the fire on its deck, its two halves that go down, the
- * oil on the sea with the fire on that, and its containers that float. What happens is up to `play/spills.ts`.
+ * A container ship that is lost, for who looks at it (feedback 316 to 318): the fire on its deck, its two halves that go down, and its
+ * containers that float. What happens is up to `play/spills.ts`. The oil that it leaves on the sea is in `oil.ts`.
  */
 import type { Rgb } from "../drive/vehicles";
 import type { Loose } from "../play/loose";
 import { BREAKS, FIRES, FLOATS, halfDown, timeOf } from "../play/shipwreck";
-import { flameOf, type Patch, reachOf } from "../play/slick";
 import type { Spills } from "../play/spills";
 import { HOUSE, leftOf, SHIP, stacksOf } from "../play/vessel";
-import { type Flare, puff } from "./blast";
+import { puff } from "./blast";
 import { smokeGoes } from "./breeze";
 import type { Life } from "./life";
 import { drawHalf, HALVES } from "./ship";
-import { type Colour, PATTERN, PUFF_ROOM, type Solids } from "./solids";
+import type { Solids } from "./solids";
 import { lay, seatOn } from "./water";
 
-const { cos, hypot, max, min, round, sin, sqrt } = Math;
-
-/** Puffs of fire in all patches together that a phone can still draw. */
-const MOST_PUFFS = 420;
-/** Two of these that burn at least so many metres apart throw their light on everything round them. */
-const [LIGHTS, APART] = [3, 22] as const;
-type Seen = { x0: number; y0: number; x1: number; y1: number };
-
-const isSeen = ({ x, y }: Patch, far: number, { x0, y0, x1, y1 }: Seen) =>
-  x + far > x0 && x - far < x1 && y + far > y0 && y - far < y1;
-
-/** The oil itself, flat on the water. Before anything that lies in it. */
-export function drawOil(life: Life, { oil }: Spills, view: Seen) {
-  for (const p of oil.all) {
-    const r = reachOf(p);
-    if (!isSeen(p, r, view)) continue;
-    const w = r * PUFF_ROOM * 1.12;
-    // Each a bit higher than the next one, or they would flicker where they lie over each other.
-    const z = 0.01 + (p.id % 13) * 0.01;
-    const own: Colour = [0, 0, (p.id * 47) % 251];
-    life.solids.at(p.x, p.y, 1, 0).box([-w, w], [-w, w], [z, z + 0.01], own, PATTERN.oil);
-  }
-}
-/** Its flames, and the smoke over them. */
-export function drawOilFire(life: Life, { oil }: Spills, view: Seen, clock: number) {
-  const lit = oil.all.filter((p) => p.lit >= 0 && isSeen(p, reachOf(p) + 6, view));
-  const want = (p: Patch) => min(22, max(5, reachOf(p) ** 2 * 0.24));
-  const all = lit.reduce((n, p) => n + want(p), 1);
-  const share = min(1, MOST_PUFFS / all);
-  const [wx, wy] = smokeGoes();
-  for (const p of lit) {
-    const [r, high] = [reachOf(p), flameOf(p)];
-    const many = max(4, round(want(p) * share));
-    const own = p.id * 0.37;
-    const o = life.solids.at(p.x, p.y, 1, 0);
-    for (let k = 0; k < many; k++) {
-      const turn = clock * (0.8 + (k % 4) * 0.13) + k * 0.618 + own;
-      const [t, n] = [turn % 1, Math.floor(turn)];
-      // Somewhere else every time it comes up.
-      const way = (k + n * 3) * 2.39996 + own;
-      const off = sqrt((k + 0.5) / many) * r * 0.82;
-      const big = (1 + r * 0.13) * (1.05 - t * 0.55) * (0.5 + 0.5 * high);
-      const a = cos(way) * off + wx * t * 0.8;
-      const b = sin(way) * off + wy * t * 0.8;
-      puff(o, a, b, 0.25 + t * (1.6 + r * 0.22), big, 1.2 - t * 0.72, high * (1 - t * 0.35), 0.05);
-    }
-    // Black smoke, but not so much that nobody sees what goes on below it.
-    for (let k = 0; k < 2; k++) {
-      const t = (clock * 0.22 + k / 2 + own) % 1;
-      const [a, b] = [wx * t * 9 + sin(own * 9 + k) * r * 0.4, wy * t * 9 + cos(own * 7) * r * 0.4];
-      puff(o, a, b, 3 + t * 9, 1.4 + r * 0.22 + t * 1.6, 0, 0.5 * high * (1 - t), 0.09);
-    }
-    const beat = sin(clock * 8 + own * 5) * 0.8;
-    life.glow(p.x, p.y, r * 2.6 + 4 + beat, [255, 128, 40, high * (70 + 110 * life.dark)]);
-  }
-}
-/** The light of the biggest fires on the sea. */
-export function oilLight(
-  { oil }: Spills,
-  now: number,
-  calm: boolean,
-  dark: number,
-  eye: { x: number; y: number },
-): Flare[] {
-  const far = (p: Patch) => hypot(p.x - eye.x, p.y - eye.y);
-  const lit: Patch[] = [];
-  for (const p of oil.all.filter((o) => o.lit > 0.5).sort((a, b) => far(a) - far(b))) {
-    if (lit.length >= LIGHTS || far(p) > 120) break;
-    if (lit.every((o) => hypot(o.x - p.x, o.y - p.y) > APART)) lit.push(p);
-  }
-  return lit.map((p) => {
-    const flicker = calm ? 1 : 0.88 + 0.12 * sin(now * 10 + p.id) * sin(now * 6.3);
-    const fire = (0.2 + 1.1 * dark) * flicker * flameOf(p);
-    return { x: p.x, y: p.y, z: 3.5, reach: 34, hue: [fire, fire * 0.48, fire * 0.14] };
-  });
-}
+const { cos, min, sin, sqrt } = Math;
 
 /** Fire on a deck, `z` metres up. */
 function burns(life: Life, x: number, y: number, z: number, size: number, clock: number) {

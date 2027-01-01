@@ -11,8 +11,8 @@ import type { World } from "../play/world";
 import { setBreeze } from "./breeze";
 import { NAMED } from "./drawers";
 import type { Life } from "./life";
+import { oilLight } from "./oillight";
 import type { Street } from "./part";
-import { oilLight } from "./spill";
 
 const pinned = pinsIn(new URL("./oil.json", import.meta.url));
 beforeEach(() => setBreeze([3, -1.5]));
@@ -108,6 +108,15 @@ describe("the oil and its flames", () => {
     expect(flames(10, MOST_PATCHES)).toBe(7);
   });
 
+  test("even a whole sea of fire stays light to draw", () => {
+    const sea = Array.from({ length: MOST_PATCHES }, (_, k) => {
+      const [x, y] = [(k % 8) * 12, Math.floor(k / 8) * 12];
+      return { x, y, wide: 9, old: 60, lit: 10, burns: 300 };
+    });
+    const view = { x0: -50, y0: -50, x1: 200, y1: 200 };
+    expect(count(drawn(sea, { clock: 3, dark: 1, view }), "box")).toBeLessThan(700);
+  });
+
   test("what is just on the screen is drawn, and what is just outside of it is not", () => {
     const seen = (x: number, y: number, more = {}) => {
       const all = drawn([{ x, y, wide: 5, ...more }]);
@@ -140,7 +149,7 @@ describe("the light of the fires", () => {
   ) => {
     const { oil } = paperSea();
     for (const { x, y, wide, ...more } of all) oil.spill(x, y, wide, { old: 18, ...more });
-    return oilLight({ oil } as never, now, calm, dark, eye);
+    return oilLight(oil.all, now, calm, dark, eye);
   };
   const at = (x: number, y = 0, more = {}) => ({ x, y, wide: 5, ...LIT, ...more });
 

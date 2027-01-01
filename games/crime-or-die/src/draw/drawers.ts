@@ -31,17 +31,12 @@ import { drawChopper, drawLasers, drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
+import { OIL } from "./oil";
 import { drawOthers } from "./others";
 import type { Drawer, Drawing, Street } from "./part";
 import { drawRafts, drawStumps, holesIn } from "./piers";
-import { drawOil, drawOilFire } from "./spill";
 import { drawWaterDoors } from "./waterdoor";
 
-const oil = ({ life, world, view, clock }: Street) => {
-  const { spills } = world.town;
-  drawOil(life, spills, view);
-  drawOilFire(life, spills, view, clock);
-};
 const stumps = ({ life, world, view, clock }: Street) => {
   const { ground, rafts } = world.town;
   const { torn } = ground;
@@ -73,7 +68,7 @@ export const NAMED = {
       if (passed > 0) spray.draw(life.solids, world.town, camera, passed);
     },
   },
-  oil: { street: oil },
+  oil: OIL,
   stumps: { street: stumps },
   rafts: { street: ({ life, world, view }) => drawRafts(life, world.town.rafts, view) },
   mess: { street: mess, below: mess },

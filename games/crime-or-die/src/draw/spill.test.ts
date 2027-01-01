@@ -2,16 +2,11 @@
 import { describe, expect, test } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import type { Loose } from "../play/loose";
-import { MOST_PATCHES } from "../play/oil";
 import { BREAKS, halfDown } from "../play/shipwreck";
 import { sinksFor } from "../play/sinking";
-import type { Spills } from "../play/spills";
-import { paperSea } from "../play/testoil";
 import { SHIP } from "../play/vessel";
-import type { Life } from "./life";
 import { drawHalf, drawShip, HALVES } from "./ship";
 import { SOLID_BYTES, Solids } from "./solids";
-import { drawOil, drawOilFire, oilLight } from "./spill";
 
 const RED = [200, 60, 50] as const;
 /** Every box of what is drawn: its two ends, its heights and how wide it is. */
@@ -68,47 +63,5 @@ describe("a ship in two parts", () => {
       const top = Math.sin(Math.abs(end.pitch)) * (SHIP.long / 4) + SHIP.deck + 12;
       expect(end.z + top).toBeLessThan(0);
     }
-  });
-});
-
-describe("the oil", () => {
-  /** A sea full of it, all on fire. */
-  const { oil } = paperSea();
-  for (let k = 0; k < MOST_PATCHES; k++) {
-    oil.spill((k % 8) * 12, Math.floor(k / 8) * 12, 9, { old: 60, lit: 10, burns: 300 });
-  }
-  const spills = { oil } as unknown as Spills;
-  const life = () => {
-    const solids = new Solids();
-    let glows = 0;
-    const glow = () => {
-      glows++;
-    };
-    return { life: { solids, glow, dark: 1 } as unknown as Life, solids, glows: () => glows };
-  };
-  const all = { x0: -50, y0: -50, x1: 200, y1: 200 };
-
-  test("even a whole sea of fire stays light to draw", () => {
-    const { life: l, solids } = life();
-    drawOil(l, spills, all);
-    drawOilFire(l, spills, all, 3);
-    expect(solids.out.done().byteLength / SOLID_BYTES).toBeLessThan(700);
-  });
-
-  test("what is not on the screen costs nothing", () => {
-    const { life: l, solids, glows } = life();
-    const far = { x0: 900, y0: 900, x1: 1000, y1: 1000 };
-    drawOil(l, spills, far);
-    drawOilFire(l, spills, far, 3);
-    expect(solids.out.done().byteLength).toBe(0);
-    expect(glows()).toBe(0);
-  });
-
-  test("a few of them light up what is round them, and steadily for who does not want it to flicker", () => {
-    const lit = oilLight(spills, 4, true, 1, { x: 40, y: 40 });
-    expect(lit.length).toBeGreaterThan(0);
-    expect(lit.length).toBeLessThanOrEqual(3);
-    expect(oilLight(spills, 5, true, 1, { x: 40, y: 40 })).toEqual(lit);
-    expect(oilLight(spills, 4, true, 1, { x: 4000, y: 40 })).toEqual([]);
   });
 });

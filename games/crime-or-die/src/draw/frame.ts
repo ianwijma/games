@@ -17,7 +17,7 @@ import { type Flare, flaresOf, MOST_FLARES } from "./blast";
 import { firelight } from "./burning";
 import { RIDES } from "./enliven";
 import type { Bounds, Mesh, Program } from "./gl";
-import { oilLight } from "./spill";
+import { oilLight } from "./oillight";
 import { eyeOf, seer, under } from "./viewcamera";
 import type { Layer, Patch, Things, Viewed } from "./viewstate";
 import type { Eye } from "./weather";
@@ -153,7 +153,7 @@ export class Frame {
     if (play && floor >= 0) {
       const blasts = flaresOf(play.effects, play.now, calm, sky.dark);
       const fires = firelight(play.town.flames, play.now, calm, sky.dark, camera);
-      const seas = oilLight(play.town.spills, play.now, calm, sky.dark, camera);
+      const seas = oilLight(play.town.systems.oil.all, play.now, calm, sky.dark, camera);
       tells.flares = [...blasts, ...fires, ...seas].filter(onScreen).slice(0, MOST_FLARES);
     }
   }
