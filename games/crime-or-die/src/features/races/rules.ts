@@ -4,7 +4,9 @@
  * Where the lap runs: see `rules-course.ts`. No screen.
  */
 import { HANDS_OFF, inBox, STEP, type Steering, speedOf, turnTo } from "../../drive/car";
-import { colourOf, DRIVES, type Vehicle } from "../../drive/vehicles";
+import { colourOf } from "../../drive/vehicles";
+import { DRIVES } from "../../drive/vehicles/drives";
+import type { Vehicle } from "../../drive/vehicles/kind";
 import { hash, unit } from "../../map/num";
 import { hullsBy } from "../../play/afloat";
 import type { Guest } from "../../play/guest";

@@ -153,7 +153,7 @@ export class Builder {
   }
 }
 
-/** How long and wide each boat is that lies in a row, as in `drive/vehicles.ts`. */
+/** How long and wide each boat is that lies in a row, as in `drive/vehicles/boats.ts`. */
 export const SIZES = {
   ...{ "jet-lag": [3.3, 1.25], "shallow-grave": [4, 1.7], bobber: [4.8, 1.9] },
   ...{ splashback: [7, 2.4], aquaholic: [8.4, 2.9], "knot-guilty": [10, 3.2] },

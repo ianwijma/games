@@ -265,6 +265,9 @@
       "draw/view.ts": ["CityView"],
       "draw/viewstate.ts": ["Camera", "Stats"]
     },
+    "drive/vehicles.ts": {
+      "drive/vehicles/kind.ts": ["HITCH", "Rgb", "TRAILERS", "TrailerName", "Vehicle"]
+    },
     "level/index.ts": {
       "level/error.ts": ["LevelError", "Trouble"],
       "level/level.ts": [
@@ -386,6 +389,7 @@
       "play/hijack.ts",
       "play/hoses.ts",
       "play/jobdef.ts",
+      "play/joblist.ts",
       "play/jobs.ts",
       "play/part.ts",
       "play/patrol.ts",
@@ -396,7 +400,6 @@
       "play/security.ts",
       "play/shards.ts",
       "play/shells.ts",
-      "play/shipdeck.ts",
       "play/ships.ts",
       "play/shots.ts",
       "play/shove.ts",

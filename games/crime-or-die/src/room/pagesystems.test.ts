@@ -70,6 +70,14 @@ const ON_A_PAGE: {
     ...{ begins: "same", ends: "same", isBusy: "same", wasShut: "same" },
   },
   burglaries: { opens: "page", searches: "page" },
+  jobs: {
+    ...{ sight: "page", does: "page", hears: "page", hearsLocked: "page", isLocked: "page" },
+    // No job runs on a page, so for these it has nobody in a crew and no car of one.
+    ...{ dice: "same", firstDay: "same", shut: "same", join: "same", go: "same", leave: "same" },
+    ...{ stop: "same", pays: "same", has: "same", keeps: "same", wishOf: "same", today: "same" },
+    // Who has one a page works out by itself, from the same day.
+    isWith: "same",
+  },
   helicopters: {
     ...{ flying: "page", hit: "page", hears: "page", flies: "page" },
     // Only its own gun calls that, and on a page none flies by itself.
@@ -142,7 +150,7 @@ test("every system and every piece of a page has its line in the lists, and no l
     expect(withoutLine(name, own, SYSTEM_CLASSES[name].prototype)).toEqual([]);
   }
   const pieces = Object.entries(atSea().mirror).filter(([, v]) => v instanceof Piece);
-  expect(pieces.length).toBeGreaterThan(5);
+  expect(pieces.length).toBeGreaterThan(4);
   for (const [name, piece] of pieces) expect(withoutLine(name, piece)).toEqual([]);
 });
 
@@ -155,12 +163,12 @@ test("whoever forgets that line is called by name here", () => {
   expect(withoutLine("drivers", made, SYSTEM_CLASSES.drivers.prototype)).toEqual([
     ...["drivers.forgets: 0 lines and not 1", "drivers.overnight: 0 lines and not 1"],
   ]);
-  const work = Object.assign(Object.create(atSea().mirror.work), {
+  const gambling = Object.assign(Object.create(atSea().mirror.gambling), {
     ...{ follows() {}, forgets() {}, overnight() {} },
   });
-  expect(withoutLine("work", work)).toEqual([
-    ...["work.follows: 0 lines and not 1", "work.forgets: 0 lines and not 1"],
-    "work.overnight: 0 lines and not 1",
+  expect(withoutLine("gambling", gambling)).toEqual([
+    ...["gambling.follows: 0 lines and not 1", "gambling.forgets: 0 lines and not 1"],
+    "gambling.overnight: 0 lines and not 1",
   ]);
   // A line that stayed behind, and a word that the rules had first.
   expect(withoutLine("jetties", {})).toEqual(["jetties.forgets: 1 lines and not 0"]);
@@ -243,7 +251,7 @@ test("while a page is being made it is only asked for its systems", () => {
   }
   const page = new Page("ann", withQuays(pierCity(HERE.x + 20, HERE.y)));
   expect(asked).toEqual(["makesSystems"]);
-  expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(5);
+  expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(4);
 });
 
 test("a page walks its own list once in a step, and of the town only what begins one", () => {

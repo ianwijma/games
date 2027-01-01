@@ -4,7 +4,8 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../../drive/car";
-import { DRIVES, FLEET, vehicleOf } from "../../drive/vehicles";
+import { FLEET, vehicleOf } from "../../drive/vehicles";
+import { DRIVES } from "../../drive/vehicles/drives";
 import { pinsIn } from "../../map/testpins";
 import { skipper } from "../../play/riders";
 import { lapsFor, mayRace, timesFor } from "./rules";

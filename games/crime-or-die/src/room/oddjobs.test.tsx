@@ -9,8 +9,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { hashText } from "../map/num";
 import { NO_SIGHT } from "../play/jobconsts";
-import { JOBS, type JobBoard, type JobId, type JobNow, NO_JOBS } from "../play/jobs";
-import type { JobSight, JobStep } from "../play/jobsight";
+import { JOBS } from "../play/joblist";
+import {
+  type JobBoard,
+  type JobId,
+  type JobNow,
+  type JobSight,
+  type JobStep,
+  NO_JOBS,
+} from "../play/jobsight";
 import { mixer } from "../sound/mixer";
 import { JobLine, JobTalk, OddJobs, toDo } from "./oddjobs";
 import pins from "./oddjobs.json";
@@ -81,7 +88,7 @@ const runOf = (more: Partial<Run> = {}): Run => ({
 });
 const PENNY = { id: "slow-money", name: "Penny Loafer", where: "by a bank", x: 310, y: 420 };
 const pageOf = (job: JobSight | null = null) => {
-  const world = { job, hero: { x: 10, y: 20 }, town: { givers: [PENNY] }, mark: vi.fn() };
+  const world = { job, hero: { x: 10, y: 20 }, givers: [PENNY], mark: vi.fn() };
   return { now: 100, world } as unknown as RoomPage;
 };
 

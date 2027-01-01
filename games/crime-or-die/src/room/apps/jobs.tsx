@@ -1,6 +1,7 @@
 /** Odd Jobs, on the phone: the jobs for the whole group. */
 import { APP_ICONS } from "../../designer/phone";
-import { cardsOf, NO_JOBS } from "../../play/jobs";
+import { cardsOf } from "../../play/joblist";
+import { NO_JOBS } from "../../play/jobsight";
 import type { RoomApp } from "../apppart";
 import { OddJobs } from "../oddjobs";
 

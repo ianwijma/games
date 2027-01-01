@@ -8,11 +8,11 @@ import { bagOn, drawFlame } from "./arms";
 import { flames } from "./blast";
 import { drawDoll } from "./doll";
 import { drawPerson, type Pose } from "./folk";
-import { sackOn } from "./jobs";
 import type { Life } from "./life";
 import { BUNK, lookOfOther } from "./looks";
 import { arrow, cross, peeks, ringOf } from "./marks";
 import type { Other } from "./other";
+import { sackOn } from "./sack";
 import { crewOf, drawCrews, drawLean } from "./seats";
 import type { Solids } from "./solids";
 

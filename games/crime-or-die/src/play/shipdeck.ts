@@ -1,6 +1,6 @@
 /** Who is on the deck of a container ship, and whether two can see each other there. Its crew asks that, and so does the job on one. No screen. */
+import { crosses } from "./crosses";
 import { carOf, type Guest } from "./guest";
-import { crosses } from "./stage";
 import { BOX, HOUSE, SHIP, type Vessel } from "./vessel";
 
 export type Spot = { x: number; y: number };

@@ -14,7 +14,8 @@ import {
   speedOf,
   turnTo,
 } from "./car";
-import { FAMILIES, trafficIn, VEHICLES, vehicleOf } from "./vehicles";
+import { trafficIn, VEHICLES, vehicleOf } from "./vehicles";
+import { FAMILIES } from "./vehicles/kind";
 
 const go = (car: Car, seconds: number, input: Partial<Steering>, grip = 1) => {
   for (let t = 0; t < seconds; t += STEP) drive(car, { ...HANDS_OFF, ...input }, grip);

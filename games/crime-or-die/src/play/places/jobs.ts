@@ -1,5 +1,5 @@
 /** Who has a job for the group today. */
-import { JOBS } from "../jobs";
+import { JOBS } from "../joblist";
 import type { PlacePart } from "../placepart";
 import { farFrom } from "../placewords";
 import type { World } from "../world";

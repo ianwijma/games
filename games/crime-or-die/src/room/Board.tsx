@@ -19,7 +19,7 @@ import type { Other } from "../draw/other";
 import { rowOf, sees } from "../draw/others";
 import { fromQuery } from "../map/link";
 import { heightAt } from "../map/terrain";
-import type { JobId } from "../play/jobs";
+import type { JobId } from "../play/jobsight";
 import { mixer } from "../sound/mixer";
 import type { Props } from "./apppart";
 import { quitOf, ROOM_APPS } from "./apps";

@@ -12,7 +12,7 @@ import { noOwn, noShared } from "../play/upgrades";
 import { NOTHING_WANTED } from "../play/wanted";
 import { seedOf } from "./cities";
 import { hourAt, TICK } from "./clock";
-import { todayOf } from "./homes";
+import { todayOf } from "./round/jobs";
 import { quotaOf } from "./run";
 import { about, DULL, HOMES, kindsOf, TestDay, twoHomes } from "./testday";
 import { NEUTRAL, readSeats, type TownEvent } from "./wire";
@@ -165,10 +165,10 @@ describe("what the town hears before its step", () => {
   test("the jobs of today, for this city", () => {
     const day = quota();
     day.begins();
-    expect(day.live.town.today).toEqual(todayOf(day.live.city, day.head));
+    expect(day.live.town.systems.jobs.cards).toEqual(todayOf(day.live.city, day.head));
     day.run.day = 5;
     day.goes();
-    expect(day.live.town.today?.day).toBe(5);
+    expect(day.live.town.systems.jobs.cards?.day).toBe(5);
   });
 
   test("what the casinos may lose, and luck of its own for every town", () => {

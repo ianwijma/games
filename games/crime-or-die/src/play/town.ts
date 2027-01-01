@@ -42,14 +42,11 @@ import { Dolls } from "./dolls";
 import type { BagMark, Drop } from "./drop";
 import { type Effect, type Fire, lastsFor, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
-import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { type HoseLine, Hoses } from "./hoses";
-import { type JobId, Jobs } from "./jobs";
-import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
@@ -266,7 +263,6 @@ export class Town {
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
-  readonly jobs = new Jobs(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -453,7 +449,7 @@ export class Town {
   set shared(steps: SharedSteps | null) {
     this.steps = steps;
     this.dealers.better = steps?.cars ?? 0;
-    this.jobs.better = steps?.jobs ?? 0;
+    this.systems.jobs.better = steps?.jobs ?? 0;
   }
   /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
   garage: { places: Garage; day: boolean } | null = null;
@@ -481,31 +477,13 @@ export class Town {
     return false;
   }
 
-  // --- A job for the whole group: see `jobs.ts` ---
+  // --- The jobs for the whole group, by their old names: only for scenes and tests, until those ask `systems.jobs` too (part X03) ---
 
-  /** All jobs of today, and which of those can still begin. Whoever runs or shows the world says so. */
-  today: (Today & { open: readonly JobId[] }) | null = null;
-  private asking: { key: string; all: Giver[] } | null = null;
-  /** The people in the city who have one. */
-  get givers(): Giver[] {
-    const { today, flow, ground } = this;
-    if (!today) return [];
-    const { day, home, jobs, open } = today;
-    const key = `${day} ${home.x} ${home.y} ${jobs.join()}`;
-    if (this.asking?.key !== key) {
-      const onFoot = (x: number, y: number) => ground.pavement(x, y);
-      this.asking = { key, all: giversOf(flow.city, flow.works, onFoot, today) };
-    }
-    return this.asking.all.filter((g) => open.includes(g.id));
+  get jobs() {
+    return this.systems.jobs;
   }
-
-  /** What somebody in the crew sees of it. Null: they are not in one. */
-  jobOf(by: Guest): JobSight | null {
-    return this.jobs.sight(by);
-  }
-  /** They do something for it, or hold on to something for as long as `on`. */
-  jobDoes(by: Guest, what: Does, on = true) {
-    this.jobs.does(by, what, on);
+  get givers() {
+    return this.systems.jobs.givers;
   }
 
   // --- In a warehouse ---

@@ -1,10 +1,10 @@
 /**
  * Boats that somebody can take: how one goes, what carries it, what stops it, and where you step off. For everybody else
- * it is a car like all others: see `FLOATS` in `drive/vehicles.ts`. See docs/crime-or-die/boats.md. No screen.
+ * it is a car like all others: see `FLOATS` in `drive/vehicles/boats.ts`. See docs/crime-or-die/boats.md. No screen.
  */
 import { afloat, sails } from "../drive/boat";
 import { type Boost, type Box, type Car, collide, STEP, type Steering, turnTo } from "../drive/car";
-import { DRIVES } from "../drive/vehicles";
+import { DRIVES } from "../drive/vehicles/drives";
 import type { Decks } from "../traffic/decks";
 import type { Flow } from "../traffic/flow";
 import { hullsOf } from "../traffic/lying";

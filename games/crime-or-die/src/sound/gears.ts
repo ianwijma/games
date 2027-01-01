@@ -1,5 +1,5 @@
 /** How high an engine revs: which one is under the hood, and what its gearbox does. No sound itself. */
-import { DRIVES } from "../drive/vehicles";
+import { DRIVES } from "../drive/vehicles/drives";
 import { FIRES, type MotorLoop } from "./motors";
 
 export interface Motor {
