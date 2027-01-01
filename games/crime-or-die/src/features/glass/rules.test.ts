@@ -4,6 +4,7 @@
  * is right before or right behind the point where it begins to count. With real shops, and with others who look on: `street.test.ts`.
  */
 import { expect, test, vi } from "vitest";
+import { finderOf } from "../../map/finder";
 import { makeCity } from "../../map/generate";
 import { hash, hashText, unit } from "../../map/num";
 import { defaults } from "../../map/settings";
@@ -11,6 +12,7 @@ import type { Guest } from "../../play/guest";
 import { policeTown } from "../../play/testpolice";
 import { PLAIN, testSpot } from "../../play/testspot";
 import { type Company, shopId } from "../../shops/company";
+import { levelsOf } from "../../shops/floors";
 import { type Piece, SORTS } from "../../shops/pieces";
 import type { Room } from "../../shops/room";
 import type { Unit } from "../../shops/unit";
@@ -59,6 +61,11 @@ interface Making {
   deep?: number;
   /** A safehouse. */
   den?: boolean;
+  /** Turned another way than the first one. Then `at` says where its left corner is. */
+  turn?: number;
+  at?: { x: number; y: number };
+  /** A floor of a mall. Only the one with number 0 has doors on the street. */
+  level?: number;
 }
 /** One for all tests: with a new one for each, the spies on them keep more alive than there is room for. */
 const TOWN = policeTown(city, HERE);
@@ -81,11 +88,9 @@ function start(turn = 0.6) {
   const dens = new Set<number>();
   const idOf = (u: Unit) => shopId(hashText(u.key));
   /** In the measures of a shop: a spot, and a way. */
-  const spotIn = (u: Unit, x: number, y: number) => {
-    const [dx, dy] = [x - u.x, y - u.y];
-    return [dx * ux + dy * uy, dy * ux - dx * uy] as const;
-  };
-  const wayIn = (x: number, y: number) => [x * ux + y * uy, y * ux - x * uy] as const;
+  const wayIn = (x: number, y: number, u: Pick<Unit, "ux" | "uy"> = { ux, uy }) =>
+    [x * u.ux + y * u.uy, y * u.ux - x * u.uy] as const;
+  const spotIn = (u: Unit, x: number, y: number) => wayIn(x - u.x, y - u.y, u);
 
   const log: string[] = [];
   const gone: [key: string, x: number, y: number][] = [];
@@ -111,21 +116,27 @@ function start(turn = 0.6) {
 
   vi.spyOn(stands, "roomIn").mockImplementation((u) => rooms.get(u) as never);
   vi.spyOn(stands, "isDen").mockImplementation((id) => dens.has(id));
-  // As in the game: what has something within reach. And of a shop its number, close to where it is.
-  const near = vi.spyOn(stands, "unitsNear").mockImplementation((x, y, reach) =>
+  // As in the game: what has something within reach, and of a mall only the floor with the doors. And of a shop its number, on any floor.
+  const within = (x: number, y: number, reach: number) =>
     units.filter((u) => {
       const [a, b] = spotIn(u, x, y);
       return Math.hypot(Math.max(0, -a, a - u.wide), Math.max(0, -b, b - u.deep)) < reach;
-    }),
+    });
+  vi.spyOn(stands, "unitsNear").mockImplementation((x, y, reach) =>
+    within(x, y, reach).filter((u) => !u.mall?.level),
   );
   vi.spyOn(stands, "unitOf").mockImplementation(
-    (id, x, y) => near(x, y, 2).find((u) => idOf(u) === id) ?? null,
+    (id, x, y) => within(x, y, 2).find((u) => idOf(u) === id) ?? null,
   );
 
   const shop = (key: string, making: Making = {}): Unit => {
     const { pieces = [pane(`${key}:f`, FRONT)], along = 0, wide = 10, deep = 12 } = making;
-    const [x, y] = [HERE.x + along * ux, HERE.y + along * uy];
-    const u = { key, x, y, ux, uy, wide, deep, house: { key } } as unknown as Unit;
+    const { at = { x: HERE.x + along * ux, y: HERE.y + along * uy }, level } = making;
+    const way = making.turn ?? turn;
+    const u = {
+      ...{ key, ...at, ux: Math.cos(way), uy: Math.sin(way), wide, deep, house: { key } },
+      ...(level !== undefined && { mall: { level } }),
+    } as unknown as Unit;
     rooms.set(u, { room: { wide, deep } as Room, pieces });
     units.push(u);
     if (making.den) dens.add(idOf(u));
@@ -157,7 +168,7 @@ function start(turn = 0.6) {
   const flown = (u: Unit) =>
     torn.mock.calls
       .splice(0)
-      .map(([key, x, y, vx, vy]) => ({ key, at: spotIn(u, x, y), way: wayIn(vx, vy) }));
+      .map(([key, x, y, vx, vy]) => ({ key, at: spotIn(u, x, y), way: wayIn(vx, vy, u) }));
   return {
     ...{ town, flow, stands, glass, me, units, log, gone, idOf, spotIn, wayIn },
     ...{ take, torn, rubble, cut, punch, catches, light, burnsIn },
@@ -436,8 +447,8 @@ test("right at the window it goes in too", () => {
 
 test("of floors that lie above each other only the one where it happens", () => {
   const { shop, inside, flown, cut, lives } = start();
-  const [low, high, top] = ["low", "high", "top"].map((key) => {
-    const u = shop(key, { pieces: [pane(key, [3, 6, 5, 5.2], { outer: false })] });
+  const [low, high, top] = ["low", "high", "top"].map((key, level) => {
+    const u = shop(key, { pieces: [pane(key, [3, 6, 5, 5.2], { outer: false })], level });
     lives(u, { a: 4.5, b: 6 });
     return u;
   }) as [Unit, Unit, Unit];
@@ -447,6 +458,28 @@ test("of floors that lie above each other only the one where it happens", () => 
   inside(low, 4.5, 3);
   expect(flown(low).map(({ key }) => key)).toEqual(["glass:top", "glass:low"]);
   expect(cut).not.toHaveBeenCalled();
+});
+
+test("from the street only the floor with the doors: the town knows no other one there", () => {
+  const { shop, bang, flown } = start();
+  const floors = [0, 1, 2].map((level) =>
+    shop(`${level}`, { pieces: [pane(`${level}`, FRONT)], level }),
+  ) as [Unit, Unit, Unit];
+  bang(floors[0], 3.5, -2, 40);
+  expect(flown(floors[0]).map(({ key }) => key)).toEqual(["glass:0"]);
+  // The same in real malls, or the paper would be easier than the game.
+  vi.restoreAllMocks();
+  const { stands } = TOWN.town;
+  let many = 0;
+  for (const h of finderOf(city).everyHouse()) {
+    const [tower] = stands.unitsOf(h).filter((u) => u.mall && !u.mall.den);
+    if (!tower?.mall || levelsOf(tower.mall).length < 2) continue;
+    many++;
+    const near = stands.unitsNear(...onMapOf(tower, tower.wide / 2, -2), 20);
+    const own = near.filter((u) => u.house === tower.house && u.mall);
+    expect(own.map((u) => u.mall?.level)).toEqual([0]);
+  }
+  expect(many).toBeGreaterThan(1);
 });
 
 test("how deep the glass lies: the deepest window of that shop, in whole metres, from two on", () => {
@@ -759,6 +792,69 @@ test("without friendly fire it only hurts who did it, but a car that explodes hu
   expect(mugged).not.toHaveBeenCalled();
 });
 
+test("without friendly fire a blast of nobody hurts who plays all the same, and so does one of the army", () => {
+  const army = { name: "army", police: true } as unknown as Guest;
+  for (const [by, hurts] of [
+    [null, true],
+    [army, true],
+    [{ name: "ann" } as unknown as Guest, false],
+  ] as const) {
+    const all = start();
+    const u = all.shop("a");
+    all.town.friendlyFire = false;
+    const { guest, mugged } = player(all, u, 3.5, 1);
+    all.town.guests.push(guest);
+    all.bang(u, 3.5, -2, 8, by);
+    expect(mugged).toHaveBeenCalledTimes(hurts ? 1 : 0);
+  }
+});
+
+test("two shops that stand another way: the glass of each flies into its own, and pushes that way", () => {
+  for (const turn of TURNS) {
+    const all = start(turn);
+    const { shop, bang, lives, torn, cut, wayIn, spotIn, idOf } = all;
+    const u = shop("a");
+    // On the other side of the crossing: as straight before its window as before that of the first, and a metre further away.
+    const own = { ux: Math.cos(turn + 2.4), uy: Math.sin(turn + 2.4) };
+    const [x, y] = onMapOf(u, 3.5, -2);
+    const at = { x: x - 3.5 * own.ux - 3 * own.uy, y: y - 3.5 * own.uy + 3 * own.ux };
+    const v = shop("b", { turn: turn + 2.4, at });
+    expect(spotIn(v, x, y)).toEqual(near6(3.5, -3));
+    for (const one of [u, v]) lives(one, { a: 3.5, b: 1 });
+    bang(u, 3.5, -2, 12);
+    expect(torn.mock.calls.map(([key]) => key)).toEqual(["glass:a:f", "glass:b:f"]);
+    expect(cut.mock.calls.map(([place]) => place.id)).toEqual([idOf(u), idOf(v)]);
+    // 9 metres of reach: with 7 left it flies 4.85, and with 6 left 4.3.
+    for (const [k, one, into] of [
+      [0, u, 4.85],
+      [1, v, 4.3],
+    ] as const) {
+      const [, , , vx = 0, vy = 0] = torn.mock.calls[k] ?? [];
+      expect(wayIn(vx, vy, one)).toEqual(near6(0, into / AIR));
+      const [, , , blow] = cut.mock.calls[k] ?? [];
+      const much = 120 * (0.7 + 12 / 40) * (1 - 0.9 / into);
+      expect(wayIn(blow?.vx ?? 0, blow?.vy ?? 0, one)).toEqual(near6(0, 1.5 + (4 * much) / 150));
+    }
+  }
+});
+
+test("every explosion is of who caused that one, and not of who caused the last", () => {
+  const all = start();
+  const { shop, bang, lives, torn, cut, rubble } = all;
+  const row = (key: string) =>
+    Array.from({ length: 12 }, (_, k) => pane(`${key}:${k}`, [k / 2 + 1, k / 2 + 1.4, 0, 0.2]));
+  const guests = ["ann", "bob"].map((name) => ({ name }) as unknown as Guest);
+  for (const [k, by] of [...guests, null].entries()) {
+    for (const spy of [torn, cut, rubble]) spy.mockClear();
+    const u = shop(`${k}`, { pieces: row(`${k}`), along: 40 * k });
+    lives(u, { a: 3.5, b: 0.6 });
+    bang(u, 3.5, -1, 12, by);
+    expect(torn.mock.calls.map((o) => o[6])).toEqual(Array(10).fill(by));
+    expect(rubble.mock.calls.map(([who]) => who)).toEqual([by, by]);
+    expect(cut.mock.calls.map((o) => o[4])).toEqual([by]);
+  }
+});
+
 test("two shops at once: each has its own people, its own glass and its own depth", () => {
   const all = start(-1.9);
   const { shop, bang, town, lives, cut, gone, idOf } = all;
@@ -930,20 +1026,36 @@ test("a wreck does not light a building that burns already, and an explosion doe
   }
 });
 
-test("its dice are its own, one after the other", () => {
+test("its dice are its own, one after the other, and every town begins at the first", () => {
   const all = start();
-  const { shop, glass, stands, catches } = all;
+  const { shop, town, stands, catches } = all;
   const u = shop("a");
   stands.taken.add("glass:a:f");
   const odds = 0.75 * (0.25 + 0.75 * 0.75);
   const expected = Array.from({ length: 40 }, (_, k) => unit(hash(k, 31, 7, 613)) < odds);
-  const lit = expected.map(() => {
-    catches.mockClear();
-    glass.lights(...onMapOf(u, 3.5, -1), 0, 4, null);
-    return catches.mock.calls.length === 1;
-  });
-  expect(lit).toEqual(expected);
-  expect(new Set(lit).size).toBe(2);
+  // Two at the same time, in turns.
+  const both = [new Glass(town), new Glass(town)] as const;
+  const lit = expected.map(() =>
+    both.map((glass) => {
+      catches.mockClear();
+      glass.lights(...onMapOf(u, 3.5, -1), 0, 4, null);
+      return catches.mock.calls.length === 1;
+    }),
+  );
+  expect(lit).toEqual(expected.map((is) => [is, is]));
+  expect(new Set(expected).size).toBe(2);
+});
+
+test("every town looks at its fires by its own clock", () => {
+  const { town } = start();
+  const both = [new Glass(town), new Glass(town)] as const;
+  const looks = both.map((one) => vi.spyOn(one, "lights").mockImplementation(() => {}));
+  const fires = [{ x: 1, y: 2, h: 0, by: null }];
+  both[0].litBy(0.25, fires);
+  both[1].litBy(0.25, fires);
+  expect(looks.map((o) => o.mock.calls.length)).toEqual([0, 0]);
+  both[0].litBy(0.25, fires);
+  expect(looks.map((o) => o.mock.calls.length)).toEqual([1, 0]);
 });
 
 test("whatever burns on the street is looked at twice a second, every one of them", () => {
