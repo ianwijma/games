@@ -87,6 +87,16 @@ describe("a crew on every container ship", () => {
     expect(town.flow.people.walkers.length).toBe(armed.length + plain.length);
   });
 
+  test("nobody of them ever comes on the ship of a job, not even for a moment: that has guards of its own", () => {
+    const { near, crew, town } = start();
+    const keeps = vi.spyOn(town.systems.jobs, "keeps").mockReturnValue(true);
+    const comes = vi.spyOn(town.flow.people, "join");
+    const ship = near();
+    expect(keeps).toHaveBeenCalledWith(ship.car);
+    expect(comes).not.toHaveBeenCalled();
+    expect(crew(ship)).toEqual({ armed: [], plain: [] });
+  });
+
   test("they do nothing to somebody beside the ship, also when that one shoots", () => {
     const { near, crew, run, town, world } = start();
     const ship = near();

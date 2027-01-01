@@ -18,11 +18,13 @@ import {
   type JobStep,
   NO_JOBS,
 } from "../play/jobsight";
+import type { World } from "../play/world";
 import { mixer } from "../sound/mixer";
 import type { BoardNow } from "./boardpart";
 import { OddJobs } from "./jobapp";
 import { toDo } from "./jobcards";
 import { JobLine, JobTalk } from "./jobhud";
+import { JobCallCard, NextPlace } from "./jobnext";
 import pins from "./oddjobs.json";
 import type { RoomPage } from "./page";
 import { newRun, type Run } from "./run";
@@ -396,6 +398,19 @@ describe("passed, or not", () => {
     expect(verdict()?.at(-1)).toBe("5 of 6 sacks. You needed\u00a04.$1 for you");
     expect(plays).not.toHaveBeenCalled();
   });
+  test("the end of it comes in again, also right after they passed", () => {
+    const end = () => box.querySelector(".cod-job-end");
+    line(nowOf({ total: 6, enough: 4, brought: 3 }));
+    line(nowOf({ total: 6, enough: 4, brought: 4 }));
+    const passed = end();
+    expect(passed).not.toBeNull();
+    // As long as it goes on it stays the same one.
+    line(nowOf({ total: 6, enough: 4, brought: 5 }));
+    expect(end()).toBe(passed);
+    line(nowOf({ total: 6, enough: 4, brought: 5, phase: "over" }));
+    expect(end()).not.toBeNull();
+    expect(end()).not.toBe(passed);
+  });
   test("over, and not enough", () => {
     const sign = cross();
     line(nowOf({ total: 6, enough: 4, brought: 3 }));
@@ -459,6 +474,27 @@ describe("the app", () => {
     expect(box.querySelector(".cod-job-next")).toBeNull();
     app({ jobs }, null, goes);
     expect(box.querySelector(".cod-job-next")).toBeNull();
+  });
+  test("how far that is, it says again two and a half times a second", () => {
+    const page = pageOf(sightOf({ marks: [["drop", 10, 220]] }));
+    const jobs = boardOf({ now: nowOf() });
+    // By itself: the app around it looks again at another pace, and would draw it along.
+    const { title, says } = toDo(jobs, null, "me", name) ?? { title: "", says: "" };
+    const world = page.world as World;
+    const far = () => texts("small")[0];
+    for (const [Part, before] of [
+      [NextPlace, "Where to go next, "],
+      [JobCallCard, ""],
+    ] as const) {
+      Object.assign(world.hero, { x: 10, y: 20 });
+      draws(<Part {...{ world, title, says, lead }} read={() => {}} />);
+      expect(far()).toBe(`${before}200 m`);
+      Object.assign(world.hero, { x: 10, y: 120 });
+      wait(399);
+      expect(far()).toBe(`${before}200 m`);
+      wait(1);
+      expect(far()).toBe(`${before}100 m`);
+    }
   });
   test("what it pays follows from the quota, how many are here, better contacts and the job before", () => {
     const all = ["4 of 7 sacks to the chop shop", "$1,600", "$2,800"];
