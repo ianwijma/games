@@ -201,7 +201,7 @@
   "src/shops/hotel.test.ts": 6,
   "src/sound/jukebox.test.ts": 6,
   "src/casino/dome.test.ts": 5,
-  "src/play/hotels.test.ts": 5,
+  "src/features/hotels/visit.test.ts": 5,
   "src/shops/entrances.test.ts": 5,
   "src/shops/nerves.test.ts": 5,
   "src/sound/bank.test.ts": 5,

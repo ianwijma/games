@@ -9,6 +9,7 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { deposit, teller } from "../features/banks/player";
 import { Burgling } from "../features/burglary/player";
 import type { Break, Haul } from "../features/burglary/types";
+import { Rooms } from "../features/hotels/player";
 import { offers, talks } from "../features/jobs/player";
 import type { Giver, JobId } from "../features/jobs/types";
 import type { House } from "../map/finder";
@@ -61,7 +62,6 @@ import { HEARD, Holes } from "./indoors/holes";
 import { canRead, comeHome, goesInto, reads, waitsAtGo } from "./indoors/home";
 import { Lifts } from "./indoors/lifts";
 import { Playing } from "./indoors/playing";
-import { Rooms } from "./indoors/rooms";
 import { Selling } from "./indoors/selling";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
@@ -195,10 +195,7 @@ export abstract class Indoors {
   furnish(unit: Unit): Inside {
     const { stands } = this.town;
     const inside = new Inside(unit, stands.roomIn(unit).room, stands.taken);
-    for (const [key, how] of this.rooms.keys) {
-      const [floor, number] = key.split("#");
-      if (floor === unit.key) inside.opened.set(Number(number), how);
-    }
+    this.rooms.reopens(inside);
     this.shops.set(unit.key, inside);
     this.town.opens(inside);
     return inside;
@@ -245,21 +242,8 @@ export abstract class Indoors {
     return cracks(this, x, y, reach, vx, vy);
   }
 
-  // --- Hotels: see `indoors/rooms.ts` ---
+  // --- Breaking into a room of a hotel: see `features/burglary/player.ts` ---
 
-  get keys(): Rooms["keys"] {
-    return this.rooms.keys;
-  }
-  get kick(): number {
-    return this.rooms.kick;
-  }
-  set kick(kick: number) {
-    this.rooms.kick = kick;
-  }
-  force(shop: Inside, da: number, db: number) {
-    return this.rooms.force(shop, da, db);
-  }
-  // And breaking into one: see `features/burglary/player.ts`.
   get breaking(): Burgling["breaking"] {
     return this.burgling.breaking;
   }
