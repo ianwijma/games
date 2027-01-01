@@ -772,6 +772,23 @@ const ofFeatures = (more) => () => {
     assert.match(says("draw", "sound"), /Of its own folder `draw` may use: types, rules\./);
   });
 
+  test("what the line and the app both show is in a second file of the app, and never in the main one", () => {
+    const cards = { "features/races/app-cards.tsx": "export const cards = 1;" };
+    const takes = (from, to) => ({
+      [`features/races/${from}.tsx`]: `import { cards } from "./${to}";`,
+    });
+    assert.deepEqual(problems(cards, takes("hud-line", "app-cards")), []);
+    // The main one has a style sheet, and the order of the sheets does not show it: the list loads the apps first.
+    const main = { "features/races/app.tsx": "export const cards = 1;" };
+    const found = problems(main, takes("hud-line", "app")).join("\n");
+    assert.match(found, /hud-line\.tsx:1 takes cards from features\/races\/app\.tsx/);
+    assert.match(found, /And a second file of `app`, such as `app-cards`\./);
+    // And the app takes nothing of the line, the second file of it neither.
+    const line = { "features/races/hud-line.tsx": "export const cards = 1;" };
+    const back = problems(line, takes("app-cards", "hud-line")).join("\n");
+    assert.match(back, /app-cards\.tsx:1 takes cards from features\/races\/hud-line\.tsx/);
+  });
+
   test("two files of one layer do not go round, not with types either", () => {
     const back = { "features/races/rules-ring.ts": 'import type { Races } from "./rules";' };
     isRed(
