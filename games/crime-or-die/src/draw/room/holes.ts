@@ -1,4 +1,4 @@
-/** What is left of a piece of a building: rubble, glass, and the hole that you see from the street. */
+/** The holes in the front of a building, where something is broken. It has a file of its own because part X23 takes it along. */
 import type { Piece } from "../../shops/pieces";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
@@ -6,7 +6,7 @@ import type { Solids } from "../solids";
 import { PANE, rubble, shards } from "./broken";
 
 /**
- * The same from the street: dark holes in the front of the building, with stones before them where a wall was. The rest of it
+ * What is broken in a room, from the street: dark holes in the front of the building, with stones before them where a wall was. The rest of it
  * is not there then.
  */
 export function drawHoles(s: Solids, u: Unit, broken: readonly Piece[]) {

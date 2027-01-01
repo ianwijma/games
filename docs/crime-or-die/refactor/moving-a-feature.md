@@ -548,7 +548,7 @@ Which line is for whom:
 | `oil`                  | X08 oil        | `oilLight` in `spill.ts`: `frame.ts` takes it                                          |
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground |
 
-**`drawHoles` of `room/broken.ts` can go along with `fronts`:** nobody else takes it, and those three are exported. It draws windows that are out too, so ask X20 (glass) first. The
+**`draw/room/holes.ts`, with `drawHoles`, goes along with `fronts` as a whole file:** nobody else takes it, and it has those three from `room/broken.ts`. It draws windows that are out too, so ask X20 (glass) first. The
 `drawHoles` of `spill.ts` is another one: ships that smoke. `draw/room.test.ts` is only about the first one, and goes along with it.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
