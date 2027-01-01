@@ -34,6 +34,7 @@ import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { BanksOnPage } from "./mirror/banks";
 import { BurglariesOnPage } from "./mirror/burglary";
+import { HoldupsOnPage } from "./mirror/holdups";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -53,6 +54,7 @@ export interface PageSystems extends Systems {
   readonly docks: DocksOnPage;
   readonly callers: CallersOnPage;
   readonly banks: BanksOnPage;
+  readonly holdups: HoldupsOnPage;
   readonly burglaries: BurglariesOnPage;
 }
 /**
@@ -73,6 +75,7 @@ export const PAGE_CLASSES: {
   docks: DocksOnPage,
   callers: CallersOnPage,
   banks: BanksOnPage,
+  holdups: HoldupsOnPage,
   burglaries: BurglariesOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>

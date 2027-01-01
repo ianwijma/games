@@ -57,9 +57,6 @@ export const EVENTS = {
       } else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
     }
   },
-  holdup(page, e, myself) {
-    if (e.by !== myself) page.me?.seesHoldup(e.shop, e.stall);
-  },
 
   // --- Shots and explosions ---
 

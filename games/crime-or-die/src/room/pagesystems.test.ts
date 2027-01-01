@@ -64,6 +64,11 @@ const ON_A_PAGE: {
     ...{ leaves: "same", loud: "same" },
   },
   banks: { deposit: "page" },
+  holdups: {
+    ...{ holdsUp: "page", letsTillGo: "page" },
+    // For the owner's device alone: a page calls none of these.
+    ...{ begins: "same", ends: "same", isBusy: "same", wasShut: "same" },
+  },
   burglaries: { opens: "page", searches: "page" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];

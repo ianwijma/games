@@ -10,6 +10,7 @@ import type { HeadParts } from "./head";
 import { BURGLARY } from "./mirror/burglary";
 import { EVENTS } from "./mirror/events";
 import { HIT_NEWS } from "./mirror/hits";
+import { HOLDUPS } from "./mirror/holdups";
 import type { ThisPage } from "./mirror/piece";
 import type { NamesIn, Some, WrongFor } from "./table";
 import type { TownEvent } from "./wire/events";
@@ -20,6 +21,7 @@ const LIST = [
   CALLERS,
   BURGLARY,
   HIT_NEWS,
+  HOLDUPS,
 ] as const;
 
 /**

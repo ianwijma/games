@@ -180,8 +180,8 @@ describe("what somebody does goes as a number", () => {
     if (!lorry) throw new Error("no car");
     const shop = { key: "0:12" } as never;
     mirror.liftGate(page.me, shop);
-    mirror.holdsUp(page.me, shop, 3);
-    mirror.letsTillGo(page.me, 0.456);
+    mirror.systems.holdups.holdsUp(page.me, shop, 3);
+    mirror.systems.holdups.letsTillGo(page.me, 0.456);
     mirror.systems.burglaries.opens(page.me, shop, 412, true);
     mirror.systems.burglaries.searches(page.me, shop, 412);
     mirror.mend(lorry);
