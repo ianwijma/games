@@ -19,6 +19,7 @@ import { Holdups } from "../features/holdups/rules";
 import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Drivers } from "./drivers";
+import { FerryCars } from "./ferrycars";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
@@ -76,6 +77,7 @@ export const SYSTEM_CLASSES = {
   burglaries: Burglaries,
   helicopters: Helicopters,
   oil: Oil,
+  ferrycars: FerryCars,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -102,7 +104,7 @@ export const BEGINS: readonly Step[] = [
 /** Ten times a second, at the end of a step of the traffic. Jobs and races are not here: they count their own tenths, in `step`. */
 export const TICKS: readonly Step[] = [
   (town) => town.police.tick(),
-  (town) => town.passengers.tick(),
+  (town) => town.systems.ferrycars.tick(),
   (town) => town.crews.tick(),
 ];
 
@@ -146,7 +148,7 @@ export const STEERS: readonly Driver[] = [
 ];
 /**
  * Out of whose cars nobody gets by themselves, also not when they burn. The ships are left out of this check: `Town.empties` asks for
- * ships and passengers itself, and only when it does not burn.
+ * ships and the cars on a ferry itself, and only when it does not burn.
  */
 export const STAYS: readonly Owner[] = STEERS.filter((who) => who !== ships);
 /** Whose boats take a quarter of the damage. Of boats only the police and the races do. Of cars everybody who steers. */

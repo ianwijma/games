@@ -179,6 +179,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     // The oil was one half of what a lost ship does. The other half still stands there: see the `!` in README.md.
     ...{ "systems.oil": "spills!.oil", "systems.oil.charred": "spills!.charred" },
     "systems.oil.oiled": "oiled",
+    "systems.ferrycars": "passengers",
     // The pieces of a page, in `room/mirror/`.
     ...{ "jetties.floats": "floats", "work.job": "job", "work.locked": "locked" },
     ...{ "gambling.table": "table", "gambling.sat": "sat" },

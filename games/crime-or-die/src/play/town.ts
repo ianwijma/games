@@ -41,7 +41,6 @@ import type { Dock } from "./docks";
 import { Dolls } from "./dolls";
 import type { BagMark, Drop } from "./drop";
 import { type Effect, type Fire, lastsFor, type Sight } from "./effects";
-import { FerryCars } from "./ferrycars";
 import type { Deal, Garage } from "./garage";
 import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
@@ -263,8 +262,6 @@ export class Town {
   readonly police = new Police(this);
   /** What takes part in a step and is no field of its own any more. */
   readonly systems: Systems;
-  /** Cars of the game that go with the ferry. */
-  readonly passengers = new FerryCars(this);
   /** The sailors of the container ships. */
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
