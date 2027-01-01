@@ -65,7 +65,7 @@ costs, is in the comment at the top of the file with the types.
 
 | List                   | What is in it                                                                                   | Its types                                  | Now  |
 | ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ | ---- |
-| `play/systems.ts`      | The order of a step, who steers, a new day (`DAYS`, `HEIRS`), and the classes of `town.systems` | The same file                              | Full |
+| `play/systems.ts`      | The order of a step, who steers, a new day, who lends what, and the classes of `town.systems`   | The same file                              | Full |
 | `room/pagesystems.ts`  | The step, picture, break and night of a page. `PAGE_CLASSES`: what it sends instead of doing    | The same file. A class: `room/pagetown.ts` | Full |
 | `room/parts.ts`        | What a page hears of each feature, in three orders: `LIST` (bytes), `GATHERS` and `HEARS`       | `room/part.ts`                             | Full |
 | `room/handlers.ts`     | What the owner's device does with a report, by its name                                         | `room/handler.ts`                          | Full |

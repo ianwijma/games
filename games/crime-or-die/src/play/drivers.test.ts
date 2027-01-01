@@ -46,7 +46,7 @@ function start(look: Look, passengers = 0) {
     Object.assign(own, { x: other.x - own.long + 0.05, y: other.y, dir: 0, vx: v, vy: 0 });
     town.meet(own, other, () => {});
   };
-  const mood = () => town.drivers.moodOf(other);
+  const mood = () => town.systems.drivers.moodOf(other);
   return { ...all, own, other, bump, mood };
 }
 const between = (a: Loose, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -55,7 +55,9 @@ describe("when you drive into them", () => {
   test("somebody who scares easily races off, and is gone after a while", () => {
     const { other, bump, mood, run, town } = start(whoIs("runs"), 1);
     // The dice for getting out instead.
-    vi.spyOn(town.drivers as unknown as { roll: () => number }, "roll").mockReturnValue(0.9);
+    vi.spyOn(town.systems.drivers as unknown as { roll: () => number }, "roll").mockReturnValue(
+      0.9,
+    );
     bump(7);
     expect(mood()).toBe("races");
     let most = 0;
@@ -144,7 +146,7 @@ describe("when you shoot at them", () => {
   const shoots = (armed: boolean) => {
     const all = start(whoIs("runs"));
     const { me, town, other } = all;
-    vi.spyOn(town.drivers as unknown as { roll: () => number }, "roll").mockReturnValue(
+    vi.spyOn(town.systems.drivers as unknown as { roll: () => number }, "roll").mockReturnValue(
       armed ? 0 : 0.9,
     );
     me.fight.give("pistol");
@@ -189,7 +191,7 @@ test("on a ferry there is nowhere to drive to: they get out, but not for a nudge
   expect(on).toHaveBeenCalled();
   expect([mood(), other.scared]).toEqual([null, false]);
   // A shot is enough, however little it does.
-  town.drivers.upset(other, me, 0, true);
+  town.systems.drivers.upset(other, me, 0, true);
   expect([mood(), other.scared]).toEqual([null, true]);
   other.scared = false;
   bump(7);
@@ -200,6 +202,6 @@ test("a bus still lets everybody out, and the police are nobody's driver", () =>
   const { town, me } = start(whoIs("runs"));
   const bus = town.free(vehicleOf("citybus"), [200, 60, 60], 0.4, HERE.x + 40, HERE.y, 0);
   Object.assign(bus, { aboard: [whoIs("runs")], driven: true });
-  town.drivers.upset(bus, me, 6, false);
-  expect(town.drivers.has(bus)).toBe(false);
+  town.systems.drivers.upset(bus, me, 6, false);
+  expect(town.systems.drivers.has(bus)).toBe(false);
 });

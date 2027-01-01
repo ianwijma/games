@@ -246,6 +246,36 @@ test("first the blood that flies, then the bodies, the dogs, and who lies there"
   expect(on.said.flat()).not.toContain(flies);
 });
 
+test("a dog that runs bounces off what stands around it there, and one that is higher runs over it", () => {
+  const { town, own } = on;
+  Object.assign(town, { trailers: [] });
+  /** Somebody who sees a low wall right before the spot where they stand, or nothing. */
+  const sees = (x: number, walls: object[]) => ({
+    focus: () => ({ x, y: 0 }),
+    near: { walls, panels: [], kerbs: [], carts: [], doors: [], rails: [] },
+  });
+  const wall = (x: number) => ({
+    ...{ x: x + 1, y: 0, dir: 0, long: 0.2, wide: 20, vx: 0, vy: 0, low: true, h: 0 },
+  });
+  // The first one sees no wall, so who looks by way of the first player runs through that of the second.
+  own.guests.push(sees(0, []), sees(500, [wall(500)]));
+  for (const [x, h] of [
+    [500, 0],
+    [500, 1],
+    [0, 0],
+  ] as const) {
+    town.strays.loosen({ x, y: 0, h, vx: 1, vy: 0, many: 1, dice: 0.5 }, 7);
+  }
+  const all = town.strays.all;
+  for (const s of all) Object.assign(s, { y: 0, x: Math.round(s.x / 500) * 500, vx: 7, vy: 0 });
+  for (let k = 0; k < 15; k++) town.dirty();
+  const [stopped, above, free] = all;
+  expect([stopped?.vx, above?.vx, free?.vx].map((v) => Math.sign(v ?? 0))).toEqual([-1, 1, 1]);
+  expect(stopped?.x).toBeLessThan(501);
+  expect(above?.x).toBeGreaterThan(501);
+  expect(free?.x).toBeGreaterThan(1);
+});
+
 const moves = (more: object) =>
   ({ x: 1, y: 2, h: 0, vx: 3, vy: 4, long: 4, wide: 2, ...more }) as never;
 

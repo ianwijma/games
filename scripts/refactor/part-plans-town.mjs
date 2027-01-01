@@ -27,6 +27,9 @@ const SAVED = "whether a save is on the device: `packages/react` does not know t
 /** The names stand below it, in the calls of `touched` and `called`. Of the town itself that is only `free`, that keeps its line. */
 const TAKEN_IN =
   "says in which order a page takes a message in, and lets every call through to what was there";
+/** All that stays visible keeps its line, and what moved calls that one. */
+const NAMED =
+  "puts its own in the place of methods of the town, by the names that stand beside it: each of those keeps its line";
 /** Lines that `part-out.mjs` stops at for every section of the town: see the top of `part-others.mjs`. */
 const OTHERS = [
   ...HELPERS,
@@ -52,7 +55,13 @@ const OTHERS = [
   [
     "?",
     "room/pagesystems.test.ts",
-    "expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(5);",
+    "expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(1);",
+    PIECES,
+  ],
+  [
+    "?",
+    "room/pagesystems.test.ts",
+    "const pieces = Object.entries(atSea().mirror).filter(([, v]) => v instanceof Piece);",
     PIECES,
   ],
   [
@@ -60,12 +69,6 @@ const OTHERS = [
     "scenes/scenes.test.ts",
     "const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));",
     PIECES,
-  ],
-  [
-    "?",
-    "designer/marks.test.tsx",
-    "Object.defineProperty(of, name, { get, configurable: true });",
-    "writes down what a map asks of a town that is a plain record in that test, and no `Town`",
   ],
   [
     "?",
@@ -81,7 +84,7 @@ const OTHERS = [
   ],
   [
     "?",
-    "room/round/hits.ts",
+    "features/hitlist/round.ts",
     "own[id] = list;",
     "the list of one player in the head of a round, by who they are, and no town",
   ],
@@ -104,6 +107,54 @@ const OTHERS = [
     "own[name] = (...given) => {",
     "`hears` listens to a method of the town, and `section` lets nobody hide one of those",
   ],
+  // Since part X7.
+  [
+    "?",
+    "play/testfight.ts",
+    "Object.assign(town, own, Object.fromEntries(asked.map((name) => [name, tells(name)])));",
+    NAMED,
+  ],
+  [
+    "?",
+    "play/weapons.test.ts",
+    'vi.spyOn(town, name as "bang").mockImplementation((...all: unknown[]) => {',
+    NAMED,
+  ],
+  [
+    "?",
+    "play/weapons.test.ts",
+    'vi.spyOn(town, name as "bang").mockImplementation(((...all: never[]) => {',
+    NAMED,
+  ],
+  [
+    "?",
+    "play/town/crashing-traffic.test.ts",
+    "const of = name in town ? town : town.systems.drivein;",
+    NAMED,
+  ],
+  [
+    "?",
+    "features/hitlist/host-ways.test.ts",
+    "live.town = Object.create(old);",
+    "another town with everything of the first one, that only has to be another thing",
+  ],
+  ...["play/town/minding.test.ts", "play/town/seeing.test.ts"].flatMap((file) => {
+    const line =
+      "const town = Object.assign(Object.create(Town.prototype) as Town, own as unknown as Town);";
+    const why = "a town on paper, with every method of the class: so also with the lines that stay";
+    return [["?", file, line, why, 2]];
+  }),
+  ["?", "play/town/seeing.test.ts", "[name]: (...given: unknown[]) => {", "the blood, and no town"],
+  ...[
+    "vi.spyOn(o, name as never).mockImplementation(function (this: unknown, ...given: unknown[]) {",
+    "Object.defineProperty(o, name, {",
+    "Object.defineProperty(o, name, { configurable: true, value: list });",
+  ].map((line) => [
+    "?",
+    "room/pagebreaks.test.ts",
+    line,
+    "listens to what a page lets go of after a break: no name of the town that moves is among those",
+  ]),
 ];
 
 /**
@@ -374,5 +425,27 @@ export const PLANS = {
     takes: { berthAt: ["marina", "x", "y"] },
     outside: ["TOWERS", "SOFT", "OVER"],
     head: "  // --- Boats: see `town/boats.ts` ---",
+  }),
+  // Part X7: what was left of the town that is a subject of its own.
+  "town-seeing": section({
+    to: "play/town/seeing.ts",
+    about: `/**
+ * What you see happen: a bang, blood, glass, dogs that run off, and the blood under who lies there. It changes nobody, so a page does the same
+ * with what it hears. The device of the owner replaces \`show\` and \`dirty\`: nobody looks there. What blood and pieces do is in \`play/mess.ts\`.
+ */`,
+    names: ["show", "unleash", "flash", "splash", "dirty"],
+    outside: [],
+    head: "  // --- What you see: see `town/seeing.ts` ---",
+  }),
+  "town-minding": section({
+    to: "play/town/minding.ts",
+    about: `/**
+ * What the traffic and the people on the street have to stay away from: every loose car, trailer and player, as circles. Once in every step.
+ * Who waits for one of those is in \`traffic/flow.ts\`. No screen.
+ */`,
+    names: ["tell", "shadowOf"],
+    hidden: ["shadowOf"],
+    outside: [],
+    head: "",
   }),
 };

@@ -123,9 +123,12 @@ test("the car of a player is the same one every step, and another one for each p
   ann.hero.car = null;
   const left = who(tells()[0]);
   expect([left.id, left === a, left === who(tells()[0])]).toEqual([-2e9, false, false]);
-  // In another car they are still the same one.
-  Object.assign(ann.hero, { car: first });
-  expect(who(tells()[0])).toBe(a);
+  // They change cars: it goes along with who drives, and not with the car.
+  Object.assign(ann.hero, { car: second });
+  Object.assign(bo.hero, { car: first });
+  const changed = tells();
+  expect([who(changed[0]) === b, who(changed[2]) === a]).toEqual([true, true]);
+  expect([a.loose === second, b.loose === first]).toEqual([true, true]);
 });
 
 test("what hangs behind it is a part of it, as high as it is, and a trailer alone is for itself", () => {

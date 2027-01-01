@@ -12,7 +12,7 @@
  * | ------------------- | ------------- | ------------------------------------------------------------------------ |
  * | `rules-crimes.ts`   | `accuse`      | `army.begins`: somebody gets heat 6                                      |
  * | `rules-sending.ts`  | `sends`       | `army.mobilises`: who is sent for them then, in place of a car           |
- * | `town.ts`           | `constructor` | `police.army.inWar`: where no ambulance goes                             |
+ * | `systems.ts`        | `LENDS`       | `police.army.lends`: where no ambulance goes, once for each town         |
  * | `patrol.ts`         | `constructor` | `army.gun`: the turret that every patrol has                             |
  * | `patrol.ts`         | `tick`        | `army.arms`: who takes a rocket launcher, before anybody does something  |
  * | `patrol/onfoot.ts`  | `walks`       | `army.tends`: a medic who helps somebody does nothing else               |

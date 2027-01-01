@@ -19,7 +19,8 @@
 // **It looks at the bytes, and not at who fills them in or takes them in,** so not at `near` and `hear` of a part. The scenes see those.
 //
 // What belongs to a wire is in `OWN`. Who puts bytes in a file that is not there compares the new code with itself, and that is always the
-// same. An old file that takes a value from a file that is gone stops it: then compare with a commit that is closer by.
+// same. An old file that takes a value from a file that is gone stops it: then put that file in `OWN` too, and where its code is now, as
+// `play/shells.ts` and `play/flying.ts` of part X19. Or compare with a commit that is closer by.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -29,7 +30,8 @@ import { isDeepStrictEqual, parseArgs } from "node:util";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const GAME = join(ROOT, "games/crime-or-die");
-const OWN = /\/src\/(?:room\/(?:bytes|wire|parts|wire\/\w+)|features\/\w+\/wire[\w-]*)\.ts$/;
+const OWN =
+  /\/src\/(?:room\/(?:bytes|wire|parts|wire\/\w+)|features\/\w+\/wire[\w-]*|play\/(?:shells|flying))\.ts$/;
 /** Something odd for every place of what a page says. */
 const ODD = [null, "x", "", true, -1, 0.5, 1e12, [], {}];
 

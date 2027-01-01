@@ -97,7 +97,7 @@ export function crashTown() {
       provoked: vi.spyOn(police, "provoked").mockImplementation(nothing),
       owns: vi.spyOn(police, "owns").mockReturnValue(false),
       has: vi.spyOn(police, "has").mockReturnValue(false),
-      upset: vi.spyOn(town.drivers, "upset").mockImplementation(nothing),
+      upset: vi.spyOn(town.systems.drivers, "upset").mockImplementation(nothing),
       bumped: vi.spyOn(me, "bumped").mockImplementation(nothing),
       cracks: vi.spyOn(me, "cracks").mockReturnValue(0),
     };
