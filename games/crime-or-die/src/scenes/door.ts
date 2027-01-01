@@ -38,7 +38,6 @@ import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
 import { Blocks } from "../play/blocks";
-import { Boats } from "../play/boats";
 import { Casinos } from "../play/casinos";
 import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
@@ -340,8 +339,8 @@ const WITHOUT: Fields = [
 ];
 /** Maps and sets in which the game only looks things up. Of all others the order counts, because the game goes through them. */
 const UNORDERED: Fields = [
-  [Town, "brawls chains known worn"],
-  [Boats, "sailed"],
+  // `sailed` is of the boats, but `MOVED` shows it in the town, and this asks where it is shown.
+  [Town, "brawls chains known sailed worn"],
   [Police, "stops"],
   [Sailing, "known"],
   [Flow, "known live out"],
