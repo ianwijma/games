@@ -15,9 +15,10 @@ import { promisify } from "node:util";
 const RUNS = 6;
 /**
  * Without run ids, only runs from after this moment count. Set it to now when something made many tests slower or faster.
- * This is when many files of the game had moved, and values had left `play/town.ts` (PR 311).
+ * This is when the last but one of the big test files was cut (PR 700). A file that is cut later has to have its time by hand for a while:
+ * the runs from before have that of the whole one.
  */
-const SINCE = "2026-12-31T02:23:55Z";
+const SINCE = "2027-01-01T19:24:00Z";
 const GAME = fileURLToPath(new URL("../games/crime-or-die/", import.meta.url));
 const WORKFLOW = new URL("../.github/workflows/crime-or-die.yml", import.meta.url);
 

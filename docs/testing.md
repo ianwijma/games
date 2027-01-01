@@ -35,8 +35,22 @@ less.
 
 ## Crime or Die
 
-Its tests build whole cities and play in them. That is most of the test time of this repository: 36 minutes of work on
-five machines until December 2026, and about 15 since what is below.
+Its tests build whole cities and play in them. That is most of the test time of this repository.
+
+**The refactor of January 2027 took them from 58 to 80 minutes of work,** added up over all machines. That is the tests' own time:
+
+|                                                       | Before (`038914f0`) | After (`9d8b62a1`) |
+| ----------------------------------------------------- | ------------------- | ------------------ |
+| Test files                                            | 263                 | 631                |
+| Tests that were there already                         | 58 minutes          | 58 minutes         |
+| 350 files in which at least half of the tests are new | none                | 22 minutes         |
+
+- **With loading each file it is 90 to 105 minutes after it.** That is what `Seconds per file` in a log and `test-times.json` count, so never compare
+  those with the 80. What it was before nobody knows: those logs do not say it.
+- **Cutting big files costs little:** about 22 pieces make a city more, by estimate 2% of all.
+- **How sure that is:** the middle of five runs on each side. Two runs of the same code can be 30% apart, by the machines that they get.
+
+What keeps it from being much more:
 
 | What                                     | Where                                 | Why                                                                             |
 | ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------- |
@@ -139,6 +153,7 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
 - **These can take over a minute on CI, and stay:**
   - `draw/frames`: nearly all of it is pictures, and nearly every test there uses the same ones.
   - `map/highsliders` and `play/beaches-presets`: each is one test, so a cut would change it.
+  - `map/presets`: its slow test is one test with three rows. In two files that whole test would be there twice, and no machine gets faster.
   - `designer/input`: for the reason above, and only on a slow machine.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of

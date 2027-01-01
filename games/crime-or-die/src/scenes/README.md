@@ -32,7 +32,7 @@ node --max-semi-space-size=64 src/scenes/play.mjs --out films    # keeps each fi
 node --max-semi-space-size=64 src/scenes/play.mjs --part 1/2     # half of them, for two processes side by side
 ```
 
-The flag gives short-lived memory more room, so less time goes to cleaning up. `scenes.test.ts` plays only the example, so
+The flag gives short-lived memory more room, so less time goes to cleaning up. `scenes*.test.ts` play only the example, so
 the usual tests do not get slower with every scene.
 
 ## Write a scene
