@@ -3,7 +3,7 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
+import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import { isHall } from "../shops/company";
@@ -16,42 +16,7 @@ import type { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import {
-  ALL_OUT,
-  ALL_ROUND,
-  ARM,
-  ARMY,
-  BARE,
-  type Beat,
-  beatOf,
-  CALL,
-  CREEPS,
-  CRIMES,
-  type Crime,
-  crowdOf,
-  FACE,
-  FORCES,
-  type Force,
-  FULL_BAG,
-  forHeat,
-  HIDES,
-  HOLD,
-  IN_STATION,
-  LASTS,
-  MOST_HEAT,
-  NEXT,
-  ONCE,
-  PAYS,
-  RUNS,
-  SLIPS,
-  type Strength,
-  TEAM,
-  UNSEEN,
-  WAR,
-  WINDOW,
-  WORN,
-  WORSE,
-} from "./law";
+import { ALL_OUT, ALL_ROUND, ARM, ARMY, BARE, CREEPS, CRIMES, FACE, FORCES, HIDES, HOLD, IN_STATION, LASTS, MOST_HEAT, NEXT, ONCE, PAYS, RUNS, SLIPS, TEAM, UNSEEN, WAR, WINDOW, WORN, WORSE, beatOf, crowdOf, forHeat, type Beat, type Crime, type Force, type Strength } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { Patrol, type Place } from "./patrol";
@@ -66,30 +31,17 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
-
-/** Seconds until somebody calls for the same player again. */
-const QUIET = 6;
-/** The most seconds that somebody waits for a quiet moment to call, and among how many of those who saw it they are. */
-const [HURRY, CLOSEST] = [14, 4];
+import { heldUp, phones, ranOut, reported, seeks, witness } from "./police/calls";
 /** Metres from where a patrol car that drives by joins in, for somebody they chase and for a call. */
 const [JOINS, HEARS] = [130, 220];
 /** Metres from which two officers on foot go after somebody, or to where it bangs. */
 const WALKS_TO = 58;
-/** Two calls about spots this close to each other are one. */
-const SAME = 70;
 /** Seconds from heat 3 to the first spikes on somebody's way. */
 const FIRST_STRIP = 8;
 /** Seconds that somebody who aimed still has their turn. */
 const TURN = 0.5;
 /** The most players in the back of one car. */
 const SEATS = 2;
-/**
- * After a hold-up: seconds until somebody in there called, how long they look for who did it, how many metres round the shop,
- * and how badly they want them then.
- */
-const HELD = { calls: 3, lasts: 60, far: 90, heat: 2 } as const;
-/** Who never calls: they see nothing, or are made of stone. */
-const NOT_THEM = new Set(["cane", "statue"]);
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
 interface Lists {
   /** One of each kind of police, in the order of their turns, by the name of its field: `police.blocks`. */
@@ -211,7 +163,7 @@ export class Police implements Office {
     );
     if (!saw) {
       if (loud) this.hears(x, y);
-      this.witness(file, what, x, y, victim);
+      witness(this, file, what, x, y, victim);
       return;
     }
     const before = file.did.get(what) ?? Number.NEGATIVE_INFINITY;
@@ -380,102 +332,16 @@ export class Police implements Office {
     return hasRoom(this, file);
   }
 
-  // --- Somebody calls ---
+  // --- Somebody calls: see `police/calls.ts` ---
 
-  /** Somebody on the street saw it, and wants to call. Not everybody does. */
-  private witness(file: File, what: Crime, x: number, y: number, victim: Walker | null) {
-    const { force, now } = this;
-    const { call, heat } = CRIMES[what];
-    if (!force || call === 0 || now < file.quiet) return;
-    file.quiet = now + QUIET;
-    const calls = file.who.flashy ? 1 : force.calls * this.beat({ x, y }).calls;
-    if (this.dice() >= calls || this.calls.some((c) => c.about === file.who)) return;
-    // Somebody is on their way there already.
-    if (this.jobs.some(({ place }) => between(place, { x, y }) < SAME)) return;
-    if (this.units.some((u) => u.place && between(u.place, { x, y }) < SAME)) return;
-    const able = this.town.flow.people.walkers.filter((w) => {
-      if (w === victim || w.duty || w.hurt || w.foe || NOT_THEM.has(w.kind.name)) return false;
-      if (["fly", "lie", "work", "fight", "call"].includes(w.state)) return false;
-      return Math.hypot(w.x - x, w.y - y) < call && this.clear(w, { x, y });
-    });
-    // One of those who stood close, so there is a chance to stop them.
-    const near = able.sort((p, q) => between(p, { x, y }) - between(q, { x, y })).slice(0, CLOSEST);
-    const w = near[Math.floor(this.dice() * near.length)];
-    const long = file.who.flashy ? FULL_BAG.call : CALL;
-    if (w) this.calls.push({ w, about: file.who, heavy: heat > 1, x, y, since: now, t: 0, long });
-  }
-  /**
-   * People ran out of a shop there because of `who`, and this one of them calls as soon as they have their breath back. Nobody
-   * does when the police are on their way there already. Whether they call. Whoever stops them in time stops the call too.
-   */
   ranOut(who: Guest, w: Walker, x: number, y: number): boolean {
-    const { force, now } = this;
-    if (!force || who.police || this.calls.some((c) => c.about === who)) return false;
-    if (this.jobs.some(({ place }) => between(place, { x, y }) < SAME)) return false;
-    if (this.units.some((u) => u.place && between(u.place, { x, y }) < SAME)) return false;
-    this.fileOf(who).quiet = now + QUIET;
-    const about = { about: who, heavy: true, x, y };
-    this.calls.push({ w, ...about, since: now, t: 0, long: CALL, ran: true });
-    return true;
+    return ranOut(this, who, w, x, y);
   }
-  private phones() {
-    const { flow } = this.town;
-    const { people } = flow;
-    for (const c of [...this.calls]) {
-      const { w } = c;
-      const down = w.hurt || ["fly", "lie", "fight"].includes(w.state);
-      if (down || !people.walkers.includes(w) || this.now - c.since > HURRY) {
-        this.calls.splice(this.calls.indexOf(c), 1);
-        if (w.state === "call") people.hangUp(w);
-        continue;
-      }
-      if (w.state === "call") {
-        c.t += TICK;
-        if (c.t < c.long) continue;
-        this.calls.splice(this.calls.indexOf(c), 1);
-        people.hangUp(w);
-        this.reported(c, c.heavy);
-        continue;
-      }
-      const calm = w.state === "walk" || w.state === "stand" || (c.ran && w.state === "back");
-      if (calm && !w.dazed) {
-        // Whoever was scared in between begins again.
-        c.t = 0;
-        people.phones(w, c.about.hero);
-      }
-    }
+  reported(place: Place, heavy: boolean) {
+    return reported(this, place, heavy);
   }
-  /** Somebody told the police that something happened there. They send a car to look around (row 324). */
-  reported({ x, y }: Place, heavy: boolean) {
-    if (!this.force) return;
-    const left = this.force.sent + (heavy ? 1 : 0);
-    const next = this.now + this.force.wait * this.beat({ x, y }).wait;
-    this.jobs.push({ place: { x, y }, left, next });
-  }
-  /**
-   * Somebody points a gun at who works in a shop with its door there. That one calls, and tells what they look like. Only who
-   * is still around when the police come is wanted for it (row 324).
-   */
   heldUp(who: Guest, x: number, y: number) {
-    if (!this.force || who.police) return;
-    const at = this.now + HELD.calls;
-    this.sought.set(who, { x, y, at, told: false, until: at + HELD.lasts });
-  }
-  private seeks(eyes: readonly Eye[]) {
-    for (const [who, s] of this.sought) {
-      if (this.now > s.until || !this.town.guests.includes(who)) {
-        this.sought.delete(who);
-        continue;
-      }
-      if (this.now < s.at) continue;
-      if (!s.told) this.reported(s, true);
-      s.told = true;
-      const { hero } = who;
-      if (who.away || who.gone || between(hero, s) > HELD.far) continue;
-      if (!eyes.some((e) => spies(this, e, who))) continue;
-      this.sought.delete(who);
-      this.accuse(who, HELD.heat);
-    }
+    return heldUp(this, who, x, y);
   }
 
   // --- Every look, ten times a second ---
@@ -494,8 +360,8 @@ export class Police implements Office {
     }
     const eyes = allEyes(this);
     for (const who of guests) this.search(this.fileOf(who), eyes);
-    this.seeks(eyes);
-    this.phones();
+    seeks(this, eyes);
+    phones(this);
     for (const who of guests) this.holds(this.fileOf(who));
     this.follows();
     this.sends(force);
