@@ -32,12 +32,12 @@ function readAir(r: NearReader, near: Pick<Near, "air">) {
 }
 export const AIR: WirePart<"air"> = {
   near({ town }, _v, near, around) {
-    const { flying } = town;
+    const { flying } = town.systems.helicopters;
     near.air = flying && around.inside(flying, HEARD) ? flying : null;
   },
   pack: packAir,
   read: readAir,
-  hear({ chopper }, { air }) {
-    chopper.hears(air);
+  hear({ systems }, { air }) {
+    systems.helicopters.hears(air);
   },
 };

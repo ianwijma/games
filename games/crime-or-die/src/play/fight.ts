@@ -31,9 +31,9 @@ import type { Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import type { Piece } from "../shops/pieces";
 import type { Walker } from "../traffic/walker";
+import { BROAD } from "./airborne";
 import { isTank, paddingOf, trains } from "./army";
 import { boxesOf } from "./boxes";
-import { BROAD } from "./chopper";
 import { groupOf, nextOf, type Only, pickOf } from "./groups";
 import { carOf } from "./guest";
 import { APART } from "./height";
@@ -559,7 +559,7 @@ export class Fight extends Part {
   /** Everybody who stands on this floor, and how far away and which way that is. */
   private targets(reach: number): { far: number; to: number }[] {
     const { hero } = this.me;
-    const { flying } = this.me.town;
+    const { flying } = this.me.town.systems.helicopters;
     // Whoever aims at the helicopter with a thumb gets some help too.
     const { gun, mounted } = this.arm;
     const air = flying && !flying.falls && !this.me.company && gun && !mounted ? [flying] : [];
@@ -716,13 +716,13 @@ export class Fight extends Part {
       else if (stop.cart) town.trample(stop.cart, vx, vy, me);
       else town.dent(what as Parameters<typeof town.dent>[0], much(arm.car), vx, vy, me);
     }
-    if (air > 0) town.hitAir(air * arm.car, me);
+    if (air > 0) town.systems.helicopters.hit(air * arm.car, me);
     this.bang(outside);
     me.shake = Math.max(me.shake, 0.05 + arm.push * 0.008);
   }
   /** Metres over the ground to the police helicopter, when a bullet goes that way. Null: it goes past, or there is none. */
   private upTo({ x, y, dir }: Muzzle, reach: number): number | null {
-    const { flying } = this.me.town;
+    const { flying } = this.me.town.systems.helicopters;
     if (!flying || flying.falls || this.me.company) return null;
     const far = roundAhead(flying, BROAD, x, y, Math.cos(dir), Math.sin(dir));
     return far !== null && far < reach ? far : null;

@@ -107,7 +107,10 @@ const CITY = {
 };
 
 /** Of everything there is something close by and something far away. The small map shows 115 metres to the left and the right. */
-function worldOf(more: Partial<Record<string, unknown>> = {}, town: object = {}): World {
+function worldOf(
+  more: Partial<Record<string, unknown>> = {},
+  { flying = null, systems = {}, ...town }: Partial<Record<string, object | null>> = {},
+): World {
   const { hero, ...rest } = more;
   const own = {
     hero: { ...ME, dx: 0, dy: 1, car: null, rides: null, swims: false, ...(hero as object) },
@@ -122,8 +125,9 @@ function worldOf(more: Partial<Record<string, unknown>> = {}, town: object = {})
       finder: { areaAt: () => ({ name: "Mint Row" }) },
     },
     town: {
-      ...{ marinas: [], waterDoors: [], bags: [], closed: [], strips: [], flying: null },
-      ...{ ships: { all: [] }, systems: { races: { course: null } }, sea: { wind: [3, 4] } },
+      ...{ marinas: [], waterDoors: [], bags: [], closed: [], strips: [] },
+      ...{ ships: { all: [] }, sea: { wind: [3, 4] } },
+      systems: { races: { course: null }, helicopters: { flying }, ...systems },
       ...{ numbered: () => null, hasSiren: () => false, crewed: () => false },
       ...town,
     },
@@ -608,7 +612,7 @@ describe("the small map", () => {
     const every = read();
     expect(every).toEqual([
       ...["flow", "friends", "givers", "hits", "job", "loose", "ownBoat", "ownCars", "race"],
-      ...["town.bags", "town.closed", "town.flying", "town.strips"],
+      ...["town.bags", "town.closed", "town.strips"],
       "town.systems",
     ]);
     expect(first.filter((name) => !every.includes(name))).toEqual([

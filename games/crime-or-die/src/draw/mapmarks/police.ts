@@ -4,7 +4,7 @@
  */
 import { ofPolice } from "../../play/policecars";
 import type { Pin } from "../bigmap";
-import { AMBER } from "../law";
+import { AMBER } from "../lawcolours";
 import { busy, lawAt } from "../lawmark";
 import type { MarkPart } from "../markpart";
 

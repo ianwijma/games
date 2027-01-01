@@ -24,6 +24,7 @@ import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
 import { Blocks } from "../play/blocks";
 import { Casinos } from "../play/casinos";
+import { Helicopters } from "../play/chopper";
 import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
@@ -171,11 +172,12 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
     ...{ "systems.docks.cranes": "cranes", "systems.docks.doubts": "doubts" },
     "systems.docks.had": "had",
+    ...{ "systems.helicopters.air": "air", "systems.helicopters.told": "told" },
     "systems.banks.open": "tellers",
     "systems.holdups": "holdups",
     // The pieces of a page, in `room/mirror/`.
     ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
-    ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
+    ...{ "work.job": "job", "work.locked": "locked" },
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
@@ -405,8 +407,9 @@ const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).st
  * So each of them is here by name. Whoever adds one says why, and a reviewer agrees.
  *
  * - The docks of the host: who works a crane, and what hangs on it, is with the players. Where its hook hangs is in `mine` of `Works`.
+ * - The helicopters of the host: the one that flies is a kind of police. It is in the fingerprint there, as `police.chopper`.
  */
-const KEEPS_NOTHING = [Docks];
+const KEEPS_NOTHING = [Docks, Helicopters];
 const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
   Object.keys(o).every((name) => name === "town");
@@ -787,7 +790,7 @@ export function chases(town: Town, unit: Patrol, who: Visitor, out = false) {
 export const crewOf = ({ officers }: Patrol) =>
   officers.map(({ look, w }) => ({ kind: look.kind.name, w }));
 /** The helicopter over the town, or null. */
-export const flyingOver = ({ flying }: Town) => flying;
+export const flyingOver = ({ systems }: Town) => systems.helicopters.flying;
 /** What burns: bottles on the street, squares of a floor, and the fires that the fire brigade knows. */
 export const burning = ({ shells, spread }: Town) => ({
   ...{ pools: shells.pools, floors: spread.all, blazes: spread.blazes },

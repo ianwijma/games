@@ -20,6 +20,7 @@ import { CASINO } from "./hear/casino";
 import { CRIME } from "./hear/crime";
 import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";
+import { HELICOPTERS } from "./hear/helicopters";
 import { LIFE } from "./hear/life";
 import { MONEY } from "./hear/money";
 import { POLICE } from "./hear/police";
@@ -35,6 +36,7 @@ const LIST = [
   RACES,
   BREAKING,
   FIGHT,
+  HELICOPTERS,
   MONEY,
   BANKS,
   CRIME,

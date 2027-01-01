@@ -26,9 +26,10 @@ import { drawDealers } from "./dealers";
 import { drawEffects } from "./effects";
 import { drawBites, drawFronts } from "./fronts";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
+import { HELICOPTERS } from "./helicopters";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";
 import { drawGivers, drawHits, drawJob, drawWanted } from "./jobs";
-import { drawChopper, drawLasers, drawStrip } from "./law";
+import { drawLasers, drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
@@ -108,11 +109,7 @@ export const NAMED = {
     },
   },
   lasers: { street: ({ life, world, clock }) => drawLasers(life, world, clock) },
-  chopper: {
-    street: ({ life, world, clock }) => {
-      if (world.town.flying && !world.away) drawChopper(life, world.town.flying, clock);
-    },
-  },
+  chopper: HELICOPTERS,
   shells: { street: shells, below: inHall(shells) },
   shots: { street: shots, below: inHall(shots) },
   me: {
