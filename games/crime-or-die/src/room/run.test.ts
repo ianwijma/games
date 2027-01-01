@@ -1,21 +1,25 @@
-/** The rules of the days and the quota, without a city. */
+/** The rules of the days and the quota, without a city. Who did best and worst: `awards.test.ts`. */
 import { describe, expect, test } from "vitest";
 import { LENGTHS, quotaOf } from "../play/quota";
-import { noOwn } from "../play/upgrades";
+import { noOwn, noShared } from "../play/upgrades";
 import {
   bank,
   best,
   better,
   canForce,
   clockFor,
+  EVENING,
   elected,
   GOES,
-  highlights,
+  isDay,
   isWaiting,
+  LAST_CALL,
   type Member,
+  MORNING,
   newRun,
   noTally,
   PATIENCE,
+  PHASES,
   pick,
   type Row,
   type Run,
@@ -27,7 +31,6 @@ import {
   spend,
   step,
   VOTE,
-  worst,
 } from "./run";
 
 const NORMAL = { difficulty: "normal", growth: "step", minutes: 15 } as const;
@@ -64,9 +67,61 @@ describe("the quota", () => {
     const second = (difficulty: "easy" | "hard") => quotaOf(2, 1, { ...NORMAL, difficulty });
     expect([second("easy"), second("hard")]).toEqual([5500, 6500]);
   });
+
+  test("is never more than there is room for", () => {
+    const stack = { difficulty: "hard", growth: "stack" } as const;
+    expect(quotaOf(40, 8, stack)).toBeLessThan(1e9);
+    expect(quotaOf(200, 8, stack)).toBe(1e9);
+  });
+});
+
+test("how long everything takes, and from when to when a day is", () => {
+  expect([LAST_CALL, PATIENCE, GOES, VOTE, SETTLED]).toEqual([120, 60, 3, 15, 2]);
+  expect([MORNING, EVENING]).toEqual([8, 23]);
+});
+
+test("who roams free can always go out, and with days that is only by day", () => {
+  expect(isDay(null)).toBe(true);
+  expect(PHASES.map((phase) => isDay({ phase }))).toEqual([false, true, false, false]);
 });
 
 describe("a day", () => {
+  test("before the first one there is nothing, and a save has it in this order", () => {
+    const run = newRun(NORMAL, 100, 2);
+    const fields = {
+      ...{ rules: NORMAL, phase: "wait", day: 1, since: 100, until: 0, place: 0, picks: {} },
+      ...{ crew: 2, quota: 6250, banked: 0, total: 0, wallet: 0, line: [], heats: [], yes: [] },
+      ...{ report: null, sums: [], ups: noShared() },
+    };
+    expect(run).toEqual(fields);
+    expect(Object.keys(run)).toEqual(Object.keys(fields));
+    // The rules of the lobby can change after that, and those of this run do not.
+    expect(run.rules).not.toBe(NORMAL);
+  });
+
+  test("a teller takes whole dollars, nothing from who has nothing, and no more than there is room for", () => {
+    const ann = member("ann");
+    const run = open([ann]);
+    expect(brings(run, ann, 99.75)).toBe(99);
+    expect(ann.has.money).toBeCloseTo(0.75, 9);
+    expect(bank(run, ann)).toBe(0);
+    ann.has.money = -5;
+    expect([bank(run, ann), ann.has.money, run.banked]).toEqual([0, -5, 99]);
+    ann.has.money = 1;
+    expect([bank(run, ann), ann.has.money, run.banked]).toEqual([1, 0, 100]);
+    run.total = 1e9 - 10;
+    expect(brings(run, ann, 50)).toBe(50);
+    expect(run).toMatchObject({ banked: 150, total: 1e9, wallet: 150 });
+    expect(ann.has.tally).toMatchObject({ banked: 150, haul: 99 });
+  });
+
+  test("of who has no heat nobody knows any", () => {
+    const ann = member("ann");
+    const run = open([ann]);
+    step(run, 105, [ann]);
+    expect(run.heats).toEqual([0]);
+  });
+
   test("begins when everybody's device is in the city, or after a minute without them", () => {
     const [ann, bo] = [member("ann"), member("bo", { arrived: false })];
     const run = newRun(NORMAL, 100, 2);
@@ -226,6 +281,8 @@ describe("a night", () => {
     expect(step(run, from + 6 + GOES, [ann, bo, cy])).toBe("changed");
     // It is the next day already, and they know what for.
     expect(run).toMatchObject({ phase: "wait", day: 2, crew: 3, quota: 9000, yes: [] });
+    expect(run).toMatchObject({ since: from + 6 + GOES, until: 0, banked: 0, picks: {} });
+    expect([run.line, run.heats]).toEqual([[], []]);
     expect(step(run, from + 10, [ann, bo, cy])).toBe("dawn");
     expect(run).toMatchObject({ phase: "day", day: 2, crew: 3, banked: 0, total: 9000 });
     expect(run.quota).toBe(9000);
@@ -251,6 +308,9 @@ describe("a night", () => {
     const { run } = night();
     spend(run, 3500);
     expect(run).toMatchObject({ wallet: 5500, banked: 9000, total: 9000 });
+    // Nothing, or less than that, costs nothing.
+    for (const much of [0, -40, 0.4]) spend(run, much);
+    expect(run.wallet).toBe(5500);
     spend(run, 6500);
     expect(run.wallet).toBe(0);
   });
@@ -269,6 +329,10 @@ describe("a night", () => {
     // The next one costs more than there is.
     expect(better(run, has, "cars", 2)).toBe(false);
     expect(run).toMatchObject({ wallet: 1500, total: 9000, ups: { cars: 1 } });
+    // And after the third there is none, however rich they are.
+    run.wallet = 50_000;
+    expect([2, 3, 4].map((step) => better(run, has, "cars", step))).toEqual([true, true, false]);
+    expect(run).toMatchObject({ wallet: 36_000, ups: { cars: 3 } });
   });
 
   test("without a team they pay for themselves, and there is nothing to earn together", () => {
@@ -285,6 +349,56 @@ describe("a night", () => {
     expect(step(run, from + PATIENCE - 1, [ann, bo], { forced: true })).toBe("none");
     expect(step(run, from + PATIENCE, [ann, bo], { forced: true })).toBe("changed");
     expect(run).toMatchObject({ phase: "wait", day: 2 });
+  });
+
+  test("the owner goes on while the other one sleeps: they can say no more than that one vote", () => {
+    const { run, ann, bo, from } = night();
+    const terms = { homes: 4, owner: "ann" };
+    say(run, "ann", true);
+    step(run, from + PATIENCE, [ann, bo], { ...terms, forced: true });
+    expect(run).toMatchObject({ phase: "wait", day: 2, since: from + PATIENCE, yes: [] });
+    // To go on once does not say where: Bo still has the time of a vote for that.
+    const wakes = from + PATIENCE + 1;
+    expect(step(run, wakes, [ann, bo], { ...terms, forced: true })).toBe("changed");
+    pick(run, "ann", 2, 4);
+    expect(step(run, wakes + VOTE - 1, [ann, bo], { ...terms, forced: true })).toBe("none");
+    expect(step(run, wakes + VOTE, [ann, bo], terms)).toBe("dawn");
+    expect(run).toMatchObject({ phase: "day", day: 2, place: 2, crew: 2 });
+  });
+
+  test("only at night the owner can go on, and nobody goes on by themselves when all are gone", () => {
+    const { run, ann, bo, from } = night();
+    for (const phase of PHASES) {
+      expect(canForce({ phase, since: 100 }, 100 + PATIENCE), phase).toBe(phase === "night");
+    }
+    for (const m of [ann, bo]) m.here = false;
+    expect(step(run, from + 500, [ann, bo])).toBe("none");
+    expect(run).toMatchObject({ phase: "night", until: 0 });
+    // By day too: the quota is there, and it ends when its clock does.
+    const cy = member("cy");
+    const day = open([cy]);
+    brings(day, cy, 9000);
+    cy.here = false;
+    expect(step(day, 99 + DAY, [cy], { forced: true })).toBe("none");
+    expect(day.phase).toBe("day");
+    step(day, 100 + DAY, [cy]);
+    expect(day.phase).toBe("night");
+  });
+
+  test("a yes that should not be there ends nothing", () => {
+    // Nobody can say so then. But a save can have it, and that can be changed by hand.
+    const ann = member("ann");
+    const early = Object.assign(open([ann]), { yes: ["ann"] });
+    expect(step(early, 200, [ann])).toBe("none");
+    expect(early.phase).toBe("day");
+    const lost = open([ann]);
+    step(lost, 100 + DAY, [ann]);
+    lost.yes = ["ann"];
+    for (const later of [1, 10]) expect(step(lost, 100 + DAY + later, [ann])).toBe("none");
+    expect(lost).toMatchObject({ phase: "over", until: 0, day: 1 });
+    const rich = Object.assign(newRun(NORMAL, 100, 1), { banked: 9000 });
+    expect(say(rich, "ann", true)).toBe(false);
+    expect(rich.yes).toEqual([]);
   });
 });
 
@@ -357,6 +471,86 @@ describe("where a day begins", () => {
     step(run, 100 + SETTLED, [ann], four);
     expect(run.phase).toBe("day");
     expect(pick(run, "ann", 1, 4)).toBe(false);
+  });
+
+  test("two of them want something else: the one of the owner, whichever of the two that is", () => {
+    for (const [owner, place] of [
+      ["ann", 1],
+      ["bo", 3],
+    ] as const) {
+      const team = [member("ann"), member("bo")];
+      const run = newRun(NORMAL, 100, 2);
+      const terms = { homes: 4, owner };
+      step(run, 100, team, terms);
+      pick(run, "ann", 1, 4);
+      pick(run, "bo", 3, 4);
+      step(run, 101, team, terms);
+      expect(step(run, 101 + SETTLED, team, terms)).toBe("dawn");
+      expect(run.place, owner).toBe(place);
+    }
+  });
+
+  test("whoever leaves while they vote has no say any more, and nobody waits for them", () => {
+    const [ann, bo, cy] = [member("ann"), member("bo"), member("cy")];
+    const run = newRun(NORMAL, 100, 3);
+    step(run, 100, [ann, bo, cy], four);
+    pick(run, "bo", 3, 4);
+    pick(run, "cy", 3, 4);
+    expect(step(run, 103, [ann, bo, cy], four)).toBe("none");
+    // Those two are gone before Ann said a thing. Then hers is the only one.
+    Object.assign(bo, { here: false });
+    Object.assign(cy, { here: false });
+    expect(step(run, 104, [ann, bo, cy], four)).toBe("none");
+    expect(run.until).toBe(100 + VOTE);
+    pick(run, "ann", 1, 4);
+    expect(step(run, 105, [ann, bo, cy], four)).toBe("changed");
+    expect(run.until).toBe(105 + SETTLED);
+    expect(step(run, 105 + SETTLED, [ann, bo, cy], four)).toBe("dawn");
+    // Their connection can come back any moment, so the quota still counts them.
+    expect(run).toMatchObject({ place: 1, crew: 3, quota: 7500 });
+  });
+
+  test("the owner is the one who left: as many votes for two of them is the first of those", () => {
+    const all = { ann: 3, bo: 1, cy: 3 };
+    expect(elected({ picks: all, place: 2 }, ["bo", "cy"], "ann")).toBe(1);
+    expect(elected({ picks: all, place: 2 }, ["ann", "bo"], "ann")).toBe(3);
+  });
+
+  test("whoever comes in while they vote counts for the quota, and the clock does not wait for them", () => {
+    const team = [member("ann"), member("bo")];
+    const run = newRun(NORMAL, 100, 2);
+    step(run, 100, team, four);
+    team.push(member("cy", { arrived: false }));
+    expect(step(run, 114, team, four)).toBe("none");
+    expect(run).toMatchObject({ until: 100 + VOTE, crew: 2 });
+    expect(step(run, 115, team, four)).toBe("dawn");
+    expect(run).toMatchObject({ crew: 3, quota: 7500 });
+  });
+
+  test("nobody is connected: it waits a minute for them, then as long as for a vote, and begins where it did", () => {
+    const ann = member("ann", { here: false });
+    const run = Object.assign(newRun(NORMAL, 100, 1), { place: 2 });
+    expect(step(run, 159, [ann], four)).toBe("none");
+    expect(run.until).toBe(0);
+    expect(step(run, 160, [ann], four)).toBe("changed");
+    expect(run.until).toBe(160 + VOTE);
+    expect(step(run, 160 + VOTE, [ann], four)).toBe("dawn");
+    expect(run.place).toBe(2);
+  });
+
+  test("with two safehouses there is something to say, and with one there is not", () => {
+    const team = [member("ann"), member("bo")];
+    const two = newRun(NORMAL, 100, 2);
+    expect(step(two, 100, team, { homes: 2 })).toBe("changed");
+    expect(pick(two, "ann", 0, 2)).toBe(true);
+    expect(pick(two, "bo", 1, 2)).toBe(true);
+    expect(step(two, 101, team, { homes: 2, owner: "bo" })).toBe("changed");
+    expect(step(two, 101 + SETTLED, team, { homes: 2, owner: "bo" })).toBe("dawn");
+    expect(two.place).toBe(1);
+    // In another city than yesterday there can be fewer of them.
+    const one = Object.assign(newRun(NORMAL, 100, 2), { place: 3 });
+    expect(step(one, 100, team, { homes: 1 })).toBe("dawn");
+    expect(one.place).toBe(0);
   });
 
   test("after a load they say it again, and the day still begins where it did", () => {
@@ -440,6 +634,8 @@ describe("what they did", () => {
       [6500, 2],
     ] as const) {
       expect(run.day).toBe(day);
+      // They are in there under the name they have now.
+      ann.name = `ANN ${day}`;
       ann.has.tally.crashes = 3;
       brings(run, ann, much);
       say(run, "ann", true);
@@ -447,29 +643,17 @@ describe("what they did", () => {
       say(run, "ann", true);
       for (const later of [1, 1 + GOES, 2 + GOES]) step(run, 200 * day + later, [ann]);
     }
-    expect(run.sums).toEqual([row("ann", { name: "ANN", banked: 13_500, haul: 7000, crashes: 6 })]);
+    const all = { name: "ANN 2", banked: 13_500, haul: 7000, crashes: 6 };
+    expect(run.sums).toEqual([row("ann", all)]);
   });
 
-  test("nobody gets a prize for nothing", () => {
-    expect([...best([row("ann", {})]), ...worst([row("ann", {})])]).toEqual([]);
-    const rows = [row("ann", { lost: 640, crashes: 1 }), row("bo", { haul: 2900 })];
-    expect(best(rows)).toEqual([{ title: "Biggest haul", who: "bo", id: "bo", value: "$2,900" }]);
-    expect(worst(rows).map((a) => a.value)).toEqual(["$640", "1 crash"]);
-  });
-
-  test("everybody has a highlight at the end, about what they did most", () => {
-    const rows = [
-      row("ann", { earned: 9000, haul: 2000, crashes: 2 }),
-      row("bo", { earned: 1000, haul: 1900, crashes: 12 }),
-      row("cy", {}),
-    ];
-    const all = highlights(rows);
-    expect(all.map((a) => [a.id, a.title])).toEqual([
-      ["ann", "Earned most"],
-      ["bo", "Worst driver"],
-      ["cy", "Earned most"],
-    ]);
-    expect(all[2]?.value).toBe("$0");
+  test("only the last forty who ever played are in it", () => {
+    const team = Array.from({ length: 42 }, (_, n) => member(`p${n}`));
+    const run = open(team);
+    brings(run, team[0] as Member, 100_000);
+    step(run, 100 + DAY, team);
+    expect(run.phase).toBe("night");
+    expect(run.sums.map((r) => r.id)).toEqual(team.slice(2).map((m) => m.id));
   });
 
   test("follows them to another seat", () => {
@@ -480,6 +664,10 @@ describe("what they did", () => {
     say(run, "ann", true);
     const moved = reseat(run, new Map([["ann", "p3"]]));
     expect([moved.sums[0]?.id, moved.report?.rows[0]?.id, moved.yes]).toEqual(["p3", "p3", []]);
+    // Before the first day there is nothing to take along. What somebody said about where it begins is asked again.
+    const fresh = newRun(NORMAL, 100, 1);
+    pick(fresh, "ann", 1, 4);
+    expect(reseat(fresh, new Map([["ann", "p3"]]))).toEqual(newRun(NORMAL, 100, 1));
   });
 });
 
@@ -496,6 +684,25 @@ describe("a save", () => {
     expect(readRun(saved())).toEqual(saved());
   });
 
+  test("has everything in the order of today, also after a load", () => {
+    const run = readRun(saved());
+    expect(Object.keys(run)).toEqual([
+      ...["rules", "phase", "day", "since", "until", "place", "picks", "crew"],
+      ...["quota", "banked", "total", "wallet", "ups"],
+      ...["line", "heats", "yes", "report", "sums"],
+    ]);
+    expect(Object.keys(run.rules)).toEqual(["difficulty", "growth", "minutes"]);
+    const report = ["day", "quota", "banked", "line", "heats", "rows"];
+    const person = ["id", "name", "earned", "banked", "haul", "lost", "downs", "crashes"];
+    person.push("arrests", "jump", "combo", "hits");
+    for (const one of [saved(), run]) {
+      expect(Object.keys(one.report)).toEqual(report);
+      for (const who of [one.report.rows[0], one.sums[0]]) {
+        expect(Object.keys(who)).toEqual(person);
+      }
+    }
+  });
+
   test("of before there was a choice has days of 15 minutes", () => {
     const old = saved();
     delete old.rules.minutes;
@@ -508,6 +715,47 @@ describe("a save", () => {
     expect(readRun(old)).toEqual(saved());
     const rich = { ...saved(), ups: { cars: 3, jobs: 1, damage: 0 } };
     expect(readRun(rich).ups).toEqual(rich.ups);
+  });
+
+  test("knows when the day ends, and at any other moment there is no such clock", () => {
+    const until = (phase: string) => readRun({ ...saved(), phase, until: 900 }).until;
+    expect(PHASES.map(until)).toEqual([0, 900, 0, 0]);
+  });
+
+  test("holds so much of everything, and no more", () => {
+    const one = (more: object) => ({ id: "ann", name: "ANN", ...noTally(), ...more });
+    const many = (n: number, what: unknown = 0) => Array(n).fill(what);
+    const limits: readonly [fits: object, not: object][] = [
+      [{ day: 1e6 }, { day: 1e6 + 1 }],
+      [{ place: 1000 }, { place: 1001 }],
+      [{ crew: 100 }, { crew: 101 }],
+      // Half an hour in half minutes, the end, and one more.
+      [{ line: many(62) }, { line: many(63) }],
+      [{ heats: many(62) }, { heats: many(63) }],
+      [{ yes: many(40, "ann") }, { yes: many(41, "ann") }],
+      [{ yes: ["a".repeat(80)] }, { yes: ["a".repeat(81)] }],
+      [{ sums: many(40, one({})) }, { sums: many(41, one({})) }],
+      [{ sums: [one({ id: "a".repeat(80) })] }, { sums: [one({ id: "a".repeat(81) })] }],
+      [{ sums: [one({ name: "a".repeat(64) })] }, { sums: [one({ name: "a".repeat(65) })] }],
+    ];
+    for (const [fits, not] of limits) {
+      expect(readRun({ ...saved(), ...fits })).toMatchObject(fits);
+      expect(() => readRun({ ...saved(), ...not }), Object.keys(not).join()).toThrow();
+    }
+  });
+
+  test("says what it misses", () => {
+    for (const odd of [null, 5, "run", []]) {
+      expect(() => readRun(odd)).toThrow("no run");
+      expect(() => readRun({ ...saved(), rules: odd })).toThrow("no run");
+      expect(() => readRun({ ...saved(), sums: [odd] })).toThrow("no row");
+      expect(() => readTally(odd)).toThrow("no tally");
+    }
+    // That there was no day before is no mistake.
+    expect(readRun({ ...saved(), report: null }).report).toBeNull();
+    for (const odd of [5, "report", []]) {
+      expect(() => readRun({ ...saved(), report: odd })).toThrow("no report");
+    }
   });
 
   test("is refused when anything in it is odd", () => {
