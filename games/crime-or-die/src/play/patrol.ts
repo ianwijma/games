@@ -3,14 +3,14 @@
  * a loose car that they drive themselves. They get out and run after somebody, get in again, look around, and take who they
  * have to the station. Who they go after says `police.ts`. No screen and no dice of its own.
  */
-import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
+import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import type { Gun } from "../features/army/types";
 import type { Look } from "../people/look";
 import type { Body } from "../traffic/body";
 import type { Walker } from "../traffic/walker";
 import { between, isAble, towards } from "./afoot";
-import { COMES, TANK, shooterFor } from "./army";
+import { COMES, shooterFor, TANK } from "./army";
 import type { OpenCar } from "./branch";
 import { noHands, type Way } from "./chase";
 import { carOf, type Guest } from "./guest";
@@ -18,17 +18,29 @@ import { free } from "./keptout";
 import { ARM, FREES, RIDE, WAR } from "./law";
 import type { Loose } from "./loose";
 import { pushOut } from "./nearby";
-import { OUTSIDE, PATROL, PUFF, REST, recruit, type Officer } from "./officer";
+import { type Officer, OUTSIDE, PATROL, PUFF, REST, recruit } from "./officer";
 import { drives, follows, strolls, taken } from "./patrol/driving";
-import { AWAY, FAST, FROM, JOG, LOOKS, NEVER, ROUNDS, SEARCHES, SPRINT, STEPS, TIRED } from "./patrol/numbers";
+import { enters, indoors, steps } from "./patrol/inside";
+import {
+  AWAY,
+  FAST,
+  FROM,
+  JOG,
+  LOOKS,
+  NEVER,
+  ROUNDS,
+  SEARCHES,
+  SPRINT,
+  STEPS,
+  TIRED,
+} from "./patrol/numbers";
 import { leansOut, shoots } from "./patrol/shooting";
 import { TICK } from "./patroltick";
 import type { Police } from "./police";
-import { ofArmy, policeCar, type PatrolName } from "./policecars";
+import { ofArmy, type PatrolName, policeCar } from "./policecars";
 import type { File } from "./policefile";
 import type { Premises, Spot } from "./premises";
 import { BODY } from "./shove";
-import { enters, indoors, steps } from "./patrol/inside";
 
 /** Metres from their post where they still wait for who comes, instead of running after them. */
 const POSTED = 14;
