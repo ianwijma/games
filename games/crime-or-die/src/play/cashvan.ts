@@ -15,7 +15,7 @@ import { takenBy } from "./drivers";
 import { type Guard, goHome, guardAt } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { JobDef, Jobs, Running } from "./jobs";
+import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
@@ -62,7 +62,7 @@ export class CashVan implements Running, Haul {
 
   constructor(
     private readonly town: Town,
-    private readonly jobs: Jobs,
+    private readonly jobs: JobCrew,
     /** Sacks in it. */
     private readonly total: number,
   ) {

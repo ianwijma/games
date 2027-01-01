@@ -8,7 +8,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { between, type Spot } from "./cargo";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK, TWO_STARS } from "./jobconsts";
-import type { JobDef, Jobs, Running } from "./jobs";
+import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import { beforeDealer, beforeShop, parks, parksNear } from "./stage";
@@ -43,7 +43,7 @@ export class Filming implements Running {
 
   constructor(
     private readonly town: Town,
-    private readonly jobs: Jobs,
+    private readonly jobs: JobCrew,
     private readonly total: number,
     private readonly enough: number,
   ) {

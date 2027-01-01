@@ -10,8 +10,8 @@ import { COMPACT_CARS } from "./compact";
 import { REALITY_CHECK } from "./filming";
 import type { Guest } from "./guest";
 import { SHIP_HAPPENS } from "./hijack";
-import type { JobCard, Who } from "./jobcard";
 import { TICK } from "./jobconsts";
+import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import { SNOW_DAY } from "./snowday";
@@ -20,21 +20,6 @@ import type { Day } from "./theday";
 import type { Town } from "./town";
 import { raised } from "./upgrades";
 
-/** One job. It stands at the end of the file that says how the job goes, and has a line in `LIST`. */
-export interface JobDef {
-  id: string;
-  card: JobCard;
-  giver: Who;
-  /**
-   * What somebody does while the others are at another step: the star makes trouble (`act`) while the rest films (`film`). So the list in the
-   * app has no line for it, and shows it at the line of the others.
-   */
-  aside?: Partial<Record<JobStep, JobStep>>;
-  /** What it says in the place of a step when nobody else is in it: alone nobody films you, so you do that yourself. */
-  alone?: Partial<Record<JobStep, JobStep>>;
-  /** They begin: there is so much to bring, and so much of it is enough. */
-  start: (town: Town, jobs: Jobs, total: number, enough: number) => Running;
-}
 /**
  * Every job, a line for each. **A new one goes at the end:** its place travels, and which cards a day has is a throw over this order. How to
  * make one is at the top of `jobcard.ts`.
@@ -188,33 +173,7 @@ export function jobsOf(
 export const ASKED = ["join", "leave", "go", "alone"] as const;
 export type Asked = (typeof ASKED)[number];
 
-/** One job as it goes on. */
-export interface Running {
-  readonly step: JobStep;
-  readonly brought: number;
-  readonly lost: number;
-  /** What they have and did not bring yet. */
-  readonly got: number;
-  /** Nothing is left to do. */
-  readonly done: boolean;
-  tick(): void;
-  sight(who: Guest): JobSight;
-  /** They want to do this. `on`: only for work, whether they still hold on. */
-  does(who: Guest, what: Does, on: boolean): void;
-  /** Whether nobody else can have this car. And what the hands at its wheel do. */
-  has(car: Loose): boolean;
-  drives(car: Loose): Steering;
-  /** Whether it is a part of the job: locked, or full of loot. */
-  keeps(car: Loose): boolean;
-  /** The car that nobody can get into, by its number. */
-  readonly locked: number;
-  /** Somebody is not in the crew any more. */
-  loses(who: Guest): void;
-  /** Everybody goes home. */
-  end(): void;
-}
-
-export class Jobs {
+export class Jobs implements JobCrew {
   /** What a day asks for: the pay follows from it. Null: they roam free, and then it is the first day for so many. */
   quota: number | null = null;
   /** Which day it is: the cards follow from it. Null: they roam free. */

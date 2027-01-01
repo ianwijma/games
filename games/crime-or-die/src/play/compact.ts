@@ -12,7 +12,7 @@ import { between, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { JobDef, Jobs, Running } from "./jobs";
+import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
@@ -50,7 +50,7 @@ export class CompactCars implements Running {
 
   constructor(
     private readonly town: Town,
-    private readonly jobs: Jobs,
+    private readonly jobs: JobCrew,
     private readonly total: number,
   ) {
     const { hall, kerbs } = this.picks();

@@ -12,7 +12,7 @@ import { isAboard, isClear } from "./crew";
 import { type Guard, guardAt, type Minds } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { JobDef, Jobs, Running } from "./jobs";
+import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import { isDoomed } from "./shipwreck";
@@ -100,7 +100,7 @@ export class Hijack implements Running {
 
   constructor(
     private readonly town: Town,
-    private readonly jobs: Jobs,
+    private readonly jobs: JobCrew,
     private readonly total: number,
   ) {
     const { ship, quay } = this.picks();

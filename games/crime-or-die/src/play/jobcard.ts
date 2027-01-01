@@ -6,6 +6,8 @@
  * 2. A line at the end of `LIST` in `jobs.ts`.
  * 3. Its picture in `room/jobscreens.tsx`, and what only this one shows. The compiler asks for it.
  * 4. Does it have a step with a new name? Then that word goes in `JobStep` of `jobsight.ts`.
+ * 5. Until the jobs have a folder of their own (part X03): its file in `typeCircles` of `structure.json`, below `play/jobs.ts`. Every job knows
+ *    the town, and the town has the list.
  *
  * A new one gives other cards on every day. So store the days in `jobcards.json` again, and only those, and add its name to
  * `room/lists.json`.
