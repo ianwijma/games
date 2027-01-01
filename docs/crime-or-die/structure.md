@@ -109,18 +109,18 @@ name at its own place in the step. Without state of its own it is no part, but f
 Some things are not a feature but one more of a kind. They get a list of their own (stage 5), so two people can add two of
 them side by side.
 
-| Family                      | Today                                                                                  | Later                                                         |
-| --------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Casino games                | Rules: one definition, a line in `casino/games.ts` and `makers.ts`. The rest: by name  | The same for the screen, the sound and the furniture          |
-| Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts` | The same                                                      |
-| Jobs for the group          | One file, a line in `play/jobs.ts`, and a picture in `room/`                           | The same                                                      |
-| Police units and their cars | One file and one line, in `play/branches.ts` or `play/policecars.ts`                   | The same                                                      |
-| Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                       | The same                                                      |
-| Phone apps                  | One file and one line, in `room/apps.tsx` or `designer/ownapps.tsx`                    | The same                                                      |
-| Map marks                   | One entry for both maps, and an ordered list for each: `draw/mapmarks.ts`              | The same                                                      |
-| Weapons                     | Rules, shops, words: a file and a line in `people/arms.ts`. Looks and sound: by name   | The same for the drawing and the sound                        |
-| Vehicles                    | One entry, and a drawing by the same name                                              | The same. New ones behind the last group of `FLEET`           |
-| Pins of the map             | A code for a whole city                                                                | One pin per island next to it                                 |
+| Family                      | Today                                                                                  | Later                                                |
+| --------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Casino games                | Rules: one definition, a line in `casino/games.ts` and `makers.ts`. The rest: by name  | The same for the screen, the sound and the furniture |
+| Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts` | The same                                             |
+| Jobs for the group          | One file, a line in `play/jobs.ts`, and a picture in `room/`                           | The same                                             |
+| Police units and their cars | One file and one line, in `play/branches.ts` or `play/policecars.ts`                   | The same                                             |
+| Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                       | The same                                             |
+| Phone apps                  | One file and one line, in `room/apps.tsx` or `designer/ownapps.tsx`                    | The same                                             |
+| Map marks                   | One entry for both maps, and an ordered list for each: `draw/mapmarks.ts`              | The same                                             |
+| Weapons                     | Rules, shops, words: a file and a line in `people/arms.ts`. Looks and sound: by name   | The same for the drawing and the sound               |
+| Vehicles                    | One entry, and a drawing by the same name                                              | The same. New ones behind the last group of `FLEET`  |
+| Pins of the map             | A code for a whole city                                                                | One pin per island next to it                        |
 
 **A new car that drives around by itself has no place yet.** The traffic picks only out of `VEHICLES`, the first group of `FLEET`, and one
 more in there gives all later vehicles another number. Nothing of that changes in this refactor.
