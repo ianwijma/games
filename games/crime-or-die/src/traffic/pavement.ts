@@ -3,16 +3,15 @@ import type { ZoneName } from "../map/settings";
 import type { Kind } from "../people/look";
 
 /** Metres of kerb from one place for a person to the next. */
-export const PLACE = 11;
+export const KERB_PLACE = 11;
 /** More than this many never walk at once. When a view holds more places, every place gets fewer. */
 export const MOST = 1100;
 /** How many one place gives on average, because some walk together. */
 export const TOGETHER = 1.5;
-export const TICK = 0.1;
 /** Metres from the kerb that people walk, one of these each. */
 export const LANES = [1.0, 1.6, 2.2, 0.7, 2.7];
 export const BODY = 0.35;
-/** And for two people who run into each other. What is left of the speed of the one who flew. */
+/** Who flies into somebody with this many metres per second or more hurts them both. What is left of their own speed then. */
 export const [CLASH, KEEPS] = [7, 0.65];
 /** Metres from the pavement to the door of a shop: over a car park that is a bit. How fast somebody walks that part. */
 export const [NEAR_DOOR, TO_DOOR] = [34, 1.8];

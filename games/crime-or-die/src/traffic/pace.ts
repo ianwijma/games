@@ -16,8 +16,8 @@ export const PACE: Record<
   tram: { top: 12.5, gain: 1.1, brake: 1.3 },
 };
 
-/** Seconds per step. What you see lies in between two steps. */
+/** Seconds per step, of the cars and of the people. What you see lies in between two steps. */
 export const TICK = 0.1;
 export const MOST_CARS = 900;
 /** Metres from one place in a lane to the next. Together 60 on a kilometre of street. */
-export const PLACE = 33;
+export const LANE_PLACE = 33;
