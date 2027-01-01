@@ -155,16 +155,18 @@ describe("what somebody does goes as a number", () => {
     expect(does).toEqual(placed(DOES));
     const asks = numbers(RACE_ASKS, 1, ({ page }, what) => page.me.asksRace(what));
     expect(asks).toEqual(placed(RACE_ASKS));
-    const hastes = numbers(HASTES, 5, ({ mirror, page }, haste) =>
-      mirror.leaves(page.me, { id: 9 } as never, { door: 1, who: 2, trip: 3, haste }),
-    );
+    const hastes = numbers(HASTES, 5, ({ mirror, page }, haste) => {
+      const who = { door: 1, who: 2, trip: 3, haste };
+      mirror.systems.callers.sees(page.me, { id: 9 } as never, who);
+    });
     expect(hastes).toEqual(placed(HASTES));
   });
 
   test("who leaves a shop before anybody knew which visit that was, as visit 0", () => {
     const { mirror, page, says } = open();
     for (const trip of [Number.NaN, 7]) {
-      mirror.leaves(page.me, { id: 9 } as never, { door: 1, who: 2, trip, haste: "walks" });
+      const who = { door: 1, who: 2, trip, haste: "walks" } as const;
+      mirror.systems.callers.sees(page.me, { id: 9 } as never, who);
     }
     expect(says().r).toEqual([
       ["leaves", 9, 1, 2, 0, 0],

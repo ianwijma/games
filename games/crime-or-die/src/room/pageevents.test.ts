@@ -51,7 +51,7 @@ function open() {
   hears(Town.prototype, "show");
   hears(mirror, "brawled", "remembers");
   hears(mirror.shells, "launch", "over");
-  hears(mirror.callers, "fled", "met");
+  hears(mirror.systems.callers, "fled", "met");
   /** What comes of it. */
   const makes = (e: TownEvent) => {
     said.length = 0;
@@ -179,7 +179,7 @@ describe("in and round a shop", () => {
     expect(makes({ ...e, shop: 6 })).toEqual([["met", 6, caller]]);
     expect(makes({ ...e, kind: "nobody" })).toEqual([]);
     expect(welcomes).toHaveBeenCalledTimes(1);
-    expect(mirror.callers).toBeDefined();
+    expect(mirror.systems.callers).toBeDefined();
   });
 
   test("everybody runs out of it, and a friend holds it up", () => {

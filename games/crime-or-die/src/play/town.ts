@@ -12,7 +12,7 @@ import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
-import type { Caller, Leaver } from "../shops/comings";
+import type { Caller } from "../shops/comings";
 import type { Company } from "../shops/company";
 import { asksSide } from "../shops/den";
 import type { Inside } from "../shops/inside";
@@ -372,10 +372,6 @@ export class Town {
   /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
   get shells(): Systems["shells"] {
     return this.systems.shells;
-  }
-  /** Who walks into a shop, and who comes out of it. Left behind too. */
-  get callers(): Systems["callers"] {
-    return this.systems.callers;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -1194,9 +1190,6 @@ export class Town {
   }
   opens(place: Inside) {
     return opens(this, place);
-  }
-  leaves(by: Guest, place: Inside, who: Leaver) {
-    return this.systems.callers.sees(by, place, who);
   }
   welcomes(shop: number, caller: Caller, door: number) {
     return welcomes(this, shop, caller, door);

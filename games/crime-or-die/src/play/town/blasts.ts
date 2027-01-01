@@ -22,7 +22,7 @@ import { CHAIN } from "./rubble";
 export function bang(town: Town, x: number, y: number, by: Guest | null = null) {
   if (by && by.shop !== 0) town.police.bares(by);
   town.police.crime(by, "shots", x, y);
-  if (by) town.callers.loud(by, 0, x, y);
+  if (by) town.systems.callers.loud(by, 0, x, y);
   town.lastBang = { x, y, at: town.now };
   // A whole burst is one fright.
   if (town.now - town.banged < 0.25) return;
