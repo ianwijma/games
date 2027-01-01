@@ -1,6 +1,6 @@
 /**
  * Small islands that together have every kind of block, pinned. `map.test.ts` has pins of whole cities, but those take long, are made once
- * for that file, and say nothing of what the code of a city does not eat. Here each test makes its own island, so a mistake that somebody
+ * for that file, and say nothing of what the code of a city does not eat. Here each test makes its own islands, so a mistake that somebody
  * plants in `lots/` shows. When one is red on purpose, `GENERATOR_VERSION` goes up: see `map.test.ts`.
  */
 import { expect, test, vi } from "vitest";
@@ -38,12 +38,26 @@ test.each<[string, Settings, built: string, more: number]>([
     { "hub-size": 2.6, airports: 0, malls: 500, schools: 500, "hospital-plots": 500 },
     ...(["DCZBRB", 339139862] as const),
   ],
+  // Far from the middle of the map, lower than the main island, and with big lots downtown.
+  [
+    "a second island",
+    {
+      ...{ "island-count": 2, "hub-size": 1.5, "island-size-min": 2.4, "island-size-max": 2.4 },
+      ...{ airports: 0, hilliness: "one-hill", "downtown-share": 30, "downtown-lot-width": 90 },
+    },
+    ...(["W3D4T4,NTE59D", 3574362219] as const),
+  ],
+  ["no variety", { "hub-size": 1.8, airports: 0, "building-variety": 0 }, "GB5NG6", 63864427],
 ])("%s", (seed, settings, built, more) => {
   const city = makeCity(withSettings({ ...ALONE, ...settings, seed }));
-  const [island] = city.islands;
-  const { lotPaths, shorePaths, airfields, places } = island ?? {};
   // What the code of a city leaves out.
-  const rest = { lotPaths: [...(lotPaths ?? [])], shorePaths, airfields, places };
-  const code = partCodesOf(city).find(({ layer }) => layer === "built")?.code;
-  expect([code, hashText(JSON.stringify(rest))]).toEqual([built, more]);
+  const rest = city.islands.map(({ lotPaths, shorePaths, airfields, places }) => ({
+    ...{ lotPaths: [...lotPaths], shorePaths, airfields, places },
+  }));
+  const codes = partCodesOf(city).filter(({ layer }) => layer === "built");
+  const now = [
+    codes.map(({ code }) => code).join(),
+    hashText(rest.map((o) => JSON.stringify(o)).join()),
+  ];
+  expect(now).toEqual([built, more]);
 });
