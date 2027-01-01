@@ -6,13 +6,14 @@ import { STEP } from "../../drive/car";
 import { levelsOf, roomOf } from "../../shops/floors";
 import type { Inside, Opened } from "../../shops/inside";
 import type { Lock } from "../../shops/roomparts";
+import type { Unit } from "../../shops/unit";
 import type { Indoors } from "../indoors";
 import { Part } from "../part";
 
 /** Seconds against a locked door before it gives way. */
 const KICK = 0.8;
 /** The building of a floor, without the number of the floor. */
-export const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
+const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
 
 export class Rooms extends Part<Indoors> {
   /** Rooms they rented or broke into: the floor and the number, for as long as they play. */
@@ -38,6 +39,13 @@ export class Rooms extends Part<Indoors> {
     this.unlock(one.key, one.number, "key");
     this.rented = { house: hotelKey(key), floor: one.floor, number: one.number };
     return true;
+  }
+  /** What their hotel says of itself on this floor: the number of their room, and where it is. Null: they have none in this building. */
+  saysWhere({ key, mall }: Unit): string | null {
+    const { rented } = this;
+    if (!mall?.hotel || !rented || rented.house !== hotelKey(key)) return null;
+    const floor = rented.floor === mall.level ? "this floor" : `floor ${rented.floor + 1}`;
+    return `Your room is ${rented.number}, on ${floor}`;
   }
   private unlock(floor: string, number: number, how: Opened) {
     this.keys.set(`${floor}#${number}`, how);
