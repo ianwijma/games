@@ -95,7 +95,9 @@ test("bodies, fires and what lies on deck go along with the ship (feedback 341)"
   if (!own) throw new Error("They are not on it");
   const lie = () => {
     const body = doll();
-    const flame = page.systems.shells.pools.find((p) => !p.behind && Math.abs(p.h - SHIP.deck) < 0.5);
+    const flame = page.systems.shells.pools.find(
+      (p) => !p.behind && Math.abs(p.h - SHIP.deck) < 0.5,
+    );
     const kit = page.systems.finds.all.find((d) => d.id === drop.id);
     if (!body || !flame || !kit) throw new Error("Something is gone");
     return {

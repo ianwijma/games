@@ -490,7 +490,9 @@ describe("in every step", () => {
     const asked: [string, number][] = [];
     const left = () => Math.round((FULL - me.vitals.health) / STEP);
     vi.spyOn(me.mess, "burns").mockImplementation(() => asked.push(["on them", left()]) > 0);
-    vi.spyOn(town.systems.shells, "holds").mockImplementation(() => asked.push(["petrol", left()]) > 0);
+    vi.spyOn(town.systems.shells, "holds").mockImplementation(
+      () => asked.push(["petrol", left()]) > 0,
+    );
     vi.spyOn(town.systems.oil, "heat").mockImplementation(() => {
       asked.push(["oil", left()]);
       return 7;
@@ -516,7 +518,9 @@ describe("in every step", () => {
       town,
     );
     me.mess.ignite(other.hero, 5);
-    const holds = vi.spyOn(town.systems.shells, "holds").mockImplementation((x) => x === other.hero.x);
+    const holds = vi
+      .spyOn(town.systems.shells, "holds")
+      .mockImplementation((x) => x === other.hero.x);
     step();
     expect([me.vitals.health, other.vitals.health]).toEqual([FULL, FULL]);
     other.waking.recover();

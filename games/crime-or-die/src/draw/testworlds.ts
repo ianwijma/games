@@ -407,7 +407,14 @@ function station(s: Studio, city: City, system: string, hour: number): Picture {
   // What flies and burns there, and an officer who came down after them.
   const { shop: hall, flow, fight: own } = me;
   town.systems.shells.pools.push({ x: x + 3, y, h, left: 5, by: null, shop: hall, wide: 2.6 });
-  town.systems.shells.launch(null, numberOfArm("rocket"), { x: x - 2, y, h, dir: 0 }, 9, me.near, hall);
+  town.systems.shells.launch(
+    null,
+    numberOfArm("rocket"),
+    { x: x - 2, y, h, dir: 0 },
+    9,
+    me.near,
+    hall,
+  );
   const trace = { x: x - 1, y, h, dir: 0.5, arm: 1, far: 5, car: null, hard: false };
   own.traces.push({ ...trace, first: true, since: town.now - 0.01 });
   const officer = flow.people.join(o.x, o.y, lookOf(CREW.officer, 2));
