@@ -214,6 +214,21 @@ describe("a car that somebody wants today", () => {
     expect([money(), day.head.wanted.cars.every((c) => c.sold)]).toEqual([[2900, 2000], true]);
   });
 
+  test("with dents everybody hears what was paid for it, and not what it is worth without them", () => {
+    const { drives, says, goes, money, wants } = start();
+    wants(["skarn", 2000], ["fulmine", 2900]);
+    goes(0.1);
+    drives("ann", "skarn", CHOP, { damage: 25 });
+    drives("bo", "fulmine", OTHER, { damage: 10 });
+    says("ann", ["sell"]);
+    says("bo", ["sell"]);
+    expect(wishes(goes(0.1))).toEqual([
+      ["ann", "skarn", 1500],
+      ["bo", "fulmine", 2610],
+    ]);
+    expect(money()).toEqual([1500, 2610]);
+  });
+
   test("in the press nobody wanted it, and it is still on the list", () => {
     const { day, drives, says, goes, money, wants } = start();
     wants(["skarn", 2000]);

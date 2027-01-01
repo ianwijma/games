@@ -161,6 +161,9 @@ describe("a wreck", () => {
     const { day, hides, hidden } = hunt();
     day.goes();
     const { cars } = day.head.wanted;
+    day.goes();
+    /** The dice of a tick in which nobody puts anything back. */
+    const quiet = [...day.sides];
     hides.mockClear();
     hidden.delete(1);
     hidden.delete(2);
@@ -169,8 +172,8 @@ describe("a wreck", () => {
     expect(hides.mock.calls.map(([k, name, island]) => [k, name, island])).toEqual([
       [1, cars[1]?.name, 1],
     ]);
-    // On which island: any with streets.
-    expect(day.sides[0]).toBe(2);
+    // On which island: any with streets. And no other dice: who hides it throws those.
+    expect(day.sides).toEqual([2, ...quiet]);
     expect(hides.mock.calls[0]?.[3]()).toBeCloseTo(1, 5);
     expect(day.head.wanted).toEqual({
       nr: 1,
@@ -179,7 +182,10 @@ describe("a wreck", () => {
     expect(about(events, "wanted").map((e) => e.wanted)).toEqual([day.head.wanted]);
     day.goes();
     expect(hides.mock.calls.map(([k]) => k)).toEqual([1, 2]);
+    expect(day.sides).toEqual([2, ...quiet]);
     expect(day.head.wanted.cars[2]).toEqual({ ...cars[2], ...spotOf(5) });
+    day.goes();
+    expect(day.sides).toEqual(quiet);
   });
 
   test("of one that was sold already nobody looks for", () => {
