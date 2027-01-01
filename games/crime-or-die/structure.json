@@ -279,6 +279,24 @@
       "level/names.ts": ["Names"]
     },
     "map/lots.ts": { "map/poly.ts": ["polyAt"] },
+    "map/settings.ts": {
+      "map/settings/kinds.ts": [
+        "AIRPORT",
+        "ChoiceSetting",
+        "NumberSetting",
+        "PARKS",
+        "Setting",
+        "Settings",
+        "SUBURBS",
+        "TextSetting",
+        "ToggleSetting",
+        "ULTRA",
+        "Value",
+        "ZONE_LABELS",
+        "ZoneName",
+        "ZONES"
+      ]
+    },
     "play/world.ts": {
       "play/boxes.ts": ["boxesOf"],
       "play/effects.ts": ["Effect"],

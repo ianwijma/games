@@ -18,6 +18,8 @@ const shown = (file, names, why) => names.map((name) => ({ file, name, why }));
 const HARBOUR = "src/map/harbour";
 const YARDS = "src/map/yards";
 const LANDMARKS = "src/map/landmarks";
+const DESIGNS = "src/map/designs";
+const SETTINGS = "src/map/settings";
 const AIR = "src/map/airplans";
 /** One plan of an airport, in a file of its own. */
 const airport = (file, about, names) => ({ from: AIR, to: `${AIR}/${file}`, about, names });
@@ -143,6 +145,53 @@ export const STEPS = {
       },
     ],
   },
+  // Before this each `DESIGNS.push(…)` became a list with a name by hand, and `DESIGNS` joins them.
+  designs: {
+    name: "Q2, the designs of the buildings",
+    moves: [
+      {
+        from: DESIGNS,
+        to: `${DESIGNS}/boxes`,
+        about:
+          "What a design is drawn with: a box, something small on the roof, and where a terrace fits.",
+        names: ["deck", "box", "roof"],
+      },
+      {
+        from: DESIGNS,
+        to: `${DESIGNS}/usual`,
+        about:
+          "The designs of every zone. Their place in `DESIGNS` of `map/designs.ts` never changes.",
+        names: ["USUAL"],
+      },
+      {
+        from: DESIGNS,
+        to: `${DESIGNS}/busier`,
+        about:
+          "The designs that came later, for the zones and for the themes. Their place in `DESIGNS` of `map/designs.ts` never changes.",
+        names: ["shop", "BUSIER", "rowOf", "KNOWN_FOR"],
+      },
+      {
+        from: DESIGNS,
+        to: `${DESIGNS}/special`,
+        about:
+          "The designs that stand in no zone, because something else puts them up. Their place in `DESIGNS` of `map/designs.ts` never changes.",
+        names: ["SIGNED", "PUT_UP", "CAMPUS", "PRISON"],
+      },
+    ],
+    exports: [
+      ...shown(
+        `${DESIGNS}/boxes`,
+        ["deck", "box", "roof"],
+        "It was private, and the lists are in other files now.",
+      ),
+      ...["usual USUAL", "busier BUSIER", "busier KNOWN_FOR", "special SIGNED"]
+        .concat(["special PUT_UP", "special CAMPUS", "special PRISON"])
+        .flatMap((one) => {
+          const [file, name] = one.split(" ");
+          return shown(`${DESIGNS}/${file}`, [name], "`designs.ts` joins them all.");
+        }),
+    ],
+  },
   landmarks: {
     name: "Q2, the plot of a landmark",
     moves: [
@@ -154,6 +203,28 @@ export const STEPS = {
         names: ["Plot"],
       },
     ],
+  },
+  // Before this the types and the zones went to `settings/kinds.ts` by hand. `settings.ts` hands those on, because 363 files take them.
+  // So did `settings/look.ts`: `map/index.ts` takes the whole of `settings.ts`, and then this moves nothing that is exported.
+  settings: {
+    name: "Q2, the settings of the zones",
+    moves: [
+      {
+        from: SETTINGS,
+        to: `${SETTINGS}/zones`,
+        about:
+          "The settings that every zone has, and those of the parks and the countryside. `MAP_SETTINGS` says where they come.",
+        names: [
+          ...["Shared", "isShared", "ZONE_START", "PARK_SETTINGS", "SPORT_SETTINGS", "wild"],
+          ...["FARM_SETTINGS", "zoneSettings"],
+        ],
+      },
+    ],
+    exports: shown(
+      `${SETTINGS}/zones`,
+      ["isShared", "zoneSettings"],
+      "It was private, and `MAP_SETTINGS` still asks it.",
+    ),
   },
 };
 
