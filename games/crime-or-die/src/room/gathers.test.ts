@@ -177,7 +177,7 @@ describe("from which distance", () => {
     const room = openSea();
     const { live, ann } = room;
     const { town } = live;
-    const slick = town.spills.oil.spill(SEA.x, SEA.y, 5);
+    const slick = town.systems.oil.spill(SEA.x, SEA.y, 5);
     const oil = (dx: number, dy: number) => {
       Object.assign(slick, at(dx, dy));
       // As if they never heard of it.
@@ -812,7 +812,7 @@ describe("what floats", () => {
 
   test("oil: only what they did not hear of yet, up to twelve patches", () => {
     const room = openSea();
-    const { oil } = room.live.town.spills;
+    const { oil } = room.live.town.systems;
     for (let k = 0; k < 14; k++)
       oil.spill(SEA.x + k, SEA.y + 4, 5, { lit: k - 1, burns: 40, old: 2 });
     const ids = () => idsOf(room.hears().oil);
@@ -835,7 +835,7 @@ describe("what they heard of before", () => {
     stands(room, "merrow", 7);
     for (let k = 0; k < 2; k++) {
       floats(room);
-      room.live.town.spills.oil.spill(SEA.x + k, SEA.y, 5);
+      room.live.town.systems.oil.spill(SEA.x + k, SEA.y, 5);
     }
     room.hears();
     const { told } = room.ann;
@@ -867,9 +867,9 @@ describe("what they heard of before", () => {
   test("a raft and oil are not forgotten either, when this message is about them", () => {
     const room = openSea();
     const { ann, live } = room;
-    const { rafts, spills } = live.town;
+    const { rafts, systems } = live.town;
     floats(room);
-    spills.oil.spill(SEA.x, SEA.y, 5);
+    systems.oil.spill(SEA.x, SEA.y, 5);
     const names = () => [-100_001, -200_001].map((key) => ann.told.get(key)?.times);
     const hears = (quiet: number) => {
       for (let k = 0; ann.told.size < 601; k++) ann.told.set(5000 + k, { times: 1, at: 0 });
@@ -1011,10 +1011,10 @@ describe("what they hear of themselves", () => {
       vi.spyOn(town.casinos, "view").mockImplementation((by) => (by === ann ? table : null)),
       vi.spyOn(town, "watched").mockImplementation((by) => (by === ann ? watched : null)),
       vi.spyOn(town, "barred").mockImplementation((by) => (by === ann ? [4, 5] : [])),
-      vi.spyOn(town, "jobOf").mockImplementation((by) => (by === ann ? job : null)),
+      vi.spyOn(town.systems.jobs, "sight").mockImplementation((by) => (by === ann ? job : null)),
       vi.spyOn(town.supplies, "bagsFor"),
     ];
-    vi.spyOn(town.jobs, "locked", "get").mockReturnValue(8);
+    vi.spyOn(town.systems.jobs, "locked", "get").mockReturnValue(8);
     town.supplies.drop("cash", { ...at(300, 0), h: 0 }, { much: 99, whose: "ann" });
     const own = { table, watched, barred: [4, 5], job, locked: 8 };
     expect(room.hears("ann")).toMatchObject(own);

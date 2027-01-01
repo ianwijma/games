@@ -5,7 +5,7 @@
  */
 import { HANDS_OFF, type Steering, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { between, type Spot } from "./cargo";
+import { between, type Spot } from "./between";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK, TWO_STARS } from "./jobconsts";
 import type { JobCrew, JobDef, Running } from "./jobdef";

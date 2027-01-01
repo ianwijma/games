@@ -62,7 +62,7 @@ export function kindles(
   by: Guest | null,
 ) {
   town.spread.light(x, y, h, shop, 1.1, 0.4, by);
-  if (shop === 0) town.spills.oil.light(x, y, 1.1, by);
+  if (shop === 0) town.systems.oil.light(x, y, 1.1, by);
 }
 /** They pull a container open that floats beside their boat. */
 export function unboxes(town: Town, by: Guest, box: Loose) {

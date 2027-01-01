@@ -123,7 +123,7 @@ function fallsOut(
 export function empties(town: Town, car: Loose) {
   if (car.aboard.length === 0) return;
   const burns = car.scared || car.fuse !== Infinity;
-  if (!burns && (town.ships.has(car) || town.passengers.has(car))) return;
+  if (!burns && (town.ships.has(car) || town.systems.ferrycars.keeps(car))) return;
   if (speedOf(car) > (burns ? 3 : 1.4)) return;
   car.next -= STEP;
   if (car.next > 0) return;

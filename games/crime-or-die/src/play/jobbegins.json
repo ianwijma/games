@@ -1,0 +1,443 @@
+{
+  "slow-money, how its guards look": ["", "", ""],
+  "snow-day, how its guards look": [
+    "3976060108 839440373 4049981407 1805212335",
+    "3976060108 839440373 4049981407 1805212335 4125429361 3024411318 1915466705",
+    "3976060108 839440373 4049981407 1805212335"
+  ],
+  "reality-check, how its guards look": ["", "", ""],
+  "compact-cars, how its guards look": [
+    "1805212335 4125429361",
+    "1915466705 3696835606 1793223687 759007017",
+    "1805212335 4125429361"
+  ],
+  "ship-happens, how its guards look": [
+    "3998597466 2141605927 2060641370 428950654",
+    "3998597466 2141605927 2060641370 428950654 3976060108 839440373 4049981407",
+    "3998597466 2141605927 2060641370 428950654"
+  ],
+  "swing-shift, how its guards look": [
+    "2798817156 2341943975 985095911 2061018623",
+    "2798817156 2341943975 985095911 2061018623 1391309382 3734309185 4050068179",
+    "2861130160 2336578729 985095911 2061018623"
+  ],
+  "where the snow lies": [
+    ["-615.76 25.37: 4", "-616.62 20.04: 4", "-598.78 41.55: 3", "-604.90 1.62: 3"],
+    [
+      "-615.76 25.37: 5",
+      "-616.62 20.04: 5",
+      "-612.41 24.83: 5",
+      "-598.78 41.55: 4",
+      "-604.90 1.62: 4",
+      "-616.74 3.52: 3"
+    ],
+    ["-379.71 -231.84: 4", "-385.02 -230.82: 4", "-363.84 -249.36: 3", "-403.56 -242.01: 3"]
+  ],
+  "slow-money, out on the land": [
+    {
+      "step": "find",
+      "state": "0 there, 0 lost, 0 on the way, locked",
+      "asks": "43 dice, 0 taken",
+      "end": "1176.07 -881.59",
+      "cars": ["vaultline 1574.21 -917.67 0.12 [168 170 182] theirs, stays"],
+      "guards": [],
+      "first": ["goal 1574.21 -917.67"],
+      "last": "the same"
+    },
+    {
+      "step": "stop",
+      "state": "0 there, 0 lost, 0 on the way, locked",
+      "asks": "81 dice, 0 taken",
+      "end": "-1058.50 412.92",
+      "cars": ["vaultline 8883.23 103.45 0.00 [168 170 182] theirs, stays"],
+      "guards": [],
+      "first": ["goal 8883.23 103.45"],
+      "last": "the same"
+    }
+  ],
+  "snow-day, out on the land": [
+    {
+      "step": "fetch",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "14 dice, 3 taken",
+      "end": "-1019.10 -270.32",
+      "cars": ["breadbox 1281.13 -596.20 -3.08 [232 112 156] free, stays"],
+      "guards": [
+        "-395.96 -59.68, 0.99 -0.16",
+        "-393.92 -48.26, 0.99 -0.16",
+        "-404.53 -56.27, 0.16 0.99",
+        "-408.08 -44.97, -0.16 -0.99"
+      ],
+      "first": ["goal 1281.13 -596.20", "place -396.19 -52.25", "looks \"powder\""],
+      "last": "the same"
+    },
+    {
+      "step": "fetch",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "86 dice, 1 taken",
+      "end": "2525.54 434.24",
+      "cars": ["breadbox 3281.84 1279.75 -2.79 [232 112 156] free, stays"],
+      "guards": [
+        "3292.38 1272.35, -0.35 0.94",
+        "3281.43 1268.50, -0.35 0.94",
+        "3293.64 1263.22, -0.94 -0.35",
+        "3285.55 1254.56, 0.94 0.35"
+      ],
+      "first": ["goal 3281.84 1279.75", "place 3286.02 1268.50", "looks \"powder\""],
+      "last": "the same"
+    }
+  ],
+  "reality-check, out on the land": [
+    {
+      "step": "camera",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "3 dice, 1 taken",
+      "end": "1170.53 -162.84",
+      "cars": ["packhorse 1507.35 -923.21 0.14 [52 120 214] free, stays"],
+      "guards": [],
+      "first": ["goal 1507.35 -923.21"],
+      "last": "the same"
+    },
+    {
+      "step": "camera",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "81 dice, 0 taken",
+      "end": "4735.63 1476.64",
+      "cars": ["packhorse 8888.23 103.45 0.00 [52 120 214] free, stays"],
+      "guards": [],
+      "first": ["goal 8888.23 103.45"],
+      "last": "the same"
+    }
+  ],
+  "slow-money": {
+    "two": {
+      "step": "find",
+      "state": "0 there, 0 lost, 0 on the way, locked",
+      "asks": "45 dice, 0 taken",
+      "end": "-331.50 -386.55",
+      "cars": ["vaultline -3.52 -496.46 -0.25 [168 170 182] theirs, stays"],
+      "guards": [],
+      "first": ["goal -3.52 -496.46"],
+      "last": "the same"
+    },
+    "five": {
+      "step": "find",
+      "state": "0 there, 0 lost, 0 on the way, locked",
+      "asks": "45 dice, 0 taken",
+      "end": "-331.50 -386.55",
+      "cars": ["vaultline -3.52 -496.46 -0.25 [168 170 182] theirs, stays"],
+      "guards": [],
+      "first": ["goal -3.52 -496.46"],
+      "last": "the same"
+    },
+    "two, elsewhere": {
+      "step": "find",
+      "state": "0 there, 0 lost, 0 on the way, locked",
+      "asks": "44 dice, 0 taken",
+      "end": "-442.77 458.33",
+      "cars": ["vaultline -1148.08 267.15 -0.11 [168 170 182] theirs, stays"],
+      "guards": [],
+      "first": ["goal -1148.08 267.15"],
+      "last": "the same"
+    }
+  },
+  "snow-day": {
+    "two": {
+      "step": "fetch",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "8 dice, 7 taken",
+      "end": "-1019.10 -270.32",
+      "cars": ["breadbox -225.54 230.66 3.00 [232 112 156] free, stays"],
+      "guards": [
+        "-629.74 32.28, -0.99 0.16",
+        "-631.78 20.86, -0.99 0.16",
+        "-621.17 28.87, -0.16 -0.99",
+        "-617.62 17.57, 0.16 0.99"
+      ],
+      "first": ["goal -225.54 230.66", "place -629.52 24.85", "looks \"powder\""],
+      "last": "the same"
+    },
+    "five": {
+      "step": "fetch",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "11 dice, 7 taken",
+      "end": "-1019.10 -270.32",
+      "cars": ["breadbox -225.54 230.66 3.00 [232 112 156] free, stays"],
+      "guards": [
+        "-629.74 32.28, -0.99 0.16",
+        "-631.78 20.86, -0.99 0.16",
+        "-621.17 28.87, -0.16 -0.99",
+        "-617.62 17.57, 0.16 0.99",
+        "-606.02 21.07, -0.99 0.16",
+        "-610.71 27.19, -0.16 -0.99",
+        "-612.39 16.73, 0.16 0.99"
+      ],
+      "first": ["goal -225.54 230.66", "place -629.52 24.85", "looks \"powder\""],
+      "last": "the same"
+    },
+    "two, elsewhere": {
+      "step": "fetch",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "8 dice, 3 taken",
+      "end": "-1019.10 -270.32",
+      "cars": ["breadbox -876.87 627.63 -0.54 [232 112 156] free, stays"],
+      "guards": [
+        "-372.38 -218.08, 0.19 0.98",
+        "-383.73 -215.69, 0.19 0.98",
+        "-376.04 -226.54, -0.98 0.19",
+        "-387.46 -229.74, 0.98 -0.19"
+      ],
+      "first": ["goal -876.87 627.63", "place -379.81 -218.07", "looks \"powder\""],
+      "last": "the same"
+    }
+  },
+  "reality-check": {
+    "two": {
+      "step": "camera",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "3 dice, 4 taken",
+      "end": "-25.90 -383.31",
+      "cars": ["packhorse -10.73 -16.47 1.40 [52 120 214] free, stays"],
+      "guards": [],
+      "first": ["goal -10.73 -16.47"],
+      "last": "the same"
+    },
+    "five": {
+      "step": "camera",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "3 dice, 4 taken",
+      "end": "-25.90 -383.31",
+      "cars": ["packhorse -10.73 -16.47 1.40 [52 120 214] free, stays"],
+      "guards": [],
+      "first": ["goal -10.73 -16.47"],
+      "last": "the same"
+    },
+    "two, elsewhere": {
+      "step": "camera",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "3 dice, 2 taken",
+      "end": "-25.90 -383.31",
+      "cars": ["packhorse -607.26 446.06 2.65 [52 120 214] free, stays"],
+      "guards": [],
+      "first": ["goal -607.26 446.06"],
+      "last": "the same"
+    }
+  },
+  "compact-cars": {
+    "two": {
+      "step": "yard",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "9 dice, 6 taken",
+      "end": "-569.40 747.18",
+      "cars": [
+        "thrumm -1060.96 473.74 1.00 [122 44 168] free, stays",
+        "skarn -1058.69 472.28 -2.14 [122 44 168] free, stays",
+        "thrumm -1067.76 478.14 -2.14 [122 44 168] free, stays",
+        "oxbow -1056.42 470.82 1.00 [122 44 168] free, stays",
+        "thrumm -1070.03 479.60 1.00 [122 44 168] free, stays",
+        "skarn -1069.43 463.16 -0.56 [122 44 168] free, stays"
+      ],
+      "guards": ["-1060.75 469.09, -0.54 -0.84", "-1072.23 476.20, -0.54 -0.84"],
+      "first": ["place -1062.61 474.46"],
+      "last": "the same"
+    },
+    "five": {
+      "step": "yard",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "14 dice, 9 taken",
+      "end": "-569.40 747.18",
+      "cars": [
+        "thrumm -377.70 -208.70 -1.76 [122 44 168] free, stays",
+        "skarn -369.75 -210.23 -1.76 [122 44 168] free, stays",
+        "thrumm -367.10 -210.74 -1.76 [122 44 168] free, stays",
+        "oxbow -364.44 -211.25 1.38 [122 44 168] free, stays",
+        "thrumm -370.67 -196.21 2.94 [122 44 168] free, stays",
+        "skarn -361.79 -211.76 -1.76 [122 44 168] free, stays",
+        "thrumm -395.77 -205.22 1.38 [122 44 168] free, stays",
+        "oxbow -398.42 -204.70 -1.76 [122 44 168] free, stays",
+        "thrumm -358.91 -198.59 2.94 [122 44 168] free, stays"
+      ],
+      "guards": [
+        "-369.03 -206.50, 0.19 0.98",
+        "-363.69 -207.32, 0.19 0.98",
+        "-361.07 -208.03, 0.19 0.98",
+        "-397.66 -200.78, 0.19 0.98"
+      ],
+      "first": ["place -378.11 -209.23"],
+      "last": "the same"
+    },
+    "two, elsewhere": {
+      "step": "yard",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "9 dice, 6 taken",
+      "end": "-569.40 747.18",
+      "cars": [
+        "thrumm -377.70 -208.70 -1.76 [122 44 168] free, stays",
+        "skarn -369.75 -210.23 -1.76 [122 44 168] free, stays",
+        "thrumm -367.10 -210.74 -1.76 [122 44 168] free, stays",
+        "oxbow -364.44 -211.25 1.38 [122 44 168] free, stays",
+        "thrumm -370.67 -196.21 2.94 [122 44 168] free, stays",
+        "skarn -361.79 -211.76 -1.76 [122 44 168] free, stays"
+      ],
+      "guards": ["-369.03 -206.50, 0.19 0.98", "-374.64 -195.41, -0.98 0.20"],
+      "first": ["place -378.11 -209.23"],
+      "last": "the same"
+    }
+  },
+  "ship-happens": {
+    "two": {
+      "step": "sea",
+      "state": "0 there, 0 lost, 0 on the way, locked",
+      "asks": "4 dice, 0 taken",
+      "end": "1789.48 -4088.87",
+      "cars": ["debtor 2875.51 -4100.27 0.81 [40 52 92] free, stays"],
+      "guards": [
+        "2838.91 -4131.05, -0.73 0.69",
+        "2857.89 -4126.96, 0.69 0.73",
+        "2861.17 -4108.47, 0.69 0.73",
+        "2878.04 -4104.58, -0.69 -0.73"
+      ],
+      "first": [
+        "ship 2875.51 -4100.27",
+        "goal 669.24 362.39",
+        "goal 1002.05 -3458.13",
+        "step \"boat\"",
+        "a ship, 0 gone"
+      ],
+      "last": "the same"
+    },
+    "five": {
+      "step": "sea",
+      "state": "0 there, 0 lost, 0 on the way, locked",
+      "asks": "7 dice, 0 taken",
+      "end": "1789.48 -4088.87",
+      "cars": ["debtor 2875.51 -4100.27 0.81 [40 52 92] free, stays"],
+      "guards": [
+        "2838.91 -4131.05, -0.73 0.69",
+        "2857.89 -4126.96, 0.69 0.73",
+        "2861.17 -4108.47, 0.69 0.73",
+        "2878.04 -4104.58, -0.69 -0.73",
+        "2883.77 -4090.34, -0.69 -0.73",
+        "2891.63 -4073.55, -0.73 0.69",
+        "2846.92 -4138.60, 0.73 -0.69"
+      ],
+      "first": [
+        "ship 2875.51 -4100.27",
+        "goal 669.24 362.39",
+        "goal 1002.05 -3458.13",
+        "step \"boat\"",
+        "a ship, 0 gone"
+      ],
+      "last": "the same"
+    },
+    "two, elsewhere": {
+      "step": "sea",
+      "state": "0 there, 0 lost, 0 on the way, locked",
+      "asks": "4 dice, 0 taken",
+      "end": "1789.48 -4088.87",
+      "cars": ["debtor 2875.51 -4100.27 0.81 [40 52 92] free, stays"],
+      "guards": [
+        "2838.91 -4131.05, -0.73 0.69",
+        "2857.89 -4126.96, 0.69 0.73",
+        "2861.17 -4108.47, 0.69 0.73",
+        "2878.04 -4104.58, -0.69 -0.73"
+      ],
+      "first": [
+        "ship 2875.51 -4100.27",
+        "goal -1197.12 373.65",
+        "goal 1002.05 -3458.13",
+        "step \"boat\"",
+        "a ship, 0 gone"
+      ],
+      "last": "the same"
+    }
+  },
+  "swing-shift": {
+    "two": {
+      "step": "seek",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "37 dice, 0 taken",
+      "end": "-15.22 -281.31",
+      "cars": [
+        "boxgrabber -255.98 -170.48 -0.16 [238 120 40] free, stays",
+        "goliard -276.92 -189.98 -0.16 [44 128 138] free, stays"
+      ],
+      "guards": [
+        "-289.78 -148.23, -0.62 0.79",
+        "-303.09 -188.67, 0.52 -0.85",
+        "-226.58 -151.43, -1.00 0.01",
+        "-302.91 -161.16, -0.51 -0.86"
+      ],
+      "first": [
+        "place -269.97 -170.16",
+        "goal -255.98 -170.48",
+        "goal -276.92 -189.98",
+        "clues [[\"colour\",0],[\"part\",1]]"
+      ],
+      "last": [
+        "place -269.97 -170.16",
+        "goal -255.98 -170.48",
+        "goal -276.92 -189.98",
+        "clues [[\"pile\",2],[\"beside\",0]]"
+      ]
+    },
+    "five": {
+      "step": "seek",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "75 dice, 0 taken",
+      "end": "-15.22 -281.31",
+      "cars": [
+        "boxgrabber -255.98 -170.48 -0.16 [238 120 40] free, stays",
+        "goliard -276.92 -189.98 -0.16 [44 128 138] free, stays",
+        "boxgrabber -283.74 -167.62 2.98 [238 120 40] free, stays",
+        "goliard -253.22 -200.89 2.98 [44 128 138] free, stays"
+      ],
+      "guards": [
+        "-289.78 -148.23, -0.62 0.79",
+        "-303.09 -188.67, 0.52 -0.85",
+        "-226.58 -151.43, -1.00 0.01",
+        "-302.91 -161.16, -0.51 -0.86",
+        "-291.91 -200.30, 1.00 0.08",
+        "-277.06 -191.13, -0.63 -0.78",
+        "-263.70 -170.71, -0.99 -0.13"
+      ],
+      "first": [
+        "place -269.97 -170.16",
+        "goal -255.98 -170.48",
+        "goal -276.92 -189.98",
+        "goal -283.74 -167.62",
+        "goal -253.22 -200.89",
+        "clues [[\"colour\",0]]"
+      ],
+      "last": "the same"
+    },
+    "two, elsewhere": {
+      "step": "seek",
+      "state": "0 there, 0 lost, 0 on the way",
+      "asks": "37 dice, 0 taken",
+      "end": "97.21 337.40",
+      "cars": [
+        "boxgrabber -306.36 658.69 -2.97 [238 120 40] free, stays",
+        "goliard -318.32 675.11 -2.97 [44 128 138] free, stays"
+      ],
+      "guards": [
+        "-309.93 701.02, -0.93 -0.37",
+        "-334.82 676.16, 0.16 -0.99",
+        "-276.73 679.97, -1.00 0.01",
+        "-353.07 670.24, -0.51 -0.86"
+      ],
+      "first": [
+        "place -320.13 661.23",
+        "goal -306.36 658.69",
+        "goal -318.32 675.11",
+        "clues [[\"colour\",0],[\"part\",2]]"
+      ],
+      "last": [
+        "place -320.13 661.23",
+        "goal -306.36 658.69",
+        "goal -318.32 675.11",
+        "clues [[\"pile\",2],[\"beside\",0]]"
+      ]
+    }
+  }
+}

@@ -9,12 +9,12 @@ import { bagOn, drawAim, drawFlame } from "./arms";
 import { drawDoll } from "./doll";
 import { drawPerson } from "./folk";
 import type { Blow, Pose } from "./folk/pose";
-import { sackOn } from "./jobs";
 import type { Life } from "./life";
 import { BUNK, HERO, inGown, lookOfMe } from "./looks";
 import { arrow, peeks } from "./marks";
 import type { Other } from "./other";
 import { metroOf } from "./others";
+import { sackOn } from "./sack";
 import { drawLean, seatOfMine } from "./seats";
 import { type Colour, PATTERN } from "./solids";
 

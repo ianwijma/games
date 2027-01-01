@@ -85,7 +85,7 @@ function start() {
     shatters: vi.spyOn(town.shards, "blast").mockImplementation(nothing),
     lights: vi.spyOn(town.shards, "lights").mockImplementation(nothing),
     spreads: vi.spyOn(town.spread, "light").mockImplementation(nothing),
-    oil: vi.spyOn(town.spills.oil, "light").mockImplementation(nothing as never),
+    oil: vi.spyOn(town.systems.oil, "light").mockImplementation(nothing as never),
     holed: vi.spyOn(town.spills, "hit").mockImplementation(nothing),
     ignite: vi.spyOn(town.mess, "ignite").mockImplementation(nothing),
     loud: vi.spyOn(town.systems.callers, "loud").mockImplementation(nothing),

@@ -1,0 +1,67 @@
+{
+  "about": "Only the code differs and the words are the same? Then the traffic drives differently, and not the ferry.",
+  "somebody waits at a landing for a whole round": [
+    "00 10 01 11 | - | ship 0, 0:0:3: 0000 | ship 1, no trip: empty | f657ef77ee5e",
+    "00 10 01 11 02 | - | ship 0, 0:0:3: 0000 | ship 1, no trip: empty",
+    "00 10 01 11 02 off off off off | - | ship 0, 0:0:3: empty | ship 1, no trip: empty",
+    "00! 10! 01! 11! 02! 10 00 off off off off | - | ship 0, 0:0:3: empty | ship 1, no trip: empty",
+    "01! 11! 02! 10 00 01 11 off off off | - | ship 0, 0:0:3: 11 | ship 1, no trip: empty",
+    "10 00 01 11 02 off off off | - | ship 0, 0:1:4: 11111 | ship 1, no trip: empty",
+    "10 00 01 11 02 off off | - | ship 0, 0:1:4: 11111 | ship 1, no trip: empty",
+    "10 00 01 11 02 < | - | ship 0, no trip: empty | ship 1, 1:0:4: 00000",
+    "10 00 01 11 02 | - | ship 0, no trip: empty | ship 1, 1:0:4: 00000"
+  ],
+  "at night on the other shore": [
+    "- | 00 off | ship 4, 4:1:4: empty | ship 5, no trip: empty | ff24352ea272",
+    "- | 00! 00 off | ship 4, 4:1:4: empty | ship 5, no trip: empty",
+    "- | 00! 00 | ship 4, 4:1:4: 0 | ship 5, no trip: empty",
+    "- | 00 | ship 4, 4:0:4: 00 | ship 5, no trip: empty",
+    "- | 00 | ship 4, 4:0:4: 00 | ship 5, no trip: empty",
+    "- | 00 | ship 4, no trip: empty | ship 5, no trip: empty",
+    "- | 00 | ship 4, no trip: empty | ship 5, 5:1:5: 1"
+  ],
+  "on a road where nobody comes by": [
+    "00 10 | - | ship 0, 0:0:3: 0000 | ship 1, no trip: empty | 3e46398cc8a1",
+    "00 10 01 off off off off | - | ship 0, 0:0:3: empty | ship 1, no trip: empty",
+    "00! 10! < off off | - | ship 0, 0:0:3: empty | ship 1, no trip: empty",
+    "< | - | ship 0, 0:1:4: 11 | ship 1, no trip: empty",
+    "00 | - | ship 0, 0:1:4: 11 | ship 1, no trip: empty",
+    "00 10 | - | ship 0, 0:1:4: 11 | ship 1, no trip: empty"
+  ],
+  "somebody comes when it leaves soon": [
+    "00! 00 10 | - | ship 0, 0:1:4: 11111 | ship 1, no trip: empty | b0dd4fa4305a",
+    "00 10 01 11 02 | - | ship 0, 0:1:4: 111111 | ship 1, no trip: empty",
+    "00 10 01 11 02 | - | ship 0, 0:1:4: 111111 | ship 1, no trip: empty",
+    "00 10 01 11 02 | - | ship 0, no trip: empty | ship 1, 1:0:4: 00000",
+    "00 10 01 11 02 | - | ship 0, no trip: empty | ship 1, 1:0:4: 00000",
+    "00 10 01 11 02 off off | - | ship 0, no trip: empty | ship 1, 1:0:4: 000"
+  ],
+  "somebody comes when it just came in": [
+    "00! 00 10 01 | - | ship 0, 0:1:4: empty | ship 1, no trip: empty | 6ed66e0f82dd",
+    "00! 10 01 11 02 12 | - | ship 0, 0:1:4: 1 | ship 1, no trip: empty",
+    "10 01 11 02 12 | - | ship 0, 0:1:4: 11 | ship 1, no trip: empty",
+    "10 01 11 02 12 | - | ship 0, 0:1:4: 11 | ship 1, no trip: empty"
+  ],
+  "somebody goes along": [
+    "00 10 | - | ship 0, 0:1:4: 11111 | ship 1, no trip: empty | 7d1096121a0a",
+    "00 10 01 11 02 | - | ship 0, 0:1:4: 11111 | ship 1, no trip: empty",
+    "- | - | ship 0, 0:1:4: 11111 | ship 1, 1:0:4: 00000",
+    "- | nobody | ship 0, 0:1:4: 11111 | ship 1, no trip: empty",
+    "- | 00 10 01 11 02 | ship 0, 0:1:4: 11111 | ship 1, no trip: empty",
+    "- | 00 10 01 11 02 off off off off off | ship 0, 0:1:4: empty | ship 1, no trip: empty",
+    "- | 00! 10! 01 11! 02 10 < off off off off | ship 0, 0:1:4: empty | ship 1, no trip: empty"
+  ],
+  "back again": [
+    "- | 00 10 01 | ship 0, 0:0:4: 00000 | ship 1, no trip: empty | 72df7b6c1109",
+    "- | 00 10 01 11 02 | ship 0, 0:0:4: 00000 | ship 1, no trip: empty",
+    "- | - | ship 0, 0:0:4: 00000 | ship 1, 1:1:5: 11111",
+    "nobody | - | ship 0, 0:0:4: 00000 | ship 1, no trip: empty",
+    "00 10 01 | - | ship 0, 0:0:4: 00000 | ship 1, no trip: empty",
+    "00 10 01 off off off off off | - | ship 0, 0:0:4: empty | ship 1, no trip: empty",
+    "00! 10! 01 10 off off off off off | - | ship 0, 0:0:4: empty | ship 1, no trip: empty",
+    "00! 10! 01 10 11 off off off off | - | ship 0, 0:0:4: empty | ship 1, no trip: empty"
+  ],
+  "wants": ["3336536243652544356445645333425323263555", "1112212121221211122112212111112111121222"],
+  "trips of line 0": ["0:1:4", "1:0:4", "0:0:4", "1:1:5", "0:1:5", "1:0:5", "0:0:5", "1:1:6"],
+  "trips of line 2": ["4:1:4", "5:0:4", "4:0:4", "5:1:5", "4:1:5", "5:0:5", "4:0:5", "5:1:6"]
+}

@@ -286,6 +286,11 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **It keeps nothing either?** Then the fingerprint has an empty `docks: {}` that the base has not. Your class goes under `KEEPS_NOTHING` in `scenes/door.ts`, with the reason: where is what it
   knows? From then on nobody sees a `#private` field of it. The banks keep one field, so they have a line in `MOVED` and need none there.
 - **What a break forgets is not the same for all.** The oil (X08) has no `forgets` and no line: it counts from the last message about each patch, and ends by itself after 9 seconds.
+- **A class that is two features** is cut first. `Spills` was the oil and how a ship is lost (X08). Count what each method is about, and let each half ask the other through the town:
+  `this.town.systems.oil.spill(…)`. A line of `systems.ts` that did both becomes as many lines as it had halves, at the same place and in the order from inside. What moved goes back in the
+  fingerprint with a `!`: `"systems.oil": "spills!.oil"`. A counter that both need is one for each, under `WITHOUT`, with a test that they are equal: `room/spills.test.ts`.
+- **A type that hubs and other features ask too** is no `types.ts` of yours: then a feature would take it from a feature. `Patch` of the oil, with the two questions about it, is in `play/slick.ts`.
+  So `features/oil/` has no `types.ts`. It has no `sound.ts` either: the fire on the sea is one voice in the hum of all that burns.
 - **The rafts (X11) only forget `floats`** after a break, so where the town has them. The rafts themselves stay where they are until there is news.
 - **What lends something to a part keeps its shape.** `Machines` of a player holds a `yard`, and that is in the fingerprint with all that is in it. `MOVED` cannot put back what is gone. So
   the yard stayed, and only who makes it moved: `new Machines(yardOf(this))`.
@@ -515,7 +520,7 @@ place.** Ask for the least you need, in `draw/part.ts`:
 | Your function takes | What is in it                                                                                                                                           | An example                       |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | `Drawing`           | `life`, `world`, `others`, `clock`. In the metro there is no more than this                                                                             | `features/races/draw.ts`         |
-| `Street`            | That, and `view` (the edges of the screen), `camera`, `indoors` (the shop they are in), `level`, `passed` (seconds since the last picture), and `spray` | `oil` in `draw/drawers.ts`       |
+| `Street`            | That, and `view` (the edges of the screen), `camera`, `indoors` (the shop they are in), `level`, `passed` (seconds since the last picture), and `spray` | `features/oil/draw.ts`           |
 | `Looking`           | `life`, `clock`, `view`, `camera`, `indoors`, `level`. For who looks into a shop while nobody plays: then you need a `peek` too                         | `drawRooms` in `draw/indoors.ts` |
 
 ```ts
@@ -545,7 +550,7 @@ Which line is for whom:
 | `wayOut`, `waterDoors` | X25 safehouses |                                                                                        |
 | `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room/broken.ts`: see below                           |
 | `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                                    |
-| `oil`                  | X08 oil        | `oilLight` in `spill.ts`: `frame.ts` takes it                                          |
+| `oil`                  | X08 oil        | `oilLight` in `oillight.ts`: `frame.ts` takes it                                       |
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground |
 
 **`drawHoles` of `room/broken.ts` can go along with `fronts`:** nobody else takes it, and those three are exported. It draws windows that are out too, so ask X20 (glass) first. The

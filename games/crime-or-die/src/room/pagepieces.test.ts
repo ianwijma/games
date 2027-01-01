@@ -552,7 +552,7 @@ describe("oil on the sea", () => {
     ...{ id: 6, ...near(-9, 9), wide: 5, old: 10, lit: -1, burns: 50 },
     ...more,
   });
-  const all = ({ mirror }: Own) => mirror.spills.oil.all;
+  const all = ({ mirror }: Own) => mirror.systems.oil.all;
 
   test("new oil comes as the town said, and it is of nobody", () => {
     const own = open();
@@ -599,7 +599,7 @@ describe("oil on the sea", () => {
 
   test("oil that only this page knows goes with a message, when the page is there for nine seconds", () => {
     const own = open();
-    own.mirror.spills.oil.spill(HERE.x, HERE.y, 4);
+    own.mirror.systems.oil.spill(HERE.x, HERE.y, 4);
     own.mirror.now = 8.9;
     own.hears(100.1);
     expect(all(own)).toHaveLength(1);
@@ -797,19 +797,19 @@ describe("the job", () => {
 
   test("it is what the town said last", () => {
     const own = open();
-    expect(own.mirror.jobOf()).toBeNull();
+    expect(own.mirror.systems.jobs.sight()).toBeNull();
     own.hears(100.1, { job });
-    expect(own.mirror.jobOf()).toBe(job);
+    expect(own.mirror.systems.jobs.sight()).toBe(job);
     own.hears(100.2);
-    expect(own.mirror.jobOf()).toBeNull();
+    expect(own.mirror.systems.jobs.sight()).toBeNull();
   });
 
   test("what they take or put down is in their hands at once, and work is not", () => {
     const own = open();
-    const does = (...given: [Parameters<typeof own.mirror.jobDoes>[1], boolean?]) => {
+    const does = (...given: [Parameters<typeof own.mirror.systems.jobs.does>[1], boolean?]) => {
       own.hears(100.1, { job: { ...job, carries: given[0] !== "take" } });
-      own.mirror.jobDoes(own.me, ...given);
-      const { carries, can, part } = must(own.mirror.jobOf());
+      own.mirror.systems.jobs.does(own.me, ...given);
+      const { carries, can, part } = must(own.mirror.systems.jobs.sight());
       return [carries, can, part];
     };
     expect(does("take")).toEqual([true, "none", 0.5]);
@@ -821,8 +821,8 @@ describe("the job", () => {
 
   test("without a job there is nothing in their hands", () => {
     const own = open();
-    own.mirror.jobDoes(own.me, "take");
-    expect(own.mirror.jobOf()).toBeNull();
+    own.mirror.systems.jobs.does(own.me, "take");
+    expect(own.mirror.systems.jobs.sight()).toBeNull();
   });
 
   test("nobody gets into the car that is locked because of it", () => {
@@ -836,6 +836,14 @@ describe("the job", () => {
     expect(seats()).toEqual([true, true]);
     // One without a number is not the car with number 0.
     expect(own.mirror.hasSeat(own.mirror.free(must(FLEET[0]), [1, 2, 3], 0.5, 1, 2, 0))).toBe(true);
+  });
+
+  test("the very first car of a town can be the one that is locked", () => {
+    const cars = [car(1, { look: carLook({ was: 1 }) })];
+    const own = open({ cars });
+    expect(own.mirror.hasSeat(own.numbered(1))).toBe(true);
+    own.hears(100.1, { cars, locked: 1 });
+    expect(own.mirror.hasSeat(own.numbered(1))).toBe(false);
   });
 });
 
@@ -853,7 +861,12 @@ describe("after a break in the connection", () => {
     own.hears(100.1, { air, job: must(job), table: must(table), watched, barred: [4] });
     own.shows(100.1);
     mirror.forget();
-    const all = () => [mirror.jobOf(), mirror.tableOf(), mirror.watched(), mirror.barred()];
+    const all = () => [
+      mirror.systems.jobs.sight(),
+      mirror.tableOf(),
+      mirror.watched(),
+      mirror.barred(),
+    ];
     expect([mirror.systems.helicopters.flying, ...all()]).toEqual([air, job, table, watched, [4]]);
     own.shows(100.2);
     expect([mirror.systems.helicopters.flying, ...all()]).toEqual([air, job, table, watched, [4]]);

@@ -74,7 +74,7 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   Object.assign(hero, { car: null, rides: null });
   machines.holds = null;
 
-  const { shells, spills, ships, effects } = mirror;
+  const { shells, systems, ships, effects } = mirror;
   // Away from the cars, so nothing stops it.
   shells.launch(me, numberOfArm("rocket"), { ...HERE, h: 0, dir: -Math.PI / 2 }, 30, me.near, 0);
   numbered(10).sunk = 0.1;
@@ -94,7 +94,7 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   says(mirror, "roll", (c: Loose) => `${[7, 8, 9, 10].find((id) => numbered(id) === c)} rolls`);
   changes(must(shells.all[0]), "gone", "a rocket flies");
   changes(must(mirror.rafts.all[0]), "x", "a raft floats");
-  changes(must(spills.oil.all[0]), "old", "the oil gets wider");
+  changes(must(systems.oil.all[0]), "old", "the oil gets wider");
   changes(numbered(10), "sunk", "10 goes down");
   says(ships, "drags", (people: [], bags: []) => {
     return `decks, with ${people.length} people and ${bags === mirror.bags ? "the" : "other"} bags`;
@@ -151,7 +151,7 @@ describe("a page only shows it", () => {
     const burning = { id: 6, ...near(-9, 9), wide: 5, old: 20, lit: 5, burns: 50 };
     const beside = { ...burning, id: 7, ...near(-3, 9), lit: -1 };
     const { mirror } = open({ oil: [burning, beside] });
-    const { all } = mirror.spills.oil;
+    const { all } = mirror.systems.oil;
     const [first, next] = [must(all[0]), must(all[1])];
     const lit = first.lit;
     for (let k = 0; k < 60; k++) mirror.step();

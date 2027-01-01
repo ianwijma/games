@@ -256,7 +256,7 @@ export class Shells {
     this.pools.push({ x, y, h, left: POOL_BURNS, by: s.by, shop: s.shop, wide: POOL });
     if (this.pools.length > MOST_POOLS) this.pools.shift();
     if (s.shop !== 0) return;
-    if (Math.abs(h) < 1.5) town.spills.oil.light(x, y, POOL, s.by);
+    if (Math.abs(h) < 1.5) town.systems.oil.light(x, y, POOL, s.by);
     town.throughWindow(x, y, s.h, s.by);
     town.flash("glass", x, y);
     town.flow.people.alarm(x, y, 12);

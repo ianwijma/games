@@ -11,7 +11,7 @@
  */
 import type { PlayerId } from "@games/game";
 import type { ComponentType } from "react";
-import type { JobId } from "../play/jobs";
+import type { JobId } from "../play/jobsight";
 import type { World } from "../play/world";
 import type { Props } from "./apppart";
 import type { Buzz } from "./buzz";

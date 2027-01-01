@@ -94,7 +94,10 @@ round.loads(); // into a save and out of it again, with the head
   - It never hides anything: **every step of the way to the old place has to be free.** No field, also not an empty one, nothing
     that the door works out, nothing that is left out, and nothing that another rule put there. Otherwise the scene stops.
   - So `"races"` and `"old.races"` are fine when there is no `races` and no `old` any more. State that moved out of a thing that
-    is still there, such as `police`, cannot go back into it. Tell the lead: that needs a change here first.
+    is still there goes back into it with a `!` behind the name of that thing: `{ "systems.oil": "spills!.oil" }`.
+  - **Use the `!` only when a thing was cut in two** and the other half still stands where it stood, as the oil out of `spills`. The
+    scene stops when the name is taken in there. It also stops when the thing is not there, or is not written out at that place: what
+    goes into it would be seen by nobody. Does the other half move too, as `"systems.ships": "spills"`? Then that rule comes first.
   - A rule that found nothing in all scenes makes `play.mjs` fail, also with `--out`. Then the path is wrong, or it can go.
 - **There is a new field that is only a memo:** add it to group 3 of `WITHOUT`. That needs a reviewer who agrees, because from
   then on nobody guards it. A field that does say something about the game is a difference, and that is right.
