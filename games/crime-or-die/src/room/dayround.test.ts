@@ -445,6 +445,14 @@ describe("a day begins", () => {
     expect(day.live.town.supplies.home).toEqual(day.live.home);
   });
 
+  test("and after a load at the one of that day, so no gun lies close to there either", () => {
+    const { live } = new TestDay({ mode: "quota" }, twoHomes());
+    const { home } = live;
+    live.begins(1);
+    expect(live.home).not.toEqual(home);
+    expect(live.town.supplies.home).toEqual(live.home);
+  });
+
   test("as many votes for two: that of the owner counts", () => {
     const day = new TestDay({ mode: "quota" }, twoHomes());
     day.arrives();
