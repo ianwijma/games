@@ -3,7 +3,7 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, speedOf, type Steering } from "../drive/car";
+import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { hash, unit } from "../map/num";
 import { isHall } from "../shops/company";
 import { KNOWN } from "../shops/lawconsts";
@@ -14,13 +14,48 @@ import type { Branch, OpenCar, OwnCar } from "./branch";
 import type { Floor } from "./floor";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import { ALL_OUT, ALL_ROUND, ARM, CREEPS, FACE, FORCES, HIDES, HOLD, IN_STATION, LASTS, PAYS, RUNS, SLIPS, UNSEEN, WAR, WINDOW, WORN, beatOf, forHeat, type Beat, type Crime, type Force, type Strength } from "./law";
+import {
+  ALL_OUT,
+  ALL_ROUND,
+  ARM,
+  type Beat,
+  beatOf,
+  CREEPS,
+  type Crime,
+  FACE,
+  FORCES,
+  type Force,
+  forHeat,
+  HIDES,
+  HOLD,
+  IN_STATION,
+  LASTS,
+  PAYS,
+  RUNS,
+  SLIPS,
+  type Strength,
+  UNSEEN,
+  WAR,
+  WINDOW,
+  WORN,
+} from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import type { Patrol, Place } from "./patrol";
 import { TICK } from "./patroltick";
 import { fires, rammed, rams, targetFor } from "./police/aims";
 import { heldUp, phones, ranOut, reported, seeks } from "./police/calls";
+import {
+  accuse,
+  bares,
+  crime,
+  enraged,
+  forgets,
+  forgetsLooks,
+  handed,
+  provoked,
+  stolen,
+} from "./police/crimes";
 import { allEyes, bareIn, clear, hides, recognises, sees, spies } from "./police/eyes";
 import type { Call, Job, Office, Sought } from "./police/office";
 import { floorOf, hasRoom, inDen, watches } from "./police/premises";
@@ -32,7 +67,7 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
-import { accuse, bares, crime, enraged, forgets, forgetsLooks, handed, provoked, stolen } from "./police/crimes";
+
 /** The most players in the back of one car. */
 const SEATS = 2;
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
