@@ -2,15 +2,16 @@
  * What people look like from above: shoulders, a head with hair or a hat, and what they carry. Boxes, so
  * arms and legs really move and somebody who flies through the air turns over.
  */
-import { ARMS, type ArmId } from "../people/arms";
+import { type ArmId, armOf } from "../people/arms";
 import type { Item, Look } from "../people/look";
 import type { Tool } from "../people/temper";
+import { LOOKS } from "./armlooks";
 import { drawGun, GUNS } from "./arms";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
-const BAT = ARMS.findIndex((a) => a.id === "bat");
-const isGun = (tool: Tool): tool is Tool & ArmId =>
-  ["pistol", "shotgun", "rifle", "sniper", "rocket"].includes(tool);
+/** Who does not play has one of our guns, or something else to hit with. */
+const NAMES: ReadonlySet<string> = new Set(GUNS.values());
+const isGun = (tool: Tool): tool is Tool & ArmId => NAMES.has(tool);
 /** Of the letters on their back, and on the roof of their cars. */
 export const FBI_YELLOW: Colour = [255, 208, 50];
 
@@ -571,11 +572,12 @@ function batter(o: Solids, l: Look, blow: Blow | null, swing: number) {
   }
 }
 
-/** Both hands on a gun, straight ahead. It jumps back with every shot. */
+/** Both hands on a gun, straight ahead. It jumps back with every shot. How each is held is in `armlooks.ts`. */
 export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
   const w = 0.5 * l.size;
   const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];
-  if (id === "molotov" || id === "grenade" || id === "teddy") {
+  const { held = "long", steady = false, worn } = LOOKS[id] ?? {};
+  if (held === "throws") {
     // One arm back over the shoulder, and then forwards. What they throw is gone from there.
     const swing = blow ? Math.min(1, blow.part * 5) : 0;
     const hand: [number, number, number] = blow
@@ -588,15 +590,15 @@ export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
     if (!blow || swing < 0.6) drawGun(o, id, a, b, z + 0.04);
     return;
   }
-  const back = blow && id !== "flamer" ? 0.13 * Math.max(0, 1 - blow.part * 2.2) : 0;
-  if (id === "rocket") {
+  const back = blow && !steady ? 0.13 * Math.max(0, 1 - blow.part * 2.2) : 0;
+  if (held === "shoulder") {
     // It lies on the shoulder, with both hands under it.
     for (const s of [1, -1]) o.beam([0, s * w * 0.95, 1.24], [0.42 - back, 0.2, 1.3], 0.17, sleeve);
     o.box([0.32 - back, 0.52 - back], [0.1, 0.32], [1.2, 1.36], skin);
     drawGun(o, id, -0.5 - back * 2, 0.24, 1.44);
     return;
   }
-  if (id === "minigun") {
+  if (held === "hip") {
     // On the hip, one hand behind it and one on top. It trembles, and the barrels go round one place for every shot.
     const [kick, turn] = [back * 0.35, ((blow?.part ?? 0) * Math.PI) / 3];
     o.beam([0, w * 0.95, 1.22], [0.16 - kick, 0.3, 0.98], 0.17, sleeve);
@@ -606,11 +608,8 @@ export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
     drawGun(o, id, 0.2 - kick, 0.24, 0.86, 1, turn);
     return;
   }
-  if (id === "flamer") {
-    // Two bottles on the back.
-    for (const s of [0.16, -0.16]) o.round(-0.34, s, 0.15, [0.8, 1.5], [206, 66, 52]);
-  }
-  const long = id !== "pistol" && id !== "revolver";
+  worn?.(o);
+  const long = held === "long";
   // A long one lies against the shoulder, with one hand further along it.
   const [near, far] = long ? [0.22 - back, 0.56 - back] : [0.46 - back, 0.46 - back];
   const b = long ? 0.14 : 0;
@@ -655,6 +654,7 @@ export function figure(
   const { tool } = p;
   const mine = p.arm === undefined ? undefined : GUNS.get(p.arm);
   const gun = tool && isGun(tool) ? tool : mine;
+  const swings = tool === "bat" || (p.arm !== undefined && armOf(p.arm).swings);
   if (tool === "cane") {
     // Round and round with it, at whatever is there.
     const turn = Math.sin(p.clock * 11) * 1.5;
@@ -675,7 +675,7 @@ export function figure(
       );
     }
   } else if (gun) gunner(o, l, gun, p.blow ?? null);
-  else if (p.arm === BAT || tool === "bat") batter(o, l, p.blow ?? null, swing);
+  else if (swings) batter(o, l, p.blow ?? null, swing);
   else if (p.blow || tool) {
     // Without a blow they hold up their fists.
     const blow = p.blow ?? { part: 1, side: 1 as const };

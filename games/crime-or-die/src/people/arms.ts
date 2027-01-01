@@ -47,6 +47,8 @@ export type ArmId = Listed["id"];
 /** Those that somebody can find, and those that a shop has. */
 export type FoundArm = Extract<Listed, { found: object }>["id"];
 export type SoldArm = Extract<Listed, { sold: object }>["id"];
+/** Those that shoot bullets. */
+export type ShootingArm = Extract<Listed, { gun: { shot: "bullets" } }>["id"];
 /** What flies for a while before it does something, by the word that it has for that. */
 export type Flying = Extract<Listed, { gun: { flies: object } }>["gun"]["shot"];
 
