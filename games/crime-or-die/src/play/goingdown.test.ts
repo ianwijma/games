@@ -333,7 +333,7 @@ describe("in every step", () => {
     expect(asked()?.[3]).toBe(5);
     shop.mockRestore();
     // Oil that burns on the same spot hurts as well.
-    const oil = vi.spyOn(town.spills, "heat").mockReturnValue(7);
+    const oil = vi.spyOn(town.systems.oil, "heat").mockReturnValue(7);
     expect(now()).toEqual([
       [POOL_HURTS, 7],
       [2.5, 2.5],
@@ -367,7 +367,7 @@ describe("in every step", () => {
     const own = start();
     const { me, hero, town, seat } = own;
     const now = feels(own);
-    const heat = vi.spyOn(town.spills, "heat").mockReturnValue(7);
+    const heat = vi.spyOn(town.systems.oil, "heat").mockReturnValue(7);
     expect(now()).toEqual([[7], [2.5]]);
     expect(heat.mock.calls.at(-1)).toEqual([hero, false]);
     const flying = (z: number) => {

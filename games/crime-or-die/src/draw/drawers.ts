@@ -17,6 +17,7 @@
  * in the view `peek` when it has a `peek`. With each of its two neighbours it has to be in one picture, which may be another one for each:
  * `frames.test.ts` is red without it, because then nobody would see that they change places. What a drawer is and gets: `part.ts`.
  */
+import { HELICOPTERS } from "../features/helicopters/draw";
 import { HOLDUPS } from "../features/holdups/draw";
 import { RACES } from "../features/races/draw";
 import { drawFinds, drawPools, drawShells, drawShots } from "./arms";
@@ -28,21 +29,16 @@ import { drawBites, drawFronts } from "./fronts";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";
 import { drawGivers, drawHits, drawJob, drawWanted } from "./jobs";
-import { drawChopper, drawLasers, drawStrip } from "./law";
+import { drawLasers, drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
+import { OIL } from "./oil";
 import { drawOthers } from "./others";
 import type { Drawer, Drawing, Street } from "./part";
 import { drawRafts, drawStumps, holesIn } from "./piers";
-import { drawOil, drawOilFire } from "./spill";
 import { drawWaterDoors } from "./waterdoor";
 
-const oil = ({ life, world, view, clock }: Street) => {
-  const { spills } = world.town;
-  drawOil(life, spills, view);
-  drawOilFire(life, spills, view, clock);
-};
 const stumps = ({ life, world, view, clock }: Street) => {
   const { ground, rafts } = world.town;
   const { torn } = ground;
@@ -74,7 +70,7 @@ export const NAMED = {
       if (passed > 0) spray.draw(life.solids, world.town, camera, passed);
     },
   },
-  oil: { street: oil },
+  oil: OIL,
   stumps: { street: stumps },
   rafts: { street: ({ life, world, view }) => drawRafts(life, world.town.rafts, view) },
   mess: { street: mess, below: mess },
@@ -108,11 +104,7 @@ export const NAMED = {
     },
   },
   lasers: { street: ({ life, world, clock }) => drawLasers(life, world, clock) },
-  chopper: {
-    street: ({ life, world, clock }) => {
-      if (world.town.flying && !world.away) drawChopper(life, world.town.flying, clock);
-    },
-  },
+  chopper: HELICOPTERS,
   shells: { street: shells, below: inHall(shells) },
   shots: { street: shots, below: inHall(shots) },
   me: {

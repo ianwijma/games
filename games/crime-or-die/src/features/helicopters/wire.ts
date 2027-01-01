@@ -1,6 +1,6 @@
 /** The police helicopter, when it is close enough to see or hear. */
-import type { WirePart } from "../part";
-import type { Near, NearReader, NearWriter } from "./near";
+import type { WirePart } from "../../room/part";
+import type { Near, NearReader, NearWriter } from "../../room/wire/near";
 
 /** Metres outside of somebody's picture from where they hear it: you hear it before you see it. */
 const HEARD = 110;
@@ -32,12 +32,12 @@ function readAir(r: NearReader, near: Pick<Near, "air">) {
 }
 export const AIR: WirePart<"air"> = {
   near({ town }, _v, near, around) {
-    const { flying } = town;
+    const { flying } = town.systems.helicopters;
     near.air = flying && around.inside(flying, HEARD) ? flying : null;
   },
   pack: packAir,
   read: readAir,
-  hear({ chopper }, { air }) {
-    chopper.hears(air);
+  hear({ systems }, { air }) {
+    systems.helicopters.hears(air);
   },
 };

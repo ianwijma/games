@@ -1,17 +1,17 @@
 /** The attack helicopter of the army (feedback 231): when it comes, where its bullets land, and how to get away from them. */
 import { describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { numberOfArm } from "../people/arms";
-import { CREW, lookOf } from "../people/folk";
-import { TANK } from "./army";
-import type { Flying } from "./chopper";
-import { AFTER_FOOT, AIMS, BURST, HURTS } from "./gunship";
-import { AIR, ALL_OUT, ARMY } from "./law";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { numberOfArm } from "../../people/arms";
+import { CREW, lookOf } from "../../people/folk";
+import { TANK } from "../../play/army";
+import { AIR, ALL_OUT, ARMY } from "../../play/law";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { AFTER_FOOT, AIMS, BURST, HURTS } from "./rules-gun";
+import type { Flying } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });
@@ -30,8 +30,8 @@ function start(heat: number) {
 type Own = ReturnType<typeof start>;
 /** It is there, with its light on the player. */
 function lit(own: Own): Flying {
-  expect(own.until(40, () => own.town.flying?.sees === true)).toBeLessThan(40);
-  return own.town.flying as Flying;
+  expect(own.until(40, () => own.town.systems.helicopters.flying?.sees === true)).toBeLessThan(40);
+  return own.town.systems.helicopters.flying as Flying;
 }
 
 describe("who comes", () => {
@@ -39,7 +39,7 @@ describe("who comes", () => {
     for (const heat of [AIR, ALL_OUT]) {
       const own = start(heat);
       const air = lit(own);
-      const rains = vi.spyOn(own.town, "rains");
+      const rains = vi.spyOn(own.town.systems.helicopters, "rains");
       own.run(12);
       expect(air.army).toBe(false);
       expect(air.gun).toBe("off");
@@ -53,8 +53,8 @@ describe("who comes", () => {
     Object.assign(me.vitals.endless, { health: true });
     const old = lit(own);
     police.accuse(me, ARMY);
-    expect(until(30, () => town.flying !== old)).toBeLessThan(30);
-    expect(until(30, () => town.flying?.army === true)).toBeLessThan(30);
+    expect(until(30, () => town.systems.helicopters.flying !== old)).toBeLessThan(30);
+    expect(until(30, () => town.systems.helicopters.flying?.army === true)).toBeLessThan(30);
     expect(old.army).toBe(false);
   });
 });
@@ -118,11 +118,11 @@ describe("a bullet of it", () => {
     const own = start(ARMY);
     const { me, town, flow, seat } = own;
     const car = seat("merrow");
-    town.rains(car.x, car.y);
+    town.systems.helicopters.rains(car.x, car.y);
     expect(car.damage).toBeGreaterThan(2);
     const tank = town.free(vehicleOf(TANK), [94, 104, 62], 0.4, car.x, car.y, 0);
     me.hero.car = tank;
-    town.rains(tank.x, tank.y);
+    town.systems.helicopters.rains(tank.x, tank.y);
     expect(tank.damage).toBeLessThan(0.2);
     const [x, y] = [HERE.x + 9, HERE.y];
     const [passer, soldier] = [CREW.driver, CREW.soldier].map((kind) => {
@@ -130,8 +130,8 @@ describe("a bullet of it", () => {
       if (!w) throw new Error("no street");
       return Object.assign(w, { state: "stand", left: 60 });
     });
-    town.rains(x, y);
-    town.rains(x, y);
+    town.systems.helicopters.rains(x, y);
+    town.systems.helicopters.rains(x, y);
     expect(["fly", "lie"]).toContain(passer?.state);
     // They can run from it, but it does not hit them.
     expect(["fly", "lie"]).not.toContain(soldier?.state);
@@ -155,7 +155,7 @@ describe("bringing it down", () => {
     }
     expect(rockets).toBe(4);
     const down = police.now;
-    expect(until(4, () => town.flying === null)).toBeLessThan(4);
+    expect(until(4, () => town.systems.helicopters.flying === null)).toBeLessThan(4);
     const sees = () => {
       const { x, y } = me.hero;
       const file = police.fileOf(me);
@@ -163,9 +163,9 @@ describe("bringing it down", () => {
       file.last = { ...file.last, x, y, vx: 0, vy: 0 };
     };
     run(35, {}, sees);
-    expect(town.flying).toBeNull();
+    expect(town.systems.helicopters.flying).toBeNull();
     run(20, {}, sees);
-    expect(town.flying).not.toBeNull();
+    expect(town.systems.helicopters.flying).not.toBeNull();
     expect(police.now - down).toBeLessThan(62);
   });
 

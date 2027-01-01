@@ -8,8 +8,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
 import type { Rig } from "../features/docks/types";
+import type { Flying } from "../features/helicopters/types";
 import { hashText } from "../map/num";
-import type { Flying } from "../play/chopper";
 import type { Raft } from "../play/rafts";
 import type { Pool } from "../play/shells";
 import { SHIP } from "../play/vessel";
@@ -104,7 +104,7 @@ const REACHES: [
     110,
     ({ live }) => {
       const own = { ...flying };
-      vi.spyOn(live.town, "flying", "get").mockReturnValue(own);
+      vi.spyOn(live.town.systems.helicopters, "flying", "get").mockReturnValue(own);
       return own;
     },
     ({ air }) => (air ? 1 : 0),
@@ -177,7 +177,7 @@ describe("from which distance", () => {
     const room = openSea();
     const { live, ann } = room;
     const { town } = live;
-    const slick = town.spills.oil.spill(SEA.x, SEA.y, 5);
+    const slick = town.systems.oil.spill(SEA.x, SEA.y, 5);
     const oil = (dx: number, dy: number) => {
       Object.assign(slick, at(dx, dy));
       // As if they never heard of it.
@@ -696,7 +696,7 @@ describe("what lies, burns and hangs there", () => {
   test("the helicopter as it is", () => {
     const room = openSea();
     const own = { ...flying, ...at(9, 8), sees: true, falls: true };
-    vi.spyOn(room.live.town, "flying", "get").mockReturnValue(own);
+    vi.spyOn(room.live.town.systems.helicopters, "flying", "get").mockReturnValue(own);
     const { air } = room.hears();
     expect(air).toMatchObject({ ...at(9, 8), sees: true, falls: true, h: 9 });
   });
@@ -812,7 +812,7 @@ describe("what floats", () => {
 
   test("oil: only what they did not hear of yet, up to twelve patches", () => {
     const room = openSea();
-    const { oil } = room.live.town.spills;
+    const { oil } = room.live.town.systems;
     for (let k = 0; k < 14; k++)
       oil.spill(SEA.x + k, SEA.y + 4, 5, { lit: k - 1, burns: 40, old: 2 });
     const ids = () => idsOf(room.hears().oil);
@@ -835,7 +835,7 @@ describe("what they heard of before", () => {
     stands(room, "merrow", 7);
     for (let k = 0; k < 2; k++) {
       floats(room);
-      room.live.town.spills.oil.spill(SEA.x + k, SEA.y, 5);
+      room.live.town.systems.oil.spill(SEA.x + k, SEA.y, 5);
     }
     room.hears();
     const { told } = room.ann;
@@ -867,9 +867,9 @@ describe("what they heard of before", () => {
   test("a raft and oil are not forgotten either, when this message is about them", () => {
     const room = openSea();
     const { ann, live } = room;
-    const { rafts, spills } = live.town;
+    const { rafts, systems } = live.town;
     floats(room);
-    spills.oil.spill(SEA.x, SEA.y, 5);
+    systems.oil.spill(SEA.x, SEA.y, 5);
     const names = () => [-100_001, -200_001].map((key) => ann.told.get(key)?.times);
     const hears = (quiet: number) => {
       for (let k = 0; ann.told.size < 601; k++) ann.told.set(5000 + k, { times: 1, at: 0 });

@@ -259,7 +259,11 @@ function evening(side, { place, strength, heat, players, seed }) {
     if (rng.int(90) === 0) police.heldUp(who, x, y);
     if (rng.int(60) === 0) police.accuse(who, heat);
     if (rng.int(70) === 0) police.reported({ x: x + rng.next() * 90, y }, rng.int(2) === 0);
-    if (rng.int(80) === 0) town.hitAir(30, who);
+    if (rng.int(80) === 0) {
+      // A base from before part X14 has this on the town itself.
+      if (town.hitAir) town.hitAir(30, who);
+      else town.systems.helicopters.hit(30, who);
+    }
     const own = police.units.filter((u) => u.car);
     if (own.length > 0 && rng.int(80) === 0) town.dent(some(own).car, 60, 3, 0, who);
     if (own.length > 0 && rng.int(120) === 0) police.stolen(some(own).car, who);

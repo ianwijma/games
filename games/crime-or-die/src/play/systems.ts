@@ -14,11 +14,13 @@ import { Banks } from "../features/banks/rules";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Docks } from "../features/docks/rules";
+import { Helicopters } from "../features/helicopters/rules";
 import { Holdups } from "../features/holdups/rules";
 import { Races } from "../features/races/rules";
 import { Drivers } from "./drivers";
 import { FerryCars } from "./ferrycars";
 import type { Loose } from "./loose";
+import { Oil } from "./oil";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";
@@ -73,6 +75,8 @@ export const SYSTEM_CLASSES = {
   banks: Banks,
   holdups: Holdups,
   burglaries: Burglaries,
+  helicopters: Helicopters,
+  oil: Oil,
   ferrycars: FerryCars,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
@@ -91,7 +95,7 @@ type Owner = (town: Town) => Pick<Required<System>, "has">;
 /** The same for who steers it. */
 type Driver = (town: Town) => Pick<Required<System>, "has" | "wishOf">;
 
-/** Before anybody moves, between the waves and the ramps. The ships ask how long each of them burns, so the oil goes first. */
+/** Before anybody moves, between the waves and the ramps. The ships ask how long each of them burns, so that goes first. */
 export const BEGINS: readonly Step[] = [
   (town) => town.spills.begin(),
   (town) => town.ships.begin(),
@@ -110,7 +114,11 @@ export const BEFORE: readonly Step[] = [
   (town) => town.supplies.step(),
   (town) => town.systems.shells.step(),
   (town) => town.goesAdrift(),
+  // First it gets wider and its fire runs on. Then the ships leak more of it, catch fire and explode. And then it burns what lies in it,
+  // also what the ships just let go of.
+  (town) => town.systems.oil.step(STEP),
   (town) => town.spills.step(),
+  (town) => town.systems.oil.burns(),
   (town) => town.fall(),
   (town) => town.spread.step(STEP),
   (town) => town.blows.step(),

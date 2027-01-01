@@ -252,8 +252,8 @@ function race(s: Studio): Picture {
     friend(2, mate.x, mate.y, { state: "along", car: mate.id }),
     friend(3, x + 8, y + 5, { state: "swim", h }),
   ];
-  town.spills.oil.spill(x + 8, y + 2, 3);
-  const lit = town.spills.oil.spill(x - 8, y - 3, 3);
+  town.systems.oil.spill(x + 8, y + 2, 3);
+  const lit = town.systems.oil.spill(x - 8, y - 3, 3);
   s.run(0.3);
   lit.lit = 1;
   s.pretend(town.police, "has", (c) => c === law);
@@ -436,7 +436,7 @@ function pier(s: Studio): Picture {
   const loose = own.loosenedBy(found)[0] ?? [];
   town.rafts.launch(loose);
   for (const p of loose) own.tell(p.key, true);
-  town.spills.oil.spill(found.x + 5, found.y, 3).lit = 1;
+  town.systems.oil.spill(found.x + 5, found.y, 3).lit = 1;
   return s.shoot();
 }
 

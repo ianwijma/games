@@ -259,6 +259,109 @@ describe("what moved in the code", () => {
       expect(seen(new Thin(), { "all.races": "older" }).out).toEqual({ older: 1 });
     });
   });
+
+  describe("goes back into a thing that is still there, with a ! behind its name", () => {
+    const parted = () => ({ all: { oil: { lit: 1 } }, spills: { drips: 2 } });
+    const into = { "all.oil": "spills!.oil" };
+
+    test("and looks as it did before, with whoever knows it", () => {
+      const oil = { lit: 1 };
+      const spills = { drips: 2 };
+      const by = new WeakMap<object, number>([[oil, 7]]);
+      const old = seen({ by, spills: { ...spills, oil }, who: oil }, {}).out;
+      const now = { all: { oil }, by, spills, who: oil };
+      const { found, out } = seen(now, into);
+      expect(found).toEqual(["all.oil"]);
+      expect(out).toEqual(old);
+      expect(out).toEqual({
+        ...{ by: { "town.spills.oil": 7 }, spills: { drips: 2, oil: { lit: 1 } } },
+        who: "@town.spills.oil",
+      });
+      // A change in what moved is seen, and one in what stayed.
+      oil.lit = 1 + 1e-9;
+      expect(seen(now, into).out).not.toEqual(out);
+      oil.lit = 1;
+      spills.drips = 3;
+      expect(seen(now, into).out).not.toEqual(out);
+      // And nothing is changed in the thing itself.
+      expect(spills).toEqual({ drips: 3 });
+    });
+
+    test("also deeper, more than one, and into what another rule put there", () => {
+      const now = { a: { b: { c: 1 } }, x: 2, y: 3, z: { n: 4 } };
+      expect(seen(now, { x: "a!.b!.x", y: "a!.new.y" }).out).toEqual({
+        ...{ a: { b: { c: 1, x: 2 }, new: { y: 3 } }, z: { n: 4 } },
+      });
+      expect(seen(now, { z: "old", x: "old!.x", y: "old!.y" }).out).toEqual({
+        ...{ a: { b: { c: 1 } }, old: { n: 4, x: 2, y: 3 } },
+      });
+      // Into what took the place of something that moved away itself.
+      expect(seen(now, { a: "z", z: "a", x: "a!.x" }).out).toEqual({
+        ...{ a: { n: 4, x: 2 }, y: 3, z: { b: { c: 1 } } },
+      });
+      // The door works out something else there.
+      const snap = new Snap({ ...BARE, also: (o) => (o === now ? { more: 5 } : undefined) });
+      snap.before(now, { x: "a!.x" });
+      expect(snap.whole(now, "town")).toMatchObject({ a: { b: { c: 1 }, x: 2 }, more: 5 });
+    });
+
+    test("not when the name is taken in there, by whatever it is", () => {
+      const says = "MOVED puts all.oil at spills!.oil, but oil is taken by something else";
+      for (const oil of [{ lit: 1 }, {}, 0, null, undefined, [], () => 1]) {
+        const now = { ...parted(), spills: { drips: 2, oil } };
+        expect(() => seen(now, into)).toThrow(says);
+      }
+      const { all, spills } = parted();
+      const look = (shape: Partial<Shape>, moved: Record<string, string> = into) => {
+        const snap = new Snap({ ...BARE, ...shape });
+        snap.before({ all, spills, x: 1 }, moved);
+      };
+      const only = <T>(v: T) => ({ of: (o: object) => (o === spills ? v : undefined) });
+      expect(() => look({ also: only({ oil: 1 }).of })).toThrow(says);
+      expect(() => look({ without: only(new Set(["oil"])).of })).toThrow(says);
+      expect(() => look({}, { x: "spills!.oil.x", ...into })).toThrow(says);
+      expect(() => look({}, { x: "spills!.oil", ...into })).toThrow(
+        "MOVED names spills!.oil twice",
+      );
+      expect(() => look({})).not.toThrow();
+    });
+
+    test("not when there is no such thing, or the fingerprint does not write it out there", () => {
+      const says = "MOVED puts all.oil at spills!.oil, but spills is no thing that is written out";
+      const { all } = parted();
+      expect(() => seen({ all }, into)).toThrow(says);
+      for (const spills of [undefined, null, 0, "a", [1], [], new Map(), new Set(), () => 1]) {
+        expect(() => seen({ all, spills }, into)).toThrow(says);
+      }
+      // It moved away itself.
+      expect(() => seen(parted(), { spills: "old", ...into })).toThrow(says);
+      const now = parted();
+      const root = (v: object) => (o: object) => (o === now ? v : undefined) as never;
+      const shapes: Partial<Shape>[] = [
+        { without: root(new Set(["spills"])) },
+        { also: root({ spills: { drips: 2 } }) },
+        ...["a name", null].map((name) => ({
+          named: (o: object) => (o === now.spills ? name : undefined),
+        })),
+      ];
+      for (const shape of shapes) {
+        expect(() => new Snap({ ...BARE, ...shape }).before(now, into)).toThrow(says);
+      }
+      // It is written out somewhere else: by its own name, or earlier.
+      const names = new Map([[now.spills, "car 1"]]);
+      expect(() => new Snap(BARE, names).before(now, into)).toThrow(says);
+      const late = new Snap(BARE);
+      late.whole(now.spills, "first");
+      expect(() => late.before(now, into)).toThrow(says);
+    });
+
+    test("and never without a name in there, or the sign", () => {
+      expect(() => seen(parted(), { "all.oil": "spills!" })).toThrow("it has no name in there");
+      expect(() => seen(parted(), { "all.oil": "spills.oil" })).toThrow(
+        "but spills is taken by something else",
+      );
+    });
+  });
 });
 
 test("one number for a whole thing does not mind the order of its fields, at any depth, but that of a list", () => {

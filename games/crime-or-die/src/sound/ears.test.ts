@@ -407,7 +407,7 @@ describe("what goes on", () => {
     const { x, y } = at(0).hero;
     const patch = { id: 1, stamp: 0, x: x + 14, y, wide: 9, old: 60, lit: 5, burns: 60, by: null };
     // Of the town that runs it, so their page hears of it as well.
-    room.live.town.spills.oil.all.push(patch);
+    room.live.town.systems.oil.all.push(patch);
     run(0.6);
     expect(tin(0).loud("burning")).toBeGreaterThan(0.3);
     patch.lit = 60;

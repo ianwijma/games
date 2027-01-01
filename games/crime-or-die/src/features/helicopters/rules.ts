@@ -2,36 +2,21 @@
  * The police helicopter (rows 327 and 328). It flies round a light on the street, and that light follows whoever is wanted
  * most. Whoever stands in the light is seen, unless something hangs over them. It never shoots. Enough bullets or a few
  * rockets bring it down. See docs/crime-or-die/police.md. At heat 6 one of the army comes instead, and that one does shoot
- * (feedback 231): see `gunship.ts`. No screen.
+ * (feedback 231): see `rules-gun.ts`. No screen.
  */
-import { speedOf } from "../drive/car";
-import type { Branch } from "./branch";
-import { carOf, type Guest } from "./guest";
-import { Gunship } from "./gunship";
-import { AIR, ARMY } from "./law";
-import type { Police } from "./police";
-import type { File } from "./policefile";
+import { inBox, speedOf } from "../../drive/car";
+import { isSoldier } from "../../play/army";
+import type { Branch } from "../../play/branch";
+import { carOf, type Guest } from "../../play/guest";
+import { AIR, ARMY } from "../../play/law";
+import type { Loose } from "../../play/loose";
+import type { Police } from "../../play/police";
+import type { File } from "../../play/policefile";
+import type { Town } from "../../play/town";
+import { DENTS, Gunship, HURTS, TOUCH } from "./rules-gun";
+import type { Flying } from "./types";
 
 type Spot = { x: number; y: number };
-/** What a page has to know of it. */
-export interface Flying extends Spot {
-  /** Metres above the street, and where its nose points. */
-  h: number;
-  dir: number;
-  /** The middle of its light on the street. */
-  lx: number;
-  ly: number;
-  /** Whether it has somebody in its light now, and what is left of it, from 0 to 1. */
-  sees: boolean;
-  whole: number;
-  /** It was hit too often, and comes down. */
-  falls: boolean;
-  /** It is one of the army, with a gun: what that does now, and the spot in the street where its bullets come down. */
-  army: boolean;
-  gun: "off" | "aims" | "fires";
-  gx: number;
-  gy: number;
-}
 
 /** How high it flies, in metres. Higher, and on foot it would be outside of the picture. */
 export const HIGH = 9;
@@ -51,10 +36,52 @@ const [FROM, AWAY] = [190, 170];
 const FALL = 1.7;
 /** The explosion when it comes down, and what bringing it down pays. */
 const CRASH = { wrecks: 6, pushes: 12, spreads: false, pays: 1000 };
-/** Metres from its middle that a bullet or a rocket still hits. */
-export const BROAD = 1.9;
 
 const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * What the town has to do with a helicopter: where one is, what hits it, and what comes down from it. How it flies is below: that is a kind
+ * of police, and only they have it, as `police.chopper`. A page has a class of its own of this one, that knows what it heard.
+ */
+export class Helicopters {
+  // Nothing of it runs by itself: the police fly it, and everybody else calls it by name. So it has no line in the lists of `play/systems.ts`.
+  constructor(protected readonly town: Town) {}
+
+  /** The one over the town, when there is one. */
+  get flying(): Flying | null {
+    return this.town.police.chopper.flying;
+  }
+  /** A bullet or a rocket hits it. */
+  hit(much: number, by: Guest | null) {
+    const { town } = this;
+    const { chopper } = town.police;
+    const { flying } = chopper;
+    if (!flying || flying.falls) return;
+    town.show({ kind: "glass", x: flying.x, y: flying.y, h: flying.h, size: 1 });
+    chopper.hit(much, by);
+  }
+  /** A bullet out of that of the army comes down here (feedback 231). Whoever is on that spot feels it, player or not. */
+  rains(x: number, y: number) {
+    const { town } = this;
+    const near = (o: Spot) => Math.hypot(o.x - x, o.y - y) < TOUCH;
+    const cars = new Set<Loose>();
+    for (const g of town.guests) {
+      const { hero } = g;
+      if (g.shop !== 0 || g.away || g.gone || town.covered(g, x, y, hero.h)) continue;
+      const car = carOf(hero);
+      if (!car) {
+        if (near(hero)) g.mugged(HURTS, 0, 0, "army");
+      } else if (inBox(car, x, y, 0.2)) cars.add(car);
+    }
+    for (const car of cars) {
+      town.wears(car, DENTS);
+      town.flash("glass", x, y);
+    }
+    for (const w of town.flow.people.walkers) {
+      if (near(w) && !w.indoors && !isSoldier(w.kind.name)) town.punch(w, 50, 0, 0, null, true);
+    }
+  }
+}
 
 export class Chopper implements Branch {
   /** Null: there is none. */
