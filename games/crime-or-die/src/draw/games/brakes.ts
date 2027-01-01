@@ -1,4 +1,4 @@
-/** No Brakes, as it stands in a room. `arcadegame` is one too, and is in `shopthings.ts`: a bar has it as well. */
+/** No Brakes, as it stands in a room. `arcadegame` is one too, and is in `shopthings/service.ts`: a bar has it as well. */
 import { BLUE, cabinet, DARK, GOLD, NEON, pick, RED } from "../gameparts";
 import { type Colour, PATTERN } from "../solids";
 import type { Things } from "../thing";

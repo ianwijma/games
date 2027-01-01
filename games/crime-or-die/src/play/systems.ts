@@ -14,6 +14,7 @@ import { Banks } from "../features/banks/rules";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Docks } from "../features/docks/rules";
+import { Helicopters } from "../features/helicopters/rules";
 import { Holdups } from "../features/holdups/rules";
 import { Races } from "../features/races/rules";
 import { Drivers } from "./drivers";
@@ -72,6 +73,7 @@ export const SYSTEM_CLASSES = {
   banks: Banks,
   holdups: Holdups,
   burglaries: Burglaries,
+  helicopters: Helicopters,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {

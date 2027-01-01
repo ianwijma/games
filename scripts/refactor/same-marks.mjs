@@ -26,6 +26,11 @@ const EVERY = 30;
 const HEIGHTS = [700, 2990, 6000];
 /** To read these is no question: what comes of it shows in the picture. */
 const NOT_ASKED = new Set(["hero", "town", "focus"]);
+/**
+ * What moved into a system of the town, by the name that it had: on a base from before that it is the same question. Whoever moves something
+ * that a map asks adds it here. Then only its name is not compared any more, and what comes of it still is.
+ */
+const MOVED = new Map([["town.flying", "town.systems"]]);
 
 const { values, positionals: names } = parseArgs({
   allowPositionals: true,
@@ -44,7 +49,7 @@ function asked(of, log, path = "") {
     get(own, name) {
       const says = Reflect.get(own, name, own);
       if (typeof name !== "string") return says;
-      if (!NOT_ASKED.has(name)) log.add(path + name);
+      if (!NOT_ASKED.has(name)) log.add(MOVED.get(path + name) ?? path + name);
       if (name === "town" && path === "") {
         town ??= asked(says, log, "town.");
         return town;

@@ -8,8 +8,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
 import type { Rig } from "../features/docks/types";
+import type { Flying } from "../features/helicopters/types";
 import { hashText } from "../map/num";
-import type { Flying } from "../play/chopper";
 import type { Raft } from "../play/rafts";
 import type { Pool } from "../play/shells";
 import { SHIP } from "../play/vessel";
@@ -104,7 +104,7 @@ const REACHES: [
     110,
     ({ live }) => {
       const own = { ...flying };
-      vi.spyOn(live.town, "flying", "get").mockReturnValue(own);
+      vi.spyOn(live.town.systems.helicopters, "flying", "get").mockReturnValue(own);
       return own;
     },
     ({ air }) => (air ? 1 : 0),
@@ -696,7 +696,7 @@ describe("what lies, burns and hangs there", () => {
   test("the helicopter as it is", () => {
     const room = openSea();
     const own = { ...flying, ...at(9, 8), sees: true, falls: true };
-    vi.spyOn(room.live.town, "flying", "get").mockReturnValue(own);
+    vi.spyOn(room.live.town.systems.helicopters, "flying", "get").mockReturnValue(own);
     const { air } = room.hears();
     expect(air).toMatchObject({ ...at(9, 8), sees: true, falls: true, h: 9 });
   });

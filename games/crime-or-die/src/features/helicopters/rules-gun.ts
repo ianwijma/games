@@ -4,9 +4,9 @@
  * running stays ahead of it, and under a roof or a tree it does nothing. The helicopter of the police has no gun. Every number
  * is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
  */
-import type { Flying } from "./chopper";
-import { carOf, type Guest } from "./guest";
-import type { Police } from "./police";
+import { carOf, type Guest } from "../../play/guest";
+import type { Police } from "../../play/police";
+import type { Flying } from "./types";
 
 /** Seconds that the spot is only red, that a burst lasts, and from there to the next time. */
 export const [AIMS, BURST, RESTS] = [0.9, 1.6, 3.4] as const;
@@ -65,6 +65,9 @@ export class Gunship {
     if (this.bullet > 0) return;
     this.bullet += EVERY;
     const [way, far] = [police.dice() * Math.PI * 2, Math.sqrt(police.dice()) * WIDE];
-    police.town.rains(own.gx + Math.cos(way) * far, own.gy + Math.sin(way) * far);
+    police.town.systems.helicopters.rains(
+      own.gx + Math.cos(way) * far,
+      own.gy + Math.sin(way) * far,
+    );
   }
 }

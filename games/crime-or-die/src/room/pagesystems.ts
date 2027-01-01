@@ -31,6 +31,7 @@ import { BanksOnPage } from "../features/banks/page";
 import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { DocksOnPage } from "../features/docks/page";
+import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
@@ -56,6 +57,7 @@ export interface PageSystems extends Systems {
   readonly banks: BanksOnPage;
   readonly holdups: HoldupsOnPage;
   readonly burglaries: BurglariesOnPage;
+  readonly helicopters: HelicoptersOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -77,6 +79,7 @@ export const PAGE_CLASSES: {
   banks: BanksOnPage,
   holdups: HoldupsOnPage,
   burglaries: BurglariesOnPage,
+  helicopters: HelicoptersOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
@@ -92,7 +95,6 @@ interface Itself {
   slides(now: number, known: number): void;
   /** Pieces of it that are no system yet: see `mirror/piece.ts`. */
   readonly jetties: { floatOn(): void; forgets(): void };
-  readonly chopper: { flies(passed: number): void };
   readonly traffic: { forgets(): void; goes(now: number, known: number): void };
   readonly street: { forgets(): void; goes(now: number, known: number, passed: number): void };
 }
@@ -144,7 +146,7 @@ export const PICTURES: readonly PictureStep[] = [
   (page, now, _passed, known) => page.traffic.goes(now, known),
   (page, now, passed, known) => page.street.goes(now, known, passed),
   (page, now, _passed, known) => page.slides(now, known),
-  (page, _now, passed) => page.chopper.flies(passed),
+  (page, _now, passed) => page.systems.helicopters.flies(passed),
   (page, now) => page.systems.docks.swings(now),
 ];
 

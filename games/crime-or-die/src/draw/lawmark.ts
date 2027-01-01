@@ -1,6 +1,6 @@
 /** What the marks of the police, the army and the helicopter on the small map have in common. */
 import type { Pin } from "./bigmap";
-import { LAW } from "./law";
+import { LAW } from "./lawcolours";
 import type { Colour } from "./solids";
 
 export const lawAt = (o: { x: number; y: number }, colour: Colour = LAW): Pin => {

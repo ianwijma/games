@@ -4,7 +4,8 @@ import { FENCE, type Flotsam } from "../map/flotsam";
 import { pieceOf } from "../map/shore";
 import type { City, Island } from "../map/types";
 import { Packer } from "./gl";
-import { NO_ZONE, PROMENADE } from "./ground";
+import { PROMENADE } from "./ground/coast";
+import { NO_ZONE } from "./ground/triangles";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { SURFACE } from "./surfaces";
 

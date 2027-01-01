@@ -14,7 +14,6 @@ import { heightAt } from "../map/terrain";
 import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
 import type { Sits } from "../play/casinos";
-import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
 import { lastsFor, SWIMS } from "../play/effects";
@@ -32,7 +31,6 @@ import { UPS } from "../play/upgrades";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { type Company, shopId } from "../shops/company";
-import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
@@ -49,7 +47,6 @@ import { CasinoOnPage } from "./mirror/casino";
 import { FindsOnPage } from "./mirror/finds";
 import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
-import { HelicopterOnPage } from "./mirror/helicopter";
 import { JobOnPage } from "./mirror/jobs";
 import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
@@ -118,8 +115,6 @@ export class Mirror extends Town {
   readonly oils: OilOnPage = new OilOnPage(this);
   /** Where the loose parts of piers are in the town. */
   readonly jetties: RaftsOnPage = new RaftsOnPage(this);
-  /** The helicopter that is close by. */
-  readonly chopper: HelicopterOnPage = new HelicopterOnPage(this);
   /** The job that they are in. */
   readonly work: JobOnPage = new JobOnPage(this);
   /** Where they play, and who watches them there. */
@@ -889,13 +884,6 @@ export class Mirror extends Town {
   /** Only the town says who has flat tyres. */
   override spikes() {}
 
-  override get flying(): Flying | null {
-    return this.chopper.air;
-  }
-  override hitAir(much: number) {
-    if (this.chopper.air) this.flash("glass", this.chopper.air.x, this.chopper.air.y);
-    this.send(["air", Math.min(100, much)]);
-  }
   override mend(car: Loose) {
     super.mend(car);
     this.send(["mend", this.refTo(car)]);
