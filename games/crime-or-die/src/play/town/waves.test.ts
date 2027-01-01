@@ -2,6 +2,7 @@
 import { expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../../drive/car";
 import type { Loose } from "../loose";
+import { SYSTEM_CLASSES } from "../systems";
 import { at, guest, start } from "./testsea";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -64,6 +65,17 @@ test("who went over the water since the last step, and of the step before nobody
     [true, false],
     [false, false],
   ]);
+});
+
+test("every town has its own boats: who sailed and who tied one up in the one is nothing in the other", () => {
+  const { town, me, boat } = open();
+  const { boats } = town.systems;
+  const other = new SYSTEM_CLASSES.boats(town);
+  const own = boat(60, 5) as Loose;
+  boats.sails(own, HANDS_OFF);
+  town.moors(me, own, { x: 1, y: 2, rope: 0 });
+  expect([boats.sailed.size, boats.moored.size]).toEqual([1, 1]);
+  expect([other.sailed.size, other.moored.size]).toEqual([0, 0]);
 });
 
 test("what is close to anybody who plays", () => {
