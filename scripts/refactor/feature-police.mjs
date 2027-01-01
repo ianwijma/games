@@ -10,6 +10,7 @@
 // - `headquarters.ts`, `branch.ts`, `policecar.ts`, `policefile.ts` and `premises.ts`: what each kind of police knows of all of them. Only types
 // - `branches.ts` and `policecars.ts`: the two lists, in which the army and the helicopter stand too
 // - `law.ts`, `floor.ts`, `stationfloor.ts`, `stationplan.ts` and `stationwalk.ts`
+// - `sailing.ts`: the hit list finds its way over the water with it too
 // - the helpers `testpolice.ts` and `testlooks.ts`, and the tests of a patrol
 //
 // By hand, in the commits after it: the list of the cars, the paths in comments, `structure.json` and the documents, which the run lists.
@@ -19,8 +20,6 @@ import { planOf } from "./shared/plan.mjs";
 import { run } from "./shared/run.mjs";
 
 const HOME = "src/features/police";
-/** The cars of the police and the FBI, each in a small file of its own. */
-const CARS = ["riot", "van", "agents", "patrol", "boat"];
 
 export const PLAN = planOf({
   name: "X13, the police",
@@ -43,7 +42,7 @@ export const PLAN = planOf({
     ["src/play/beats", `${HOME}/rules-beats`],
     ["src/play/patrols", `${HOME}/rules-patrols`],
     ["src/play/cutters", `${HOME}/rules-cutters`],
-    ["src/play/sailing", `${HOME}/rules-sailing`],
+    ["src/play/patrolcars", `${HOME}/rules-cars`],
     // The other layers.
     ["src/play/world/caught", `${HOME}/player`],
     ["src/play/places/police", `${HOME}/places`],
@@ -60,7 +59,6 @@ export const PLAN = planOf({
     ["src/play/beats.test", `${HOME}/rules-beats.test`],
     ["src/play/patrols.test", `${HOME}/rules-patrols.test`],
     ["src/play/cutters.test", `${HOME}/rules-cutters.test`],
-    ["src/play/sailing.test", `${HOME}/rules-sailing.test`],
     ["src/play/caught.test", `${HOME}/player.test`],
     // Then whole chases, and those for more than one player.
     ["src/play/police.test", `${HOME}/rules.test`],
@@ -77,15 +75,6 @@ export const PLAN = planOf({
         "What the police put on the road, as everybody knows it: spikes, and the end of a bridge that they closed.",
       names: ["Strip", "Mouth"],
     },
-    ...CARS.map((name, k) => ({
-      from: `src/play/policecars/${name}`,
-      to: `${HOME}/rules-cars`,
-      ...(k === 0 && {
-        about:
-          "What the police and the FBI drive, a line for each. What a line is: `play/policecar.ts`. Their order, with those of the army in it: `play/policecars.ts`.",
-      }),
-      names: [name],
-    })),
   ],
 });
 
