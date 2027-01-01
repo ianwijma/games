@@ -38,35 +38,6 @@ export interface Buyer {
   shoes: boolean;
 }
 
-/** What is special about a weapon, for who does not have it yet. */
-const FEELS: Partial<Record<ArmId, string>> = {
-  pistol: "Shoots far",
-  smg: "Keeps on shooting",
-  shotgun: "Strong, but only close by",
-  molotov: "The ground burns where it lands",
-  grenade: "Throw it, and run",
-  rocket: "Blows up what it hits",
-  flamer: "Burns all before you",
-  minigun: "Hold it: it needs a moment. No running",
-  launcher: "Six grenades, as fast as you can",
-  fireworks: "Pretty, and it burns",
-  revolver: "Slow, but one is enough",
-  rifle: "Keeps on shooting, and far",
-  sniper: "Further than you can see. Slow",
-  teddy: "Throw it, and run far",
-};
-/** What goes in a weapon. */
-const FILLS: Partial<Record<ArmId, string>> = {
-  shotgun: "shells",
-  molotov: "bottles",
-  grenade: "grenades",
-  rocket: "rockets",
-  flamer: "fuel",
-  launcher: "grenades",
-  fireworks: "fireworks",
-  teddy: "bears",
-};
-const fill = (id: ArmId) => FILLS[id] ?? "bullets";
 const together = (names: string[]) =>
   names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
@@ -76,15 +47,15 @@ function armed(id: ArmId, { gear, carry }: Buyer): Use {
   const { gun } = armOf(number);
   const own = gear[number] ?? NONE;
   if (!gun) return { icon: "gun", text: "Something to hit with" };
-  if (own < 0) {
-    const feels = FEELS[id] ?? "A gun";
-    // How many you get of what you throw says its name.
-    return { icon: "gun", text: isThrown(gun) ? feels : `${feels}. ${gun.box} ${fill(id)}` };
-  }
+  const { feels, fills, box } = gun;
+  // How many you get of what you throw says its name.
+  if (own < 0) return { icon: "gun", text: isThrown(gun) ? feels : `${feels}. ${box} ${fills}` };
   const most = mostFor(number, carry);
   if (own >= most) return { icon: "gun", text: `You carry ${own}, and no more fit`, idle: true };
-  return { icon: "gun", text: `+${Math.min(gun.box, most - own)} ${fill(id)}. You have ${own}` };
+  return { icon: "gun", text: `+${Math.min(box, most - own)} ${fills}. You have ${own}` };
 }
+/** Its label within a line: small, but letters that stand for words stay as they are. */
+const inLine = (label: string) => (label === label.toUpperCase() ? label : label.toLowerCase());
 /** A box of bullets: some for every gun that shoots them. */
 function box({ gear, carry }: Buyer): Use {
   const own = ARMS.flatMap((a, n) =>
@@ -93,7 +64,7 @@ function box({ gear, carry }: Buyer): Use {
   if (own.length === 0) return { icon: "gun", text: "You have no gun for them", idle: true };
   const names = own
     .filter(({ n }) => (gear[n] ?? 0) < mostFor(n, carry))
-    .map(({ a }) => (a.id === "smg" ? a.label : a.label.toLowerCase()));
+    .map(({ a }) => inLine(a.label));
   if (names.length === 0) return { icon: "gun", text: "No more bullets fit", idle: true };
   return { icon: "gun", text: `Bullets for your ${together(names)}` };
 }

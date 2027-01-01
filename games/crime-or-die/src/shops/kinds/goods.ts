@@ -1,8 +1,20 @@
 /** Things to have: from guns to goldfish. */
+import { inOrder } from "../../people/arms";
 import type { ShopKind } from "../kind";
 import { RESPRAY } from "../lawconsts";
+import { waresOf } from "../wares";
 import { COLD, DIM, item, MIXED, NEON, WARM, WHITE } from "./shades";
 
+/**
+ * Every weapon that is for sale, in the order of the buttons. What each costs is in its own file, and one that is not named here comes
+ * behind these. After the first seven come the bullets and the vest: those were there before the others.
+ */
+const WEAPONS = waresOf(
+  inOrder([
+    ...(["pistol", "shotgun", "smg", "molotov", "grenade", "flamer", "rocket"] as const),
+    ...(["fireworks", "launcher", "minigun", "revolver", "rifle", "sniper"] as const),
+  ]),
+);
 export const GUNS: ShopKind = {
   id: "guns",
   name: "Kickback & Sons",
@@ -41,21 +53,10 @@ export const GUNS: ShopKind = {
     { thing: "safe", rule: "back", count: [1, 1] },
   ],
   goods: [
-    item("Pistol", 400, "pistol"),
-    item("Shotgun", 900, "shotgun"),
-    item("SMG", 1200, "smg"),
-    item("3 molotovs", 90, "molotov"),
-    item("3 grenades", 150, "grenade"),
-    item("Flamethrower", 1800, "flamer"),
-    item("Rocket launcher", 3500, "rocket"),
+    ...WEAPONS.slice(0, 7),
     item("Box of bullets", 60, "bullets"),
     item("Vest", 350, "vest"),
-    item("Fireworks", 600, "fireworks"),
-    item("Grenade launcher", 2800, "launcher"),
-    item("Minigun", 6500, "minigun"),
-    item("Revolver", 700, "revolver"),
-    item("Assault rifle", 2200, "rifle"),
-    item("Sniper rifle", 3000, "sniper"),
+    ...WEAPONS.slice(7),
   ],
 };
 

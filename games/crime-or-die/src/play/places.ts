@@ -7,10 +7,10 @@
  * do is in `placepart.ts`, and the lines are in `places/`, a file for each thing that they are about. A feature has its own in `places.ts`
  * of its folder.
  */
+import { banks } from "../features/banks/places";
 import type { Spot } from "./goal";
 import type { PlaceGroup, PlacePart } from "./placepart";
 import { otherBags, ownBags } from "./places/bags";
-import { banks } from "./places/banks";
 import { boats, ownBoat } from "./places/boats";
 import { buyers, wantedCars } from "./places/dealers";
 import { ferries } from "./places/ferrycars";
