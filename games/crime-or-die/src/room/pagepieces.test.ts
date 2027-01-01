@@ -752,6 +752,7 @@ describe("loose parts of a pier", () => {
     const on = { x: raft.x + 1, y: raft.y, h: 0.55 };
     const things = () => [
       { ...on },
+      { ...on, x: raft.x - 1 },
       // As high as somebody who stands on a quay beside it, below it, and in the water beside it.
       { ...on, h: 0.62 },
       { ...on, h: -0.62 },
@@ -782,12 +783,14 @@ describe("loose parts of a pier", () => {
     /** Where something is now that lay so far to the east of its middle. */
     const now = (dx: number) => [raft.x + Math.cos(turned) * dx, raft.y + Math.sin(turned) * dx];
     expect(raft.x - was.x).toBeCloseTo(0.3, 8);
-    for (const [first, ...rest] of [stains, pools, drops]) {
+    for (const [first, second, ...rest] of [stains, pools, drops]) {
       expect(first?.x).toBeCloseTo(now(1)[0] as number, 8);
       expect(first?.y).toBeCloseTo(now(1)[1] as number, 8);
+      expect(second?.x).toBeCloseTo(now(-1)[0] as number, 8);
+      expect(second?.y).toBeCloseTo(now(-1)[1] as number, 8);
       expect(rest).toEqual(
         things()
-          .slice(1)
+          .slice(2)
           .map((o, k) => ({ ...o, x: was.x + 1, y: was.y + (k === 2 ? 9 : 0) })),
       );
     }
