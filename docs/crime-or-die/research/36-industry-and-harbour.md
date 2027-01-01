@@ -50,7 +50,7 @@ Counted in the default city, one seed (M).
 | `wingfeeder` | Plane fuel truck       | `flatbed`    | Open truck             |
 |              |                        | `goliard`    | Lorry, 7 trailer kinds |
 
-**People we have (V):** `docker`, `builder`, `mechanic`, `courier` in `traffic/folk.ts`. But `CROWD` for industry is 0.4,
+**People we have (V):** `docker`, `builder`, `mechanic`, `courier` in `people/folk.ts`. But `CROWD` for industry is 0.4,
 against 7 downtown, and people only walk on pavements. **Nobody stands inside a fence.**
 
 **Missing machines (I):** yard crane over the stacks, wheel loader, stacker-reclaimer, big dumper, concrete pump,

@@ -3,10 +3,10 @@
 // too: `.a/**/.b` is one element with both classes, and `.a .b` is one inside of the other.
 //
 //   node scripts/css-same.mjs <old file> <index file>
-//   node scripts/css-same.mjs develop:games/crime-or-die/src/designer/designer.css \
-//     games/crime-or-die/src/designer/sheet/index.css
+//   node scripts/css-same.mjs <commit before the cut>:games/crime-or-die/src/designer/designer.css \
+//     games/crime-or-die/src/designer/designer.css
 //
-// The old file can come out of git, as `<branch or commit>:<path>`: after the cut it is not there any more.
+// The old file can come out of git, as `<branch or commit>:<path>`: after the cut the file of that name can be the index.
 //
 // The index file holds nothing but `@import "./slice.css";` lines and comments. A cut goes between two rules, so never
 // through an `@media` block.
