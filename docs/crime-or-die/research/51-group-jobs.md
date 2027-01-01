@@ -26,8 +26,8 @@ our own code and docs. I = my own idea or first guess. All jobs, names, seconds 
 | A patrol car with two officers who drive, get out, run and shoot  | `play/patrol.ts`, `play/chase.ts`, `traffic/ways.ts`             | Guards, and rivals who chase you in a car       |
 | People who fight back, some with a gun                            | `traffic/temper.ts`                                              | How well a guard aims, and how much a hit costs |
 | Guards at the gates of the harbour                                | `traffic/works.ts`                                               | They stand there already, and do nothing        |
-| Somebody who calls the police, and who saw what                   | `play/police.ts`, `play/law.ts`                                  | The alarm of a job                              |
-| A closed bridge and spike strips                                  | `play/blocks.ts`                                                 | Toll Free, and a harder way home                |
+| Somebody who calls the police, and who saw what                   | `rules-calls.ts` and `rules-eyes.ts` in `features/police/`       | The alarm of a job                              |
+| A closed bridge and spike strips                                  | `features/police/rules-blocks.ts`                                | Toll Free, and a harder way home                |
 | The helicopter with its light                                     | `features/helicopters/`                                          | Comes by itself from heat 4 on                  |
 | Bags with cash that anybody can pick up                           | `features/finds/`                                                | The start of every thing you carry              |
 | Cranes, forklifts and the Boxgrabber lift cars and containers     | `player.ts` and `rules.ts` in `features/docks/`                  | Swing Shift                                     |
@@ -641,7 +641,7 @@ _The bridge is free. That is a gap in the market._
 - **Greed.** The longer the queue, the more they pay to get out of it. And the more people call.
 - **Police.** 1 at first, 3 at the end. In clothes of the police it takes them twice as long.
 - **Scales.** Cars that pay: 6 for each player. On hard the real ones come sooner.
-- **Uses** closing a bridge as in `blocks.ts`, traffic that waits, patrol cars you steal. **Missing:** cars that pay, and a meter. **Small.**
+- **Uses** closing a bridge as in `features/police/rules-blocks.ts`, traffic that waits, patrol cars you steal. **Missing:** cars that pay, and a meter. **Small.**
 
 ### 17. Reality Check
 
@@ -705,8 +705,8 @@ A job is a list of steps. Every step has a place, a thing to do, and what makes 
 | D. A thing you carry, that can lose value | 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14          | The bags of `features/finds/`             | Medium | Slow Money    |
 | E. A vehicle that holds those things      | 2, 3, 5, 6, 7, 8, 11, 14                     | `Loose` in `play/world.ts`                | Small  | Slow Money    |
 | F. Hold a button: a door, a lock, a hose  | 1, 2, 3, 5, 11, 12, 18                       | Helping a friend up, `play/health.ts`     | Small  | Slow Money    |
-| G. An alarm that slowly fills             | 2, 3, 4, 5, 6, 8, 11, 12, 13, 14, 15, 16, 19 | The caller of `play/police.ts`            | Small  | Snow Day      |
-| H. Waves with a rest                      | 1, 2                                         | How patrol cars leave in `play/police.ts` | Small  | Snow Day      |
+| G. An alarm that slowly fills             | 2, 3, 4, 5, 6, 8, 11, 12, 13, 14, 15, 16, 19 | The caller in `features/police/`          | Small  | Snow Day      |
+| H. Waves with a rest                      | 1, 2                                         | How patrol cars leave, `play/patrol.ts`   | Small  | Snow Day      |
 | I. Rivals in cars                         | 2, 9, 18                                     | `play/chase.ts`                           | Small  | Snow Day      |
 | J. A hall you drive into                  | 2                                            | `play/garages.ts`                         | Medium | Snow Day      |
 | K. Another clue on every phone            | 1, 4, 15, 17                                 | `near` in `room/wire.ts`                  | Small  | Swing Shift   |
