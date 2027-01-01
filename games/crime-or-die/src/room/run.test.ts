@@ -15,9 +15,9 @@ import {
   VOTE,
 } from "../play/run";
 import { noOwn, noShared } from "../play/upgrades";
+import { best } from "./awards";
 import {
   bank,
-  best,
   better,
   clockFor,
   elected,

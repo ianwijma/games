@@ -80,3 +80,11 @@ export function cardOf(
     ],
   };
 }
+
+export interface Buzz {
+  card: Card | null;
+  /** There is something new about it in the app. */
+  news: boolean;
+  /** They looked at the app, or answered. */
+  read: () => void;
+}

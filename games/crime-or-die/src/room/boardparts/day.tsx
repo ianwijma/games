@@ -5,10 +5,10 @@
 import "../morning.css";
 import "../night.css";
 import type { BoardNow, BoardPart } from "../boardpart";
-import { BuzzCard } from "../buzz";
+import { BuzzCard } from "../buzzcard";
+import { useNotices } from "../daynotices";
 import { Morning } from "../morning";
 import { KeepsDay, Night, NightLine } from "../night";
-import { useNotices } from "../today";
 
 /** The message on their phone: the quota is there, or a friend wants to end the day. */
 export const message: BoardPart = {
