@@ -135,7 +135,6 @@ export const PLANS = {
  */`,
     names: ["controls"],
     ...lines("controls"),
-    outside: ["poseOf"],
   },
   "mirror-events": {
     ...functions,
