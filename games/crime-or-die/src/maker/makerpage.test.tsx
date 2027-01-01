@@ -313,9 +313,13 @@ describe("over the map", () => {
     await page.taps(...stopAt(far).px);
     expect(page.find(".cod-legs")).not.toBeNull();
     expect(page.news()).toContain("timer trip");
-    // All of it is on the screen, in the part that the board does not cover.
+    // All of it is on the screen, to the right of the board.
     const { camera } = page.view;
     expect(camera.height).not.toBe(2600);
+    for (const n of [0, far]) {
+      const [x, y] = stopAt(n).px;
+      expect([x > 440, x < WIDE, y > 0, y < HIGH], `${x}, ${y}`).toEqual([true, true, true, true]);
+    }
     const before = page.text(".cod-trip");
     page.picture(5000);
     await page.waits(1000);
@@ -348,6 +352,20 @@ describe("over the map", () => {
     const { s, px } = stopAt(2);
     await page.taps(...px);
     expect(page.view.camera).toEqual({ x: s.x, y: s.y + 2600 * 0.31, height: 2600 });
+    // And a whole trip is in the upper part.
+    await page.presses("All");
+    await page.presses("Trip");
+    for (const n of [0, 2]) await page.taps(...stopAt(n).px);
+    expect(page.find(".cod-legs")).not.toBeNull();
+    for (const n of [0, 2]) {
+      const [x, y] = stopAt(n).px;
+      expect([x > 0, x < WIDE, y > 0, y < HIGH * 0.38], `${x}, ${y}`).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]);
+    }
   });
   test("follow something that moves, and let go of it", async () => {
     await opens({ "view-height": 900, "show-cars": true });
@@ -425,9 +443,12 @@ describe("over the map", () => {
     expect(page.view.camera.height).toBeCloseTo(990);
     await page.presses("Street");
     expect(page.view.camera.height).toBe(85);
-    const { blocks } = page.view.city?.islands[0] ?? {};
+    // The corner of a block, and none is closer to where they looked.
+    const far = (page.view.city?.islands ?? []).flatMap(({ blocks: { xy, start } }) =>
+      Array.from(start.slice(0, -1), (i) => Math.hypot(xy[i * 2] ?? 0, xy[i * 2 + 1] ?? 0)),
+    );
     const { x, y } = page.view.camera;
-    expect([...(blocks?.xy ?? [])]).toEqual(expect.arrayContaining([x, y]));
+    expect(Math.hypot(x, y)).toBeCloseTo(Math.min(...far));
     await page.presses("All");
     const { x0, x1 } = page.view.bounds;
     expect((page.view.camera.height * WIDE) / HIGH).toBeGreaterThan(x1 - x0);
@@ -532,6 +553,19 @@ describe("over a lobby", () => {
     expect(location.search).toBe("?room=ABCD");
     expect(page.told.filter((one) => /address|popstate/.test(one))).toEqual([]);
   });
+  test("at the foot of a phone it is one button, that keeps its focus whatever it is for", async () => {
+    await page.opens(<MapMaker settings={SMALL} lobby={lobby()} />, "");
+    const foot = () => page.the(".cod-bottom").lastElementChild as HTMLElement;
+    const button = foot();
+    button.focus();
+    expect(button.textContent).toBe("Stop");
+    await page.made();
+    expect(button.textContent).toBe("Use this map");
+    await page.types(SEED, "other");
+    expect(button.textContent).toBe("Regenerate (1)");
+    expect(foot()).toBe(button);
+    expect(document.activeElement).toBe(button);
+  });
   test("less on the right, no playing, and a tap does nothing", async () => {
     await page.opens(<MapMaker settings={SMALL} lobby={lobby()} />, "");
     await page.made();
@@ -539,8 +573,14 @@ describe("over a lobby", () => {
     expect(all).toEqual(["+", "−", "All"]);
     expect(page.find("#cod-spot")).toBeNull();
     expect(page.find(".cod-lift")).toBeNull();
-    const looks = [...page.the(".cod-right").querySelectorAll(".cod-group h3 span:first-child")];
-    expect(looks.map((el) => el.textContent)).not.toContain("Traffic");
+    const says = (what: string) =>
+      [...page.the(".cod-right").querySelectorAll(what)].map((el) => el.textContent);
+    expect(says(".cod-group h3 span:first-child")).toEqual([
+      ...["Score", "Show", "Light", "Weather", "Speed"],
+    ]);
+    expect(says(".cod-row label")).toEqual([
+      ...["Names", "Icons of places", "Transit lines", "Zone colours", "Time of day"],
+    ]);
     await page.taps(300, 200);
     expect(page.find(".cod-board")).toBeNull();
     expect(page.view.look).toMatchObject({ "show-cars": false, "show-people": false });
