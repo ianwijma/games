@@ -14,6 +14,22 @@ This is the plan of the refactor of Crime or Die. The decisions are in [`decisio
 
 Sizes, circles and CI times are measured on the day of go, 31 December, on develop `038914f0`: 635 source files with 191,935 lines, 263 test files with 2,672 tests, 5 circles of values, and eight CI runs. The two numbers about PRs are from 117 merged PRs, up to `51cea139`. The target for CI is an estimate.
 
+### What came of it
+
+Measured on 2 January 2027, on develop `01ce94f4`, in the same way as on the day of go (part C7).
+
+| Goal                                                             | Before          | Aim       | Now                                                              |
+| ---------------------------------------------------------------- | --------------- | --------- | ---------------------------------------------------------------- |
+| Files of the game of 1,000 lines or more                         | 29              | 0         | 0. The biggest is `play/world.ts`, with 993                      |
+| Files in a circle of values                                      | 48              | 0         | 0                                                                |
+| Shared files that a new casino game edits                        | 10 to 17        | 3         | 5, one line in each. The compiler names the ones that you forget |
+| The checks of a pull request that changes the game and documents | 9 to 11 minutes | under 7.5 | 6.6 in the middle of 22, and 18 of them under 7.5                |
+| Pull requests that edit four or more hub files                   | 46%             | under 5%  | To be counted on the first 20 features after this                |
+
+- **The same game in more files:** 627 became 1,412, with 167,681 lines of code where it was 161,043 (+4%). Comments went from 19,977 to 23,502 lines, and imports from 4,027 to 8,314. 32 features have a folder of their own.
+- **The price is in the tests:** 263 test files became 631. All of them together were 58 minutes of work on CI and are 80 now. The ones from before take as long as they did.
+- **A pull request that changes `scripts/` too** takes 10.3 minutes in the middle, of 51: then the tests of all games run.
+
 ### A new feature, after
 
 ```
