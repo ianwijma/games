@@ -241,6 +241,10 @@ describe("the app", () => {
     expect(wordsOf(must(cards()[0]))[2]).toBe(
       "In Cash Corner, 400 m away. Empty the till with a gun.",
     );
+    // In another city it is somebody new.
+    page.world = worldOf([], { x: 300, y: 300 });
+    act(() => void vi.advanceTimersByTime(500));
+    expect(wordsOf(must(cards()[0]))[2]).toContain("100 m away");
   });
 });
 
