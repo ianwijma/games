@@ -3,24 +3,10 @@ import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";
 import { clockOf, countdown } from "../designer/clock";
 import { moneyText } from "../designer/moneytext";
-import type { DayNow } from "../play/daynow";
+import { dayNow, EVENING, isWaiting, LAST_CALL, madeIt, type Run } from "../play/run";
 import { blowText, windText } from "../sky/wind";
 import type { Notice, Says } from "./boardpart";
 import type { RoomPage } from "./page";
-import { EVENING, isWaiting, LAST_CALL, madeIt, type Run } from "./run";
-
-/** How the day stands, for the top of the screen. */
-export const dayNow = (run: Run, now: number): DayNow => ({
-  day: run.day,
-  waits: isWaiting(run),
-  left: isWaiting(run)
-    ? run.rules.minutes * 60
-    : run.phase === "day"
-      ? Math.max(0, run.until - now)
-      : null,
-  banked: run.banked,
-  quota: run.quota,
-});
 
 /** When the clock starts, as long as everybody is in the safehouse (feedback 272). */
 const whoFirst = (players: number): string =>

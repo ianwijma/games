@@ -1,7 +1,7 @@
 /** What the phone says by itself once the quota is there, and when a friend wants the day to end (feedback 278). */
 import { describe, expect, test } from "vitest";
+import type { Run } from "../play/run";
 import { cardOf, listed } from "./card";
-import type { Run } from "./run";
 
 const mates = (...names: string[]) => names.map((name) => ({ id: name.toLowerCase(), name }));
 const run = (more: Partial<Run> = {}): Run =>

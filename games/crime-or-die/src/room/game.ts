@@ -9,8 +9,10 @@ import { fromQuery, renewed, toQuery } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES, LATE } from "../people/arms";
+import { homesOf } from "../play/homes";
 import { STRENGTHS } from "../play/law";
 import { quotaOf } from "../play/quota";
+import { isDay, isWaiting, madeIt } from "../play/run";
 import { DAYS } from "../play/systems";
 import type { Day } from "../play/theday";
 import { BREAKS } from "../shops/pieces";
@@ -22,7 +24,6 @@ import { LiveCity, POCKET } from "./city";
 import { hourAt, momentAt, TICK } from "./clock";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import type { Action, Gone, Head } from "./head";
-import { homesOf } from "./homes";
 import { Leavers } from "./leavers";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import type { Tick } from "./roundpart";
@@ -43,11 +44,8 @@ import {
 import {
   bank,
   better,
-  isDay,
-  isWaiting,
   type Member,
   MORNING,
-  madeIt,
   newRun,
   readRun,
   reseat,

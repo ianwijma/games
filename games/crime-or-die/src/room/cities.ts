@@ -8,7 +8,7 @@ import { Assembly, generate } from "../map/generate";
 import { hashText } from "../map/num";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
-import type { Run } from "./run";
+import type { Run } from "../play/run";
 
 /** The seed of the first city, and which one this is, counted from 1. */
 export interface Dice {

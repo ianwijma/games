@@ -4,7 +4,7 @@ import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import type { City } from "../../map/types";
 import { Ground } from "../../play/ground";
-import { homesOf } from "../../room/homes";
+import { homesOf } from "../../play/homes";
 import { Flow } from "../../traffic/flow";
 import { GIVERS, giversOf } from "./rules-givers";
 import { JOB_IDS, jobsOf } from "./rules-list";

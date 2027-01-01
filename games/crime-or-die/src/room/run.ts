@@ -14,53 +14,32 @@ import {
   type Rules,
 } from "../play/quota";
 import {
-  isShared,
-  noShared,
-  type OwnSteps,
-  priceOf,
-  readSteps,
-  type SharedSteps,
-} from "../play/upgrades";
+  canForce,
+  EVENING,
+  GOES,
+  isWaiting,
+  madeIt,
+  PHASES,
+  type Report,
+  type Row,
+  type Run,
+  type Tally,
+  VOTE,
+} from "../play/run";
+import { isShared, noShared, type OwnSteps, priceOf, readSteps } from "../play/upgrades";
 import type { UpId } from "../shops/upids";
 import { count, isBag, list, num, oneOf, text } from "./checks";
 
-/** Seconds that are left when everybody hears that the day is almost over. */
-export const LAST_CALL = 120;
 /** The hour a day begins on the clock of the city, however long it lasts. */
 export const MORNING = 8;
-/** The hour a day ends on the clock of the city, however long it lasts. */
-export const EVENING = 23;
 /** Minutes that a whole day and night on that clock take, for the light in the city. */
 export const clockFor = (minutes: Length): number => (24 * minutes) / (EVENING - MORNING);
-/** Seconds after which the owner can begin the next day without who is not ready. */
-export const PATIENCE = 60;
-/** Seconds that everybody has to be ready before the next day really begins. */
-export const GOES = 3;
 /** The most seconds that the first day waits for a device that still makes the city. */
 const [LATEST, SAMPLE] = [60, 30];
-/** Seconds to say where the day begins (row 55). */
-export const VOTE = 15;
 /** Seconds that are left of a vote once everybody said where the day begins. */
 export const SETTLED = 2;
 /** The most players a report can be about, and the most half minutes. */
 const [ROWS, HALVES] = [40, (Math.max(...LENGTHS) * 60) / SAMPLE + 2];
-
-/**
- * What somebody did in one day. `haul`: the most they brought to the bank at once. `jump`: their longest one, in tenths of a
- * second. `combo`: their best one, in hundredths. `hits`: how many jobs of their own list they did.
- */
-export interface Tally {
-  earned: number;
-  banked: number;
-  haul: number;
-  lost: number;
-  downs: number;
-  crashes: number;
-  arrests: number;
-  jump: number;
-  combo: number;
-  hits: number;
-}
 const PARTS = [
   ...(["earned", "banked", "haul", "lost", "downs", "crashes", "arrests"] as const),
   ...(["jump", "combo", "hits"] as const),
@@ -71,61 +50,6 @@ export const noTally = (): Tally => {
   const sums = { earned: 0, banked: 0, haul: 0, lost: 0, downs: 0, crashes: 0, arrests: 0 };
   return { ...sums, jump: 0, combo: 0, hits: 0 };
 };
-export interface Row extends Tally {
-  id: string;
-  name: string;
-}
-/** How a day went. `line`: what was in the bank at every half minute. `heats`: the most heat anybody had in each of them. */
-export interface Report {
-  day: number;
-  quota: number;
-  banked: number;
-  line: number[];
-  heats: number[];
-  rows: Row[];
-}
-
-/**
- * - wait: the day is about to begin. The team looks at the city and says at which safehouse. Before the first day it also
- *   waits for a device that still makes the city.
- * - day: the clock runs. When they begin inside a safehouse it waits for the first one who goes out (feedback 272): until then
- *   `until` is 0.
- * - night: the quota was made. They are in the safehouse, and the next day comes when everybody stands at the spot for that.
- * - over: it was not. That is the end of this saved game (row 292).
- */
-export const PHASES = ["wait", "day", "night", "over"] as const;
-export type Phase = (typeof PHASES)[number];
-export interface Run {
-  rules: Rules;
-  phase: Phase;
-  day: number;
-  /**
-   * When this phase began and when the day ends, in seconds on the clock of the city. While they wait: when the vote ends,
-   * and at night when the next day begins. Both are 0 as long as there is no clock for that.
-   */
-  since: number;
-  until: number;
-  /** The safehouse the day begins at, by its number in `homesOf`, and what everybody says before that. */
-  place: number;
-  picks: Record<string, number>;
-  /** How many players the quota is for: who was there when the day began. */
-  crew: number;
-  quota: number;
-  /** In the bank today, on all days together, and what the team still has of that. */
-  banked: number;
-  total: number;
-  wallet: number;
-  /** How far what the team earns got better: see `play/upgrades.ts`. */
-  ups: SharedSteps;
-  line: number[];
-  heats: number[];
-  /** Who wants to end the day, or is ready for the next one. */
-  yes: string[];
-  /** The last day that is over. */
-  report: Report | null;
-  /** What everybody did on all days that are over. `haul` is the best one of those. */
-  sums: Row[];
-}
 
 export function newRun(rules: Rules, now: number, crew: number): Run {
   const vote = { until: 0, place: 0, picks: {} };
@@ -161,14 +85,6 @@ export interface Terms {
   inside?: boolean;
   owner?: string | null;
 }
-
-/** Everybody is still in the safehouse, and the clock of the day waits for the first one who goes out. */
-export const isWaiting = ({ phase, until }: Pick<Run, "phase" | "until">): boolean =>
-  phase === "day" && until === 0;
-/** They are out in the city, or can go there. Who roams free always is. */
-export const isDay = (run: Pick<Run, "phase"> | null): boolean => !run || run.phase === "day";
-export const madeIt = ({ banked, quota }: Pick<Run, "banked" | "quota">): boolean =>
-  banked >= quota;
 
 /** Somebody hands over all they have on them. How much that was: 0 when it is not the time. */
 export function bank(run: Run, { has }: Pick<Member, "has">): number {
@@ -259,10 +175,6 @@ function voted(run: Run, now: number, here: readonly Member[], homes: number): b
   else if (run.until === 0 && here.length !== 1) run.until = now + VOTE;
   return run.until > 0 && now >= run.until;
 }
-
-/** Whether the owner may begin the next day without who is not ready. */
-export const canForce = (run: Pick<Run, "phase" | "since">, now: number): boolean =>
-  run.phase === "night" && now - run.since >= PATIENCE;
 
 /** Lets time pass. `dawn`: a day begins at `run.place`, in a city that has to be whole again. */
 export function step(

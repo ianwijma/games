@@ -10,11 +10,11 @@ import type { Hit, HitList } from "../features/hitlist/types";
 import { testCity } from "../level/testcity";
 import { codeOf } from "../map/code";
 import type { City, Island, Place } from "../map/types";
+import type { Run } from "../play/run";
 import { LiveCity } from "./city";
 import { type Config, settingsOf, tidyConfig } from "./config";
 import { game, type Scratch } from "./game";
 import type { Action, Head } from "./head";
-import type { Run } from "./run";
 import type { Visitor } from "./visitor";
 import { type Controls, NEUTRAL, type Pose, type TownEvent } from "./wire";
 

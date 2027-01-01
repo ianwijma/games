@@ -8,11 +8,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { saysOf } from "../features/hitlist/rules";
 import type { Hit } from "../features/hitlist/types";
+import type { Run } from "../play/run";
 import type { BoardNow } from "./boardpart";
 import { BESIDE, NEWS, OVER, saysOf as partsSay } from "./boardparts";
 import { notices } from "./boardparts/day";
 import type { RoomPage } from "./page";
-import { newRun, type Run } from "./run";
+import { newRun } from "./run";
 import type { TownEvent } from "./wire";
 
 declare global {
