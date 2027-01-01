@@ -333,7 +333,7 @@ class LineCars {
     const { loose } = town;
     if (!loose.includes(car) || !car.driven || car.aboard.length === 0) return false;
     if (car.damage > 30 || car.fuse !== Infinity || car.flat || car.scared) return false;
-    return !town.driverOf(car) && !town.isHeld(car) && !town.drivers.has(car);
+    return !town.driverOf(car) && !town.isHeld(car) && !town.systems.drivers.has(car);
   }
 
   private sails(s: Sailing) {

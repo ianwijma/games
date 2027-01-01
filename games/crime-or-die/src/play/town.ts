@@ -4,11 +4,10 @@
  * `guests`, but not how they walk or drive. No screen, no keys and no dice of its own, so the device of one player
  * can run it for all of them.
  */
-import { type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
+import { type Box, drive, STEP, type Steering } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
-import type { Sits } from "../features/casino/types";
 import type { Hit as Errand } from "../features/hitlist/types";
 import type { WaterDoor } from "../features/safehouses/types";
 import type { Carry } from "../people/arms";
@@ -19,14 +18,14 @@ import { asksSide } from "../shops/den";
 import type { Inside } from "../shops/inside";
 import type { Foe } from "../shops/person";
 import type { Breaks } from "../shops/pieces";
+import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
-import { Body } from "../traffic/body";
+import type { Body } from "../traffic/body";
 import type { Flow } from "../traffic/flow";
-import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Walker } from "../traffic/walker";
-import { type Bang, BOOM, STARS } from "./bang";
+import { type Bang, BOOM } from "./bang";
 import { Blows } from "./blows";
 import { policeOf } from "./branches";
 import { chopsOf, garageOnRight } from "./chops";
@@ -36,7 +35,7 @@ import { type Effect, lastsFor, type Sight } from "./effects";
 import type { Pool } from "./flying";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
-import { carOf, type Guest } from "./guest";
+import type { Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End } from "./lives";
@@ -49,11 +48,12 @@ import { Sea } from "./sea";
 import type { Line } from "./seats";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
-import { dogsOf, Strays } from "./strays";
+import { Strays } from "./strays";
 import {
   AFTER,
   BEFORE,
   BEGINS,
+  LENDS,
   SAILORS,
   STAYS,
   STEERS,
@@ -137,6 +137,7 @@ import {
 } from "./town/guests";
 import { bombards, crack, dice, shootsAt } from "./town/gunfire";
 import { crush, unstack } from "./town/lifting";
+import { tell } from "./town/minding";
 import { covered } from "./town/overhead";
 import { isAfloat, type Spot, trample } from "./town/piers";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
@@ -151,6 +152,7 @@ import {
   throwsDown,
   together,
 } from "./town/rubble";
+import { dirty, flash, show, splash, unleash } from "./town/seeing";
 import {
   brawl,
   brawled,
@@ -217,11 +219,10 @@ export class Town {
     for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, c.wall);
     this.ground = new Ground(flow);
     this.sea = new Sea(flow.city);
-    this.ground.carries = (x, y, h) => this.systems.ships.under(x, y, h) !== null;
-    this.ground.floats = (x, y, h) => this.systems.rafts.under(x, y, h) !== null;
     this.mess.isSea = (x, y) => this.ground.at(x, y).water;
     this.stands.onPier = (key, gone) => {
       if (!this.ground.planks.tell(key, gone)) return;
+      // By its name: the pier is whole again, and the ground forgets where that was only after this.
       if (!gone) this.systems.rafts.back(key);
       // Where somebody can stand is another place now.
       this.ground.forget();
@@ -229,7 +230,7 @@ export class Town {
     };
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.systems = this.makesSystems();
-    flow.rescue.avoids = (w) => this.police.army.inWar(w);
+    for (const lend of LENDS) lend(this);
     flow.people.glide = (w, dt) => {
       const { indoors } = w;
       if (!indoors) return glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
@@ -240,7 +241,6 @@ export class Town {
       if (indoors.lands) w.low = indoors.lands(w);
       return 0;
     };
-    flow.people.deckAt = (x, y, h) => this.systems.ships.under(x, y, h)?.plan.deck ?? null;
     flow.people.onClash = (o, vx, vy) => this.splash(o.x, o.y, vx, vy, o.low);
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
@@ -250,18 +250,10 @@ export class Town {
     flow.duty = () => {
       for (const go of TICKS) go(this);
     };
-    flow.brigade.hosing = this.systems.fire.hoses;
   }
   /** A page makes its own class of some of them: see `room/pagesystems.ts`. The constructor calls this, so it only makes them. */
   protected makesSystems(): Systems {
     return systemsOf(this);
-  }
-  /**
-   * Whoever drives a car that was hit, and does not get out at once. A name that is left behind for who still asks here. When nobody does
-   * any more it goes, and the compiler finds who was forgotten: no test can tell the two names apart, because they give the same.
-   */
-  get drivers(): Systems["drivers"] {
-    return this.systems.drivers;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -334,16 +326,8 @@ export class Town {
   }
   /** Dollars the team has, for what is on sale in a safehouse. Null: there is no team, and everybody pays with their own cash. */
   wallet: number | null = null;
-  steps: SharedSteps | null = null;
   /** How far what the team earns got better: see `upgrades.ts`. Null: there is no team. */
-  get shared(): SharedSteps | null {
-    return this.steps;
-  }
-  set shared(steps: SharedSteps | null) {
-    this.steps = steps;
-    this.systems.dealers.better = steps?.cars ?? 0;
-    this.systems.jobs.better = steps?.jobs ?? 0;
-  }
+  shared: SharedSteps | null = null;
   /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
   garage: { places: Garage; day: boolean } | null = null;
   /** The jobs of today of whoever looks at this town: see `features/hitlist/`. The device that runs it for everybody has none. */
@@ -371,7 +355,7 @@ export class Town {
   // --- In a casino: see `systems.casinos` ---
 
   /** Somebody won so much. Everybody in there sees it: with others that is an event, see `OpenTown`. */
-  wins(_by: Guest, much: number, { x, y }: Sits & { x: number; y: number }) {
+  wins(_by: Guest, much: number, { x, y }: { unit: Unit; x: number; y: number }) {
     this.show({ kind: "money", x, y, h: 0, size: much });
   }
   /** Other clothes or other hair, so nobody knows them any more (row 344). Here only one plays. */
@@ -385,71 +369,25 @@ export class Town {
     this.systems.casinos.forgets(who);
   }
 
-  // --- What you see ---
+  // --- What you see: see `town/seeing.ts` ---
 
-  /**
-   * Shows something. Whoever runs this for others passes it on as well. `_car`: what exploded. `_of`: whose
-   * rocket it was.
-   */
   show(s: Sight, _car?: Loose, _of?: Guest) {
-    const { mess } = this;
-    const { x, y, h } = s;
-    const before = mess.floor;
-    mess.floor = h;
-    if ("size" in s) {
-      const { place } = mess;
-      this.effects.push({ kind: s.kind, x, y, h, place, since: this.now, size: s.size });
-      mess.noise(s.kind, x, y, s.size);
-      if (s.kind === "blast") {
-        if (s.size >= STARS) mess.wreckage(x, y, s.size);
-        const { ragdolls } = this.systems;
-        ragdolls.blast(x, y, s.size);
-        for (const w of this.flow.people.walkers) {
-          if (Math.hypot(w.x - x, w.y - y) < s.size) ragdolls.because(w, "blast");
-        }
-        for (const g of this.guests) g.shake = Math.min(0.9, g.shake + s.size / 24);
-      }
-    } else if ("made" in s) mess.shatter(x, y, s.vx, s.vy, s.made);
-    else if (s.kind === "splash") {
-      mess.splash(x, y, s.vx, s.vy);
-      mess.noise("hit", x, y, Math.hypot(s.vx, s.vy));
-    } else if (s.kind === "nick") {
-      mess.nick(x, y, s.vx, s.vy);
-      mess.noise("nick", x, y);
-      // Whoever stands there, also on the page of somebody who only looks on.
-      let [who, least] = [null as Walker | null, 1.2];
-      for (const w of this.flow.people.walkers) {
-        const far = Math.hypot(w.x - x, w.y - y);
-        if (far < least && Math.abs(w.low - h) < 1) [who, least] = [w, far];
-      }
-      if (who) {
-        mess.flinch(who);
-        const { x: wx, y: wy, low, dx, dy } = who;
-        this.systems.ragdolls.flinch(who, wx, wy, low, dx, dy, s.vx, s.vy);
-      }
-    } else if (s.kind === "dogs") {
-      this.strays.loosen(s, this.now);
-      mess.noise("dogs", x, y);
-    } else mess.topple(x, y, s.vx, s.vy);
-    mess.floor = before;
+    return show(this, s, _car, _of);
   }
-  /** Whoever walks dogs lets go of them as soon as somebody hurts them. They never get them back. */
   unleash(w: Walker, vx: number, vy: number) {
-    const many = dogsOf(w);
-    if (many === 0) return;
-    w.look.item = "none";
-    const { x, y, low: h, look } = w;
-    this.show({ kind: "dogs", x, y, h, vx, vy, many, dice: look.dice });
+    return unleash(this, w, vx, vy);
   }
-  /** A small one. */
   flash(kind: "money" | "glass" | "shout" | "plunge", x: number, y: number, size = 1) {
-    this.show({ kind, x, y, h: this.depth, size });
+    return flash(this, kind, x, y, size);
+  }
+  splash(x: number, y: number, vx: number, vy: number, h: number) {
+    return splash(this, x, y, vx, vy, h);
+  }
+  dirty() {
+    return dirty(this);
   }
   /** In a station: how high the floor lies above the street of who does something now. */
   depth = 0;
-  splash(x: number, y: number, vx: number, vy: number, h: number) {
-    this.show({ kind: "splash", x, y, h, vx, vy });
-  }
 
   // --- Cars that come loose: see `town/cars.ts` ---
 
@@ -693,82 +631,10 @@ export class Town {
     return out;
   }
 
-  /** Blood under who lies there, and on the wheels that drive through it. */
-  dirty() {
-    const { mess, flow } = this;
-    const { ragdolls } = this.systems;
-    mess.step(STEP);
-    ragdolls.moves();
-    this.strays.step(STEP, this.now, (s, dt) => glide(this, this.nearTo(s.x, s.y), s, s.h, dt));
-    for (const w of flow.people.walkers) {
-      mess.floor = w.low;
-      if (w.state === "lie") {
-        const { x, y, size } = ragdolls.pool(w) ?? { x: w.x, y: w.y, size: w.hurt ? 1.1 : 0.3 };
-        mess.rests(w, x, y, size);
-      } else if (w.state !== "fly") mess.gotUp(w);
-    }
-    if (mess.stains.length === 0) return;
-    for (const c of this.loose) {
-      const v = speedOf(c);
-      mess.floor = c.h;
-      if (v > 1) mess.tread(c, c.x, c.y, c.vx / v, c.vy / v, c.long, c.wide / 2 - 0.25);
-    }
-    mess.floor = 0;
-    for (const b of flow.bodies) {
-      if (b.v <= 1 || b.h >= 1 || (this.closest(b.x, b.y)?.far ?? Infinity) > 50) continue;
-      mess.tread(b, b.x, b.y, b.dx, b.dy, b.long, b.wide / 2 - 0.25);
-    }
-  }
+  readonly shadows = new WeakMap<Guest, Body>();
 
-  private readonly shadows = new WeakMap<Guest, Body>();
-  /** Lets the traffic and the people see what they have to stay away from. */
-  private tell() {
-    const { flow } = this;
-    const list: Flow["others"] = [];
-    const put = (b: Box, who: Body, h = 0) => {
-      const r = b.wide / 2;
-      const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
-      const parts = Math.max(1, Math.ceil((b.long - 2 * r) / 1.8));
-      for (let k = 0; k <= parts; k++) {
-        const a = -b.long / 2 + r + ((b.long - 2 * r) * k) / parts;
-        list.push({ x: b.x + c * a, y: b.y + s * a, r, who, h });
-      }
-    };
-    const { highways } = flow;
-    for (const c of this.loose) {
-      // On a ramp or down in a storm drain nobody on the street minds them.
-      const high = Math.abs(c.h) > 0.25;
-      if (high && !highways.carries(c.x, c.y, c.h) && !this.systems.ships.ferryUnder(c)) continue;
-      const driver = this.driverOf(c);
-      const who = driver ? this.shadowOf(driver) : new Body(-2e9, "car", c.long, c.wide, 0);
-      const v = speedOf(c);
-      [who.v, who.loose, who.horns] = [v, c, driver?.horn === true];
-      [who.dx, who.dy] = v > 1 ? [c.vx / v, c.vy / v] : [Math.cos(c.dir), Math.sin(c.dir)];
-      put(c, who, c.h);
-      if (c.trailer) put(c.trailer, who, c.h);
-    }
-    for (const t of this.trailers) put(t, new Body(-2e9, "car", t.long, t.wide, 0));
-    for (const { hero, away } of this.guests) {
-      // Drivers brake for them, but no harder than a car can. In the air nobody can do a thing.
-      const stands =
-        Math.abs(hero.h) < 0.25 ||
-        highways.carries(hero.x, hero.y, hero.h) ||
-        this.systems.ships.ferryUnder(hero) !== null;
-      if (carOf(hero) || away || hero.z > 0 || !stands) continue;
-      const who = new Body(-2e9, "car", 0.7, 0.7, 0);
-      [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];
-      list.push({ x: hero.x, y: hero.y, r: 0.4, who, h: hero.h });
-    }
-    flow.others = list;
-  }
-  /** The same one every step, so who waits for them knows them again. */
-  private shadowOf(g: Guest): Body {
-    let own = this.shadows.get(g);
-    if (!own) {
-      own = new Body(-1e9, "car", 4.5, 1.9, 0);
-      this.shadows.set(g, own);
-    }
-    return own;
+  tell() {
+    return tell(this);
   }
 
   // --- Coming down and rolling out: see `town/rolling.ts` ---

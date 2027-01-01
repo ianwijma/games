@@ -139,7 +139,6 @@ export class LiveCity {
   ) {
     [this.flow, this.town] = this.build();
     this.home = this.start();
-    this.town.systems.finds.home = this.home;
   }
   /** A town in which nothing happened yet. */
   private build(): [Flow, OpenTown] {
@@ -181,7 +180,6 @@ export class LiveCity {
   begins(place: number) {
     this.place = place;
     this.home = this.start();
-    this.town.systems.finds.home = this.home;
   }
   /** A city without anything that happened in it, and everybody at the beginning. `isSame`: it is the one of yesterday. */
   private renew(isSame: boolean) {
@@ -189,7 +187,6 @@ export class LiveCity {
     [this.flow, this.town] = this.build();
     for (const inherit of HEIRS) inherit(this.town, old, isSame);
     this.home = this.start();
-    this.town.systems.finds.home = this.home;
     this.log.length = 0;
     this.jets = [];
     const all = [...this.guests].map(([id, v]) => ({ id, v, kept: this.keep(v) }));
@@ -225,13 +222,14 @@ export class LiveCity {
   }
   private readonly used = new Map<number, WeakRef<object>>();
 
-  /** On the pavement before the safehouse they picked, or else in the middle of downtown. */
+  /** On the pavement before the safehouse they picked, or else in the middle of downtown. What lies on the street there is for who begins. */
   private start(): Spot {
-    const { ground } = this.town;
+    const { ground, systems } = this.town;
     const picked = homesOf(this.city)[this.place];
-    if (picked) return ground.pavement(picked.x, picked.y);
-    const { x, y } = middleOf(this.city);
-    return ground.pavement(x, y, "downtown", 300);
+    const { x, y } = picked ?? middleOf(this.city);
+    const home = picked ? ground.pavement(x, y) : ground.pavement(x, y, "downtown", 300);
+    systems.finds.home = home;
+    return home;
   }
 
   // --- Who is here ---

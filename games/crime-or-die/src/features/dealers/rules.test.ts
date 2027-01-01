@@ -186,9 +186,11 @@ describe("what was sold before", () => {
   });
 
   test("the next town takes over what the last one knew, and nothing else, and each has its own", () => {
-    const [old, next] = [dealersAt().dealers, dealersAt().dealers];
+    const [{ dealers: old, deals }, { dealers: next }] = [dealersAt(), dealersAt()];
     old.sold.set("merrow", 3).set("fulmine", 1);
-    Object.assign(old, { better: 2, wanted: { nr: 4, cars: [wants("skarn", 2000)] } });
+    deals(2);
+    Object.assign(old, { wanted: { nr: 4, cars: [wants("skarn", 2000)] } });
+    expect(old.better).toBe(2);
     old.start(SHIP, carOn("nubbin"));
     next.inherits(old);
     expect([...next.sold]).toEqual([["merrow", 2]]);
@@ -201,11 +203,11 @@ describe("what was sold before", () => {
 
 describe("a better deal for the team", () => {
   test("is a tenth more of every price for each step, in dollars by tens", () => {
-    const { dealers } = dealersAt();
+    const { dealers, deals } = dealersAt();
     Object.assign(dealers, { wanted: { nr: 1, cars: [wants("skarn", 2050)] } });
     const load = carOn("flatbed", { load: 3 });
     const all = [0, 1, 3].map((better) => {
-      dealers.better = better;
+      deals(better);
       const offers = [SHIP, CHOP, PRESS].map((pad) => says(dealers.offer(pad, carOn("merrow"))));
       return [...offers, says(dealers.offer(SHIP, carOn("skarn"))), dealers.loadOf(SHED, load)];
     });

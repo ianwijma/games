@@ -33,6 +33,11 @@ export class Fires {
     this.spread = new Spread(town);
     this.hoses = new Hoses(town);
   }
+  /** The fire brigade goes into a building with them. */
+  lends() {
+    const { flow } = this.town;
+    flow.brigade.hosing = this.hoses;
+  }
 
   /** A tree begins to burn. */
   light(tree: Kerb) {

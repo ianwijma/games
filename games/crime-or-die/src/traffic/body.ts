@@ -82,7 +82,7 @@ export class Body implements Mover {
   vehicle: Vehicle | undefined;
   colour: Rgb = [200, 200, 200];
   trailer: TrailerName | null = null;
-  /** For something that is only in the crowd: the loose car it stands for. See `Town.tell`. */
+  /** For something that is only in the crowd: the loose car it stands for. See `play/town/minding.ts`. */
   loose: object | null = null;
   /** And whoever drives that leans on the horn, so whoever is before it steps aside. */
   horns = false;

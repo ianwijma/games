@@ -106,6 +106,11 @@ export class Army implements Branch, Soldiers {
 
   // --- For the town ---
 
+  /** The ambulance stays away from a war. */
+  lends() {
+    const { town } = this.police;
+    town.flow.rescue.avoids = (w) => town.police.army.inWar(w);
+  }
   /** Whether somebody lies where the army fights: no ambulance goes there (feedback 234). */
   inWar(at: Spot): boolean {
     for (const f of this.police.files.values()) {

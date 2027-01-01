@@ -5,7 +5,7 @@
  * changes its place. Whoever moves a feature changes its own lines here and leaves the others as they are. What looks odd is written
  * down beside it: that is how the game works today, and no mistake to clean up on the way.
  *
- * `Town` walks these lists: `begin`, `step`, and `flow.duty` in its constructor. Two are walked in `room/`, because what they are about
+ * `Town` walks these lists: `begin`, `step`, and in its constructor `LENDS` once, and `TICKS` by way of `flow.duty`. Two are walked in `room/`, because what they are about
  * comes from there: `DAYS` and `HEIRS`. What stands between conditions, or what a page calls too, is no line here. `Town` calls that by
  * its name.
  */
@@ -49,6 +49,12 @@ import type { Town } from "./town";
  * The classes and the step of a page: `room/pagesystems.ts`.
  */
 export interface System {
+  /**
+   * Once, when the town is made, and on every page too: what the ground, the people or the brigades ask and cannot know, such as whether a deck
+   * carries somebody. Those have a name for it, that this fills in with a function. It only hands that over: it asks nothing and throws no dice,
+   * because on a page `Mirror` is not ready yet. Such a function asks the town anew each time.
+   */
+  lends?(): void;
   /** Before anybody moves, in every step: where everything is now. On every page too. */
   begin?(): void;
   /** One step of `dt` seconds, before or after the cars. */
@@ -124,6 +130,14 @@ export type Step = (town: Town) => void;
 type Owner = (town: Town) => Pick<Required<System>, "has">;
 /** The same for who steers it. */
 type Driver = (town: Town) => Pick<Required<System>, "has" | "wishOf">;
+
+/** Who gives something to what lies below the town, once. Each fills in names of its own, so here the order makes no difference. */
+export const LENDS: readonly Step[] = [
+  (town) => town.systems.ships.lends(),
+  (town) => town.systems.rafts.lends(),
+  (town) => town.systems.fire.lends(),
+  (town) => town.police.army.lends(),
+];
 
 /** Before anybody moves, and before the town looks for ramps. First the boats: they tell the sea who sailed in the last step. */
 export const BEGINS: readonly Step[] = [

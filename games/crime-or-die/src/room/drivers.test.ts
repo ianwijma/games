@@ -71,7 +71,7 @@ function crash(look: Look) {
 describe("drivers in a room", () => {
   test("somebody races off, and on every page they drive where they drive in the town", () => {
     const { room, a, b, other, seen, town } = crash(whoIs("runs", "bat"));
-    if (town.drivers.moodOf(other) === null) throw new Error("They got out: other dice");
+    if (town.systems.drivers.moodOf(other) === null) throw new Error("They got out: other dice");
     const from = { x: other.x, y: other.y };
     let fast = 0;
     const trail: { x: number; y: number }[] = [];
@@ -124,7 +124,7 @@ describe("drivers in a room", () => {
       room.run(0.3);
       a.wish = { fire: true, aim: 0, exact: true };
       room.run(0.5, () => {
-        const mood = town.drivers.moodOf(car);
+        const mood = town.systems.drivers.moodOf(car);
         if (mood) moods.add(mood);
       });
       a.wish = {};
