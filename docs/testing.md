@@ -130,10 +130,11 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
   for a file, such as a town, comes out of a function that each file calls: `crashTown` in `play/town/testcrash.ts`.
 - **A file gets too big?** `scripts/refactor/cut-by-subject.mjs` cuts it by subject, and proves that no test changed.
 - **Some big files stay whole,** because a cut costs more than it is worth. Every piece makes its own city and town, and that is about 5 seconds
-  on CI: `play/step`, `play/falling`, `play/world`, `play/town/rolling`, `features/army/rules` and `sound/order`. Or all tests use one big table:
-  `play/actions`. `maker/makerpage` and `features/docks/player` are just over 600 lines, and about one thing.
+  on CI: `play/step`, `play/falling`, `play/world`, `play/town/rolling`, `play/patrolwheel`, `play/patrolsteps`, `features/army/rules`,
+  `features/police/rules` and `sound/order`. Or all tests use one big table: `play/actions`. Others are not small, but about one thing in its
+  order: `room/run`, `room/pagemoves`, `maker/makerpage` and `features/docks/player`.
 - **The biggest one that stays is `designer/input`,** with 1,500 lines. Its tests write on the variables of one stage of 220 lines, and nobody
-  can write on an import. Its last test also needs every story in one file. `designer/casino` has such a stage too.
+  can write on an import. Its last test also needs every story in one file. `room/board` and `designer/casino` have such a stage too.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `structuredClone(city)`, as a page gets one from its worker. It takes a few milliseconds. With `{ ...city }` only what hangs on the
