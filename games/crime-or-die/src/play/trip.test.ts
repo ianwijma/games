@@ -10,7 +10,7 @@ import type { City, Island, System } from "../map/types";
 import { hallId } from "../shops/company";
 import type { Vehicles } from "../traffic/departures";
 import { LINE, momentOf, NAMES, type Paper, paperLines, STOP, traveller } from "./testtransit";
-import { getOn, type Travel, type Traveller } from "./travel";
+import { getOn, type Travel } from "./travel";
 
 const paper = paperLines();
 const { city, rides } = paper;
@@ -1288,7 +1288,3 @@ describe("what the map and the phone ask", () => {
     expect(spot(0, STOP.cross, "T3", "Alder Kerb", LINE.t1)).toBeNull();
   });
 });
-
-/** What the tests above lean on: who travels is no more than this. */
-const _shape: Traveller = { x: 0, y: 0, dx: 1, dy: 0, v: 0 };
-void _shape;
