@@ -7,7 +7,8 @@ import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { hashText } from "../map/num";
-import { newRun, noTally, type Row, type Run } from "./run";
+import type { Row, Run } from "../play/run";
+import { newRun, noTally } from "./run";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;

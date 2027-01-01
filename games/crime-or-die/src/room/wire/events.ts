@@ -9,11 +9,11 @@ import type { Sight } from "../../play/effects";
 import type { Garage } from "../../play/garage";
 import type { End, Past, Stats } from "../../play/lives";
 import type { Muzzle } from "../../play/muzzle";
+import type { Run } from "../../play/run";
 import type { Shove } from "../../play/shove";
 import type { Wanted } from "../../play/wanted";
 import type { Find } from "../../shops/finds";
 import type { Dice } from "../cities";
-import type { Run } from "../run";
 
 /**
  * The clock and the weather, when they are not what the map says: hours ahead, and the kind of weather or null. A cheat

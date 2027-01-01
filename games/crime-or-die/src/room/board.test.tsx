@@ -21,6 +21,7 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
 import { DOES, type Does } from "../play/keys";
+import type { Run } from "../play/run";
 import { PLAIN, testSpot } from "../play/testspot";
 import { raised } from "../play/upgrades";
 import { NOTHING_WANTED } from "../play/wanted";
@@ -31,7 +32,7 @@ import { Board } from "./Board";
 import type { Head } from "./head";
 import { isOld } from "./levels";
 import { COLOURS, RoomPage } from "./page";
-import { newRun, noTally, type Run } from "./run";
+import { newRun, noTally } from "./run";
 import { NEUTRAL } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });

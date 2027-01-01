@@ -4,10 +4,10 @@
  * is something new in the app. What it says is in `card.test.ts`. A code for the whole HTML of each kind is stored in `buzz.json`.
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { Run } from "../play/run";
 import { type Buzz, BuzzCard, useBuzz } from "./buzz";
 import pins from "./buzz.json";
 import type { RoomPage } from "./page";
-import type { Run } from "./run";
 import { onScreen, people, runOf } from "./testdayscreen";
 
 const screen = onScreen();
