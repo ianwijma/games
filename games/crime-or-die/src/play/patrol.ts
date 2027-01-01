@@ -21,7 +21,7 @@ import { APART } from "./height";
 import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, RIDE, SHAKY, WAR } from "./law";
 import { shooterOf } from "./lives";
 import type { Loose } from "./loose";
-import { boxOfKerb, type Nearby, pushOut } from "./nearby";
+import { boxOfKerb, type Nearby, pushOut, type Stands } from "./nearby";
 import { TICK } from "./patroltick";
 import type { Police } from "./police";
 import type { Side } from "./policecar";
@@ -186,7 +186,7 @@ export class Patrol implements OpenCar {
   foot = false;
   readonly turret: Gun;
 
-  constructor(private readonly police: Police) {
+  constructor(readonly police: Police) {
     this.since = police.now;
     this.turret = police.army.gun();
   }
@@ -1061,7 +1061,7 @@ const recruit = (look: Look, w: Walker | null): Officer => {
 
 /** Out of the walls, the parked cars and the loose ones. */
 export function free(
-  vehicleAt: Police["town"]["stands"]["vehicleAt"],
+  vehicleAt: Stands["vehicleAt"],
   near: Nearby | null,
   loose: readonly Loose[],
   low: number,
