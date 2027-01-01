@@ -77,11 +77,17 @@ export interface Limp {
   ty: number;
 }
 
-export class Dolls implements Limps {
+/**
+ * The system of it: `town.systems.ragdolls`. It has no `step`, and so no line in a list: `dirty` of `Town` calls `moves` by its name, between the
+ * blood and the dogs that ran away, and the owner's device never does. So nobody has a body there, but it is asked all the same: who was
+ * thrown by what, and a deck that turns takes its riders along through `rides`. A page has this same class. It sends nothing and hears nothing.
+ */
+export class Ragdolls implements Limps {
   readonly all = new Map<object, Limp>();
   private readonly spare: Doll[] = [];
   private readonly causes = new Map<object, { cause: Cause; at: number }>();
-  private tick = 0;
+  /** How many there were. Not `tick`: the town would call that. */
+  private steps = 0;
   private thrown = 0;
   private made = 0;
   /** How many moved in the last step. */
@@ -103,7 +109,7 @@ export class Dolls implements Limps {
   /** Says what is about to throw them. Without that it is a guess from how fast they go. */
   because(who: object, cause: Cause) {
     if (this.causes.size > 60) this.causes.clear();
-    this.causes.set(who, { cause, at: this.tick });
+    this.causes.set(who, { cause, at: this.steps });
   }
 
   /** A blow goes through somebody who stays on their feet: the head snaps back and the arms swing. */
@@ -142,12 +148,12 @@ export class Dolls implements Limps {
       doll.push(i, ux * hard * 0.5 + this.either() * 2, uy * hard * 0.5 + this.either() * 2, 2);
     }
     b.open = Math.min(1, b.open + 0.12);
-    b.seen = this.tick;
+    b.seen = this.steps;
   }
 
   /** One step of `STEP` seconds for all of them. */
-  step() {
-    this.tick++;
+  moves() {
+    this.steps++;
     const { town } = this;
     for (const w of town.flow.people.walkers) {
       const flies = w.state === "fly";
@@ -168,11 +174,11 @@ export class Dolls implements Limps {
     this.pile();
     this.awake = 0;
     for (const [who, b] of this.all) {
-      if (b.seen !== this.tick) {
+      if (b.seen !== this.steps) {
         this.drop(who, b);
         continue;
       }
-      if (this.tick % 4 === 0) this.drivenOver(b);
+      if (this.steps % 4 === 0) this.drivenOver(b);
       const { doll } = b;
       if (!doll.asleep) {
         this.awake++;
@@ -285,7 +291,7 @@ export class Dolls implements Limps {
       ...{
         open: 0,
         hurt: false,
-        seen: this.tick,
+        seen: this.steps,
         spotted: 0,
         smacked: 0,
         crushed: 0,
@@ -312,7 +318,7 @@ export class Dolls implements Limps {
     const b = known ?? this.take(who);
     if (!b) return;
     b.inside = s.inside ?? null;
-    b.seen = this.tick;
+    b.seen = this.steps;
     b.hurt = s.hurt;
     const { doll } = b;
     const { x, y, vx, vy, dx, dy, moves } = s;
@@ -341,7 +347,7 @@ export class Dolls implements Limps {
     const why = this.causes.get(who);
     this.causes.delete(who);
     // On another page the news comes a bit later than what caused it.
-    const cause = why && this.tick - why.at < 40 ? why.cause : v < HARD ? "blow" : "car";
+    const cause = why && this.steps - why.at < 40 ? why.cause : v < HARD ? "blow" : "car";
     for (let i = 0; i < PARTS; i++) {
       const loose = i >= PART.elbowL && i !== PART.hipL && i !== PART.hipR ? 0.5 + v * 0.13 : 0.1;
       const [ax, ay, az] = [this.either(), this.either(), this.either()];
@@ -384,7 +390,7 @@ export class Dolls implements Limps {
       [floor.gx, floor.gy] = steep ? [0, 0] : [f.gx, f.gy];
     }
     // Not all of them in the same step, or that one would take five times as long.
-    if ((this.tick + turn) % LOOKS !== 0 && doll.age > STEP * 1.5) {
+    if ((this.steps + turn) % LOOKS !== 0 && doll.age > STEP * 1.5) {
       // A car drives on.
       for (let k = 0; k < doll.count * BOX; k += BOX) {
         boxes[k] = (boxes[k] as number) + (boxes[k + 8] as number) * STEP;
@@ -445,11 +451,11 @@ export class Dolls implements Limps {
   /** A car drives over somebody who lies there. */
   private drivenOver(b: Limp) {
     const { doll } = b;
-    const { town, tick } = this;
+    const { town, steps } = this;
     if (b.inside || doll.mode !== "limp" || doll.z - doll.floor.z > 0.5) return;
-    if ((tick - b.crushed) * STEP < 0.3 || doll.root.moves) return;
+    if ((steps - b.crushed) * STEP < 0.3 || doll.root.moves) return;
     const over = (x: number, y: number, vx: number, vy: number) => {
-      b.crushed = tick;
+      b.crushed = steps;
       // It takes them along a little. More, and they would lie somewhere else than for the others.
       const drag = Math.min(2.4, Math.hypot(vx, vy) * 0.2) / (Math.hypot(vx, vy) || 1);
       for (let i = 0; i < PARTS; i++) {
@@ -487,19 +493,19 @@ export class Dolls implements Limps {
     const { doll, open } = b;
     const { mess } = this.town;
     const { p, fell, hit, floor, vx, vy } = doll;
-    const ago = (since: number) => (this.tick - since) * STEP;
+    const ago = (since: number) => (this.steps - since) * STEP;
     if (fell.v > LANDS && ago(b.spotted) > SPOTS) {
       const k = fell.part * 3;
       const much = Math.min(1, (fell.v - LANDS + 0.6) / 9) * (0.25 + open * 0.75);
       if (much > 0.03) {
-        b.spotted = this.tick;
+        b.spotted = this.steps;
         this.mark(b, p[k] as number, p[k + 1] as number, vx, vy, 0.12 + much * 0.75);
         if (much > 0.4) mess.spray(p[k] as number, p[k + 1] as number, 0.2, vx, vy, much, floor.z);
       }
       if (fell.v > 6) b.open = Math.min(1, open + fell.v / 60);
     }
     if (hit.v > SMACKS && ago(b.smacked) > WALLS) {
-      b.smacked = this.tick;
+      b.smacked = this.steps;
       const k = hit.part * 3;
       const [x, y, z] = [p[k] as number, p[k + 1] as number, p[k + 2] as number];
       const much = Math.min(1, (hit.v - SMACKS + 1) / 9);

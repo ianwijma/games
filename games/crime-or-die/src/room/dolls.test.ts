@@ -218,7 +218,7 @@ describe("ragdolls in a room", () => {
       let top = 0;
       for (let t = 0; t < 80; t++) {
         Object.assign(car, { vx: 11, vy: 0 });
-        at(0).town.dolls.step();
+        at(0).town.dolls.moves();
         car.x += 11 / 60;
         top = Math.max(top, doll.z - doll.floor.z);
       }

@@ -23,6 +23,7 @@ import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
 import { Ships } from "../features/ships/rules";
 import { Casinos } from "./casinos";
+import { Ragdolls } from "./dolls";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
@@ -86,6 +87,7 @@ export const SYSTEM_CLASSES = {
   rafts: Rafts,
   ships: Ships,
   casinos: Casinos,
+  ragdolls: Ragdolls,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
