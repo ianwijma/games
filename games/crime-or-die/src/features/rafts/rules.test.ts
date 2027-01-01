@@ -183,6 +183,19 @@ function loosens(sea: Sea) {
   return [6, 7, 8, 9, 10].map(piece);
 }
 
+/** On a page that is so after a night, and after a break in the connection. */
+test("a pier that is whole again does not float around as well, and another part still does", () => {
+  const { stands, rafts, planks, piece, floats } = start();
+  const [other, raft] = [floats(1, 2), floats(6, 10)];
+  const { key, x, y } = piece(8);
+  expect([rafts.of(key), planks.at(x, y)]).toEqual([raft, null]);
+  stands.bringBack(key, x, y);
+  expect(rafts.all).toEqual([other]);
+  expect([rafts.floated.has(key), planks.at(x, y)]).toEqual([false, piece(8)]);
+  for (const n of [1, 2]) stands.bringBack(piece(n).key, piece(n).x, piece(n).y);
+  expect(rafts.all).toEqual([]);
+});
+
 test("first it floats, then what stands on it falls over and who walks there jumps off", () => {
   const sea = breaking();
   const { stands, lays, walks, log, kerbsNear } = sea;
