@@ -32,6 +32,7 @@ import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { CasinosOnPage } from "../features/casino/page";
 import { DocksOnPage } from "../features/docks/page";
+import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
@@ -104,6 +105,7 @@ export const PAGE_CLASSES: {
   warehouses: WarehousesOnPage,
   boats: BoatsOnPage,
   ragdolls: Ragdolls,
+  drivein: DriveIn,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

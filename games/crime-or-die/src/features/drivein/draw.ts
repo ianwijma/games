@@ -1,8 +1,8 @@
 /** What is broken in the front of a building, for who is on the street: of a shop, and of a house without one. */
-import { cutOf, drawBite } from "./bites";
-import type { Street } from "./part";
-import { drawHoles } from "./room/holes";
-import { MOST_BITES } from "./shaders/building";
+import type { Street } from "../../draw/part";
+import { MOST_BITES } from "../../draw/shaders/building";
+import { cutOf, drawBite } from "./draw-bites";
+import { drawHoles } from "./draw-holes";
 
 /** Metres from which those are seen. */
 const FAR = 70;
@@ -18,7 +18,7 @@ export function drawFronts({ life, world, indoors: { shop } }: Street) {
   }
 }
 
-/** Holes in houses, and what is in there. They are cut out of the house as well: `houses` in `viewstreet.ts` does that. */
+/** Holes in houses, and what is in there. They are cut out of the house as well: `houses` in `draw/viewstreet.ts` does that. */
 export function drawBites({ life, world: { taken, town }, camera }: Street) {
   const near = town.stands.bitesNear(camera.x, camera.y, FAR).slice(0, MOST_BITES);
   for (const b of near) drawBite(life.solids, b, taken);

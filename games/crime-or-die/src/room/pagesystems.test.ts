@@ -138,6 +138,9 @@ const ON_A_PAGE: {
     ...{ of: "same", because: "same", flinch: "same", moves: "same" },
     ...{ rides: "same", blast: "same", pool: "same" },
   },
+  // Their own car breaks what it hits on the page too, at once. What goes up is each thing that breaks: `tearDown` of `Mirror`. No
+  // explosion runs on a page, so nobody asks one for `wrecks`.
+  drivein: { over: "same", breakIn: "same", ram: "same", wrecks: "same" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */

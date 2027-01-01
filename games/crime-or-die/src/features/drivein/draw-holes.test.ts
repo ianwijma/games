@@ -1,9 +1,9 @@
 /** What is broken in the front of a shop, for who is on the street. */
 import { expect, test } from "vitest";
-import type { Piece } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import { drawHoles } from "./room/holes";
-import { Solids } from "./solids";
+import { Solids } from "../../draw/solids";
+import type { Piece } from "../../shops/pieces";
+import type { Unit } from "../../shops/unit";
+import { drawHoles } from "./draw-holes";
 
 const SHOP = { key: "0:1:0", x: 0, y: 0, ux: 1, uy: 0, wide: 8, deep: 6, seed: 3 } as Unit;
 const AT = { a0: 2, a1: 4, b0: 0, b1: 0.2 };

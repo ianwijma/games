@@ -200,6 +200,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.casinos.sees": "eyes",
     // Its counter had a name that the town calls in a system.
     ...{ "systems.ragdolls": "dolls", "systems.ragdolls.steps": "dolls!.tick" },
+    "systems.drivein.fronts": "fronts",
     // The pieces of a page, in `room/mirror/`.
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },

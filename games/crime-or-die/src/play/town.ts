@@ -41,7 +41,7 @@ import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { type HoseLine, Hoses } from "./hoses";
-import type { Kerb, ParkedLook, Wall } from "./kerb";
+import type { Kerb, ParkedLook } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
@@ -192,7 +192,6 @@ import {
   welcomes,
 } from "./town/shops";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
-import { breakIn, over, ram, wrecks } from "./town/walls";
 import type { Trains } from "./tracks";
 import type { Tune } from "./tuning";
 import type { SharedSteps } from "./upgrades";
@@ -237,8 +236,6 @@ export class Town {
   carry: Carry = "normal";
   /** What of a building a car can go through: a setting of the world (row 375). */
   breaks: Breaks = "walls";
-  /** Whether houses and offices break too. They have no inside, so for now they do not (row 373). */
-  fronts = false;
   /** Cars that fell in the water. */
   readonly depths = new Depths(this);
   /** Loose cars by what they were before. */
@@ -1142,20 +1139,8 @@ export class Town {
   /** Firefighters who go in there with a hose: see `hoses.ts`. */
   readonly hoses = new Hoses(this);
 
-  // --- Through walls and glass: see `town/walls.ts` ---
+  // --- What an explosion does to walls, and what is not paid for yet: see `blows.ts` ---
 
-  over(car: Loose, w: Wall, driver: Guest | null): boolean {
-    return over(this, car, w, driver);
-  }
-  breakIn(car: Loose, near: Nearby, driver: Guest | null) {
-    return breakIn(this, car, near, driver);
-  }
-  ram(car: Loose, near: Nearby, driver: Guest | null, hurt: (hard: number, other: number) => void) {
-    return ram(this, car, near, driver, hurt);
-  }
-  wrecks(x: number, y: number, h: number, shop: number, size: number, by: Guest | null) {
-    return wrecks(this, x, y, h, shop, size, by);
-  }
   /**
    * What everybody broke in the last moment, and is not paid for yet: a whole shop at once is one amount. `dead`: who does not
    * get up again because of an explosion of theirs.
