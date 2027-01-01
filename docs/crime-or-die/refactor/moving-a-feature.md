@@ -587,10 +587,11 @@ diff -r <the one folder> <the other> && echo the same
 **A sheet: was yours on the screen at all?** `same-styles.mjs` only compares what a walk of it has on the screen. Until #628 nobody cheated in one, so "the same" said nothing about the sheet of who stares at you in a casino. After a run ask `grep -rl 'cod-<yours>' <out>/head | wc -l`. With 0, let the game say that it is so: `whoStares` in that file gives the player an answer, and the real page draws it. Then change one pixel in the built sheet, and
 see it red.
 
-**Ask it rule by rule:** `same-sheets.mjs --base <commit> --of <your sheets>` names each rule of yours that met nothing. The day (X32) had none of its screens in there, and now 91 of its 94 rules meet something. How to add a
+**Ask it rule by rule:** `same-sheets.mjs --base <commit> --of <your sheets>` names each rule of yours that met nothing. The day (X32) had none of its screens in there, and now 91 of its 94 rules meet something.
+**To meet something is not to do something:** a rule of another sheet can win. The clock in the app Today asks for 34 pixels, and the sheet of the phone gives it 17. To see whether a rule does anything, change a pixel in that rule itself. How to add a
 stop or a scene, and what needs a friend: [the README](../../../scripts/refactor/README.md#cut-a-style-sheet-or-load-it-at-another-place).
 
-**A comparison can be green without you in it.** A name of a scene that does not exist is no error: the day asked for `indoors/days`, and every byte was the same, in three scenes without a day. So count the scenes, and look
+**A comparison can be green without you in it.** In `same-bytes.mjs` a name of a scene that does not exist is no error: the day asked for `indoors/days`, and every byte was the same, in three scenes without a day. So count the scenes, and look
 whether what is yours was there.
 
 **The speed, on a machine with others on it:** one run of old and then one of new says nothing. The police got +20% that way, and the old one differed 16% from itself. Let three play the same evening in turns, old, old once more
