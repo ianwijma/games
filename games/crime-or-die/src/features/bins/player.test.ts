@@ -3,11 +3,11 @@
  * more. There is no city and no town, only what a bin asks of them. In a real street, with the police: `bins.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import type { Box } from "../drive/car";
-import { SPOT } from "../map/types";
-import { Hideout } from "./bins";
-import type { Kerb } from "./kerb";
-import type { World } from "./world";
+import type { Box } from "../../drive/car";
+import { SPOT } from "../../map/types";
+import type { Kerb } from "../../play/kerb";
+import type { World } from "../../play/world";
+import { Hideout } from "./player";
 
 /** Two metres long along x and 1.2 wide, a bit above the street. */
 const BIN: Kerb = {
