@@ -4,7 +4,7 @@
  * one with weight. It knows who plays as `guests`, but not how they walk or drive. No screen, no keys and no
  * dice of its own, so the device of one player can run it for all of them.
  */
-import { type Boost, type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
+import { type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
@@ -94,19 +94,7 @@ import {
   wayRound,
   waysRound,
 } from "./town/blows";
-import {
-  berth,
-  berthAt,
-  boatsNear,
-  docks,
-  driftsOff,
-  goesUnder,
-  marinas,
-  mooringNear,
-  moors,
-  sails,
-  waterDoors,
-} from "./town/boats";
+import { berth, berthAt, boatsNear, docks, marinas, mooringNear, waterDoors } from "./town/boats";
 import {
   again,
   allJump,
@@ -174,7 +162,7 @@ import {
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, patrolCar, spikes } from "./town/lawmen";
 import { crush, unstack } from "./town/lifting";
-import { isAfloat, type Spot, slips, trample } from "./town/piers";
+import { isAfloat, type Spot, trample } from "./town/piers";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
 import {
   fells,
@@ -211,8 +199,6 @@ import type { SharedSteps } from "./upgrades";
 import type { Floating } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 
-/** Metres round whoever plays where boats on their round make waves. */
-const AWASH = 150;
 /** Metres above or below the street from which something can be on the tracks of the railway. */
 const ON_STREET = 0.3;
 
@@ -704,29 +690,12 @@ export class Town {
 
   // --- Every step ---
 
-  /** Before anybody moves: the clock, and the ramps they can drive up. */
+  /** Before anybody moves: the clock, the sea and the ships, and the ramps they can drive up. */
   begin() {
     this.now += STEP;
-    this.waves();
     for (const go of BEGINS) go(this);
     const ramps = this.guests.flatMap(({ hero }) => this.rampsNear(hero.x, hero.y));
     this.floors.ramps = [...ramps, ...this.systems.ships.floors];
-  }
-  /** Those that went over the water in this step by what somebody wants, or by how fast they went. */
-  readonly sailed = new Set<object>();
-  /** The sea, and what every boat leaves behind on it. */
-  private waves() {
-    const { sea, sailed, flow } = this;
-    const near = (x: number, y: number, far: number) => (this.closest(x, y)?.far ?? far) < far;
-    const boats = this.loose.filter(isBoat);
-    const rounds = () =>
-      this.guests.flatMap((g) => {
-        const { x, y } = g.focus();
-        return flow.rounds.at(flow.time, x - AWASH, y - AWASH, x + AWASH, y + AWASH);
-      });
-    const ferries = flow.ferries.all(this.systems.ships.clock ?? flow.time);
-    sea.step(flow.time, boats, near, rounds, (car) => sailed.has(car), ferries);
-    sailed.clear();
   }
   /** After everybody moved: one step of `STEP` seconds for everything else. What does it in which order: see `systems.ts`. */
   step() {
@@ -778,7 +747,7 @@ export class Town {
     const { damage } = car;
     if (isBoat(car)) {
       car.idle = 0;
-      this.sails(car, wish);
+      this.systems.boats.sails(car, wish);
       if (this.isOf(SAILORS, car)) car.damage = damage + (car.damage - damage) * 0.25;
       return;
     }
@@ -1159,7 +1128,7 @@ export class Town {
     return isAfloat(this, on);
   }
   slips(car: Loose) {
-    return slips(this, car);
+    this.systems.boats.slips(car);
   }
   trample(cart: Cart, vx: number, vy: number, by: Guest | null = null) {
     return trample(this, cart, vx, vy, by);
@@ -1199,11 +1168,8 @@ export class Town {
   readonly chains = new Map<Guest, number>();
   readonly blows = new Blows(this);
 
-  // --- Boats: see `town/boats.ts` ---
+  // --- Boats at a pier: see `town/boats.ts` ---
 
-  goesUnder(car: Loose) {
-    return goesUnder(this, car);
-  }
   berth(k: Kerb): Spot | null {
     return berth(this, k);
   }
@@ -1225,21 +1191,14 @@ export class Town {
   berthAt(marina: Marina, x: number, y: number): (Spot & { key: string }) | null {
     return berthAt(this, marina, x, y);
   }
-  drifts(car: Loose) {
-    return driftsOff(this, car);
-  }
+  /** See `boats.ts`. It is a line here because the town of the owner's device writes down whom it has to tell. */
   moors(who: Guest, car: Loose, moor: Moor | null) {
-    return moors(this, who, car, moor);
-  }
-  sails(car: Loose, wish: Steering, boost: Boost | null = null) {
-    return sails(this, car, wish, boost);
+    this.systems.boats.moors(who, car, moor);
   }
 
   readonly berths = new Map<string, Spot | null>();
   byWater: readonly WaterDoor[] | null = null;
   havens: readonly Marina[] | null = null;
-  /** The last boat that everybody tied up or left at anchor: that one stays for the day (row 480). */
-  readonly moored = new Map<Guest, Loose>();
   /** When a car of a tram exploded last. */
   lastTram = -9;
 }

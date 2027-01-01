@@ -1,6 +1,6 @@
 /**
- * At the wheel of a car or a boat: what somebody who drives it does to it in a step, who they drive over in a shop, and whether a blow
- * throws them out of it. How a car drives: `drive/car.ts`, and a boat: `afloat.ts`. No screen.
+ * At the wheel of a car: what somebody who drives it does to it in a step, who they drive over in a shop, and whether a blow throws them out
+ * of it, or off a boat. How a car drives: `drive/car.ts`. At the wheel of a boat: `mooring.ts`. No screen.
  */
 import { drive, driveOf, HANDS_OFF, inBox, STEP, speedOf } from "../../drive/car";
 import { hasHeft } from "../../drive/heft";
@@ -12,7 +12,6 @@ import type { Loose } from "../loose";
 import { HIT } from "../shove";
 import { fellIn } from "../sinking";
 import { gripOf } from "../tuning";
-import { HELM, isShip, SHIP } from "../vessel";
 import type { Wish, World } from "../world";
 
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
@@ -22,45 +21,9 @@ export const FURTHEST = 18;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 12;
 
-/** At the wheel of a boat: see `afloat.ts`. */
-function helm(me: World, car: Loose, wish: Wish) {
-  const { hero, town } = me;
-  me.hardest = 0;
-  const [vx, vy] = [car.vx, car.vy];
-  const waits = me.waitsForStart;
-  const goes = waits ? { ...HANDS_OFF, hand: true } : wish;
-  if (car.moor) {
-    // As long as they do nothing it lies there. As soon as they want to sail, it comes loose by itself.
-    if (wish.push > 0.25 || wish.gas > 0.1 || wish.brake > 0.1) {
-      town.moors(me, car, null);
-      me.mooring.berth = null;
-    } else {
-      town.drifts(car);
-      car.idle = 0;
-      [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
-      [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
-      return;
-    }
-  }
-  const boost = waits ? null : me.bottles.burns(car, wish);
-  town.sails(car, car.damage >= 100 ? HANDS_OFF : goes, boost);
-  car.idle = 0;
-  [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
-  const ship = isShip(car) ? town.systems.ships.of(car) : null;
-  if (ship) {
-    // Nothing throws them off that. They stand at its wheel, high above the water.
-    [hero.x, hero.y] = ship.toMap(HELM.a, HELM.b);
-    hero.h = SHIP.deck;
-    return;
-  }
-  // They themselves count as high as the street, so whoever is thrown out of it lands on a pier or in the water.
-  [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
-  me.holdOn(car, vx, vy);
-  if (hero.car === car) me.hurt(painOf("crash", me.hardest), "crash");
-}
 export function steer(me: World, car: Loose, wish: Wish) {
   if (isBoat(car)) {
-    helm(me, car, wish);
+    me.mooring.helm(car, wish);
     return;
   }
   const { hero, town } = me;
