@@ -1,5 +1,5 @@
 /** What a place on their own hit list is called, for the app and for the line at the top. */
-import type { World } from "../play/world";
+import type { World } from "../../play/world";
 
 /** What that part of town is called, and the island when it is another one than they are on. */
 export function placeOf({ flow, hero }: World, x: number, y: number): string {

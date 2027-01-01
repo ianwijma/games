@@ -6,9 +6,9 @@
  * mistake in the rest of this.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { Hit } from "../features/hitlist/types";
 import { todayOf } from "../features/jobs/round";
 import { testCity } from "../level/testcity";
-import type { Hit } from "../play/hitlist";
 import * as dens from "../shops/den";
 import type { Unit } from "../shops/unit";
 import { besideHome } from "./city";

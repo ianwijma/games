@@ -1,30 +1,32 @@
 /**
  * Where the jobs of a hit list are, and what became of one. All of it in a real city, with the town and the shops of the game: that city is
  * made once, and a list takes milliseconds. Where something has to count exactly, a test says which houses, piers or roads there are, and
- * every rule stays that of the game. A round around it: `hitsround.test.ts`. The long way, with two pages: `workday.test.ts`.
+ * every rule stays that of the game. A round around it: `round.test.ts`. The long way, with two pages: `room/workday.test.ts`.
  *
- * `aims.json` has where the jobs are for a row of dice. Another map gives other ones: then look whether they still make sense.
+ * `host.json` has where the jobs are for a row of dice. Another map gives other ones: then look whether they still make sense.
  */
 // biome-ignore-all lint/complexity/useLiteralKeys: what is private there, and this is how TypeScript lets a test in.
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { drivable } from "../map/farislands";
-import type { House } from "../map/finder";
-import { makeCity } from "../map/generate";
-import { Rng } from "../map/num";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { numberOfArm } from "../people/arms";
-import { aimOf, type Hit, type HitKind, KINDS, MOST_AIMS, paysOf, timeFor } from "../play/hitlist";
-import type { Loose } from "../play/loose";
-import { PLAIN } from "../play/testspot";
-import { hasTill } from "../play/tills";
-import { MODELS } from "../play/wanted";
-import { sortOf } from "../shops/sorts";
-import { unitsOf } from "../shops/units";
-import PINS from "./aims.json";
-import { LiveCity } from "./city";
-import type { Visitor } from "./visitor";
+import { vehicleOf } from "../../drive/vehicles";
+import { drivable } from "../../map/farislands";
+import type { House } from "../../map/finder";
+import { makeCity } from "../../map/generate";
+import { Rng } from "../../map/num";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { numberOfArm } from "../../people/arms";
+import { aimOf, MOST_AIMS } from "../../play/aimed";
+import type { Loose } from "../../play/loose";
+import { PLAIN } from "../../play/testspot";
+import { hasTill } from "../../play/tills";
+import { MODELS } from "../../play/wanted";
+import { LiveCity } from "../../room/city";
+import type { Visitor } from "../../room/visitor";
+import { sortOf } from "../../shops/sorts";
+import { unitsOf } from "../../shops/units";
+import PINS from "./host.json";
+import { paysOf, timeFor } from "./rules";
+import { type Hit, type HitKind, KINDS } from "./types";
 
 const SETTINGS = { ...defaults(), ...PLAIN };
 let known: City | null = null;

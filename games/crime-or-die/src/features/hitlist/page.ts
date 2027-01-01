@@ -1,6 +1,6 @@
-/** What a page does when something became of a job on somebody's own list. What the screen says about it: `../boardparts/hits.ts`. */
-import { goalOf } from "../../play/hitlist";
-import type { Happenings } from "../happening";
+/** What a page does when something became of a job on somebody's own list. What the screen says about it: `hud.ts`. */
+import type { Happenings } from "../../room/happening";
+import { goalOf } from "./rules";
 
 export const HIT_NEWS = {
   /** Whoever just picked something up sees at once where it has to go. */

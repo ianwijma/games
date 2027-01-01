@@ -17,13 +17,13 @@
  * It loads style sheets, so `Board.tsx` has to import this one below its others.
  */
 import { bank } from "../features/banks/hud";
+import { hits } from "../features/hitlist/hud";
 import { till } from "../features/holdups/hud";
 import { call, talk } from "../features/jobs/hud";
 import type { BoardPart, Says } from "./boardpart";
 import { wish } from "./boardparts/crime";
 import { message, morning, nightLine, notices, report, saves } from "./boardparts/day";
 import { friendlyFire } from "./boardparts/friendly";
-import { hits } from "./boardparts/hits";
 import { lines } from "./boardparts/lines";
 
 export const BESIDE: readonly BoardPart[] = [lines, message, call, nightLine];

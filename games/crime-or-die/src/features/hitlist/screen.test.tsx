@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 /**
- * Everybody's own list on the screen, word by word: the app on the phone, and the line at the top. Both come out of their list, so this stays
- * as it is when their code moves. The rules behind it: `play/hitlist.test.ts`. Where it stands on the screen: `board.test.tsx`.
+ * Everybody's own list on the screen, word by word: the app on the phone, and the line at the top. The rules behind it: `rules.test.ts`.
+ * Where it stands on the screen: `room/board.test.tsx`.
  */
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { hashText } from "../map/num";
-import type { Hit, HitKind } from "../play/hitlist";
-import type { RoomScreen } from "./apppart";
-import { ROOM_APPS } from "./apps";
-import type { LineNow } from "./linepart";
-import { LINES } from "./lines";
+import { hashText } from "../../map/num";
+import type { RoomScreen } from "../../room/apppart";
+import { ROOM_APPS } from "../../room/apps";
+import type { LineNow } from "../../room/linepart";
+import { LINES } from "../../room/lines";
+import type { Hit, HitKind } from "./types";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -164,6 +164,45 @@ describe("the app", () => {
       "In Cash Corner on The Hub, 2.7 km away. Empty the till with a gun.",
     );
     expect(from(300, 9400)).toBe("In Cash Corner, 9.0 km away. Empty the till with a gun.");
+  });
+
+  test("calls a place by another name once they are on another island", () => {
+    const hits = [{ ...ALL.parcel, state: "on", until: NOW + 90 } as const];
+    const head = { hits: { ann: { nr: 1, hits } } };
+    const world = worldOf(hits);
+    const page = { world, now: NOW };
+    const both = { head, page, me: "ann", lead() {}, run: null };
+    const { Line } = must(LINES.find((line) => line.id === "hit list"));
+    const says = () => {
+      draws(
+        <>
+          <Screen {...(both as unknown as RoomScreen)} />
+          <Line {...(both as unknown as LineNow)} />
+        </>,
+      );
+      return [wordsOf(must(cards()[0]))[2], box.querySelector("strong")?.textContent];
+    };
+    expect(says()).toEqual([
+      ...["To Mint Row, 1.0 km away. 1:30 left.", "Bring the cake to Mint Row"],
+    ]);
+    // The same player in the same city, with the ferry.
+    Object.assign(world.hero, { x: 2400, y: 800 });
+    expect(says()).toEqual([
+      "To Mint Row on The Hub, 3.0 km away. 1:30 left.",
+      "Bring the cake to Mint Row on The Hub",
+    ]);
+  });
+
+  test("keeps the button that somebody is on when a job begins", () => {
+    opens([ALL.store, ALL.parcel]);
+    const button = () => must(cards()[1]?.querySelector("button"));
+    const before = button();
+    before.focus();
+    expect(document.activeElement).toBe(before);
+    opens([ALL.store, { ...ALL.parcel, state: "on", until: NOW + 90 }]);
+    expect(cards()[1]?.hasAttribute("data-on")).toBe(true);
+    expect(button()).toBe(before);
+    expect(document.activeElement).toBe(before);
   });
 
   test("shows the picture of the car, and for the others what kind of job it is", () => {
