@@ -2,8 +2,16 @@
  * What one weapon is, for the rules, the shops and the words on the screen. Only types, and it knows none of them: the list is in `arms.ts`.
  * All numbers are a first guess, to be tuned by playing: docs/crime-or-die/weapons.md.
  *
- * **A new weapon** is a file in `arms/`, and a line at the end of the list. Then the compiler asks for its picture on the button, in
- * `designer/hit.tsx`. **Nobody asks yet for what it looks like** (`draw/arms.ts`) and what it sounds like (`sound/ears/shots.ts`).
+ * **A new weapon** is a file in `arms/`, and a line at the end of the list. Then the compiler asks for an entry in each of these:
+ *
+ * 1. What it looks like and how it is held: `LOOKS` in `draw/armlooks.ts`.
+ * 2. Its picture on the button: `designer/hit.tsx`.
+ * 3. What it sounds like: `sound/ears/shots.ts`, when it shoots bullets, or when it has a new word for what flies.
+ * 4. Only with such a new word: how that looks on its way, `FLIES` in `draw/arms.ts`.
+ *
+ * And `lists.json` in `room/` is red until it has the new name too: a number on the network means something from then on.
+ *
+ * What does nothing else than these can say, such as another way to hit, is code in `play/fight.ts` or `play/shells.ts`.
  *
  * - **Only numbers, words and types in those files.** Every step and every picture asks them, and so does a page that draws no weapon.
  * - **What there is nothing of is written out as `null`.** So nobody forgets that a weapon can lie on the street or stand in a shop.
