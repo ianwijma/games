@@ -438,8 +438,7 @@ function paint(planner: Planner) {
       (a.x - x) * (a.x - x) + (a.y - y) * (a.y - y);
     // The oldest and proudest one lies in the middle of the main island.
     const palace = looks.indexOf("palace");
-    if (palace >= 0 && plan.index === 0)
-      deck.splice(0, 0, ...deck.splice(deck.indexOf(palace), 1));
+    if (palace >= 0 && plan.index === 0) deck.splice(0, 0, ...deck.splice(deck.indexOf(palace), 1));
     own.sort((a, b) => apart(a, ...middle) - apart(b, ...middle));
     own.forEach((s, n) => {
       // The one that is used furthest away, or not at all.
@@ -479,7 +478,8 @@ function layOverground(planner: Planner, system: "tram" | "express", gap: string
     const path = smooth(planner, system, via);
     if (path.length < 6) continue;
     ends.push(a, b);
-    addLine(planner, 
+    addLine(
+      planner,
       system,
       `${system === "tram" ? "T" : "E"}${n + 1}`,
       path,
@@ -502,7 +502,12 @@ function costOf(planner: Planner, system: OnRoad, e: number): number {
 }
 
 /** The points of the cheapest way along all these points, without going the same way back. */
-function wayThrough(planner: Planner, system: OnRoad, via: number[], more: (e: number) => number = () => 1): number[] {
+function wayThrough(
+  planner: Planner,
+  system: OnRoad,
+  via: number[],
+  more: (e: number) => number = () => 1,
+): number[] {
   const used = new Set<number>();
   const out: number[] = [];
   for (let i = 0; i + 1 < via.length; i++) {
@@ -576,7 +581,14 @@ function smooth(planner: Planner, system: "tram" | "express", via: number[]): nu
 }
 
 /** Turns a way over the roads into a line with stops. */
-function addLine(planner: Planner, system: OnRoad, name: string, way: number[], gap: number, to?: string) {
+function addLine(
+  planner: Planner,
+  system: OnRoad,
+  name: string,
+  way: number[],
+  gap: number,
+  to?: string,
+) {
   const { widths } = planner.o;
   const { ways } = planner;
   const number = planner.lines.length;
@@ -886,7 +898,8 @@ function addLine(planner: Planner, system: OnRoad, name: string, way: number[], 
 }
 
 /** Whether another road comes close on a side without pavement: the open middle of a Y. */
-function splits(planner: Planner, 
+function splits(
+  planner: Planner,
   way: number[],
   s: { x: number; y: number; dx: number; dy: number },
   side: number,
@@ -904,7 +917,8 @@ function splits(planner: Planner,
  * Where the legs under an elevated railway stand: every 28 m or so, never on a crossing, and not where
  * the railway cuts a corner.
  */
-function legsUnder(planner: Planner, 
+function legsUnder(
+  planner: Planner,
   path: Float32Array,
   way: number[],
   pieces: number[],
@@ -932,7 +946,10 @@ function legsUnder(planner: Planner,
       const e = pieces[i] as number;
       const len = (planner.ways.long[e] as number) || 1;
       const t = (d - (at[i] as number)) / len;
-      const [ex, ey] = [planner.ways.x(q) - planner.ways.x(p), planner.ways.y(q) - planner.ways.y(p)];
+      const [ex, ey] = [
+        planner.ways.x(q) - planner.ways.x(p),
+        planner.ways.y(q) - planner.ways.y(p),
+      ];
       const half = (planner.o.widths[planner.ways.road(e)] as number) / 2;
       // Over a wide road they stand between the lanes, over a narrow one on the pavement.
       const apart = half > 10.5 ? 5.2 : half + 0.7;
@@ -956,7 +973,10 @@ function legsUnder(planner: Planner,
 }
 
 /** Whether a pair of legs would stand in the stairs from the street to an elevated station. */
-function inStairs(planner: Planner, [x, y, dx, dy, apart]: [number, number, number, number, number]): boolean {
+function inStairs(
+  planner: Planner,
+  [x, y, dx, dy, apart]: [number, number, number, number, number],
+): boolean {
   return planner.stations.some((s) => {
     if (Math.abs(s.x - x) + Math.abs(s.y - y) > 90) return false;
     return [-1, 1].some((side) => {
@@ -1079,7 +1099,8 @@ function layMetro(planner: Planner) {
     inner.sort((a, b) => a.t - b.t);
     const wide = TAU / 4 / count + 0.2;
     const first = planner.end(angle + TAU / 2, wide, taken);
-    const last = n === 0 && gate >= 0 ? junctionNear(planner, gate) : planner.end(angle, wide, taken);
+    const last =
+      n === 0 && gate >= 0 ? junctionNear(planner, gate) : planner.end(angle, wide, taken);
     taken.push(first, last);
     return [first, ...inner.map((i) => i.k), last].filter(
       (k, i, all) => k >= 0 && k !== all[i - 1],
@@ -1207,11 +1228,19 @@ function digStations(planner: Planner) {
 }
 
 function junctionNear(planner: Planner, k: number): number {
-  return planner.ways.degree(k) > 2 ? k : planner.junction(planner.ways.x(k), planner.ways.y(k), 500);
+  return planner.ways.degree(k) > 2
+    ? k
+    : planner.junction(planner.ways.x(k), planner.ways.y(k), 500);
 }
 
 /** One line under the ground through these junctions, and on to a spot at sea. */
-function tunnel(planner: Planner, name: string, all: number[], layer: number, out?: { spot: Point; to: string }) {
+function tunnel(
+  planner: Planner,
+  name: string,
+  all: number[],
+  layer: number,
+  out?: { spot: Point; to: string },
+) {
   // Where nobody can get to the street, no train stops.
   const list = all.filter((k) => {
     const [x, y] = [planner.ways.x(k), planner.ways.y(k)];
@@ -1360,7 +1389,10 @@ function layBuses(planner: Planner) {
   );
   const lay = (name: string, via: number[], to?: string): boolean => {
     const path = wayThrough(planner, "bus", via, (e) => {
-      const [a, b] = [planner.o.net.edges[e * 3] as number, planner.o.net.edges[e * 3 + 1] as number];
+      const [a, b] = [
+        planner.o.net.edges[e * 3] as number,
+        planner.o.net.edges[e * 3 + 1] as number,
+      ];
       return (people[a] as number) + (people[b] as number) > 0 ? 0.72 : 1;
     });
     if (path.length < 8) return false;
