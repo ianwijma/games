@@ -43,30 +43,54 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
 }
 
-/** All that somebody can sit down at, by the panel that they get. */
-const ALL = [
-  ["slots", "casino", "bandit", Slots],
-  ["blackjack", "casino", "blackjack", Blackjack],
-  ["poker", "casino", "poker", Poker],
-  ["roulette", "casino", "roulette", Roulette],
-  ["craps", "backroom", "craps", Dice],
-  ["craps", "casino", "craps", Dice],
-  ["baccarat", "casino", "baccarat", Baccarat],
-  ["dice", "backroom", "sicbo", Liar],
-  ["dice", "slothall", "sicbo", Streak],
-  ["dice", "casino", "sicbo", Open],
-  ["moneywheel", "slothall", "moneywheel", Colours],
-  ["moneywheel", "casino", "moneywheel", Stay],
-  ["claw", "arcade", "claw", Claw],
-  ["pusher", "arcade", "pusher", Pusher],
-  ["pusher", "casino", "pusher", Pusher],
-  ["cans", "arcade", "lightgun", Cans],
-  ["brakes", "arcade", "racer", Brakes],
-  ["race", "casino", "derby", Crooks],
-  ["bonk", "arcade", "hammer", Bonk],
-] as const satisfies readonly (readonly [GameName, HouseName, ThingName, unknown])[];
-/** These have coins of this panel. The others show it themselves, in their own time. */
-const PARTIES = new Set<GameName>(["claw", "pusher", "cans", "brakes", "race", "bonk"]);
+interface Seats {
+  /** In which house, at what, and the panel that they get. One for each way to play it. */
+  at: readonly (readonly [HouseName, ThingName, panel: unknown])[];
+  /** The coins are those of the panel round it. Without this the game shows it itself, in its own time. */
+  coins?: true;
+}
+/** All that somebody can sit down at. The compiler names a game that is not in here. */
+const SEATS: { readonly [G in GameName]: Seats } = {
+  slots: { at: [["casino", "bandit", Slots]] },
+  blackjack: { at: [["casino", "blackjack", Blackjack]] },
+  poker: { at: [["casino", "poker", Poker]] },
+  roulette: { at: [["casino", "roulette", Roulette]] },
+  craps: {
+    at: [
+      ["backroom", "craps", Dice],
+      ["casino", "craps", Dice],
+    ],
+  },
+  baccarat: { at: [["casino", "baccarat", Baccarat]] },
+  dice: {
+    at: [
+      ["backroom", "sicbo", Liar],
+      ["slothall", "sicbo", Streak],
+      ["casino", "sicbo", Open],
+    ],
+  },
+  moneywheel: {
+    at: [
+      ["slothall", "moneywheel", Colours],
+      ["casino", "moneywheel", Stay],
+    ],
+  },
+  claw: { at: [["arcade", "claw", Claw]], coins: true },
+  pusher: {
+    at: [
+      ["arcade", "pusher", Pusher],
+      ["casino", "pusher", Pusher],
+    ],
+    coins: true,
+  },
+  cans: { at: [["arcade", "lightgun", Cans]], coins: true },
+  brakes: { at: [["arcade", "racer", Brakes]], coins: true },
+  race: { at: [["casino", "derby", Crooks]], coins: true },
+  bonk: { at: [["arcade", "hammer", Bonk]], coins: true },
+};
+const ALL = (Object.keys(SEATS) as GameName[]).flatMap((game) =>
+  SEATS[game].at.map((own) => [game, ...own] as const),
+);
 
 function tableOf(game: GameName, house: HouseName, thing: ThingName): TableView {
   const hall = new PaperHouse(house, [thing]);
@@ -75,8 +99,9 @@ function tableOf(game: GameName, house: HouseName, thing: ThingName): TableView 
   return hall.view(ann);
 }
 const seatAt = (game: GameName): TableView => {
-  const [, house, thing] = ALL.find(([own]) => own === game) ?? ALL[0];
-  return tableOf(game, house, thing);
+  const [own] = SEATS[game].at;
+  if (!own) throw new Error(`Nobody can sit down for ${game}`);
+  return tableOf(game, own[0], own[1]);
 };
 
 let place: HTMLElement;
@@ -155,7 +180,7 @@ describe("which game is in it", () => {
     act(() => root.render(null));
     shows(table);
     const header = game === "slots" ? [] : ["header"];
-    const party = PARTIES.has(game) ? ["div.cod-party"] : [];
+    const party = SEATS[game].coins ? ["div.cod-party"] : [];
     const all = inside();
     expect([all.slice(0, header.length), all.slice(-1 - party.length)]).toEqual([
       header,
@@ -382,7 +407,7 @@ describe("the coins when they win", () => {
   ] as const)("%s: %o says %s", (game, more, said) => {
     expect(wins(seatAt(game), more)[0]).toBe(said);
   });
-  test.each(ALL.filter(([game]) => !PARTIES.has(game)))(
+  test.each(ALL.filter(([game]) => !SEATS[game].coins))(
     "%s in a %s has none of this, whatever it says that they won",
     (game, house, thing) => {
       const table = tableOf(game, house, thing);

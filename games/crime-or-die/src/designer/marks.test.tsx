@@ -213,7 +213,7 @@ const oneOfAll = (more: Partial<Record<string, unknown>> = {}) =>
       ...{ race: { mine: true, phase: "on", foes: [6] }, nextMark: at(46) },
       loose: [
         { vehicle: vehicle("merrow"), damage: 0, ...at(30) },
-        { vehicle: vehicle("army-truck"), damage: 0, crew: true, ...at(32) },
+        { vehicle: vehicle("army-carrier"), damage: 0, crew: true, ...at(32) },
       ],
       flow: {
         ...worldOf().flow,
@@ -454,7 +454,7 @@ describe("the small map", () => {
   test("the police that are close, and every bridge that they closed", () => {
     const siren = { vehicle: vehicle("merrow"), damage: 0, ...at(10) };
     const army = (dx: number, more: object) => ({
-      ...{ vehicle: vehicle("army-truck"), damage: 0, crew: true, ...at(dx) },
+      ...{ vehicle: vehicle("army-carrier"), damage: 0, crew: true, ...at(dx) },
       ...more,
     });
     const flow = {

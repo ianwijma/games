@@ -14,13 +14,11 @@ import { lightAt } from "../sky/day";
 import type { Walker } from "../traffic/walker";
 import {
   CALLED,
-  CARRIER,
   FIRST_TANK,
   isSoldier,
   isTank,
   NEXT_SQUAD,
   NEXT_TANK,
-  ofArmy,
   TANK,
   TANKS,
   WAR_ZONE,
@@ -33,7 +31,6 @@ import { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import {
-  AIR,
   ALL_OUT,
   ALL_ROUND,
   ARM,
@@ -77,8 +74,9 @@ import {
 } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
-import { Patrol, type PatrolName, type Place } from "./patrol";
+import { Patrol, type Place } from "./patrol";
 import { TICK } from "./patroltick";
+import { nextCar, type PatrolName, policeCar } from "./policecars";
 import type { Premises } from "./premises";
 import { boxAhead } from "./shots";
 import type { Shot } from "./shove";
@@ -197,8 +195,7 @@ const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Who never calls: they see nothing, or are made of stone. */
 const NOT_THEM = new Set(["cane", "statue"]);
 /** Something the police, the FBI or the army drive. */
-const isTheirs = (vehicle: string | undefined): boolean =>
-  ofArmy(vehicle) || (vehicle?.startsWith("patrol") ?? false);
+const isTheirs = (vehicle: string | undefined): boolean => policeCar(vehicle) !== undefined;
 
 export class Police {
   strength: Strength = "off";
@@ -1003,7 +1000,7 @@ export class Police {
     const squads = own.filter((u) => !u.tank).length;
     if (squads >= forHeat(force.cars, file.heat) || now < file.next) return;
     file.next = now + NEXT_SQUAD;
-    this.dispatch(file.last, CARRIER)?.chase(file);
+    this.dispatch(file.last, this.nextFor(file))?.chase(file);
   }
   /** One tank at a time, and only so many of them (feedback 230). `own`: everybody who is after this one now. */
   private rollsOut(file: File, own: readonly Patrol[]) {
@@ -1059,16 +1056,12 @@ export class Police {
     this.units.push(unit);
     return unit;
   }
-  /**
-   * What comes next for somebody. From heat 4 on that is the FBI: black cars, and one armoured van. At heat 5 a riot truck and
-   * one van more.
-   */
+  /** What comes next for somebody. How many of each belong to which heat is in `policecars.ts`. */
   private nextFor(file: File): PatrolName {
-    const own = (name: PatrolName) =>
-      this.units.filter((u) => u.file === file && !u.gone && u.name === name).length;
-    if (file.heat >= ALL_OUT && own("patrol-riot") < 1) return "patrol-riot";
-    if (file.heat >= AIR && own("patrol-van") < file.heat - AIR + 1) return "patrol-van";
-    return file.heat >= AIR ? "patrol-fbi" : "patrol";
+    return nextCar(
+      file.heat,
+      (name) => this.units.filter((u) => u.file === file && !u.gone && u.name === name).length,
+    );
   }
   /** One from out of sight. Null: there is no way there now. */
   private dispatch({ x, y }: Spot, name: PatrolName = "patrol"): Patrol | null {

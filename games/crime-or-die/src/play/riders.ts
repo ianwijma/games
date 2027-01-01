@@ -6,7 +6,7 @@ import type { ZoneName } from "../map/settings";
 import { CREW, FOLK, kindFor, lookOf } from "../people/folk";
 import type { Kind, Look } from "../people/look";
 import type { Body } from "../traffic/body";
-import { CARRIER, ofArmy, SQUAD } from "./army";
+import { policeCar } from "./policecars";
 
 const PASSER = FOLK.find((k) => k.name === "walker") as Kind;
 const FARMER = FOLK.find((k) => k.name === "farmer") as Kind;
@@ -14,9 +14,7 @@ const FARMER = FOLK.find((k) => k.name === "farmer") as Kind;
 /** How many sit in it, with the driver. */
 function seats(v: Vehicle, dice: number): number {
   if (v.name === "citybus" || v.family === "coach") return 5 + Math.floor(dice * 8);
-  if (v.name === "patrol-van") return 4;
-  if (v.name === CARRIER) return SQUAD.length;
-  if (v.family === "emergency") return 2;
+  if (v.family === "emergency") return policeCar(v.name)?.crew?.length ?? 2;
   const alone = ["bike", "truck", "lorry", "service", "farm", "van"].includes(v.family);
   if (alone) return dice < 0.8 || v.family !== "van" ? 1 : 2;
   const two = v.family === "sporty" || v.long < 3.2;
@@ -26,11 +24,9 @@ function seats(v: Vehicle, dice: number): number {
 /** Who works in it, each in clothes of their own. `seat`: in a carrier of the army everybody has a job of their own. */
 function crewOf({ name, family }: Vehicle, seat: number): Kind {
   if (family !== "emergency") return CREW.driver;
-  if (name === CARRIER) return CREW[SQUAD[seat] ?? "soldier"];
-  if (ofArmy(name)) return CREW.soldier;
-  if (name === "ambulance") return CREW.medic;
-  if (name === "fire-engine") return CREW.firefighter;
-  return name === "patrol" ? CREW.officer : CREW.agent;
+  const works = policeCar(name)?.crew?.[seat];
+  if (works) return CREW[works];
+  return name === "ambulance" ? CREW.medic : CREW.firefighter;
 }
 
 /** `part`: which car of a tram. Its driver sits in the first one. */
