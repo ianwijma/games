@@ -660,9 +660,10 @@ describe("a loose car", () => {
 
   test("every car has a push of its own", () => {
     const own = open();
+    // From the first picture on: a car begins without any push, also when others had one before.
+    const send = vi.spyOn(own.mirror, "send");
     own.hears(101, { cars: [7, 8].map((id) => car(id, { look: carLook({ was: id }) })) });
     own.shows(101);
-    const send = vi.spyOn(own.mirror, "send");
     const [seven, eight] = [7, 8].map((id) => own.knows(own.numbered(id)).give);
     // As `meet` does: it adds to what is there.
     must(seven).dvx += 1;
