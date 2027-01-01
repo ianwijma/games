@@ -1,5 +1,5 @@
 // Some test files are about one feature and about something else. This takes the tests of that feature out of each, word for word, with what they
-// use of the rest of their file. Part X07 made it for the ships, and here it does the buyers of part X31. Run it once, and then the formatter on
+// use of the rest of their file. Part X07 made it for the ships, and here it does the safehouses of part X25. Run it once, and then the formatter on
 // all files that it names:
 //
 //   node scripts/refactor/ships-tests.mjs
@@ -14,52 +14,31 @@ import ts from "typescript";
 const PLAY = path.join(import.meta.dirname, "../../games/crime-or-die/src/play");
 const CUTS = [
   {
-    from: "town/shops.test.ts",
-    to: "town/soldcars.test.ts",
-    takes: [
-      "a car is sold: everybody gets out of it first, and it brings what they said before",
-      "they do not want it, or are busy with another one: then nobody gets out",
-      "two of the same car in one step: the second brings less, and not on the same mat",
-      "what is on a truck is sold, to the cent, and they keep the truck",
-      "what is done is gone, and a press shakes who stands close to it",
-    ],
-    about: [
-      "/**",
-      " * A car or a load that is sold, on the town alone: who gets out first, and what becomes of it. The players and the buyers are made by hand, so",
-      " * everything stands right before or right behind the point where it begins to count. On a guest's page: `page.test.ts`.",
-      " */",
-    ].join("\n"),
-  },
-  {
     from: "town/boats.test.ts",
-    to: "town/boatpads.test.ts",
+    to: "town/hatches.test.ts",
     takes: [
-      "who buys boats lies along the pier, and stands three metres from its edge",
-      "the edge is looked for along the whole of a usual boat, and without one nobody buys there",
+      "the hatch to a safehouse lies where they step off, and is looked up once",
+      "what stands there is in its way, as wide as it is and a bit more. A car is not",
+      "a house is in its way, up to 0.6 metres from its walls",
+      "a road is in its way, as far as it is wide",
     ],
     about: [
       "/**",
-      " * Who buys boats, on the town alone: what of its piers, its water and its cranes counts for where they are. The sea is made by hand: see",
-      " * `testsea.ts`. Along a quay on paper: `rules-docks.test.ts`.",
+      " * The hatches of the safehouses, on the town alone: what of its houses, its streets and what stands there is in the way of one. The sea is made",
+      " * by hand: see `testsea.ts`. Which boat and which spot it takes, on paper: `rules.test.ts`.",
       " */",
     ].join("\n"),
   },
   {
-    from: "visits.test.ts",
-    to: "dealervisits.test.ts",
-    takes: "who buys",
-    about:
-      "/** Straight to who buys stolen things, to try it: which one that is, and where exactly they come to stand. */",
-  },
-  {
-    from: "../room/townpage.test.ts",
-    to: "../room/soldpage.test.ts",
-    takes: [
-      "a car is sold on a page: it is told once, they get out of it, and nobody takes it a second time",
-      "when a buyer is done the car is gone on a page, and so is the number that the page knew it by",
-    ],
-    about:
-      "/** A car that is sold on a guest's page: the page tells it once, and what the buyer is done with is gone there by itself. */",
+    from: "shore.test.ts",
+    to: "ladder.test.ts",
+    takes: "the door at the water",
+    about: [
+      "/**",
+      " * From where somebody can use the door of a safehouse at the water, with its many conditions one at a time, and what that does to them. How",
+      " * that plays from begin to end: `visit.test.ts`. With two at once: `player.test.ts`.",
+      " */",
+    ].join("\n"),
   },
 ];
 
