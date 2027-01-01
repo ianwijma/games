@@ -11,6 +11,7 @@
  */
 import { STEP, type Steering } from "../drive/car";
 import { Races } from "../features/races/rules";
+import { Banks } from "./banks";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
@@ -54,12 +55,15 @@ export interface System {
  *
  * To stand here does nothing by itself: what it does needs its line in a list below. A test is red when one is missing. And a page needs
  * its line in `PAGE_CLASSES`: without that nothing compiles.
+ *
+ * `& object`: one that does nothing by itself, such as the banks, has none of the names in `System`, and TypeScript refuses it otherwise.
  */
 export const SYSTEM_CLASSES = {
   drivers: Drivers,
   shells: Shells,
   races: Races,
-} satisfies Readonly<Record<string, new (town: Town) => System>>;
+  banks: Banks,
+} satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
   readonly [Name in keyof typeof SYSTEM_CLASSES]: InstanceType<(typeof SYSTEM_CLASSES)[Name]>;

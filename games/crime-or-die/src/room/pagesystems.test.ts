@@ -51,6 +51,7 @@ const ON_A_PAGE: {
     // A page hears nothing of the day, and has no town of yesterday.
     ...{ stop: "same", today: "same", inherits: "same" },
   },
+  banks: { deposit: "page" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
@@ -110,7 +111,7 @@ const atSea = () => new Page("ann", withQuays(pierCity(HERE.x + 20, HERE.y)));
 
 test("every system and every piece of a page has its line in the lists, and no line is about nothing", () => {
   for (const name of NAMES) {
-    const own: PageSystem = new PAGE_CLASSES[name](paper<PageHost>().town);
+    const own: PageSystem & object = new PAGE_CLASSES[name](paper<PageHost>().town);
     expect(withoutLine(name, own, SYSTEM_CLASSES[name].prototype)).toEqual([]);
   }
   const pieces = Object.entries(atSea().mirror).filter(([, v]) => v instanceof Piece);

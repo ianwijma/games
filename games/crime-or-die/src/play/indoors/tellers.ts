@@ -1,4 +1,4 @@
-/** At the teller of a bank, or at the pig of a safehouse. No screen. */
+/** Somebody who brings their cash to safety: at the teller of a bank, or at the pig of a safehouse. No screen. */
 import { isAtPig } from "../../shops/den";
 import type { Indoors } from "../indoors";
 

@@ -30,6 +30,7 @@ import { STEP } from "../drive/car";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
+import { BanksOnPage } from "./mirror/banks";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -46,6 +47,7 @@ export interface PageSystem extends System {
 export interface PageSystems extends Systems {
   readonly shells: ShellsOnPage;
   readonly races: RacesOnPage;
+  readonly banks: BanksOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -62,6 +64,7 @@ export const PAGE_CLASSES: {
   drivers: Drivers,
   shells: ShellsOnPage,
   races: RacesOnPage,
+  banks: BanksOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

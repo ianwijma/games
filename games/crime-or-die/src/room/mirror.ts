@@ -924,9 +924,6 @@ export class Mirror extends Town {
   asksStats() {
     this.send(["stats"]);
   }
-  override deposit() {
-    this.paid = this.send(["bank"]);
-  }
   override get bags(): Near["bags"] {
     return this.finds.sacks;
   }
