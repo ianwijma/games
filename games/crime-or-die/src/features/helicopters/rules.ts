@@ -2,7 +2,7 @@
  * The police helicopter (rows 327 and 328). It flies round a light on the street, and that light follows whoever is wanted
  * most. Whoever stands in the light is seen, unless something hangs over them. It never shoots. Enough bullets or a few
  * rockets bring it down. See docs/crime-or-die/police.md. At heat 6 one of the army comes instead, and that one does shoot
- * (feedback 231): see `gunship.ts`. No screen.
+ * (feedback 231): see `rules-gun.ts`. No screen.
  */
 import { inBox, speedOf } from "../../drive/car";
 import { isSoldier } from "../../play/army";

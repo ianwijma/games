@@ -1,7 +1,7 @@
 /**
  * The helicopter step by step, over an empty sky: when it comes and from how far, how it flies, where its light goes, who stands in that, and
  * how it comes down. Everything stands right before or right behind the point where it begins to count. In a real street, with people and
- * police on the ground: `chopper.test.ts`.
+ * police on the ground: `chase.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { STEP } from "../../drive/car";
@@ -266,7 +266,7 @@ describe("its light", () => {
   });
 });
 
-/** What the gun itself does is in `gunshipsteps.test.ts`. */
+/** What the gun itself does is in `rules-gun.test.ts`. */
 describe("the gun of the army", () => {
   const isOff = (sky: Sky) => air(sky).gun === "off";
 

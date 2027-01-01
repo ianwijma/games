@@ -493,7 +493,8 @@ For the army (X15) and the police (X13). The helicopters were the first, and the
 - **Its rules never read a getter that a page replaces,** not even to look: `pagesystems.test.ts` is red. So `hit` takes `town.police.chopper.flying`, and not its own `flying`. A question
   that has to work on both, such as whether a bullet meets it, stands with who asks it.
 - **No value comes from `play/policecars.ts`:** that is a list. For what gets through the armour of a car there is `town.wears(car, much)`.
-- **`police.alone`, `hides`, `recognises`, `provoked`, `enraged` and `dice`** are all that it asks of the police. `play/testair.ts` has those on paper.
+- **`police.alone`, `hides`, `recognises`, `provoked`, `enraged` and `dice`** are all that it asks of the police. `testair.ts` in its folder has those on paper.
+- **Its old test in a real street, `chase.test.ts`, also has two things of the police alone:** how the heat goes up, and what heat 5 pays. X13 can take those out.
 
 ## Your sound
 

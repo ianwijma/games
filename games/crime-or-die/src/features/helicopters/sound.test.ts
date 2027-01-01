@@ -1,6 +1,6 @@
 /**
  * What you hear of a helicopter: from how far, that of the army as another one, and how it falls. Where it stands between the other sounds
- * is in `order.test.ts`.
+ * is in `sound/order.test.ts`.
  */
 import { expect, test } from "vitest";
 import { hearFrom } from "../../sound/around";

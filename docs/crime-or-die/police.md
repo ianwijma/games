@@ -271,7 +271,6 @@ A world that was saved before there were police has them at normal.
 | `play/policecars.ts` | What they drive, in the order in which it comes. A file for each: `play/policecars/` |
 | `play/branches.ts`   | The kinds of police, in the order of their turns. What one can do: `play/branch.ts`  |
 | `play/blocks.ts`     | Which bridge is closed, and where spikes lie                                         |
-| `play/chopper.ts`    | The helicopter and its light                                                         |
 | `play/cutters.ts`    | Their boats: when they come, how they steer, who they hold on to and shoot at        |
 | `play/chase.ts`      | The hands at the wheel: where to steer, when to brake, and backing out of a corner   |
 | `traffic/ways.ts`    | A way over the lanes from one spot to another, and where somebody is a bit later     |
@@ -281,6 +280,7 @@ A world that was saved before there were police has them at normal.
 | `designer/law.tsx`   | What the screen says                                                                 |
 | `sound/ears.ts` etc  | Who dials, the sirens and the rotor: see [sound.md](sound.md)                        |
 
+- **The helicopter and its light** have a folder of their own: `features/helicopters/`, with all of its layers.
 - **Only the owner's device thinks about it.** The town there has the police in it, as it has the ambulance. Pages see patrol
   cars as loose cars and officers as people on the street, so nothing new moves over the wire.
 - **What only you know goes with `near`:** your heat, whether they see you, the circle, the bar, and who is calling. Also the

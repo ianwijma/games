@@ -1,4 +1,4 @@
-/** The helicopter of the police, or of the army. The loops themselves are in `motors.ts`. */
+/** The helicopter of the police, or of the army. The loops themselves are in `sound/motors.ts`. */
 import { hearFrom } from "../../sound/around";
 import type { Hum } from "../../sound/part";
 
