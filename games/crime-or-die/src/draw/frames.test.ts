@@ -239,32 +239,52 @@ describe("the order of the drawers", () => {
     ]);
   });
 
-  /** The names of those that add something to one of these pictures. */
-  const drawsIn = (way: keyof Drawer, worlds: ((s: Studio, city: City) => unknown)[]) => {
-    const drew = new Set<string>();
+  /** The lists for the card that a drawer can add to, and how much there is in each. */
+  const listsOf = ({ solids, inner, low, ghost, above, glows }: Life) =>
+    Object.entries({ solids, inner, low, ghost, above })
+      .flatMap(([name, { out, tips }]) => [[name, out.size] as const, [`${name} tips`, tips.size]])
+      .concat([["glows", glows.size]]) as [string, number][];
+  /** For each drawer the pictures and lists that it adds something to, such as `den inner`. */
+  const drawsIn = (way: keyof Drawer, worlds: Record<string, (s: Studio, c: City) => unknown>) => {
+    const drew = new Map<string, Set<string>>();
+    let world = "";
     const spies = Object.entries<Drawer>(NAMED).flatMap(([name, d]) => {
       const draw = d[way] as ((at: { life: Life }) => void) | undefined;
       if (!draw) return [];
+      const own = new Set<string>();
+      drew.set(name, own);
       const looks = (at: { life: Life }) => {
-        const before = sizeOf(at.life);
+        const before = new Map(listsOf(at.life));
         draw(at);
-        if (sizeOf(at.life) > before) drew.add(name);
+        for (const [list, size] of listsOf(at.life)) {
+          if (size > (before.get(list) ?? 0)) own.add(`${world} ${list}`);
+        }
       };
       return [vi.spyOn(d as Required<Drawer>, way).mockImplementation(looks)];
     });
-    for (const world of worlds) world(studio as Studio, city);
+    for (const [name, make] of Object.entries(worlds)) {
+      world = name;
+      make(studio as Studio, city);
+    }
     for (const spy of spies) spy.mockRestore();
-    return drew;
+    return [...drew];
   };
+  const { everything, den, metro } = WORLDS;
   test.each([
-    ["street", "everything, quay and den", [WORLDS.everything, quay, WORLDS.den]],
-    ["below", "metro", [WORLDS.metro]],
-    ["peek", "peek", [VIEWS.peek]],
+    // The door in a safehouse is in the light of a room, and a broken front is on the street. They are never in one list.
+    ["street", { everything, quay, den }, [["wayOut", "fronts"]]],
+    ["below", { metro }, []],
+    ["peek", { peek: VIEWS.peek }, []],
   ] as const)(
-    "%s: each has something in %s, or nobody would see that it changes places",
-    (way, _, worlds) => {
-      const own = Object.entries<Drawer>(NAMED).flatMap(([name, d]) => (d[way] ? [name] : []));
-      expect([...drawsIn(way, [...worlds])].sort()).toEqual(own.sort());
+    "%s: any two neighbours are in one list of one picture, or nobody sees that they change places",
+    (way, worlds, apart) => {
+      const all = drawsIn(way, worlds);
+      expect(all.filter(([, own]) => own.size === 0).map(([name]) => name)).toEqual([]);
+      const pairs = all.slice(1).flatMap(([next, theirs], k) => {
+        const [name, own] = all[k] as (typeof all)[0];
+        return [...own].some((list) => theirs.has(list)) ? [] : [[name, next]];
+      });
+      expect(pairs).toEqual(apart);
     },
   );
 });
