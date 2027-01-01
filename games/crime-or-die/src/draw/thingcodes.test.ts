@@ -9,7 +9,7 @@
 import { expect, test } from "vitest";
 import { THING_SIZE, type ThingName } from "../shops/kind";
 import games from "./gamethings.json";
-import { drawThing } from "./shopthings";
+import { drawThing, MOVES } from "./shopthings";
 import { codeOfStates, nth } from "./testcalls";
 import pins from "./thingcodes.json";
 
@@ -20,8 +20,26 @@ const TONES = [
   [60, 160, 60],
 ] as const;
 
+const names = (Object.keys(THING_SIZE) as ThingName[]).filter((name) => !(name in games));
+
+/** These are drawn with a clock, and nobody draws them again: issue 571. Never add one. */
+const STILL_BY_MISTAKE: readonly ThingName[] = ["finds", "goldbed", "kennel"];
+
+test("what moves is drawn again in every picture, and nothing else is", () => {
+  /** With these dice, and at other moments. */
+  const moves = (name: ThingName, dice: number) => {
+    const at = (clock: number) =>
+      codeOfStates(1, (s) => drawThing(name, s, THING_SIZE[name], dice, TONES, undefined, clock));
+    return new Set([0, 2.217, 7.7, 15.4, 23.3, 32.3, 41.9].map(at)).size > 1;
+  };
+  const moving = names.filter((name) =>
+    [0.13, 0.5, 0.748, 0.984].some((dice) => moves(name, dice)),
+  );
+  const drawnAgain = names.filter((name) => MOVES.has(name));
+  expect(moving.sort()).toEqual([...drawnAgain, ...STILL_BY_MISTAKE].sort());
+});
+
 test("everything that stands in a room is drawn as it was", () => {
-  const names = (Object.keys(THING_SIZE) as ThingName[]).filter((name) => !(name in games));
   const now = names.map((name) => {
     const [long, deep] = THING_SIZE[name];
     const code = codeOfStates(STATES, (s, k) => {
