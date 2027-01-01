@@ -6,11 +6,11 @@ import { vehicleOf } from "../drive/vehicles";
 import { finderOf } from "../map/finder";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
-import { homesOf } from "../room/homes";
 import { entrancesOf } from "../shops/entrances";
 import { Flow } from "../traffic/flow";
 import type { Pad } from "./dealers";
 import { badgeOf } from "./garage";
+import { homesOf } from "./homes";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });

@@ -8,10 +8,10 @@ import type { Asked, JobBoard, JobId } from "../features/jobs/types";
 import type { Carry } from "../people/arms";
 import type { Garage } from "../play/garage";
 import type { Strength } from "../play/law";
+import type { Run } from "../play/run";
 import type { Wanted } from "../play/wanted";
 import type { Breaks } from "../shops/pieces";
 import type { Incoming } from "./levels";
-import type { Run } from "./run";
 import type { Took } from "./saved";
 import type { Mood, PlayerLook, Whereabouts } from "./wire/events";
 

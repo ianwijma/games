@@ -14,8 +14,9 @@ import {
   readGarage,
   STOCK,
 } from "../../play/garage";
+import { isDay } from "../../play/run";
 import type { RoundPart } from "../roundpart";
-import { isDay, pays } from "../run";
+import { pays } from "../run";
 
 export const GARAGE = {
   name: "garage",
