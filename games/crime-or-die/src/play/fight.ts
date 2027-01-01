@@ -3,9 +3,27 @@
  * on whom or what. What that does to the town is in `town.ts`, the weapons themselves are in `people/arms.ts`, and the
  * way of a bullet is in `shots.ts`. No screen.
  */
-import { STEP, inBox, turnTo } from "../drive/car";
+import { inBox, STEP, turnTo } from "../drive/car";
 import { hash, unit } from "../map/num";
-import { ARMS, ARMS_INSIDE, FLOORS, NONE, START, armOf, comesDown, inOrder, isThrown, mostFor, numberOfArm, takesBullets, type Arm, type ArmId, type Carry, type Gear, type Gun } from "../people/arms";
+import {
+  ARMS,
+  ARMS_INSIDE,
+  type Arm,
+  type ArmId,
+  armOf,
+  type Carry,
+  comesDown,
+  FLOORS,
+  type Gear,
+  type Gun,
+  inOrder,
+  isThrown,
+  mostFor,
+  NONE,
+  numberOfArm,
+  START,
+  takesBullets,
+} from "../people/arms";
 import type { Friend } from "../people/health";
 import type { Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
@@ -14,8 +32,9 @@ import type { Walker } from "../traffic/walker";
 import { BROAD } from "./airborne";
 import { CANNON, isTank, paddingOf, trains } from "./army";
 import { boxesOf } from "./boxes";
+import { give, never, put, refill, wear } from "./fight/bullets";
 import { CLOSE_BY, LINGERS, MOST_TRACES } from "./fight/numbers";
-import { groupOf, nextOf, pickOf, type Only } from "./groups";
+import { groupOf, nextOf, type Only, pickOf } from "./groups";
 import { carOf } from "./guest";
 import { APART } from "./height";
 import type { End } from "./lives";
@@ -23,13 +42,12 @@ import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb } from "./nearby";
 import { Part } from "./part";
-import { lineThrough, type Line } from "./seats";
-import { SPEED, fuseOf } from "./shells";
+import { type Line, lineThrough } from "./seats";
+import { fuseOf, SPEED } from "./shells";
 import { endOf, outOf, roundAhead, type Stop } from "./shots";
 import type { Shove } from "./shove";
 import { further, isAtStreet, leaves, wayOf } from "./ways";
 import type { Wish, World } from "./world";
-import { give, never, put, refill, wear } from "./fight/bullets";
 
 /**
  * How another player has to be for a blow to land on them. "inside" and "gown" are on their feet in a building, and
