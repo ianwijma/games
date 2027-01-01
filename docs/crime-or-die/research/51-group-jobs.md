@@ -31,7 +31,7 @@ our own code and docs. I = my own idea or first guess. All jobs, names, seconds 
 | The helicopter with its light                                     | `features/helicopters/`                                          | Comes by itself from heat 4 on                  |
 | Bags with cash that anybody can pick up                           | `features/finds/`                                                | The start of every thing you carry              |
 | Cranes, forklifts and the Boxgrabber lift cars and containers     | `player.ts` and `rules.ts` in `features/docks/`                  | Swing Shift                                     |
-| Buyers with a mat: ship crane, press, shed, 60 to 70 chop shops   | `play/dealers.ts`, `play/chops.ts`                               | The drop-off                                    |
+| Buyers with a mat: ship crane, press, shed, 60 to 70 chop shops   | `features/dealers/rules.ts`, `play/chops.ts`                     | The drop-off                                    |
 | Lorries that go in and out of the harbour                         | `traffic/freight.ts`                                             | A way in that looks normal                      |
 | Trailers: box, container, tank, cars, low loader, logs, livestock | `drive/vehicles.ts`, `drive/car.ts`                              | Heavy loads                                     |
 | Fuel trucks with a very big bang, and the fire brigade            | `drive/vehicles.ts`, `traffic/brigade.ts`                        | Fuelish Behaviour                               |
@@ -700,7 +700,7 @@ A job is a list of steps. Every step has a place, a thing to do, and what makes 
 | Part                                      | Jobs that use it                             | Grows from                              | Work   | Built with    |
 | ----------------------------------------- | -------------------------------------------- | --------------------------------------- | ------ | ------------- |
 | A. Board, steps, marker and clock         | All 19                                       | `room/run.ts`, `room/apps.tsx`          | Medium | Slow Money    |
-| B. Drop-off and equal split               | All 19                                       | The mats of `play/dealers.ts`           | Small  | Slow Money    |
+| B. Drop-off and equal split               | All 19                                       | The mats of `features/dealers/rules.ts` | Small  | Slow Money    |
 | C. A guard who shoots                     | 1, 2, 3, 4, 8, 19                            | The officers of `play/patrol.ts`        | Medium | Slow Money    |
 | D. A thing you carry, that can lose value | 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14          | The bags of `features/finds/`           | Medium | Slow Money    |
 | E. A vehicle that holds those things      | 2, 3, 5, 6, 7, 8, 11, 14                     | `Loose` in `play/world.ts`              | Small  | Slow Money    |
@@ -787,7 +787,7 @@ On normal, with the same step every day (M, worked out from `quotaOf` in `room/r
 
 - **Against the README:** a crew job pays "about 3 normal jobs", so $1,500 to $3,000. When each of four players gets that, it is up to
   $12,000 together, on a quota of $8,750. Too much. When the team has to share it, it is too little. A part of the quota solves both.
-- **Against a stolen car:** the README says $1,500 to $3,000. In the game a chop shop now pays $140 to $840 (M, `play/dealers.ts`). So first look at
+- **Against a stolen car:** the README says $1,500 to $3,000. In the game a chop shop now pays $140 to $840 (M, `features/dealers/rules.ts`). So first look at
   that, or everybody only does jobs.
 - **The split:** equal parts, as carried cash (row 51). Each part is in its own bag at the drop-off. Bags wait for who is not there. And yes,
   a friend can take yours.
