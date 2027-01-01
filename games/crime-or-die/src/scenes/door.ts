@@ -398,7 +398,7 @@ const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).st
  * gives it a field it is in the fingerprint. **But not a `#private` one, nor what stands behind a getter:** then all of the system is hidden.
  * So each of them is here by name. Whoever adds one says why, and a reviewer agrees.
  *
- * - The docks of the host: who works a crane, and what hangs on it, is with the players. Where its hook hangs is in the map.
+ * - The docks of the host: who works a crane, and what hangs on it, is with the players. Where its hook hangs is in `mine` of `Works`.
  */
 const KEEPS_NOTHING = [Docks];
 const keepsNothing = (o: object): boolean =>
