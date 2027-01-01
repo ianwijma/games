@@ -22,7 +22,7 @@ export interface Machine {
   floor: number;
   /** The same dice as its picture has. */
   dice: number;
-  /** Seconds its clock runs behind. */
+  /** Seconds its clock runs behind, for the cranes of the harbour. That of a tower crane, a digger and a bucket wheel runs ahead. */
   phase: number;
   /** For a harbour crane: it brings boxes from the ship, takes them there, or works alone. */
   job: "import" | "export" | "alone";
