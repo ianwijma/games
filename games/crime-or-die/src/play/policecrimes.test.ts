@@ -389,7 +389,10 @@ describe("who calls them", () => {
       own.police.ranOut(who, own.someone(-20, 0, {}, "driver"), HERE.x, HERE.y);
       own.police.fileOf(who).quiet = 0;
     };
-    expect(saw(passers(9), { before: calls }).police["calls"]).toHaveLength(1);
+    const again = saw(passers(9), { before: calls });
+    expect(again.police["calls"]).toHaveLength(1);
+    // Whether somebody does is thrown for all the same.
+    expect(again.throws).toHaveBeenCalledTimes(1);
     const other = (own: Looks) => {
       own.police.ranOut(own.player(90), own.someone(-20, 0, {}, "driver"), HERE.x, HERE.y);
     };
@@ -536,6 +539,19 @@ describe("on the phone", () => {
     own.police.crime(own.player(), "shots", HERE.x, HERE.y);
     expect([own.police["jobs"], unit.place]).toEqual([[], null]);
   });
+  test("which part of the city it is in is asked every time, there where it happened", () => {
+    const own = start();
+    Reflect.deleteProperty(own.police, "beat");
+    const zones = ["downtown", "suburbs", "downtown"] as const;
+    const asked = vi.spyOn(own.flow.finder, "zoneAt");
+    for (const [k, zone] of zones.entries()) {
+      asked.mockReturnValue(zone);
+      own.police.reported({ x: HERE.x + k, y: HERE.y }, false);
+    }
+    const waits = own.police["jobs"].map(({ next }) => next - own.town.now);
+    expect(waits).toEqual([1.5, 3, 1.5].map((n) => expect.closeTo(n, 9)));
+    expect(asked.mock.calls).toEqual([0, 1, 2].map((k) => [HERE.x + k, HERE.y]));
+  });
   test("a call sends one car, one more when it was bad, and later where the police have more time", () => {
     const sends = (heavy: boolean, strength: "normal" | "high", wait = 1) => {
       const own = start();
@@ -674,6 +690,14 @@ describe("out of a station", () => {
     own.look(20);
     expect(own.police.units).toHaveLength(0);
   });
+});
+
+test("nobody sees it when everybody who plays is further away, and always when nobody plays", () => {
+  const own = start();
+  expect(own.police.alone(HERE, 1e6)).toBe(true);
+  own.player(30);
+  own.player(-50);
+  expect([29.9, 30.1].map((far) => own.police.alone(HERE, far))).toEqual([true, false]);
 });
 
 test("their dice are a row of their own, the same on every device", () => {

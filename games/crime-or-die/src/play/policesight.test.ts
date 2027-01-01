@@ -255,6 +255,14 @@ describe("in there with them", () => {
     expect([looks(-2.9), looks(-3.1)]).toEqual([true, false]);
     const at = (angle: number) => looks(Math.cos(angle) * 9, Math.sin(angle) * 9);
     expect([1.39, -1.39, 1.41, -1.41].map(at)).toEqual([true, true, false, false]);
+    // The same from a corner, where both ways count.
+    const slant = (angle: number) => {
+      const own = start();
+      const way = Math.atan2(-4, 3) + angle;
+      const w = own.someone(0, 0, { dx: Math.cos(way), dy: Math.sin(way) });
+      return own.police.watches(own.shop(SHOP), w, own.player(6, -8));
+    };
+    expect([1.39, -1.39, 1.41, -1.41].map(slant)).toEqual([true, true, false, false]);
   });
   test("no more of them go in than there is room for at that heat", () => {
     const room = (heat: number, there: number) => {
