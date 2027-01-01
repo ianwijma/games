@@ -125,8 +125,14 @@ const ON_A_PAGE: {
     ...{ scene: "same", forgets: "same", broken: "same" },
   },
   warehouses: { liftGate: "page", loadsUp: "page" },
-  // What is in it, `spread` and `hoses`, only the owner's device moves.
-  fire: {},
+  fire: {
+    ...{ light: "page", spray: "page", hosesFor: "page", hears: "page" },
+    // Where that water goes is the same everywhere.
+    jetOf: "same",
+    // For the owner's device alone, as all that moves in its `spread` and `hoses`. Of a tree a page hears that it burns, and of a wreck it sees
+    // that by the car.
+    ...{ kindle: "same", blaze: "same" },
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */

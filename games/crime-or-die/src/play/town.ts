@@ -133,19 +133,7 @@ import {
   unpark,
 } from "./town/cars";
 import { crash, dent, meet, nick, rammed, wears } from "./town/crashing";
-import {
-  blaze,
-  fall,
-  flames,
-  hosesFor,
-  jetOf,
-  kindle,
-  kindles,
-  light,
-  scald,
-  spray,
-  torch,
-} from "./town/fire";
+import { fall, flames, kindles, scald, torch } from "./town/fire";
 import {
   around,
   bags,
@@ -220,7 +208,6 @@ export class Town {
   readonly loose: Loose[] = [];
   readonly trailers: Dropped[] = [];
   readonly effects: Effect[] = [];
-  readonly fires: Fire[] = [];
   /** Blood, fire and wreckage. */
   readonly mess = new Mess();
   readonly stands: Stands;
@@ -1087,14 +1074,8 @@ export class Town {
   fall() {
     return fall(this);
   }
-  light(tree: Kerb) {
-    return light(this, tree);
-  }
   scald(_friend: string, _much: number) {
     return scald(this, _friend, _much);
-  }
-  hosesFor(who: Pick<Guest, "shop" | "hero">): readonly HoseLine[] {
-    return hosesFor(this, who);
   }
   get flames(): Pool[] {
     return flames(this);
@@ -1102,17 +1083,29 @@ export class Town {
   kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
     return kindles(this, x, y, h, shop, by);
   }
+
+  // Trees and wrecks that burn, and the water. By their old names, until everybody asks the system.
+
+  get fires(): Fire[] {
+    return this.systems.fire.all;
+  }
+  light(tree: Kerb) {
+    return this.systems.fire.light(tree);
+  }
+  hosesFor(who: Pick<Guest, "shop" | "hero">): readonly HoseLine[] {
+    return this.systems.fire.hosesFor(who);
+  }
   kindle(tree: Kerb | null, car: Loose | null) {
-    return kindle(this, tree, car);
+    return this.systems.fire.kindle(tree, car);
   }
   blaze() {
-    return blaze(this);
+    return this.systems.fire.blaze();
   }
   jetOf(car: Loose): Jet {
-    return jetOf(this, car);
+    return this.systems.fire.jetOf(car);
   }
   spray(car: Loose): Jet {
-    return spray(this, car);
+    return this.systems.fire.spray(car);
   }
 
   // --- What breaks, and what that pays: see `town/rubble.ts` ---

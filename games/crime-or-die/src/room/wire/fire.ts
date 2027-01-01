@@ -168,7 +168,7 @@ export const HOSES: WirePart<"hoses"> = {
   },
   pack: packHoses,
   read: readHoses,
-  hear(page, { hoses }) {
-    page.lines = hoses;
+  hear({ systems }, { hoses }) {
+    systems.fire.hears(hoses);
   },
 };
