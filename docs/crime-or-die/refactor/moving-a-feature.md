@@ -678,6 +678,7 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 - **What goes needs what stays?** Then the program cannot cut that file: "… would need … of …". Turning it round does not help when the old name has to stay. So cut it by hand in step 2, letter by letter, and count the lines that
   went and did not come back: only imports and the word `export` may be left. Then the folder is only whole files.
 - **Plant "only the first one" in the night and the morning too.** When only the first car went out in the morning, all was green: every test had one car at that moment.
+- **For a save, plant "too strict" too:** a field or a part that this version does not know may not stop it. And for dice: that somebody throws for whom it makes no difference, and over how many sides.
 
 **Something in the save of the city** (`room/saved.ts` and `saving.ts`) is no list either: cars, bags, found things and rafts, by name. Leave those lines there. They
 call your system: `town.systems.<f>`. Never change what is in a save, nor the order of its fields: `oldsave.test.ts` and `saveround.test.ts` hold it.
