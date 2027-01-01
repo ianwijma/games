@@ -1,6 +1,6 @@
 /**
  * What lies at the piers, from the map: where somebody can step into a boat, the closest ones and the marinas, and the hatches of the safehouses
- * by the water. Many ask these. A boat that came loose is in `features/boats/`, and who buys one in `docks.ts`. No screen.
+ * by the water. Many ask these. A boat that came loose is in `features/boats/`, and who buys one in `features/dealers/`. No screen.
  */
 import type { House } from "../../map/finder";
 import { denDoor, densOf } from "../../shops/den";
