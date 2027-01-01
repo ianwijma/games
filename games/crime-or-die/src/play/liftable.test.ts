@@ -11,11 +11,11 @@ import type { Town } from "./town";
 const AT = { x: 500, y: 300 };
 const CAR = vehicleOf("tamsin");
 
-function paper() {
+function paper(vehicle = CAR) {
   const [kerbs, bodies]: [object[], object[]] = [[], []];
   const nearTo = vi.fn((_x: number, _y: number): object | null => ({ kerbs }));
   const town = {
-    ...{ nearTo, flow: { bodies }, stands: { vehicleAt: () => CAR } },
+    ...{ nearTo, flow: { bodies }, stands: { vehicleAt: () => vehicle } },
     unpark: (k: Kerb) => `${k.key} comes loose`,
     unstack: (k: Kerb) => `${k.key} off the pile`,
     outOfTraffic: (b: { name: string }) => `${b.name} out of the traffic`,
@@ -72,6 +72,13 @@ describe("what stands there", () => {
       expect(finds(h + CAR.high + 0.75)).toBe("one comes loose");
       expect(finds(h + CAR.high + 0.85)).toBeNull();
     }
+  });
+
+  test("not by the end of something very long: its middle is at most 16 metres away, along both streets together", () => {
+    const { finds, stands } = paper({ ...CAR, long: 60 });
+    stands("one");
+    expect(finds(1, 0.5, 15.4)).toBe("one comes loose");
+    expect(finds(1, 0.5, 15.6)).toBeNull();
   });
 
   test("the top of a pile, as high as that is", () => {

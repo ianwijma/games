@@ -8,7 +8,8 @@ import { type Vehicle, vehicleOf } from "../drive/vehicles";
 import type { Hook, Machine } from "../traffic/atwork";
 import type { Guest } from "./guest";
 import type { Loose } from "./loose";
-import { lowers, Machines, type Yard } from "./machines";
+import { lowers, Machines, type Yard, yardOf } from "./machines";
+import type { World } from "./world";
 
 /** The way every machine here stands: not along the map, so nobody can forget to turn. */
 const [DX, DY] = [0.6, 0.8];
@@ -69,6 +70,31 @@ function paper(...all: Machine[]) {
   };
   return { machines, mine, near, hook, hookOf, loose, free, ground, works, steps, puts };
 }
+
+test("what somebody lends to it: no car that somebody drives or holds, and the ground half a metre up at most", () => {
+  const [free, driven, held] = ["free", "driven", "held"].map((name) => ({ name }));
+  const at = vi.fn((..._spot: number[]): { z: number } | null => ({ z: 3 }));
+  const liftable = vi.fn(() => free);
+  const flow = { works: {}, time: 50 };
+  const town = {
+    ...{ flow, loose: [driven, free, held], floors: { at }, systems: { docks: { liftable } } },
+    driverOf: (c: unknown) => (c === driven ? ME : null),
+    isHeld: (c: unknown) => c === held,
+  };
+  const me = { town } as unknown as World;
+  const yard = yardOf(me);
+  expect(yard.loose()).toEqual([free]);
+  expect([yard.works, yard.by]).toEqual([flow.works, me]);
+  // It asks for the time, and does not keep it.
+  flow.time = 51;
+  expect(yard.time()).toBe(51);
+  expect(yard.free(1, 2, 3)).toBe(free);
+  expect(liftable.mock.calls).toEqual([[1, 2, 3]]);
+  expect(yard.ground(4, 5)).toBe(3);
+  expect(at.mock.calls).toEqual([[4, 5, 0.5]]);
+  at.mockReturnValue(null);
+  expect(yard.ground(4, 5)).toBe(0);
+});
 
 describe("climbing into a crane", () => {
   const label = (m: Machine, a: number, b: number) =>

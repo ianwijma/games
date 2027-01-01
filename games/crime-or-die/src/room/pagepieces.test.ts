@@ -313,6 +313,19 @@ describe("what hangs on their hook", () => {
     expect(own.says().k).toEqual({ ...run, load: null });
   });
 
+  test("a feature asks the page for the number and the name of a car, also when only this page knows of it", () => {
+    const own = open({ cars: [car(1, { look: carLook({ was: 1, aboard: 0 }) })] });
+    const { mirror } = own;
+    const first = own.numbered(1);
+    expect([mirror.numberOf(first), mirror.refTo(first)]).toEqual([1, "c:1"]);
+    const loose = mirror.free(must(FLEET[0]), [1, 2, 3], 0.5, HERE.x, HERE.y, 0, "thing:3");
+    expect([mirror.numberOf(loose), mirror.refTo(loose)]).toEqual([0, "thing:3"]);
+    // One that is gone goes nowhere by itself.
+    mirror.remove(loose);
+    mirror.goesAlone(loose, 2);
+    expect([mirror.numberOf(loose), mirror.cars.has(loose)]).toEqual([0, false]);
+  });
+
   /** Which cars move by themselves in a step at that moment. */
   const rolls = (own: Own, now: number) => {
     own.shows(now);
