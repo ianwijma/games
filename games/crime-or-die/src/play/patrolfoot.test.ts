@@ -12,7 +12,7 @@ import { OFFICER, shooterFor } from "./army";
 import type { Hero } from "./guest";
 import { ARM, WAR } from "./law";
 import type { Loose } from "./loose";
-import type { Officer } from "./patrol";
+import type { Officer } from "./officer";
 import { Patrol } from "./patrol";
 import { TICK } from "./patroltick";
 import type { File } from "./policefile";

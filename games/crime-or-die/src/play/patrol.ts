@@ -16,12 +16,28 @@ import { COMES, DROPS, isTank, OFFICER, shooterFor, TANK } from "./army";
 import type { OpenCar } from "./branch";
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
 import { takenBy } from "./drivers";
-import { carOf, type Guest, type Hero } from "./guest";
-import { APART } from "./height";
-import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, RIDE, SHAKY, WAR } from "./law";
+import { carOf, type Guest } from "./guest";
+import { free } from "./keptout";
+import { ARM, FREES, FROM_WINDOW, forHeat, RIDE, SHAKY, WAR } from "./law";
 import { shooterOf } from "./lives";
 import type { Loose } from "./loose";
-import { boxOfKerb, type Nearby, pushOut, type Stands } from "./nearby";
+import { pushOut } from "./nearby";
+import { type Officer, OUTSIDE, PATROL, PUFF, REST, recruit } from "./officer";
+import {
+  AWAY,
+  FAST,
+  FROM,
+  JOG,
+  LOOKS,
+  LOST,
+  NEVER,
+  ROUND,
+  ROUNDS,
+  SEARCHES,
+  SPRINT,
+  STEPS,
+  TIRED,
+} from "./patrol/numbers";
 import { TICK } from "./patroltick";
 import type { Police } from "./police";
 import type { Side } from "./policecar";
@@ -31,8 +47,6 @@ import type { Premises, Spot } from "./premises";
 import { windowOf } from "./shots";
 import { BODY } from "./shove";
 
-/** Metres per second: after somebody at heat 1, 2 and 3, on the way to a call, looking around, and to the station. */
-const FAST = { chase: [23, 27, 31], call: 17, look: 8, haul: 17, leave: 10 } as const;
 /** How much faster than somebody they drive into them at heat 3, and metres from where they do. */
 const [RAMS, RUN_UP] = [6, 15];
 /** Metres per second in front of somebody who comes the other way. Head on nobody lives through it. */
@@ -41,35 +55,22 @@ const ASIDE = 5;
 const POSTED = 14;
 /** How far away, in metres, the pavement can be that an officer belongs to when they get out: the first that has one. */
 const NEARBY = [60, 250, 900] as const;
-/** An officer who sprints, who is out of breath, and who goes back to the car. */
-const [SPRINT, TIRED, JOG] = [7.6, 5.3, 4.2];
-/** Seconds of sprint they have, and how much of a second they get back in one. */
-const [PUFF, REST] = [3.2, 0.45];
 /** Metres to somebody in a car that stands still, or on foot, from where they get out. */
 const [OUT_CAR, OUT_FOOT] = [11, 16];
 /** Metres an officer runs after somebody before they go back for the car. */
 const LEASH = 34;
-/**
- * Seconds without seeing somebody: how long the ones at the wheel follow the way they went, and how long an officer on foot
- * looks around where they saw them last. From how close by they begin with that, and how many metres they go for it.
- */
-const [LOST, SEARCHES, FROM, ROUNDS] = [4, 16, 1.8, 13];
 /** In a shop: seconds at every spot they look at. */
 const PEEKS = 0.9;
 /** How much slower they run in there, and seconds before they think about their way again. */
 const [INDOORS, THINKS] = [0.8, 0.5];
 /** Metres they go over stairs before they feel again what is under them, and from where on somebody is across the rails. */
 const [STAIR, ACROSS] = [0.3, 4];
-/** Seconds to look around after a call, metres they walk from the spot, and that they drive when they cannot get out. */
-const [LOOKS, STEPS, ROUND] = [22, 11, 70];
 /** Metres per second of an officer who looks around. */
 const STROLL = 1.9;
 /** Metres between two officers who shoot into a shop beside each other. */
 const ELBOWS = 1.1;
 /** Seconds in which two officers on foot have to be where something happened. */
 const ON_FOOT = 16;
-/** Seconds after which a car that cannot get there turns back, and metres from everybody where one that is done goes. */
-const [NEVER, AWAY] = [60, 85];
 /** Metres to the station that count as there, and seconds in which the officers have to be back in the car. */
 const [THERE, HURRY] = [24, 6];
 /** Seconds they need after somebody freed who sat in the back. */
@@ -80,64 +81,6 @@ const BESIDE = { police: "officer", fbi: "agent", army: "soldier" } as const sat
   Side,
   string
 >;
-
-/** Whoever drives a patrol car, for a town that wants to know who did it: nobody who plays. */
-export const PATROL: Guest = {
-  police: true,
-  hero: { x: 0, y: 0 } as Hero,
-  near: { doors: [] } as never,
-  away: false,
-  shake: 0,
-  fair: false,
-  threat: 0,
-  shop: 0,
-  focus: () => ({ x: Number.POSITIVE_INFINITY, y: 0 }),
-  holds: () => false,
-  struck() {},
-  blasted() {},
-  quake() {},
-  mugged() {},
-  glimpse() {},
-  bumped() {},
-  earned() {},
-  takes: () => false,
-};
-
-export interface Officer {
-  look: Look;
-  /** On the street. Null: in the car. */
-  w: Walker | null;
-  /** Seconds of sprint left, and whether they have to get their breath back first. */
-  puff: number;
-  tired: boolean;
-  /** Which piece of the trail they follow, and seconds they still climb over a fence. */
-  crumb: number;
-  climbs: number;
-  /** Until when no fence stops them, because they are on top of it. */
-  over: number;
-  /** Where they look around now, and seconds they stand still there. */
-  to: Spot | null;
-  waits: number;
-  /** They got to where they saw somebody last, and look around there. */
-  there: boolean;
-  /** The shop or the station they are in, the way they walk in there and where that ends, and when they thought about it. */
-  floor: Premises | null;
-  path: Spot[];
-  end: Spot | null;
-  thought: number;
-  /** How many spots in there they looked at, and whether they are on their way out. */
-  looked: number;
-  leaves: boolean;
-  /** They see somebody in a station, but these stairs do not lead there. */
-  wrong: boolean;
-  /** Seconds they aim already, when they can shoot again, and whether they gave a warning shot. */
-  aims: number;
-  shot: number;
-  warned: boolean;
-  /** For a medic of the army: whom they help up, and seconds until that one stands. */
-  task: Walker | null;
-  mends: number;
-}
 /** Somewhere to look around, because somebody called. */
 export interface Place {
   x: number;
@@ -1046,33 +989,4 @@ export class Patrol implements OpenCar {
     if (n >= 0) this.prisoners.splice(n, 1);
     if (this.prisoners.length === 0) this.done();
   }
-}
-
-/** An officer who is not in a shop. */
-const OUTSIDE = {
-  ...{ floor: null, end: null, thought: Number.NEGATIVE_INFINITY },
-  ...{ looked: 0, leaves: false, wrong: false, there: false },
-};
-const recruit = (look: Look, w: Walker | null): Officer => {
-  const fresh = { puff: PUFF, tired: false, crumb: -1, climbs: 0, to: null, waits: 0, path: [] };
-  const calm = { over: Number.NEGATIVE_INFINITY, aims: 0, shot: 0, warned: false };
-  return { look, w, ...fresh, ...calm, ...OUTSIDE, task: null, mends: 0 };
-};
-
-/** Out of the walls, the parked cars and the loose ones. */
-export function free(
-  vehicleAt: Stands["vehicleAt"],
-  near: Nearby | null,
-  loose: readonly Loose[],
-  low: number,
-  [x, y]: [number, number],
-): [number, number] {
-  let at: [number, number] = [x, y];
-  for (const b of near?.wallsAt(low) ?? []) if (!b.bar) at = pushOut(b, ...at, BODY);
-  for (const k of near?.kerbs ?? []) {
-    if (k.what !== "car" || Math.abs(k.x - x) + Math.abs(k.y - y) > 9) continue;
-    at = pushOut(boxOfKerb(k, vehicleAt(k)), ...at, BODY);
-  }
-  for (const c of loose) if (Math.abs(c.h - low) < 1) at = pushOut(c, ...at, BODY);
-  return at;
 }

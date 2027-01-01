@@ -16,7 +16,7 @@ import type { Walker } from "../traffic/walker";
 import { between, type Spot } from "./between";
 import { Floor } from "./floor";
 import type { Guest } from "./guest";
-import { free } from "./patrol";
+import { free } from "./keptout";
 import type { Door } from "./premises";
 import type { Flame } from "./spread";
 import type { Town } from "./town";

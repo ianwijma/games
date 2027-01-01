@@ -13,7 +13,7 @@ import { carOf, type Guest } from "./guest";
 import { AIR, ARMY, CREEPS, FROM_WINDOW, forHeat, SHAKY, type Sight, WAR } from "./law";
 import { shooterOf } from "./lives";
 import type { Loose } from "./loose";
-import { PATROL } from "./patrol";
+import { PATROL } from "./officer";
 import { TICK } from "./patroltick";
 import type { Police } from "./police";
 import type { File } from "./policefile";
