@@ -64,7 +64,7 @@ export class Holes extends Part<Indoors> {
 
   /** Whoever went out of a door is on the street now. */
   private letsOut(s: Inside) {
-    for (const l of s.leavers()) this.me.town.leaves(this.me.self, s, l);
+    for (const l of s.leavers()) this.me.town.systems.callers.sees(this.me.self, s, l);
   }
   /** Something bangs on the street there. Whoever is in a shop close by hears it, and in the one they aim into. */
   booms(x: number, y: number, reach = HEARD, what: "shot" | "blast" = "shot") {

@@ -67,7 +67,7 @@ export class Callers {
   private readonly shots: Shot[] = [];
   private next = Number.NEGATIVE_INFINITY;
   private turn = 0;
-  constructor(private readonly town: Town) {}
+  constructor(protected readonly town: Town) {}
 
   // --- What every page remembers ---
 
@@ -123,6 +123,10 @@ export class Callers {
 
   // --- Out ---
 
+  /** Where `by` plays somebody went out of a door of this shop. A page tells the town. */
+  sees(by: Guest, place: Inside, who: Leaver) {
+    this.leaves(by, place.unit, who);
+  }
   /** Somebody went out of a door of this shop, as the page of `by` saw it. */
   leaves(by: Guest, unit: Unit, { who, trip, door, haste }: Leaver) {
     const { flow, now } = this.town;
