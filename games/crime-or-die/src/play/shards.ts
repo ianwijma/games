@@ -14,6 +14,7 @@ import { companyOf } from "./companyof";
 import { crosses } from "./detour";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
+import { clamp } from "./town/rubble";
 
 /** Windows break within this part of how far an explosion throws everything. */
 const PANES = 0.75;
@@ -187,6 +188,30 @@ export class Shards {
 
   // --- Fire ---
 
+  /** A bottle breaks against the front of a shop. When that is a window it goes in, and burns on the other side. */
+  throughWindow(x: number, y: number, h: number, by: Guest | null) {
+    if (Math.abs(h) > 1) return;
+    const { town } = this;
+    const { stands } = town;
+    for (const u of town.nearTo(x, y)?.doors ?? []) {
+      const [dx, dy] = [x - u.x, y - u.y];
+      const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
+      if (a < -1 || a > u.wide + 1 || b < -1 || b > u.deep + 1 || stands.isOpen(u)) continue;
+      const pane = stands.roomIn(u).pieces.find((p) => {
+        const [ea, eb] = [a - clamp(a, p.a0, p.a1), b - clamp(b, p.b0, p.b1)];
+        return p.pane !== undefined && p.outer && Math.hypot(ea, eb) < 0.6;
+      });
+      if (!pane) continue;
+      const mid = { a: (pane.a0 + pane.a1) / 2, b: (pane.b0 + pane.b1) / 2 };
+      const [px, py] = onMapOf(u, mid.a, mid.b);
+      if (!stands.taken.has(pane.key)) town.tearDown(pane.key, px, py, 0, 0, "glass", by);
+      // A step further in, wherever that is from this side.
+      const [ia, ib] = [clamp(a, 1.2, u.wide - 1.2), clamp(b, 1.2, u.deep - 1.2)];
+      const [ix, iy] = onMapOf(u, ia, ib);
+      town.systems.fire.spread.catches(ix, iy, h, idOf(u), 6, by);
+      return;
+    }
+  }
   /**
    * Fire right before a shop goes in through a hole in its front. `most`: how likely that is when there is nothing in between.
    */

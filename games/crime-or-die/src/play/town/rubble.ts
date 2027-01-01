@@ -1,12 +1,9 @@
 /**
- * What breaks and what that pays: something small on the street, a piece of a building, a window that a bottle goes through, and all that
- * one explosion takes along as one amount. Also who is in the same place as somebody else, because a shop can be open to the street. No
- * screen.
+ * What breaks and what that pays: something small on the street, a piece of a building, and all that one explosion takes along as one
+ * amount. Everything in the game that breaks something asks it here. Also who is in the same place as somebody else, because a shop can be
+ * open to the street. No screen.
  */
-import { hashText } from "../../map/num";
-import { shopId } from "../../shops/company";
 import { paysFor } from "../../shops/pieces";
-import { onMapOf } from "../../shops/units";
 import type { Walker } from "../../traffic/walker";
 import type { Hit } from "../combo";
 import type { Guest } from "../guest";
@@ -49,29 +46,6 @@ export function together(town: Town, a: number, b: number, x: number, y: number)
 /** Whether who walks on the street can see somebody and get at them: also in a shop that is open to it. */
 export function isOut(town: Town, { away, shop, hero }: Guest): boolean {
   return !away || (shop !== 0 && town.stands.isOpenAt(shop, hero.x, hero.y, 3));
-}
-/** A bottle breaks against the front of a shop. When that is a window it goes in, and burns on the other side. */
-export function throughWindow(town: Town, x: number, y: number, h: number, by: Guest | null) {
-  if (Math.abs(h) > 1) return;
-  const { stands } = town;
-  for (const u of town.nearTo(x, y)?.doors ?? []) {
-    const [dx, dy] = [x - u.x, y - u.y];
-    const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
-    if (a < -1 || a > u.wide + 1 || b < -1 || b > u.deep + 1 || stands.isOpen(u)) continue;
-    const pane = stands.roomIn(u).pieces.find((p) => {
-      const [ea, eb] = [a - clamp(a, p.a0, p.a1), b - clamp(b, p.b0, p.b1)];
-      return p.pane !== undefined && p.outer && Math.hypot(ea, eb) < 0.6;
-    });
-    if (!pane) continue;
-    const mid = { a: (pane.a0 + pane.a1) / 2, b: (pane.b0 + pane.b1) / 2 };
-    const [px, py] = onMapOf(u, mid.a, mid.b);
-    if (!stands.taken.has(pane.key)) town.tearDown(pane.key, px, py, 0, 0, "glass", by);
-    // A step further in, wherever that is from this side.
-    const [ia, ib] = [clamp(a, 1.2, u.wide - 1.2), clamp(b, 1.2, u.deep - 1.2)];
-    const [ix, iy] = onMapOf(u, ia, ib);
-    town.systems.fire.spread.catches(ix, iy, h, shopId(hashText(u.key)), 6, by);
-    return;
-  }
 }
 /** One panel of a fence goes, or a pane of a shop window: then it is made of "glass". */
 export function tearDown(

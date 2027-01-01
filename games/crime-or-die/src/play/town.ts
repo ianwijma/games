@@ -156,7 +156,6 @@ import {
   rubble,
   smash,
   tearDown,
-  throughWindow,
   throwsDown,
   together,
 } from "./town/rubble";
@@ -1059,7 +1058,7 @@ export class Town {
     return isOut(this, who);
   }
   throughWindow(x: number, y: number, h: number, by: Guest | null) {
-    return throughWindow(this, x, y, h, by);
+    return this.systems.glass.throughWindow(x, y, h, by);
   }
   tearDown(
     key: string,
