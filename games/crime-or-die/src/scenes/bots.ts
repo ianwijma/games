@@ -66,7 +66,7 @@ export class Bot {
 
   /** Beside the first one who has a job for them, and there they stand still for a moment. */
   private goesToGiver(me: World) {
-    const [giver] = this.on.town.givers;
+    const [giver] = this.door.jobsOf(this.on.town).givers;
     if (!giver) return this.on.sure("somebody has a job", false);
     me.visitSpot(giver.x + 1, giver.y);
     this.note("Go to giver");

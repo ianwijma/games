@@ -1,5 +1,5 @@
 /** A sack: on the ground, on a pallet, and on somebody's back. */
-import type { JobSight } from "../play/jobsight";
+import type { JobSight } from "../features/jobs/types";
 import type { Colour, Solids } from "./solids";
 
 /** The cloth, the rope round it, and the light that points things out. */

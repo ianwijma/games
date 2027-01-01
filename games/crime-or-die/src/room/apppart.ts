@@ -6,7 +6,7 @@ import type { PlayerId } from "@games/game";
 import type { FeedbackApi } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import type { AppPart, Hands } from "../designer/apppart";
-import type { Wants } from "../play/jobsight";
+import type { Wants } from "../features/jobs/types";
 import type { Buzz } from "./buzz";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./head";

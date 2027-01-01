@@ -3,9 +3,9 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { type JobNow, NO_JOBS } from "../features/jobs/types";
 import type { RaceSight } from "../features/races/types";
 import type { Hit } from "../play/hitlist";
-import { type JobNow, NO_JOBS } from "../play/jobsight";
 import type { World } from "../play/world";
 import type { LinePart } from "./linepart";
 import { LINES } from "./lines";

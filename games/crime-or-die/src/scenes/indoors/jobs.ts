@@ -4,16 +4,17 @@
  * second they do the one with the cash van, from the van to the pay. With days there are other rules: see the day in `days.ts`.
  */
 import type { JobId } from "../door";
-import type { Scene, Stage } from "../kit";
+import type { Door, Scene, Stage } from "../kit";
 import { Round } from "../round";
 import { first, QUIET } from "./ways";
 
 /** The guest goes to whoever has this job and says yes. The owner can do that from anywhere, and then it begins. */
-function begins(on: Stage, round: Round, id: JobId) {
-  const { x, y } = first(`giver of ${id}`, on.town.givers, (g) => g.id === id);
+function begins(on: Stage, door: Door, round: Round, id: JobId) {
+  const jobs = door.jobsOf(on.town);
+  const { x, y } = first(`giver of ${id}`, jobs.givers, (g) => g.id === id);
   on.put(1, x + 1, y);
   for (const n of [1, 0]) round.asks(n, { type: "job", id, what: "join" });
-  on.sure(`${id} goes on`, on.town.jobs.now?.phase === "on");
+  on.sure(`${id} goes on`, jobs.now?.phase === "on");
 }
 const markOf = (on: Stage, what: string) => {
   const mark = on.me(1).job?.marks.find(([own]) => own === what);
@@ -27,13 +28,13 @@ export const JOBS: Scene = {
   world: QUIET,
   play(on, door) {
     const { town } = on;
-    const { jobs } = town;
+    const jobs = door.jobsOf(town);
     const round = new Round(on, door, "roam");
     on.run(0.1);
     const last: JobId = "compact-cars";
     round.refuses("a job far from who has it", 1, { type: "job", id: last, what: "join" });
     for (const id of [...door.JOB_IDS.filter((o) => o !== last), last]) {
-      begins(on, round, id);
+      begins(on, door, round, id);
       on.run(0.5);
       on.sure(`the guest sees where to go for ${id}`, (on.me(1).job?.marks.length ?? 0) > 0);
       if (id === last) continue;
@@ -76,10 +77,10 @@ export const CASHVAN: Scene = {
   world: QUIET,
   play(on, door) {
     const { town } = on;
-    const { jobs } = town;
+    const jobs = door.jobsOf(town);
     const round = new Round(on, door, "roam");
     on.run(0.1);
-    begins(on, round, "slow-money");
+    begins(on, door, round, "slow-money");
     const van = first("cash van", town.loose, (c) => jobs.has(c));
     /** Both of them right behind it, side by side. */
     const behind = () => {

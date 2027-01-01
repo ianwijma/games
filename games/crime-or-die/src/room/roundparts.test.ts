@@ -1,7 +1,7 @@
 /**
  * The two lists of what features keep in the head of a round, and what the compiler says about them. What each part does in a round:
- * `garageround.test.ts`, `wantedround.test.ts`, `hitsround.test.ts` and `jobsround.test.ts`. The whole save with the order of all its
- * fields: `saveround.test.ts`.
+ * `garageround.test.ts`, `wantedround.test.ts`, `hitsround.test.ts` and `features/jobs/round.test.ts`. The whole save with the order of all
+ * its fields: `saveround.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import type { Head, HeadParts } from "./head";
@@ -188,7 +188,7 @@ describe("every part", () => {
     day.goes(2);
     day.guest("bo").money = 9000;
     day.live.deals.push({ by: "bo", place: 0, deal: { what: "buy", stock: 0 } });
-    Object.assign(day.live.town.jobs, { fresh: true, done: ["slow-money"] });
+    Object.assign(day.live.town.systems.jobs, { fresh: true, done: ["slow-money"] });
     day.goes(4);
     // Something happened to each of these four.
     for (const name of ["jobs", "garage", "wanted", "hits"] as const) {
