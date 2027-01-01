@@ -307,6 +307,9 @@ describe("the question to join", () => {
     expect(box.innerHTML).toBe("");
     line(nowOf(), { me: null });
     expect(box.innerHTML).toBe("");
+    // Who does not play is not asked either.
+    line(nowOf({ phase: "asks", crew: ["bo"] }), { me: null });
+    expect(box.innerHTML).toBe("");
     // One that goes on is only for who is in it.
     line(nowOf({ crew: ["bo"] }));
     expect(box.innerHTML).toBe("");
