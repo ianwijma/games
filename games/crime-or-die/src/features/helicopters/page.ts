@@ -1,17 +1,27 @@
 /** The helicopter of the police or the army, on a page. */
-import type { Flying } from "../../play/chopper";
 import { mixTurn } from "../../play/track";
-import type { Near } from "../wire/near";
-import { Piece } from "./piece";
+import type { PageTown } from "../../room/pagetown";
+import type { Near } from "../../room/wire/near";
+import { Helicopters } from "./rules";
+import type { Flying } from "./types";
 
-export class HelicopterOnPage extends Piece {
+export class HelicoptersOnPage extends Helicopters {
+  declare protected readonly town: PageTown;
   /** The police helicopter as this page shows it, and as the town said last. It flies there softly. */
   air: Flying | null = null;
   private told: Flying | null = null;
+  override get flying(): Flying | null {
+    return this.air;
+  }
+  override hit(much: number) {
+    if (this.air) this.town.flash("glass", this.air.x, this.air.y);
+    this.town.send(["air", Math.min(100, much)]);
+  }
   /** The news about it. */
   hears(air: Near["air"]) {
     this.told = air;
   }
+  /** Where it is in this picture. What they heard before a break stays until there is news, so it has no `forgets`. */
   flies(passed: number) {
     const { told } = this;
     if (!told || !this.air || Math.hypot(told.x - this.air.x, told.y - this.air.y) > 40) {

@@ -70,6 +70,11 @@ const ON_A_PAGE: {
     ...{ begins: "same", ends: "same", isBusy: "same", wasShut: "same" },
   },
   burglaries: { opens: "page", searches: "page" },
+  helicopters: {
+    ...{ flying: "page", hit: "page", hears: "page", flies: "page" },
+    // Only its own gun calls that, and on a page none flies by itself.
+    rains: "same",
+  },
   oil: {
     hears: "page",
     // A page asks the same of the oil that it knows of. `heat` is for who plays there.
@@ -101,7 +106,7 @@ test("a picture, a break and a night of a page go in the order of the game", () 
     called(PICTURES.map((go) => (page: Parameters<typeof go>[0]) => go(page, ...moment))),
   ).toEqual([
     ...["traffic.goes(now, known)", "street.goes(now, known, passed)", "slides(now, known)"],
-    ...["chopper.flies(passed)", "docks.swings(now)"],
+    ...["helicopters.flies(passed)", "docks.swings(now)"],
   ]);
   expect(called(BREAKS)).toEqual([
     ...["traffic.forgets", "street.forgets", "docks.forgets", "jetties.forgets"],
@@ -148,12 +153,12 @@ test("whoever forgets that line is called by name here", () => {
   expect(withoutLine("drivers", made, SYSTEM_CLASSES.drivers.prototype)).toEqual([
     ...["drivers.forgets: 0 lines and not 1", "drivers.overnight: 0 lines and not 1"],
   ]);
-  const chopper = Object.assign(Object.create(atSea().mirror.chopper), {
+  const work = Object.assign(Object.create(atSea().mirror.work), {
     ...{ follows() {}, forgets() {}, overnight() {} },
   });
-  expect(withoutLine("chopper", chopper)).toEqual([
-    ...["chopper.follows: 0 lines and not 1", "chopper.forgets: 0 lines and not 1"],
-    "chopper.overnight: 0 lines and not 1",
+  expect(withoutLine("work", work)).toEqual([
+    ...["work.follows: 0 lines and not 1", "work.forgets: 0 lines and not 1"],
+    "work.overnight: 0 lines and not 1",
   ]);
   // A line that stayed behind, and a word that the rules had first.
   expect(withoutLine("jetties", {})).toEqual(["jetties.forgets: 1 lines and not 0"]);

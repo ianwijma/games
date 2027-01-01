@@ -595,9 +595,10 @@ describe("what flies", () => {
   test("below the police helicopter only a rocket goes up into it", () => {
     const into = ids.filter((_, n) => {
       const { town, shells } = air(n, 0);
-      const hit = vi.spyOn(town, "hitAir").mockImplementation(() => {});
+      const { helicopters } = town.systems;
+      const hit = vi.spyOn(helicopters, "hit").mockImplementation(() => {});
       const flying = { x: HERE.x + 6, y: HERE.y, h: 0, falls: null };
-      vi.spyOn(town, "flying", "get").mockReturnValue(flying as never);
+      vi.spyOn(helicopters, "flying", "get").mockReturnValue(flying as never);
       for (let k = 0; k < 60; k++) shells.step();
       return hit.mock.calls.length > 0;
     });

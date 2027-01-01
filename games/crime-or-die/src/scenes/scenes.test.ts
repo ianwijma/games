@@ -311,7 +311,7 @@ describe("a fingerprint", () => {
     const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));
     // In `room/mirror/`. One that becomes a system of the page goes out of this list.
     expect(pieces.map(([name]) => name).sort()).toEqual([
-      ...["chopper", "finds", "gambling", "jetties", "street", "traffic", "work"],
+      ...["finds", "gambling", "jetties", "street", "traffic", "work"],
     ]);
     const before = look(on);
     for (const [name, piece] of pieces) {
@@ -331,11 +331,13 @@ describe("a fingerprint", () => {
       [on.town.systems, "town"],
       [page.systems, "sees.p0"],
     ] as const) {
-      const docks = systems.docks as unknown as Record<string, unknown>;
-      docks.added = 1;
-      const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
-      expect(seen).toEqual([expect.stringMatching(new RegExp(`^${field}\\.systems\\b`))]);
-      Reflect.deleteProperty(docks, "added");
+      for (const name of ["docks", "helicopters"] as const) {
+        const own = systems[name] as unknown as Record<string, unknown>;
+        own.added = 1;
+        const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
+        expect(seen, name).toEqual([expect.stringMatching(new RegExp(`^${field}\\.systems\\b`))]);
+        Reflect.deleteProperty(own, "added");
+      }
     }
     expect([...fieldsOf(before, look(on))]).toEqual([]);
   });
