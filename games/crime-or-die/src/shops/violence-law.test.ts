@@ -89,10 +89,10 @@ describe("officers in a station", () => {
     return [s, ...all];
   }
   /** Who shoots in each step: which of them, and when. */
-  const shots = (s: Inside, all: Worker[], seconds: number, many = 9) => {
+  const shots = (s: Inside, all: Worker[], seconds: number) => {
     const out: [n: number, step: number][] = [];
     for (let k = 1; k <= Math.round(seconds / STEP); k++) {
-      for (const p of s.shoots({ a: A, b: B }, STEP, many)) out.push([all.indexOf(p as Worker), k]);
+      for (const p of s.shoots({ a: A, b: B }, STEP)) out.push([all.indexOf(p as Worker), k]);
     }
     return out;
   };
@@ -122,7 +122,7 @@ describe("officers in a station", () => {
       [0, all[0] + all[1] + all[2]],
     ]);
   });
-  test("only who sees them, close enough, and not too many at once", () => {
+  test("only who sees them, and close enough", () => {
     const [s, ...all] = row([9.98, 10.02, 3, 4, 5]) as [Inside, ...Worker[]];
     (all[2] as Worker).duty.hold = 9;
     (all[3] as Worker).down = 9;
@@ -165,12 +165,10 @@ describe("officers in a station", () => {
     noTime(s);
     expect([c.a, d.a, c.duty, d.duty]).toEqual([A + 1, A + 1.1, undefined, undefined]);
   });
-  test("who has a gun out goes first", () => {
-    const [s, p, q, r] = row([3, 4, 5]) as [Inside, Worker, Worker, Worker];
-    q.duty.aims = 0.5;
-    r.duty.aims = 0.25;
-    shots(s, [p, q, r], STEP, 2);
-    expect([p.duty.aims, q.duty.aims, r.duty.aims]).toEqual([0, 0.5 + STEP, 0.25 + STEP]);
+  test("all of them have a gun out at the same time, however many they are (feedback 367)", () => {
+    const [s, ...all] = row([3, 4, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9]) as [Inside, ...Worker[]];
+    expect(new Set(shots(s, all, 1).map(([n]) => n)).size).toBe(all.length);
+    expect(new Set(all.map((p) => p.duty.aims))).toEqual(new Set([1]));
   });
   test("keep their distance while they shoot, and come closer once they stop", () => {
     const [s, p] = row([4.9]) as [Inside, Worker];
