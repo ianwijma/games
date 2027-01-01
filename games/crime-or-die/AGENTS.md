@@ -45,7 +45,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A weapon                | A file in `people/arms/`, and a line in `people/arms.ts`. `people/arm.ts` says how         |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings/`           |
 | A casino game           | `casino/gamedef.ts` says how: a line in five lists, and the compiler names each of them    |
-| A job for the group     | `play/jobcard.ts` says how. A file in `play/`, a line in `play/joblist.ts`, its picture    |
+| A job for the group     | `features/jobs/rules-def.ts` says how. A file there, a line in `rules-list.ts`, a picture  |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`  |
 | A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                               |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`  |
@@ -91,7 +91,7 @@ No import goes the wrong way today.
 
 No files take **values** from each other in a circle, and the guard is red when some do. Then move what both need to a small file
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
-and `boxes.ts`, and `jobsight.ts` beside `play/joblist.ts`. Tests are not counted.
+and `boxes.ts`. Tests are not counted.
 
 **With types there are 8 such circles, and no file may join one.** So a type that many files need goes in a small file too, such as
 `play/kerb.ts`. The pieces of `draw/view.ts` take an interface from `draw/viewstate.ts` for that: `Viewed`. Every casino game takes `Game`
@@ -131,7 +131,7 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 - **Inside it only goes down:** types, rules, wire, and then host, round or page. `player`, `actions`, `places`, `draw` and `sound` use types
   and rules, `marks` uses `draw` too, and `hud` and `app` use `draw` and `sound` too. Nothing goes round, types counted too.
 - **`app.tsx` takes nothing from its own `hud.tsx`,** or `hud.css` comes along to another place. What both show goes in `draw`, or in a
-  second file of `app` that has no style sheet. **The picture of an app stands in `app.tsx`,** and not in `icons.tsx`: the wheel has to take
+  second file of `app`, such as `app-cards.tsx`: that one `hud` may use, and never `app.tsx` itself. **The picture of an app stands in `app.tsx`,** and not in `icons.tsx`: the wheel has to take
   all of that one. When `hud.tsx` shows it too, it goes in `icons-app.tsx`, that both may use.
 - **An action never stands in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Its picture
   never in `hud.tsx`:** the wheel would load `hud.css` with it, and then the style sheets come in another order.

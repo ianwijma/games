@@ -37,6 +37,8 @@ does. And a diff in which files move and code changes cannot be read.
   two events. It was a field of `Town`, so its second step was real (#542).
 - **The example with a bit of everything is `features/banks/`:** rules, a player, a button with its picture, places, marks, a report, a page and words on the board. `features/holdups/` also has
   a drawer, and `features/burglary/` a part of a player that was cut out of a class of others.
+- **The example of a big one is `features/jobs/`:** every layer but a sound, something in the save of a round, an app and a line in one style sheet, and a family of
+  six in one list. #576 is its second step, #583 the cut of its screen.
 - **A small feature may put 1 and 2 in one pull request,** in separate commits, when the second can be read in ten minutes. Five of the six after the pilot did; for the bins step 2 was empty. The folder is always one of its own.
 - **Open first, and play the long evening after,** while CI and the reviewer are at work. With more features at once the lists move faster than you can prove: for the burglary develop moved three
   times between the proof and the opening.
@@ -54,7 +56,7 @@ does. And a diff in which files move and code changes cannot be read.
 Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names everybody who takes a value from you.
 
 **The guard only sees imports.** So look for these yourself, by the names of your feature: methods of `Town` and `World` that are about it, what
-`Mirror` replaces of those, its drawer inside a file of others (`drawTill` in `draw/jobs.ts`), and its words on a screen of others.
+`Mirror` replaces of those, its drawer inside a file of others (`drawHits` was in the one of the jobs), and its words on a screen of others.
 
 ```sh
 node scripts/refactor/feature-<f>.mjs && node scripts/check-structure.mjs   # copy feature-races.mjs for it
@@ -182,6 +184,7 @@ there is nothing to do for them in this step.** In step 3 that file moves, and i
   police, the army and the helicopter share, `draw/lawmark.ts`, stays there.
 - **An app:** the screen that it shows moves along. Its picture goes from `APP_ICONS` into `app.tsx`, or into `icons-app.tsx` when `hud.tsx` shows it too: that is so for
   the day and the jobs. Its style sheet is `app.css`, with a line under `sheets` in `structure.json` where the old one stood. `app.tsx` takes nothing from `hud.tsx`.
+  What both show is a second file of `app`, such as `app-cards.tsx`: that one `hud` may use, and the guard knows it.
 - **Its `id` is also the name of its key** in `play/keys.ts`. Another one, and the key opens nothing.
 - **A piece of the board** says itself when it is there: else it gives null. `nameOf` is everybody's own name, and `name` says "You". A line gets the first one, as `name`.
 - **Does it cover the game itself,** as the report at night? Then it is in `OVER` and says so with `covers`. `Board.tsx` needs nothing for it.
@@ -363,6 +366,17 @@ night is one in `NIGHTS`. Do not make another way.
 - **Something new in the save** turns the tests red that have a whole save written out: `roundparts`, `saveround`, `oldsave`, `actsround`. Add it there, at the
   end. A feature that moves changes none of them.
 
+**From the jobs, a big one:**
+
+- **Names that are taken in a system:** `begin`, `step`, `tick`, `has`, `wishOf`, `today` and `inherits` are what the town calls. A private method with such a name gets another one.
+  The compiler says so.
+- **Small things that others ask of your files** go out first, with a program that only has `moves`: then the proof says that nothing else changed. Code that
+  moves may not need something of the file that it leaves.
+- **Two screens in one file, with one sheet?** First its entry loads the sheet itself. Then the run cuts the code, and the order of the sheets is still the same.
+  Then you cut the sheet by hand. `same-sheets.mjs` says whether anybody can see that, and its README when to take which tool.
+- **A class of style that more features wear,** such as `.cod-job`, stays in a sheet of `room/`: `line.css` is what every line at the top looks like.
+- **A scene that reads your state by its old name** needs a function of the door first. That goes along in the pull request before the one in which the scene uses it.
+
 ## Step 3: into the folder
 
 Copy `scripts/refactor/feature-races.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:
@@ -413,6 +427,13 @@ git cherry-pick <by hand> <the guide>                    # what came after the r
 
 **Develop moved while it is open?** Then one merge commit is enough, and no new run: the proof of the run stays true for its own commit. In each list both lines stay, in the order of the game. A
 pull request that GitHub calls conflicting starts no CI at all. That also happens when `git merge` finds nothing to solve, because files moved: then a merge of develop is all it needs.
+
+**The order of the imports changes with the folder,** because `../features/…` sorts before `./…`. With a style sheet behind it that is another order of sheets, and then the
+proof is red. So before the run that import gets a row of its own at its new place, between two empty lines with a comment, and the sheets get their new order in `structure.json`. After the
+run the formatter puts the rows together again.
+
+**`types.ts` takes nothing from another file of your folder.** What its types need comes along, a list as `CLUES` too. When all of a file goes there, move it whole: a file that is empty after
+the run makes the proof red. What only your own folder asks can be a second file, as `types-card.ts`.
 
 **A piece of the screen that stands in `designer/`,** such as the notice of the burglary, stops the run: the glob in `boardparts.test.ts` only finds a `hud.tsx` at the new place. Move that one file
 by hand after the run: `git diff -M` may show nothing but its import, and its line in `hudparts.ts` stays at the same place.
