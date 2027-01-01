@@ -6,7 +6,7 @@ const NOTES: readonly Colour[] = [
   [112, 196, 122],
   [168, 226, 160],
 ];
-/** Bank notes that fly from a till into the bag of who holds it up: see `play/holdups.ts`. */
+/** Bank notes that fly from a till into the bag of who holds it up: see `player.ts`. */
 function drawTill({ life, world, clock }: Drawing) {
   const { holdup, hero, flow } = world;
   if (!holdup) return;

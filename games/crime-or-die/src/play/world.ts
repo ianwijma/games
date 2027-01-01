@@ -557,7 +557,7 @@ export class World extends Indoors implements Guest {
     return waitsForStart(this);
   }
 
-  // --- A hold-up: see `world/robbing.ts` ---
+  // --- A hold-up: see `features/holdups/player.ts` ---
 
   get holdup(): Robbing["holdup"] {
     return this.robbery.holdup;

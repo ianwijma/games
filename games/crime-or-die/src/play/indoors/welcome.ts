@@ -37,7 +37,7 @@ export class Welcome extends Part<Indoors> {
     if (hero.down > 0 || this.me.busyAtTill || Math.floor(this.me.score) === 0) return false;
     return inside.tillAt(inside.toRoom(hero.x, hero.y)) !== null;
   }
-  /** Nobody sells anything at this till any more today: see `holdups.ts`. */
+  /** Nobody sells anything at this till any more today: see `play/tills.ts`. */
   private atShutTill(): boolean {
     const { inside, hero } = this.me;
     if (!inside || hero.down > 0 || this.me.busyAtTill) return false;

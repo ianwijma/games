@@ -1,6 +1,6 @@
 /**
  * A hold-up, as whoever does it sees it: which till they could empty, how far they are, and what ends it. What is in a till and which shop
- * is closed after it: `holdups.ts`. No screen.
+ * is closed after it: `rules.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
 import { Part } from "../../play/part";

@@ -1,6 +1,6 @@
 /**
  * A hold-up as whoever does it sees it, on paper: which till they could empty, how long that takes, what ends it, and whose hands go up. There
- * is no shop and no town, only what a hold-up asks of them. What the town makes of it: `holdups.test.ts`.
+ * is no shop and no town, only what a hold-up asks of them. What the town makes of it: `rules.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { ZONES } from "../../map/settings";

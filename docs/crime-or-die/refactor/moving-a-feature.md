@@ -69,6 +69,10 @@ Who takes a **value** from you is one of these. A type is never a problem: it go
 | Weapons, vehicles                                                                   | Part F7 makes a list for it. Not there yet? Then it stays where it is    |
 | `room/round/`, `room/acts/`, `room/mirror/`, for a round or an event                | That is your own code already, and it moves along: see "The round"       |
 
+**Such a small file, and a drawer in a file of others, need no step 2.** The run of step 3 takes them out by name, and then the proof sees them too: `moves` in
+`feature-holdups.mjs`, for `play/tills.ts` and `drawTill`. What was private and both need now goes under `exports`. The small file takes the place of your old one in
+`typeCircles`, when it is in that circle. **Not so for a piece of the board:** a test finds those with a glob, so it gets a file of its own in step 2, and that one moves whole.
+
 ## Step 1: tests
 
 From the top of the repository, as all that begins with `scripts/`. What begins with `src/`, and Vitest, goes from `games/crime-or-die`.

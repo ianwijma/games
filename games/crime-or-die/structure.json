@@ -389,7 +389,6 @@
       "play/guards.ts",
       "play/gunship.ts",
       "play/hijack.ts",
-      "play/holdups.ts",
       "play/hoses.ts",
       "play/jobdef.ts",
       "play/jobs.ts",
@@ -414,6 +413,7 @@
       "play/supplies.ts",
       "play/swing.ts",
       "play/systems.ts",
+      "play/tills.ts",
       "play/travel.ts",
       "play/turret.ts",
       "play/ways.ts"

@@ -66,7 +66,7 @@
   "src/play/hoses.test.ts": 21,
   "src/play/transit.test.ts": 21,
   "src/room/glass.test.ts": 21,
-  "src/room/holdup.test.ts": 21,
+  "src/features/holdups/till.test.ts": 21,
   "src/room/spread.test.ts": 21,
   "src/room/window.test.ts": 21,
   "src/map/quays.test.ts": 20,

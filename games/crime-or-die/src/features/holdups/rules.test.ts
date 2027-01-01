@@ -1,7 +1,7 @@
 /**
  * Hold-ups as the town sees them, on paper: what is in a till, who may begin, what they get when they let go, and when a shop opens again.
  * There is no city, only what a hold-up asks of it, so somebody can stand exactly where it just counts and just does not. In a real shop,
- * with pages: `room/holdup.test.ts`.
+ * with pages: `till.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import { ZONES } from "../../map/settings";
@@ -63,7 +63,7 @@ function begin() {
     stands: {
       taken,
       roomIn: (u: Unit) => ({ room: ROOMS[u.key] }),
-      // As in `nearby.ts`: what is gone already is no news, and what is back can go again.
+      // As in `play/nearby.ts`: what is gone already is no news, and what is back can go again.
       take(key: string, x: number, y: number) {
         if (taken.has(key)) return;
         taken.add(key);
