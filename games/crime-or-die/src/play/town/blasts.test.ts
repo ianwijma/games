@@ -76,7 +76,7 @@ function start() {
     outOfTraffic: vi.spyOn(town, "outOfTraffic").mockReturnValue(null),
     derail: vi.spyOn(town, "derail").mockReturnValue([]),
     kindle: vi.spyOn(town.systems.fire, "kindle").mockImplementation(nothing),
-    wrecks: vi.spyOn(town, "wrecks").mockImplementation(nothing),
+    wrecks: vi.spyOn(town.systems.drivein, "wrecks").mockImplementation(nothing),
     fells: vi.spyOn(town, "fells").mockImplementation(nothing),
     flee: vi.spyOn(town, "flee").mockImplementation(nothing),
     harms: vi.spyOn(town, "harms").mockImplementation(nothing),

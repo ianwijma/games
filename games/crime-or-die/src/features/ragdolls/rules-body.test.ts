@@ -1,6 +1,7 @@
 /** The physics of one limp body, without a city around it. */
 import { describe, expect, test } from "vitest";
-import { BOX, CAR, Doll, PART, PARTS, WALL } from "./ragdoll";
+import { CAR, PART, WALL } from "../../play/limp";
+import { BOX, Doll, PARTS } from "./rules-body";
 
 const STEP = 1 / 60;
 

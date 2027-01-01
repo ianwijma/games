@@ -33,14 +33,13 @@ import { Combos, type Hit } from "./combo";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import type { Dock } from "./docks";
-import { Dolls } from "./dolls";
 import type { BagMark, Drop } from "./drop";
 import { type Effect, lastsFor, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import type { Kerb, ParkedLook, Wall } from "./kerb";
+import type { Kerb, ParkedLook } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
@@ -178,7 +177,6 @@ import {
   welcomes,
 } from "./town/shops";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
-import { breakIn, over, ram, wrecks } from "./town/walls";
 import type { Trains } from "./tracks";
 import type { Tune } from "./tuning";
 import type { SharedSteps } from "./upgrades";
@@ -200,8 +198,6 @@ export class Town {
   readonly dealers: Dealers;
   /** What lies on the street to pick up. */
   readonly supplies: Supplies;
-  /** The arms and legs of who was thrown over, on a page that somebody looks at. */
-  readonly dolls = new Dolls(this);
   /** Dogs that ran away from whoever walked them. */
   readonly strays = new Strays();
   /** Off, until whoever runs this town says how strong they are. */
@@ -224,8 +220,6 @@ export class Town {
   carry: Carry = "normal";
   /** What of a building a car can go through: a setting of the world (row 375). */
   breaks: Breaks = "walls";
-  /** Whether houses and offices break too. They have no inside, so for now they do not (row 373). */
-  fronts = false;
   /** Cars that fell in the water. */
   readonly depths = new Depths(this);
   /** Loose cars by what they were before. */
@@ -469,9 +463,10 @@ export class Town {
       mess.noise(s.kind, x, y, s.size);
       if (s.kind === "blast") {
         if (s.size >= STARS) mess.wreckage(x, y, s.size);
-        this.dolls.blast(x, y, s.size);
+        const { ragdolls } = this.systems;
+        ragdolls.blast(x, y, s.size);
         for (const w of this.flow.people.walkers) {
-          if (Math.hypot(w.x - x, w.y - y) < s.size) this.dolls.because(w, "blast");
+          if (Math.hypot(w.x - x, w.y - y) < s.size) ragdolls.because(w, "blast");
         }
         for (const g of this.guests) g.shake = Math.min(0.9, g.shake + s.size / 24);
       }
@@ -490,7 +485,8 @@ export class Town {
       }
       if (who) {
         mess.flinch(who);
-        this.dolls.flinch(who, who.x, who.y, who.low, who.dx, who.dy, s.vx, s.vy);
+        const { x: wx, y: wy, low, dx, dy } = who;
+        this.systems.ragdolls.flinch(who, wx, wy, low, dx, dy, s.vx, s.vy);
       }
     } else if (s.kind === "dogs") {
       this.strays.loosen(s, this.now);
@@ -769,13 +765,14 @@ export class Town {
   /** Blood under who lies there, and on the wheels that drive through it. */
   dirty() {
     const { mess, flow } = this;
+    const { ragdolls } = this.systems;
     mess.step(STEP);
-    this.dolls.step();
+    ragdolls.moves();
     this.strays.step(STEP, this.now, (s, dt) => glide(this, this.nearTo(s.x, s.y), s, s.h, dt));
     for (const w of flow.people.walkers) {
       mess.floor = w.low;
       if (w.state === "lie") {
-        const { x, y, size } = this.dolls.pool(w) ?? { x: w.x, y: w.y, size: w.hurt ? 1.1 : 0.3 };
+        const { x, y, size } = ragdolls.pool(w) ?? { x: w.x, y: w.y, size: w.hurt ? 1.1 : 0.3 };
         mess.rests(w, x, y, size);
       } else if (w.state !== "fly") mess.gotUp(w);
     }
@@ -1104,20 +1101,8 @@ export class Town {
   /** What an explosion does to the shops round it: their windows, who is behind those, and fire. */
   readonly shards = new Shards(this);
 
-  // --- Through walls and glass: see `town/walls.ts` ---
+  // --- What an explosion does to walls, and what is not paid for yet: see `blows.ts` ---
 
-  over(car: Loose, w: Wall, driver: Guest | null): boolean {
-    return over(this, car, w, driver);
-  }
-  breakIn(car: Loose, near: Nearby, driver: Guest | null) {
-    return breakIn(this, car, near, driver);
-  }
-  ram(car: Loose, near: Nearby, driver: Guest | null, hurt: (hard: number, other: number) => void) {
-    return ram(this, car, near, driver, hurt);
-  }
-  wrecks(x: number, y: number, h: number, shop: number, size: number, by: Guest | null) {
-    return wrecks(this, x, y, h, shop, size, by);
-  }
   /**
    * What everybody broke in the last moment, and is not paid for yet: a whole shop at once is one amount. `dead`: who does not
    * get up again because of an explosion of theirs.

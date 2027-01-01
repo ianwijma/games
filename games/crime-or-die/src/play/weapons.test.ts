@@ -108,6 +108,8 @@ function stage(number: number) {
     return `${round(x * c + y * s)}|${round(y * c - x * s)}`;
   };
   const log: string[] = [];
+  /** Whose ragdoll heard what hits them, and who was hit. */
+  const [caused, struck]: [unknown[], unknown[]] = [[], []];
   const names = new Map<unknown, string>([[me, "me"]]);
   const say = (kinds: readonly string[], all: readonly unknown[]): string => {
     const left = [...all];
@@ -135,6 +137,9 @@ function stage(number: number) {
   for (const [name, kinds] of Object.entries(ASKED)) {
     vi.spyOn(town, name as "bang").mockImplementation((...all: unknown[]) => {
       log.push(`${name} ${say(kinds, all)}`);
+      // On the street, and in a shop by their number.
+      if (name === "punch") struck.push(all[0]);
+      if (name === "brawl") struck.push((all[0] as Inside).people[all[1] as number]);
     });
   }
   for (const [name, kinds] of Object.entries(LIT)) {
@@ -155,8 +160,9 @@ function stage(number: number) {
   vi.spyOn(me.mess, "ping").mockImplementation(() => {
     log.push("sparks");
   });
-  vi.spyOn(town.dolls, "because").mockImplementation((_, why) => {
+  vi.spyOn(town.systems.ragdolls, "because").mockImplementation((who, why) => {
     log.push(`because ${why}`);
+    caused.push(who);
   });
   // Nothing stands there but what a test puts there.
   Object.assign(near, { kerbs: [], panels: [], carts: [] });
@@ -196,6 +202,10 @@ function stage(number: number) {
       if (!going && (!fight.blow || fight.blow.landed)) after++;
       if (log.length > 0) out.push(`${k}: ${log.splice(0).join(", ")}`);
     }
+    // One by one and not as a list: who differs has the whole city in them, and that would be printed.
+    const both = struck.splice(0);
+    const isTheirs = caused.splice(0).map((who, k) => who === both[k]);
+    expect(isTheirs, "whose ragdoll hears it").toEqual(both.map(() => true));
     return out;
   };
   return {

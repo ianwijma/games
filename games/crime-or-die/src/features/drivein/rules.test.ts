@@ -1,7 +1,7 @@
 /**
  * Going through walls and glass, on the town alone: how fast a car has to be, what of the building breaks, what is left of its speed, and
  * what an explosion before a front does. The shops here are made by hand, so everything is right before or right behind the point where it
- * begins to count. With real shops and a whole drive: `play/drivein.test.ts` and `play/bites.test.ts`.
+ * begins to count. With real shops and a whole drive: `visit.test.ts` and `play/bites.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { type Box, harm } from "../../drive/car";
@@ -10,15 +10,16 @@ import { type Rgb, vehicleOf } from "../../drive/vehicles";
 import type { House } from "../../map/finder";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
+import type { Guest } from "../../play/guest";
+import type { Panel, Wall } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Nearby } from "../../play/nearby";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
 import { type Piece, SORTS } from "../../shops/pieces";
 import type { Room } from "../../shops/room";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
-import type { Panel, Wall } from "../kerb";
-import type { Loose } from "../loose";
-import type { Nearby } from "../nearby";
-import { policeTown } from "../testpolice";
-import { PLAIN, testSpot } from "../testspot";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
@@ -64,7 +65,8 @@ const TOWN = policeTown(city, HERE);
 function start() {
   vi.restoreAllMocks();
   const { town, me } = TOWN;
-  Object.assign(town, { now: NOW, breaks: "walls", fronts: false });
+  Object.assign(town, { now: NOW, breaks: "walls" });
+  town.systems.drivein.fronts = false;
   town.stands.taken.clear();
   town.loose.length = 0;
   me.shake = 0;
@@ -106,7 +108,7 @@ function start() {
     crime.mockClear();
     put(car, u, way);
     Object.assign(car, { broke: 0, walled: NOW - (way.since ?? NOW) });
-    town.breakIn(car, nearby, me);
+    town.systems.drivein.breakIn(car, nearby, me);
     return torn.mock.calls.map(([key]) => key);
   };
   return {
@@ -433,7 +435,7 @@ test("two walls against each other are one blow: that takes less, and costs only
   put(car, u, { a: DOOR, v: 7 });
   Object.assign(car, { broke: NOW - 0.01, walled: 0 });
   torn.mockClear();
-  town.breakIn(car, nearby, me);
+  town.systems.drivein.breakIn(car, nearby, me);
   expect(torn).not.toHaveBeenCalled();
 });
 
@@ -444,11 +446,11 @@ test("sideways its front end counts as its nose", () => {
   // It looks along the front, with only that end of it before this shop.
   const at = { dir: 0, vx: 0, vy: 9, x: u.x - 2.5, y: u.y - 0.5 };
   Object.assign(car, at);
-  town.breakIn(car, nearby, me);
+  town.systems.drivein.breakIn(car, nearby, me);
   expect(torn).toHaveBeenCalledTimes(2);
   torn.mockClear();
   Object.assign(car, at, { x: u.x + 12.5 });
-  town.breakIn(car, nearby, me);
+  town.systems.drivein.breakIn(car, nearby, me);
   expect(torn).not.toHaveBeenCalled();
 });
 
@@ -465,7 +467,7 @@ test("in a skid it is the end that goes first, however little that is", () => {
     const far = car.long / 2 + 0.3;
     const at = { dir, x: x - Math.cos(dir) * far, y: y - Math.sin(dir) * far };
     Object.assign(car, at, { vx: Math.cos(way) * 9, vy: Math.sin(way) * 9 });
-    town.breakIn(car, nearby, me);
+    town.systems.drivein.breakIn(car, nearby, me);
     expect(torn).toHaveBeenCalledTimes(2);
   }
 });
@@ -473,7 +475,7 @@ test("in a skid it is the end that goes first, however little that is", () => {
 test("with nobody at the wheel it is the same, and nobody did it", () => {
   const { town, me, car, nearby, shop, torn, crime, bumped } = start();
   put(car, shop("a", 0.6), { a: WALL, v: 14 });
-  town.breakIn(car, nearby, null);
+  town.systems.drivein.breakIn(car, nearby, null);
   expect(torn.mock.calls.map((call) => call.at(-1))).toEqual([null, null]);
   expect(crime.mock.calls.map(([by]) => by)).toEqual([null]);
   expect([bumped.mock.calls, me.shake]).toEqual([[], 0]);
@@ -588,7 +590,7 @@ function house(all: ReturnType<typeof start>, turn: number, index = 1, more: Par
     { a0: -a1, a1, b0: -b1, b1, part: 0, walls: 6, high: 8 },
   ]);
   near.houses.push(h);
-  town.fronts = true;
+  town.systems.drivein.fronts = true;
   /** The same measures as a shop: from its left corner, along its front and in. */
   const [x, y] = onMapOf(h, -a1, -b1);
   return { h, front: { x, y, ux, uy } };
@@ -611,7 +613,7 @@ test("a house loses a bite of its front, from the speed of a wall on, and only w
     expect(goes(front, { a: 5, b: -0.5, v: 14 })).toEqual([]);
     expect(goes(front, { a: 5, b: 0.4, v: 14 })).toHaveLength(1);
     expect(goes(front, { a: 5, b: 0.5, v: 14 })).toEqual([]);
-    town.fronts = false;
+    town.systems.drivein.fronts = false;
     expect(goes(front, { a: 5, v: 20 })).toEqual([]);
   }
 });
@@ -669,7 +671,7 @@ test("only what is not gone yet, of one house, and with nobody at the wheel too"
   put(car, front, way);
   bumped.mockClear();
   torn.mockClear();
-  town.breakIn(car, nearby, null);
+  town.systems.drivein.breakIn(car, nearby, null);
   expect(torn.mock.calls.map((call) => call.at(-1))).toEqual([null, null]);
   expect(bumped).not.toHaveBeenCalled();
 });
@@ -733,7 +735,7 @@ test("an explosion takes a bite too, from so far, and only on the street", () =>
       crime.mockClear();
       blast.mockClear();
       const [x, y] = onMapOf(front, a, b);
-      town.wrecks(x, y, h, place, size, me);
+      town.systems.drivein.wrecks(x, y, h, place, size, me);
       return { x, y, names: torn.mock.calls.map(([key]) => key) };
     };
     const { x, y } = goes(5, -1.6);
@@ -763,7 +765,7 @@ test("an explosion takes a bite too, from so far, and only on the street", () =>
     const inside = goes(5, -1, 5, 6, place);
     expect(inside.names).toEqual([]);
     expect(blast.mock.calls).toEqual([[inside.x, inside.y, 6, place, 5, me]]);
-    town.fronts = false;
+    town.systems.drivein.fronts = false;
     expect(goes(5, -1).names).toEqual([]);
     expect(blast).toHaveBeenCalledOnce();
   }
@@ -772,9 +774,9 @@ test("an explosion takes a bite too, from so far, and only on the street", () =>
 test("a station and a safehouse stay whole, whatever goes off in there", () => {
   const { town, me } = start();
   const blast = vi.spyOn(town.blows, "blast").mockImplementation(() => {});
-  town.wrecks(HERE.x, HERE.y, 0, 1, 9, me);
+  town.systems.drivein.wrecks(HERE.x, HERE.y, 0, 1, 9, me);
   const isDen = vi.spyOn(town.stands, "isDen").mockReturnValue(true);
-  town.wrecks(HERE.x, HERE.y, 0, 4e8, 9, me);
+  town.systems.drivein.wrecks(HERE.x, HERE.y, 0, 4e8, 9, me);
   expect(isDen).toHaveBeenCalledWith(4e8);
   expect(blast).not.toHaveBeenCalled();
 });
@@ -792,7 +794,7 @@ test("an explosion within a metre of a shop is for that shop, on all of its side
     near.doors = [];
     shop("a", 0.6, { pieces: [] }, { x: at.x - px, y: at.y - py });
     torn.mockClear();
-    town.wrecks(at.x, at.y, 0, 0, 5, me);
+    town.systems.drivein.wrecks(at.x, at.y, 0, 0, 5, me);
     return torn.mock.calls.length;
   };
   for (const [out, many] of [
@@ -822,7 +824,7 @@ test("nor does it break a car park, or a house that is further away than it reac
         Object.assign(h, { width, depth });
         // 7.5 metres from the middle, and it reaches 1.625 besides half of what the house measures.
         const [x, y] = onMapOf(front, 5, -1.5);
-        all.town.wrecks(x, y, 0, 0, 5, null);
+        all.town.systems.drivein.wrecks(x, y, 0, 0, 5, null);
         expect(all.torn).toHaveBeenCalledTimes(many);
       }
     }
@@ -833,16 +835,16 @@ test("nor does it break a car park, or a house that is further away than it reac
   house(all, 0.6, 2);
   vi.spyOn(all.town.stands.garages, "of").mockImplementation((o) => (o === h ? {} : null) as never);
   const [x, y] = onMapOf(front, 5, -1);
-  all.town.wrecks(x, y, 0, 0, 5, null);
+  all.town.systems.drivein.wrecks(x, y, 0, 0, 5, null);
   const names = () => all.torn.mock.calls.map(([key]) => key);
   expect(names()).toEqual(["bite:0:2:0:0:1"]);
   // Of all houses that it does reach, and not of the first alone.
   vi.spyOn(all.town.stands.garages, "of").mockReturnValue(null as never);
   all.torn.mockClear();
-  all.town.wrecks(x, y, 0, 0, 5, null);
+  all.town.systems.drivein.wrecks(x, y, 0, 0, 5, null);
   expect(names()).toEqual(["bite:0:1:0:0:1", "bite:0:2:0:0:1"]);
   vi.spyOn(all.town, "nearTo").mockReturnValue(null);
-  expect(() => all.town.wrecks(x, y, 0, 0, 5, null)).not.toThrow();
+  expect(() => all.town.systems.drivein.wrecks(x, y, 0, 0, 5, null)).not.toThrow();
 });
 
 // --- Over the low wall of an upper floor, and through fences ---
@@ -864,11 +866,11 @@ test("over the low wall of an upper floor only at speed, straight at it", () => 
       const { town, me, car, show } = start();
       const least = 9 / Math.cos(off);
       car.h = 7;
-      expect(town.over(car, against(car, dir, least - 0.05, off), me)).toBe(false);
+      expect(town.systems.drivein.over(car, against(car, dir, least - 0.05, off), me)).toBe(false);
       expect([car.broke, car.damage, me.shake, show.mock.calls]).toEqual([0, 0, 0, []]);
       const w = against(car, dir, least + 0.05, off);
       const { x, y, vx, vy } = car;
-      expect(town.over(car, w, me)).toBe(true);
+      expect(town.systems.drivein.over(car, w, me)).toBe(true);
       expect(show.mock.calls).toEqual([[{ kind: "shatter", x, y, h: 7, vx, vy, made: "wall" }]]);
       expect([car.vx, car.vy]).toEqual(close(vx * 0.82, vy * 0.82));
       expect([car.x, car.y, car.broke, car.damage, me.shake]).toEqual([x, y, NOW, 9, 0.3]);
@@ -880,15 +882,15 @@ test("a moment later it is still in the wall it broke, and one that it does not 
   const { town, me, car, show } = start();
   const w = against(car, 0.6, 12);
   Object.assign(car, { broke: NOW - 0.75 });
-  expect(town.over(car, w, me)).toBe(true);
+  expect(town.systems.drivein.over(car, w, me)).toBe(true);
   expect([car.damage, show.mock.calls]).toEqual([0, []]);
-  expect(town.over(car, { ...w, x: w.x + 9 }, me)).toBe(false);
+  expect(town.systems.drivein.over(car, { ...w, x: w.x + 9 }, me)).toBe(false);
   Object.assign(car, { broke: NOW - 0.85, damage: 80 });
   me.shake = 0.5;
-  expect(town.over(car, w, me)).toBe(true);
+  expect(town.systems.drivein.over(car, w, me)).toBe(true);
   expect([car.damage, me.shake, show.mock.calls.length]).toEqual([84, 0.5, 1]);
   Object.assign(car, { broke: 0 });
-  expect(town.over(car, against(car, 0.6, 12), null)).toBe(true);
+  expect(town.systems.drivein.over(car, against(car, 0.6, 12), null)).toBe(true);
   expect(me.shake).toBe(0.5);
 });
 
@@ -908,7 +910,7 @@ function fenced() {
     near.panels = kinds.map((k, n) => ({ ...box, key: `fence:${n}`, ...k }));
     torn.mockClear();
     hurt.mockClear();
-    town.ram(car, nearby, by, hurt);
+    town.systems.drivein.ram(car, nearby, by, hurt);
     return torn.mock.calls.map(([key]) => key);
   };
   return { ...all, hurt, meets };
@@ -1030,7 +1032,7 @@ test("a table goes on its short side too, and a fence does not", () => {
       near.panels = [{ ...STILL, ...at, dir, long: 3, wide: 0.6, key: "t", kind: BOARDS, piece }];
       torn.mockClear();
       hurt.mockClear();
-      town.ram(car, nearby, null, hurt);
+      town.systems.drivein.ram(car, nearby, null, hurt);
       expect(torn).toHaveBeenCalledTimes(many);
       expect(hurt).toHaveBeenCalledTimes(1 - many);
     }
@@ -1046,7 +1048,7 @@ test("a table goes on its short side too, and a fence does not", () => {
       const table = { long: 3, wide: 0.6, key: "t", kind: BOARDS, piece: true };
       near.panels = [{ ...STILL, ...at, ...table, dir }];
       torn.mockClear();
-      town.ram(car, nearby, null, hurt);
+      town.systems.drivein.ram(car, nearby, null, hurt);
       expect(torn).toHaveBeenCalledTimes(many);
     }
   }
@@ -1060,7 +1062,7 @@ test("a small thing at the nose of a car that goes slanted over the map is close
   Object.assign(car, HERE, { dir, vx: Math.cos(dir) * 10, vy: Math.sin(dir) * 10 });
   const stool = { long: 0.5, wide: 0.5, key: "t", kind: BOARDS, piece: true };
   near.panels = [{ ...STILL, ...at, ...stool, dir }];
-  town.ram(car, nearby, null, () => {});
+  town.systems.drivein.ram(car, nearby, null, () => {});
   expect(torn).toHaveBeenCalledOnce();
 });
 
@@ -1136,4 +1138,99 @@ test("two pieces of one wall are one blow, and a chair before it is not a part o
   expect(after(stock, { walled: NOW - 0.01 }, 5)).toEqual(light(5 * keeps));
   expect(after(stock, { broke: NOW - 0.14 }, 3.4).many).toBe(0);
   expect(after(stock, { broke: NOW - 0.14 }, 5, false)).toEqual(light(5 * keeps));
+});
+
+// --- Two cars in one step, and what is said first ---
+
+test("two cars in one step have a blow each, whatever they go through, and each driver feels their own", () => {
+  const all = fenced();
+  const { town, me, car, nearby, near, shop, bumped, torn, show } = all;
+  const friend = { shake: 0, bumped: vi.fn() };
+  const other = town.free(vehicleOf("merrow"), RED, 0.5, HERE.x, HERE.y, 0);
+  const [v, { wall, stock }] = [14, SORTS];
+  const u = shop("a", 0.6, SOLID);
+  const { front } = house(all, 0.6);
+  const meets = (kind: FenceKind) => (one: Loose, by: Guest) => {
+    near.panels = [{ ...against(one, 0.6, v), key: "piece", kind, piece: true }];
+    town.systems.drivein.ram(one, nearby, by, () => {});
+  };
+  const enters = (at: Front) => (one: Loose, by: Guest) => {
+    near.doors = at === u ? [u] : [];
+    put(one, at, { a: 5, v });
+    town.systems.drivein.breakIn(one, nearby, by);
+  };
+  const jumps = (one: Loose, by: Guest) => town.systems.drivein.over(one, against(one, 0.6, v), by);
+  for (const [goes, keep, much, walled] of [
+    [enters(u), 0.66, harm(v, car.mass, 0), NOW],
+    [enters(front), 0.6, harm(v, car.mass, 0), 0],
+    [meets(wall), 0.66, harm(v, car.mass, 0), NOW],
+    [meets(stock), 0.92, 0.08 * 8, 0],
+    [jumps, 0.82, 9, 0],
+  ] as const) {
+    for (const spy of [bumped, friend.bumped, torn, show]) spy.mockClear();
+    Object.assign(me, { shake: 0 });
+    friend.shake = 0;
+    for (const one of [car, other]) {
+      Object.assign(one, { driven: false, broke: 0, walled: 0, damage: 0 });
+    }
+    goes(car, me);
+    goes(other, friend as unknown as Guest);
+    for (const one of [car, other]) {
+      expect(Math.hypot(one.vx, one.vy)).toBeCloseTo(v * keep);
+      expect(one.damage).toBeCloseTo(much);
+      expect([one.broke, one.walled]).toEqual([NOW, walled]);
+    }
+    expect(friend.bumped.mock.calls).toEqual(bumped.mock.calls);
+    expect([friend.shake, me.shake > 0]).toEqual([me.shake, true]);
+    const by = torn.mock.calls.map((call) => call.at(-1));
+    const half = by.length / 2;
+    expect(by.slice(0, half).every((who) => who === me)).toBe(true);
+    expect(by.slice(half).every((who) => who === (friend as unknown))).toBe(true);
+    expect(by.length + show.mock.calls.length).toBeGreaterThan(1);
+  }
+});
+
+test("what is said first: the front, the police, its pieces, and at the end the blow", () => {
+  /** All that the town and the driver heard, in the order they did. What broke by its own name. */
+  const said = ({ torn, crime, bumped, look, show }: ReturnType<typeof start>) =>
+    Object.entries({ torn, crime, bumped, look, show })
+      .flatMap(([name, { mock }]) =>
+        mock.calls.map((call, k) => ({
+          name: name === "torn" ? String(call[0]) : name,
+          at: mock.invocationCallOrder[k] ?? 0,
+        })),
+      )
+      .sort((a, b) => a.at - b.at)
+      .map(({ name }) => name);
+
+  // Two shops at once: all of the first one, and then the next.
+  const seam = start();
+  const u = seam.shop("a", 0.6, SOLID);
+  seam.beside(u, "b");
+  seam.goes(u, { a: 10.5, v: 14 });
+  expect(said(seam)).toEqual([
+    ...["front:a", "crime", "wall:all"],
+    ...["front:b", "crime", "wall:left", "glass:front"],
+    ...["bumped", "look"],
+  ]);
+
+  // Of a house all that goes is one crime.
+  const plain = start();
+  plain.goes(house(plain, 0.6).front, { a: 3.33, v: 14 });
+  expect(said(plain)).toEqual([...["bite:0:1:0:0:1", "bite:0:1:0:0:0"], "crime", "bumped", "look"]);
+
+  // And for an explosion each bite is one, before what the blast does behind it.
+  const blown = start();
+  const blast = vi.spyOn(blown.town.blows, "blast").mockImplementation(() => {});
+  const { front } = house(blown, 0.6);
+  const [x, y] = onMapOf(front, 0.1, 0.1);
+  blown.town.systems.drivein.wrecks(x, y, 0, 0, 5, blown.me);
+  expect(said({ ...blown, show: blast as never })).toEqual([
+    ...["bite:0:1:0:0:0", "crime", "bite:0:1:0:3:2", "crime", "show"],
+  ]);
+
+  // Of a fence the driver feels it before it is gone.
+  const boards = fenced();
+  boards.meets([{ kind: BOARDS }, { kind: BOARDS }], { v: 20 });
+  expect(said(boards)).toEqual(["bumped", "fence:0", "bumped", "fence:1"]);
 });

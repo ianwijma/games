@@ -79,12 +79,13 @@ With 24 of them in one heap, the hardest there is, it is 0.29 ms, and 1.7 ms slo
 
 ## How it works
 
-| File              | What                                                                                   |
-| ----------------- | -------------------------------------------------------------------------------------- |
-| `play/ragdoll.ts` | One body: points, sticks, floor, boxes, muscles, getting up. Knows nothing of the game |
-| `play/dolls.ts`   | Who has one, what threw them, driving over them, and the blood                         |
-| `play/solid.ts`   | What stands in the way, and how the shared spot bounces off it                         |
-| `draw/doll.ts`    | A bar for every limb                                                                   |
+| File                              | What                                                                                   |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `features/ragdolls/rules-body.ts` | One body: points, sticks, floor, boxes, muscles, getting up. Knows nothing of the game |
+| `features/ragdolls/rules.ts`      | Who has one, what threw them, driving over them, and the blood                         |
+| `play/limp.ts`                    | What others know of a body: its points, what stops it, and what there is to draw       |
+| `play/solid.ts`                   | What stands in the way, and how the shared spot bounces off it                         |
+| `draw/doll.ts`                    | A bar for every limb                                                                   |
 
 1. **The spot.** The owner's device lets somebody fly as before. New: they bounce off walls, fences, trees and
    parked cars, where they used to go through. Fast into a wall means an ambulance.
@@ -134,7 +135,7 @@ of blood is ever sent.
 
 - **The town checks what a page says.** A car that cannot have been there, or a window too far away, does not count.
 - **Everybody needs the same version of the page.** One from before the ragdolls cannot read the cars of one with them.
-- **Tests with two pages:** `dolls`, `flip`, `glass` and `ram` in `room/`.
+- **Tests with two pages:** `together` in `features/ragdolls/`, and `flip`, `glass` and `ram` in `room/`.
 
 ## What keeps it fast on a phone
 
@@ -189,11 +190,11 @@ Before, all the pain came when you were thrown, by the speed of the car. The num
 
 ## Numbers to tune by playing
 
-| What                              | Where                                      |
-| --------------------------------- | ------------------------------------------ |
-| How far a blow throws             | `push` in `people/arms.ts`                 |
-| How far a car throws              | `hit` in `traffic/hurting.ts`              |
-| How much they turn                | `fling` in `play/dolls.ts`                 |
-| How rough the street is, bouncing | `ROUGH` and `BOUNCE` in `play/ragdoll.ts`  |
-| How fast it starts to bleed       | `LANDS` and `SMACKS` in `play/dolls.ts`    |
-| How long blood stays              | `STAIN_LIFE` in `play/mess.ts`, 45 seconds |
+| What                              | Where                                                     |
+| --------------------------------- | --------------------------------------------------------- |
+| How far a blow throws             | `push` in `people/arms.ts`                                |
+| How far a car throws              | `hit` in `traffic/hurting.ts`                             |
+| How much they turn                | `fling` in `features/ragdolls/rules.ts`                   |
+| How rough the street is, bouncing | `ROUGH` and `BOUNCE` in `features/ragdolls/rules-body.ts` |
+| How fast it starts to bleed       | `LANDS` and `SMACKS` in `features/ragdolls/rules.ts`      |
+| How long blood stays              | `STAIN_LIFE` in `play/mess.ts`, 45 seconds                |

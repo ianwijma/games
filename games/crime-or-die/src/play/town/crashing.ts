@@ -59,11 +59,11 @@ export function crash(town: Town, car: Loose) {
     if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.018);
     if (hard > 6) town.flash("glass", car.x, car.y);
   };
-  if (!floats) town.breakIn(car, near, driver);
+  if (!floats) town.systems.drivein.breakIn(car, near, driver);
   for (const w of near.wallsAt(car.h)) {
     if (w.bar && car.vehicle.high < 2.75) continue;
-    if (w.low && town.over(car, w, driver)) continue;
-    // Of an open building that is a panel: see `ram`.
+    if (w.low && town.systems.drivein.over(car, w, driver)) continue;
+    // Of an open building that is a panel: see `ram` of `features/drivein/rules.ts`.
     if (w.piece) continue;
     const { vx, vy } = car;
     const hard = collide(car, w);
@@ -107,7 +107,7 @@ export function crash(town: Town, car: Loose) {
       [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
     }
   }
-  if (!floats) town.ram(car, near, driver, hurt);
+  if (!floats) town.systems.drivein.ram(car, near, driver, hurt);
   for (const o of [...town.loose]) {
     if (o !== car && !town.isHeld(o)) town.meet(car, o, hurt);
   }

@@ -16,6 +16,7 @@ import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Casinos } from "../features/casino/rules";
 import { Docks } from "../features/docks/rules";
+import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { Helicopters } from "../features/helicopters/rules";
 import { Holdups } from "../features/holdups/rules";
@@ -23,6 +24,7 @@ import { Jobs } from "../features/jobs/rules";
 import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
+import { Ragdolls } from "../features/ragdolls/rules";
 import { Ships } from "../features/ships/rules";
 import { Warehouses } from "../features/warehouses/rules";
 import { Drivers } from "./drivers";
@@ -91,6 +93,8 @@ export const SYSTEM_CLASSES = {
   casinos: Casinos,
   warehouses: Warehouses,
   boats: Boats,
+  ragdolls: Ragdolls,
+  drivein: DriveIn,
   fire: Fires,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */

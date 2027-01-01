@@ -1,6 +1,6 @@
 /**
  * Thrown over, in the air and down again: how far they fly, what they bounce off, and how much it hurts when they land. Everything here is
- * made up and stands on an empty floor. The body that you see: `ragdoll.test.ts`. A jump from a station: `shore.test.ts`.
+ * made up and stands on an empty floor. The body that you see: `features/ragdolls/rules-body.test.ts`. A jump from a station: `shore.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { type Box, STEP } from "../drive/car";
@@ -55,7 +55,7 @@ const start = () => {
     hurt: vi.spyOn(me, "hurt").mockImplementation(nothing),
     aches: vi.spyOn(me.belts, "aches").mockImplementation(nothing),
     smear: vi.spyOn(town.mess, "smear").mockImplementation(nothing),
-    doll: vi.spyOn(town.dolls, "of").mockReturnValue(null),
+    doll: vi.spyOn(town.systems.ragdolls, "of").mockReturnValue(null),
   };
   me.climbs.leapt = false;
   const move = () => me.move(HANDS);
@@ -353,10 +353,14 @@ describe("over the ground", () => {
     });
     expect(smear.mock.calls).toEqual([[hero.x, hero.y, hero.vx, hero.vy]]);
     expect(aches).not.toHaveBeenCalled();
-    // Their ragdoll leaves a trail by itself, and slowly there is none.
-    expect(
-      slides(3, 4, ({ doll }) => doll.mockReturnValue({} as never)).smear,
-    ).not.toHaveBeenCalled();
+    // Their ragdoll leaves a trail by itself, and slowly there is none. That of somebody else is no reason.
+    const limp = (isMine: boolean) =>
+      slides(3, 4, (own) => {
+        own.doll.mockImplementation((who) =>
+          (who === own.hero) === isMine ? ({} as never) : null,
+        );
+      }).smear.mock.calls.length;
+    expect([limp(true), limp(false)]).toEqual([0, 1]);
     const [quick, slow] = [2.05, 1.95].map((v) => slides(v + 7 * STEP, 0).smear.mock.calls.length);
     expect([quick, slow]).toEqual([1, 0]);
     const last = slides(0, 6.9 * STEP);
@@ -565,7 +569,7 @@ describe("where they lie", () => {
     const own = start();
     const rests = vi.spyOn(own.town.mess, "rests").mockImplementation(nothing);
     const gotUp = vi.spyOn(own.town.mess, "gotUp").mockImplementation(nothing);
-    const pool = vi.spyOn(own.town.dolls, "pool").mockReturnValue(null);
+    const pool = vi.spyOn(own.town.systems.ragdolls, "pool").mockReturnValue(null);
     Object.assign(own.hero, { down: 1, z: 0, vz: 0, vx: 0, vy: 0 });
     const all = { ...own, rests, gotUp, pool };
     so(all);
@@ -581,7 +585,7 @@ describe("where they lie", () => {
     expect(badly.rests.mock.lastCall?.[3]).toBeCloseTo(1, 9);
     // Under their head, when their ragdoll knows where that is.
     const own = start();
-    vi.spyOn(own.town.dolls, "pool").mockReturnValue({ x: 1, y: 2, size: 0.7 });
+    vi.spyOn(own.town.systems.ragdolls, "pool").mockReturnValue({ x: 1, y: 2, size: 0.7 });
     const under = vi.spyOn(own.town.mess, "rests").mockImplementation(nothing);
     own.hero.down = 1;
     own.move();
