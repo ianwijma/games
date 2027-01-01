@@ -125,6 +125,14 @@ describe("what somebody drops", () => {
     expect(ids()).toEqual(before);
     expect(MOST_DROPPED).toBe(40);
   });
+
+  test("a gun counts for those forty too, and has nothing in it: so it goes, and every bag stays", () => {
+    const { supplies, cash } = paper();
+    for (let k = 1; k <= MOST_DROPPED; k++) cash(0, k);
+    const bags = [...supplies.all];
+    supplies.drop("pistol", { x: 0, y: 0, h: 0 });
+    expect(supplies.all).toEqual(bags);
+  });
 });
 
 describe("what somebody leaves behind", () => {
@@ -189,6 +197,15 @@ describe("the bags that somebody knows of", () => {
     expect(supplies.bagsFor(undefined)).toEqual(marks([false, false, false]));
   });
 
+  test("who left the game and is back is somebody new, and knows their bag by its name", () => {
+    const { supplies, comes, cash } = paper();
+    const old = paper().comes("ann", 0);
+    const [ann, bob] = [comes("ann", 0), comes("bob", 0)];
+    cash(0, 10, { of: old, whose: "ann" });
+    const isMine = (who: Guest) => supplies.bagsFor(who).map((b) => b.mine);
+    expect([isMine(ann), isMine(bob)]).toEqual([[true], [false]]);
+  });
+
   test("who plays alone has no name, and a bag of nobody is not theirs for that", () => {
     const { supplies, comes, cash } = paper();
     const me = comes(undefined, 0);
@@ -217,6 +234,28 @@ describe("walking over something", () => {
     first.hero.x = 9;
     supplies.step();
     expect([news(), ids()]).toEqual([[["has", "ann", "armour"]], []]);
+  });
+
+  test("the first in the town has it, also when somebody else is closer", () => {
+    const { supplies, comes, news } = paper();
+    comes("ann", 0);
+    comes("bob", 0.5);
+    supplies.drop("health", { x: 0.4, y: 0, h: 0 });
+    supplies.step();
+    expect(news()).toEqual([["has", "ann", "health"]]);
+  });
+
+  test("things go in the order in which they came to lie there, whoever gets them", () => {
+    const { supplies, comes, news } = paper();
+    comes("ann", 0);
+    comes("bob", 50);
+    supplies.drop("health", { x: 50, y: 0, h: 0 });
+    supplies.drop("armour", { x: 0, y: 0, h: 0 });
+    supplies.step();
+    expect(news()).toEqual([
+      ["has", "bob", "health"],
+      ["has", "ann", "armour"],
+    ]);
   });
 
   test("what has money in it is paid to whoever has it, and a bag with cash stays", () => {
@@ -298,6 +337,10 @@ describe("walking over something", () => {
     expect(supplies.bagBy(bob)?.id).toBe(far);
     Object.assign(bob.hero, { x: 30, y: 1 });
     expect(supplies.bagBy(bob)?.id).toBe(third);
+    // Just as far away: then the one that lies there longest.
+    Object.assign(bob.hero, { x: 30.25, y: 0 });
+    supplies.all.pop();
+    expect(supplies.bagBy(bob)?.id).toBe(far);
   });
 });
 
@@ -529,6 +572,37 @@ describe("what the city puts down", () => {
     expect(back()).toEqual([false, true]);
     late.town.now = 10;
     expect(back()).toEqual([true, true]);
+  });
+
+  test("who stands on a spot of it has it in the very first step", () => {
+    const { supplies, comes, inner, news } = paper(ASIDE);
+    const spot = [0, 1, 2, 3].map((i) => inner.partOf(i, 0)).find((d) => d !== null);
+    if (!spot) throw new Error("Nothing lies there");
+    comes("ann", spot.x, spot.y);
+    supplies.step();
+    expect(news()[0]).toEqual(["has", "ann", spot.what]);
+    expect(supplies.away()).toEqual([[spot.from, 180]]);
+  });
+
+  test("what is taken a second time keeps its place in the save", () => {
+    const { supplies, town, comes } = paper(ASIDE);
+    const ann = comes("ann", 40, 60, () => false);
+    supplies.step();
+    const [first, second] = [...supplies.all] as [Drop, Drop];
+    Object.assign(ann, { takes: () => true });
+    for (const [d, after] of [
+      [first, 0],
+      [second, 10],
+      [first, 171],
+    ] as const) {
+      town.now += after;
+      Object.assign(ann.hero, { x: d.x, y: d.y });
+      supplies.step();
+    }
+    expect(supplies.away()).toEqual([
+      [first.from, 180],
+      [second.from, 9],
+    ]);
   });
 
   test("leaves room for something else where nothing of it ever lies", () => {

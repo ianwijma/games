@@ -281,6 +281,59 @@ describe("your own bag", () => {
   });
 });
 
+describe("who leaves the game", () => {
+  /** They are gone, and the town hears nothing of them any more. */
+  const leaves = (n: number) => {
+    room.away.add(`p${n}`);
+    room.live.leave(`p${n}`);
+  };
+
+  test("takes their cash along, and comes back with it: no bag lies there", () => {
+    const { live } = room;
+    Object.assign(inTown(0), { money: 500 });
+    leaves(0);
+    room.run(0.3);
+    expect(live.town.supplies.bags).toEqual([]);
+    live.join("p0");
+    expect([inTown(0).money, live.town.supplies.bags.length]).toEqual([500, 0]);
+  });
+
+  test("leaves the bag that they put down: a friend can have it, and it is still theirs when they are back", () => {
+    const { live } = room;
+    const [mine, theirs] = [inTown(0).money, inTown(1).money];
+    at(0).putDown();
+    room.run(0.4);
+    leaves(0);
+    room.run(0.3);
+    expect(live.town.supplies.bags.map((b) => b.much)).toEqual([mine]);
+    const isMine = (n: number) => live.town.supplies.bagsFor(inTown(n)).map((b) => b.mine);
+    live.join("p0");
+    expect([isMine(0), isMine(1)]).toEqual([[true], [false]]);
+    leaves(0);
+    put(1, 0.6);
+    room.run(0.3);
+    expect(at(1).pickUp()).toBe(true);
+    room.run(0.4);
+    expect(inTown(1).money).toBe(theirs + mine);
+    live.join("p0");
+    expect([inTown(0).money, live.town.supplies.bags.length]).toEqual([0, 0]);
+  });
+});
+
+test("a save has the bags of everybody, each with what is in it and whose it is", () => {
+  Object.assign(inTown(0), { money: 300 });
+  Object.assign(inTown(1), { money: 70 });
+  room.run(0.4);
+  for (const n of [0, 1]) at(n).putDown();
+  room.run(0.4);
+  const late = new TestRoom(city, settings, 2);
+  late.live.load(room.save());
+  expect(late.live.town.supplies.bags.map((b) => [b.much, b.whose])).toEqual([
+    [300, "p0"],
+    [70, "p1"],
+  ]);
+});
+
 describe("the bag of a friend", () => {
   test("only when they are down you can take their cash, and it falls between you", () => {
     const [mine, theirs] = [inTown(0).money, inTown(1).money];
