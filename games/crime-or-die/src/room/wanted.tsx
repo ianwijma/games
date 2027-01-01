@@ -1,7 +1,9 @@
-/** The app with the cars that somebody wants today: what each looks like, what it pays, and about where one is parked (row 74). */
-import { Picture } from "../designer/carpicture";
-import "./wanted.css";
+/**
+ * The app with the cars that somebody wants today: what each looks like, what it pays, and about where one is parked (row 74). The sheet of these
+ * cards is `room/wanted.css`, because the hit list wears it too: `room/apps.tsx` loads it.
+ */
 import { useEffect, useState } from "react";
+import { Picture } from "../designer/carpicture";
 import { moneyText } from "../designer/moneytext";
 import type { Goal } from "../play/goal";
 import { farText } from "../play/placewords";

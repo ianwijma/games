@@ -1,4 +1,4 @@
-/** What they earn, pay, lose and leave behind, and what they have done to a car for it. */
+/** What they pay, lose and leave behind, and what they have done to a car for it. */
 import { BESIDE } from "../../people/health";
 import { DEALS } from "../../play/garage";
 import { UPS } from "../../play/upgrades";
@@ -11,25 +11,6 @@ const pays: Hears<"pay" | "lose"> = (_host, v, r) => {
 };
 
 export const MONEY = {
-  sell(host, v) {
-    const { town } = host;
-    const { hero } = v;
-    const { car } = hero;
-    const pad = car && town.dealers.at(car);
-    if (!car || !pad) return;
-    const load = town.unloads(car, pad);
-    if (load !== null) {
-      v.earned(load);
-      return;
-    }
-    const { name } = car.vehicle;
-    const wish = pad.what !== "press" && town.dealers.wish(car) !== null;
-    const price = town.sell(car, pad);
-    if (price === null) return;
-    hero.car = null;
-    v.earned(price);
-    if (wish) town.events.push({ k: "wish", by: v.id, name, much: price });
-  },
   pay: pays,
   lose: pays,
   spend(host, v, r) {

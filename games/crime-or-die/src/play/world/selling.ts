@@ -1,7 +1,10 @@
-/** Who buys the car or the boat that they sit in, and what is on it. What they pay: `dealers.ts`. No screen. */
+/**
+ * Who buys the car or the boat that they sit in, and what is on it. And straight to the closest one of a kind, to try it. What they pay:
+ * `dealers.ts`. No screen.
+ */
 import { speedOf } from "../../drive/car";
 import { isBoat } from "../../drive/vehicles";
-import type { Pad } from "../dealers";
+import type { Dealer, Pad } from "../dealers";
 import type { World } from "../world";
 
 /** Who would buy the car they sit in, on whose mat they stand still: the price, or why not. */
@@ -42,5 +45,28 @@ export function sell(me: World): boolean {
   if (sale.pad.foot) Object.assign(hero, { ...sale.pad.foot, h: 0, z: 0, v: 0, swims: false });
   me.earned(price);
   me.town.flash("money", hero.x, hero.y, 2);
+  return true;
+}
+
+/** The mat of the closest buyer of a kind, more than `beyond` metres away. */
+export function closestDealer(me: World, what: Dealer, beyond: number): Pad | null {
+  const { hero } = me;
+  const far = (p: Pad) => Math.hypot(p.x - hero.x, p.y - hero.y);
+  const [pad] = me.dealers.all
+    .filter((p) => p.what === what && far(p) > beyond)
+    .sort((p, q) => far(p) - far(q));
+  return pad ?? null;
+}
+/** Puts them on foot beside the closest buyer of a kind, with something to sell close by. */
+export function visitDealer(me: World, what: Dealer): boolean {
+  const pad = me.closestDealer(what, 25);
+  if (!pad) return false;
+  if (pad.foot) {
+    me.send({ ...pad.foot, dx: -pad.dx, dy: -pad.dy });
+    return true;
+  }
+  // Further back from a chop shop is the street.
+  const back = what === "chop" ? 3 : 9;
+  me.send({ x: pad.x - pad.dx * back, y: pad.y - pad.dy * back, dx: pad.dx, dy: pad.dy });
   return true;
 }
