@@ -9,7 +9,8 @@ import { dealersOf, type Place, placesOf } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { handOf } from "../casino/wheel";
 import { STEP } from "../drive/car";
-import type { Rng } from "../map/num";
+import { hashText, type Rng } from "../map/num";
+import { shopId } from "../shops/company";
 import type { ThingName } from "../shops/kind";
 import { SHOP_KINDS } from "../shops/kinds";
 import { stuffKey } from "../shops/pieces";
@@ -141,7 +142,9 @@ export class PaperHouse {
   readonly wins: [who: string, much: number][] = [];
   readonly taken = new Set<string>();
   readonly guests: PaperGuest[] = [];
-  private readonly town: { now: number };
+  /** The number that the page of somebody in there has for it. `DOOR` is the same door. */
+  readonly door: number;
+  readonly town: Pick<Town, "now" | "stands">;
 
   /** `things`: what stands there, next to each other. */
   constructor(
@@ -161,15 +164,15 @@ export class PaperHouse {
     const rect = { a0: 0, a1: 400, b0: 0, b1: 60 };
     const halls = { stalls: [{ unit: this.shop, rect }] };
     this.room = { things: placed, ...(mall && { halls }) } as unknown as Room;
-    const { room, unit, guests, taken, wins } = this;
+    this.door = shopId(hashText(this.unit.key));
+    const { room, unit, guests, taken, wins, door: own } = this;
     const stands = {
       ...{ taken, roomIn: () => ({ room }) },
-      unitOf: (door: number) => (door === DOOR ? unit : undefined),
+      unitOf: (door: number) => (door === DOOR || door === own ? unit : undefined),
     };
     const won = (who: PaperGuest, much: number) => void wins.push([who.id, much]);
-    const town = { now: 0, guests, stands, wins: won };
-    this.town = town;
-    this.casinos = new Casinos(town as unknown as Town);
+    this.town = { now: 0, guests, stands, wins: won } as unknown as Town;
+    this.casinos = new Casinos(this.town as Town);
     this.casinos.secret = secret;
   }
 
