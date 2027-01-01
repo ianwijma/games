@@ -51,7 +51,9 @@ function page(calm = false) {
     const bytes = solids.out.done();
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     return Array.from({ length: bytes.length / SOLID_BYTES }, (_, k) =>
-      Array.from({ length: 10 }, (_, n) => view.getFloat32(k * SOLID_BYTES + n * 4, true).toFixed(3))
+      Array.from({ length: 10 }, (_, n) =>
+        view.getFloat32(k * SOLID_BYTES + n * 4, true).toFixed(3),
+      )
         .concat(`${view.getUint32(k * SOLID_BYTES + 40, true).toString(16)}`)
         .join(" "),
     );

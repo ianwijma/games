@@ -90,7 +90,8 @@ test("who has all of them already gets what goes in, or nothing", () => {
   if (!till || !inside) throw new Error("Nobody sells guns here");
   const [a, b] = inside.toMap(till.pay.a, till.pay.b);
   Object.assign(me.hero, { x: a, y: b });
-  const goods = () => me.offer()?.goods.map((g) => `${g.name} ${g.price}${g.theirs ? " theirs" : ""}`);
+  const goods = () =>
+    me.offer()?.goods.map((g) => `${g.name} ${g.price}${g.theirs ? " theirs" : ""}`);
   const before = goods();
   me.fight.wear(ARMS.map(() => 1));
   const after = goods();

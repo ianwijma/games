@@ -33,10 +33,10 @@ import { type Cart, VENDORS, type Vendor } from "../shops/carts";
 import type { Inside } from "../shops/inside";
 import type { Piece } from "../shops/pieces";
 import { unitsOf } from "../shops/units";
+import { GROUPS, groupOf, nextOf, nextOfAll } from "./groups";
 import type { Kerb, Panel, Wall } from "./kerb";
 import { fuseOf, highAt, type Shell, Shells, spotOf, wideOf } from "./shells";
 import { isWeapon, Supplies } from "./supplies";
-import { GROUPS, groupOf, nextOf, nextOfAll } from "./groups";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
 import type { Town } from "./town";
@@ -178,7 +178,22 @@ function stage(number: number) {
     return out;
   };
   return {
-    ...{ me, hero, town, flow, fight, near, walls, names, there, from, stands, person, blows, seat },
+    ...{
+      me,
+      hero,
+      town,
+      flow,
+      fight,
+      near,
+      walls,
+      names,
+      there,
+      from,
+      stands,
+      person,
+      blows,
+      seat,
+    },
   };
 }
 type Stage = ReturnType<typeof stage>;
@@ -520,9 +535,9 @@ describe("what lies on the street", () => {
     const parts = supplies as unknown as {
       partOf(i: number, j: number): { what: string; much: number } | null;
     };
-    return Array.from({ length: 10_000 }, (_, k) =>
-      parts.partOf(k % 100, Math.floor(k / 100)),
-    ).map((d) => (d ? `${d.what}${d.much || ""}` : "-"));
+    return Array.from({ length: 10_000 }, (_, k) => parts.partOf(k % 100, Math.floor(k / 100))).map(
+      (d) => (d ? `${d.what}${d.much || ""}` : "-"),
+    );
   };
 
   test("ten thousand parts of a city: how often each thing lies there, and where", () => {

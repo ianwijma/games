@@ -16,11 +16,14 @@ import type { Ear, Hearing, Humming } from "./part";
 function listens(world: object) {
   const heard: string[] = [];
   const out = {
-    play: (name: string, how: { loud?: number } = {}) => heard.push(`${name} ${how.loud ?? "full"}`),
+    play: (name: string, how: { loud?: number } = {}) =>
+      heard.push(`${name} ${how.loud ?? "full"}`),
   } as unknown as Speaker;
   const all = new Map<string, Keeps>();
   const at = {
-    ...{ world: { shop: 0, now: 3, hero: { car: null, rides: null }, ...world } as unknown as World },
+    ...{
+      world: { shop: 0, now: 3, hero: { car: null, rides: null }, ...world } as unknown as World,
+    },
     ...{ here: { x: 0, y: 0, h: 0, shop: 0, inside: false }, sky: {}, dt: 0.1, now: 3, out, all },
     ...{ dice: () => 0.5, first: false, day: null, mates: [] as Mate[], idOf: () => "" },
   };
