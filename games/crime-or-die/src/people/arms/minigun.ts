@@ -5,8 +5,11 @@ export const minigun = {
   id: "minigun",
   group: "heavy",
   ...{ label: "Minigun", verb: "Shoot" },
-  ...{ every: 0.066, lands: 0, reach: 28, wide: 0.14, most: 1, slow: 0.85, spins: 0.55 },
-  ...{ people: 45, player: 5, car: 4, push: 3.2, hurts: true, breaks: true, tears: true },
+  ...{ every: 0.066, lands: 0, reach: 28, wide: 0.14, most: 1 },
+  ...{ people: 45, player: 5, car: 4, push: 3.2, hurts: true, breaks: true },
+  slow: 0.85,
+  spins: 0.55,
+  tears: true,
   found: { often: 0.5 },
   sold: { price: 6500, den: true },
   gun: {

@@ -3,9 +3,9 @@
  * goes through the list of the drawers, so it stays as it is when that code moves.
  */
 import { expect, test } from "vitest";
-import { NAMED } from "./drawers";
-import type { Street } from "./part";
-import { PATTERN } from "./solids";
+import { NAMED } from "../../draw/drawers";
+import type { Street } from "../../draw/part";
+import { PATTERN } from "../../draw/solids";
 
 /** To a thousandth, and without a minus before nothing. */
 const short = (v: number) => Math.round(v * 1000) / 1000 + 0;

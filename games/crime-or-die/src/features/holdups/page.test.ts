@@ -1,11 +1,11 @@
 /** A hold-up on a page: what it sends instead of doing it, and what the screen of everybody says when a till is empty. */
 import { expect, test } from "vitest";
-import { withQuays } from "../map/quays";
-import type { NewsNow } from "./boardpart";
-import { till } from "./boardparts/holdups";
-import { HERE, pierCity, quiet } from "./testnear";
-import { Page } from "./testroom";
-import { packNear } from "./wire";
+import { withQuays } from "../../map/quays";
+import type { NewsNow } from "../../room/boardpart";
+import { HERE, pierCity, quiet } from "../../room/testnear";
+import { Page } from "../../room/testroom";
+import { packNear } from "../../room/wire";
+import { till } from "./hud";
 
 test("a page sends which till it is and which part of it they have, and does nothing of that itself", () => {
   const page = new Page("ann", withQuays(pierCity(HERE.x + 20, HERE.y)));

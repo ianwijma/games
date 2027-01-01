@@ -7,6 +7,8 @@ import type { Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { deposit, teller } from "../features/banks/player";
+import { Burgling } from "../features/burglary/player";
+import type { Break, Haul } from "../features/burglary/types";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import type { Gear } from "../people/arms";
@@ -19,7 +21,6 @@ import { Inside } from "../shops/inside";
 import type { Goods } from "../shops/kind";
 import type { Foe } from "../shops/person";
 import type { Lift } from "../shops/room";
-import type { Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
 import type { Buyer } from "../shops/uses";
@@ -66,7 +67,6 @@ import { cracks } from "./indoors/windows";
 import type { JobId } from "./jobs";
 import { noLaw } from "./law";
 import type { Loose } from "./loose";
-import type { Haul } from "./loot";
 import type { Muzzle } from "./muzzle";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
@@ -85,12 +85,6 @@ const POCKET = 250;
  * today. `wary`: they are in a bank, but no teller takes their cash with the police behind them.
  */
 export type Because = "cheat" | "night" | "shut" | "wary";
-/** A door of a hotel that they can pick, or a room that they can go through. */
-export interface Break {
-  shop: Inside;
-  lock: Lock;
-  what: "lock" | "room";
-}
 
 export abstract class Indoors {
   abstract readonly hero: Hero;
@@ -156,7 +150,7 @@ export abstract class Indoors {
   last: Loose | null = null;
   /** The shop that is open to the street here, and what they notice of the street in every shop close by. */
   readonly holes = new Holes(this);
-  /** The rooms of a hotel that are open for them, and the one they break into. */
+  /** The rooms of a hotel that are open for them. */
   readonly rooms = new Rooms(this);
   /** The lift or the escalator they are on. */
   readonly lifts = new Lifts(this);
@@ -166,6 +160,8 @@ export abstract class Indoors {
   readonly plays = new Playing(this);
   /** The bed they lie in, and what they wear there. */
   readonly care = new Care(this);
+  /** The room of a hotel that they break into, and what they found in the last one. */
+  readonly burgling = new Burgling(this);
 
   constructor(readonly town: Town) {
     this.near = town.stands.watch();
@@ -263,26 +259,27 @@ export abstract class Indoors {
   force(shop: Inside, da: number, db: number) {
     return this.rooms.force(shop, da, db);
   }
-  get breaking(): Rooms["breaking"] {
-    return this.rooms.breaking;
+  // And breaking into one: see `features/burglary/player.ts`.
+  get breaking(): Burgling["breaking"] {
+    return this.burgling.breaking;
   }
-  set breaking(breaking: Rooms["breaking"]) {
-    this.rooms.breaking = breaking;
+  set breaking(breaking: Burgling["breaking"]) {
+    this.burgling.breaking = breaking;
   }
   breakHere(): Break | null {
-    return this.rooms.breakHere();
+    return this.burgling.breakHere();
   }
   breaks(holds: boolean): boolean {
-    return this.rooms.breaks(holds);
+    return this.burgling.breaks(holds);
   }
-  get haul(): Rooms["haul"] {
-    return this.rooms.haul;
+  get haul(): Burgling["haul"] {
+    return this.burgling.haul;
   }
-  set haul(haul: Rooms["haul"]) {
-    this.rooms.haul = haul;
+  set haul(haul: Burgling["haul"]) {
+    this.burgling.haul = haul;
   }
   hauled(haul: Haul) {
-    return this.rooms.hauled(haul);
+    return this.burgling.hauled(haul);
   }
 
   // --- Lifts and escalators: see `indoors/lifts.ts` ---
