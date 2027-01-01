@@ -7,7 +7,7 @@ import "./lobby.css";
 import { Facts } from "@games/react";
 import { useEffect, useId } from "react";
 import { PadMenus } from "../designer/padmenus";
-import { newSeed } from "../designer/surprise";
+import { seedFrom } from "../level/seeds";
 import { toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import { CARRIES, type Carry } from "../people/arms";
@@ -111,7 +111,7 @@ export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart
       const { name, ...rules } = saved;
       onChange({ ...config, ...rules, goesOn: name });
     } else if (goesOn !== "" || seed === "") {
-      onChange({ ...config, goesOn: "", seed: seed || newSeed() });
+      onChange({ ...config, goesOn: "", seed: seed || seedFrom(Math.random) });
     }
   }, [disabled, goal, goesOn !== "", seed === ""]);
 
@@ -213,7 +213,7 @@ export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart
               <button
                 type="button"
                 className="btn small"
-                onClick={() => change({ seed: newSeed() })}
+                onClick={() => change({ seed: seedFrom(Math.random) })}
               >
                 New
               </button>

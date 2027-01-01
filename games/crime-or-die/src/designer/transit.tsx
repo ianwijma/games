@@ -12,9 +12,9 @@ import type { Transit } from "../play/transit";
 import type { World } from "../play/world";
 import { LIVERY } from "../traffic/ferries";
 import { lineColour } from "../traffic/linecolours";
+import { clock, Legs } from "./legs";
 import type { Going, Leads } from "./navigate";
 import { PlaceList } from "./placelist";
-import { clock, Legs } from "./trip";
 
 /** The line of a ride: what is on its front, and its colour on the map. */
 function lineOf(world: World, ride: Ride): { name: string; colour?: string } {
