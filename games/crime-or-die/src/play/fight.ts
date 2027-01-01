@@ -79,7 +79,7 @@ const [TURRET, LAYS] = [2.4, 1.6];
 export const [FLASH, MOST_TRACES] = [0.09, 24];
 
 /** In a car: which gun comes out by itself, the first of these that they have bullets for. */
-const OUT_FIRST: readonly ArmId[] = [
+export const OUT_FIRST: readonly ArmId[] = [
   ...(["smg", "rifle", "pistol", "revolver", "shotgun", "minigun", "flamer"] as const),
   ...(["molotov", "grenade", "fireworks", "launcher", "rocket", "sniper", "teddy"] as const),
 ];
