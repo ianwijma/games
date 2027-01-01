@@ -307,7 +307,9 @@ describe("in there with them", () => {
     const own = start();
     const plan = (ready: boolean) => ({ ready, exits: [1], explore: vi.fn() });
     const plans = [plan(false), plan(false), plan(true)];
-    plans.forEach((one, k) => own.police["stops"].set(hallId(0, k), { plan: one } as never));
+    for (const [k, one] of plans.entries()) {
+      own.police["stops"].set(hallId(0, k), { plan: one } as never);
+    }
     const asks = (stop: number) =>
       own.police["floorOf"](own.player(0, 0, { shop: hallId(0, stop) }));
     for (const _ of [1, 2]) for (const k of [0, 1, 2]) expect(asks(k) !== null).toBe(k === 2);
