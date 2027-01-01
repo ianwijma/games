@@ -1,7 +1,7 @@
 /** What the sign says where somebody waits: for two who travel over lines on paper, see `testtransit.ts`. */
 import { describe, expect, test } from "vitest";
-import { onMap } from "../map/stations";
-import type { Vehicles } from "../traffic/departures";
+import { onMap } from "../../map/stations";
+import type { Vehicles } from "../../traffic/departures";
 import { LINE, NAMES, paperLines, STOP, traveller, tripsOn, type Who } from "./testtransit";
 
 const { paper, rides, pair, transitOf, signs } = tripsOn(paperLines());

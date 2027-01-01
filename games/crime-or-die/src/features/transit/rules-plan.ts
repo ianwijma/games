@@ -1,9 +1,9 @@
 /**
  * Says how to get somewhere by tram, bus, metro and elevated train (rows 281 to 283): where to walk, what to get on and
  * where to get off. It plans with the real timetable, and then watches what they do: `look`, a few times a second.
- * Whoever does something else gets another plan from where they are. The walks go by `guide.ts`.
+ * Whoever does something else gets another plan from where they are. The walks go by `play/guide.ts`.
  */
-import { titleOf } from "../map/board";
+import { titleOf } from "../../map/board";
 import {
   type Journey,
   type Leg,
@@ -11,13 +11,13 @@ import {
   type Place,
   type Ride,
   type Walk,
-} from "../map/journey";
-import type { TransitLine, TransitStop } from "../map/types";
-import type { Sailing } from "../traffic/ferries";
-import type { Goal, News } from "./goal";
-import { follow, type Guide } from "./guide";
-import { getOn, type Travel } from "./travel";
-import type { World } from "./world";
+} from "../../map/journey";
+import type { TransitLine, TransitStop } from "../../map/types";
+import type { Goal, News } from "../../play/goal";
+import { follow, type Guide } from "../../play/guide";
+import type { World } from "../../play/world";
+import type { Sailing } from "../../traffic/ferries";
+import { getOn, type Travel } from "./rules";
 
 /** The one thing to do now. */
 export type Step =

@@ -3,17 +3,17 @@
  * milliseconds, and somebody can stand exactly where it just counts, in the second in which the doors are open.
  *
  * Only the map is made up. The timetable, the floors of a station, who waits there and the plan of a trip are those of the game. Nothing
- * lies straight here, and the ground goes up to one side, as in a real city: who forgets to turn, or takes the street for the sea, is seen.
+ * lies straight here, and the ground goes up to two sides, as in a real city: who forgets to turn, or takes the street for the sea, is seen.
  */
-import { STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { testCity } from "../level/testcity";
-import { codeOf } from "../map/code";
-import type { Ride } from "../map/journey";
-import { EXPRESS_HIGH } from "../map/overstation";
-import type { Ferry, Landing } from "../map/quays/kinds";
-import { depthOf, inStation, onMap, railsOf } from "../map/stations";
-import { heightAt } from "../map/terrain";
+import { STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { testCity } from "../../level/testcity";
+import { codeOf } from "../../map/code";
+import type { Ride } from "../../map/journey";
+import { EXPRESS_HIGH } from "../../map/overstation";
+import type { Ferry, Landing } from "../../map/quays/kinds";
+import { depthOf, inStation, onMap, railsOf } from "../../map/stations";
+import { heightAt } from "../../map/terrain";
 import {
   type City,
   type Island,
@@ -28,16 +28,15 @@ import {
   type Terrain,
   type TransitLine,
   type TransitStop,
-} from "../map/types";
-import type { Vehicles } from "../traffic/departures";
-import { FerryLine } from "../traffic/ferries";
-import { Flow } from "../traffic/flow";
-import { Rides } from "../traffic/rides";
-import { Guide } from "./guide";
-import type { Stand } from "./stationwalk";
-import { Transit } from "./transit";
-import { type Travel, Travels } from "./travel";
-import { World } from "./world";
+} from "../../map/types";
+import { Guide } from "../../play/guide";
+import type { Stand } from "../../play/stationwalk";
+import { World } from "../../play/world";
+import type { Vehicles } from "../../traffic/departures";
+import { FerryLine } from "../../traffic/ferries";
+import { Flow } from "../../traffic/flow";
+import { Rides } from "../../traffic/rides";
+import { type Travel, Travels } from "./rules";
 
 /** Which way every line runs, but for those that cross one. To its left is where the trains run that go along with it. */
 const [DX, DY] = [0.6, -0.8] as const;
@@ -596,7 +595,7 @@ export function planner(
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   const world = new World(flow, ...spotAt(100, 30), parkedIn, undefined, rides);
   const guide = new Guide(world);
-  const plan = new Transit(world, guide);
+  const plan = world.transit.plans(guide);
   const { hero } = world;
   // The phone has a clock of its own, that began long before that of the trains: who takes the one for the other is hours off. Here it is
   // added for the test, so all that stands in a test is the clock of the trains.

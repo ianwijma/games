@@ -1,5 +1,5 @@
 /** The signs of trams and trains: what comes here, and where the one they are in stops next. */
-import type { HudNow } from "./part";
+import type { HudNow, HudPart } from "../../designer/part";
 
 /** "now", "40 s", "3 min". */
 const waitText = (seconds: number) =>
@@ -9,7 +9,7 @@ const waitText = (seconds: number) =>
       ? `${Math.ceil(seconds)} s`
       : `${Math.round(seconds / 60)} min`;
 
-export function NextStops({ seen: { ride } }: HudNow) {
+function NextStops({ seen: { ride } }: HudNow) {
   if (!ride) return null;
   return (
     <section className="cod-play-board" aria-label="Next stops">
@@ -26,7 +26,9 @@ export function NextStops({ seen: { ride } }: HudNow) {
   );
 }
 
-export function Departures({ seen: { board } }: HudNow) {
+export const NEXT_STOPS: HudPart = { id: "next stops", Show: NextStops };
+
+function Departures({ seen: { board } }: HudNow) {
   if (!board) return null;
   return (
     <section className="cod-play-board" aria-label="Departures">
@@ -47,3 +49,4 @@ export function Departures({ seen: { board } }: HudNow) {
     </section>
   );
 }
+export const DEPARTURES: HudPart = { id: "departures", Show: Departures };

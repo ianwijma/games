@@ -5,12 +5,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Goal, News } from "../play/goal";
 import { Guide, Waypoint } from "../play/guide";
-import { spotOf } from "../play/places";
 import { farText } from "../play/placewords";
-import { Transit } from "../play/transit";
 import type { World } from "../play/world";
 import { PlaceList } from "./placelist";
-import { sayTransit } from "./transit";
 
 /** Milliseconds between two looks at where they are, and how many houses it works out meanwhile. */
 const [EVERY, HOUSES] = [120, 4];
@@ -36,7 +33,8 @@ export interface Going {
 /** Everything that leads somebody. Only one app does so at a time. */
 export interface Leads {
   guide: Guide;
-  transit: Transit;
+  /** The trip with trams and trains: see `Transit.plans` of who plays. */
+  transit: ReturnType<World["transit"]["plans"]>;
   /** Their own pin on the maps. Nothing leads there. */
   waypoint: Waypoint;
   going: Going | null;
@@ -45,15 +43,18 @@ export interface Leads {
   stop: () => void;
 }
 
+/** What there is to say while a trip leads them. Null: it does not. An app has this, as `says`. */
+export type Says = (world: World, transit: Leads["transit"], guide: Guide) => Going | null;
+
 const same = (a: Going | null, b: Going | null) =>
   a?.title === b?.title && a?.about === b?.about && a?.by === b?.by && a?.end === b?.end;
 
-/** Leads whoever plays, as long as the page is there. */
-export function useGuide(world: World | null): Leads | null {
+/** Leads whoever plays, as long as the page is there. `says`: always the same function. */
+export function useGuide(world: World | null, says: Says | undefined): Leads | null {
   const own = useMemo(() => {
     if (!world) return null;
     const guide = new Guide(world);
-    const transit = new Transit(world, guide);
+    const transit = world.transit.plans(guide);
     const waypoint = new Waypoint(world);
     return {
       guide,
@@ -86,7 +87,7 @@ export function useGuide(world: World | null): Leads | null {
       const { goal } = guide;
       const news = transit.news ?? guide.news;
       if (news !== last) [until, last] = [now + SAYS, news];
-      let next = sayTransit(world, transit, guide);
+      let next = says?.(world, transit, guide) ?? null;
       if (next) by = "transit";
       else if (goal) {
         by = "navigate";
@@ -101,7 +102,7 @@ export function useGuide(world: World | null): Leads | null {
       clearInterval(timer);
       [world.lead, world.mark] = [null, null];
     };
-  }, [own, world]);
+  }, [own, world, says]);
   return useMemo(() => own && { ...own, going }, [own, going]);
 }
 
@@ -144,8 +145,8 @@ export function Navigate({
       )}
       <PlaceList
         world={world}
-        pick={(p) => {
-          const spot = spotOf(world, p.id);
+        pick={(p, where) => {
+          const spot = where();
           if (!spot) return setSorry(`${p.name} is not in this city`);
           go("navigate", { name: p.name, ...spot });
           close();

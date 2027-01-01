@@ -21,7 +21,8 @@ import { bells } from "../features/day/sound";
 import { hoses } from "../features/fire/sound";
 import { rotor } from "../features/helicopters/sound";
 import { alarm } from "../features/ships/sound";
-import { climbs, door, falls, pain, ride, swims } from "./ears/body";
+import { rails, ride } from "../features/transit/sound";
+import { climbs, door, falls, pain, swims } from "./ears/body";
 import { dents, seat, slams } from "./ears/cars";
 import { combo, found, money, table } from "./ears/money";
 import { noises } from "./ears/noises";
@@ -34,7 +35,7 @@ import { engines } from "./hums/engines";
 import { barrels, burning, flamers } from "./hums/fire";
 import { honks, horns } from "./hums/horns";
 import { places } from "./hums/places";
-import { rails, train } from "./hums/trains";
+import { train } from "./hums/trains";
 import { rain, storm } from "./hums/weather";
 import type { Ear, Hum } from "./part";
 

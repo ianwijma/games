@@ -1,5 +1,5 @@
 /** What a page shows to whoever travels by train, tram or bus. */
-import type { Departure } from "../traffic/departures";
+import type { Departure } from "../../traffic/departures";
 
 /** What the sign says where somebody waits. */
 export interface Board {

@@ -1,20 +1,20 @@
 /** The ferry in the transit app (row 495): trips that use it, what it says on the way, and the signs. */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { parkedIn } from "../drive/parked";
-import { makeCity } from "../map/generate";
-import { type Ride, Trips } from "../map/journey";
-import { ferryOf, withQuays } from "../map/quays";
-import type { Landing } from "../map/quays/kinds";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { CRAFT, type FerryLine, LIES, onMapFrom } from "../traffic/ferries";
-import { Flow } from "../traffic/flow";
-import { Rides } from "../traffic/rides";
-import { Guide } from "./guide";
-import { placesOf, spotOf } from "./places";
-import { Transit } from "./transit";
-import { World } from "./world";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { parkedIn } from "../../drive/parked";
+import { makeCity } from "../../map/generate";
+import { type Ride, Trips } from "../../map/journey";
+import { ferryOf, withQuays } from "../../map/quays";
+import type { Landing } from "../../map/quays/kinds";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { Guide } from "../../play/guide";
+import { placesOf, spotOf } from "../../play/places";
+import { World } from "../../play/world";
+import { CRAFT, type FerryLine, LIES, onMapFrom } from "../../traffic/ferries";
+import { Flow } from "../../traffic/flow";
+import { Rides } from "../../traffic/rides";
+import { Transit } from "./rules-plan";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = withQuays(makeCity({ ...defaults(), seed: "b" }));

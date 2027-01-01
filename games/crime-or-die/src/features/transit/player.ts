@@ -1,21 +1,44 @@
 /**
  * Public transport, as somebody who travels has it: walking in a station, the stations close by with their people, a train on the tracks,
- * and what the signs say. The trips themselves: `travel.ts`. No screen.
+ * and what the signs say. The trips themselves: `rules.ts`, and what the phone plans: `rules-plan.ts`. No screen.
  */
 import { STEP } from "../../drive/car";
+import type { City } from "../../map/types";
 import { painOf } from "../../people/health";
+import type { Concourse } from "../../play/concourse";
+import { carOf } from "../../play/guest";
+import type { Guide } from "../../play/guide";
+import { APART } from "../../play/height";
+import { Part } from "../../play/part";
+import { isStanding, trainAt } from "../../play/tracks";
+import type { Wish } from "../../play/world";
+import { RUN, runs, WALK } from "../../play/world/pace";
+import type { Vehicles } from "../../traffic/departures";
 import type { Sailing } from "../../traffic/ferries";
-import type { Concourse } from "../concourse";
-import { ferrySign } from "../ferrysign";
-import { carOf } from "../guest";
-import { APART } from "../height";
-import { Part } from "../part";
-import { isStanding, trainAt } from "../tracks";
-import type { Board, Choice } from "../travelsign";
-import type { Wish } from "../world";
-import { RUN, runs, WALK } from "./pace";
+import { Travels } from "./rules";
+import { ferrySign } from "./rules-ferry";
+import { Transit as Plan } from "./rules-plan";
+import type { Board, Choice } from "./types";
+
+/** Where somebody is when they travel, and what they can do there. Null: in this city nothing drives. */
+export type Travelling = Travels | null;
 
 export class Transit extends Part {
+  /**
+   * Their trips in this city. Once, when they come into it: the people who walk in its stations belong to this one. `below`: metres that the
+   * ground lies below the street somewhere, as in the cutting of the railway.
+   */
+  starts(
+    city: City,
+    vehicles: Vehicles | null,
+    below: (x: number, y: number) => number,
+  ): Travelling {
+    return vehicles && new Travels(city, vehicles, below);
+  }
+  /** What the phone says to get somewhere, over the streets by this guide. Whoever asks keeps it: each time it is another one. */
+  plans(guide: Guide): Plan {
+    return new Plan(this.me, guide);
+  }
   travel(wish: Wish): boolean {
     const { travels, hero } = this.me;
     if (!travels?.now) return false;

@@ -1,6 +1,6 @@
 /** The closest stop of everything that drives by a timetable, and the airport. */
 import type { System } from "../../map/types";
-import type { PlacePart } from "../placepart";
+import type { PlacePart } from "../../play/placepart";
 
 const STOPS: readonly (readonly [System, string])[] = [
   ["bus", "Bus"],

@@ -1,8 +1,8 @@
 /** What the map and the phone ask of a trip: for two who travel over lines on paper, see `testtransit.ts`. */
 import { describe, expect, test } from "vitest";
-import { inStation, onMap } from "../map/stations";
-import type { System } from "../map/types";
-import type { Vehicles } from "../traffic/departures";
+import { inStation, onMap } from "../../map/stations";
+import type { System } from "../../map/types";
+import type { Vehicles } from "../../traffic/departures";
 import {
   LINE,
   momentOf,

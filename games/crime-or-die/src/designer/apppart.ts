@@ -11,7 +11,7 @@ import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/goal";
 import type { World } from "../play/world";
 import type { Input } from "./input";
-import type { Leads } from "./navigate";
+import type { Leads, Says } from "./navigate";
 import type { Seen } from "./seen";
 
 /** What the phone does for the app that is open. */
@@ -40,6 +40,8 @@ export interface AppPart<Now> {
   there?: (now: Now) => boolean;
   /** How many new things there are in it. The phone says so before anybody takes it out. */
   news?: (now: Now) => number;
+  /** What it says under the minimap while it leads them. Of all apps one has this: `play.tsx` hands it to `useGuide`. */
+  says?: Says;
   /** Made once, and never inside a function: another one at every picture would lose what they typed, and where they scrolled to. */
   Screen: ComponentType<Now & Hands>;
 }

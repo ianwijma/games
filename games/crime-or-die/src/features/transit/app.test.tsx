@@ -1,21 +1,21 @@
 // @vitest-environment jsdom
 /**
  * Transit on the phone, word by word: the one line under the minimap, the app itself, and what leads somebody at all. The trips go over
- * lines on paper: `play/testtransit.ts`. What the plan decides: `play/tripplan.test.ts`.
+ * lines on paper: `testtransit.ts`. What the plan decides: `rules-plan.test.ts`.
  */
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { Journey, Leg, Ride } from "../map/journey";
-import type { Goal } from "../play/goal";
-import { numberOn, paperFerry, planner, spotAt, turned } from "../play/testtransit";
-import type { Step, Transit } from "../play/transit";
-import type { World } from "../play/world";
-import type { Hands, OwnNow } from "./apppart";
-import { type Leads, useGuide } from "./navigate";
-import { OWN_APPS } from "./ownapps";
-import { outline } from "./testscreen";
-import { sayTransit } from "./transit";
+import type { Hands, OwnNow } from "../../designer/apppart";
+import { type Leads, useGuide } from "../../designer/navigate";
+import { OWN_APPS } from "../../designer/ownapps";
+import { outline } from "../../designer/testscreen";
+import type { Journey, Leg, Ride } from "../../map/journey";
+import type { Goal } from "../../play/goal";
+import type { World } from "../../play/world";
+import { sayTransit } from "./app-trip";
+import type { Step, Transit } from "./rules-plan";
+import { numberOn, paperFerry, planner, spotAt, turned } from "./testtransit";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -251,7 +251,7 @@ describe("the app", () => {
 
 let leads: Leads | null = null;
 function Lead({ world }: { world: World | null }) {
-  leads = useGuide(world);
+  leads = useGuide(world, sayTransit);
   return null;
 }
 

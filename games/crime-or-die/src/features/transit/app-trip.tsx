@@ -3,18 +3,17 @@
  * Under the minimap it says the one thing to do now.
  */
 import { useState } from "react";
-import { titleOf } from "../map/board";
-import type { Ride } from "../map/journey";
-import type { Guide } from "../play/guide";
-import { spotOf } from "../play/places";
-import { farText } from "../play/placewords";
-import type { Transit } from "../play/transit";
-import type { World } from "../play/world";
-import { LIVERY } from "../traffic/ferries";
-import { lineColour } from "../traffic/linecolours";
-import { clock, Legs } from "./legs";
-import type { Going, Leads } from "./navigate";
-import { PlaceList } from "./placelist";
+import { clock, Legs } from "../../designer/legs";
+import type { Going, Leads } from "../../designer/navigate";
+import { PlaceList } from "../../designer/placelist";
+import { titleOf } from "../../map/board";
+import type { Ride } from "../../map/journey";
+import type { Guide } from "../../play/guide";
+import { farText } from "../../play/placewords";
+import type { World } from "../../play/world";
+import { LIVERY } from "../../traffic/ferries";
+import { lineColour } from "../../traffic/linecolours";
+import type { Transit } from "./rules-plan";
 
 /** The line of a ride: what is on its front, and its colour on the map. */
 function lineOf(world: World, ride: Ride): { name: string; colour?: string } {
@@ -138,8 +137,8 @@ export function TransitApp({
       )}
       <PlaceList
         world={world}
-        pick={(p) => {
-          const spot = spotOf(world, p.id);
+        pick={(p, where) => {
+          const spot = where();
           if (spot) go("transit", { name: p.name, ...spot });
           else setSorry(`${p.name} is not in this city`);
         }}
