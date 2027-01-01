@@ -37,6 +37,16 @@ describe("a boat in burning oil", () => {
     expect(boat.damage).toBe(0);
     sea.steps(1);
     expect(boat.damage).toBe(3);
+    for (const [lit, lost] of [
+      [0.19, 0],
+      [0.21, 3],
+    ] as const) {
+      const other = paperSea();
+      const own = other.boat("splashback", 0, 0);
+      fire(other, 0, 0, 8, { lit });
+      other.steps(LOOK);
+      expect(own.damage).toBe(lost);
+    }
   });
 
   test("burns as soon as the flames reach its bow, its stern or its side, also at a slant", () => {
