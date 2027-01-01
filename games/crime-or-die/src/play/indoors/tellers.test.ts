@@ -40,6 +40,18 @@ test("only a teller of a bank takes it, and no till of a shop or of a mall", () 
   expect(teller(stands(BANK, { heat: 1 }).me), "with the police behind them").toBeNull();
 });
 
+test("nobody takes it from the floor, on the street, or when the bank is not open", () => {
+  const { me } = stands(BANK);
+  me.hero.down = 0.5;
+  expect(teller(me)).toBeNull();
+  me.hero.down = 0;
+  me.town.systems.banks.open = false;
+  expect(teller(me)).toBeNull();
+  me.town.systems.banks.open = true;
+  expect(teller(me)).toBe(300);
+  expect(teller(Object.assign(me, { inside: null }))).toBeNull();
+});
+
 test("the town hears of it once, when the cash is out of their pocket already, and then it shows", () => {
   const { me, asked } = stands(BANK, { score: 300.5 });
   expect(deposit(me)).toBe(true);

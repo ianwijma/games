@@ -10,7 +10,7 @@ import { KEPT, partsShow, partsTell } from "./roundparts";
 import { SHOWS, TELLS, tellsPage } from "./tells";
 import { TestDay } from "./testday";
 
-/** What is written on a town, field by field, and nothing else happens. `dealers.wanted` is one inside of another. */
+/** What is written on a town, field by field, and nothing else happens. `dealers.wanted` is one inside of another, and `systems` has no name. */
 function written(says: (town: PageTown) => void): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const at = (way: string): object =>
@@ -47,7 +47,7 @@ test("the town on the owner's device hears six things, and a page five more", ()
   ]);
   // Together with the ones above. The twelfth of before is `epoch`: the page says that itself.
   expect(Object.keys(written(shows)).sort()).toEqual([
-    ...["hits", "shared", "strength", "systems.banks.open", "wallet"],
+    ...["banks.open", "hits", "shared", "strength", "wallet"],
   ]);
   // And nothing twice, or the last one would win.
   const all = written((page) => tellsPage(page, head, "ann"));
