@@ -2,7 +2,7 @@
  * What an explosion does to a building (feedback 359 and 361): what stands near it breaks, and the walls round it, further away
  * when it is bigger. Through a wall that it took it goes on into the shop next door, with less force. It runs outwards, so what is
  * closest goes first, and nobody hears of a whole street at once. Only the device that runs the town works it out. The windows are
- * in `shards.ts`. No screen.
+ * in `features/glass/rules.ts`. No screen.
  */
 import { hashText } from "../map/num";
 import { shopId } from "../shops/company";
@@ -10,6 +10,7 @@ import { frontKey, type Piece, paysFor } from "../shops/pieces";
 import type { Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
+import { companyOf } from "./companyof";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
 
@@ -80,7 +81,7 @@ export class Blows {
       const holes = hits.some((p) => p.outer) || stands.isOpen(u);
       // Its walls hold, so nothing gets in there.
       if (u !== own && !holes) continue;
-      // The windows are broken already: see `shards.ts`.
+      // The windows are broken already: see `features/glass/rules.ts`.
       this.opens(u, hits, x, y, by);
       for (const p of hits) {
         if (gone.has(p.key) || stands.taken.has(p.key)) continue;
@@ -158,7 +159,7 @@ export class Blows {
   private throwsAll(u: Unit, x: number, y: number, force: number, by: Guest | null) {
     const { town } = this;
     const id = idOf(u);
-    const place = town.shards.placeOf(u, id);
+    const place = companyOf(town, u, id);
     place.people.forEach((p, n) => {
       if (p.down > 0 || p.duty?.here === false || town.isFloored(id, n)) return;
       const [px, py] = place.toMap(p.a, p.b);

@@ -205,6 +205,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.drivein.fronts": "fronts",
     ...{ "systems.fire.spread": "spread", "systems.fire.hoses": "hoses" },
     ...{ "systems.fire.all": "fires", "systems.fire.lines": "lines" },
+    "systems.glass": "shards",
     // The pieces of a page, in `room/mirror/`.
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },

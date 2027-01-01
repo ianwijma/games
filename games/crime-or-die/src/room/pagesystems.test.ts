@@ -149,6 +149,9 @@ const ON_A_PAGE: {
     // that by the car.
     ...{ kindle: "same", blaze: "same" },
   },
+  // For the owner's device alone: no explosion runs on a page, a bottle only flies there, and its fires do not go on. A window that somebody
+  // breaks by hand or with a car is `cracks`, and goes up by `tearDown` of `Mirror`.
+  glass: { blast: "same", lights: "same", litBy: "same", throughWindow: "same" },
   dealers: {
     ...{ sell: "page", unloads: "page" },
     // Who is where, and what they pay, a page works out by itself from the same map and the same list.

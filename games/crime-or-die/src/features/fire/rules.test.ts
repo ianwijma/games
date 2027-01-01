@@ -47,7 +47,7 @@ function start() {
     hit: vi.spyOn(people, "hit").mockReturnValue(true),
     heal: vi.spyOn(town, "heal").mockImplementation(nothing),
     takes: vi.spyOn(town.stands, "take").mockImplementation(nothing),
-    glass: vi.spyOn(town.shards, "step").mockImplementation(nothing),
+    glass: vi.spyOn(town.systems.glass, "litBy").mockImplementation(nothing),
     quench: vi.spyOn(town.systems.fire.spread, "quench").mockImplementation(nothing),
   };
   const make = (name = "merrow", dir = 0.6, more: Partial<Loose> = {}): Loose => {
@@ -218,6 +218,16 @@ test("the fire brigade hears of all that still burns: trees, wrecks and building
   expect(flow.blazes[0]).toBe(town.systems.fire.all[0]);
   expect(flow.blazes).toHaveLength(2);
   expect(town.systems.fire.all).toHaveLength(1);
+});
+
+test("a shop that catches fire from a wreck is known to the fire brigade in the same step", () => {
+  const { town, flow, blazes, glass } = start();
+  const house = { x: 9 } as never;
+  const burning: never[] = [];
+  vi.spyOn(town.systems.fire.spread, "blazes", "get").mockImplementation(() => burning);
+  glass.mockImplementation(() => void burning.push(house));
+  blazes();
+  expect(flow.blazes).toEqual([house]);
 });
 
 // --- Water ---

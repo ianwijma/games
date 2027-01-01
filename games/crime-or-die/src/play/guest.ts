@@ -66,7 +66,7 @@ export interface Guest {
   knows?(shop: number): Company | null;
   /** Everybody runs out of this shop, because of somebody there. */
   hearsOf?(shop: number, x: number, y: number): void;
-  /** Breaks the shop windows round a spot, with a weapon or a car. Of an explosion see `shards.ts`. */
+  /** Breaks the shop windows round a spot, with a weapon or a car. Of an explosion see `features/glass/rules.ts`. */
   cracks?(x: number, y: number, reach: number, vx: number, vy: number): number;
   /** How much their picture shakes. */
   shake: number;

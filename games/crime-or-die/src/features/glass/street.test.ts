@@ -1,25 +1,25 @@
 /** An explosion on the street, and the shops along it: the glass, who stands behind it, the fire and the money (feedback 273 to 275). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { hashText } from "../map/num";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { FOLK, lookOf } from "../people/folk";
-import { FULL } from "../people/health";
-import type { Kind } from "../people/look";
-import { bangOf } from "../play/bang";
-import { freeShops, outside } from "../play/testshops";
-import { testSpot } from "../play/testspot";
-import { shopId } from "../shops/company";
-import { roomOf } from "../shops/floors";
-import { Inside } from "../shops/inside";
-import { piecesOf } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import { inUnit, onMapOf } from "../shops/units";
-import type { Walker } from "../traffic/walker";
-import { type Page, TestRoom } from "./testroom";
-import type { TownEvent } from "./wire";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { hashText } from "../../map/num";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { FOLK, lookOf } from "../../people/folk";
+import { FULL } from "../../people/health";
+import type { Kind } from "../../people/look";
+import { bangOf } from "../../play/bang";
+import { freeShops, outside } from "../../play/testshops";
+import { testSpot } from "../../play/testspot";
+import { type Page, TestRoom } from "../../room/testroom";
+import type { TownEvent } from "../../room/wire";
+import { shopId } from "../../shops/company";
+import { roomOf } from "../../shops/floors";
+import { Inside } from "../../shops/inside";
+import { piecesOf } from "../../shops/pieces";
+import type { Unit } from "../../shops/unit";
+import { inUnit, onMapOf } from "../../shops/units";
+import type { Walker } from "../../traffic/walker";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 90_000 });
 
@@ -252,10 +252,10 @@ describe("the fire", () => {
     expect(lit(9, TANKER)).toBeGreaterThan(3);
   });
   test("a wreck that burns before a broken window can do it too, and before a whole one never", () => {
-    const { shards, stands } = room.live.town;
+    const { stands, systems } = room.live.town;
     const fire = [{ ...street(1.5, 2), h: 0, by: guest(0) }];
     const waits = (seconds: number) => {
-      for (let k = 0; k < seconds * 2 && !burns(); k++) shards.step(0.5, fire);
+      for (let k = 0; k < seconds * 2 && !burns(); k++) systems.glass.litBy(0.5, fire);
       return burns();
     };
     expect(waits(900)).toBe(false);
