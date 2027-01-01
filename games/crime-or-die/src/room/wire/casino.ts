@@ -38,7 +38,7 @@ function readWatched(r: NearReader, near: Pick<Near, "watched">) {
 /** `ack`, out of `PLAYER`: what the town said before it knew that they sat down is about another table. */
 export const TABLE: WirePart<"table", "ack"> = {
   near({ town }, v, near) {
-    near.table = town.casinos.view(v);
+    near.table = town.systems.casinos.view(v);
   },
   pack: packTable,
   read: readTable,
@@ -48,7 +48,7 @@ export const TABLE: WirePart<"table", "ack"> = {
 };
 export const BARRED: WirePart<"barred"> = {
   near({ town }, v, near) {
-    near.barred = town.barred(v);
+    near.barred = town.systems.casinos.barred(v);
   },
   pack: packBarred,
   read: readBarred,
@@ -58,7 +58,7 @@ export const BARRED: WirePart<"barred"> = {
 };
 export const WATCHED: WirePart<"watched"> = {
   near({ town }, v, near) {
-    near.watched = town.watched(v);
+    near.watched = town.systems.casinos.watched(v);
   },
   pack: packWatched,
   read: readWatched,

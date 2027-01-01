@@ -14,7 +14,7 @@ export class Welcome extends Part<Indoors> {
   refuses(shop: Inside): boolean {
     if (shop === this.me.inside) return false;
     // Nobody minds the police any more: with heat every door is open (feedback 347).
-    const minds = this.me.town.barred(this.me.self).includes(shop.id);
+    const minds = this.me.town.systems.casinos.barred(this.me.self).includes(shop.id);
     if (minds) this.turnsAway("cheat");
     return minds;
   }

@@ -935,8 +935,8 @@ describe("a stool", () => {
     expect(me.play(), "on the street").toBe(false);
     goes(sells("snack"), { a: 1, b: 1 });
     expect(me.play(), "in a shop").toBe(false);
-    const throws = vi.spyOn(town, "throwsDice");
-    const bets = vi.spyOn(town, "bets");
+    const throws = vi.spyOn(town.systems.casinos, "throws");
+    const bets = vi.spyOn(town.systems.casinos, "ask");
     me.score = 100;
     me.throwDice(1, [0]);
     expect(me.bet(1, 5)).toBe(false);
@@ -1017,8 +1017,8 @@ describe("in a casino", () => {
   test("on the stool they stay where they are, until the machine says nothing for three seconds", () => {
     const t = start();
     const { me, hero, town } = t;
-    const view = vi.spyOn(town, "tableOf").mockReturnValue({} as never);
-    const stands = vi.spyOn(town, "standUp");
+    const view = vi.spyOn(town.systems.casinos, "view").mockReturnValue({} as never);
+    const stands = vi.spyOn(town.systems.casinos, "stand");
     const { stool, inside } = beside(t);
     expect(me.table, "nobody sits yet").toBeNull();
     expect(me.play()).toBe(true);
@@ -1057,7 +1057,7 @@ describe("in a casino", () => {
   test("whoever plays at a machine that breaks gets up at once", () => {
     const t = start();
     const { me, town } = t;
-    vi.spyOn(town, "tableOf").mockReturnValue({} as never);
+    vi.spyOn(town.systems.casinos, "view").mockReturnValue({} as never);
     const { place } = beside(t);
     expect(me.play()).toBe(true);
     me.playing();
@@ -1070,7 +1070,7 @@ describe("in a casino", () => {
   test("they bet all they have, and not a dollar more", () => {
     const t = start();
     const { me, town } = t;
-    const bets = vi.spyOn(town, "bets").mockImplementation(() => {});
+    const bets = vi.spyOn(town.systems.casinos, "ask").mockImplementation(() => {});
     beside(t);
     expect(me.play()).toBe(true);
     me.score = 40;
@@ -1087,8 +1087,8 @@ describe("in a casino", () => {
   test("a cough tells of a hidden card, once, and only when there is one", () => {
     const t = start();
     const { me, town } = t;
-    const sees = vi.spyOn(town, "watched");
-    const coughs = vi.spyOn(town, "cough").mockImplementation(() => {});
+    const sees = vi.spyOn(town.systems.casinos, "watched");
+    const coughs = vi.spyOn(town.systems.casinos, "cough").mockImplementation(() => {});
     const loud = vi.spyOn(town, "flash");
     beside(t);
     const none = { nerves: 0, blind: false, told: false } as const;
@@ -1116,8 +1116,8 @@ describe("in a casino", () => {
     const t = start();
     const { me, hero, town } = t;
     const flies = vi.spyOn(me, "flies").mockImplementation(() => {});
-    const barred = vi.spyOn(town, "barred").mockReturnValue([]);
-    const sees = vi.spyOn(town, "watched");
+    const barred = vi.spyOn(town.systems.casinos, "barred").mockReturnValue([]);
+    const sees = vi.spyOn(town.systems.casinos, "watched");
     const { stool, inside } = beside(t);
     const stares = vi.spyOn(inside, "stares").mockImplementation(() => {});
     const stared = (nerves: 0 | 1 | 2, blind = false) => {
@@ -1137,7 +1137,7 @@ describe("in a casino", () => {
     me.keepsOut();
     expect(stares.mock.calls[0]?.[0]).toBe(0);
 
-    vi.spyOn(town, "tableOf").mockReturnValue({} as never);
+    vi.spyOn(town.systems.casinos, "view").mockReturnValue({} as never);
     expect(me.play()).toBe(true);
     barred.mockReturnValue([inside.id + 1]);
     me.keepsOut();

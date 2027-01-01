@@ -19,7 +19,6 @@ import { type HouseName, type How, PaperHouse, THROW } from "../testcasino";
 import { Town } from "../town";
 import { Playing } from "./playing";
 
-const { sitDown, standUp, bets, throwsDice, tableOf, watched, cough, barred } = Town.prototype;
 /** To the millimetre: what is behind that is another number on another machine. */
 const mm = (all: readonly number[]) => all.map((n) => Math.round(n * 1000) / 1000 || 0);
 
@@ -50,10 +49,7 @@ function start(
   const inside = new Inside(unit, room, taken);
   const shows: unknown[][] = [];
   const flash = (...what: unknown[]) => void shows.push(what);
-  const town = Object.assign(hall.town, {
-    ...{ casinos, systems: { casinos }, flash },
-    ...{ sitDown, standUp, bets, throwsDice, tableOf, watched, cough, barred },
-  }) as unknown as Town;
+  const town = Object.assign(hall.town, { systems: { casinos }, flash }) as unknown as Town;
 
   // What a player can do in a shop is that of the game. Here they only have what this looks at.
   const me: Indoors & { score: number } = Object.create(Indoors.prototype);
@@ -126,7 +122,7 @@ describe("what somebody has on a table", () => {
     expect(back(own)).toEqual([1000, [25]]);
     expect(own.me.getUpFromTable()).toBe(false);
     own.me.leaveTable();
-    own.town.standUp(own.self);
+    own.hall.casinos.stand(own.self);
     own.steps(1);
     expect(back(own)).toEqual([1000, [25]]);
     expect(own.hall.casinos.view(own.self)).toBeNull();
@@ -209,7 +205,7 @@ describe("a bet", () => {
     expect([me.score, me.table]).toMatchObject([0, { game: "roulette", mine: [[NUMBERS, 25]] }]);
   });
   test("is not there without a table, and neither are the dice of somebody who stands", () => {
-    const { me, hall, sits, town } = start("casino", ["craps"]);
+    const { me, hall, sits } = start("casino", ["craps"]);
     const throws = vi.spyOn(hall.casinos, "throws");
     me.throwDice(1, THROW);
     expect(throws).not.toHaveBeenCalled();
@@ -217,7 +213,7 @@ describe("a bet", () => {
     sits();
     me.throwDice(4, THROW);
     expect(throws.mock.calls).toEqual([[me.self, 4, THROW]]);
-    expect(me.table).toEqual(town.tableOf(me.self));
+    expect(me.table).toEqual(hall.casinos.view(me.self));
     expect(me.table).not.toBeNull();
   });
   test("a late one does nothing while nothing came out yet", () => {
@@ -296,8 +292,8 @@ describe("a stool", () => {
     expect(isThere()).toBe(false);
   });
   test("nobody asks the town about a table while they sit at none", () => {
-    const { me, town } = start();
-    const [stands, asks] = [vi.spyOn(town, "standUp"), vi.spyOn(town, "tableOf")];
+    const { me, hall } = start();
+    const [stands, asks] = [vi.spyOn(hall.casinos, "stand"), vi.spyOn(hall.casinos, "view")];
     asks.mockReturnValue({} as never);
     me.leaveTable();
     me.playing();
@@ -333,7 +329,7 @@ describe("a stool", () => {
   });
   test("keeps them until the town said nothing for three seconds", () => {
     const { me, town, sits } = start();
-    const says = vi.spyOn(town, "tableOf").mockReturnValue(null);
+    const says = vi.spyOn(town.systems.casinos, "view").mockReturnValue(null);
     sits();
     // On a page nobody said anything yet at the first step.
     expect(me.seat).toMatchObject({ t: STEP, idle: STEP });
@@ -346,7 +342,7 @@ describe("a stool", () => {
     says.mockRestore();
     expect(waits(1)).toBe(true);
     expect(me.seat?.idle).toBe(0);
-    vi.spyOn(town, "tableOf").mockReturnValue(null);
+    vi.spyOn(town.systems.casinos, "view").mockReturnValue(null);
     expect([waits(most - 1), waits(3)]).toEqual([true, false]);
   });
   test("they get up beside it, and not in the wall behind them", () => {
@@ -459,7 +455,7 @@ describe("who works there", () => {
     const stares = vi.spyOn(inside, "stares").mockImplementation(() => {});
     goes(12, 34);
     const look = (own: object | null) => {
-      vi.spyOn(town, "watched").mockReturnValue(own as never);
+      vi.spyOn(town.systems.casinos, "watched").mockReturnValue(own as never);
       stares.mockClear();
       me.keepsOut();
       return stares.mock.calls.map(([nerves, { a, b }]) => [nerves, ...mm([a, b])]);
@@ -472,7 +468,7 @@ describe("who works there", () => {
   });
   test("throws nobody out of another house, and says why for six seconds", () => {
     const { me, inside, town } = start();
-    const shut = vi.spyOn(town, "barred").mockReturnValue([inside.id + 1]);
+    const shut = vi.spyOn(town.systems.casinos, "barred").mockReturnValue([inside.id + 1]);
     town.now = 100;
     me.keepsOut();
     expect([me.inside, me.evicted]).toEqual([inside, false]);
@@ -486,9 +482,9 @@ describe("who works there", () => {
   });
   test("hides a card that somebody behind them can tell, out loud and once", () => {
     const { me, town, hero, shows } = start();
-    const coughs = vi.spyOn(town, "cough").mockImplementation(() => {});
+    const coughs = vi.spyOn(town.systems.casinos, "cough").mockImplementation(() => {});
     const sees = (own: object | null) => {
-      vi.spyOn(town, "watched").mockReturnValue(own as never);
+      vi.spyOn(town.systems.casinos, "watched").mockReturnValue(own as never);
       return me.cough();
     };
     expect([sees(null), sees({ card: null, told: false })]).toEqual([false, false]);

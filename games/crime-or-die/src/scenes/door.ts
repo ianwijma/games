@@ -945,6 +945,10 @@ export function goesIn(me: World, { key, title }: Inside["unit"]): Inside {
 }
 /** Somebody called the police about them, and told what they look like. They are not there yet. */
 export const isSought = ({ police }: Town, who: Visitor): boolean => police["sought"].has(who);
+/** What the dice in all casinos of a town begin with. In a session the game throws it before anybody can play. */
+export function secretOf({ systems }: Town, secret: number) {
+  systems.casinos.secret = secret;
+}
 /** How it stands at the table where somebody plays, as their own page has it. */
 export const tableOf = <T>({ table }: World): T => {
   if (!table) throw new Error("They do not play");

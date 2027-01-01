@@ -4,8 +4,6 @@
  * one with weight. It knows who plays as `guests`, but not how they walk or drive. No screen, no keys and no
  * dice of its own, so the device of one player can run it for all of them.
  */
-import type { Watched } from "../casino/eyes";
-import type { TableView } from "../casino/table";
 import { type Boost, type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
 import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
@@ -497,47 +495,15 @@ export class Town {
     }
   }
 
-  // --- In a casino: see `casinos.ts` ---
+  // --- In a casino: see `systems.casinos` ---
 
   /** The old name of it, for the scenes: they are played on the code from before this too. */
   get casinos(): Systems["casinos"] {
     return this.systems.casinos;
   }
-
-  /** They sit down there to play. */
-  sitDown(by: Guest, at: Sits) {
-    this.casinos.sit(by, at.unit, at.place.n, at.stool);
-  }
-  standUp(by: Guest) {
-    this.casinos.stand(by);
-  }
-  /** What they want at the table or the machine they sit at, and for how many dollars. */
-  bets(by: Guest, what: number, much: number) {
-    this.casinos.ask(by, what, much);
-  }
-  /** They let go of the dice: throw `n` of the table they sit at. */
-  throwsDice(by: Guest, n: number, hand: readonly number[]) {
-    this.casinos.throws(by, n, hand);
-  }
-  /** How it stands there. Null: they do not sit anywhere, or nobody heard of it yet. */
-  tableOf(by: Guest): TableView | null {
-    return this.casinos.view(by);
-  }
-  /** Somebody won so much. Everybody in there sees it. */
+  /** Somebody won so much. Everybody in there sees it: with others that is an event, see `OpenTown`. */
   wins(_by: Guest, much: number, { x, y }: Sits & { x: number; y: number }) {
     this.show({ kind: "money", x, y, h: 0, size: much });
-  }
-  /** What they see of who works in the casino they are in, and what of a hidden card. Null: they are in none. */
-  watched(by: Guest): Watched | null {
-    return this.casinos.watched(by);
-  }
-  /** From behind the dealer they tell the table which card is hidden. */
-  cough(by: Guest) {
-    this.casinos.cough(by);
-  }
-  /** The doors behind which they were thrown out. */
-  barred(by: Guest): readonly number[] {
-    return this.casinos.barred(by);
   }
   /** Other clothes or other hair, so nobody knows them any more (row 344). Here only one plays. */
   dress(_top: Rgb | null, _hair: Rgb | null, _legs: Rgb | null) {
@@ -547,7 +513,7 @@ export class Town {
   /** Neither the police nor a casino know who this is. */
   unknown(who: Guest) {
     this.police.forgetsLooks(who);
-    this.casinos.forgets(who);
+    this.systems.casinos.forgets(who);
   }
   /** Whoever sits in the back of a patrol car does not want to wait until it is there. */
   yields() {}

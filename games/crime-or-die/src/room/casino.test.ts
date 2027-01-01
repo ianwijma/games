@@ -164,7 +164,7 @@ describe("playing", () => {
     a.me.play();
     room.run(0.6);
     visitor(a).money = 3;
-    a.me.town.bets(a.me, BUY, 50);
+    a.me.town.systems.casinos.ask(a.me, BUY, 50);
     room.run(0.5);
     expect(slots(a).bought).toBeNull();
     // And hears what they really have.

@@ -537,11 +537,12 @@ describe("a fingerprint", () => {
   test("has what moved in the code under its old name, and a rule that finds nothing is reported", () => {
     const on = busy();
     const rules = door.MOVED.town as Record<string, string>;
-    const town = { "casinos.secret": "hush", "gone.long": "x" };
+    const SECRET = "systems.casinos.secret";
+    const town = { [SECRET]: "hush", "gone.long": "x" };
     const own = { town, guest: {}, host: {}, player: {} };
-    rules["casinos.secret"] = "hush";
+    rules[SECRET] = "hush";
     const print = look(on) as Record<string, Record<string, Record<string, unknown>>>;
-    delete rules["casinos.secret"];
+    delete rules[SECRET];
     for (const town of [print.town, print.sees?.p0]) {
       expect(town).toHaveProperty("hush", 0);
       expect(town?.casinos).not.toHaveProperty("secret");
@@ -549,9 +550,9 @@ describe("a fingerprint", () => {
     expect(unused(own)).toEqual(["town: gone.long"]);
     // Also not over something that the door works out, that is left out, or that only the fingerprint has.
     for (const to of ["piers", "piers.extra", "trains.extra", "police.extra", "things.extra"]) {
-      rules["casinos.secret"] = to;
+      rules[SECRET] = to;
       expect(() => look(on), to).toThrow(/is taken by something else|two things that are called/);
-      delete rules["casinos.secret"];
+      delete rules[SECRET];
     }
     expect(() => look(on)).not.toThrow();
   });
