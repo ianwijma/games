@@ -416,9 +416,12 @@
     ["room/aims.ts", "room/city.ts"],
     ["room/pagesystems.ts", "room/part.ts"],
     [
+      "traffic/belonging.ts",
       "traffic/brigade.ts",
       "traffic/flow.ts",
       "traffic/freight.ts",
+      "traffic/hurting.ts",
+      "traffic/joining.ts",
       "traffic/people.ts",
       "traffic/rescue.ts"
     ],
