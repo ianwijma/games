@@ -99,6 +99,9 @@ describe("getting there", () => {
     const t = starts();
     expect(t.town.ships.all).toHaveLength(1);
     expect(t.jobs.now).toMatchObject({ phase: "on", total: 8, enough: 5, got: 0 });
+    // Twenty minutes, where the others have fourteen. A moment of it is gone already.
+    const left = (t.jobs.now?.until ?? 0) - t.town.now;
+    expect(Math.abs(left - 1199.8)).toBeLessThan(0.1);
     expect(t.sight().step).toBe("boat");
     const [, x, y] = t.mark("ship") ?? ["", 0, 0];
     expect(Math.hypot(x - t.ship.car.x, y - t.ship.car.y)).toBeLessThan(3);

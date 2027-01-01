@@ -244,8 +244,9 @@ Reality Check is 12 scenes for everybody, and 7 are enough. Swing Shift, with co
 
 ## For who builds the next one
 
-- `play/jobs.ts` has everything that is the same for every job: the crew, the pay, the clock. A job is a class that says it is
-  `Running`, as `play/cashvan.ts` and `play/snowday.ts` do, and a card in `JOBS` with its texts.
+- **A new job, step by step, is at the top of `play/jobcard.ts`:** one file, with a class that says it is `Running` and below it its
+  card, who has it and how it begins, as in `play/cashvan.ts`. Then a line at the end of `LIST` in `play/jobs.ts`, and its picture.
+- `play/jobs.ts` has everything that is the same for every job: the crew, the pay, the clock.
 - `play/stage.ts` has where a job begins and ends: a car that waits on the place of a parked one, and the closest shop of a kind.
 - `play/cargo.ts` has everything about sacks: carrying, loading, falling, lying there, bringing. Also `Hold`, for a door that takes
   time and hands.
@@ -253,7 +254,8 @@ Reality Check is 12 scenes for everybody, and 7 are enough. Swing Shift, with co
   of them can know of nothing yet. `play/rivals.ts` has a car that brings more of them, and `play/hijack.ts` a boat that does.
 - Only the town on the owner's device runs a job. Every page hears what it may see with `job` in `room/wire/near.ts`: marks, what
   lies there and stands there in piles, how far the door is, and what the button does.
-- `room/oddjobs.tsx` has the app and the line at the top, `draw/jobs.ts` the sacks and the rings.
+- `room/oddjobs.tsx` has the app and the line at the top, for every job the same. `room/jobscreens.tsx` has what only one of them shows:
+  its picture, and the clues of Swing Shift. `draw/jobs.ts` has the sacks and the rings.
 - `play/givers.ts` has who stands where: every device works out the same from the city, the day and the safehouse. The owner's
   device checks that whoever asks really is there (`mayAsk` in `room/city.ts`).
 - In a test version there is a button "Alone, as a test", at the places where a job begins.

@@ -15,7 +15,7 @@ import { takenBy } from "./drivers";
 import { type Guard, goHome, guardAt } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { Jobs, Running } from "./jobs";
+import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
@@ -62,7 +62,7 @@ export class CashVan implements Running, Haul {
 
   constructor(
     private readonly town: Town,
-    private readonly jobs: Jobs,
+    private readonly jobs: JobCrew,
     /** Sacks in it. */
     private readonly total: number,
   ) {
@@ -334,3 +334,28 @@ export class CashVan implements Running, Haul {
     this.state = "free";
   }
 }
+
+export const SLOW_MONEY = {
+  id: "slow-money" as const,
+  card: {
+    ...{ name: "Slow Money", size: "quick", things: "sacks", to: "to the chop shop" },
+    about: "A cash van drives 30 all day. Stop it, open it, and bring the sacks to a chop shop.",
+    minutes: [5, 6],
+    loud: "Guards, and then the police",
+    pays: 0.45,
+    loot: (crew) => 5 + crew,
+    says: {
+      find: "Find the cash van",
+      stop: "Block the road in front of it",
+      open: "Open the back door",
+      load: "Put the sacks in a car",
+      bring: "Drive them to the chop shop",
+    },
+  },
+  giver: {
+    ...{ name: "Penny Loafer", at: "bank", where: "by a bank" },
+    says: "That van does thirty. My grandmother does forty.",
+    ...{ top: [230, 190, 76], head: "bun", item: "bags" },
+  },
+  start: (town, jobs, total) => new CashVan(town, jobs, total),
+} satisfies JobDef;
