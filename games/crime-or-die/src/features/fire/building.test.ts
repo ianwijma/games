@@ -217,11 +217,11 @@ describe("fire in a shop", () => {
     const [f] = town.systems.fire.spread.all;
     if (!f) throw new Error("Nothing burns");
     const { x, y } = f;
-    expect(town.shells.holds(x, y, 0, shop.id)).toBe(true);
-    expect(town.shells.holds(x, y, 0, 0)).toBe(false);
+    expect(town.systems.shells.holds(x, y, 0, shop.id)).toBe(true);
+    expect(town.systems.shells.holds(x, y, 0, 0)).toBe(false);
     town.stands.take(frontKey(SHOP), x, y);
     me.town.guests[0]?.near.look(x, y);
-    expect(town.shells.holds(x, y, 0, 0)).toBe(true);
+    expect(town.systems.shells.holds(x, y, 0, 0)).toBe(true);
   });
 
   test("water puts it out, and what still stands stays", () => {

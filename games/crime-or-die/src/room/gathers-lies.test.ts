@@ -109,7 +109,7 @@ describe("fire, as they see it from where they are", () => {
     if (shop !== 0) room.ann.pose = pose({ shop });
     vi.spyOn(town.stands, "isOpenAt").mockReturnValue(isOpen);
     return [0, OWN, OTHER, STATION].map((place, k) => {
-      town.shells.pools.splice(0, 9, pool({ ...at(2 + k, 0), shop: place }));
+      town.systems.shells.pools.splice(0, 9, pool({ ...at(2 + k, 0), shop: place }));
       const [p, ...more] = room.hears().pools;
       expect(more).toEqual([]);
       return p ? (p.behind ?? "fire") : "nothing";
@@ -134,7 +134,7 @@ describe("fire, as they see it from where they are", () => {
       [5, OTHER],
       [6, OWN],
     ] as const) {
-      town.shells.pools.push(pool({ ...at(dx, 1), shop }));
+      town.systems.shells.pools.push(pool({ ...at(dx, 1), shop }));
     }
     expect(room.hears().pools).toHaveLength(4);
     expect(together.mock.calls).toEqual([
@@ -146,7 +146,7 @@ describe("fire, as they see it from where they are", () => {
   test("a flame: whose it is, how wide, and for how long, up to seven seconds", () => {
     const room = openSea();
     const { ann, bo, live } = room;
-    const { pools } = live.town.shells;
+    const { pools } = live.town.systems.shells;
     pools.push(pool({ ...at(1, 2), by: ann, left: 3, wide: 2.6, h: 1.5 }));
     pools.push(pool({ ...at(3, 2), by: bo, left: 7.5, wide: 1.1, h: 0 }));
     const [mine, other] = room.hears().pools;

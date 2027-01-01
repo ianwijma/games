@@ -25,7 +25,7 @@ function start() {
   const { town, flow } = TOWN;
   Object.assign(town, { now: 50 });
   Object.assign(town, { torched: new Map() });
-  town.shells.pools.length = 0;
+  town.systems.shells.pools.length = 0;
   town.systems.fire.spread.all.length = 0;
   town.mess.fires.clear();
   const { people } = flow;
@@ -154,11 +154,11 @@ test("what fire does to another player only a page has to tell", () => {
 test("all fire on the ground: that of bottles, and then the floors", () => {
   const { town } = start();
   const [bottle, floor] = [{ left: 3 } as Pool, { left: 4 }];
-  town.shells.pools.push(bottle);
+  town.systems.shells.pools.push(bottle);
   // It is asked in every picture, so without a floor that burns it is no new list.
-  expect(town.flames).toBe(town.shells.pools);
+  expect(town.flames).toBe(town.systems.shells.pools);
   town.systems.fire.spread.all.push(floor as never);
   expect(town.flames).toEqual([bottle, floor]);
-  expect(town.shells.pools).toEqual([bottle]);
+  expect(town.systems.shells.pools).toEqual([bottle]);
   town.systems.fire.spread.all.length = 0;
 });

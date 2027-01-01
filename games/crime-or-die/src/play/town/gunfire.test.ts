@@ -73,10 +73,10 @@ test("everybody who plays sees a shot, and where it was", () => {
 test("a rocket of somebody who plays, and one of the army, that everybody hears", () => {
   const { town, me, near, bang, player, make } = start();
   const shoots = vi.spyOn(town.systems.shells, "shoots").mockImplementation(() => {});
-  const launch = vi.spyOn(town.shells, "launch").mockImplementation(() => {});
+  const launch = vi.spyOn(town.systems.shells, "launch").mockImplementation(() => {});
   const from = { x: 3, y: 4, h: 5, dir: 6 };
-  town.launch(me, 7, from, 8);
-  town.launch(me, 7, from, 8, true);
+  town.systems.shells.shoots(me, 7, from, 8);
+  town.systems.shells.shoots(me, 7, from, 8, true);
   expect(shoots.mock.calls).toEqual([
     [me, 7, from, 8, false],
     [me, 7, from, 8, true],

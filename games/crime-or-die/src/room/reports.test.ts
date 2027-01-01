@@ -229,7 +229,7 @@ const ROWS: Row[] = [
     },
   },
   {
-    does: (m, { me }) => m.launch(me, 5, MUZZLE, 9),
+    does: (m, { me }) => m.systems.shells.shoots(me, 5, MUZZLE, 9),
     sends: ["launch", 5, 3001, 2002, 1.5, 0.5, 9],
     town: ["launch", "ann", 5, MUZZLE, 9, false],
   },

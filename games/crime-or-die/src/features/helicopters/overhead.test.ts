@@ -59,7 +59,7 @@ test("a bullet and a rocket meet it up to 1.9 metres from its middle", () => {
     const from = { x: HERE.x, y: HERE.y, h: 0, dir: 0 };
     const fight = me.fight as unknown as { upTo(from: Muzzle, reach: number): number | null };
     const hit = vi.spyOn(helicopters, "hit").mockImplementation(() => {});
-    town.launch(me, numberOfArm("rocket"), from, 20);
+    town.systems.shells.shoots(me, numberOfArm("rocket"), from, 20);
     for (let k = 0; k < 90; k++) town.systems.shells.step();
     return [fight.upTo(from, 20) !== null, hit.mock.calls.length];
   };

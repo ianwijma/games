@@ -18,7 +18,7 @@ export const SHELLS = {
     const from = { x, y, h, dir };
     const car = carOf(hero);
     const goes = Math.min(far, reach - (out ? begun : 0) + (car ? car.long / 2 : 0));
-    town.launch(v, arm, from, goes, out);
+    town.systems.shells.shoots(v, arm, from, goes, out);
     const what = { arm, far: goes, shop: out ? 0 : v.shop, car: car?.id ?? 0 };
     town.events.push({ k: "shell", by: v.id, ...what, ...from });
   },

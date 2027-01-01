@@ -21,10 +21,10 @@ export function send(fight: Fight, { dir, far: points }: { dir: number; far?: nu
   if (outside && out !== undefined) {
     // From the window on it is something on the street.
     fight.smashes({ x, y, h, dir }, dir, panes);
-    me.town.launch(me, armed, outside, (rocket ? arm.reach : far) - out, true);
+    me.town.systems.shells.shoots(me, armed, outside, (rocket ? arm.reach : far) - out, true);
   } else {
     const from = outOf(carOf(me.hero), { x, y, h, dir }, far, me.hero.rides ? 1 : 0);
-    me.town.launch(me, armed, from, rocket && !me.company ? arm.reach : from.far);
+    me.town.systems.shells.shoots(me, armed, from, rocket && !me.company ? arm.reach : from.far);
   }
   const thrown = isThrown(arm.gun);
   if (!thrown) fight.bang(outside);

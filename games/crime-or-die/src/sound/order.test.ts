@@ -164,7 +164,7 @@ function stage({ x, y }: { x: number; y: number }) {
   };
   const flies = (what: Shell["what"], dx: number, more: Partial<Shell> = {}) => {
     const own = { h: 0, dir: 0, lies: 0, by: null, far: 20, gone: 0, near: me.near };
-    town.shells.all.push({
+    town.systems.shells.all.push({
       ...at(dx, 3),
       ...own,
       what,
@@ -176,7 +176,7 @@ function stage({ x, y }: { x: number; y: number }) {
     });
   };
   const burns = (dx: number, wide: number, shop = 0) =>
-    town.shells.pools.push({ ...at(dx), h: 0, left: 5, by: null, shop, wide });
+    town.systems.shells.pools.push({ ...at(dx), h: 0, left: 5, by: null, shop, wide });
   const noise = (what: string, dx: number, hard = 1) => {
     const to = at(dx, 2);
     me.mess.noise(what, to.x, to.y, hard);

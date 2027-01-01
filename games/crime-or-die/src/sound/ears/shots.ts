@@ -51,7 +51,7 @@ export const shells = (): Ear => {
     listen(at) {
       const { world, first } = at;
       const { town, shop } = world;
-      for (const s of town.shells.all) {
+      for (const s of town.systems.shells.all) {
         if (s.shop !== shop) continue;
         if (!known.has(s)) {
           known.add(s);
@@ -62,7 +62,7 @@ export const shells = (): Ear => {
         landed.add(s);
         if (!first) from(at, LANDS[s.what] ?? "clink", s, REACH.breaks, 1, true);
       }
-      for (const p of town.shells.pools as readonly Pool[]) {
+      for (const p of town.systems.shells.pools as readonly Pool[]) {
         if (known.has(p)) continue;
         known.add(p);
         const bottle = p.wide > 2 && p.shop === shop;

@@ -150,7 +150,7 @@ describe("bringing it down", () => {
       rockets++;
       const { x, y } = me.hero;
       const dir = Math.atan2(air.y - y, air.x - x);
-      town.launch(me, numberOfArm("rocket"), { x, y, h: 0, dir }, 30);
+      town.systems.shells.shoots(me, numberOfArm("rocket"), { x, y, h: 0, dir }, 30);
       run(1);
     }
     expect(rockets).toBe(4);

@@ -92,11 +92,11 @@ describe("a rocket", () => {
     use(0, "rocket", 0.1);
     expect(at(0).fight.gear[ROCKET]).toBe((armOf(ROCKET).gun?.box ?? 0) - 1);
     room.run(0.12);
-    expect(room.live.town.shells.all).toHaveLength(1);
-    expect((pages[1] as Page).mirror.shells.all).toHaveLength(1);
+    expect(room.live.town.systems.shells.all).toHaveLength(1);
+    expect((pages[1] as Page).mirror.systems.shells.all).toHaveLength(1);
     expect(car.damage).toBe(0);
     room.run(0.8);
-    expect(room.live.town.shells.all).toHaveLength(0);
+    expect(room.live.town.systems.shells.all).toHaveLength(0);
     expect(car.damage).toBe(100);
     // Right where the car was, on both pages.
     for (const n of [0, 1]) {
@@ -108,7 +108,7 @@ describe("a rocket", () => {
     expect(blasts(0).length).toBeGreaterThan(1);
     expect(inTown(0).money).toBeGreaterThan(250);
     expect(at(0).vitals.health).toBe(FULL);
-    expect((pages[0] as Page).mirror.shells.all).toHaveLength(0);
+    expect((pages[0] as Page).mirror.systems.shells.all).toHaveLength(0);
   });
 
   test("with nothing in its way it goes off at the end, and close by it hurts you too", () => {
@@ -139,9 +139,9 @@ describe("a rocket", () => {
 
   test("the town does not believe who has none", () => {
     const from = { x: HERE.x, y: HERE.y, h: 0, dir: 0 };
-    (pages[0] as Page).mirror.launch(at(0), ROCKET, from, 30);
+    (pages[0] as Page).mirror.systems.shells.shoots(at(0), ROCKET, from, 30);
     room.run(0.3);
-    expect(room.live.town.shells.all).toHaveLength(0);
+    expect(room.live.town.systems.shells.all).toHaveLength(0);
   });
 });
 
@@ -149,15 +149,15 @@ describe("a molotov", () => {
   test("lands where the mouse is, and burns there for everybody, for a while", () => {
     use(0, "molotov", 0.2, 9);
     room.run(1.2);
-    const [pool] = room.live.town.shells.pools;
+    const [pool] = room.live.town.systems.shells.pools;
     expect((pool?.x ?? 0) - HERE.x).toBeCloseTo(9, 0);
     for (const p of pages) {
-      expect(p.mirror.shells.pools).toHaveLength(1);
-      expect(p.mirror.shells.all).toHaveLength(0);
+      expect(p.mirror.systems.shells.pools).toHaveLength(1);
+      expect(p.mirror.systems.shells.all).toHaveLength(0);
     }
     room.run(POOL_BURNS);
-    expect(room.live.town.shells.pools).toHaveLength(0);
-    for (const p of pages) expect(p.mirror.shells.pools).toHaveLength(0);
+    expect(room.live.town.systems.shells.pools).toHaveLength(0);
+    for (const p of pages) expect(p.mirror.systems.shells.pools).toHaveLength(0);
   });
 
   test("somebody in it runs around on fire, and goes down", () => {
@@ -200,7 +200,7 @@ describe("a molotov", () => {
     const spot = { x: HERE.x - 20, y: HERE.y, h: 0, shop: 0, wide: POOL };
     put(1, -20);
     Object.assign(at(1).vitals, { health: 15 });
-    room.live.town.shells.pools.push({ ...spot, left: 6, by: inTown(0) });
+    room.live.town.systems.shells.pools.push({ ...spot, left: 6, by: inTown(0) });
     room.run(2.5);
     expect(at(1).vitals.condition).toBe("down");
     expect(inTown(1).money).toBe(money);
@@ -213,10 +213,10 @@ describe("a molotov", () => {
   test("the water of a fire engine puts it out", () => {
     const { town } = room.live;
     const own = { h: 0, left: 5, by: null, shop: 0, wide: POOL };
-    town.shells.pools.push({ x: HERE.x + 10, y: HERE.y, ...own });
+    town.systems.shells.pools.push({ x: HERE.x + 10, y: HERE.y, ...own });
     const engine = town.free(vehicleOf("fire-engine"), [200, 40, 40], 0.4, HERE.x, HERE.y, 0);
     for (let k = 0; k < 70; k++) town.systems.fire.spray(engine);
-    expect(town.shells.pools[0]?.left).toBeLessThan(0);
+    expect(town.systems.shells.pools[0]?.left).toBeLessThan(0);
   });
 });
 

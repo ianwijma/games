@@ -199,8 +199,8 @@ describe("a night", () => {
     called(mirror.names, "clear", "its names");
     emptied(mirror.systems.fire, "all", "trees that burn");
     emptied(mirror, "effects", "effects");
-    emptied(mirror.shells, "all", "rockets");
-    emptied(mirror.shells, "pools", "burning bottles");
+    emptied(mirror.systems.shells, "all", "rockets");
+    emptied(mirror.systems.shells, "pools", "burning bottles");
     called(mirror.mess, "clean", "mess");
     called(mirror.systems.dealers, "overnight", "buyers");
     called(mirror.systems.callers, "forgets", "phone calls");

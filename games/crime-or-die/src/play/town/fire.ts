@@ -32,8 +32,8 @@ export function scald(town: Town, _friend: string, _much: number) {}
 /** All fire on the ground: where bottles broke, and the floors that burn. */
 export function flames(town: Town): Pool[] {
   const { all } = town.systems.fire.spread;
-  if (all.length === 0) return town.shells.pools;
-  return [...town.shells.pools, ...all];
+  if (all.length === 0) return town.systems.shells.pools;
+  return [...town.systems.shells.pools, ...all];
 }
 /** The flame of a flamethrower ends there, in a shop or in one that is open to the street. */
 export function kindles(

@@ -57,7 +57,7 @@ const REACHES: [
     4,
     ({ live }) => puts(live.town.systems.finds.all, { id: 1, what: "health", ...SEA, h: 0 }),
   ],
-  ["pools", 9, ({ live }) => puts(live.town.shells.pools, pool())],
+  ["pools", 9, ({ live }) => puts(live.town.systems.shells.pools, pool())],
   ["pools", 9, (room) => puts(must(all(room, "smoke")), { ...SEA, h: 5 })],
   ["pools", 9, (room) => puts(must(all(room, "walls")), { ...SEA, h: 5, behind: "wall", out: 1 })],
   [

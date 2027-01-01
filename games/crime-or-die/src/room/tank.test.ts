@@ -50,7 +50,7 @@ test("the other one sees its turret turn, and the shell that comes out of it", (
   room.run(1.5);
   expect(tank.arm).toBeCloseTo(-Math.PI / 2, 1);
   expect(seenBy(two).arm).toBeCloseTo(-Math.PI / 2, 1);
-  const flies = vi.spyOn(two.me.town.shells, "launch");
+  const flies = vi.spyOn(two.me.town.systems.shells, "launch");
   const real = vi.spyOn(room.live.town, "launch");
   one.wish = { aim: -Math.PI / 2, exact: true, tap: true };
   room.run(1 / 60);
@@ -63,7 +63,7 @@ test("the other one sees its turret turn, and the shell that comes out of it", (
   one.me.leave();
   room.run(0.6);
   const { x, y } = two.me.hero;
-  two.me.town.launch(two.me, CANNON, { x, y, h: 0, dir: 0 }, 20);
+  two.me.town.systems.shells.shoots(two.me, CANNON, { x, y, h: 0, dir: 0 }, 20);
   room.run(0.5);
   expect(real).toHaveBeenCalledTimes(1);
 });

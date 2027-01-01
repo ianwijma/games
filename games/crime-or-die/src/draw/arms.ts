@@ -187,7 +187,7 @@ const FLIES: { readonly [W in Flying]: (at: InTheAir) => void } = {
 };
 /** Rockets and burning bottles on their way. */
 export function drawShells(life: Layers, flow: Flow, world: World, clock: number) {
-  for (const shell of world.town.shells.all) {
+  for (const shell of world.town.systems.shells.all) {
     if (shell.shop !== world.shop) continue;
     const { h, what } = shell;
     const { x, y, z } = spotOf(shell);

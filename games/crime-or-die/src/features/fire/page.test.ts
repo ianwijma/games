@@ -104,11 +104,11 @@ test("the water of their own engine is only to look at: it puts nothing out here
     car: null,
   };
   mirror.systems.fire.all.push(own);
-  mirror.shells.pools.push({ x, y, h: 0, left: 7, by: null, shop: 0, wide: 2.6 });
+  mirror.systems.shells.pools.push({ x, y, h: 0, left: 7, by: null, shop: 0, wide: 2.6 });
   const jet = mirror.systems.fire.spray(engine);
   expect(jet).toEqual(mirror.systems.fire.jetOf(engine));
   expect(Math.hypot(jet.tx - jet.x, jet.ty - jet.y)).toBeCloseTo(19, 6);
-  expect([own.water, mirror.shells.pools[0]?.left]).toEqual([4, 7]);
+  expect([own.water, mirror.systems.shells.pools[0]?.left]).toEqual([4, 7]);
   expect(sent()).toEqual([]);
 });
 
@@ -131,10 +131,10 @@ test("where there is news of fire, a bottle that came down there is gone", () =>
     ...{ what: "bottle", ...near(dx, 0), h: 0, dir: 0, lies: 0, by: null, far: 0, gone: 0 },
     ...{ shop: 0, over: 0.1 },
   });
-  mirror.shells.all.push(...([5, 6.9, 7.3].map(shell) as never[]));
+  mirror.systems.shells.all.push(...([5, 6.9, 7.3].map(shell) as never[]));
   const asked: unknown[] = [];
-  const over = mirror.shells.over.bind(mirror.shells);
-  mirror.shells.over = (...all) => {
+  const over = mirror.systems.shells.over.bind(mirror.systems.shells);
+  mirror.systems.shells.over = (...all) => {
     asked.push(all.map((v) => Math.round(Number(v) * 10) / 10));
     over(...all);
   };

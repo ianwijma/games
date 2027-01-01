@@ -87,6 +87,6 @@ export function bombards(
   far: number,
   own: Loose | null = null,
 ) {
-  town.shells.launch(PATROL, arm, from, far, at.near, 0, own);
+  town.systems.shells.launch(PATROL, arm, from, far, at.near, 0, own);
   town.bang(from.x, from.y);
 }

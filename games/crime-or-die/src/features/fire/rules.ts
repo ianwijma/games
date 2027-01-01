@@ -102,7 +102,7 @@ export class Fires {
       if (o.damage < 100 && o.fuse !== Infinity) town.heal(o, 80);
     }
     for (const f of this.all) if (inJet(f.x, f.y, f.size / 2)) f.water -= STEP * 2;
-    for (const p of town.shells.pools) if (inJet(p.x, p.y, 1.5)) p.left -= STEP * 5;
+    for (const p of town.systems.shells.pools) if (inJet(p.x, p.y, 1.5)) p.left -= STEP * 5;
     this.spread.quench((x, y) => inJet(x, y, 1.2));
     return from;
   }
