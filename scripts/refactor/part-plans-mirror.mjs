@@ -39,7 +39,44 @@ const piece = {
   ...{ stays: {}, outside: [], head: "" },
 };
 
+/** What stays visible keeps its line in the class, and what moved goes on calling that one. */
+const lines = (...names) => ({
+  stays: Object.fromEntries(names.map((name) => [name, ""])),
+  through: names,
+});
+
 export const PLANS = {
+  // Part X7: what was left of the page that is a subject of its own. Two cars that touch are in `mirror/ramming.ts`, by hand, because `super`
+  // does not move.
+  "mirror-seats": {
+    ...functions,
+    host: { name: "SeatPage", from: "room/mirror/piece" },
+    to: "room/mirror/seats.ts",
+    about: `/**
+ * In which car somebody sits on their own page, and whether the town has them there too. They get in and out here at once, and the town hears
+ * of it a moment later. So as long as it did not hear the last thing they did, what it says of their seat is old. Getting in is in \`Mirror\`,
+ * because that replaces a rule of the town.
+ */`,
+    names: [
+      ...["getsNumber", "sits", "whose", "seated", "stepOut", "leftWheel", "leftSeat", "left"],
+      "leave",
+    ],
+    ...lines("getsNumber", "sits", "stepOut", "leftWheel", "leftSeat"),
+    head: "  // --- In which car they sit: see `mirror/seats.ts` ---",
+  },
+  "mirror-saying": {
+    ...functions,
+    host: { name: "SayingPage", from: "room/mirror/piece" },
+    to: "room/mirror/saying.ts",
+    about: `/**
+ * What a page says of its player with every message: where they are and how, what they drive, and all reports that the town did not confirm yet.
+ *
+ * It calls the docks by their name, and asks the ships for the moment on a ferry. That is on purpose: each is one value of this message.
+ */`,
+    names: ["controls"],
+    ...lines("controls"),
+    outside: ["poseOf"],
+  },
   "mirror-events": {
     ...functions,
     to: "room/mirror/events.ts",
