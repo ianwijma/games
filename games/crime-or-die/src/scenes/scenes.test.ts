@@ -323,6 +323,23 @@ describe("a fingerprint", () => {
     expect([...fieldsOf(before, look(on))]).toEqual([]);
   });
 
+  test("has whatever somebody adds to a system that keeps nothing today", () => {
+    const on = busy();
+    const before = look(on);
+    const page = on.page(0).mirror;
+    for (const [systems, field] of [
+      [on.town.systems, "town"],
+      [page.systems, "sees.p0"],
+    ] as const) {
+      const docks = systems.docks as unknown as Record<string, unknown>;
+      docks["added"] = 1;
+      const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
+      expect(seen).toEqual([expect.stringMatching(new RegExp(`^${field}\\.systems\\b`))]);
+      Reflect.deleteProperty(docks, "added");
+    }
+    expect([...fieldsOf(before, look(on))]).toEqual([]);
+  });
+
   test("is also taken at the very end, when something happens after the last whole second", () => {
     const own = play({
       ...WALK,
