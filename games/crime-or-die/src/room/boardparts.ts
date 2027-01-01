@@ -1,7 +1,7 @@
 /**
  * What is on the screen of a room besides the game itself, one part for each thing. **Written by hand, in the order in which it is on the
  * page:** a screen reader reads it in that order, and what comes later lies on top. Nothing adds itself when its file loads. What a part is
- * and gets: `boardpart.ts`. A feature has its own in `hud.tsx` of its folder.
+ * and gets: `boardpart.ts`. A feature has its own in `hud.tsx` of its folder, or in `hud.ts` when it has only words.
  *
  * There are three lists, for three places. `Board.tsx` walks them:
  *

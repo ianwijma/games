@@ -399,7 +399,8 @@ one at a time, and only believe a line that says `the same`:
 ```sh
 for s in evening bots/1 bots/2 bots/3 bots/4 bots/5 bots/6 bots/7 bots/8; do
   $P node src/scenes/play-long.mjs $s --against <the commit of that checkout> --base <a checkout of it, with its install>
-done   # it replaces the scenes in that checkout: put them back with `git checkout -- .`
+done
+git -C <that checkout> checkout -- . && git -C <that checkout> clean -fd games   # it replaced the scenes in there, also with new files of yours
 ```
 
 ## Traps
