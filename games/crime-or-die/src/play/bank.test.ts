@@ -31,7 +31,7 @@ function start(name = "Mutual Distrust") {
   const run = (seconds: number, wish: Partial<Wish> = {}) => {
     for (let t = 0; t < seconds; t += STEP) world.step({ ...HANDS_OFF, run: false, ...wish });
   };
-  world.town.tellers = true;
+  world.town.systems.banks.open = true;
   expect(world.visitMall(unit.key)).toBe(true);
   run(0.3);
   const walkIn = (seconds = 2.5) => {
@@ -67,7 +67,7 @@ describe("in a bank", () => {
 
   test("without a quota nobody asks for your cash", () => {
     const { world, walkIn, toTeller } = start();
-    world.town.tellers = false;
+    world.town.systems.banks.open = false;
     world.score = 500;
     walkIn();
     toTeller();
@@ -125,11 +125,11 @@ describe("with others", () => {
     room.run(0.5);
     const [a, b] = room.pages;
     if (!a || !b) throw new Error("Nobody there");
-    for (const p of [a, b]) p.mirror.tellers = true;
+    for (const p of [a, b]) p.mirror.systems.banks.open = true;
     room.live.guests.get(b.id)?.earned(900);
     room.run(0.5);
     expect(b.me.score).toBeGreaterThan(0);
-    b.mirror.deposit();
+    b.mirror.systems.banks.deposit();
     room.run(0.5);
     expect(room.live.tellers, "from the street").toEqual([]);
 

@@ -18,8 +18,7 @@ function stands(mall: object | null, { score = 300.4, heat = 0, atTill = true } 
       tillAt: vi.fn(() => (atTill ? unit : null)),
     },
     town: {
-      tellers: true,
-      deposit: () => asked.push(["deposit", me.score]),
+      systems: { banks: { open: true, deposit: () => asked.push(["deposit", me.score]) } },
       flash: (...given: unknown[]) => asked.push(["flash", ...given]),
     },
   };

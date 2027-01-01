@@ -455,13 +455,6 @@ export class Town {
   isCarOf(who: Body | Walker, ...cars: (Loose | null)[]): boolean {
     return "loose" in who && who.loose !== null && cars.includes(who.loose as Loose);
   }
-  /** Left behind, for who still asks here: see `banks.ts`. */
-  get tellers(): boolean {
-    return this.systems.banks.open;
-  }
-  set tellers(open: boolean) {
-    this.systems.banks.open = open;
-  }
   /** Dollars the team has, for what is on sale in a safehouse. Null: there is no team, and everybody pays with their own cash. */
   wallet: number | null = null;
   steps: SharedSteps | null = null;
@@ -481,7 +474,7 @@ export class Town {
   /** What damage pays by now: see `combo.ts`. */
   readonly combos = new Combos<Guest>();
 
-  // The town itself does nothing with these eight: they are for whoever keeps count of everybody, and a guest's page reports them.
+  // The town itself does nothing with these seven: they are for whoever keeps count of everybody, and a guest's page reports them.
 
   /** Somebody bought something, or has other clothes or hair now. */
   pay(_price: number) {}
@@ -491,10 +484,6 @@ export class Town {
   ends(_how: End) {}
   /** What a friend who is down has on them falls beside them, in a bag. */
   rob(_friend: string) {}
-  /** Left behind too. */
-  deposit() {
-    this.systems.banks.deposit();
-  }
   /** Somebody buys something with the money of the team: see `wallet`. */
   spends(_price: number) {}
   /** Somebody wants something with a place in the garage. */

@@ -5,8 +5,8 @@ import { open } from "./testreports";
 test("the page keeps the number of that report, so news from before it does not give the cash back", () => {
   const { mirror } = open();
   const send = vi.spyOn(mirror, "send").mockReturnValueOnce(41).mockReturnValueOnce(42);
-  mirror.deposit();
+  mirror.systems.banks.deposit();
   expect([send.mock.calls, mirror.paid]).toEqual([[[["bank"]]], 41]);
-  mirror.deposit();
+  mirror.systems.banks.deposit();
   expect([send.mock.calls.length, mirror.paid]).toEqual([2, 42]);
 });
