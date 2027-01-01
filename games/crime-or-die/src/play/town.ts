@@ -56,7 +56,6 @@ import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { type Nearby, Stands } from "./nearby";
 import { Police } from "./police";
-import { type Pose, type Raft, Rafts } from "./rafts";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
@@ -184,18 +183,7 @@ import {
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, patrolCar, spikes } from "./town/lawmen";
 import { crush, unstack } from "./town/lifting";
-import {
-  comesOff,
-  goesAdrift,
-  hangsLoose,
-  isAfloat,
-  isSturdy,
-  ploughs,
-  type Spot,
-  slips,
-  splinter,
-  trample,
-} from "./town/piers";
+import { isAfloat, type Spot, slips, trample } from "./town/piers";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
 import {
   fells,
@@ -283,8 +271,6 @@ export class Town {
   fronts = false;
   /** The container ships close to somebody, with everything on their deck. */
   readonly ships = new Ships(this);
-  /** Parts of piers that float around. */
-  readonly rafts = new Rafts();
   /** How a container ship is lost. */
   readonly spills = new Spills(this);
   /** Cars that fell in the water. */
@@ -305,11 +291,11 @@ export class Town {
     this.ground = new Ground(flow);
     this.sea = new Sea(flow.city);
     this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
-    this.ground.floats = (x, y, h) => this.rafts.under(x, y, h) !== null;
+    this.ground.floats = (x, y, h) => this.systems.rafts.under(x, y, h) !== null;
     this.mess.isSea = (x, y) => this.ground.at(x, y).water;
     this.stands.onPier = (key, gone) => {
       if (!this.ground.planks.tell(key, gone)) return;
-      if (!gone) this.rafts.back(key);
+      if (!gone) this.systems.rafts.back(key);
       // Where somebody can stand is another place now.
       this.ground.forget();
       this.berths.clear();
@@ -1242,39 +1228,18 @@ export class Town {
   throwsDown(x: number, y: number, shop: number, reach: number, by: Guest | null) {
     return throwsDown(this, x, y, shop, reach, by);
   }
-  /** What of a pier stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
-  sturdy: readonly Spot[] | null = null;
 
-  // --- Piers (row 469): see `town/piers.ts` ---
+  // --- Out at sea, and a food cart: see `town/piers.ts` ---
 
-  isSturdy(p: Plank): boolean {
-    return isSturdy(this, p);
-  }
-  splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
-    return splinter(this, p, vx, vy, by);
-  }
-  hangsLoose(p: Plank) {
-    return hangsLoose(this, p);
-  }
   isAfloat(on: Floating): boolean {
     return isAfloat(this, on);
   }
   slips(car: Loose) {
     return slips(this, car);
   }
-  comesOff(key: string) {
-    return comesOff(this, key);
-  }
-  goesAdrift() {
-    return goesAdrift(this);
-  }
-  ploughs(car: Loose, driver: Guest) {
-    return ploughs(this, car, driver);
-  }
   trample(cart: Cart, vx: number, vy: number, by: Guest | null = null) {
     return trample(this, cart, vx, vy, by);
   }
-  readonly rafted: { raft: Raft; was: Pose }[] = [];
 
   // --- Fire in a building: see `spread.ts` ---
 

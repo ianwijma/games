@@ -110,9 +110,9 @@ test("a food cart and a piece of a pier have a price of their own", () => {
   vi.spyOn(town.stands, "smashCart").mockImplementation(() => {});
   vi.spyOn(town.stands, "take").mockImplementation(() => {});
   vi.spyOn(town.stands, "kerbsNear").mockReturnValue([]);
-  vi.spyOn(town, "hangsLoose").mockImplementation(() => {});
+  vi.spyOn(town.systems.rafts, "hangsLoose").mockImplementation(() => {});
   town.trample({ key: "cart:9", x: X, y: Y } as Cart, 5, 6, me);
-  town.splinter({ key: "pier:9", x: X, y: Y } as Plank, 5, 6, me);
+  town.systems.rafts.splinter({ key: "pier:9", x: X, y: Y } as Plank, 5, 6, me);
   expect(rubble.mock.calls).toEqual([
     [me, "cart", 40, X, Y],
     [me, "pier", 8, X, Y],

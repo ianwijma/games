@@ -28,7 +28,7 @@ function drawn(line: "rafts" | "stumps", pier: Pier, { view = WIDE, clock = 2.3 
     };
   const solids = { at: says("at"), box: says("box"), round: says("round") };
   const { rafts, planks } = pier;
-  const town = { rafts, ground: { torn: planks.holes.size > 0 ? planks : null } };
+  const town = { systems: { rafts }, ground: { torn: planks.holes.size > 0 ? planks : null } };
   const life = { solids } as unknown as Life;
   const at = { life, world: { town } as unknown as World, view, clock };
   NAMED[line].street(at as unknown as Street);

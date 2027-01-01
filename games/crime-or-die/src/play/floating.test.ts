@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from "vitest";
 import { type Box, STEP } from "../drive/car";
 import { pinsIn } from "../map/testpins";
 import { RIM } from "../traffic/planks";
-import { hangsOn, leansOn, type Raft } from "./rafts";
+import { hangsOn, leansOn, MOST_RAFTS, type Raft } from "./rafts";
 import { along, CORNER, deck, paperPier, SLANT, tidy } from "./testrafts";
 import type { Rider } from "./vessel";
 
@@ -331,6 +331,9 @@ describe("a boat", () => {
 });
 
 describe("all of them", () => {
+  // What happens with one more: `town/piers.test.ts`.
+  test("are 24 at most", () => expect(MOST_RAFTS).toBe(24));
+
   test("get a number and a stamp of their own, and both begin again after the last one", () => {
     const { rafts, all } = paperPier();
     const [a, b] = [rafts.launch(all.slice(0, 2)), rafts.launch(all.slice(3))];
@@ -469,7 +472,7 @@ describe("one step", () => {
         return 0;
       }),
     ]);
-    rafts.step(
+    rafts.drift(
       () => true,
       (x, y) => {
         asked.push([x, y]);
@@ -490,7 +493,7 @@ describe("one step", () => {
     const banks = own.map((raft) => vi.spyOn(raft, "bank").mockReturnValue());
     const when: number[][] = own.map(() => []);
     for (let n = 1; n <= 13; n++) {
-      rafts.step(
+      rafts.drift(
         () => true,
         () => [0, 0],
         [],
@@ -514,7 +517,7 @@ describe("one step", () => {
       });
       const bank = vi.spyOn(own[0] as Raft, "bank").mockReturnValue();
       const wet = () => true;
-      for (let n = 0; n < 6; n++) rafts.step(wet, () => [0, 0], []);
+      for (let n = 0; n < 6; n++) rafts.drift(wet, () => [0, 0], []);
       return bank.mock.calls[0]?.[0] !== wet;
     };
     expect([shores(6.2, 800), shores(6.3, 800), shores(6.3, -3.1)]).toEqual([true, false, false]);
@@ -526,7 +529,7 @@ describe("one step", () => {
       const { rafts, own } = three(apart);
       const [first] = own;
       const bank = vi.spyOn(first as Raft, "bank").mockReturnValue();
-      for (let n = 0; n < 6; n++) rafts.step(wet, () => [0, 0], []);
+      for (let n = 0; n < 6; n++) rafts.drift(wet, () => [0, 0], []);
       const asks = bank.mock.calls[0]?.[0];
       if (!asks) throw new Error("it did not look");
       return { asks, isSame: asks === wet };

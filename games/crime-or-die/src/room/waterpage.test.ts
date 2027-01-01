@@ -42,7 +42,7 @@ test("a guest sails through a pier: their page breaks it and says so, and what c
   const half = expect.any(Number);
   expect(panels(both).map((r) => r[1])).toEqual(gone.map((p) => p.key).sort(byTurn(both)));
   expect(panels(both)[0]).toEqual(["panel", expect.any(String), half, 8]);
-  expect([loosened.mock.calls, mirror.rafts.all]).toEqual([[], []]);
+  expect([loosened.mock.calls, mirror.systems.rafts.all]).toEqual([[], []]);
 });
 /** In the order in which they were taken. */
 function byTurn({ mirror }: Both) {
@@ -55,15 +55,15 @@ test("a piece breaks off a raft on the page of a guest: into which parts that fa
   const { mirror, me, pier } = both;
   const [first, middle, last] = pier as [Plank, Plank, Plank];
   for (const p of [first, middle, last]) mirror.stands.take(p.key, p.x, p.y);
-  const raft = mirror.rafts.launch([first, middle, last]);
-  const loses = vi.spyOn(mirror.rafts, "loses");
-  mirror.splinter(middle, 3, 4, me);
+  const raft = mirror.systems.rafts.launch([first, middle, last]);
+  const loses = vi.spyOn(mirror.systems.rafts, "loses");
+  mirror.systems.rafts.splinter(middle, 3, 4, me);
   expect(panels(both)).toEqual([["panel", middle.key, 3, 4]]);
-  expect(mirror.rafts.all).toEqual([raft]);
+  expect(mirror.systems.rafts.all).toEqual([raft]);
   expect([...raft.planks.values()]).toEqual([first, last]);
   expect(loses).not.toHaveBeenCalled();
   // It is gone now, so there is nothing more to say.
-  mirror.splinter(middle, 3, 4, me);
+  mirror.systems.rafts.splinter(middle, 3, 4, me);
   expect(panels(both)).toHaveLength(1);
 });
 
@@ -115,8 +115,8 @@ test("on the owner's device every page hears of a boat that comes loose with its
   // Its stern lies along the last pieces of the pier, and its bow out at sea.
   Object.assign(boat, { x: end.x + 5, y: end.y - 3.2, dir: 0 });
   vi.spyOn(town.ground.planks, "loosenedBy").mockReturnValue([pier.slice(2)]);
-  vi.spyOn(town, "isSturdy").mockReturnValue(false);
+  vi.spyOn(town.systems.rafts, "isSturdy").mockReturnValue(false);
   town.changed.length = 0;
-  town.splinter(hit, 0, 0, null);
+  town.systems.rafts.splinter(hit, 0, 0, null);
   expect([town.changed, boat.moor, town.moored.size]).toEqual([[3], null, 0]);
 });

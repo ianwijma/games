@@ -23,12 +23,13 @@ export const BREAKING = {
     if (r[1].startsWith("pier:")) {
       // Only out of a boat, and right where that is.
       const plank = town.ground.planks.of(r[1]);
+      const { rafts } = town.systems;
       const { car } = hero;
       if (!plank || !car) return;
       // It can have floated away from its pier.
-      const [x, y] = town.rafts.of(r[1])?.toMap(plank.x, plank.y) ?? [plank.x, plank.y];
+      const [x, y] = rafts.of(r[1])?.toMap(plank.x, plank.y) ?? [plank.x, plank.y];
       const far = Math.hypot(x - car.x, y - car.y);
-      if (far < car.long + 25) town.splinter(plank, r[2], r[3], v);
+      if (far < car.long + 25) rafts.splinter(plank, r[2], r[3], v);
       return;
     }
     const p = v.near.panels.find((o) => o.key === r[1]);

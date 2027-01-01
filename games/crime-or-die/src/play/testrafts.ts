@@ -6,6 +6,7 @@ import type { Poly } from "../map/poly";
 import type { City } from "../map/types";
 import { type Plank, Planks } from "../traffic/planks";
 import { Rafts } from "./rafts";
+import type { Town } from "./town";
 
 /** Where the first corner of it lies, and which way it runs. */
 export const [X0, Y0, SLANT] = [100, 50, 0.4] as const;
@@ -33,7 +34,8 @@ export function paperPier(
 ) {
   const planks = new Planks({ islands: [] } as unknown as City, wet, decks);
   const all: Plank[] = [...planks.all];
-  return { planks, all, rafts: new Rafts() };
+  // No town: only what floats itself is asked here.
+  return { planks, all, rafts: new Rafts({} as Town) };
 }
 /** Numbers of which the last few digits do not count, also deep inside of something. */
 export const tidy = (v: unknown): unknown =>

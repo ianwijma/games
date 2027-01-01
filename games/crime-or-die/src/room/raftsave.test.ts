@@ -27,7 +27,7 @@ function adrift() {
   expect(part).toHaveLength(3);
   // As it goes when the first piece breaks: all of them are gone from the pier.
   for (const key of KEYS) town.stands.take(key, X, Y);
-  const raft = town.rafts.launch(part);
+  const raft = town.systems.rafts.launch(part);
   raft.place({ x: X + 20.123, y: Y - 7.456, dir: 0.75 });
   Object.assign(raft, { vx: 0.2, vy: 0.1, spin: 0.01 });
   const ann = live.join("ann");
@@ -58,16 +58,16 @@ test("after a load it floats there again, and the pier has a hole", () => {
   const live = begins();
   live.load(readWorld(JSON.parse(text)));
   const { town } = live;
-  const [raft, ...others] = town.rafts.all;
+  const [raft, ...others] = town.systems.rafts.all;
   expect(others).toEqual([]);
   expect(raft).toMatchObject({ id: 1, stamp: 1, x: 3120.12, y: 2092.54, dir: 0.75 });
   expect(raft).toMatchObject({ vx: 0, vy: 0, spin: 0 });
   expect([...(raft?.planks.keys() ?? [])]).toEqual(KEYS.slice(1));
   // Of the first one splinters float there, of the others only the posts still stand.
-  expect([...town.rafts.floated]).toEqual(KEYS.slice(1));
+  expect([...town.systems.rafts.floated]).toEqual(KEYS.slice(1));
   expect([...town.ground.planks.holes.keys()]).toEqual(KEYS);
   // Somebody can stand on it, and not where it was.
-  expect(town.rafts.under(3120.12, 2092.54)).toBe(raft);
+  expect(town.systems.rafts.under(3120.12, 2092.54)).toBe(raft);
   expect(town.ground.planks.at(X + 7.5, Y + 1.5)).toBeNull();
   expect(town.loose.map((c) => [c.id, c.vehicle.name, c.moor ?? null])).toEqual([
     [own.id, "bobber", null],

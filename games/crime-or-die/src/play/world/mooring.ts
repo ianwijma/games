@@ -52,7 +52,7 @@ export class Mooring extends Part {
     if (car.moor) return { does: "free", car };
     if (speedOf(car) > MOORS) return null;
     // A pier or a shore within reach, and otherwise there is the anchor. What floats itself holds nothing.
-    const { rafts } = this.me.town;
+    const { rafts } = this.me.town.systems;
     const { dry } = ashore(car, this.me.town.ground, (x, y) => rafts.under(x, y) === null);
     return { does: dry ? "tie" : "anchor", car };
   }
