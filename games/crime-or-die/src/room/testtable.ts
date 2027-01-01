@@ -4,7 +4,7 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { expect } from "vitest";
 import { hashText } from "../map/num";
 import type { City } from "../map/types";
-import { aimed } from "../play/hitlist";
+import { aimed } from "../play/aimed";
 import { whichOf } from "../play/wanted";
 import { shopId } from "../shops/company";
 import { across, densOf } from "../shops/den";

@@ -1,19 +1,20 @@
 /**
  * Their own three jobs of today on the phone (row 50): three cards. The line at the top, for who is in the middle of one, is in
- * `hitline.tsx`, and the rules are in `play/hitlist.ts`. The cards look like those of the cars that somebody wants, so that app loads the
- * style sheet: `wanted.css`.
+ * `hud-line.tsx`, and the rules are in `rules.ts`. The cards look like those of the cars that somebody wants, so that app loads the style
+ * sheet of them: `room/wanted.css`. What is different here is in `app.css`.
  */
 import type { ReactElement } from "react";
-import { useBeat } from "../designer/beat";
-import { Picture } from "../designer/carpicture";
-import { countdown } from "../designer/clock";
-import { moneyText } from "../designer/moneytext";
-import type { Goal } from "../play/goal";
-import { goalOf, type Hit, type HitKind, saysOf } from "../play/hitlist";
-import { farText } from "../play/placewords";
-import type { World } from "../play/world";
-import { placeOf } from "./hitwhere";
-import type { RoomPage } from "./page";
+import { useBeat } from "../../designer/beat";
+import { Picture } from "../../designer/carpicture";
+import { countdown } from "../../designer/clock";
+import { moneyText } from "../../designer/moneytext";
+import type { Goal } from "../../play/goal";
+import { farText } from "../../play/placewords";
+import type { World } from "../../play/world";
+import type { RoomPage } from "../../room/page";
+import { placeOf } from "./app-where";
+import { goalOf, saysOf } from "./rules";
+import type { Hit, HitKind } from "./types";
 
 const PICTURES: Record<Exclude<HitKind, "wreck">, ReactElement> = {
   // A box with tape on it.

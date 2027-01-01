@@ -1,11 +1,11 @@
 /** What is on somebody's own list, in the city. Nobody else sees it. */
-import { APART } from "../play/height";
-import { DOCKS, goalOf } from "../play/hitlist";
-import type { World } from "../play/world";
-import type { Life } from "./life";
-import { AIM } from "./minimap";
-import { ring, SEEN } from "./ring";
-import type { Colour } from "./solids";
+import type { Life } from "../../draw/life";
+import { AIM } from "../../draw/minimap";
+import { ring, SEEN } from "../../draw/ring";
+import type { Colour } from "../../draw/solids";
+import { APART } from "../../play/height";
+import type { World } from "../../play/world";
+import { DOCKS, goalOf } from "./rules";
 
 /** Cardboard, and the tape on it. */
 const [CARD, TAPE]: readonly [Colour, Colour] = [

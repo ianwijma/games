@@ -9,6 +9,7 @@
  */
 import { banks } from "../features/banks/places";
 import { ferries } from "../features/ferrycars/places";
+import { hitList } from "../features/hitlist/places";
 import { hotels } from "../features/hotels/places";
 import { givers } from "../features/jobs/places";
 import { ships } from "../features/ships/places";
@@ -20,7 +21,6 @@ import { buyers, wantedCars } from "./places/dealers";
 import { friends } from "./places/friends";
 import { ownCars } from "./places/garages";
 import { hospitals } from "./places/health";
-import { hitList } from "./places/hitlist";
 import { malls } from "./places/malls";
 import { stations } from "./places/police";
 import { prison } from "./places/prison";

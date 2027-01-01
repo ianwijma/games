@@ -22,6 +22,7 @@ import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
 import { Ships } from "../features/ships/rules";
+import { Casinos } from "./casinos";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
@@ -84,6 +85,7 @@ export const SYSTEM_CLASSES = {
   ferrycars: FerryCars,
   rafts: Rafts,
   ships: Ships,
+  casinos: Casinos,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -127,7 +129,7 @@ export const BEFORE: readonly Step[] = [
   (town) => town.blows.step(),
   (town) => town.paysOut(),
   (town) => town.systems.drivers.step(STEP),
-  (town) => town.casinos.step(),
+  (town) => town.systems.casinos.step(),
   (town) => town.systems.callers.step(),
   (town) => town.systems.holdups.step(STEP),
   (town) => town.systems.burglaries.step(STEP),
@@ -173,7 +175,7 @@ export const AFTER: readonly Step[] = [
 export const DAYS: readonly ((town: Town, day: Day) => void)[] = [
   (town, day) => town.systems.jobs.today(day),
   (town, day) => town.systems.races.today(day),
-  (town, day) => town.casinos.today(day),
+  (town, day) => town.systems.casinos.today(day),
 ];
 /**
  * Who takes something along from the town of the last day. `renew` in `room/city.ts` walks this as soon as the new town is there.

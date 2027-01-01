@@ -76,11 +76,13 @@
       "designer/radio.css",
       "room/room.css",
       "designer/pads.css",
+      "features/hitlist/app.css",
       "features/jobs/app.css",
       "room/wanted.css",
       "room/buzz.css",
       "room/gains.css",
       "room/line.css",
+      "features/hitlist/hud.css",
       "features/jobs/hud.css",
       "room/morning.css",
       "room/night.css",
@@ -415,7 +417,7 @@
       "play/nearby/bites.ts",
       "play/nearby/drivenin.ts"
     ],
-    ["room/aims.ts", "room/city.ts", "room/cityparts.ts"],
+    ["room/city.ts", "room/cityparts.ts"],
     ["room/pagesystems.ts", "room/part.ts"],
     [
       "traffic/belonging.ts",

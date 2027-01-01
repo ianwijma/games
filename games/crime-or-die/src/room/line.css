@@ -71,30 +71,6 @@
   font-weight: 800;
   pointer-events: auto;
 }
-/* The same for what is only on their own list. With a job of the group above it, it stands below that. */
-.cod-room .cod-errand {
-  border-color: #a4524a;
-}
-.cod-errand strong {
-  color: #ffb1a6;
-}
-.cod-errand[data-hurry] span {
-  color: #ff8b7c;
-  font-weight: 800;
-}
-.cod-room .cod-job ~ .cod-errand {
-  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 100px);
-}
-.cod-room .cod-map:has(.cod-job ~ .cod-errand) {
-  --cod-note: 168px;
-}
-/* With what somebody knows of a container in the line above it, that one is higher. */
-.cod-room .cod-job:has(.cod-job-clues) ~ .cod-errand {
-  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 174px);
-}
-.cod-room .cod-map:has(.cod-job .cod-job-clues):has(.cod-job ~ .cod-errand) {
-  --cod-note: 240px;
-}
 /* The phone is out: then this would be in the way, and only the question of somebody else stays. */
 .cod-map:has(.cod-phone-back) .cod-job:not([data-stays]) {
   display: none;

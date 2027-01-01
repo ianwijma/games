@@ -1,7 +1,7 @@
 /** What is still to do of their own jobs of today. */
-import { goalOf } from "../hitlist";
-import type { PlacePart } from "../placepart";
-import { farFrom } from "../placewords";
+import type { PlacePart } from "../../play/placepart";
+import { farFrom } from "../../play/placewords";
+import { goalOf } from "./rules";
 
 export const hitList: PlacePart<NonNullable<ReturnType<typeof goalOf>>> = {
   list: ({ hits, hero }) => ({

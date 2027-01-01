@@ -865,9 +865,9 @@ describe("after a break in the connection", () => {
     mirror.forget();
     const all = () => [
       mirror.systems.jobs.sight(),
-      mirror.tableOf(),
-      mirror.watched(),
-      mirror.barred(),
+      mirror.systems.casinos.view(),
+      mirror.systems.casinos.watched(),
+      mirror.systems.casinos.barred(),
     ];
     expect([mirror.systems.helicopters.flying, ...all()]).toEqual([air, job, table, watched, [4]]);
     own.shows(100.2);
@@ -887,11 +887,11 @@ describe("after a break in the connection", () => {
     const own = open();
     own.mirror.pay(1);
     own.me.seat = { place: {} } as never;
-    own.mirror.sitDown(own.me, { unit: {} as never, place: { n: 3 } as never, stool: 2 });
+    own.mirror.systems.casinos.sit(own.me, {} as never, 3, 2);
     own.hears(100.1, { ack: 1 });
     own.mirror.forget();
     own.hears(100.2, { ack: 1, table: { game: "one" } as never });
-    expect(own.mirror.tableOf()).toBeNull();
+    expect(own.mirror.systems.casinos.view()).toBeNull();
   });
   test("what they let go of right after it falls as always, and then goes to where the town has it", () => {
     const cars = [car(7, { look: carLook({ aboard: 0 }) })];
@@ -952,11 +952,10 @@ describe("after a break in the connection", () => {
 
 describe("in a casino", () => {
   const [ONE, TWO] = [{ game: "one" }, { game: "two" }] as never[];
-  const place = { n: 3 } as never;
   /** They sit there, on this page. */
   const sits = ({ mirror, me }: Own, stool = 2) => {
     me.seat = { place: {} } as never;
-    mirror.sitDown(me, { unit: {} as never, place, stool });
+    mirror.systems.casinos.sit(me, {} as never, 3, stool);
   };
 
   test("the table comes with the first message that knows they sit there", () => {
@@ -964,20 +963,20 @@ describe("in a casino", () => {
     const { mirror, me } = own;
     own.hears(100.1, { table: must(ONE) });
     // They do not sit there.
-    expect(mirror.tableOf()).toBeNull();
+    expect(mirror.systems.casinos.view()).toBeNull();
     me.seat = {} as never;
     own.hears(100.2, { table: must(ONE) });
-    expect(mirror.tableOf()).toBe(ONE);
+    expect(mirror.systems.casinos.view()).toBe(ONE);
     mirror.pay(1);
     sits(own);
-    expect(mirror.tableOf()).toBeNull();
+    expect(mirror.systems.casinos.view()).toBeNull();
     // It is still about where they were before.
     own.hears(100.3, { table: must(ONE), ack: 1 });
-    expect(mirror.tableOf()).toBeNull();
+    expect(mirror.systems.casinos.view()).toBeNull();
     own.hears(100.4, { table: must(TWO), ack: 2 });
-    expect(mirror.tableOf()).toBe(TWO);
-    mirror.standUp();
-    expect(mirror.tableOf()).toBeNull();
+    expect(mirror.systems.casinos.view()).toBe(TWO);
+    mirror.systems.casinos.stand();
+    expect(mirror.systems.casinos.view()).toBeNull();
   });
 
   test("a town that begins again counts from the start, and so does the seat", () => {
@@ -988,7 +987,7 @@ describe("in a casino", () => {
     own.hears(100.1, { ack: 3 });
     own.mirror.forget();
     own.hears(100.2, { ack: 0, table: must(ONE) });
-    expect(own.mirror.tableOf()).toBe(ONE);
+    expect(own.mirror.systems.casinos.view()).toBe(ONE);
   });
 
   test("they say where they sit, and in which shop", () => {
@@ -1007,14 +1006,14 @@ describe("in a casino", () => {
     const { mirror, me } = own;
     me.score = 100;
     mirror.pay(1);
-    mirror.bets(me, 5, 30);
+    mirror.systems.casinos.ask(me, 5, 30);
     expect(me.score).toBe(70);
     own.hears(100.1, { ack: 1, money: 99 });
     expect(me.score).toBe(70);
     own.hears(100.2, { ack: 2, money: 69 });
     expect(me.score).toBe(69);
     // What they won comes with the answer to this.
-    mirror.standUp();
+    mirror.systems.casinos.stand();
     own.hears(100.3, { ack: 2, money: 1 });
     expect(me.score).toBe(69);
     own.hears(100.4, { ack: 3, money: 80 });
@@ -1023,18 +1022,18 @@ describe("in a casino", () => {
 
   test("who watches them, and who does not let them in, is what the town said last", () => {
     const own = open();
-    const { mirror } = own;
-    expect([mirror.watched(), mirror.barred()]).toEqual([null, []]);
+    const { casinos } = own.mirror.systems;
+    expect([casinos.watched(), casinos.barred()]).toEqual([null, []]);
     const watched = { nerves: 1, blind: false, card: 5, told: false } as const;
     own.hears(100.1, { watched, barred: [4, 5] });
-    expect([mirror.watched(), mirror.barred()]).toEqual([watched, [4, 5]]);
-    mirror.cough();
+    expect([casinos.watched(), casinos.barred()]).toEqual([watched, [4, 5]]);
+    casinos.cough();
     // At once, or they would cough twice.
-    expect(mirror.watched()).toEqual({ ...watched, told: true });
+    expect(casinos.watched()).toEqual({ ...watched, told: true });
     own.hears(100.2);
-    expect([mirror.watched(), mirror.barred()]).toEqual([null, []]);
-    mirror.cough();
-    expect(mirror.watched()).toBeNull();
+    expect([casinos.watched(), casinos.barred()]).toEqual([null, []]);
+    casinos.cough();
+    expect(casinos.watched()).toBeNull();
     expect(own.says().r).toEqual([["cough"], ["cough"]]);
   });
 });

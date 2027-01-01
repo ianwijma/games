@@ -1,20 +1,16 @@
 /** The three jobs that everybody has for themselves (row 50): which ones, when they are done, and what a save keeps. */
 import { describe, expect, test } from "vitest";
-import { Rng } from "../map/num";
+import { Rng } from "../../map/num";
+import { aimed, aimOf, MOST_AIMS } from "../../play/aimed";
 import {
   A_DAY,
-  aimed,
-  aimOf,
   DOCKS,
   DROPS,
   type Facts,
   goalOf,
-  type Hit,
   isDone,
-  KINDS,
   LIGHTS,
   lookAt,
-  MOST_AIMS,
   newsOf,
   PAYS,
   PICKS,
@@ -25,7 +21,8 @@ import {
   saysOf,
   TEXTS,
   timeFor,
-} from "./hitlist";
+} from "./rules";
+import { type Hit, KINDS } from "./types";
 
 const dice = (seed: number) => {
   const rng = new Rng(seed, 1);

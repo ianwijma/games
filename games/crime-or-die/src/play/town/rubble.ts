@@ -88,7 +88,7 @@ export function tearDown(
     const own = paysFor(key);
     town.rubble(by, own > 0 ? sortOf(key) : "fence", own || SMASHED.fence, x, y);
     // A slot machine has coins in it, and an alarm on it.
-    const coins = by ? town.casinos.broken(key, by) : 0;
+    const coins = by ? town.systems.casinos.broken(key, by) : 0;
     if (by && coins > 0) {
       town.earn(by, coins, x, y, true);
       if (town.policed()) town.police.raided(by, 1);

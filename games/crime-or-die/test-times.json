@@ -261,7 +261,7 @@
   "src/play/garage.test.ts": 0,
   "src/play/groups.test.ts": 0,
   "src/play/hints.test.ts": 0,
-  "src/play/hitlist.test.ts": 0,
+  "src/features/hitlist/rules.test.ts": 0,
   "src/play/keys.test.ts": 0,
   "src/play/lives.test.ts": 0,
   "src/features/oil/rules.test.ts": 0,

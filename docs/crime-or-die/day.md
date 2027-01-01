@@ -270,8 +270,8 @@ Three jobs a day, only for you (rows 50, 62, 110, 126, 129, 133, 135 and 143). T
 - **New ones** every morning. In Free roam a minute after you did all three.
 - **The app "Hit List"** has the three cards. As long as you are in the middle of one, a line at the top says what to do and how long
   you still have. The report of the day knows who ran the most errands.
-- **How it works:** the rules are in `play/hitlist.ts`, without the city. The owner's device finds the places (`room/aims.ts`) and looks
-  ten times a second how it stands (`room/round/hits.ts`). For a boat it looks for a way over the water first
+- **How it works:** all of it is in `features/hitlist/`. The rules are in `rules.ts`, without the city. The owner's device finds the places
+  (`host.ts`) and looks ten times a second how it stands (`round.ts`). For a boat it looks for a way over the water first
   (`play/sailing.ts`): not every lake leads to the sea. The saved game keeps the lists, but not what you had with you.
 
 ### What damage pays
