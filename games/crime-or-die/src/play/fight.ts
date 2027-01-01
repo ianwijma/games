@@ -4,18 +4,46 @@
  * way of a bullet is in `shots.ts`. No screen.
  */
 import { STEP } from "../drive/car";
-import { ARMS, ARMS_INSIDE, NONE, START, armOf, comesDown, inOrder, isThrown, mostFor, numberOfArm, takesBullets, type Arm, type ArmId, type Carry, type Gear, type Gun } from "../people/arms";
+import {
+  ARMS,
+  ARMS_INSIDE,
+  type Arm,
+  type ArmId,
+  armOf,
+  type Carry,
+  comesDown,
+  type Gear,
+  type Gun,
+  inOrder,
+  isThrown,
+  mostFor,
+  NONE,
+  numberOfArm,
+  START,
+  takesBullets,
+} from "../people/arms";
 import type { Friend } from "../people/health";
 import type { Inside } from "../shops/inside";
 import type { Piece } from "../shops/pieces";
 import { CANNON, isTank } from "./army";
-import { facing, folk, helped, mates, outdoors, rim, rivals, targets, type Somebody } from "./fight/around";
+import {
+  facing,
+  folk,
+  helped,
+  mates,
+  outdoors,
+  rim,
+  rivals,
+  type Somebody,
+  targets,
+} from "./fight/around";
 import { give, never, put, refill, wear } from "./fight/bullets";
 import { among, beaten, harm, land, scalded, smashes, wreck } from "./fight/hitting";
 import { CLOSE_BY, LINGERS } from "./fight/numbers";
+import { send, spew } from "./fight/sending";
 import { bang, seen, shoot, upTo } from "./fight/shooting";
 import { mans, shooting, winding } from "./fight/trigger";
-import { groupOf, nextOf, pickOf, type Only } from "./groups";
+import { groupOf, nextOf, type Only, pickOf } from "./groups";
 import { carOf } from "./guest";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
@@ -25,7 +53,6 @@ import { endOf, type Stop } from "./shots";
 import type { Shove } from "./shove";
 import { wayOf } from "./ways";
 import type { Wish, World } from "./world";
-import { send, spew } from "./fight/sending";
 
 /**
  * In a car: which gun comes out by itself, the first of these that they have bullets for. Everything with a `gun` that somebody can carry is
