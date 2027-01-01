@@ -2,29 +2,55 @@
  * Who is in a shop: they look at things, queue up, pay and make room for you. How they come in, leave again and get away when
  * something happens is in `comings.ts`. No screen.
  */
-import { Rng, hashText } from "../map/num";
+import { hashText, Rng } from "../map/num";
 import { FOLK, lookOf } from "../people/folk";
 import type { Trouble } from "../people/temper";
 import { Comings, type Leaver } from "./comings";
-import { shopId, type Company, type ShopFloor } from "./company";
+import { type Company, type ShopFloor, shopId } from "./company";
+import {
+  broken,
+  isBroken,
+  look,
+  news,
+  open,
+  paneKey,
+  panesNear,
+  pieces,
+  piecesAt,
+  scorched,
+  shut,
+  strewn,
+  wears,
+} from "./inside/breaks";
+import { callsHelp, dismiss, guards, strikes } from "./inside/guards";
+import { clerkAt, handsUp } from "./inside/holdup";
+import { alert, apart, calm, holdsOn, lowers, shoots } from "./inside/station";
+import { floor, hear, lay, leavers, lies, panic, stagger } from "./inside/violence";
+import {
+  doorway,
+  holds,
+  inCabin,
+  isOpen,
+  liftAt,
+  lockAt,
+  placeAt,
+  rackAt,
+  shopAt,
+  tillAt,
+  within,
+} from "./inside/where";
 import { Nerves } from "./nerves";
-import { hasDuty, type Foe, type Haste, type Person } from "./person";
+import { type Foe, type Haste, hasDuty, type Person } from "./person";
 import { ashKey, liftKey, type Piece } from "./pieces";
 import type { Lift, Room } from "./room";
 import type { Crew, Lock } from "./roomparts";
 import { tastingsOf } from "./samples";
-import { Shift, newDuty } from "./shift";
+import { newDuty, Shift } from "./shift";
 import type { Point, Rect, Side, Stand } from "./spots";
 import type { Square } from "./squares";
 import type { Unit } from "./unit";
 import { onMapOf } from "./units";
-import { PLACES, lookAt } from "./visits";
-import { floor, hear, lay, leavers, lies, panic, stagger } from "./inside/violence";
-import { clerkAt, handsUp } from "./inside/holdup";
-import { alert, apart, calm, holdsOn, lowers, shoots } from "./inside/station";
-import { callsHelp, dismiss, guards, strikes } from "./inside/guards";
-import { broken, isBroken, look, news, open, paneKey, panesNear, pieces, piecesAt, scorched, shut, strewn, wears } from "./inside/breaks";
-import { doorway, holds, inCabin, isOpen, liftAt, lockAt, placeAt, rackAt, shopAt, tillAt, within } from "./inside/where";
+import { lookAt, PLACES } from "./visits";
 
 /** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
 export type Opened = "key" | "picked" | "kicked";
