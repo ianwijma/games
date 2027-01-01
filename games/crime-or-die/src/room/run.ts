@@ -1,5 +1,8 @@
 /**
- * The mode with the days: every day the team has to bring an amount to the bank, and a day that fails is the end
+ * How a run of days goes on, and what a save has of it. What a run is, and what others may ask of one, is in `play/run.ts`: a screen or a
+ * feature takes that, and never this.
+ *
+ * It is the mode with the days: every day the team has to bring an amount to the bank, and a day that fails is the end
  * (rows 15, 16, 82, 84, 101, 113, 115 and 128 of the decisions). Only the rules, on the clock of the city: no screen,
  * no dice and no clock of its own. The owner's device runs it, see `game.ts`.
  */

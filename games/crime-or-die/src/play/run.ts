@@ -1,5 +1,10 @@
-/** What a run of days is, and what others may ask of it: a screen of the day, and every feature that wants to know whether it is day. Only
- * types and small questions. How a run goes on, and what a save has of it, is in `room/run.ts`. */
+/**
+ * What a run of days is, and what others may ask of one. How it goes on, and what a save has of it, is in `room/run.ts`: only the core of a
+ * room asks that.
+ *
+ * Who asks this: the screens of the day, and every feature that wants to know whether it is day. So it has types and small questions, and
+ * nothing in here changes a run. Something that nobody outside of a room asks has no place here.
+ */
 import type { DayNow } from "./daynow";
 import type { Rules } from "./quota";
 import type { SharedSteps } from "./upgrades";
