@@ -1,11 +1,10 @@
 /**
  * The gun of a tank that the army drives (feedback 230). It turns slowly after whom they are after, holds still for a moment, and
  * then sends a shell to where they were. So whoever keeps moving is past it, and whoever is right beside the tank cannot be hit
- * at all. Where the tank drives is in `patrol.ts`. No screen.
+ * at all. Where the tank drives is in `armyrules.ts`. No screen.
  */
 import { turnTo } from "../drive/car";
-import { CANNON } from "../people/arms";
-import { trains } from "./army";
+import { CANNON, trains } from "./army";
 import type { Guest } from "./guest";
 import type { Loose } from "./loose";
 import { TICK } from "./patroltick";
@@ -21,7 +20,18 @@ export const [HOLDS, RELOADS] = [0.8, 4.5];
 /** Metres that a shell goes on behind the spot where they were. */
 const PAST = 1;
 
-export class Turret {
+/** What a patrol knows of it. Every patrol has one, and only in a tank it does something. */
+export interface Gun {
+  /** Every look. `goal`: where they see whom they are after, or null. Then it points to `last`, where they saw them last. */
+  tick(
+    car: Loose,
+    who: Guest | null,
+    goal: { x: number; y: number } | null,
+    last?: { x: number; y: number } | null,
+  ): void;
+}
+
+export class Turret implements Gun {
   /** Whom the shell that comes now is for, when, and how far away they were. */
   private lock: { who: Guest; at: number; far: number } | null = null;
   private loaded: number;
@@ -29,7 +39,6 @@ export class Turret {
     this.loaded = police.now + RELOADS / 3;
   }
 
-  /** Every look. `goal`: where they see whom they are after, or null. Then it points to `last`, where they saw them last. */
   tick(
     car: Loose,
     who: Guest | null,

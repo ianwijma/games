@@ -13,7 +13,6 @@ import type { End } from "../lives";
 import type { Loose } from "../loose";
 import type { Muzzle } from "../muzzle";
 import { PATROL } from "../patrol";
-import { ARMOUR } from "../policecars";
 import { boxAhead, trace } from "../shots";
 import type { Shot } from "../shove";
 import type { Town } from "../town";
@@ -61,7 +60,7 @@ export function shootsAt(
   // Only when nothing else was in the way.
   const door = boxAhead(car, muzzle.x, muzzle.y, c, s);
   if (door === null || stop.far < door - 0.1 || car.damage >= 100) return;
-  car.damage = Math.min(100, car.damage + gun.car * (ARMOUR[car.vehicle.name] ?? 1));
+  town.wears(car, gun.car);
   town.flash("glass", car.x, car.y);
   // Whoever just sits there gets it through the window. Of a long shot there are no pieces of glass left to do that.
   const window = door < GUN.window && !isTank(car);

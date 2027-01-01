@@ -1,4 +1,4 @@
-/** The tank of the army. It has a clock of its own, one at a time and not without end: see `Police.rollsOut`. */
+/** The tank of the army. It has a clock of its own, one at a time and not without end: see `rollsOut` in `armyrules.ts`. */
 import { TANK } from "../army";
 import type { PoliceCar } from "../policecar";
 

@@ -140,7 +140,7 @@
   width: 100%;
   margin-top: 8px;
 }
-/* The map maker fills the screen itself: see designer.css. */
+/* The map maker fills the screen itself: see base.css in designer/sheet. */
 .cod-lobby-maker {
   width: 100%;
   height: 100%;

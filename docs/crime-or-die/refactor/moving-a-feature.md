@@ -456,6 +456,11 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 ## Traps
 
 - **Taking a helper from a screen file takes its style sheet along.** `useBeat` brought `oddjobs.css`. Shared helpers of a screen go down to `designer/`.
+- **Two pages load style sheets, a room and the map maker's, and they have to load them in the same order.** When they disagree, the bundler of the site
+  (Turbopack) takes it that the order makes no difference. Then it may join two sheets in one file, and both pages get that. Whether it does hangs on
+  their size, so moving a few rules is enough to set it off: in part Q6 a room lost the padding of its radio, and every rule in the source was right. The guard
+  is red when the two lists under `sheets` disagree. **After every move of a sheet compare the real build,** on both pages: `same-styles.mjs`, see
+  [the README](../../../scripts/refactor/README.md#move-a-style-sheet-or-a-part-of-one).
 - **`handleOf` gives out a number when somebody is named for the first time.** So the order of `GATHERS` is in the bytes, and a part that names people or
   cars cannot stand elsewhere. In `HEARS` a part that asks for a car stands behind `CARS`.
 - **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.

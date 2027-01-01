@@ -31,7 +31,8 @@ import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawHits } from "./hitlist";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";
 import { drawGivers, drawJob } from "./jobs";
-import { drawLasers, drawStrip } from "./law";
+import { ARMY } from "./lasers";
+import { drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
@@ -100,7 +101,7 @@ export const NAMED = {
       for (const o of world.town.strips) drawStrip(life, o, clock);
     },
   },
-  lasers: { street: ({ life, world, clock }) => drawLasers(life, world, clock) },
+  lasers: ARMY,
   chopper: HELICOPTERS,
   shells: { street: shells, below: inHall(shells) },
   shots: { street: shots, below: inHall(shots) },

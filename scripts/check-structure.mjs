@@ -13,7 +13,7 @@
 // Red:     - a folder that takes a value from a folder it may not use, and the same for what the host loads
 //          - a circle of files that take values from each other, and a file that changes another file when it loads
 //          - who takes something, a type too, through a file under "barrels" and is in no folder that is named there
-//          - a style sheet that loads at another place than under "sheets"
+//          - a style sheet that loads at another place than under "sheets", and two entries there that disagree about an order
 //          - a feature folder that breaks a rule: see "A feature folder" below, and "features" in structure.json
 //          - a file under "contracts" that takes a value
 //          - an `export … from` that is not under "reexports"
@@ -550,6 +550,32 @@ function sheetProblems(entry, was, now) {
     );
   }
   return problems;
+}
+
+/**
+ * Two entries that load the same two sheets the other way round. The bundler of the site (Turbopack) takes that for a sign that their order
+ * makes no difference. Then it may put both in one file, in the order of one of the two, and the other page gets that file as well. Whether
+ * it does hangs on how big they are, so it can begin with a change somewhere else. `sheets`: as in the rules, what each entry should load.
+ */
+export function sheetsThatDisagree(sheets) {
+  const all = Object.entries(sheets);
+  return all.flatMap(([entry, own], i) =>
+    all.slice(i + 1).flatMap(([other, theirs]) => {
+      const both = own.filter((sheet) => theirs.includes(sheet));
+      const k = both.findIndex(
+        (sheet, n) => n > 0 && theirs.indexOf(sheet) < theirs.indexOf(both[n - 1]),
+      );
+      if (k < 0) return [];
+      // The first is enough to find it: one that moved passes all others.
+      const [first, second] = [both[k - 1], both[k]];
+      return [
+        `${first} loads before ${second} with ${entry}, and behind it with ${other}.\n` +
+          "    When two pages do not agree, the bundler takes it that the order makes no difference. It may join such sheets in one file that\n" +
+          "    both pages get, and then one of them looks different. Only the built site shows that.\n" +
+          `    Let both load them in the same order, and put them so under "sheets" in ${RULES}.`,
+      ];
+    }),
+  );
 }
 
 // --- What a file does to another file when it loads
@@ -1113,6 +1139,7 @@ export function judge(seen, rules, text = "") {
       problems.push(`${entry} is gone. Name the file it is now, under "sheets", or take it out.`);
     }
   }
+  problems.push(...sheetsThatDisagree(rules.sheets ?? {}));
   for (const inside of seen.inCircles) {
     const added = new Set(inside.filter((e) => isNew("circles", { from: e.from, to: e.to })));
     const shown = new Set();
