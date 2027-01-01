@@ -31,7 +31,6 @@ import { Town } from "../play/town";
 import { UPS } from "../play/upgrades";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
-import { HASTES, type Leaver } from "../shops/comings";
 import { type Company, shopId } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
@@ -785,11 +784,6 @@ export class Mirror extends Town {
     const { vx, vy, hurts, burns } = blow;
     this.send(["inside", place.id, n, much, vx, vy, hurts, burns, p.look.kind.name]);
     this.brawled(place, n, much >= 100, blow, by.foeIn?.(place));
-  }
-  /** Only this page knows that, and only the town can let them walk on over the street. */
-  override leaves(_by: Guest, place: Inside, { door, who, trip, haste }: Leaver) {
-    const which = Number.isFinite(trip) ? trip : 0;
-    this.send(["leaves", place.id, door, who, which, HASTES.indexOf(haste)]);
   }
   /** What this page set on fire a moment ago. Once is enough for the town. */
   private readonly lit = new Map<unknown, number>();

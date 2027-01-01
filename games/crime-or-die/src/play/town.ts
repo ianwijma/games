@@ -32,7 +32,6 @@ import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { Burglaries } from "./burglary";
-import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
@@ -222,7 +221,6 @@ import {
   brawled,
   cut,
   isFloored,
-  leaves,
   loadsUp,
   opens,
   reaches,
@@ -274,8 +272,6 @@ export class Town {
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
-  /** Who walks into a shop, and who comes out of it. */
-  readonly callers = new Callers(this);
   readonly holdups = new Holdups(this);
   readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
@@ -376,6 +372,10 @@ export class Town {
   /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
   get shells(): Systems["shells"] {
     return this.systems.shells;
+  }
+  /** Who walks into a shop, and who comes out of it. Left behind too. */
+  get callers(): Systems["callers"] {
+    return this.systems.callers;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -1196,7 +1196,7 @@ export class Town {
     return opens(this, place);
   }
   leaves(by: Guest, place: Inside, who: Leaver) {
-    return leaves(this, by, place, who);
+    return this.systems.callers.sees(by, place, who);
   }
   welcomes(shop: number, caller: Caller, door: number) {
     return welcomes(this, shop, caller, door);

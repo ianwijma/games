@@ -164,6 +164,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
   /** `Town`, and all that is in it: that of the host and that of every page. */
   town: {
     ...{ "systems.drivers": "drivers", "systems.shells": "shells", "systems.races": "races" },
+    "systems.callers": "callers",
     // What only a page has of it was a field of the page itself.
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
     ...{ "systems.docks.cranes": "cranes", "systems.docks.doubts": "doubts" },

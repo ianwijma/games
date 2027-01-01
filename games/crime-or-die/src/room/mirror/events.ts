@@ -2,7 +2,6 @@
  * What a page does with something that happened, of all that has no file of its own yet. What stands in here and why: `../happening.ts`.
  */
 import { blast, hasHeft } from "../../drive/heft";
-import { lookFrom } from "../../people/dressed";
 import { BOOM } from "../../play/bang";
 import { PATROL } from "../../play/patrol";
 import type { Happenings } from "../happening";
@@ -60,16 +59,6 @@ export const EVENTS = {
         page.brawled(place, e.n, e.down, e, foe);
       } else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
     }
-  },
-  fled(page, e) {
-    page.callers.fled(e.shop);
-    page.me?.hearsOf(e.shop, e.x, e.y);
-  },
-  caller(page, e) {
-    const look = lookFrom(e);
-    const caller = look && { slot: e.slot, trip: e.trip, look };
-    if (caller) page.callers.met(e.shop, caller);
-    if (caller) page.me?.knows(e.shop)?.comings.welcomes(caller, e.door);
   },
   holdup(page, e, myself) {
     if (e.by !== myself) page.me?.seesHoldup(e.shop, e.stall);
