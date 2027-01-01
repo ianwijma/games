@@ -351,6 +351,41 @@ describe("what comes first", () => {
       [9, "work"],
     ]);
   });
+  test("whatever the first one does, the second one has their turn in the same look", () => {
+    const two = [[9], [9, 2]] as const;
+    /** What both of them do in that look. */
+    const both = (own: ReturnType<typeof afoot>, puts: (own: ReturnType<typeof afoot>) => void) => {
+      puts(own);
+      own.look();
+      return own.all.map((w) => (w.v > 0 ? Math.sign(Math.round(w.dx * 2)) : w.state));
+    };
+    const nothing = () => {};
+    expect(both(hunts(two, { heat: WAR }), nothing)).toEqual(["fight", "fight"]);
+    expect(both(hunts(two), nothing)).toEqual([-1, -1]);
+    const posted = ({ unit }: ReturnType<typeof afoot>) => {
+      unit.post = { ...on(30), dir: 0 };
+    };
+    expect(both(afoot(two), posted)).toEqual([1, 1]);
+    // To where somebody called about, and then around there.
+    const called = ({ unit }: ReturnType<typeof afoot>) => {
+      unit.foot = true;
+      unit.look(on(0));
+    };
+    expect(both(afoot(two, { car: null }), called)).toEqual([-1, -1]);
+    const around = (own: ReturnType<typeof afoot>) => {
+      called(own);
+      Object.assign(own.unit, { arrived: own.town.now });
+      vi.spyOn(own.town.ground, "pavement").mockReturnValue(on(40));
+    };
+    expect(both(afoot(two, { car: null }), around)).toEqual([1, 1]);
+    // One of them in a shop, and the other one on the street.
+    const inside = (own: ReturnType<typeof afoot>) => {
+      own.o.floor = { id: 7 } as unknown as Premises;
+      const inner = own.unit as unknown as { indoors(): void };
+      vi.spyOn(inner, "indoors").mockImplementation(() => {});
+    };
+    expect(both(hunts(two), inside)).toEqual(["work", -1]);
+  });
   test("whoever they see and want for shooting they shoot at, before they guard or run", () => {
     const own = hunts([[9]], { heat: WAR });
     own.unit.post = { ...on(30), dir: 0 };
@@ -704,6 +739,9 @@ describe("what stands in between", () => {
     expect(past({}).went[0]).toBeCloseTo(step, 3);
     const wall = past({ wallsAt: () => [box(1.5)] }).went[0];
     expect(wall).toBeLessThan(0.3);
+    // Also when it is not the first one, and there is a bar before it.
+    const later = past({ wallsAt: () => [box(1.5, 0, { bar: true }), box(-20), box(1.5)] });
+    expect(later.went[0]).toBe(wall);
     expect(past({ wallsAt: () => [box(1.5, 0, { bar: true })] }).went[0]).toBeCloseTo(step, 3);
     const asks = vi.fn(() => []);
     past({ wallsAt: asks }, { low: 0.4 });
@@ -711,18 +749,19 @@ describe("what stands in between", () => {
   });
   test("nor into a parked car or a loose one on the same level", () => {
     const kerb = (x: number, what: string) => ({ ...on(x), what, dir: 0, dx: 1, dy: 0, h: 0 });
-    const parked = (x: number, what = "car") => {
-      const own = past({ kerbs: [kerb(x, what)] });
+    const parked = (x: number, what = "car", ...more: readonly object[]) => {
+      const own = past({ kerbs: [...more, kerb(x, what)] });
       return own.went[0] < step - 0.05 || Math.abs(own.went[1]) > 0.1;
     };
     expect([parked(2), parked(2, "tree"), parked(6)]).toEqual([true, false, false]);
+    expect(parked(2, "car", kerb(2, "tree"), kerb(60, "car"))).toBe(true);
     const loose = (low: number) => past({}, { low }, [[2.4, 0]]).went;
     expect(loose(0)[0]).toBeLessThan(step - 0.05);
     expect(loose(1.1)[0]).toBeCloseTo(step, 3);
   });
   test("over a fence they climb, and for a moment after that none stops them", () => {
     const fence = (climb: number) => box(0.8, 0, { long: 0.2, wide: 9, kind: { climb } });
-    const own = past({ panels: [fence(1)] });
+    const own = past({ panels: [{ ...fence(9), ...on(60) }, fence(1)] });
     expect([own.went[0], own.w.v, own.o.climbs]).toEqual([0, 0, 1.2]);
     own.look(11);
     expect([own.w.x - HERE.x, own.o.climbs > 0]).toEqual([0, true]);
