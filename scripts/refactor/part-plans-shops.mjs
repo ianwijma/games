@@ -8,7 +8,8 @@
 // else in the place of is under `through`, so what moved goes on asking the shop for it.
 import { HELPERS } from "./part-others.mjs";
 
-const COPIES = "a copy of the fields of a shop: its methods are not in there, before the move neither";
+const COPIES =
+  "a copy of the fields of a shop: its methods are not in there, before the move neither";
 const LISTENS =
   "listens to what a page, its town or a player is asked, by the names that stand in that test, and to no shop";
 /** Lines that it stops at for every section. */
