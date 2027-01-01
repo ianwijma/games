@@ -9,6 +9,7 @@
  * `hear`: in handcuffs nobody gets in or out of a car.
  */
 import { BANKS } from "../features/banks/host";
+import { BOATS } from "../features/boats/host";
 import { BURGLARY } from "../features/burglary/host";
 import { CALLERS } from "../features/callers/host";
 import { CASINO } from "../features/casino/host";
@@ -19,7 +20,6 @@ import { RACES } from "../features/races/host";
 import { SHIPS } from "../features/ships/host";
 import { WAREHOUSES } from "../features/warehouses/host";
 import type { Handlers, Hears } from "./handler";
-import { BOATS } from "./hear/boats";
 import { BREAKING } from "./hear/breaking";
 import { DRIVING } from "./hear/driving";
 import { FIGHT } from "./hear/fight";

@@ -11,7 +11,7 @@ export const ownCars: PlacePart<World["ownCars"][number]> = {
     }),
   }),
   own: {
-    // The boat of the team begins like this too, and it has no number: see `boats.ts`.
+    // The boat of the team begins like this too, and it has no number: see `features/boats/places.ts`.
     begins: ["own-"],
     find: (me, id) => me.ownCars.find((c) => `own-${c.place}` === id),
     spot: (_, { x, y }) => ({ x, y }),

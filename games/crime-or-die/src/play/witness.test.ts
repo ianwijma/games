@@ -312,7 +312,7 @@ describe("a blast in the building", () => {
     const place = placeOf({ people, heightOf: ({ up = 0 }: { up?: number }) => up });
     const company = vi.spyOn(me, "company", "get").mockReturnValue(place as never);
     const brawl = vi.spyOn(town, "brawl").mockImplementation(nothing);
-    const because = vi.spyOn(town.dolls, "because").mockImplementation(nothing);
+    const because = vi.spyOn(town.systems.ragdolls, "because").mockImplementation(nothing);
     return { ...own, me, place, company, brawl, because };
   };
 

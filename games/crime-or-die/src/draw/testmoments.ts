@@ -507,7 +507,7 @@ function begins(s: Studio, city: City): Picture {
     const at = { x: x - 2, y: y + k };
     Object.assign(w, { ...at, px: at.x, py: at.y, low: h, state: "stand" });
     if (k === 0) town.mess.flinch(w);
-    else town.dolls.flinch(w, at.x, at.y, h, 1, 0, 5, 0);
+    else town.systems.ragdolls.flinch(w, at.x, at.y, h, 1, 0, 5, 0);
   }
   shows(me, { raiders: officers });
   return s.shoot(5);

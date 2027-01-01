@@ -1,7 +1,7 @@
 /** On the maps: where many boats lie together (feedback 291), and the boat they left somewhere. */
-import type { Pin } from "../bigmap";
-import type { MarkPart } from "../markpart";
-import { DEN, SAIL } from "../minimap";
+import type { Pin } from "../../draw/bigmap";
+import type { MarkPart } from "../../draw/markpart";
+import { DEN, SAIL } from "../../draw/minimap";
 
 export const marinas = {
   id: "marinas",

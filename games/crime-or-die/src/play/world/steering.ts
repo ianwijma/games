@@ -1,6 +1,7 @@
 /**
  * At the wheel of a car: what somebody who drives it does to it in a step, who they drive over in a shop, and whether a blow throws them out
- * of it, or off a boat. How a car drives: `drive/car.ts`. At the wheel of a boat: `mooring.ts`. No screen.
+ * of it, or off a boat. How a car drives: `drive/car.ts`. At the wheel of a boat: `features/boats/player.ts`. No
+ * screen.
  */
 import { drive, driveOf, HANDS_OFF, inBox, STEP, speedOf } from "../../drive/car";
 import { hasHeft } from "../../drive/heft";
@@ -85,7 +86,7 @@ function mows(me: World, car: Loose) {
   hole.people.forEach((p, n) => {
     const [x, y] = hole.toMap(p.a, p.b);
     if (p.down > 0 || !inBox(car, x, y, 0.4)) return;
-    town.dolls.because(p, "car");
+    town.systems.ragdolls.because(p, "car");
     const keep = Math.min(1, 14 / v);
     const shove = { vx: car.vx * keep, vy: car.vy * keep, hurts: v > 5, burns: false };
     town.brawl(hole, n, 100, shove, me);

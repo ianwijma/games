@@ -226,6 +226,19 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 
 ## For who builds on it
 
+What is only for the boats that somebody can take is in `features/boats/`:
+
+| File                                               | What is in it                                                                                                   |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `rules.ts`                                         | `town.systems.boats`: one that sails, drifts or goes down, who tied which one up, and what the sea hears of all |
+| `player.ts`                                        | At its wheel, tying it up, its anchor, and jumping over to the next one                                         |
+| `page.ts`, `host.ts`                               | How one is held on a page, and what the owner's device does with a report                                       |
+| `actions.ts`, `icons.tsx`, `places.ts`, `marks.ts` | Its buttons, their two pictures, its places on the phone, and its marks on the maps                             |
+
+- **Call `town.moors` and `town.slips`,** and not those of `town.systems.boats`: the town of the owner's device writes down there that
+  every page has to hear how a boat is held.
+- **What lies at a pier** is in `play/town/boats.ts`, because the jobs, the hit list, the safehouses and the buyers ask it too. Getting in is in
+  `play/world/boarding.ts`. Of more boats within one leap the first one that it asks wins, and not the closest.
 - `drive/boat.ts` is how a boat goes: `sails` for one that somebody steers, `bobs` for one that this device only shows. `HULLS` has
   the numbers of every kind, and `FEEL` what makes it an arcade.
 - `play/sea.ts` is the water. The waves are always the same: eight in each of seven directions. Only how high they are follows from the
@@ -233,7 +246,7 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
   ones, and nothing goes over the wire. Wakes are only on the own page of everybody, so two pages can differ by a few centimetres.
   `Shelter` says where land keeps the waves away.
 - `sky/wind.ts` turns the wind of the weather by the hour, for the page and for the owner's device alike: nothing goes over the wire.
-  `drive/drift.ts` is how a loose boat goes, and `Town.drifts` what it bumps into. `Loose.moor` says where it is held and how many metres
+  `drive/drift.ts` is how a loose boat goes, and `Boats.drifts` what it bumps into. `Loose.moor` says where it is held and how many metres
   of rope it has: 0 is tied up. `draw/breeze.ts` has the flags, the windsocks and where smoke goes.
 - `draw/water.ts` hands both to the shader, draws the wakes as flat pieces on the water, and has the spray.
 - `play/afloat.ts` has the rest: `bank` is how the shore stops a boat, `ashore` where somebody steps off, `hullsBy` what else is on the

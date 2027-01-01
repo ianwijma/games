@@ -34,7 +34,6 @@ import { Combos, type Hit } from "./combo";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import type { Dock } from "./docks";
-import { Dolls } from "./dolls";
 import type { BagMark, Drop } from "./drop";
 import { type Effect, type Fire, lastsFor, type Sight } from "./effects";
 import type { Deal, Garage } from "./garage";
@@ -215,8 +214,6 @@ export class Town {
   readonly dealers: Dealers;
   /** What lies on the street to pick up. */
   readonly supplies: Supplies;
-  /** The arms and legs of who was thrown over, on a page that somebody looks at. */
-  readonly dolls = new Dolls(this);
   /** Dogs that ran away from whoever walked them. */
   readonly strays = new Strays();
   /** Off, until whoever runs this town says how strong they are. */
@@ -482,9 +479,10 @@ export class Town {
       mess.noise(s.kind, x, y, s.size);
       if (s.kind === "blast") {
         if (s.size >= STARS) mess.wreckage(x, y, s.size);
-        this.dolls.blast(x, y, s.size);
+        const { ragdolls } = this.systems;
+        ragdolls.blast(x, y, s.size);
         for (const w of this.flow.people.walkers) {
-          if (Math.hypot(w.x - x, w.y - y) < s.size) this.dolls.because(w, "blast");
+          if (Math.hypot(w.x - x, w.y - y) < s.size) ragdolls.because(w, "blast");
         }
         for (const g of this.guests) g.shake = Math.min(0.9, g.shake + s.size / 24);
       }
@@ -503,7 +501,8 @@ export class Town {
       }
       if (who) {
         mess.flinch(who);
-        this.dolls.flinch(who, who.x, who.y, who.low, who.dx, who.dy, s.vx, s.vy);
+        const { x: wx, y: wy, low, dx, dy } = who;
+        this.systems.ragdolls.flinch(who, wx, wy, low, dx, dy, s.vx, s.vy);
       }
     } else if (s.kind === "dogs") {
       this.strays.loosen(s, this.now);
@@ -781,13 +780,14 @@ export class Town {
   /** Blood under who lies there, and on the wheels that drive through it. */
   dirty() {
     const { mess, flow } = this;
+    const { ragdolls } = this.systems;
     mess.step(STEP);
-    this.dolls.step();
+    ragdolls.moves();
     this.strays.step(STEP, this.now, (s, dt) => glide(this, this.nearTo(s.x, s.y), s, s.h, dt));
     for (const w of flow.people.walkers) {
       mess.floor = w.low;
       if (w.state === "lie") {
-        const { x, y, size } = this.dolls.pool(w) ?? { x: w.x, y: w.y, size: w.hurt ? 1.1 : 0.3 };
+        const { x, y, size } = ragdolls.pool(w) ?? { x: w.x, y: w.y, size: w.hurt ? 1.1 : 0.3 };
         mess.rests(w, x, y, size);
       } else if (w.state !== "fly") mess.gotUp(w);
     }
@@ -1176,7 +1176,7 @@ export class Town {
   berthAt(marina: Marina, x: number, y: number): (Spot & { key: string }) | null {
     return berthAt(this, marina, x, y);
   }
-  /** See `boats.ts`. It is a line here because the town of the owner's device writes down whom it has to tell. */
+  /** See `features/boats/rules.ts`. It is a line here because the town of the owner's device writes down whom it has to tell. */
   moors(who: Guest, car: Loose, moor: Moor | null) {
     this.systems.boats.moors(who, car, moor);
   }

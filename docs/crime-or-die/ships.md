@@ -101,13 +101,12 @@ You can walk about on three more, wherever they are: at their pier, on their rou
 
 What is only for the ships is in `features/ships/`. What others ask about one is in `play/`:
 
-| In `play/`      | What is in it                                                 | Who else asks it                            |
-| --------------- | ------------------------------------------------------------- | ------------------------------------------- |
-| `vessel.ts`     | The plan of a ship, `isShip`, and the deck of any boat        | Boats, rafts, oil, the job of the container |
-| `decks.ts`      | The plans of all boats that somebody can walk on              | Yachts, ferries                             |
-| `shipwreck.ts`  | How far one is lost, in numbers, and whether a container bobs | The depths, cars that roll, the picture     |
-| `shipdeck.ts`   | Who is on board, and where on the deck somebody can walk      | The guards of the job                       |
-| `world/hopping` | Jumping from boat to boat. Nothing of a ship                  | It is for the boats                         |
+| In `play/`     | What is in it                                                 | Who else asks it                            |
+| -------------- | ------------------------------------------------------------- | ------------------------------------------- |
+| `vessel.ts`    | The plan of a ship, `isShip`, and the deck of any boat        | Boats, rafts, oil, the job of the container |
+| `decks.ts`     | The plans of all boats that somebody can walk on              | Yachts, ferries                             |
+| `shipwreck.ts` | How far one is lost, in numbers, and whether a container bobs | The depths, cars that roll, the picture     |
+| `shipdeck.ts`  | Who is on board, and where on the deck somebody can walk      | The guards of the job                       |
 
 - `play/vessel.ts` has the plan in metres of the ship itself: `a` along it to the bow, `b` to the right. `toMap` and `toShip` turn
   one into the other. The picture in `features/ships/draw-hull.ts` follows the same plan.
