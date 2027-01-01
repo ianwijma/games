@@ -20,21 +20,21 @@ function readLocked(r: NearReader, near: Pick<Near, "locked">) {
 }
 export const JOB: WirePart<"job"> = {
   near({ town }, v, near) {
-    near.job = town.jobOf(v);
+    near.job = town.systems.jobs.sight(v);
   },
   pack: packJob,
   read: readJob,
-  hear({ work }, { job }) {
-    work.hears(job);
+  hear({ systems }, { job }) {
+    systems.jobs.hears(job);
   },
 };
 export const LOCKED: WirePart<"locked"> = {
   near({ town }, _v, near) {
-    near.locked = town.jobs.locked;
+    near.locked = town.systems.jobs.locked;
   },
   pack: packLocked,
   read: readLocked,
-  hear({ work }, { locked }) {
-    work.locked = locked;
+  hear({ systems }, { locked }) {
+    systems.jobs.hearsLocked(locked);
   },
 };

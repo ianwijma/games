@@ -20,14 +20,13 @@ import { FULL } from "../people/health";
 import { AFLOAT } from "../play/afloat";
 import { feels } from "../play/feels";
 import { badgeOf, type Deal, floats, type Owned, placeOf } from "../play/garage";
-import { TALKS } from "../play/givers";
 import { carOf } from "../play/guest";
-import type { JobId } from "../play/jobs";
+import type { JobId } from "../play/jobsight";
 import type { Strength } from "../play/law";
 import { noStats } from "../play/lives";
 import type { Loose } from "../play/loose";
 import type { Muzzle } from "../play/muzzle";
-import { isParked } from "../play/stage";
+import { isParked } from "../play/parked";
 import { HEIRS } from "../play/systems";
 import { noOwn } from "../play/upgrades";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
@@ -266,7 +265,7 @@ export class LiveCity {
     const v = this.guests.get(id);
     if (!v) return;
     this.town.casinos.stand(v);
-    this.town.jobs.leave(v);
+    this.town.systems.jobs.leave(v);
     this.gone.set(id, this.keep(v));
     this.town.systems.docks.lifts(v, null, () => null);
     this.guests.delete(id);
@@ -300,9 +299,7 @@ export class LiveCity {
     if (!v) return false;
     const den = this.denOf(v);
     if (den) return isAtBoard(den, inUnit(den, v.hero.x, v.hero.y));
-    // What they see is a moment older than what the town knows.
-    const far = (g: { x: number; y: number }) => Math.hypot(g.x - v.hero.x, g.y - v.hero.y);
-    return this.town.givers.some((g) => g.id === job && far(g) < TALKS + 3);
+    return this.town.systems.jobs.isWith(v.hero, job);
   }
   /**
    * A car of the team goes out: it takes the place of the closest parked one to a safehouse. `by`: whoever sent it out, or

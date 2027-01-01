@@ -53,6 +53,7 @@ function savedCar(c: Loose): SavedCar {
 /** All that is not the same again when this city is made once more. */
 export function saveOf(me: Saves): SavedWorld {
   const { time, log, gone, guests, town } = me;
+  const { ferrycars } = town.systems;
   const here = [...guests].map(([id, v]) => [id, me.keep(v)] as const);
   // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
   const isBig = (c: Loose) => isShip(c) || c.vehicle.name === CRAFT.name;
@@ -64,7 +65,7 @@ export function saveOf(me: Saves): SavedWorld {
     // What a buyer is busy with is paid already.
     // And those of the game on a ferry are there again by themselves. What sinks is lost already.
     cars: town.loose
-      .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c) && !fellIn(c))
+      .filter((c) => !town.dealers.has(c) && !isBig(c) && !ferrycars.keeps(c) && !fellIn(c))
       .map(savedCar),
     trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
       return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };

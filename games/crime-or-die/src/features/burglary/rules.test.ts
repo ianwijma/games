@@ -193,11 +193,11 @@ describe("what somebody finds", () => {
     const { robs, town } = paperHotel(ROOMS);
     const { number, what, much } = roomWith("ring", 3);
     expect(lootOf(FLOOR, number, 0)).not.toMatchObject({ what, much });
-    town.jobs.day = 3;
+    town.systems.jobs.day = 3;
     expect(robs(number).at(-1)).toEqual(["haul", "ann", { what, much, heard: false }]);
     // Who roams free has no days.
     const free = paperHotel(ROOMS);
-    free.town.jobs.day = null;
+    free.town.systems.jobs.day = null;
     const now = lootOf(FLOOR, number, 0);
     expect(free.robs(number).at(-1)).toMatchObject(["haul", "ann", { what: now.what }]);
   });
@@ -307,7 +307,7 @@ describe("for who roams free", () => {
 
   test("and not for who plays with days: there the morning does that", () => {
     const { rules, town, tells } = robbed();
-    town.jobs.quota = 0;
+    town.systems.jobs.quota = 0;
     town.now = 5000;
     expect(tells(() => rules.step(3))).toEqual([]);
   });

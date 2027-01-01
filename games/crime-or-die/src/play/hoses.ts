@@ -13,7 +13,7 @@ import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import type { Hosing, Run } from "../traffic/brigade";
 import type { Walker } from "../traffic/walker";
-import { between, type Spot } from "./cargo";
+import { between, type Spot } from "./between";
 import { Floor } from "./floor";
 import type { Guest } from "./guest";
 import { free } from "./patrol";

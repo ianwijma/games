@@ -1,40 +1,16 @@
-/** What a job for the whole group puts in the city: sacks, on the ground and on somebody's back, and where to be. */
+/** What a job for the whole group puts in the city: who has one, sacks on the ground and on pallets, and where to be. */
 import { CAMERA } from "../play/filming";
 import { APART } from "../play/height";
-import { DOCKS, goalOf } from "../play/hitlist";
 import type { JobSight, SPOTS } from "../play/jobsight";
 import { HELM, SHIP } from "../play/vessel";
-import { whichOf } from "../play/wanted";
 import type { World } from "../play/world";
 import { drawPerson } from "./folk";
 import type { Life } from "./life";
-import { AIM, type Mark, PRICE } from "./minimap";
+import type { Mark } from "./minimap";
+import { BERTH, LIGHT, ring, SEEN } from "./ring";
+import { type Looks, sack } from "./sack";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
-/** The cloth, the rope round it, and the light that points things out. */
-const CLOTH: Readonly<Record<JobSight["looks"], Colour>> = {
-  canvas: [206, 178, 128],
-  powder: [238, 242, 250],
-};
-const ROPE: Readonly<Record<JobSight["looks"], Colour>> = {
-  canvas: [120, 84, 50],
-  powder: [84, 150, 214],
-};
-export const LIGHT: Colour = [255, 214, 92];
-type Looks = JobSight["looks"];
-
-/** One sack that stands on `z`, so many metres before and beside whoever it belongs to. */
-function sack(o: Solids, looks: Looks, z: number, size = 1, a = 0, b = 0) {
-  const r = 0.27 * size;
-  const [cloth, rope] = [CLOTH[looks], ROPE[looks]];
-  o.round(a, b, r, [z, z + 0.42 * size], cloth);
-  o.round(a, b, r * 0.62, [z + 0.42 * size, z + 0.5 * size], rope);
-  o.round(a, b, r * 0.8, [z + 0.5 * size, z + 0.6 * size], cloth);
-}
-/** Over the shoulder of somebody who stands here with their face along `a`. */
-export function sackOn(o: Solids, z: number, looks: Looks = "canvas") {
-  sack(o, looks, z + 1.18, 1.2, -0.34, 0.12);
-}
 /** Where the sacks of a pile stand on their pallet: four below, and the fifth on top. */
 const ON_PALLET = [
   [-0.34, -0.34, 0],
@@ -49,17 +25,6 @@ function pile(o: Solids, looks: Looks, many: number) {
     o.box([-0.7, 0.7], [b - 0.12, b + 0.12], [0.16, 0.2], [186, 146, 96]);
   }
   for (const [a, b, up] of ON_PALLET.slice(0, many)) sack(o, looks, 0.2 + up, 1.15, a, b);
-}
-/** A ring of light on the ground, that turns. */
-function ring(o: Solids, r: number, clock: number, colour: Colour = LIGHT) {
-  const beat = r * (1 + Math.sin(clock * 3) * 0.05);
-  const many = Math.round(9 + r * 4.5);
-  const half = Math.min(0.2, 0.1 + r * 0.03);
-  for (let k = 0; k < many; k++) {
-    const way = (k / many) * Math.PI * 2 + (clock * 0.5) / r;
-    const [a, b] = [Math.cos(way) * beat, Math.sin(way) * beat];
-    o.box([a - half, a + half], [b - half, b + half], [0.05, 0.09], colour, PATTERN.light);
-  }
 }
 
 /** From how far you see who has a job, in metres, and from how far they look at you. */
@@ -83,54 +48,6 @@ export function drawGivers(life: Life, world: World, clock: number) {
     o.box([-0.13, 0.13], [-1.98, -1.4], [up + 0.06, up + 0.12], LIGHT, PATTERN.light);
     o.box([-0.13, 0.13], [-1.28, -1.04], [up + 0.06, up + 0.12], LIGHT, PATTERN.light);
     life.glow(g.x, g.y, 7, [...LIGHT, 40 + 60 * life.dark]);
-  }
-}
-/** From how far you see that somebody wants this car, in metres. Further away you have to know what it looks like. */
-const TELLS = 34;
-/** A ring round a car that somebody wants, as long as nobody sits in it. */
-export function drawWanted(life: Life, world: World, clock: number) {
-  const { hero, town, wanted } = world;
-  if (wanted.length === 0) return;
-  for (const c of world.loose) {
-    if (whichOf(c.from) < 0 || c.damage >= 60 || town.driverOf(c)) continue;
-    if (!wanted.some((w) => w.name === c.vehicle.name)) continue;
-    if (Math.hypot(c.x - hero.x, c.y - hero.y) > TELLS) continue;
-    ring(life.solids.at(c.x, c.y, 1, 0), c.vehicle.long * 0.62, clock, PRICE);
-    life.glow(c.x, c.y, 11, [...PRICE, 50 + 60 * life.dark]);
-  }
-}
-/** Cardboard, and the tape on it. */
-const [CARD, TAPE]: readonly [Colour, Colour] = [
-  [196, 148, 96],
-  [236, 214, 170],
-];
-/** The jobs on their own list, that nobody else sees: a ring round a car, before a shop, and where something goes. */
-export function drawHits(life: Life, world: World, clock: number) {
-  const { hero, flow } = world;
-  if (Math.abs(hero.h) > APART * 3) return;
-  const close = (o: { x: number; y: number }) => Math.hypot(o.x - hero.x, o.y - hero.y) < SEEN;
-  for (const hit of world.hits) {
-    const { kind, state, key } = hit;
-    if (kind === "wreck") {
-      for (const c of world.loose) {
-        if (c.from !== key || c.damage >= 100 || !close(c)) continue;
-        ring(life.layer(flow, c.x, c.y, c.h).at(c.x, c.y, 1, 0), c.vehicle.long * 0.62, clock, AIM);
-        life.glow(c.x, c.y, 11, [...AIM, 50 + 60 * life.dark]);
-      }
-      continue;
-    }
-    const goal = goalOf(hit);
-    if (!goal) continue;
-    const { x, y } = goal;
-    const wide = kind === "store" ? 1.1 : state === "open" ? 1.2 : kind === "boat" ? DOCKS : 3.4;
-    if (Math.hypot(x - hero.x, y - hero.y) > SEEN + wide * 4) continue;
-    const o = life.layer(flow, x, y, 0).at(x, y, 1, 0);
-    ring(o, wide, clock, AIM);
-    life.glow(x, y, Math.min(12, wide * 2.2), [...AIM, 40 + 60 * life.dark]);
-    if (kind === "store" || state !== "open") continue;
-    const box = life.layer(flow, x, y, 0).at(x, y, Math.cos(0.4), Math.sin(0.4));
-    box.box([-0.42, 0.42], [-0.32, 0.32], [0.03, 0.55], CARD);
-    box.box([-0.43, 0.43], [-0.06, 0.06], [0.5, 0.57], TAPE);
   }
 }
 /** How they look on the maps, and how wide the ring round them is in the city. What lies there has one already. */
@@ -179,9 +96,6 @@ function picture(
   // The lamp on its roof blinks, as every camera does.
   if (on && clock % 1 < 0.6) o.box([-0.3, 0.3], [-0.3, 0.3], [2.62, 2.8], colour, PATTERN.light);
 }
-
-/** Metres from which it is drawn, and those of the circle where a ship has to stop. */
-const [SEEN, BERTH] = [80, 40] as const;
 /** The same for a job about a ship: a ring on the mat before its door, and a wide one on the water where it has to stop. */
 function onShip(life: Life, { job, hero, town }: World, clock: number) {
   const vessel = town.ships.all.find((v) => town.numbered(job?.ship?.[0] ?? 0) === v.car);

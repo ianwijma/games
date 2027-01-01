@@ -134,8 +134,8 @@ describe("the job of the group", () => {
     const own = start();
     const { me } = own;
     const sight = { can: "none", carries: false, ...more } as JobSight;
-    const asks = vi.spyOn(me.town, "jobOf").mockReturnValue(sight);
-    const does = vi.spyOn(me.town, "jobDoes").mockImplementation(() => {});
+    const asks = vi.spyOn(me.town.systems.jobs, "sight").mockReturnValue(sight);
+    const does = vi.spyOn(me.town.systems.jobs, "does").mockImplementation(() => {});
     return { ...own, sight, asks, does };
   };
 
@@ -201,7 +201,7 @@ describe("the job of the group", () => {
     seat();
     expect(handles("take")).toEqual([false, []]);
     hero.car = null;
-    vi.mocked(me.town.jobOf).mockReturnValue(null);
+    vi.mocked(me.town.systems.jobs.sight).mockReturnValue(null);
     expect(handles("take")).toEqual([false, []]);
   });
 
@@ -221,7 +221,7 @@ describe("the job of the group", () => {
     expect(me.hauls).toBe(false);
     Object.assign(me, { travels: null });
     expect(me.hauls).toBe(true);
-    vi.mocked(me.town.jobOf).mockReturnValue(null);
+    vi.mocked(me.town.systems.jobs.sight).mockReturnValue(null);
     expect(me.hauls).toBe(false);
   });
 });

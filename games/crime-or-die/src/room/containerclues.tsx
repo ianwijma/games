@@ -1,10 +1,10 @@
 /**
  * The container that everybody looks for in the job "Swing Shift": what each of them knows of it, and what they hear when they knock on one.
- * How that job goes is in `play/swing.ts`. The style is in `oddjobs.css`, with the rest of the line at the top.
+ * How that job goes is in `play/swing.ts`. The style is in `jobhud.css`.
  */
 import { BOX_PAINT } from "../drive/vehicles";
 import type { Clue } from "../play/boxyards";
-import type { JobNow } from "../play/jobs";
+import type { JobNow } from "../play/jobsight";
 
 const PAINTS = ["red", "blue", "green", "yellow", "grey", "purple"] as const;
 const PILES = ["It stands by itself", "It stands on one other", "It stands on two others"] as const;

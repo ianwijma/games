@@ -1,13 +1,13 @@
 /**
  * What each job for the group has of its own on the screen: its picture, and what only that one says. The sister of `LIST` in
- * `play/jobs.ts`, apart from it because the rules know no React. The compiler says when a job is not in here. All that is the same for
- * every job is in `oddjobs.tsx`.
+ * `play/joblist.ts`, apart from it because the rules know no React. The compiler says when a job is not in here. All that is the same for
+ * every job is in `jobcards.tsx` and `jobhud.tsx`.
  */
 import type { ReactElement } from "react";
-import { APP_ICONS } from "../designer/phone";
 import type { Clue } from "../play/boxyards";
-import type { JobId, JobNow } from "../play/jobs";
+import type { JobId, JobNow } from "../play/jobsight";
 import { Clues, heard } from "./containerclues";
+import { oddJobsIcon } from "./jobicons";
 
 export interface JobScreen {
   /** Another one than the app has. */
@@ -18,7 +18,7 @@ export interface JobScreen {
   Clues?: (is: { now: JobNow; clues: readonly Clue[] }) => ReactElement;
 }
 export const SCREENS: Readonly<Record<JobId, JobScreen>> = {
-  "slow-money": { picture: APP_ICONS.jobs },
+  "slow-money": { picture: oddJobsIcon },
   "snow-day": {
     picture: (
       <path d="M10.900 1.500h2.200v4l2.300-1.900 1.300 1.700-3.600 2.900v2l1.700-1 .8-4.500 2.100.4-.5 2.900 3.500-2 1.100 1.900-3.500 2 2.800 1-.8 2-4.300-1.600-1.700 1 1.700 1 4.300-1.600.8 2-2.800 1 3.500 2-1.100 1.900-3.500-2 .5 2.900-2.100.4-.8-4.500-1.700-1v2l3.600 2.900-1.300 1.700-2.300-1.900v4h-2.200v-4l-2.300 1.900-1.300-1.700 3.600-2.900v-2l-1.700 1-.8 4.500-2.100-.4.5-2.900-3.500 2-1.100-1.900 3.500-2-2.800-1 .8-2 4.300 1.600 1.700-1-1.700-1-4.300 1.600-.8-2 2.800-1-3.500-2 1.100-1.900 3.500 2-.5-2.900 2.100-.4.8 4.500 1.700 1v-2L7.300 5.300l1.300-1.700 2.300 1.900z" />

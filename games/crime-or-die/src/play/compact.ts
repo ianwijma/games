@@ -8,7 +8,7 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import { beforeGate, warehousesOf } from "../shops/warehouse";
-import { between, type Spot } from "./cargo";
+import { between, type Spot } from "./between";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
@@ -16,7 +16,8 @@ import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
-import { beforeDealer, isParked, leastOf, parks } from "./stage";
+import { isParked } from "./parked";
+import { beforeDealer, leastOf, parks } from "./stage";
 import type { Town } from "./town";
 
 /** Metres to the lot from the crew at least, and how many of the closest ones it can be. */

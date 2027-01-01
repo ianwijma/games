@@ -4,15 +4,25 @@
  * at every step of it is stored in `oddjobs.json`. The rules behind it are in `play/jobcards.test.ts` and `play/jobcrew.test.ts`, and where
  * all this stands on the screen in `board.test.tsx`.
  */
-import { act, type ReactElement } from "react";
+import { act, type ComponentType, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { hashText } from "../map/num";
 import { NO_SIGHT } from "../play/jobconsts";
-import { JOBS, type JobBoard, type JobId, type JobNow, NO_JOBS } from "../play/jobs";
-import type { JobSight, JobStep } from "../play/jobsight";
+import { JOBS } from "../play/joblist";
+import {
+  type JobBoard,
+  type JobId,
+  type JobNow,
+  type JobSight,
+  type JobStep,
+  NO_JOBS,
+} from "../play/jobsight";
 import { mixer } from "../sound/mixer";
-import { JobLine, JobTalk, OddJobs, toDo } from "./oddjobs";
+import type { BoardNow } from "./boardpart";
+import { OddJobs } from "./jobapp";
+import { toDo } from "./jobcards";
+import { JobLine, JobTalk } from "./jobhud";
 import pins from "./oddjobs.json";
 import type { RoomPage } from "./page";
 import { newRun, type Run } from "./run";
@@ -81,7 +91,7 @@ const runOf = (more: Partial<Run> = {}): Run => ({
 });
 const PENNY = { id: "slow-money", name: "Penny Loafer", where: "by a bank", x: 310, y: 420 };
 const pageOf = (job: JobSight | null = null) => {
-  const world = { job, hero: { x: 10, y: 20 }, town: { givers: [PENNY] }, mark: vi.fn() };
+  const world = { job, hero: { x: 10, y: 20 }, givers: [PENNY], mark: vi.fn() };
   return { now: 100, world } as unknown as RoomPage;
 };
 
@@ -639,16 +649,20 @@ describe("where a job begins", () => {
     expect(close).toHaveBeenCalledTimes(2);
   });
   test("alone only in a test version", async () => {
-    // It is decided when that file loads, so here it loads once more, as in a test version.
+    // It is decided when its file loads, so here all of it loads once more, as in a test version.
     vi.stubEnv("NEXT_PUBLIC_TEST_TOOLS", "1");
-    const files: Record<string, () => Promise<object>> = import.meta.glob(["./oddjobs.tsx"], {
-      query: "tools",
-    }) as never;
-    const tools = (await Object.values(files)[0]?.()) as { JobTalk: typeof JobTalk };
+    vi.resetModules();
+    const { talk: own } = await import("./boardparts/jobs");
     vi.unstubAllEnvs();
-    const shows = (more: Partial<Deck>) => {
-      const at = { at: "slow-money", tomorrow: null, close } as const;
-      draws(<tools.JobTalk {...at} {...deckOf(more)} />);
+    // As the board has it: it knows the job that they stand at, and works out the rest.
+    const Show = own.Show as ComponentType<BoardNow>;
+    const shows = ({ here = ["me", "bo"], jobs = NO_JOBS }: Partial<Deck>) => {
+      const now = {
+        ...{ head: { run: null, jobs, code: "ABCDEF", police: "normal" }, world: {}, me: "me" },
+        ...{ name, wants, here: here.map((id) => ({ id, name: id })), stopsAsking: close },
+        over: { asking: "slow-money", picks: false, asleep: false, reading: false },
+      };
+      draws(<Show {...(now as unknown as BoardNow)} />);
       return main();
     };
     expect(shows({ here: ["me"] })).toEqual(["Ask who is in (off)", "Alone, as a test (quiet)"]);

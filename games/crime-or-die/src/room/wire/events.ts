@@ -6,7 +6,7 @@ import type { Gain } from "../../play/combo";
 import type { Sight } from "../../play/effects";
 import type { Garage } from "../../play/garage";
 import type { Hit, HitList, What } from "../../play/hitlist";
-import type { JobBoard } from "../../play/jobs";
+import type { JobBoard } from "../../play/jobsight";
 import type { End, Past, Stats } from "../../play/lives";
 import type { Muzzle } from "../../play/muzzle";
 import type { Shove } from "../../play/shove";

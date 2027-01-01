@@ -1,7 +1,8 @@
 /** Jobs for the whole group on the maps: who has one, and what it is about for whoever is in the crew. */
 import type { Pin } from "../bigmap";
-import { KINDS, LIGHT } from "../jobs";
+import { KINDS } from "../jobs";
 import type { MarkPart } from "../markpart";
+import { LIGHT } from "../ring";
 
 /** Whoever has a job you run into: only the big map says where all of them are. */
 export const givers = {
