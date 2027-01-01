@@ -28,8 +28,9 @@ const STILL_BY_MISTAKE: readonly ThingName[] = ["finds", "goldbed", "kennel"];
 test("what moves is drawn again in every picture, and nothing else is", () => {
   /** With these dice, and at other moments. */
   const moves = (name: ThingName, dice: number) => {
+    const [long, deep] = THING_SIZE[name];
     const at = (clock: number) =>
-      codeOfStates(1, (s) => drawThing(name, s, THING_SIZE[name], dice, TONES, undefined, clock));
+      codeOfStates(1, (s) => drawThing(name, s, [long, deep], dice, TONES, undefined, clock));
     return new Set([0, 2.217, 7.7, 15.4, 23.3, 32.3, 41.9].map(at)).size > 1;
   };
   const moving = names.filter((name) =>
