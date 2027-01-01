@@ -92,6 +92,20 @@ export const PLANS = {
     takes: { dispatch: ["to", "name"] },
     head: "  // --- Who goes where: see `police/sending.ts` ---",
     outside: ["JOINS", "WALKS_TO"],
+    others: [
+      ...["play/patrolsteps.test.ts", "play/patrolwheel.test.ts"].map((test) => [
+        "follows",
+        test,
+        'const follows = vi.spyOn(inner, "follows").mockReturnValue({ ...HANDS_OFF, gas: 0.11 });',
+        "that of one patrol car",
+      ]),
+      [
+        "follows",
+        "room/pagesystems.test.ts",
+        "...{ follows() {}, forgets() {}, overnight() {} },",
+        "a system of a page that the test makes up",
+      ],
+    ],
   }),
   "police-aims": piece({
     to: "play/police/aims.ts",
@@ -120,6 +134,14 @@ export const PLANS = {
     ],
     head: "  // --- What somebody does wrong: see `police/crimes.ts` ---",
     outside: ["FIRST_STRIP"],
+    others: [
+      [
+        "forgets",
+        "room/pagesystems.test.ts",
+        "...{ follows() {}, forgets() {}, overnight() {} },",
+        "a system of a page that the test makes up",
+      ],
+    ],
   }),
   "police-looks": piece({
     to: "play/police/search.ts",
