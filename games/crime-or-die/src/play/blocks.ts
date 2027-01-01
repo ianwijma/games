@@ -7,6 +7,7 @@ import { colourOf, vehicleOf } from "../drive/vehicles";
 import { hash } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import { aheadOf } from "../traffic/ways";
+import { between, type Spot } from "./between";
 import type { Branch } from "./branch";
 import { carOf } from "./guest";
 import type { Headquarters } from "./headquarters";
@@ -14,7 +15,6 @@ import { type Force, WAR } from "./law";
 import { Patrol } from "./patrol";
 import type { File } from "./policefile";
 
-type Spot = { x: number; y: number };
 /** Spikes across a road. Who drives over them has flat tyres. */
 export interface Strip extends Spot {
   id: number;
@@ -65,8 +65,6 @@ const [AHEAD, LEAD] = [120, 1.6];
 const [QUICK, ROLLS] = [9, 80];
 /** The most seconds that they wait there for somebody. */
 const WAITS = 26;
-
-const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Blocks implements Branch {
   readonly closed: Closed[] = [];
