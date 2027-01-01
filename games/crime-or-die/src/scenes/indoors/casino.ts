@@ -26,7 +26,7 @@ export const CASINO: Scene = {
   play(on, door) {
     const hall = backRoomIn(on.city, door);
     const { BET, DEAL, HIT, STAND } = door.blackjack;
-    throwsSecret(on);
+    throwsSecret(on, door);
     on.run(0.4);
     goesTo(on, door, 1, "blackjack", 2);
     // Behind whoever deals.

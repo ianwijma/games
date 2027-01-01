@@ -5,7 +5,7 @@
 import { gotOf, putOf, seatOf } from "@games/cards";
 import { pokerSeat } from "@games/cards/poker";
 import { describe, expect, test } from "vitest";
-import { type HouseName, PaperHouse } from "../play/testcasino";
+import { type HouseName, PaperHouse } from "../features/casino/testcasino";
 import type { ThingName } from "../shops/kind";
 import { BET, DEAL, SEEN, STAND } from "./blackjack";
 import type { GameName } from "./games";

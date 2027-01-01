@@ -410,6 +410,15 @@ night is one in `NIGHTS`. Do not make another way.
 - **A class of style that more features wear,** such as `.cod-job`, stays in a sheet of `room/`: `line.css` is what every line at the top looks like.
 - **A scene that reads your state by its old name** needs a function of the door first. That goes along in the pull request before the one in which the scene uses it.
 
+**From the casino house (X05), where money is:**
+
+- **A rule that calls another rule of its own, that a page replaces,** as `sit` did with `stand`: both call a private third one, `getsUp`. `pagesystems.test.ts` is red otherwise.
+- **The page has a name that is private in the rules,** such as `eyes`? Then a class on top of them cannot have it. Give the one of the page another name, and `MOVED` puts the old one back.
+- **For money, ask of every way out whether it pays exactly once:** they get up, leave the room, both at once, the thing breaks, a save, a night. `features/casino/money.test.ts` does
+  that in milliseconds: the real `LiveCity` of `room/testday.ts`, with a room of paper behind one door.
+- **A player on paper:** `Object.create(Indoors.prototype)` with only the fields that your part looks at. Then every getter is that of the game.
+- **A sheet of your own `hud.tsx` loads behind `designer.css`,** before all that `hudparts.ts` takes from `designer/`. So look whether a rule in it has to win from one that comes later now.
+
 ## Step 3: into the folder
 
 Copy `scripts/refactor/feature-races.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:

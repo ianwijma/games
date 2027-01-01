@@ -368,7 +368,7 @@ Playing honestly wins as much as it loses. Cheating is how you win, and it takes
 | Break a slot machine | It spits out $40, $80, $200 or $400, by the kind of house. The alarm gives heat 1                                                          |
 | Count cards          | The two decks of blackjack are real. Whoever remembers what is gone knows something, and nobody can see that                               |
 
-**What they think of you** is a number that nobody sees (`casino/eyes.ts`). Standing behind a table, looking at a card and
+**What they think of you** is a number that nobody sees (`features/casino/rules-eyes.ts`). Standing behind a table, looking at a card and
 coughing add to it, a late chip the most. Hearing a cough adds a bit to those who sit there. It goes down when you walk away.
 A fight, a shot or a hold-up adds nothing: only who cheats is thrown out (row 518).
 
@@ -387,8 +387,8 @@ A fight, a shot or a hold-up adds nothing: only who cheats is thrown out (row 51
 - **Every table has dice of its own,** with a secret number that is thrown when a city begins. The seed of a city can be typed
   by anybody, so nobody can work out what comes next from that.
 - **A save** counts a win that still turns as yours already.
-- **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
-  `designer/casino.tsx`. `play/casinos.ts` knows no game by its name.
+- **In the code:** the house is in `src/features/casino/`: who sits where, who is paid, and who sees that somebody cheats. It knows no
+  game by its name. The rules of the games are in `src/casino/`, and their screen is `designer/casino.tsx`.
 - **A new game** is a class that plays it, a definition of it, and a line in two lists: `casino/games.ts` is light, and
   `casino/makers.ts` has the engines. The steps stand at the top of `casino/gamedef.ts`. Then its panel: a folder in `designer/`, and a line in
   `designer/panels.ts`, as the top of `designer/panel.ts` says.

@@ -147,7 +147,7 @@ describe("in a casino", () => {
 
   test("nobody looks, and one of them takes a lost bet back: somebody who works there finds out", () => {
     const [least = 0] = table(a).chips;
-    const { casinos } = room.live.town;
+    const { casinos } = room.live.town.systems;
     const [ann, bob] = [a, b].map((p) => room.live.guests.get(p.id));
     if (!ann || !bob) throw new Error("They are not here");
     for (let k = 0; k < 40; k++) {
