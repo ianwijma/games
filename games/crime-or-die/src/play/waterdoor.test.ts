@@ -83,10 +83,10 @@ describe("the door at the water", () => {
       const wet = [2, 4, 6, 8, 10].some((far) => ground.wet(x + dx * far, y + dy * far));
       expect(wet).toBe(true);
     }
-    // The same on every device.
-    expect(start().town.waterDoors.map(({ x, y }) => [x, y])).toEqual(
-      waterDoors.map(({ x, y }) => [x, y]),
-    );
+    // The same on every device, and in the town of the next day, that looks for them itself.
+    const next = start().town.waterDoors;
+    expect(next.map(({ x, y }) => [x, y])).toEqual(waterDoors.map(({ x, y }) => [x, y]));
+    expect(next).not.toBe(waterDoors);
   });
 
   test("on foot they go in at the hatch, and out again at the ladder", () => {

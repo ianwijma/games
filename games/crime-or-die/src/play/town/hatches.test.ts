@@ -10,8 +10,6 @@ import { at, DIR, start } from "./testsea";
 vi.setConfig({ testTimeout: 60_000 });
 const near6 = (n: number) => expect.closeTo(n, 6);
 
-// --- Hatches and buyers by the water ---
-
 /** The first safehouse of the city, with one boat 40 metres from its door. Whoever steps off that one goes to one side of it. */
 function byDen() {
   const sea = start();
@@ -53,6 +51,15 @@ test("the hatch to a safehouse lies where they step off, and is looked up once",
     ...{ dx: near6(ex / 5.2), dy: near6(ey / 5.2) },
   });
   Object.assign(town.stands, { moored: [] });
+  expect(town.waterDoors).toBe(doors);
+});
+
+test("a pier that breaks later moves no hatch, though where somebody steps in is asked anew", () => {
+  const { town, k, stands, piece } = byDen();
+  const doors = town.waterDoors;
+  town.berths.set(k.key, null);
+  stands.take(piece(2).key, 0, 0);
+  expect(town.berths.size, "the break counted").toBe(0);
   expect(town.waterDoors).toBe(doors);
 });
 

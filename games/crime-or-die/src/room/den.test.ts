@@ -54,6 +54,17 @@ test("friends who come in for the night see each other, and are there for the ow
   expect(room.live.isAtGo(a.id)).toBe(false);
 });
 
+test("the owner's device and every page find the same doors at the water, each by itself", () => {
+  const towns = [room.live.town, a.mirror, b.mirror];
+  const [own, ...others] = towns.map((town) => town.waterDoors);
+  expect(own?.length).toBeGreaterThan(1);
+  for (const doors of others) {
+    expect(doors).toEqual(own);
+    expect(doors).not.toBe(own);
+  }
+  expect(others[0]).not.toBe(others[1]);
+});
+
 test("by day the pig takes their cash, and what is bought there the team pays", () => {
   a.me.comeHome(DEN, 0);
   room.run(0.5);
