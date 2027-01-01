@@ -22,11 +22,11 @@ import { ownCars } from "../features/garages/marks";
 import { helicopter } from "../features/helicopters/marks";
 import { hits } from "../features/hitlist/marks";
 import { givers, job } from "../features/jobs/marks";
+import { officers, patrols, shut, sirens, spikes } from "../features/police/marks";
 import { race, start } from "../features/races/marks";
 import { dens, waterDoors } from "../features/safehouses/marks";
 import { ships } from "../features/ships/marks";
 import { hospitals } from "./mapmarks/health";
-import { officers, patrols, shut, sirens, spikes } from "./mapmarks/police";
 import type { BigPart, SmallPart } from "./markpart";
 
 export const SMALL: readonly SmallPart[] = [

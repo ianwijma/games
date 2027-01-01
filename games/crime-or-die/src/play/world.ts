@@ -15,6 +15,7 @@ import { Nitro } from "../features/garages/player";
 import { Robbing } from "../features/holdups/player";
 import { Chores } from "../features/jobs/player";
 import type { JobSight } from "../features/jobs/types";
+import { Caught, raiders } from "../features/police/player";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { usesWaterDoor, waterDoor } from "../features/safehouses/player";
@@ -69,7 +70,6 @@ import {
   takeWheel,
   within,
 } from "./world/boarding";
-import { Caught, raiders } from "./world/caught";
 import { Climbing } from "./world/climbing";
 import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
@@ -443,7 +443,7 @@ export class World extends Indoors implements Guest {
     return rob(this);
   }
 
-  // --- In the hands of the police: see `world/caught.ts` ---
+  // --- In the hands of the police: see `features/police/player.ts` ---
 
   get arrested(): boolean {
     return this.custody.arrested;

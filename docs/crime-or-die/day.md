@@ -159,7 +159,8 @@ With $2,000 or more on you the bag does not close any more: it is on your back w
 
 - **In a car nobody sees it.** So drive, go to the bank more often, or let a friend carry a part.
 - **A bigger bag** is for sale in a safehouse: [upgrades](safehouses.md#upgrades).
-- **How it works:** `showsFrom` in `play/upgrades.ts`, `spies` in `play/police/eyes.ts` and `witness` in `play/police/calls.ts`.
+- **How it works:** `showsFrom` in `play/upgrades.ts`, `spies` in `features/police/rules-eyes.ts` and `witness` in
+  `features/police/rules-calls.ts`.
 
 ## Selling cars
 
