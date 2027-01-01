@@ -18,6 +18,9 @@ const shown = (file, names, why) => names.map((name) => ({ file, name, why }));
 const HARBOUR = "src/map/harbour";
 const YARDS = "src/map/yards";
 const LANDMARKS = "src/map/landmarks";
+const DESIGNS = "src/map/designs";
+const SETTINGS = "src/map/settings";
+const QUAYS = "src/map/quays";
 const AIR = "src/map/airplans";
 /** One plan of an airport, in a file of its own. */
 const airport = (file, about, names) => ({ from: AIR, to: `${AIR}/${file}`, about, names });
@@ -143,6 +146,53 @@ export const STEPS = {
       },
     ],
   },
+  // Before this each `DESIGNS.push(…)` became a list with a name by hand, and `DESIGNS` joins them.
+  designs: {
+    name: "Q2, the designs of the buildings",
+    moves: [
+      {
+        from: DESIGNS,
+        to: `${DESIGNS}/boxes`,
+        about:
+          "What a design is drawn with: a box, something small on the roof, and where a terrace fits.",
+        names: ["deck", "box", "roof"],
+      },
+      {
+        from: DESIGNS,
+        to: `${DESIGNS}/usual`,
+        about:
+          "The designs of every zone. Their place in `DESIGNS` of `map/designs.ts` never changes.",
+        names: ["USUAL"],
+      },
+      {
+        from: DESIGNS,
+        to: `${DESIGNS}/busier`,
+        about:
+          "The designs that came later, for the zones and for the themes. Their place in `DESIGNS` of `map/designs.ts` never changes.",
+        names: ["shop", "BUSIER", "rowOf", "KNOWN_FOR"],
+      },
+      {
+        from: DESIGNS,
+        to: `${DESIGNS}/special`,
+        about:
+          "The designs that stand in no zone, because something else puts them up. Their place in `DESIGNS` of `map/designs.ts` never changes.",
+        names: ["SIGNED", "PUT_UP", "CAMPUS", "PRISON"],
+      },
+    ],
+    exports: [
+      ...shown(
+        `${DESIGNS}/boxes`,
+        ["deck", "box", "roof"],
+        "It was private, and the lists are in other files now.",
+      ),
+      ...["usual USUAL", "busier BUSIER", "busier KNOWN_FOR", "special SIGNED"]
+        .concat(["special PUT_UP", "special CAMPUS", "special PRISON"])
+        .flatMap((one) => {
+          const [file, name] = one.split(" ");
+          return shown(`${DESIGNS}/${file}`, [name], "`designs.ts` joins them all.");
+        }),
+    ],
+  },
   landmarks: {
     name: "Q2, the plot of a landmark",
     moves: [
@@ -154,6 +204,94 @@ export const STEPS = {
         names: ["Plot"],
       },
     ],
+  },
+  quays: {
+    name: "Q2, the harbours in the sea and the ferries",
+    moves: [
+      {
+        from: QUAYS,
+        to: `${QUAYS}/kinds`,
+        about:
+          "What `map/quays.ts` adds to a finished city: a harbour, a small pier and a ferry with its landings.",
+        names: ["QuayKind", "Berth", "Quay", "Pier", "Landing", "Ferry"],
+      },
+      {
+        from: QUAYS,
+        to: `${QUAYS}/coastline`,
+        about: "Where there is room to build out into the sea.",
+        names: [
+          ...["Room", "GOOD", "STRIP", "BENDS", "HIGH", "HULLS", "Frame", "spotIn", "gapOf"],
+          ...["lengthOf", "Coastline", "frameAt"],
+        ],
+      },
+      {
+        from: QUAYS,
+        to: `${QUAYS}/builder`,
+        about: "What lays the decks of a harbour, and puts things on them and boats beside them.",
+        names: ["Builder", "SIZES", "Moored", "Mix", "BESIDE", "HALF"],
+      },
+      {
+        from: QUAYS,
+        to: `${QUAYS}/harbours`,
+        about:
+          "The three harbours and the small pier, metre by metre. `s` runs along the coast, `d` out to sea.",
+        names: [
+          ...["Plan", "boatHarbour", "raceCorner", "LAP", "yachtMarina", "PIER", "smallPier"],
+          "PLANS",
+        ],
+      },
+      {
+        from: QUAYS,
+        to: `${QUAYS}/ferries`,
+        about: "The ferry lines of a city: which routes, where they land, and what stands there.",
+        names: [
+          ...["LANDING", "APRON", "ARMS", "NEXT", "OFF_QUAY", "OFF_PIER", "CROSSING", "SHIFTS"],
+          ...["BIG", "SHARP", "SHARPEST", "BENT", "QUEUE", "ferryLanding", "sizeOf"],
+          ...["APART_LINES", "LANE", "Fits", "TIGHT", "spotsOn", "isCrossed", "cutsLand", "HULL"],
+          ...["SERVED", "DRIVE_COUNTS", "ferriesFor"],
+        ],
+      },
+    ],
+    exports: [
+      ...shown(
+        `${QUAYS}/coastline`,
+        ["Room", "GOOD", "STRIP", "Frame", "spotIn", "gapOf", "lengthOf", "Coastline", "frameAt"],
+        "It was private. The harbours, the piers and the ferries all look for room with it.",
+      ),
+      ...shown(
+        `${QUAYS}/builder`,
+        ["Builder", "Moored", "Mix", "BESIDE"],
+        "It was private. The harbours, the piers and the ferries are all built with it.",
+      ),
+      ...shown(
+        `${QUAYS}/harbours`,
+        ["Plan", "smallPier", "PLANS"],
+        "It was private, and `quays.ts` still picks the place.",
+      ),
+      ...shown(`${QUAYS}/ferries`, ["ferriesFor"], "It was private, and `quays.ts` still asks it."),
+    ],
+  },
+  // Before this the types and the zones went to `settings/kinds.ts` by hand. `settings.ts` hands those on, because 363 files take them.
+  // So did `settings/look.ts`: `map/index.ts` takes the whole of `settings.ts`, and then this moves nothing that is exported.
+  settings: {
+    name: "Q2, the settings of the zones",
+    moves: [
+      {
+        from: SETTINGS,
+        to: `${SETTINGS}/zones`,
+        about:
+          "The settings that every zone has, and those of the parks and the countryside. `MAP_SETTINGS` says where they come.",
+        names: [
+          ...["Shared", "isShared", "ZONE_START", "PARK_SETTINGS", "SPORT_SETTINGS", "wild"],
+          ...["FARM_SETTINGS", "zoneSettings"],
+        ],
+      },
+    ],
+    exports: shown(
+      `${SETTINGS}/zones`,
+      ["isShared", "zoneSettings"],
+      "It was private, and `MAP_SETTINGS` still asks it.",
+    ),
   },
 };
 

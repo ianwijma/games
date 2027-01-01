@@ -75,7 +75,19 @@ export class Holdups {
   /** When a shop opens again, by its name in the list. */
   private readonly opens = new Map<string, { at: number; x: number; y: number }>();
   private rests = 0;
-  constructor(private readonly town: Town) {}
+  constructor(protected readonly town: Town) {}
+
+  /**
+   * Somebody who plays points a gun at whoever stands behind the till of this shop: which one of that floor, or -1 when it has only one. A
+   * page says so to the owner's device, and does nothing of it itself.
+   */
+  holdsUp(by: Guest, floor: Unit, stall: number) {
+    this.begins(by, floor, stall);
+  }
+  /** And lets go of it: they have this part of what was in there. */
+  letsTillGo(by: Guest, part: number) {
+    this.ends(by, part);
+  }
 
   /** The shop with this number on a floor. */
   private shopIn(floor: Unit, stall: number): Unit | null {

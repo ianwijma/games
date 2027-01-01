@@ -6,7 +6,7 @@ import { quaysOf } from "../../map/quays";
 import type { City } from "../../map/types";
 import type { Course, Mark, Spot } from "./types";
 
-/** Metres from the middle of the race harbour to the line, straight out to sea. See `raceCorner` in `map/quays.ts`. */
+/** Metres from the middle of the race harbour to the line, straight out to sea. See `raceCorner` in `map/quays/harbours.ts`. */
 const OUT = 50;
 /** Metres round its middle in which a boat waits for the start. */
 export const RING = 15;
