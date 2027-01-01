@@ -31,6 +31,17 @@ Measured on 2 January 2027, on develop `01ce94f4`, in the same way as on the day
 - **The price is in the tests:** 263 test files became 632. All of them together were 58 minutes of work on CI and are 80 now. The ones from before take as long as they did.
 - **A pull request that changes `scripts/` too** takes 10.3 minutes in the middle, of 51: then the tests of all games run.
 
+**The speed of the game,** in milliseconds. The long evening on the version of 30 December (`f457ae17a`) and on `a64c6ecb`, in turns, 12 rounds on one machine. Of every step the quickest counts. The old version was in it twice, and differs at most 0.8% from itself. The limit is 5%.
+
+| What                          | Before | Now   | Middle | Mean  |
+| ----------------------------- | ------ | ----- | ------ | ----- |
+| The host, one step            | 0.943  | 0.946 | +0.4%  | +1.3% |
+| The host makes a message      | 0.084  | 0.083 | -0.2%  | -0.3% |
+| The page of a guest, one step | 0.238  | 0.240 | +1.0%  | +1.7% |
+| A guest takes a message in    | 0.149  | 0.154 | +3.3%  | +3.0% |
+
+Drawing was only measured against the stored numbers of `cli/speed.json`, and not in turns: +2.6%. The machine can be a part of that. On the same day and machine the step of the host was 4.1% over its stored number, and in turns it is 0.4%.
+
 ### A new feature, after
 
 ```
