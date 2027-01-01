@@ -53,7 +53,7 @@ import { BOX, boxAt, cardAt, HAND, layOf, nameAt as namePlace, pilesOf, totalAt 
 import { NAMES, sceneryOf } from "./look";
 import { NEWS, type News, newsNow, newsText } from "./news";
 import "../cardtable.css";
-import "../roulette/table.css";
+import "../bettable.css";
 import "../dice/table.css";
 import "./table.css";
 import { goodFor, lineOf, overOf, percent, plateOf, signOf, totalOf, winsNow } from "./words";
