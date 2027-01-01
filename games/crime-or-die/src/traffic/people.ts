@@ -394,7 +394,7 @@ export class People {
     const block = this.blockBy(w.x, w.y, 500);
     if (block) this.onto(w, block);
   }
-  /** Somebody runs out of a door there, away from what is that way behind them. See `play/callers.ts`. */
+  /** Somebody runs out of a door there, away from what is that way behind them. See `features/callers/rules.ts`. */
   bursts(x: number, y: number, look: Look, dx: number, dy: number, long: number): Walker | null {
     const w = this.join(x, y, look, undefined, 40);
     if (w) this.scare(w, dx, dy, 1, long);

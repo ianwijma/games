@@ -21,7 +21,7 @@
   "src/play/railway.test.ts": 47,
   "src/designer/hud.test.tsx": 45,
   "src/play/drivein.test.ts": 44,
-  "src/room/panic.test.ts": 44,
+  "src/features/callers/panic.test.ts": 44,
   "src/play/police.test.ts": 43,
   "src/shops/shops.test.ts": 43,
   "src/map/rough.test.ts": 42,

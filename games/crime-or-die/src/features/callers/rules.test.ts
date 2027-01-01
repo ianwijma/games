@@ -1,7 +1,7 @@
 /**
  * Who walks between the street and the shops, on paper: who goes in and when, who comes out again and where, who runs out when something
  * happens in there, and who of them calls the police. Everybody stands right before or right behind the point where it begins to count. In
- * a real street, with the pages of two players: `room/panic.test.ts`.
+ * a real street, with the pages of two players: `panic.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { hash, unit } from "../../map/num";
