@@ -1,8 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
+import { hashText } from "../map/num";
 import { defaults, type Settings } from "../map/settings";
 import { type Check, within } from "./common";
 import { scoreMap } from "./score";
+import pins from "./score.json";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -60,6 +62,22 @@ describe("the score of a map", () => {
       expect(find(checks, rule).score, rule).toBeLessThan(find(good, rule).score);
       expect(find(checks, rule).spots.length, rule).toBeGreaterThan(0);
     }
+  });
+
+  /**
+   * Every check in its order: what it found, how good that is, what it counts for, and a code for all its words and spots. To the
+   * centimetre and to four digits, because the last one differs from one version of Node to the other.
+   */
+  test("one whole answer, word for word", () => {
+    const { total, checks } = scoreOf({ seed: "dusk-4821" });
+    const cm = (v: number | undefined) => (v === undefined ? "" : Math.round(v * 100) || 0);
+    const lines = checks.map((c) => {
+      const spots = c.spots.map(({ x, y, height }) => [x, y, height].map(cm).join());
+      const code = hashText([c.area, c.why, c.wanted, ...spots].join("|"));
+      const counts = c.must ? "must" : `counts ${c.weight}`;
+      return `${c.name}: ${c.found}, ${c.score.toFixed(4)}, ${counts}, ${code}`;
+    });
+    expect([`In all: ${total}`, ...lines]).toEqual(pins);
   });
 
   test("islands without a bridge fail a must", () => {

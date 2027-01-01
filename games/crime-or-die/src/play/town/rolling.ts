@@ -8,7 +8,7 @@ import { giveHeft, hasHeft, heave, isSettled } from "../../drive/heft";
 import { isBoat } from "../../drive/vehicles";
 import { APART } from "../height";
 import type { Loose } from "../loose";
-import { CLOSE } from "../nearby";
+import { CLOSE } from "../nearby/close";
 import { fellIn, isSinking } from "../sinking";
 import { bobs } from "../spills";
 import type { Town } from "../town";

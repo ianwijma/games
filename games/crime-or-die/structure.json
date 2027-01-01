@@ -425,7 +425,9 @@
       "play/guest.ts",
       "play/lives.ts",
       "play/loose.ts",
-      "play/nearby.ts"
+      "play/nearby.ts",
+      "play/nearby/bites.ts",
+      "play/nearby/drivenin.ts"
     ],
     ["room/aims.ts", "room/city.ts"],
     ["room/pagesystems.ts", "room/part.ts"],

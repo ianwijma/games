@@ -13,7 +13,8 @@ import type { Guest } from "../guest";
 import { APART } from "../height";
 import type { Wall } from "../kerb";
 import type { Loose } from "../loose";
-import { type Nearby, STRIP } from "../nearby";
+import type { Nearby } from "../nearby";
+import { STRIP } from "../nearby/close";
 import type { Town } from "../town";
 
 /** From this speed on, straight at it, a car goes through the wall of an upper floor. */
