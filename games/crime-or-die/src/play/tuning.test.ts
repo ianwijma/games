@@ -5,21 +5,20 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { Strip } from "./blocks";
 import { badgeOf } from "./garage";
+import { readTune } from "./garagerules";
+import { FILLS, Tank } from "./nitrotank";
 import { policeTown } from "./testpolice";
 import { PLAIN as PLAIN_CITY, testSpot } from "./testspot";
 import {
   BOOST,
   burstOf,
-  FILLS,
   gripOf,
   holdsSpikes,
   PARTS,
   PLAIN,
   priceOfPart,
-  readTune,
   STEPS,
   saysOfPart,
-  Tank,
   type Tune,
 } from "./tuning";
 

@@ -7,7 +7,8 @@ import { driveOf, parked, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { badgeOf } from "./garage";
 import type { Loose } from "./loose";
-import { BOOST, burstOf, FILLS, PLAIN, Tank, type Tune, WILD } from "./tuning";
+import { FILLS, Tank } from "./nitrotank";
+import { BOOST, burstOf, PLAIN, type Tune, WILD } from "./tuning";
 import type { Wish, World } from "./world";
 import { Nitro } from "./world/nitro";
 

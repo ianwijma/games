@@ -7,23 +7,18 @@ import {
   costOf,
   type Deal,
   dealsAt,
-  dealt,
-  evening,
   floats,
   type Garage,
   goodsAt,
-  left,
   leftBehind,
-  lost,
-  morning,
   noGarage,
   type Owned,
   PLACES,
   placeOf,
-  readGarage,
   STOCK,
   type Stands,
 } from "./garage";
+import { dealt, evening, left, lost, morning, readGarage } from "./garagerules";
 
 const RED: Rgb = [200, 30, 30];
 const VAN = STOCK.findIndex((s) => s.name === "packhorse");

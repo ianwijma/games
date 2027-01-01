@@ -1,5 +1,4 @@
 /** What they pay and lose, and what they have done to a car for it. */
-import { DEALS } from "../../play/garage";
 import { UPS } from "../../play/upgrades";
 import type { Handlers, Hears } from "../handler";
 
@@ -18,12 +17,6 @@ export const MONEY = {
   better(host, v, r) {
     const id = UPS[r[1]];
     if (id && host.denOf(v)) host.wishes.push({ by: v.id, id, step: r[2] });
-  },
-  garage(host, v, r) {
-    const what = DEALS[r[2]];
-    if (what && host.denOf(v)) {
-      host.deals.push({ by: v.id, place: r[1], deal: { what, stock: r[3] } });
-    }
   },
   mend(host, v, r) {
     const { town } = host;
