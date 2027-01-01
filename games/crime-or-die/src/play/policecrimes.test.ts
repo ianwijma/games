@@ -521,7 +521,8 @@ describe("on the phone", () => {
     };
     const told = (o: Looks) => o.police.reported(HERE, false);
     const comes = (o: Looks) => o.patrol(-400).look(HERE);
-    for (const puts of [told, comes]) expect([tells(puts, 69), tells(puts, 71)]).toEqual([false, true]);
+    for (const puts of [told, comes])
+      expect([tells(puts, 69), tells(puts, 71)]).toEqual([false, true]);
     // One that only drives around is not on its way to anything.
     expect(tells((o) => void o.patrol(-400))).toBe(true);
     expect(tells((o) => void Object.assign(o.police, { strength: "off" }))).toBe(false);
@@ -635,7 +636,9 @@ describe("out of a station", () => {
     expect(all.map((w) => w.look)).toEqual(
       [0, 1].map((k) => lookOf(CREW.officer, hash(k, k, 3, 77))),
     );
-    expect(all.map((w) => [Math.round((w.x - HERE.x) * 1e3), Math.round((w.y - HERE.y) * 1e3)])).toEqual([
+    expect(
+      all.map((w) => [Math.round((w.x - HERE.x) * 1e3), Math.round((w.y - HERE.y) * 1e3)]),
+    ).toEqual([
       [-600, 0],
       [600, 0],
     ]);

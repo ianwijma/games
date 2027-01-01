@@ -85,9 +85,10 @@ describe("an officer sees", () => {
   test("down into a storm channel only from its edge, or when they are down there too", () => {
     expect([sees(20, {}, { h: -1.19 }), sees(20, {}, { h: -1.21 })]).toEqual([true, false]);
     expect([sees(9.9, {}, { h: -3 }), sees(10.1, {}, { h: -3 })]).toEqual([true, false]);
-    expect([sees(20, {}, { h: -3 }, { low: -1.21 }), sees(20, {}, { h: -3 }, { low: -1.19 })]).toEqual([
-      ...[true, false],
-    ]);
+    expect([
+      sees(20, {}, { h: -3 }, { low: -1.21 }),
+      sees(20, {}, { h: -3 }, { low: -1.19 }),
+    ]).toEqual([...[true, false]]);
   });
   test("a car without lamps less far in the dark, and by day as far as any", () => {
     const dims = (x: number, hour: number, dim: boolean, seat: "car" | "rides" = "car") =>
@@ -178,12 +179,15 @@ describe("whom they search for they know from afar", () => {
       expect([knows(() => {}, seat), knows(looks, seat), knows(face, seat)]).toEqual([
         ...[false, false, false],
       ]);
-      expect(knows((_, who, file) => void Object.assign(file, { car: carOf(who) }), seat)).toBe(true);
+      expect(knows((_, who, file) => void Object.assign(file, { car: carOf(who) }), seat)).toBe(
+        true,
+      );
       expect(knows((own, who) => void own.police["known"].set(carOf(who), 1e9), seat)).toBe(true);
     }
   });
   test("and by anything as long as they only just lost them", () => {
-    const fresh = (_: Looks, _who: Player, file: File) => void Object.assign(file, { circle: null });
+    const fresh = (_: Looks, _who: Player, file: File) =>
+      void Object.assign(file, { circle: null });
     expect([knows(fresh), knows(fresh, "car")]).toEqual([true, true]);
   });
 });
@@ -229,7 +233,10 @@ describe("past a building", () => {
       ({ clear: () => clear, unit: { house: { index, island } } }) as unknown as Floor;
     const to = { x: HERE.x + 10, y: HERE.y };
     expect(past({}, to, shop(3, 0)).clear).toBe(true);
-    expect([past({}, to, shop(4, 0)).clear, past({}, to, shop(3, 1)).clear]).toEqual([false, false]);
+    expect([past({}, to, shop(4, 0)).clear, past({}, to, shop(3, 1)).clear]).toEqual([
+      false,
+      false,
+    ]);
     expect(past({}, to, shop(3, 0, false)).clear).toBe(false);
   });
 });
@@ -269,9 +276,9 @@ describe("in there with them", () => {
     const into = (mall: object | undefined, found = true) => {
       const own = start();
       const unit = { key: "a shop", mall };
-      const asked = vi.spyOn(own.town.stands, "unitOf").mockReturnValue(
-        (found ? unit : undefined) as never,
-      );
+      const asked = vi
+        .spyOn(own.town.stands, "unitOf")
+        .mockReturnValue((found ? unit : undefined) as never);
       const who = own.player(0, 0, { shop: SHOP, away: true });
       const floor = own.police["floorOf"](who);
       expect(own.police["floorOf"](who) === floor).toBe(true);
@@ -301,7 +308,8 @@ describe("in there with them", () => {
     const plan = (ready: boolean) => ({ ready, exits: [1], explore: vi.fn() });
     const plans = [plan(false), plan(false), plan(true)];
     plans.forEach((one, k) => own.police["stops"].set(hallId(0, k), { plan: one } as never));
-    const asks = (stop: number) => own.police["floorOf"](own.player(0, 0, { shop: hallId(0, stop) }));
+    const asks = (stop: number) =>
+      own.police["floorOf"](own.player(0, 0, { shop: hallId(0, stop) }));
     for (const _ of [1, 2]) for (const k of [0, 1, 2]) expect(asks(k) !== null).toBe(k === 2);
     expect(plans.map((p) => p.explore.mock.calls)).toEqual([[[500]], [], []]);
     own.town.now += 0.1;
