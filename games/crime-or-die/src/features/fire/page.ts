@@ -2,12 +2,12 @@
  * Fire and the fire brigade on a page. What somebody sets on fire goes up, and nothing burns here before there is news of it. Who goes into
  * a building with a hose only the owner's device knows: it says what this player sees of that.
  */
-import { Fires } from "../../play/fires";
 import type { Kerb } from "../../play/kerb";
 import type { Loose } from "../../play/loose";
+import type { PageTown } from "../../room/pagetown";
+import type { Near } from "../../room/wire/near";
 import type { Jet } from "../../traffic/brigade";
-import type { PageTown } from "../pagetown";
-import type { Near } from "../wire/near";
+import { Fires } from "./rules";
 
 export class FiresOnPage extends Fires {
   declare protected readonly town: PageTown;

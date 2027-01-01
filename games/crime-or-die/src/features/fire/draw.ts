@@ -1,18 +1,17 @@
 /**
  * A tree on fire, the water that puts a fire out, and the hoses of who goes into a building for that. What is seen of such a building from
- * the street is in `burning.ts`.
+ * the street is in `draw/burning.ts`.
  */
-import type { Spot } from "../play/between";
-import type { Fire } from "../play/effects";
-import type { HoseLine } from "../play/hoses";
-import type { Jet } from "../traffic/brigade";
-import type { Flow } from "../traffic/flow";
-import type { Walker } from "../traffic/walker";
-import { flames, puff } from "./blast";
-import type { Layers } from "./layers";
-import type { Life } from "./life";
-import type { Drawer, Drawing } from "./part";
-import type { Colour } from "./solids";
+import { flames, puff } from "../../draw/blast";
+import type { Layers } from "../../draw/layers";
+import type { Life } from "../../draw/life";
+import type { Drawer, Drawing } from "../../draw/part";
+import type { Colour } from "../../draw/solids";
+import type { Spot } from "../../play/between";
+import type { Jet } from "../../traffic/brigade";
+import type { Flow } from "../../traffic/flow";
+import type { Walker } from "../../traffic/walker";
+import type { Fire, HoseLine } from "./types";
 
 /** A tree on fire: flames all over its crown, black smoke, and light on the street around it. */
 function burningTree(life: Life, f: Fire, clock: number) {

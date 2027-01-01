@@ -85,7 +85,7 @@ export const OUTSIDE = ["smoke", "wall", "roof"] as const;
 export type Outside = (typeof OUTSIDE)[number];
 /** Metres from its middle to its side, and seconds that it burns. */
 export const [POOL, POOL_BURNS] = [2.6, 7];
-/** The same for one thing in a shop that burns: see `spread.ts`. */
+/** The same for one thing in a shop that burns: see `features/fire/rules-spread.ts`. */
 export const FLAME = 1.1;
 /** How likely something in a shop begins to burn that stands in a pool, in one look. */
 const LIGHTS = 0.05;

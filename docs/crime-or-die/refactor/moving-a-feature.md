@@ -419,6 +419,14 @@ night is one in `NIGHTS`. Do not make another way.
 - **A player on paper:** `Object.create(Indoors.prototype)` with only the fields that your part looks at. Then every getter is that of the game.
 - **A sheet of your own `hud.tsx` loads behind `designer.css`,** before all that `hudparts.ts` takes from `designer/`. So look whether a rule in it has to win from one that comes later now.
 
+**From the fire (X18), of which others ask half:**
+
+- **A file that is only half yours can move and give in one run.** `room/wire/fire.ts` stands under `files` with its new name, for what stays, and under `moves` with the names that
+  are yours.
+- **A type of yours in somebody else's file, that is the only one there with an import?** Then the run stops: "No imports left below the comment". Put it next to your class first, by hand.
+- **Something that has to happen between two things that are no system** stays a call by name in `Town.step`, with the reason in a comment. In `BEFORE` or `AFTER` it would change places.
+- **Look who shares a list.** No test saw it when two towns had one list of burning trees: make two towns, and light something in one.
+
 ## Step 3: into the folder
 
 Copy `scripts/refactor/feature-races.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:
@@ -571,7 +579,7 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 
 | Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                |
 | ---------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                    |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `features/fire/rules-spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                |
 | **Helicopter** (X14)         | State that only a page has, and no town of its own | Done. It has two classes in one `rules.ts`: see "A kind of police". `BROAD`, how wide one is for a bullet, went to `play/airborne.ts`, because bullets and rockets both ask it. `LIGHT` stayed: only its own drawer takes it                              |
 | **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers |
 

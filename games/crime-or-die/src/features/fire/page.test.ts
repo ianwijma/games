@@ -1,15 +1,15 @@
 /**
  * Fire on a page: what somebody sets on fire goes up as a report, and not every tenth of a second again, and the water out of their own
- * engine is only to look at. What the owner's device does with it: `hear.test.ts`. What a page hears of fire: `pagehears.test.ts`.
+ * engine is only to look at. What the owner's device does with it: `room/hear.test.ts`. What a page hears of fire: `room/pagehears.test.ts`.
  */
 import { beforeEach, expect, test } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import { withQuays } from "../map/quays";
-import type { Kerb } from "../play/kerb";
-import type { Walker } from "../traffic/walker";
-import { HERE, near, pierCity, quiet } from "./testnear";
-import { Page } from "./testroom";
-import { packNear } from "./wire";
+import { vehicleOf } from "../../drive/vehicles";
+import { withQuays } from "../../map/quays";
+import type { Kerb } from "../../play/kerb";
+import { HERE, near, pierCity, quiet } from "../../room/testnear";
+import { Page } from "../../room/testroom";
+import { packNear } from "../../room/wire";
+import type { Walker } from "../../traffic/walker";
 
 const city = withQuays(pierCity(HERE.x + 20, HERE.y));
 let page: Page;

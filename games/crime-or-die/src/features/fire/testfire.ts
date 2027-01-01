@@ -7,25 +7,25 @@
  * town is asked goes in a list, in its order, together with every throw of the dice.
  */
 import { vi } from "vitest";
-import { STEP } from "../drive/car";
-import { DESIGNS } from "../map/designs";
-import { finderOf, type House } from "../map/finder";
-import { hashText } from "../map/num";
-import { BUILDING_STRIDE, type City } from "../map/types";
-import { SOLID } from "../shops/cells";
-import { shopId } from "../shops/company";
-import { Grid } from "../shops/grid";
-import type { ThingName } from "../shops/kind";
-import { floorsOf } from "../shops/mall";
-import { type Piece, piecesOf } from "../shops/pieces";
-import type { Lift, Room } from "../shops/room";
-import type { Point, Rect, Side } from "../shops/spots";
-import type { Mall, Unit } from "../shops/unit";
-import { inUnit, onMapOf } from "../shops/units";
-import type { Guest } from "./guest";
-import { Stands } from "./nearby";
-import { Spread } from "./spread";
-import type { Town } from "./town";
+import { STEP } from "../../drive/car";
+import { DESIGNS } from "../../map/designs";
+import { finderOf, type House } from "../../map/finder";
+import { hashText } from "../../map/num";
+import { BUILDING_STRIDE, type City } from "../../map/types";
+import type { Guest } from "../../play/guest";
+import { Stands } from "../../play/nearby";
+import type { Town } from "../../play/town";
+import { SOLID } from "../../shops/cells";
+import { shopId } from "../../shops/company";
+import { Grid } from "../../shops/grid";
+import type { ThingName } from "../../shops/kind";
+import { floorsOf } from "../../shops/mall";
+import { type Piece, piecesOf } from "../../shops/pieces";
+import type { Lift, Room } from "../../shops/room";
+import type { Point, Rect, Side } from "../../shops/spots";
+import type { Mall, Unit } from "../../shops/unit";
+import { inUnit, onMapOf } from "../../shops/units";
+import { Spread } from "./rules-spread";
 
 /** How thick a wall is. */
 const WALL = 0.15;

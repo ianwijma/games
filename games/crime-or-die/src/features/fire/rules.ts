@@ -1,18 +1,18 @@
 /**
- * What burns until somebody puts it out, and the water for that: trees and wrecks here, a building in `spread.ts`, and who goes into that
- * with a hose in `hoses.ts`. How a fire engine gets there is in `traffic/brigade.ts`. Somebody who burns themselves, and the fire of a bottle
- * on the street, are not in here: see `town/fire.ts` and `shells.ts`. No screen.
+ * What burns until somebody puts it out, and the water for that: trees and wrecks here, a building in `rules-spread.ts`, and who goes into
+ * that with a hose in `rules-hoses.ts`. How a fire engine gets there is in `traffic/brigade.ts`. Somebody who burns themselves, and the fire of
+ * a bottle on the street, are everybody's: see `play/town/fire.ts` and `play/shells.ts`. No screen.
  */
-import { STEP } from "../drive/car";
-import type { Jet } from "../traffic/brigade";
-import type { Fire } from "./effects";
-import type { Guest } from "./guest";
-import { APART } from "./height";
-import { type HoseLine, Hoses } from "./hoses";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-import { Spread } from "./spread";
-import type { Town } from "./town";
+import { STEP } from "../../drive/car";
+import type { Guest } from "../../play/guest";
+import { APART } from "../../play/height";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Town } from "../../play/town";
+import type { Jet } from "../../traffic/brigade";
+import { Hoses } from "./rules-hoses";
+import { Spread } from "./rules-spread";
+import type { Fire, HoseLine } from "./types";
 
 /** Metres the water of a fire engine reaches. */
 const CANNON = 19;

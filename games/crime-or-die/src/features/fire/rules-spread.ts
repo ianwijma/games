@@ -4,22 +4,22 @@
  * let it through. It ends when nothing is left, or when the fire brigade puts it out. Only the device that runs the town works it
  * out. No screen, and dice that always fall the same way.
  */
-import type { House } from "../map/finder";
-import { hash, hashText, unit } from "../map/num";
-import { shopId } from "../shops/company";
-import { floorAt } from "../shops/floors";
-import { ashKey, frontKey, type Piece } from "../shops/pieces";
-import type { Lift } from "../shops/room";
-import { around } from "../shops/sides";
-import type { Point, Rect } from "../shops/spots";
-import { closestTo, type Hot, hotOf } from "../shops/squares";
-import type { Unit } from "../shops/unit";
-import { inUnit, onMapOf } from "../shops/units";
-import type { Blaze } from "../traffic/brigade";
-import { crosses } from "./detour";
-import type { Guest } from "./guest";
-import { FLAME, type Pool } from "./shells";
-import type { Town } from "./town";
+import type { House } from "../../map/finder";
+import { hash, hashText, unit } from "../../map/num";
+import { crosses } from "../../play/detour";
+import type { Guest } from "../../play/guest";
+import { FLAME, type Pool } from "../../play/shells";
+import type { Town } from "../../play/town";
+import { shopId } from "../../shops/company";
+import { floorAt } from "../../shops/floors";
+import { ashKey, frontKey, type Piece } from "../../shops/pieces";
+import type { Lift } from "../../shops/room";
+import { around } from "../../shops/sides";
+import type { Point, Rect } from "../../shops/spots";
+import { closestTo, type Hot, hotOf } from "../../shops/squares";
+import type { Unit } from "../../shops/unit";
+import { inUnit, onMapOf } from "../../shops/units";
+import type { Blaze } from "../../traffic/brigade";
 
 /** Seconds that one square burns: at least, and how many more at most. */
 const [BURNS, MORE] = [18, 10];
@@ -429,7 +429,7 @@ export class Spread {
       this.out(next);
     }
   }
-  /** Somebody stands before this flame with a hose, for so many seconds more: see `hoses.ts`. */
+  /** Somebody stands before this flame with a hose, for so many seconds more: see `rules-hoses.ts`. */
   soak(f: Flame, dt: number) {
     const fire = this.fires.get(nameOf(f.in.house));
     if (!fire) return;

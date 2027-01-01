@@ -1,5 +1,5 @@
-/** What they set on fire that burns on by itself. Somebody who burns, and the end of a flamethrower's flame: `fight.ts`. */
-import type { Handlers } from "../handler";
+/** What they set on fire that burns on by itself. Somebody who burns, and the end of a flamethrower's flame: `room/hear/fight.ts`. */
+import type { Handlers } from "../../room/handler";
 
 export const FIRES = {
   light(host, v, r) {

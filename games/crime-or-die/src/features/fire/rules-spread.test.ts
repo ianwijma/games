@@ -1,13 +1,13 @@
 /**
  * How fire goes through a building, rule by rule and throw by throw, in buildings of paper (`testfire.ts`). Everybody sees the fire that the
  * owner's device worked out, and a save goes on with it. So one throw of the dice more, or two that change places, is another fire. In a real
- * city: `spread.test.ts`.
+ * city: `building.test.ts`.
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { STEP } from "../drive/car";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import pins from "./spreading.json";
+import { STEP } from "../../drive/car";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import pins from "./rules-spread.json";
 import { type PaperFire, paperFire, someone, stairs } from "./testfire";
 
 let p: PaperFire;

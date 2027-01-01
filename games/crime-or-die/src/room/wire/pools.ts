@@ -1,6 +1,7 @@
-/** Fire, and the water on its way to it. */
-import type { HoseLine } from "../../play/hoses";
-import type { Kerb } from "../../play/kerb";
+/**
+ * All fire on the ground, in one list: of bottles, of the floor of a shop, and what is seen of that from the street. Trees that burn and the
+ * water are in `features/fire/wire.ts`.
+ */
 import { OUTSIDE, type Pool } from "../../play/shells";
 import { isHall } from "../../shops/company";
 import type { Around } from "../around";
@@ -8,24 +9,8 @@ import type { Hearing, Host, PageHost, WirePart } from "../part";
 import type { Visitor } from "../visitor";
 import type { Near, NearReader, NearWriter } from "./near";
 
-/** A hose with more bends than this is only drawn from there on. */
-const MOST_BENDS = 24;
 /** How many flames somebody hears of, columns of smoke from one that is closed, and flames on its walls and its roof. A whole one can burn. */
 const [MOST_FLAMES, MOST_SMOKE, MOST_WALLS] = [40, 12, 18];
-function packFires(w: NearWriter, near: Pick<Near, "fires">) {
-  w.list(near.fires, w.most * 0.54, (f) => {
-    w.spot(f.x, f.y);
-    w.i8(f.h * 10);
-    w.u8(f.left);
-    w.u8(f.water * 20);
-  });
-}
-function packJets(w: NearWriter, near: Pick<Near, "jets">) {
-  w.list(near.jets, w.most * 0.57, (j) => {
-    w.spot(j.x, j.y);
-    w.spot(j.tx, j.ty);
-  });
-}
 function packPools(w: NearWriter, near: Pick<Near, "pools">) {
   w.list(near.pools, w.most * 0.69, (p) => {
     w.spot(p.x, p.y);
@@ -40,27 +25,6 @@ function packPools(w: NearWriter, near: Pick<Near, "pools">) {
     w.u8(Math.min(127, Math.round(p.wide * 20)));
   });
 }
-function packHoses(w: NearWriter, near: Pick<Near, "hoses">) {
-  w.list(near.hoses, w.most * 0.7, ({ line, spray }) => {
-    // The end in their hands is the one that matters.
-    const shown = line.slice(-MOST_BENDS);
-    w.u8(shown.length | (spray ? 128 : 0));
-    for (const p of shown) w.spot(p.x, p.y);
-    if (spray) w.spot(spray.x, spray.y);
-  });
-}
-function readFires(r: NearReader, near: Pick<Near, "fires">) {
-  near.fires = r.list(() => {
-    const [fx, fy] = r.spot();
-    return { x: fx, y: fy, h: r.i8() / 10, left: r.u8(), water: r.u8() / 20 };
-  });
-}
-function readJets(r: NearReader, near: Pick<Near, "jets">) {
-  near.jets = r.list(() => {
-    const [[ax, ay], [tx, ty]] = [r.spot(), r.spot()];
-    return { x: ax, y: ay, tx, ty };
-  });
-}
 function readPools(r: NearReader, near: Pick<Near, "pools">) {
   near.pools = r.list(() => {
     const [px, py] = r.spot();
@@ -70,17 +34,6 @@ function readPools(r: NearReader, near: Pick<Near, "pools">) {
       return { x: px, y: py, h, left: 7, wide: 1, mine: false, behind, out };
     }
     return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127, wide: more / 20 };
-  });
-}
-function readHoses(r: NearReader, near: Pick<Near, "hoses">) {
-  near.hoses = r.list((): HoseLine => {
-    const bits = r.u8();
-    const at = () => {
-      const [hx, hy] = r.spot();
-      return { x: hx, y: hy };
-    };
-    const line = Array.from({ length: bits & 127 }, at);
-    return { line, spray: bits > 127 ? at() : null };
   });
 }
 function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around: Around) {
@@ -109,20 +62,6 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
     ...[...smokes, ...walls].map((p) => ({ ...p, left: 7, wide: 1, mine: false })),
   ];
 }
-/** Trees that burn: one that is there already goes on from what it was here. */
-function hearFires(page: PageHost, list: Near["fires"]) {
-  const old = [...page.systems.fire.all];
-  page.systems.fire.all.length = 0;
-  for (const f of list) {
-    const same = old.find((o) => Math.hypot(o.x - f.x, o.y - f.y) < 0.5);
-    if (same) {
-      page.systems.fire.all.push(Object.assign(same, { left: f.left, water: f.water }));
-      continue;
-    }
-    const tree = { x: f.x, y: f.y, h: f.h } as Kerb;
-    page.systems.fire.all.push({ ...f, tree, car: null, since: page.now, high: 4.4, size: 2.6 });
-  }
-}
 /** Fire on the street, or in the shop they are in. Whatever came down there is gone then. */
 function hearPools({ me, shells }: PageHost, list: Near["pools"], hearing: Hearing) {
   const shop = me?.shop ?? 0;
@@ -133,44 +72,11 @@ function hearPools({ me, shells }: PageHost, list: Near["pools"], hearing: Heari
   pools.splice(0, pools.length, ...burns);
   for (const p of pools) shells.over(p.x, p.y, 2);
 }
-export const FIRES: WirePart<"fires"> = {
-  near({ town }, _v, near, around) {
-    const trees = town.systems.fire.all.filter((f) => f.tree && around.inside(f, 20));
-    near.fires = trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water }));
-  },
-  pack: packFires,
-  read: readFires,
-  hear(page, { fires }) {
-    hearFires(page, fires);
-  },
-};
-export const JETS: WirePart<"jets"> = {
-  near({ jets, flow }, _v, near, around) {
-    near.jets = [...jets, ...flow.brigade.jets].filter((j) => around.inside(j, 20));
-  },
-  pack: packJets,
-  read: readJets,
-  hear({ flow }, { jets }) {
-    flow.brigade.jets = jets;
-  },
-};
 export const POOLS: WirePart<"pools"> = {
   near: tellPools,
   pack: packPools,
   read: readPools,
   hear(page, { pools }, hearing) {
     hearPools(page, pools, hearing);
-  },
-};
-export const HOSES: WirePart<"hoses"> = {
-  near({ town }, v, near, around) {
-    near.hoses = town.systems.fire
-      .hosesFor(v)
-      .filter(({ line }) => line.some((p) => around.inside(p, 6)));
-  },
-  pack: packHoses,
-  read: readHoses,
-  hear({ systems }, { hoses }) {
-    systems.fire.hears(hoses);
   },
 };

@@ -1,17 +1,17 @@
 /** A shop that burns, for two friends: one inside with a bottle, and one on the street (feedback 203). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { numberOfArm } from "../people/arms";
-import { FULL } from "../people/health";
-import { freeShops, outside } from "../play/testshops";
-import { PLAIN } from "../play/testspot";
-import type { Inside } from "../shops/inside";
-import { frontKey } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import { type Page, TestRoom } from "./testroom";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { numberOfArm } from "../../people/arms";
+import { FULL } from "../../people/health";
+import { freeShops, outside } from "../../play/testshops";
+import { PLAIN } from "../../play/testspot";
+import { type Page, TestRoom } from "../../room/testroom";
+import type { Inside } from "../../shops/inside";
+import { frontKey } from "../../shops/pieces";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

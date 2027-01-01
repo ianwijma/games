@@ -1,25 +1,26 @@
 /**
  * Firefighters in a building (feedback 267). Each of them takes a hose off the engine, runs in through a door, and puts out one
  * flame after the other, up the stairs too. The hose lies where they went, and when it is over they walk back along it. How the
- * fire goes on is in `spread.ts`, and how the engine gets there in `traffic/brigade.ts`. No screen, and no dice.
+ * fire goes on is in `rules-spread.ts`, and how the engine gets there in `traffic/brigade.ts`. No screen, and no dice.
  */
-import type { House } from "../map/finder";
-import { hashText } from "../map/num";
-import { shopId } from "../shops/company";
-import { floorAt } from "../shops/floors";
-import type { Lift } from "../shops/room";
-import { around } from "../shops/sides";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import type { Hosing, Run } from "../traffic/brigade";
-import type { Walker } from "../traffic/walker";
-import { between, type Spot } from "./between";
-import { Floor } from "./floor";
-import type { Guest } from "./guest";
-import { free } from "./patrol";
-import type { Door } from "./premises";
-import type { Flame } from "./spread";
-import type { Town } from "./town";
+import type { House } from "../../map/finder";
+import { hashText } from "../../map/num";
+import { between, type Spot } from "../../play/between";
+import { Floor } from "../../play/floor";
+import type { Guest } from "../../play/guest";
+import { free } from "../../play/patrol";
+import type { Door } from "../../play/premises";
+import type { Town } from "../../play/town";
+import { shopId } from "../../shops/company";
+import { floorAt } from "../../shops/floors";
+import type { Lift } from "../../shops/room";
+import { around } from "../../shops/sides";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import type { Hosing, Run } from "../../traffic/brigade";
+import type { Walker } from "../../traffic/walker";
+import type { Flame } from "./rules-spread";
+import type { HoseLine } from "./types";
 
 const TICK = 0.1;
 /** Metres per second with a hose behind them, and back along it. */
@@ -45,12 +46,6 @@ const [CLIMB, KEEPS, CORNER] = [22, 4, 14];
 const ASIDE = 2.4;
 /** Seconds after which nobody waits any more for who is still on the way back. */
 const LATE = 40;
-
-/** A hose, or the part of it that is on the floor somebody looks at, and what the water comes down on. */
-export interface HoseLine {
-  line: Spot[];
-  spray: Spot | null;
-}
 /** Where a hose bends. */
 interface Knot extends Spot {
   /** Null: on the street. */

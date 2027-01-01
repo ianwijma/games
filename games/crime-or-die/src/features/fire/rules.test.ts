@@ -1,21 +1,21 @@
 /**
  * Fire and water, on the town alone: trees and wrecks that burn until somebody comes or nobody does, and the jet of a fire engine. All that
  * stands around is made by hand, right before or right behind the point where it begins to count. The fire brigade itself is in
- * `play/fire.test.ts`, and who runs around on fire in `torch.test.ts`.
+ * `engine.test.ts`, and who runs around on fire in `play/town/torch.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";
 import { type Rgb, vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
+import type { Guest } from "../../play/guest";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Pool } from "../../play/shells";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
 import type { Walker } from "../../traffic/walker";
-import type { Fire } from "../effects";
-import type { Guest } from "../guest";
-import type { Kerb } from "../kerb";
-import type { Loose } from "../loose";
-import type { Pool } from "../shells";
-import { policeTown } from "../testpolice";
-import { PLAIN, testSpot } from "../testspot";
+import type { Fire } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
@@ -103,6 +103,15 @@ test("a tree burns high and not long, and a wreck low and long", () => {
   town.systems.fire.kindle(null, car);
   town.systems.fire.kindle(null, null);
   expect(town.systems.fire.all).toHaveLength(2);
+});
+
+test("what burns in one town does not burn in another", () => {
+  const { town } = start();
+  const other = policeTown(city, HERE).town;
+  town.systems.fire.light(tree("tree:1"));
+  expect([town.systems.fire.all.length, other.systems.fire.all.length]).toEqual([1, 0]);
+  other.systems.fire.light(tree("tree:2"));
+  expect(town.systems.fire.all.map((f) => f.tree?.key)).toEqual(["tree:1"]);
 });
 
 test("thirty fires at most: the oldest one goes out", () => {
@@ -288,6 +297,8 @@ test("cars in it are pushed away, light ones most, but not on a bridge over it",
     town.systems.fire.spray(engine);
     expect(Math.hypot(heavy.vx, heavy.vy)).toBeCloseTo(push / 2, 9);
     expect([engine.vx, engine.vy]).toEqual([0, 0]);
+    // None of them burned, and water lights nothing.
+    expect(town.systems.fire.all).toEqual([]);
   }
 });
 
