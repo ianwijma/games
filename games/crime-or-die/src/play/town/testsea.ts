@@ -147,9 +147,3 @@ export function start(decks: readonly (readonly [string, Poly])[] = JETTY) {
   return { town, me, flow, ground, stands, rafts, sea, kerbs, moored, planks, ...asked, ...makes };
 }
 export type Sea = ReturnType<typeof start>;
-
-/** What is private in the town, or was before it moved. */
-export interface Inner {
-  docks(): { x: number; y: number; dx: number; dy: number; foot: { x: number; y: number } }[];
-}
-export const inner = ({ town }: Sea) => town as unknown as Inner;

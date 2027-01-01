@@ -9,6 +9,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
 import { numberOfArm } from "../people/arms";
 import { FOLK } from "../people/folk";
+import { Dealers } from "../play/dealers";
 import type { Drop } from "../play/drop";
 import type { Loose } from "../play/loose";
 import type { Shove } from "../play/shove";
@@ -152,7 +153,7 @@ const ROWS: Row[] = [
   {
     does: (m, { car }) => {
       // There is no buyer out at sea, so the page only thinks that somebody pays.
-      const pays = vi.spyOn(Town.prototype, "sell").mockReturnValue(1500);
+      const pays = vi.spyOn(Dealers.prototype, "sell").mockReturnValue(1500);
       m.sell(car(1), PAD);
       pays.mockRestore();
     },

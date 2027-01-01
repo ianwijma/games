@@ -8,8 +8,9 @@ import { type City, PATH, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Hook, Machine } from "../traffic/atwork";
 import type { Works } from "../traffic/works";
 import { Dealers, type Pad } from "./dealers";
-import type { Dock } from "./docks";
+import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
+import type { Town } from "./town";
 
 /** Every mat on paper lies at a slant, so nobody can take the one direction for the other. */
 export const [DX, DY] = [0.6, -0.8];
@@ -24,12 +25,24 @@ export interface Paper {
   /** Whether there is room. Everywhere, when a test does not say so. */
   clear?: Clear;
   islands?: City["islands"][number][];
-  docks?: () => readonly Dock[];
+  /** The boats at a quay, and what is water there: `quayAt`. Without it there is no boat at all. */
+  sea?: Sea;
   /** A real one in place of those islands, for who needs the buildings. */
   city?: City;
 }
+type Sea = ReturnType<typeof quayAt>;
+/** One boat at a quay that runs along the x. Everything below it on the map is land. */
+export function quayAt(x: number) {
+  const wet = (_x: number, y: number) => y < 0;
+  const moored = [{ key: "moor:0:1", x, y: -2, dx: 1, dy: 0 } as Kerb];
+  return {
+    stands: { moored },
+    ground: { wet, at: (px: number, py: number) => ({ water: wet(px, py), grip: 1, drag: 0 }) },
+    berth: (k: Kerb) => ({ x: k.x, y: 1 }),
+  };
+}
 /** Buyers in such a city. `at.time`: the clock of the traffic. `said`: what they asked and when, in that order. */
-export function dealersOn({ machines = [], clear, islands = [], docks, ...more }: Paper = {}) {
+export function dealersOn({ machines = [], clear, islands = [], sea, ...more }: Paper = {}) {
   const at = { time: 50 };
   const mine = new Map<string, { hook: Hook; left: number | null }>();
   const said: string[] = [];
@@ -39,11 +52,20 @@ export function dealersOn({ machines = [], clear, islands = [], docks, ...more }
   };
   const works = { machines, mine, isClear } as unknown as Works;
   const { city = { ...testCity(), bridges: [], islands } } = more;
-  const asksDocks = () => {
-    said.push("docks");
-    return docks?.() ?? [];
+  const town = {
+    flow: {
+      ...{ city, works },
+      get time() {
+        return at.time;
+      },
+    },
+    ...(sea ?? quayAt(0)),
+    get stands() {
+      said.push("docks");
+      return sea?.stands ?? { moored: [] };
+    },
   };
-  const dealers = new Dealers(city, works, () => at.time, asksDocks);
+  const dealers = new Dealers(town as unknown as Town);
   return { dealers, at, mine, said };
 }
 /** With these mats, and no others: then nobody looks at the map. */

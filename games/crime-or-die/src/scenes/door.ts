@@ -194,6 +194,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.rafts.floats": "floats",
     ...{ "systems.boats.moored": "moored", "systems.boats.sailed": "sailed" },
     "systems.boats.heldAt": "heldAt",
+    "systems.dealers": "dealers",
     ...{ "systems.casinos": "casinos", "systems.casinos.table": "table" },
     ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
     // The rules have `eyes` of their own: those of each house.
@@ -308,7 +309,6 @@ const WITHOUT: Fields = [
   [Floors, "decks garages highways hollows"],
   [Ground, "flow piers rivers shores world"],
   [Ferries, "lines"],
-  [Dealers, "works"],
   [Travels, "stations vehicles"],
   [Concourse, "trains walk"],
   [StationPlan, "walk"],

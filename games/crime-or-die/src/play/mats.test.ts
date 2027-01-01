@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from "vitest";
 import type { Pad } from "./dealers";
-import { crane, DX, DY, dealersOn, island } from "./testdealers";
+import { crane, DX, DY, dealersOn, island, quayAt } from "./testdealers";
 
 const near = (n: number) => expect.closeTo(n, 3);
 const brief = (all: readonly Pad[]) => all.map(({ what, x, y }) => [what, x, y]);
@@ -200,13 +200,14 @@ describe("at a shed", () => {
 });
 
 test("who buys boats is where the sea says, and they stand on the pier", () => {
-  const foot = { x: 3, y: 4 };
-  const docks = () => [{ x: 1, y: 2, dx: 1, dy: 0, foot }];
-  const [, dock, ...more] = dealersOn({ machines: [crane("a", 0, 0)], docks }).dealers.all;
+  const machines = [crane("a", 0, 0)];
+  const [, dock, ...more] = dealersOn({ machines, sea: quayAt(5000) }).dealers.all;
   expect(more).toEqual([]);
+  // Beside the boat that lies there, and three metres further than where the land begins for who steps off a boat.
   expect(dock).toEqual({
-    ...{ what: "dock", name: "Finders Keelers", x: 1, y: 2, dx: 1, dy: 0 },
-    ...{ slogan: "Whatever floats your loot.", crane: null, foot },
+    ...{ what: "dock", name: "Finders Keelers", x: 4992, y: -2, dx: 0, dy: 1 },
+    ...{ slogan: "Whatever floats your loot.", crane: null },
+    foot: { x: near(4992), y: near(3.25) },
   });
 });
 

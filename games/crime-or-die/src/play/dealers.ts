@@ -4,17 +4,18 @@
  * all that is on them. Each has a mat on the ground you drive on to. At a pier somebody buys boats, with a mat on the water.
  * No screen in here. The prices are a first try.
  */
+import { STEP } from "../drive/car";
 import { isBoat, type Vehicle } from "../drive/vehicles";
 import { holds, polyAt } from "../map/poly";
-import { type City, PATH, SPOT, SPOT_STRIDE } from "../map/types";
+import { PATH, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Machine } from "../traffic/atwork";
-import type { Works } from "../traffic/works";
 import { chopsOf, type Front } from "./chops";
-import { type Dock, ON_WATER } from "./docks";
+import { docksIn, ON_WATER } from "./docks";
 import { placeOf } from "./garage";
+import type { Loose } from "./loose";
+import type { Town } from "./town";
 import { raised } from "./upgrades";
 import { NOTHING_WANTED, paysFor, sellsOne, type Wanted, wishFor } from "./wanted";
-import type { Loose } from "./world";
 
 export type Dealer = "export" | "press" | "loads" | "chop" | "dock";
 export interface Pad {
@@ -110,13 +111,40 @@ export class Dealers {
   /** Cubes that lie beside a press, with their colour. */
   readonly cubes: { x: number; y: number; colour: Loose["colour"]; turn: number }[] = [];
 
-  constructor(
-    private readonly city: City,
-    private readonly works: Works,
-    private readonly time: () => number,
-    /** Where somebody buys boats. */
-    private readonly docks: () => readonly Dock[] = () => [],
-  ) {}
+  constructor(protected readonly town: Town) {}
+
+  /** Hands a car to a buyer. Who still sat in it gets out. Gives back what it pays, or null. */
+  sell(car: Loose, pad: Pad): number | null {
+    const { town } = this;
+    const offer = this.offer(pad, car);
+    if ("no" in offer || this.on(pad)) return null;
+    while (car.aboard.length > 0) town.letOut(car, true);
+    town.putOut(car);
+    this.start(pad, car);
+    return offer.price;
+  }
+  /** What is on it is sold, and they keep the truck. Gives back what that pays, or null. */
+  unloads(car: Loose, pad: Pad): number | null {
+    const price = this.loadOf(pad, car);
+    if (price !== null) car.load = 0;
+    return price;
+  }
+  /** Before anybody moves: what they are done with is gone. */
+  step() {
+    this.trade();
+  }
+  /** One step of all that they are busy with. A page does this too, in a step of its own. */
+  protected trade() {
+    const { town } = this;
+    for (const { car, pad } of this.goesOn(STEP)) {
+      town.remove(car);
+      if (pad.what !== "press") continue;
+      town.flash("glass", pad.x, pad.y, 2);
+      for (const g of town.guests) {
+        if (Math.hypot(g.hero.x - pad.x, g.hero.y - pad.y) < 25) g.shake = 0.4;
+      }
+    }
+  }
 
   /** The next day in the same city: they know what they bought. */
   inherits({ sold }: Dealers) {
@@ -136,7 +164,7 @@ export class Dealers {
   /** Where they all are. Worked out when somebody asks for the first time. */
   get all(): readonly Pad[] {
     if (this.pads) return this.pads;
-    const { works, city } = this;
+    const { works, city } = this.town.flow;
     const out: Pad[] = [];
     const add = (
       what: keyof typeof NAMES,
@@ -201,7 +229,7 @@ export class Dealers {
       const [name, slogan] = CHOPS[front];
       out.push({ what: "chop", name, slogan, x, y, dx, dy, crane: null, front, wall });
     }
-    for (const { x, y, dx, dy, foot } of this.docks()) {
+    for (const { x, y, dx, dy, foot } of docksIn(this.town)) {
       const [name, slogan] = NAMES.dock;
       out.push({ what: "dock", name, slogan, x, y, dx, dy, crane: null, foot });
     }
@@ -325,7 +353,8 @@ export class Dealers {
 
   private ship({ pad, car, t }: Deal): boolean {
     const crane = pad.crane as Machine;
-    const { works } = this;
+    const { flow } = this.town;
+    const { works } = flow;
     const top = car.vehicle.high + 0.7;
     const part = (from: number, to: number) => {
       const p = Math.min(1, Math.max(0, (t - from) / (to - from)));
@@ -345,7 +374,7 @@ export class Dealers {
       car.dir += Math.sin(t * 1.7) * 0.004;
     }
     if (t < ABOARD) return false;
-    works.mine.set(crane.key, { hook: { turn: 0, out, high, load: null }, left: this.time() });
+    works.mine.set(crane.key, { hook: { turn: 0, out, high, load: null }, left: flow.time });
     return true;
   }
 }

@@ -1,11 +1,10 @@
 /**
- * What lies at the piers, from the map: where somebody can step into a boat, the closest ones and the marinas, the hatches of the safehouses by
- * the water, and where somebody buys boats. Many ask these. A boat that came loose is in `boats.ts`. No screen.
+ * What lies at the piers, from the map: where somebody can step into a boat, the closest ones and the marinas, and the hatches of the safehouses
+ * by the water. Many ask these. A boat that came loose is in `features/boats/`, and who buys one in `docks.ts`. No screen.
  */
 import type { House } from "../../map/finder";
 import { denDoor, densOf } from "../../shops/den";
 import { ashore } from "../afloat";
-import { type Dock, docksOf } from "../docks";
 import type { Kerb } from "../kerb";
 import { type Marina, marinasOf } from "../marinas";
 import { boxOfKerb } from "../nearby";
@@ -97,21 +96,4 @@ export function waterDoors(town: Town): readonly WaterDoor[] {
   const shore = { moored, wet: ground.wet, blocked, berth: (k: Kerb) => town.berth(k) };
   town.byWater = waterDoorsOf(doors, shore);
   return town.byWater;
-}
-
-/** Where somebody buys boats: see `docks.ts`. */
-export function docks(town: Town): Dock[] {
-  const { ground, stands, flow } = town;
-  // Not where a crane or a ship is at work.
-  const blocked = (x: number, y: number) => !flow.works.isClear(x, y, 6);
-  // A boat of the most usual size, along the pier.
-  const boat = { long: 7, wide: 2.4, vx: 0, vy: 0, spin: 0, mass: 1 };
-  return docksOf({
-    ...{ moored: stands.moored, wet: ground.wet, blocked },
-    berth: (k) => town.berth(k),
-    foot: (x, y, dir) => {
-      const at = ashore({ x, y, dir, ...boat }, ground, () => true);
-      return at.dry ? { x: at.x, y: at.y } : null;
-    },
-  });
 }

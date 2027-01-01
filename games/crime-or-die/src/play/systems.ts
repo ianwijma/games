@@ -28,6 +28,7 @@ import { Rafts } from "../features/rafts/rules";
 import { Ragdolls } from "../features/ragdolls/rules";
 import { Ships } from "../features/ships/rules";
 import { Warehouses } from "../features/warehouses/rules";
+import { Dealers } from "./dealers";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import { Shells } from "./shells";
@@ -96,6 +97,7 @@ export const SYSTEM_CLASSES = {
   ragdolls: Ragdolls,
   drivein: DriveIn,
   fire: Fires,
+  dealers: Dealers,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */
 export type Systems = {
@@ -128,7 +130,7 @@ export const TICKS: readonly Step[] = [
 
 /** A step before the cars move. */
 export const BEFORE: readonly Step[] = [
-  (town) => town.trade(),
+  (town) => town.systems.dealers.step(),
   (town) => town.supplies.step(),
   (town) => town.systems.shells.step(),
   (town) => town.systems.rafts.step(),
@@ -199,6 +201,6 @@ export const DAYS: readonly ((town: Town, day: Day) => void)[] = [
 export const HEIRS: readonly ((town: Town, old: Town, isSame: boolean) => void)[] = [
   (town, old) => town.systems.races.inherits(old.systems.races),
   (town, old, isSame) => {
-    if (isSame) town.dealers.inherits(old.dealers);
+    if (isSame) town.systems.dealers.inherits(old.systems.dealers);
   },
 ];

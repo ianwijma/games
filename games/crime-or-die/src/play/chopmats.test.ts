@@ -8,7 +8,7 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { Flow } from "../traffic/flow";
 import { chopsOf } from "./chops";
-import { crane, DX, DY, dealersOn } from "./testdealers";
+import { crane, DX, DY, dealersOn, quayAt } from "./testdealers";
 import { PLAIN } from "./testspot";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -22,12 +22,10 @@ const craneAt = (key: string, x: number, y: number) => crane(key, x + DX * 19.5,
 test("first the harbour, then the chop shops, and then who buys boats, each as the map has it", () => {
   const all = chops();
   expect(all.length).toBeGreaterThan(2);
-  const docks = () => [{ x: 1, y: 2, dx: 1, dy: 0, foot: { x: 3, y: 4 } }];
   // Far out at sea.
   const machines = [craneAt("a", 90_000, 0)];
-  const [ship, ...others] = dealersOn({ city, machines, docks }).dealers.all.filter(
-    (p) => p.what !== "loads" && p.what !== "press",
-  );
+  const own = dealersOn({ city, machines, sea: quayAt(80_000) });
+  const [ship, ...others] = own.dealers.all.filter((p) => p.what !== "loads" && p.what !== "press");
   expect(ship?.what).toBe("export");
   expect(others.pop()?.what).toBe("dock");
   const names = {
