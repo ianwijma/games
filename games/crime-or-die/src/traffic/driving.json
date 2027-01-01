@@ -1,0 +1,28 @@
+{
+  "roads": [
+    "parks 20 115cc096afaf",
+    "industry 54 58844a72be9d",
+    "rich-side 61 193150df56cc",
+    "none 54 78c51f02b8f9",
+    "highway 123 f1d6622d31e6",
+    "waterfront 127 281f4682086f",
+    "downtown 99 184b50d89cfc",
+    "leisure-coast 57 afafacdae487",
+    "poor-side 133 d2720b205175",
+    "countryside 44 ff787ff5d88d",
+    "suburbs 89 332e05b8fccf",
+    "airport 83 70738eee01a2",
+    "ultra-rich 29 381c589176fb"
+  ],
+  "hours": "753d523adbd5",
+  "next": "4fadc3274552",
+  "number": "26d10909fd29",
+  "ways": "35 1d3da71d25cc",
+  "board": "08ed9d956dea",
+  "ends": "8df9bff1d230",
+  "behind": "55c5b748cb98",
+  "siren": "30c75ce605fe",
+  "detour": "1d8d2668556f",
+  "turn off": "8e9b932faa14",
+  "joins": "21ae44bfdfc5"
+}
