@@ -453,7 +453,15 @@ describe("in every step", () => {
 
   test("what burns somebody else in the same town does nothing to them", () => {
     const { me, town, step } = start();
-    const other = new World(me.flow, me.hero.x + 3, me.hero.y, () => null as never, undefined, null, town);
+    const other = new World(
+      me.flow,
+      me.hero.x + 3,
+      me.hero.y,
+      () => null as never,
+      undefined,
+      null,
+      town,
+    );
     me.mess.ignite(other.hero, 5);
     const holds = vi.spyOn(town.shells, "holds").mockImplementation((x) => x === other.hero.x);
     step();

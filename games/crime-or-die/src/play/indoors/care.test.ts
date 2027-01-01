@@ -125,13 +125,21 @@ describe("who can be patched up", () => {
       const others = desks.filter((d) => d !== r);
       const isAlone = (p: Point) =>
         others.every((d) => {
-          const [ca, cb] = [Math.max(d.a0, Math.min(d.a1, p.a)), Math.max(d.b0, Math.min(d.b1, p.b))];
+          const [ca, cb] = [
+            Math.max(d.a0, Math.min(d.a1, p.a)),
+            Math.max(d.b0, Math.min(d.b1, p.b)),
+          ];
           return Math.hypot(p.a - ca, p.b - cb) > 1.2;
         });
       expect(at({ a, b }), `desk ${k}`).toBe(true);
       for (const far of [1.09, 1.11]) {
         const sides = [
-          ...[{ a: r.a0 - far, b }, { a: r.a1 + far, b }, { a, b: r.b0 - far }, { a, b: r.b1 + far }],
+          ...[
+            { a: r.a0 - far, b },
+            { a: r.a1 + far, b },
+            { a, b: r.b0 - far },
+            { a, b: r.b1 + far },
+          ],
           { a: r.a1 + far * 0.6, b: r.b0 - far * 0.8 },
         ].filter(isAlone);
         expect(sides.length, `desk ${k}`).toBeGreaterThan(0);
@@ -300,7 +308,10 @@ describe("into a bed", () => {
     const waking = bedsIn(shop.unit).filter((b) => b.wakes);
     const last = must("bed", waking.at(-1));
     const takes = (far: number) => {
-      const own = [waking.slice(0, -1).map(({ a, b }) => ({ a, b })), { a: last.a, b: last.b + far }];
+      const own = [
+        waking.slice(0, -1).map(({ a, b }) => ({ a, b })),
+        { a: last.a, b: last.b + far },
+      ];
       shop.people.length = 0;
       shop.people.push(...(own.flat() as never[]));
       return me.wakeIn(HOSPITAL);
