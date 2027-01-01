@@ -342,6 +342,23 @@ describe("a fingerprint", () => {
     expect([...fieldsOf(before, look(on))]).toEqual([]);
   });
 
+  test("and to the army, that has nothing but the police", () => {
+    const on = busy();
+    const before = look(on);
+    for (const [town, field] of [
+      [on.town, "town"],
+      [on.page(0).mirror, "sees.p0"],
+    ] as const) {
+      const army = town.police.army as unknown as Record<string, unknown>;
+      expect(Object.keys(army)).toEqual(["police"]);
+      army.added = 1;
+      const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
+      expect(seen).toEqual([expect.stringMatching(new RegExp(`^${field}\\.police\\.army\\b`))]);
+      Reflect.deleteProperty(army, "added");
+    }
+    expect([...fieldsOf(before, look(on))]).toEqual([]);
+  });
+
   test("is also taken at the very end, when something happens after the last whole second", () => {
     const own = play({
       ...WALK,
