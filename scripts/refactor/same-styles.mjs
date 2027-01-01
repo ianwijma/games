@@ -1,0 +1,336 @@
+// Whether every element at the top of the screen of a room still looks the same after a style sheet was cut, or loads at another place. For
+// part X03 of the refactor of Crime or Die, that cut the sheet of the jobs in three. The hit list, whose line has the same sheet, can use it.
+//
+//   node scripts/refactor/same-styles.mjs --base <commit>
+//
+//   --base   The commit to compare with. It needs no checkout.
+//   --swap   Two sheets of the new side that change places, to see that this can be red: `room/line.css,room/jobhud.css`
+//   --chrome A browser that is there already, when the one of Playwright is not
+//
+// The guard only says that the order of the sheets is another one. This says whether anybody can see that. It takes the sheets of both sides
+// in the order under `sheets` in `structure.json`, draws the same HTML with each of the two in a browser without a screen, and compares the
+// style of every element as the browser worked it out, also what stands before and behind it: every property, on four sizes of a screen.
+//
+// The HTML is that of the game itself, as it is now: the lines, messages and screens of `room/`, each by itself and as many at once as fit.
+// **It only sees what is in `SCENES`.** What nobody draws there is not compared. It says at the end which rules of the new sheets met
+// nothing at all: look whether yours is among them.
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { chromium } from "playwright";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
+import { BROWSER } from "../../games/crime-or-die/src/scenes/pictures/shoot.mjs";
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const GAME = "games/crime-or-die";
+const { values } = parseArgs({
+  options: { base: { type: "string" }, swap: { type: "string" }, chrome: { type: "string" } },
+});
+if (!values.base) throw new Error("Say with --base which commit to compare with");
+
+/** One side: how a file is read there. */
+const was = (file) =>
+  execFileSync("git", ["-C", ROOT, "show", `${values.base}:${GAME}/${file}`], {
+    encoding: "utf8",
+    maxBuffer: 1e8,
+  });
+const is = (file) => readFileSync(path.join(ROOT, GAME, file), "utf8");
+/** All sheets of a room, one after the other. What a sheet imports stands in its place. */
+function sheetsOf(read, swap = []) {
+  const order = JSON.parse(read("structure.json")).sheets["room/module.ts"];
+  const [a, b] = swap.map((name) => order.indexOf(name));
+  if (a < 0 || b < 0) throw new Error(`There is no such sheet: ${swap}`);
+  if (swap.length === 2) [order[a], order[b]] = [order[b], order[a]];
+  const whole = (file) =>
+    read(`src/${file}`).replace(/@import\s+"([^"]+)";/g, (_, to) =>
+      whole(path.posix.join(path.posix.dirname(file), to)),
+    );
+  return order.map(whole).join("\n");
+}
+
+// --- What is on the screen
+
+const server = await createServer({
+  ...{ root: path.join(ROOT, GAME), configFile: false, logLevel: "error", appType: "custom" },
+  server: { middlewareMode: true, hmr: false, watch: null, ws: false },
+  optimizeDeps: { noDiscovery: true },
+  ssr: { external: ["react", "react-dom"] },
+});
+const load = (file) => server.ssrLoadModule(`/src/${file}`);
+const { JobLine, JobTalk } = await load("room/jobhud.tsx");
+const { OddJobs } = await load("room/jobapp.tsx");
+const { JobCallCard } = await load("room/jobnext.tsx");
+const { HitLine, YourHits } = await load("room/hitlist.tsx");
+const { NightLine } = await load("room/night.tsx");
+const { BuzzCard } = await load("room/buzz.tsx");
+const { RACES } = await load("features/races/hud.tsx");
+const { NO_SIGHT } = await load("play/jobconsts.ts");
+
+const never = () => {};
+const name = (id) => (id === "me" ? "You" : id);
+const sight = (more = {}) => ({ ...NO_SIGHT, marks: [["drop", 900, 20]], ...more });
+const clues = [
+  ["colour", 1],
+  ["pile", 2],
+  ["beside", 3],
+];
+const nowOf = (more = {}) => ({
+  ...{ id: "swing-shift", crew: ["me", "bo"], phase: "on", until: 160, step: "seek", total: 9 },
+  ...{ enough: 5, brought: 2, lost: 1, got: 1, safe: 900, pay: 1800, each: 120, ...more },
+});
+const boardOf = (now, more = {}) => ({ now, done: [], won: [], rests: null, ...more });
+const race = (more) => ({
+  ...{ phase: "on", mine: true, time: 42, laps: 2, lap: 1, place: 1, of: 3, kind: "friends" },
+  ...{ end: null, best: null, by: "bo", ...more },
+});
+const parcel = {
+  ...{ kind: "parcel", text: 0, pays: 400, x: 40, y: 50, to: [300, 20], state: "on" },
+  ...{ until: 110, seconds: 60 },
+};
+const pageOf = ({ job = null, hits = [], sea = null } = {}) => ({
+  now: 100,
+  world: {
+    ...{ job, hits, hero: { x: 10, y: 20 }, mark: never },
+    givers: [{ id: "slow-money", name: "Penny Loafer", where: "by a bank", x: 310, y: 420 }],
+    town: { systems: { races: { sight: () => sea } } },
+    flow: { finder: { areaAt: () => ({ name: "Downtown", island: "Main" }) } },
+  },
+});
+const cards = ["slow-money", "swing-shift", "snow-day"];
+const deck = (now, more) => ({
+  ...{ jobs: boardOf(now, more), cards, run: null, me: "me", here: ["me", "bo"], name },
+  wants: never,
+});
+const job = (now, page = pageOf({ job: sight() }), me = "me") =>
+  h(JobLine, { jobs: boardOf(now), page, me, here: 2, name, wants: never });
+const talk = (now, more = {}) =>
+  h(JobTalk, { at: "board", tomorrow: null, close: never, ...deck(now), ...more });
+const app = (now, more, page = pageOf({ job: sight() })) =>
+  h(OddJobs, { ...deck(now, more), page, lead: never, call: { goes: true, read: never } });
+/** An app on the phone, and something on the map that it lies over. */
+const phone = (screen) =>
+  h(
+    "div",
+    { className: "cod-phone-back" },
+    h(
+      "div",
+      { className: "cod-phone" },
+      h("div", { className: "cod-phone-screen" }, h("div", { className: "cod-app" }, screen)),
+    ),
+  );
+const play = (...inside) => h("div", { className: "cod-play" }, ...inside);
+const going = h("div", { className: "cod-going" }, h("strong", null, "To the docks"));
+const car = h("p", { className: "cod-hud-line" }, "Merrow");
+const rule = h(
+  "p",
+  { className: "cod-room-rule", role: "status" },
+  h("strong", null, "Your hit list"),
+  h("span", null, "Done"),
+);
+const buzz = h(BuzzCard, {
+  buzz: {
+    ...{ news: 1, read: never },
+    card: { key: "a", title: "You made it", about: "Call it a day?", answers: ["yes", "away"] },
+  },
+  say: never,
+});
+const call = h(JobCallCard, {
+  ...{ world: pageOf({ job: sight() }).world, title: "Snow Day", says: "Bring it", read: never },
+});
+const sea = (more) => h(RACES.Line, { page: pageOf({ sea: race(more) }), name, me: "me" });
+const hit = h(HitLine, { page: pageOf({ hits: [parcel] }) });
+const night = (making) =>
+  h(NightLine, {
+    ...{ run: { day: 2, yes: [], until: 0, patience: 0 }, page: pageOf(), me: "me" },
+    ...{
+      here: [
+        { id: "me", name: "Ann" },
+        { id: "bo", name: "Bo" },
+      ],
+      making,
+      isOwner: true,
+    },
+    go: never,
+  });
+const LOOKS = [
+  sight({ clues, said: null }),
+  sight({ carries: true, can: "load", into: "van", loaded: 2 }),
+  sight(),
+];
+
+/** By name: what is on the map, and what lies over it. */
+const SCENES = {
+  nothing: [[play()]],
+  "somebody asks": [[play(), job(nowOf({ phase: "asks" }), undefined, "al")]],
+  "they wait": [[play(), job(nowOf({ phase: "asks" })), buzz]],
+  "on, with clues": [[play(), job(nowOf(), pageOf({ job: LOOKS[0] }))]],
+  "on, with a sack": [
+    [play(car), job(nowOf({ id: "snow-day", step: "load" }), pageOf({ job: LOOKS[1] }))],
+  ],
+  "enough of it": [[play(going), job(nowOf({ got: 4 })), rule]],
+  passed: [[play(), job(nowOf({ brought: 6 })), rule]],
+  "it fails": [[play(), job(nowOf({ lost: 6 }))]],
+  won: [[play(), job(nowOf({ phase: "over", brought: 7 })), rule]],
+  lost: [[play(), job(nowOf({ phase: "over", lost: 7, each: 0 }))]],
+  "a race": [[play(h("p", { className: "cod-hint" }, "A hint")), sea()]],
+  "a race asks": [[play(), sea({ phase: "asks", time: 9 })]],
+  "a race is over": [
+    [play(), sea({ end: { pay: 50, place: 1, medal: "none", time: 42, record: true } })],
+  ],
+  "their own list": [[play(), hit, rule]],
+  "the night": [[play(), night(null), rule], []],
+  "the night, and a city": [[play(), night(0.4)]],
+  "all at once": [
+    [
+      play(going, car),
+      job(nowOf(), pageOf({ job: LOOKS[0] })),
+      sea(),
+      hit,
+      night(null),
+      buzz,
+      call,
+      rule,
+    ],
+  ],
+  "all at once, without clues": [
+    [play(going, car), job(nowOf({ phase: "asks" })), sea(), hit, call, rule],
+  ],
+  "the phone over a question": [
+    [play(phone(app(null))), job(nowOf({ phase: "asks" }), undefined, "al"), hit, rule],
+  ],
+  "the app, theirs goes on": [[play(phone(app(nowOf()))), job(nowOf()), hit, buzz]],
+  "the app, half of it is done": [[play(phone(app(nowOf({ step: "haul", got: 4 }))))]],
+  "the app, what they passed": [
+    [play(phone(app(null, { won: ["snow-day"], done: ["snow-day"] })))],
+  ],
+  "the app, somebody asks": [[play(phone(app(nowOf({ phase: "asks", crew: ["bo"] }))))]],
+  "the app of their own list": [
+    [play(phone(h(YourHits, { hits: [parcel], days: true, page: pageOf(), lead: never })))],
+  ],
+  "the table": [[play(), job(nowOf())], [talk(null)]],
+  "the table, one goes on": [[play()], [talk(nowOf())]],
+  "the table at night": [[play(), night(null)], [talk(null, { tomorrow: true })]],
+  "nobody knows yet": [[play()], [talk(null, { tomorrow: false })]],
+  "one with a job": [[play()], [talk(null, { at: "slow-money", cards: ["slow-money"] })]],
+};
+const html = Object.entries(SCENES).map(([title, [map, over = []]]) => [
+  title,
+  renderToStaticMarkup(
+    h(
+      "div",
+      { className: "cod-designer cod-room" },
+      h("div", { className: "cod-map" }, h("canvas"), ...map),
+      ...over,
+    ),
+  ),
+]);
+await server.close();
+
+// --- How it looks
+
+const SCREENS = [
+  ["desktop", 1280, 800],
+  ["phone", 390, 844],
+  ["a phone on its side", 844, 390],
+  ["a small window", 660, 900],
+];
+/** The style of everything on the page, and with `meets` the rules that fit nothing there. Runs in the browser. */
+function look() {
+  const styleOf = (el, more) => {
+    const style = getComputedStyle(el, more);
+    // `content` says whether there is anything before or behind it.
+    if (more && style.content === "none") return null;
+    const own = {};
+    for (const key of style) own[key] = style.getPropertyValue(key);
+    // A variable is not in that list, and two of these sheets talk to each other with them.
+    for (const key of ["--cod-lines", "--cod-note"]) own[key] = style.getPropertyValue(key);
+    return own;
+  };
+  return [...document.querySelectorAll("body *")].map((el) => ({
+    of: `${el.tagName.toLowerCase()}${el.getAttribute("class") ? `.${el.getAttribute("class").replaceAll(" ", ".")}` : ""}`,
+    styles: [null, "::before", "::after"].map((more) => styleOf(el, more)),
+  }));
+}
+/** Every rule of one sheet that meets something on this page. */
+function meets(css) {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  const all = (rules) =>
+    [...rules].flatMap((r) =>
+      r.selectorText !== undefined
+        ? [r.selectorText]
+        : r.cssRules && r.constructor.name !== "CSSKeyframesRule"
+          ? all(r.cssRules)
+          : [],
+    );
+  const plain = (s) => s.replace(/::(before|after)/g, "");
+  return all(sheet.cssRules).map((s) => [s, document.querySelector(plain(s)) !== null]);
+}
+
+const sides = [sheetsOf(was), sheetsOf(is, values.swap?.split(","))];
+const before = new Set(JSON.parse(was("structure.json")).sheets["room/module.ts"]);
+const fresh = JSON.parse(is("structure.json")).sheets["room/module.ts"].filter(
+  (sheet) => !before.has(sheet),
+);
+const browser = await chromium.launch({ args: BROWSER, executablePath: values.chrome });
+const wrong = [];
+const met = new Map();
+let [elements, values_] = [0, 0];
+for (const [screen, width, height] of SCREENS) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  for (const [title, body] of html) {
+    const looks = [];
+    for (const css of sides) {
+      // Nothing moves, so nobody looks halfway.
+      const still =
+        "*, ::before, ::after { transition: none !important; animation-play-state: paused !important; }";
+      await page.setContent(
+        `<!doctype html><html><head><style>${css}</style><style>${still}</style></head><body>${body}</body></html>`,
+      );
+      looks.push(await page.evaluate(look));
+    }
+    for (const sheet of fresh) {
+      for (const [rule_, hits] of await page.evaluate(meets, is(`src/${sheet}`))) {
+        const key = `${sheet}: ${rule_}`;
+        met.set(key, (met.get(key) ?? false) || hits);
+      }
+    }
+    const [old, now] = looks;
+    if (old.length !== now.length) throw new Error("The page has other elements");
+    for (const [k, { of, styles }] of old.entries()) {
+      elements++;
+      for (const [n, style] of styles.entries()) {
+        const other = now[k].styles[n];
+        const keys = new Set([...Object.keys(style ?? {}), ...Object.keys(other ?? {})]);
+        for (const key of keys) {
+          values_++;
+          if (style?.[key] === other?.[key]) continue;
+          const part = ["", "::before", "::after"][n];
+          wrong.push(
+            `${title}, on ${screen}: ${of}${part} ${key}: ${style?.[key]} is now ${other?.[key]}`,
+          );
+        }
+      }
+    }
+  }
+  await page.close();
+}
+await browser.close();
+
+const never_ = [...met].filter(([, hits]) => !hits).map(([key]) => key);
+console.log(
+  `New sheets: ${fresh.join(", ") || "none"}. Of their ${met.size} rules ${never_.length} met nothing:`,
+);
+for (const key of never_) console.log(`  ${key}`);
+if (wrong.length > 0) {
+  console.log(`NOT THE SAME: ${wrong.length} values.`);
+  for (const line of wrong.slice(0, 20)) console.log(`  ${line}`);
+  process.exitCode = 1;
+} else {
+  console.log(
+    `The same: ${elements} elements in ${html.length} scenes on ${SCREENS.length} screens, ${values_.toLocaleString("en")} values`,
+  );
+}
