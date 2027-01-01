@@ -10,10 +10,10 @@ import { carOf } from "../../play/guest";
 import { beforeDoor } from "../../play/indoors/doors";
 import type { Kerb } from "../../play/kerb";
 import type { Loose } from "../../play/loose";
+import { MODELS } from "../../play/models";
 import { Sailing } from "../../play/sailing";
 import { Streets } from "../../play/streets";
 import { hasTill, isShut } from "../../play/tills";
-import { MODELS } from "../../play/wanted";
 import type { LiveCity } from "../../room/city";
 import type { Visitor } from "../../room/visitor";
 import { sortOf } from "../../shops/sorts";
@@ -144,7 +144,7 @@ export class Aims {
       (key) => !known.some((h) => h.key === key),
     );
     // Not one that somebody pays much more for.
-    const { cars } = live.town.dealers.wanted;
+    const { cars } = live.town.systems.dealers.wanted;
     const models = MODELS.filter((m) => !cars.some((c) => c.name === m.name));
     const model = models[Math.floor(dice() * models.length)];
     if (!free || !model) return null;
@@ -193,7 +193,7 @@ export class Aims {
     const [least, most] = ROUTES[what];
     let from = somewhere();
     // Not on top of a first aid kit.
-    for (let n = 0; n < 9 && from && !live.town.supplies.isFree(from.x, from.y, CLEAR); n++) {
+    for (let n = 0; n < 9 && from && !live.town.systems.finds.isFree(from.x, from.y, CLEAR); n++) {
       from = somewhere();
     }
     for (let n = 0; n < TRIES; n++) {

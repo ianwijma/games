@@ -13,6 +13,8 @@ import { BOATS } from "../features/boats/host";
 import { BURGLARY } from "../features/burglary/host";
 import { CALLERS } from "../features/callers/host";
 import { CASINO } from "../features/casino/host";
+import { DEALERS } from "../features/dealers/host";
+import { FINDS } from "../features/finds/host";
 import { FIRES } from "../features/fire/host";
 import { HELICOPTERS } from "../features/helicopters/host";
 import { HOLDUPS } from "../features/holdups/host";
@@ -43,6 +45,8 @@ const LIST = [
   FIRES,
   HELICOPTERS,
   MONEY,
+  DEALERS,
+  FINDS,
   BANKS,
   JOBS,
   WAREHOUSES,

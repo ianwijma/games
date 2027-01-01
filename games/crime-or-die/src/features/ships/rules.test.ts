@@ -513,7 +513,7 @@ describe("what goes along with a deck", () => {
     const [bag, pool, stain, body] = things;
     const cash: { x: number; y: number; h?: number } = { x, y };
     const below = { x, y, h: 0 };
-    sea.supplies.all.push(bag as never, below as never);
+    sea.finds.all.push(bag as never, below as never);
     sea.shells.pools.push(pool);
     sea.mess.stains.push(stain);
     sea.bodies.push(body);

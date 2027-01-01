@@ -6,9 +6,9 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { Run } from "../play/run";
 import type { Says } from "./boardpart";
+import { useNotices } from "./daynotices";
 import type { RoomPage } from "./page";
 import { nameOf, onScreen, runOf } from "./testdayscreen";
-import { useNotices } from "./today";
 import type { TownEvent } from "./wire";
 
 const screen = onScreen();

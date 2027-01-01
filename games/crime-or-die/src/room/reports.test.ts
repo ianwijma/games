@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
+import { Dealers } from "../features/dealers/rules";
 import { numberOfArm } from "../people/arms";
 import { FOLK } from "../people/folk";
 import type { Drop } from "../play/drop";
@@ -152,16 +153,16 @@ const ROWS: Row[] = [
   {
     does: (m, { car }) => {
       // There is no buyer out at sea, so the page only thinks that somebody pays.
-      const pays = vi.spyOn(Town.prototype, "sell").mockReturnValue(1500);
-      m.sell(car(1), PAD);
+      const pays = vi.spyOn(Dealers.prototype, "sell").mockReturnValue(1500);
+      m.systems.dealers.sell(car(1), PAD);
       pays.mockRestore();
     },
     sends: ["sell"],
-    town: ["sell", "c:1", PAD],
+    town: ["systems.dealers.sell", "c:1", PAD],
     when: ({ ann, own, town }) => {
       Object.assign(ann.hero, { car: own(1) });
-      vi.spyOn(town.dealers, "at").mockReturnValue(PAD);
-      vi.spyOn(town, "unloads").mockReturnValue(null);
+      vi.spyOn(town.systems.dealers, "at").mockReturnValue(PAD);
+      vi.spyOn(town.systems.dealers, "unloads").mockReturnValue(null);
     },
   },
   // --- People and trams ---
@@ -249,14 +250,14 @@ const ROWS: Row[] = [
   },
   // --- What they have ---
   {
-    does: (m, { me }) => m.leaveBag(me, 1, 3001, 2002, true),
+    does: (m, { me }) => m.systems.finds.leaveBag(me, 1, 3001, 2002, true),
     sends: ["bag", 3001, 2002, true],
-    town: ["leaveBag", "ann", 250, 3001, 2002],
+    town: ["systems.finds.leaveBag", "ann", 250, 3001, 2002],
   },
   {
-    does: (m, { me }) => m.grab(me, { id: 41 } as Drop),
+    does: (m, { me }) => m.systems.finds.picksUp(me, { id: 41 } as Drop),
     sends: ["grab", 41],
-    town: ["supplies.grab", "ann", 41],
+    town: ["systems.finds.grab", "ann", 41],
   },
   { does: (m) => m.pay(12.4), sends: ["pay", 12] },
   { does: (m) => m.spends(13.4), sends: ["spend", 13] },
@@ -499,9 +500,9 @@ describe("what comes of a report", () => {
   test("help, and taking what somebody has", () => {
     const { bo, r } = goes((m) => m.helpUp("bo"));
     expect([r, bo.helped]).toEqual([[["help", "bo"]], 1]);
-    const robbed = goes((m) => m.rob("bo"));
+    const robbed = goes((m) => m.systems.finds.rob("bo"));
     expect([robbed.r, robbed.bo.money]).toEqual([[["rob", "bo"]], 0]);
-    expect(robbed.town.supplies.bags.map((b) => b.much)).toEqual([250]);
+    expect(robbed.town.systems.finds.bags.map((b) => b.much)).toEqual([250]);
   });
 
   test("clothes, upgrades and the garage", () => {

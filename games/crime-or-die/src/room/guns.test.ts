@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type Box, turnTo } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { Finds } from "../features/finds/rules";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
@@ -11,8 +12,8 @@ import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
 import type { Drop } from "../play/drop";
 import { boxAhead, roundAhead, trace } from "../play/shots";
-import { FIRST_AID, Supplies } from "../play/supplies";
 import { testSpot } from "../play/testspot";
+import { FIRST_AID } from "../play/world/finding";
 import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";
 
@@ -333,7 +334,7 @@ describe("a friend", () => {
     room.run(1);
     expect(at(1).vitals.condition).toBe("down");
     expect(inTown(1).money).toBe(money);
-    expect(room.live.town.bags).toHaveLength(0);
+    expect(room.live.town.systems.finds.marks).toHaveLength(0);
   });
 
   test("who goes to the hospital leaves a bag with their cash, and keeps the guns", () => {
@@ -343,24 +344,24 @@ describe("a friend", () => {
     room.run(1);
     expect(at(1).vitals.condition).toBe("down");
     expect(inTown(1).money).toBe(money);
-    expect(room.live.town.bags).toHaveLength(0);
+    expect(room.live.town.systems.finds.marks).toHaveLength(0);
     const { x, y } = at(1).hero;
     at(1).giveUp();
     room.run(6);
     expect(at(1).vitals.condition).toBe("up");
     expect(inTown(1).money).toBe(0);
     expect(at(1).fight.gear[PISTOL]).toBe(boxOf(PISTOL));
-    const [bag] = room.live.town.supplies.bags;
+    const [bag] = room.live.town.systems.finds.bags;
     expect(bag?.much).toBe(money);
     expect(Math.hypot((bag?.x ?? 0) - x, (bag?.y ?? 0) - y)).toBeLessThan(0.5);
   });
 });
 
 describe("what lies on the street", () => {
-  const drop = (what: Parameters<typeof room.live.town.supplies.drop>[0], x: number) =>
-    room.live.town.supplies.drop(what, { x: HERE.x + x, y: HERE.y, h: 0 });
+  const drop = (what: Parameters<Finds["drop"]>[0], x: number) =>
+    room.live.town.systems.finds.drop(what, { x: HERE.x + x, y: HERE.y, h: 0 });
   const lies = (what: string) =>
-    room.live.town.supplies.all.some((d) => d.from === "" && d.what === what);
+    room.live.town.systems.finds.all.some((d) => d.from === "" && d.what === what);
 
   test("you only take what you can use", () => {
     drop("health", 0);
@@ -368,7 +369,7 @@ describe("what lies on the street", () => {
     room.run(0.5);
     expect(lies("health")).toBe(true);
     expect(lies("bullets")).toBe(true);
-    expect((pages[1] as Page).mirror.supplies.all.some((d) => d.what === "health")).toBe(true);
+    expect((pages[1] as Page).mirror.systems.finds.all.some((d) => d.what === "health")).toBe(true);
     at(0).hurt(70);
     at(0).finds("pistol");
     room.run(0.5);
@@ -392,7 +393,7 @@ describe("what lies on the street", () => {
   test("things lie around, the same for everybody, and come back after a while", () => {
     const { town } = room.live;
     room.run(0.6);
-    const [first] = town.supplies.all.filter((d) => d.from !== "");
+    const [first] = town.systems.finds.all.filter((d) => d.from !== "");
     if (!first) throw new Error("Nothing lies here");
     expect(town.ground.at(first.x, first.y).water).toBe(false);
     const again = new TestRoom(city, settings, 1);
@@ -400,14 +401,14 @@ describe("what lies on the street", () => {
       Object.assign(v.hero, { x: HERE.x, y: HERE.y });
     });
     again.run(1);
-    const there = again.live.town.supplies.all.find((d) => d.from === first.from);
+    const there = again.live.town.systems.finds.all.find((d) => d.from === first.from);
     expect(there).toMatchObject({ what: first.what, x: first.x, y: first.y });
     // Somebody who can use it walks over it.
     Object.assign(at(0).vitals, { health: 40 });
     at(0).finds("pistol");
     Object.assign(at(0).hero, { x: first.x, y: first.y });
     room.run(1.2);
-    const lie = () => town.supplies.all.some((d) => d.from === first.from);
+    const lie = () => town.systems.finds.all.some((d) => d.from === first.from);
     expect(lie()).toBe(false);
     expect(at(0).found?.what).toBe(first.what);
     // Nor is it there again for who reloads.
@@ -418,8 +419,8 @@ describe("what lies on the street", () => {
       Object.assign(v.hero, { x: HERE.x, y: HERE.y });
     });
     late.run(1);
-    expect(late.live.town.supplies.all.length).toBeGreaterThan(0);
-    expect(late.live.town.supplies.all.some((d) => d.from === first.from)).toBe(false);
+    expect(late.live.town.systems.finds.all.length).toBeGreaterThan(0);
+    expect(late.live.town.systems.finds.all.some((d) => d.from === first.from)).toBe(false);
     put(0, 0);
     town.now += 200;
     room.run(1);
@@ -428,11 +429,11 @@ describe("what lies on the street", () => {
 
   test("no gun lies where everybody begins", () => {
     const { town, home } = room.live;
-    expect(town.supplies.home).toEqual(home);
+    expect(town.systems.finds.home).toEqual(home);
     const isGun = (d: Drop) => d.what === "pistol" || d.what === "smg" || d.what === "shotgun";
     /** Everything round a spot, when everybody begins at `start`. */
-    const round = (x: number, y: number, start: Supplies["home"]) => {
-      const own = new Supplies(town);
+    const round = (x: number, y: number, start: Finds["home"]) => {
+      const own = new Finds(town);
       own.home = start;
       // Out of reach, so nobody takes it.
       for (const { hero } of town.guests) Object.assign(hero, { x: x + 5, y });

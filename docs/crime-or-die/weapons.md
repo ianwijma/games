@@ -260,7 +260,8 @@ Asked for on 2026-12-25. Every shop front is glass, in panes of about 3 metres, 
   street see you in there and shoot back in, next to each other. Below heat 3 they come in to arrest you.
 - **How it works:** the whole way of a bullet between the street and a shop is in `play/ways.ts`.
 - **Not glass:** the counters of a food court, the outer walls of a mall, and hotels.
-- The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in `play/indoors.ts`.
+- The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in
+  `features/glass/player.ts`.
 
 An explosion on the street does more (feedback 273 to 275):
 
@@ -278,8 +279,8 @@ An explosion on the street does more (feedback 273 to 275):
 - **Players** in the shop are cut too: half as much, and never more than 60 of 100. With friendly fire off only by a car that
   explodes.
 - **A wreck or a tree** that burns within 3 metres of a broken window can light that shop as well, but that takes a while.
-- **How it works:** `play/shards.ts`, only on the owner's device. When no page has that shop ready, everybody in it stands where
-  who comes in first would find them.
+- **How it works:** `features/glass/rules.ts`, only on the owner's device. When no page has that shop ready, everybody in it stands
+  where who comes in first would find them: `play/companyof.ts`.
 
 ## People hit back, as built
 
@@ -411,7 +412,7 @@ notice, and it is in a save.
 ## Things to pick up, as built
 
 They lie on the pavement, in about half of all parts of 80 by 80 metres, and always in the same places. Three
-minutes after somebody took one there is a new one. It is all in `play/supplies.ts`.
+minutes after somebody took one there is a new one. It is all in `features/finds/`, and how often each thing lies there is in `play/findable.ts`.
 
 | What            | How often | What it does                 |
 | --------------- | --------- | ---------------------------- |
@@ -431,7 +432,7 @@ minutes after somebody took one there is a new one. It is all in `play/supplies.
 
 - **Walk over it** and it is yours. What you cannot use stays there.
 - **A bag with the cash of a player** is the one thing you only take when you choose to (rows 342 and 417). It lies still,
-  and the rest floats. `play/supplies.ts` has the rules, and `room/bags.test.ts` plays them.
+  and the rest floats. `features/finds/rules.ts` has the rules, and `bags.test.ts` beside it plays them.
 - **No guns within 200 metres of where everybody begins**, or nobody would ever buy one.
 - **A reload brings nothing back:** a save knows what was taken.
 - **Guns for today only** (row 68) come with the day. Until then you keep what you find.

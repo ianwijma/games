@@ -88,7 +88,7 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   });
   effects.push(bang);
 
-  says(mirror, "trade", () => "the buyers");
+  says(systems.dealers, "follows", () => "the buyers");
   says(mirror, "send", (r: readonly string[]) => `sends ${r[0]}`);
   changes(must((mirror as unknown as Inner).cars.get(numbered(9))), "held", "lets go of 9");
   says(mirror, "roll", (c: Loose) => `${[7, 8, 9, 10].find((id) => numbered(id) === c)} rolls`);
@@ -97,7 +97,7 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   changes(must(systems.oil.all[0]), "old", "the oil gets wider");
   changes(numbered(10), "sunk", "10 goes down");
   says(systems.ships, "drags", (people: [], bags: []) => {
-    return `decks, with ${people.length} people and ${bags === mirror.bags ? "the" : "other"} bags`;
+    return `decks, with ${people.length} people and ${bags === mirror.systems.finds.marks ? "the" : "other"} bags`;
   });
   says(mirror, "dirty", () => "the blood");
 

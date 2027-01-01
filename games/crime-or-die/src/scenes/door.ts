@@ -18,8 +18,10 @@ import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Playing } from "../features/casino/player";
 import { Casinos } from "../features/casino/rules";
+import { Dealers } from "../features/dealers/rules";
 import { Docks } from "../features/docks/rules";
 import { FerryCars } from "../features/ferrycars/rules";
+import { Finds } from "../features/finds/rules";
 import { Hoses } from "../features/fire/rules-hoses";
 import { Spread } from "../features/fire/rules-spread";
 import { Helicopters } from "../features/helicopters/rules";
@@ -47,7 +49,6 @@ import { Blocks } from "../play/blocks";
 import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
-import { Dealers } from "../play/dealers";
 import { feels as feelsOf } from "../play/feels";
 import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
@@ -69,7 +70,6 @@ import { Sea } from "../play/sea";
 import { StationFloor } from "../play/stationfloor";
 import { StationPlan } from "../play/stationplan";
 import { StationWalk } from "../play/stationwalk";
-import { Supplies } from "../play/supplies";
 import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
@@ -194,6 +194,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.rafts.floats": "floats",
     ...{ "systems.boats.moored": "moored", "systems.boats.sailed": "sailed" },
     "systems.boats.heldAt": "heldAt",
+    // Who buys stolen things: a field of the town until it was a system.
+    "systems.dealers": "dealers",
     ...{ "systems.casinos": "casinos", "systems.casinos.table": "table" },
     ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
     // The rules have `eyes` of their own: those of each house.
@@ -203,8 +205,11 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.drivein.fronts": "fronts",
     ...{ "systems.fire.spread": "spread", "systems.fire.hoses": "hoses" },
     ...{ "systems.fire.all": "fires", "systems.fire.lines": "lines" },
+    "systems.glass": "shards",
+    // The last two only a page has.
+    ...{ "systems.finds": "supplies", "systems.finds.grabbed": "grabbed" },
+    "systems.finds.sacks": "sacks",
     // The pieces of a page, in `room/mirror/`.
-    ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
   /** `Visitor`: a player as the host knows them. */
@@ -299,6 +304,11 @@ const WITHOUT: Fields = [
   // The same for all patrol cars together: it holds nothing but the police, so nothing is hidden here. The cars themselves are in `units`.
   // As soon as it gets state of its own this line has to go.
   [Police, "patrols"],
+  // The same kinds of police once more, in rows by what they answer. Each of them is a field of the police too, `blocks` to `army`, and is in the
+  // fingerprint there. A row is made with the town and never changes, and what its order does is in every throw of the dice.
+  [Police, "flies haves kinds owners"],
+  // Three functions that the police are handed, always the same: they make the kinds, and look a car up in a list of numbers and words.
+  [Police, "lists"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.
@@ -308,7 +318,6 @@ const WITHOUT: Fields = [
   [Floors, "decks garages highways hollows"],
   [Ground, "flow piers rivers shores world"],
   [Ferries, "lines"],
-  [Dealers, "works"],
   [Travels, "stations vehicles"],
   [Concourse, "trains walk"],
   [StationPlan, "walk"],
@@ -334,7 +343,7 @@ const WITHOUT: Fields = [
   [World, "everyMall everyShop unexplored"],
   [Inside, "all burnt closed fresh gaps known left lost squares"],
   [Sea, "made"],
-  [Supplies, "parts"],
+  [Finds, "parts"],
   [Spread, "floors known"],
   [Police, "denIds floors stations"],
   [Blocks, "mouths"],
@@ -473,6 +482,8 @@ export const SHAPE: Shape = {
     if (o instanceof LiveCity) return { settings: digest(o.settings) };
     if (o instanceof Rounds) return madeBy(o);
     if (o instanceof Works) return workedOut(o);
+    // What its dice begin with was a field, and is asked of the city now.
+    if (o instanceof Finds) return { seed: o["seed"] };
     // Which pieces of the piers are gone, the first one first.
     if (o instanceof Ground) return { holes: [...(o["pieces"]?.holes.keys() ?? [])] };
     // How far they are with a station, and where you can go from every spot. With `exits` and `ready` that says when its people
@@ -512,7 +523,7 @@ const arePiersWhole = ({ ground, systems }: Town): boolean =>
 function aboutPiers(town: Town): object | undefined {
   if (arePiersWhole(town)) return undefined;
   const [berths, doors, { sturdy }] = [town["berths"], town["byWater"], town.systems.rafts];
-  return { berths: Object.fromEntries(berths), doors, sturdy, docks: town.dealers["pads"] };
+  return { berths: Object.fromEntries(berths), doors, sturdy, docks: town.systems.dealers["pads"] };
 }
 /** When the next lorry can turn in at a gate. How a yard lies follows from the map, and is worked out at the first question. */
 function busyYards(freight: Freight): Readonly<Record<string, number>> {
@@ -626,10 +637,10 @@ export const beforeBay = (den: Unit, place: number): [x: number, y: number] => {
   const bay = BAYS[place];
   return onMapOf(den, across(den, 10), bay ? (bay.b0 + bay.b1) / 2 : 0);
 };
-export type { Dealer, Pad } from "../play/dealers";
-export type { Wanted } from "../play/wanted";
+export type { Wanted } from "../features/dealers/types";
+export type { Dealer, Pad } from "../play/pads";
 /** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
-export const buyersIn = (town: Town) => town.dealers;
+export const buyersIn = (town: Town) => town.systems.dealers;
 export { temperOf, toolOf } from "../people/temper";
 /** Whoever sits in a car that somebody hit, and what they are up to now. */
 export const driversIn = (town: Town) => town.drivers;
@@ -695,7 +706,11 @@ export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: 
   return { hall, depot };
 }
 /** The bags with cash that lie somewhere, and what is in each. */
-export const bagsIn = (town: Town) => town.supplies.bags;
+export const bagsIn = (town: Town) => town.systems.finds.bags;
+/** All that lies there to pick up, where somebody took something, and a way to put something down. */
+export const findsIn = (town: Town) => town.systems.finds;
+/** The bags with cash that whoever plays there knows of, on their own page. */
+export const bagsSeen = (town: Town) => town.systems.finds.marks;
 /** The car park buildings that you can drive into. */
 export const carParks = (world: World) => world.garages.all;
 export { fencesOf } from "../traffic/fences";
@@ -721,7 +736,7 @@ export type { Plank } from "../traffic/planks";
  */
 export const waterOf = (town: Town) => ({
   get buyers() {
-    return town.dealers.all;
+    return town.systems.dealers.all;
   },
   get ferries() {
     return town.flow.ferries;
@@ -785,6 +800,8 @@ export function withoutBuses({ flow }: Town) {
 }
 /** The police want somebody this much, and know where they are. */
 export const accuse = ({ police }: Town, who: Visitor, heat: number) => police.accuse(who, heat);
+/** An officer in a station saw what this player did there. Only their own page knows that, and says it to the town. */
+export const suspected = (me: World, heat: number) => me.town.suspects(me, heat);
 /** What the police know about somebody. */
 export const fileOn = ({ police }: Town, who: Visitor) => police.fileOf(who);
 /** Every car of the police and the army, with who came in it. */
@@ -1012,7 +1029,7 @@ export function aroundThem({ near, town }: World): { x: number; y: number }[] {
     ...town.loose,
     ...near.doors.map(beforeDoor),
     ...town.flow.people.walkers,
-    ...town.supplies.all,
+    ...town.systems.finds.all,
   ];
 }
 type Rect = { a0: number; a1: number; b0: number; b1: number; less?: number };

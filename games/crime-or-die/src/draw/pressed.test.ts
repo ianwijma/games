@@ -1,8 +1,8 @@
 /** From when on a car in the press is a cube, so nobody draws the car itself any more. */
 import { expect, test } from "vitest";
-import { carOn, dealersAt, padOf } from "../play/testdealers";
+import { carOn, dealersAt, padOf } from "../features/dealers/testdealers";
 import type { World } from "../play/world";
-import { isCube } from "./dealers";
+import { isCube } from "./pressed";
 
 test("three quarters of the way, when the jaws close: only that car, and only in a press", () => {
   const [press, chop] = [padOf("press"), padOf("chop", { x: 300 })];
@@ -13,11 +13,11 @@ test("three quarters of the way, when the jaws close: only that car, and only in
   dealers.start(press, one);
   const now = () => [one, two, three].map((car) => isCube(world, car));
   expect(now()).toEqual([false, false, false]);
-  dealers.step(1.94);
+  dealers.goesOn(1.94);
   expect(now()).toEqual([false, false, false]);
-  dealers.step(0.02);
+  dealers.goesOn(0.02);
   expect(now()).toEqual([true, false, false]);
   // When it is done the cube lies beside it, and nobody asks any more.
-  dealers.step(3);
+  dealers.goesOn(3);
   expect([now(), dealers.cubes.length]).toEqual([[false, false, false], 1]);
 });

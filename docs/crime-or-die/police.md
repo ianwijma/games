@@ -266,7 +266,8 @@ A world that was saved before there were police has them at normal.
 | File                 | What                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------ |
 | `play/law.ts`        | The numbers, and what somebody's own screen has to know: heat, the circle, the bar   |
-| `play/police.ts`     | Who saw what, who calls, heat, the search, the arrest, and how many patrol cars come |
+| `play/police.ts`     | What they remember, one look of all of them in its order, and what you hear of it    |
+| `play/police/`       | The rest of it, a file for each: who sees, calls, searches, arrests, shoots and goes |
 | `play/patrol.ts`     | One patrol car with its two officers: its orders, in and out, and to the station     |
 | `play/patrol/`       | What they do in a look: `onfoot.ts`, `inside.ts`, `shooting.ts` and `driving.ts`     |
 | `play/policecars.ts` | What they drive, in the order in which it comes. A file for each: `play/policecars/` |

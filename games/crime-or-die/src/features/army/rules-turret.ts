@@ -6,9 +6,9 @@
 import { turnTo } from "../../drive/car";
 import { CANNON, trains } from "../../play/army";
 import type { Guest } from "../../play/guest";
+import type { Headquarters } from "../../play/headquarters";
 import type { Loose } from "../../play/loose";
 import { TICK } from "../../play/patroltick";
-import type { Police } from "../../play/police";
 import { BARREL_ENDS } from "../../play/shots";
 import type { Gun } from "./types";
 
@@ -25,7 +25,7 @@ export class Turret implements Gun {
   /** Whom the shell that comes now is for, when, and how far away they were. */
   private lock: { who: Guest; at: number; far: number } | null = null;
   private loaded: number;
-  constructor(private readonly police: Police) {
+  constructor(private readonly police: Pick<Headquarters, "town" | "now" | "dice">) {
     this.loaded = police.now + RELOADS / 3;
   }
 

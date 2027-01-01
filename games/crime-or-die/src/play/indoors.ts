@@ -10,6 +10,8 @@ import { Burgling } from "../features/burglary/player";
 import type { Break, Haul } from "../features/burglary/types";
 import { Playing } from "../features/casino/player";
 import type { Watched } from "../features/casino/types";
+import type { WantedCar } from "../features/dealers/types";
+import { cracks } from "../features/glass/player";
 import type { Hit } from "../features/hitlist/types";
 import { Rooms } from "../features/hotels/player";
 import { offers, talks } from "../features/jobs/player";
@@ -64,7 +66,6 @@ import { canRead, comeHome, goesInto, reads, waitsAtGo } from "./indoors/home";
 import { Lifts } from "./indoors/lifts";
 import { Selling } from "./indoors/selling";
 import { Welcome } from "./indoors/welcome";
-import { cracks } from "./indoors/windows";
 import { noLaw } from "./law";
 import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";
@@ -73,7 +74,6 @@ import type { Whereabouts } from "./signpost";
 import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, noOwn, type OwnSteps } from "./upgrades";
-import type { WantedCar } from "./wanted";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -236,7 +236,7 @@ export abstract class Indoors {
   /** Where they aim a gun from now, which way, and how far it shoots. */
   abstract readonly barrel: (Muzzle & { reach: number }) | null;
 
-  // --- Shop windows: see `indoors/windows.ts` ---
+  // --- Shop windows: see `features/glass/player.ts` ---
 
   cracks(x: number, y: number, reach: number, vx: number, vy: number): number {
     return cracks(this, x, y, reach, vx, vy);
@@ -338,7 +338,7 @@ export abstract class Indoors {
   }
   /** The cars that somebody wants today, and what is not sold yet of those. */
   get wanted(): readonly WantedCar[] {
-    return this.town.dealers.wanted.cars.filter((c) => !c.sold);
+    return this.town.systems.dealers.wanted.cars.filter((c) => !c.sold);
   }
   /** What is still to do of their own jobs of today. */
   get hits(): readonly Hit[] {
@@ -351,7 +351,7 @@ export abstract class Indoors {
   /** What they pay for the car they sit in, as it is now. Null: nobody asks for one. */
   get wish(): number | null {
     const car = carOf(this.hero);
-    return car && this.town.dealers.wish(car);
+    return car && this.town.systems.dealers.wish(car);
   }
   /** Those that stand in the garage are in the way of who walks there. */
   protected keepsCars() {

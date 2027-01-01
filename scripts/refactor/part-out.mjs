@@ -3,7 +3,8 @@
 // next section is one more plan, in `part-plans-world.mjs` or `part-plans-indoors.mjs`: each has its own owner. Functions can come out of
 // any class: those of `CityView` in `draw/view.ts` are in `part-plans-view.mjs`. There `me` is the view. Those of `Town` in `play/town.ts`
 // are in `part-plans-town.mjs`, and they get the `town`. Those of `Mirror` in `room/mirror.ts` are in `part-plans-mirror.mjs`: the `page`.
-// Those of `Patrol` in `play/patrol.ts` are in `part-plans-patrol.mjs`, and they get the `unit`.
+// Those of `Patrol` in `play/patrol.ts` are in `part-plans-patrol.mjs`, and they get the `unit`. Those of `Police` in `play/police.ts` are in
+// `part-plans-police.mjs`: the `police`.
 //
 // What is in a plan:
 //   from, of   The file and the class that the section is in. With `of: "Indoors"` it becomes a `Part<Indoors>`, that only takes the
@@ -67,6 +68,7 @@ import { PLANS as INDOORS } from "./part-plans-indoors.mjs";
 import { PLANS as MIRROR } from "./part-plans-mirror.mjs";
 import { PLANS as NEARBY } from "./part-plans-nearby.mjs";
 import { PLANS as PATROL } from "./part-plans-patrol.mjs";
+import { PLANS as POLICE } from "./part-plans-police.mjs";
 import { PLANS as SHOPS } from "./part-plans-shops.mjs";
 import { PLANS as TOWN } from "./part-plans-town.mjs";
 import { PLANS as TRAFFIC } from "./part-plans-traffic.mjs";
@@ -90,7 +92,10 @@ export function together(...lists) {
   }
   return all;
 }
-const PLANS = together(WORLD, INDOORS, VIEW, TOWN, MIRROR, TRAFFIC, NEARBY, PATROL, SHOPS);
+const PLANS = together(
+  ...[WORLD, INDOORS, VIEW, TOWN, MIRROR, TRAFFIC, NEARBY, PATROL, POLICE],
+  SHOPS,
+);
 const { SyntaxKind } = ts;
 const treeOf = (text) => ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
 const classIn = (tree, name) =>

@@ -17,6 +17,7 @@
  */
 import { BARRED, TABLE, WATCHED } from "../features/casino/wire";
 import { CRANES } from "../features/docks/wire";
+import { BAGS, DROPS } from "../features/finds/wire";
 import { FIRES, HOSES, JETS } from "../features/fire/wire";
 import { AIR } from "../features/helicopters/wire";
 import { JOB, LOCKED } from "../features/jobs/wire";
@@ -28,7 +29,6 @@ import type { Hearing, Host, PageHost, TellPart } from "./part";
 import type { Visitor } from "./visitor";
 import { AFLOAT } from "./wire/afloat";
 import { CARS, TRAILERS } from "./wire/cars";
-import { BAGS, DROPS } from "./wire/finds";
 import { CLOSED, LAW, STRIPS } from "./wire/law";
 import type { Near, Packs } from "./wire/near";
 import { WALKERS } from "./wire/people";

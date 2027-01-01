@@ -3,7 +3,8 @@
  * room asks that.
  *
  * Who asks this: the screens of the day, and every feature that wants to know whether it is day. So it has types and small questions, and
- * nothing in here changes a run. Something that nobody outside of a room asks has no place here.
+ * nothing in here changes a run. What nobody outside of a room asks has no place here, unless one of these is made of it: as `canForce` is of
+ * `PATIENCE`, and `Phase` of `PHASES`.
  */
 import type { DayNow } from "./daynow";
 import type { Rules } from "./quota";

@@ -127,7 +127,7 @@ test("the order in which a page takes a message in", () => {
     says("what sails");
     return [];
   });
-  called(mirror.supplies.all, "splice", "things to pick up");
+  called(mirror.systems.finds.all, "splice", "things to pick up");
   called(mirror.shells.pools, "splice", "fire");
   vi.spyOn(mirror, "send").mockImplementation(([k]) => {
     says(`sends ${k}`);
@@ -216,7 +216,9 @@ describe("what goes in as it is", () => {
     for (const t of [100, 101]) mirror.hear(t, quiet({ ...all, cars, jails: t } as never));
     flow.advance(101, { x0: 0, y0: 0, x1: 0, y1: 0 });
     expect(mirror.loose).toHaveLength(2);
-    expect(mirror.supplies.all).toEqual([{ ...must(all.drops[0]), much: 0, from: "", shop: 0 }]);
+    expect(mirror.systems.finds.all).toEqual([
+      { ...must(all.drops[0]), much: 0, from: "", shop: 0 },
+    ]);
     expect(mirror.shells.pools).toMatchObject([{ by: null, left: 3 }]);
     expect(mirror.controls([60, 40]).r).toEqual([]);
     mirror.forget();
@@ -229,7 +231,7 @@ describe("what goes in as it is", () => {
     const pool = { ...near(4, 1), h: 0, left: 3, wide: 2, mine: true };
     const drop = { id: 1, what: "health" as const, ...near(2, 1), h: 0 };
     own.hears(101, { drops: [drop], pools: [pool, { ...pool, mine: false }] });
-    expect(own.mirror.supplies.all).toEqual([{ ...drop, much: 0, from: "", shop: 77 }]);
+    expect(own.mirror.systems.finds.all).toEqual([{ ...drop, much: 0, from: "", shop: 77 }]);
     const { mine, ...fire } = pool;
     expect(own.mirror.shells.pools).toEqual([
       { ...fire, by: own.me, shop: 77 },
@@ -1226,7 +1228,7 @@ describe("after a night", () => {
     const { mirror, me } = own;
     const [clean, overnight, forgets, back] = [
       vi.spyOn(mirror.mess, "clean"),
-      vi.spyOn(mirror.dealers, "overnight"),
+      vi.spyOn(mirror.systems.dealers, "overnight"),
       vi.spyOn(mirror.systems.callers, "forgets"),
       vi.spyOn(mirror.stands, "bringBack"),
     ];

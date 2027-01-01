@@ -1,13 +1,11 @@
 /**
  * Who is here: who looks at a spot from the closest by, who sits in which car and whether one more fits, and what a car was before. Also
- * what somebody earns, for a jump or for all that they broke at once, and the bag with cash that they leave. How a combo pays is in
- * `play/combo.ts`. No screen.
+ * what somebody earns, for a jump or for all that they broke at once. How a combo pays is in `play/combo.ts`. No screen.
  */
 import { seatsIn } from "../../drive/vehicles";
 import type { Body } from "../../traffic/body";
 import { isTank } from "../army";
 import { type Hit, jumpOf } from "../combo";
-import type { BagMark, Drop } from "../drop";
 import { placeOf, tuneOf } from "../garage";
 import { carOf, type Guest } from "../guest";
 import type { Loose } from "../loose";
@@ -95,7 +93,7 @@ export function putOut(town: Town, car: Loose) {
 }
 /** On a hook, or in the hands of a buyer. */
 export function isHeld(town: Town, c: Loose): boolean {
-  return town.dealers.has(c) || town.guests.some((g) => g.holds(c));
+  return town.systems.dealers.holds(c) || town.guests.some((g) => g.holds(c));
 }
 /** Money for who did it. When there is only one, it was them. `found`: somebody else earned it before. */
 export function earn(
@@ -113,33 +111,6 @@ export function earn(
   town.show({ kind: "money", x, y, h: 0, size: much });
 }
 
-/**
- * All they have on them falls there, in a bag (row 342): they put it down, or `lost`, because nobody helped them up. It
- * remembers whose it was.
- */
-export function leaveBag(
-  town: Town,
-  who: Guest,
-  much: number,
-  x: number,
-  y: number,
-  _lost = false,
-) {
-  if (much <= 0) return;
-  const { shop, away, hero } = who;
-  // On a train or a platform nobody could go back for it, so there it ends up on the street.
-  const under = away && shop === 0;
-  const at = under ? { ...town.ground.pavement(x, y), h: 0 } : { x, y, h: hero.h };
-  town.supplies.drop("cash", at, { much, shop, of: who, whose: who.id });
-}
-/** They pick up this bag. */
-export function grab(town: Town, who: Guest, bag: Drop) {
-  town.supplies.grab(who, bag.id);
-}
-/** Where all the bags lie, for the maps and for Navigate: everybody knows of them, however far. */
-export function bags(town: Town): readonly BagMark[] {
-  return town.supplies.bagsFor(town.guests[0]);
-}
 /** What was built into a car of the team. Any other car has nothing. */
 export function tuned(town: Town, { from }: Loose): Tune {
   const place = placeOf(from);

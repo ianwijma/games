@@ -8,11 +8,11 @@ import { HANDS_OFF, inBox, type Steering, speedOf } from "../../drive/car";
 import { vehicleOf } from "../../drive/vehicles";
 import { between, type Spot } from "../../play/between";
 import { along, noHands, steer, type Way } from "../../play/chase";
-import { MAT, type Pad } from "../../play/dealers";
 import { takenBy } from "../../play/drivers";
 import { type Guard, goHome, guardAt } from "../../play/guards";
 import { carOf, type Guest } from "../../play/guest";
 import type { Loose } from "../../play/loose";
+import { MAT, type Pad } from "../../play/pads";
 import type { Town } from "../../play/town";
 import { bankDoor, banksOf } from "../../shops/bank";
 import { strollFrom } from "../../traffic/ways";
@@ -113,10 +113,12 @@ export class CashVan implements Running, Haul {
   /** The closest chop shop that is a bit of a drive away. */
   private dropOff(): Pad | null {
     const { van, town } = this;
-    const all = town.dealers.all
+    const all = town.systems.dealers.all
       .filter((p) => p.what === "chop" && between(p, van) < 2600)
       .sort((a, b) => between(a, van) - between(b, van));
-    return all.find((p) => between(p, van) > FAR_ENOUGH) ?? all[0] ?? town.dealers.all[0] ?? null;
+    return (
+      all.find((p) => between(p, van) > FAR_ENOUGH) ?? all[0] ?? town.systems.dealers.all[0] ?? null
+    );
   }
 
   get step(): JobStep {

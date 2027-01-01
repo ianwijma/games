@@ -534,7 +534,7 @@ describe("a loose car", () => {
         me.machines.holds = c;
       },
       ({ mirror, c }) => {
-        vi.spyOn(mirror.dealers, "has").mockImplementation((o) => o === c);
+        vi.spyOn(mirror.systems.dealers, "holds").mockImplementation((o) => o === c);
       },
     ];
     for (const theirs of ways) {

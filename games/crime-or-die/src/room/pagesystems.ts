@@ -31,10 +31,13 @@ import { BoatsOnPage } from "../features/boats/page";
 import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { CasinosOnPage } from "../features/casino/page";
+import { DealersOnPage } from "../features/dealers/page";
 import { DocksOnPage } from "../features/docks/page";
 import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
+import { FindsOnPage } from "../features/finds/page";
 import { FiresOnPage } from "../features/fire/page";
+import { Glass } from "../features/glass/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { JobsOnPage } from "../features/jobs/page";
@@ -76,6 +79,8 @@ export interface PageSystems extends Systems {
   readonly warehouses: WarehousesOnPage;
   readonly boats: BoatsOnPage;
   readonly fire: FiresOnPage;
+  readonly dealers: DealersOnPage;
+  readonly finds: FindsOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -109,6 +114,9 @@ export const PAGE_CLASSES: {
   ragdolls: Ragdolls,
   drivein: DriveIn,
   fire: FiresOnPage,
+  glass: Glass,
+  dealers: DealersOnPage,
+  finds: FindsOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
@@ -149,7 +157,7 @@ export type PictureStep = (
  * a car that is sold is gone.
  */
 export const FOLLOWS: readonly PageStep[] = [
-  (page) => page.trade(),
+  (page) => page.systems.dealers.follows(),
   (page) => page.leftWheel(),
   (page) => page.leftSeat(),
   (page) => page.systems.docks.follows(),
@@ -159,7 +167,7 @@ export const FOLLOWS: readonly PageStep[] = [
   (page) => page.systems.oil.follows(),
   (page) => page.depths.follows(),
   // Not the people: where they are comes in. The bags of a page are in no list of its town.
-  (page) => page.systems.ships.drags([], page.bags),
+  (page) => page.systems.ships.drags([], page.systems.finds.marks),
   (page) => page.dirty(),
   (page) => page.fades(),
 ];
@@ -201,6 +209,6 @@ export const NIGHTS: readonly PageStep[] = [
   (page) => page.effects.splice(0),
   (page) => page.systems.shells.overnight(),
   (page) => page.mess.clean(),
-  (page) => page.dealers.overnight(),
+  (page) => page.systems.dealers.overnight(),
   (page) => page.systems.callers.forgets(),
 ];

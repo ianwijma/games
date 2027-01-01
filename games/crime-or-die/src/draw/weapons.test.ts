@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
 import { FLEET, vehicleOf } from "../drive/vehicles";
+import { drawFinds } from "../features/finds/draw";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
@@ -21,10 +22,11 @@ import type { World } from "../play/world";
 import { FINDS } from "../shops/finds";
 import type { Flow } from "../traffic/flow";
 import { LOOKS } from "./armlooks";
-import { drawAim, drawFinds, drawFlame, drawGun, drawPools, drawShells, drawShots } from "./arms";
+import { drawAim, drawFlame, drawPools, drawShells, drawShots } from "./arms";
 import { gunner } from "./folk/armed";
 import { figure } from "./folk/figure";
 import type { Blow } from "./folk/pose";
+import { drawGun } from "./gun";
 import type { Layers } from "./layers";
 import type { Life } from "./life";
 import { drawLean } from "./seats";
@@ -181,7 +183,7 @@ test("everything that lies on the street", () => {
   const drawn = FINDS.map((what) => {
     const all = [{ id: 4, what, x: 5, y: 3, h: 1, shop: 0, much: 90, from: "" }];
     const { life, code } = page();
-    drawFinds(life, flow, worldOf({ town: { supplies: { all } } }), 2.2);
+    drawFinds(life, flow, worldOf({ town: { systems: { finds: { all } } } }), 2.2);
     return [what, code()];
   });
   holds("on the street", Object.fromEntries(drawn));

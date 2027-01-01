@@ -401,7 +401,7 @@ night is one in `NIGHTS`. Do not make another way.
 - **`Day` grows.** Who needs more than it has adds it to `play/theday.ts`, and to `dayOf` in `room/game.ts`: the only reason to edit that file.
 - **`HEIRS` is walked after every night,** in the same city and in another one. `isSame` says which of the two it is.
 - **`LineNow` grows too,** the same way: see `room/linepart.ts`.
-- Still by name: `supplies.home` of the finds and cash bags (X33), in `renew` and `begins` of `room/city.ts`.
+- By name, and that stays: `systems.finds.home`, in the constructor, `renew` and `begins` of `room/city.ts`. Where everybody begins is of the city.
 
 **The round.** `room/game.ts` and `room/page.ts` know no feature by name, and you edit neither. `newfeature.test.ts` is red when one of them calls a part by its name.
 **One exception:** when `Day` grows, `dayOf` in `room/game.ts` has to fill in what is new. That is about the day, and not about you. What a feature has there:
@@ -491,6 +491,7 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
   `player.ts`? Put them together by hand in step 2, letter by letter, in a commit of its own. Then the run only moves whole files.
 - **It cannot take something out of a file without imports that still uses it** ("has no imports to add to"). Make that small file by hand in step 2, as `play/limp.ts` of the ragdolls.
 - **Does the run take a file away from the one that loaded its sheet?** Then the proof says "Not the same". Let both halves load the sheet for the run, and take the line that is too much out in the commit after it.
+  Does another feature wear that sheet too, as the message on the phone of a job does with that of the day? Then it is of neither: `Board.tsx` loads it itself, at the same place, in a commit before the run.
 - **With the formatter the tree of the run is another one than without it.** Say in the text of the pull request which of the two you give, or a reviewer who makes the run again finds a difference.
 
 **Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
@@ -572,6 +573,12 @@ diff -r <the one folder> <the other> && echo the same
 **A sheet: was yours on the screen at all?** `same-styles.mjs` only compares what a walk of it has on the screen. Until #628 nobody cheated in one, so "the same" said nothing about the sheet of who stares at you in a casino. After a run ask `grep -rl 'cod-<yours>' <out>/head | wc -l`. With 0, let the game say that it is so: `whoStares` in that file gives the player an answer, and the real page draws it. Then change one pixel in the built sheet, and
 see it red.
 
+**Ask it rule by rule:** `same-sheets.mjs --base <commit> --of <your sheets>` names each rule of yours that met nothing. The day (X32) had none of its screens in there, and now 91 of its 94 rules meet something. How to add a
+stop or a scene, and what needs a friend: [the README](../../../scripts/refactor/README.md#cut-a-style-sheet-or-load-it-at-another-place).
+
+**A comparison can be green without you in it.** A name of a scene that does not exist is no error: the day asked for `indoors/days`, and every byte was the same, in three scenes without a day. So count the scenes, and look
+whether what is yours was there.
+
 **The speed, on a machine with others on it:** one run of old and then one of new says nothing. The police got +20% that way, and the old one differed 16% from itself. Let three play the same evening in turns, old, old once more
 and new, in the bundle and on one core with `taskset -c 9`, as `same-police.mjs --speed` does from #638 on. After 95 turns it was -2.0%, and old against old 0.4%. Give both numbers.
 
@@ -620,6 +627,11 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 - **After `npm ci` look whether `node_modules/.bin/biome` is there.** On one machine it left 19 packages out without an error, and then the lint said nothing.
 - **A getter on `Indoors` or `World` that only hands on** what your part keeps can go: who asked it asks the part, as `me.rooms.kick`. The field of the part stays.
 - **Look whether the name of your new file is free, before you write it.** `play/docks.ts` was there already, about something else: where boats are sold.
+  (That one is `features/dealers/rules-docks.ts` now.)
+- **A type or a small question of your part that half of the game takes** goes to a small file in `play/` before the run, with a name that says what it is: a mat and who it is of is `play/pads.ts`,
+  and not "what is left of the buyers".
+- **`vi.mock` is invisible to the planter.** A test with it is not run for a planted mistake, unless it gets a process of its own. Make a small real city, with the one thing in it that you ask about.
+- **A test about the edge of a tick** asks right before it and right after it. Exactly on the tick it is a matter of rounding.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
 - **You say that something has no test?** Search for the name of the function in all tests, and not for a file with its name. The wheel of a boat (X10) was tested in `wheel.test.ts`, with that of a car, and got the same tests twice.
 - **`UNORDERED` of `scenes/door.ts` asks where a field is shown.** State that `MOVED` puts back in the town keeps its word in the line of `Town`. A line for your own class does nothing there, and then the scenes are red by the order of a set.

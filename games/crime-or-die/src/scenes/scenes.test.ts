@@ -310,13 +310,30 @@ describe("a fingerprint", () => {
       typeof v === "object" && v !== null && "page" in v && v.page === mirror;
     const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));
     // In `room/mirror/`. One that becomes a system of the page goes out of this list.
-    expect(pieces.map(([name]) => name).sort()).toEqual(["finds", "street", "traffic"]);
+    expect(pieces.map(([name]) => name).sort()).toEqual(["street", "traffic"]);
     const before = look(on);
     for (const [name, piece] of pieces) {
       piece.added = 1;
       const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
       expect(seen, name).toEqual([expect.stringMatching(`^sees\\.p0\\.${name}\\b`)]);
       Reflect.deleteProperty(piece, "added");
+    }
+    expect([...fieldsOf(before, look(on))]).toEqual([]);
+  });
+
+  /** The finds were a piece of a page. With their old name from before, `MOVED` shows all of the system, and not only what it has today. */
+  test("has whatever somebody adds to a system that has its old name there", () => {
+    const on = busy();
+    const before = look(on);
+    for (const [{ systems }, field] of [
+      [on.town, "town"],
+      [on.page(0).mirror, "sees.p0"],
+    ] as const) {
+      const own = systems.finds as unknown as Record<string, unknown>;
+      own.added = 1;
+      const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
+      expect(seen).toEqual([`${field}.supplies.added`]);
+      Reflect.deleteProperty(own, "added");
     }
     expect([...fieldsOf(before, look(on))]).toEqual([]);
   });

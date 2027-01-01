@@ -84,8 +84,9 @@ test("bodies, fires and what lies on deck go along with the ship (feedback 341)"
   const [fx, fy] = ship.toMap(...(ship.toShip(hero.x, hero.y) as [number, number]));
   const fire = { x: fx, y: fy, h: SHIP.deck, left: 1000, by: null, shop: 0, wide: 1.6 };
   town.shells.pools.push(fire);
-  town.supplies.drop("bullets", { x: fx + 1, y: fy, h: SHIP.deck });
-  const drop = town.supplies.all[town.supplies.all.length - 1] as (typeof town.supplies.all)[0];
+  const { finds } = town.systems;
+  finds.drop("bullets", { x: fx + 1, y: fy, h: SHIP.deck });
+  const drop = finds.all[finds.all.length - 1] as (typeof finds.all)[0];
   room.run(1);
 
   /** Where everything lies on the deck, on the owner's device and on the page of who plays. */
@@ -95,7 +96,7 @@ test("bodies, fires and what lies on deck go along with the ship (feedback 341)"
   const lie = () => {
     const body = doll();
     const flame = page.shells.pools.find((p) => !p.behind && Math.abs(p.h - SHIP.deck) < 0.5);
-    const kit = page.supplies.all.find((d) => d.id === drop.id);
+    const kit = page.systems.finds.all.find((d) => d.id === drop.id);
     if (!body || !flame || !kit) throw new Error("Something is gone");
     return {
       "the fire": ship.toShip(fire.x, fire.y),

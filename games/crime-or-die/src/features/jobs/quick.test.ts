@@ -241,9 +241,9 @@ describe("Compact Cars", () => {
     Object.assign(car, { x: px, y: py, vx: 0, vy: 0, spin: 0 });
     t.run(0.3);
     const before = [t.a.score, t.b.score];
-    const pad = t.town.dealers.at(car);
+    const pad = t.town.systems.dealers.at(car);
     expect(pad?.what).toBe("press");
-    if (pad) t.town.sell(car, pad);
+    if (pad) t.town.systems.dealers.sell(car, pad);
     t.a.hero.car = null;
     t.run(0.3);
     expect(t.jobs.now).toMatchObject({ brought: 1, got: 0, lost: 0 });
@@ -257,10 +257,10 @@ describe("Compact Cars", () => {
     one.damage = 100;
     t.run(0.3);
     expect(t.jobs.now?.lost).toBe(1);
-    const press = t.town.dealers.all.find((p) => p.what === "press");
+    const press = t.town.systems.dealers.all.find((p) => p.what === "press");
     if (press) Object.assign(two, { x: press.x, y: press.y });
     t.run(0.2);
-    if (press) t.town.sell(two, press);
+    if (press) t.town.systems.dealers.sell(two, press);
     t.run(27);
     expect(t.jobs.now).toMatchObject({ phase: "over", brought: 1 });
   });

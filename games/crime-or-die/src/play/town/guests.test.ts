@@ -243,7 +243,7 @@ test("they sit down beside who drives, and everybody gets out of a car that is g
 test("a car hangs on a hook, or somebody buys it", () => {
   const { town, player, make } = start();
   const car = make();
-  const bought = vi.spyOn(town.dealers, "has").mockReturnValue(false);
+  const bought = vi.spyOn(town.systems.dealers, "holds").mockReturnValue(false);
   player();
   expect(town.isHeld(car)).toBe(false);
   bought.mockReturnValue(true);
@@ -298,28 +298,28 @@ test("an officer earns nothing, and neither does who lies there", () => {
 test("what only counts for who keeps count of all of them does nothing here", () => {
   const { town, player, show } = start();
   const { guest, earned } = player();
-  const before = JSON.stringify([town.wallet, town.garage, town.supplies.bags]);
+  const before = JSON.stringify([town.wallet, town.garage, town.systems.finds.bags]);
   town.pay(5);
   town.lose(5);
   town.ends("car");
-  town.rob("bob");
+  town.systems.finds.rob("bob");
   town.systems.banks.deposit();
   town.spends(5);
   town.deals(1, { what: "buy", stock: 2 });
   expect(town.betters("cars", 1)).toBe(false);
   expect([show.mock.calls, earned.mock.calls, town.guests]).toEqual([[], [], [guest]]);
-  expect(JSON.stringify([town.wallet, town.garage, town.supplies.bags])).toBe(before);
+  expect(JSON.stringify([town.wallet, town.garage, town.systems.finds.bags])).toBe(before);
 });
 
 test("what they had falls there in a bag, with whose it is, and on a train it ends up on the pavement", () => {
   const { town, player } = start();
-  const drop = vi.spyOn(town.supplies, "drop").mockImplementation(() => {});
+  const drop = vi.spyOn(town.systems.finds, "drop").mockImplementation(() => {});
   const pavement = vi.spyOn(town.ground, "pavement").mockReturnValue({ x: 1, y: 2 });
   player();
   const falls = (more: object, much = 300.4) => {
     drop.mockClear();
     const { guest } = player(0, 0, { id: "bob", ...more }, { h: 6 });
-    town.leaveBag(guest, much, X, Y, true);
+    town.systems.finds.leaveBag(guest, much, X, Y, true);
     return { guest, calls: drop.mock.calls };
   };
   for (const [more, at] of [
@@ -352,15 +352,15 @@ test("what they had falls there in a bag, with whose it is, and on a train it en
 
 test("a bag is picked up by its number, and the first who plays here sees which are theirs", () => {
   const { town, player } = start();
-  const grab = vi.spyOn(town.supplies, "grab").mockReturnValue(true);
+  const grab = vi.spyOn(town.systems.finds, "grab").mockReturnValue(true);
   const marks = [{ id: 4, x: 1, y: 2, much: 3, mine: true }];
-  const bags = vi.spyOn(town.supplies, "bagsFor").mockReturnValue(marks);
-  expect(town.bags).toBe(marks);
+  const bags = vi.spyOn(town.systems.finds, "bagsFor").mockReturnValue(marks);
+  expect(town.systems.finds.marks).toBe(marks);
   const [ann, bob] = [player().guest, player().guest];
-  expect(town.bags).toBe(marks);
+  expect(town.systems.finds.marks).toBe(marks);
   expect(bags.mock.calls).toEqual([[undefined], [ann]]);
   expect(bags.mock.calls[1]?.[0]).toBe(ann);
-  town.grab(bob, { id: 4 } as Drop);
+  town.systems.finds.picksUp(bob, { id: 4 } as Drop);
   expect(grab.mock.calls).toEqual([[bob, 4]]);
   expect(grab.mock.calls[0]?.[0]).toBe(bob);
 });

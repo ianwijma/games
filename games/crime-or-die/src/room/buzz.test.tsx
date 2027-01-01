@@ -5,8 +5,10 @@
  */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Run } from "../play/run";
-import { type Buzz, BuzzCard, useBuzz } from "./buzz";
+import { useBuzz } from "./buzz";
 import pins from "./buzz.json";
+import { BuzzCard } from "./buzzcard";
+import type { Buzz } from "./card";
 import type { RoomPage } from "./page";
 import { onScreen, people, runOf } from "./testdayscreen";
 

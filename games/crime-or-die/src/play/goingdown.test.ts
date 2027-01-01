@@ -33,7 +33,7 @@ const start = () => {
     me.friends = [bo];
   };
   const ends = vi.spyOn(me.town, "ends").mockImplementation(() => {});
-  const bag = vi.spyOn(me.town, "leaveBag").mockImplementation(() => {});
+  const bag = vi.spyOn(me.town.systems.finds, "leaveBag").mockImplementation(() => {});
   const step = () => own.run(STEP / 2);
   return { ...own, waits, ends, bag, step };
 };

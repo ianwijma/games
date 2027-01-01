@@ -8,7 +8,7 @@ import type { RealtimeBoardProps } from "@games/realtime";
 import type { AppPart, Hands } from "../designer/apppart";
 import type { Wants } from "../features/jobs/types";
 import type { Run } from "../play/run";
-import type { Buzz } from "./buzz";
+import type { Buzz } from "./card";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./head";
 import type { JobCall } from "./jobcall";

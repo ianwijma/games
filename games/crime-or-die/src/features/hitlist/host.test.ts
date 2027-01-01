@@ -17,9 +17,9 @@ import type { City } from "../../map/types";
 import { numberOfArm } from "../../people/arms";
 import { aimOf, MOST_AIMS } from "../../play/aimed";
 import type { Loose } from "../../play/loose";
+import { MODELS } from "../../play/models";
 import { PLAIN } from "../../play/testspot";
 import { hasTill } from "../../play/tills";
-import { MODELS } from "../../play/wanted";
 import { LiveCity } from "../../room/city";
 import type { Visitor } from "../../room/visitor";
 import { sortOf } from "../../shops/sorts";
@@ -350,7 +350,7 @@ describe("a car", () => {
       nr: 1,
       cars: names.map((name) => ({ name, colour: [1, 2, 3], price: 1, sold: false, area: "" })),
     });
-    Object.assign(live.town.dealers, { wanted: wanted(others.map((m) => m.name)) });
+    Object.assign(live.town.systems.dealers, { wanted: wanted(others.map((m) => m.name)) });
     for (const seed of [1, 2, 3]) {
       const hit = must(aims.again(hitOf("wreck"), ann, [], diceOf(seed)));
       expect(hit.name).toBe(must(one).name);
@@ -358,7 +358,7 @@ describe("a car", () => {
       expect([car.vehicle.name, car.colour]).toEqual([hit.name, hit.colour]);
       expect([hit.x, hit.y]).toEqual([Math.round(car.x), Math.round(car.y)]);
     }
-    Object.assign(live.town.dealers, { wanted: wanted(MODELS.map((m) => m.name)) });
+    Object.assign(live.town.systems.dealers, { wanted: wanted(MODELS.map((m) => m.name)) });
     expect(aims.again(hitOf("wreck"), ann, [], diceOf(1))?.kind).toBe("parcel");
   });
 
@@ -433,7 +433,7 @@ describe("from one door to another one", () => {
       { x: far, y: 0 },
     ] as House[]);
     vi.spyOn(live.town.ground, "pavement").mockImplementation((x, y) => ({ x, y }));
-    vi.spyOn(live.town.supplies, "isFree").mockReturnValue(true);
+    vi.spyOn(live.town.systems.finds, "isFree").mockReturnValue(true);
     const from = vi.fn(() => (way === null ? null : [0, 0, 300, 0, 300, way - 300]));
     const to = vi.fn(() => ({ from }));
     aims["streets"] = { of: live.city, all: { to } as never };
@@ -481,7 +481,7 @@ describe("from one door to another one", () => {
     // The text, where it begins, and then every goal.
     expect(dice.times).toBe(1 + 1 + 120);
     between(t, 900, 1000);
-    const free = vi.spyOn(t.live.town.supplies, "isFree").mockReturnValue(false);
+    const free = vi.spyOn(t.live.town.systems.finds, "isFree").mockReturnValue(false);
     free.mockClear();
     expect(parcel(t, throws(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.9))).toMatchObject({ x: 0 });
     expect(free.mock.calls).toEqual(Array(9).fill([0, 0, 5]));

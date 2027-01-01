@@ -17,7 +17,7 @@ import { STRENGTHS } from "../play/law";
 import { COUNTS } from "../play/lives";
 import { DIFFICULTIES, GROWTHS, LENGTHS } from "../play/quota";
 import { PHASES } from "../play/run";
-import { wishOf } from "../play/wanted";
+import { wishOf } from "../play/wished";
 import { BREAKS } from "../shops/pieces";
 import { OWN, SHARED } from "../shops/upids";
 import { WAITS } from "./acts/rules";
@@ -105,7 +105,7 @@ describe("a save with everything in it", () => {
     expect(town.systems.rafts.all.map((r) => [...r.planks.keys()])).toEqual([
       ["pier:0:0:0:0", "pier:0:0:1:0"],
     ]);
-    expect(town.supplies.bags.map((b) => [b.much, b.whose])).toEqual([
+    expect(town.systems.finds.bags.map((b) => [b.much, b.whose])).toEqual([
       [450, "p1"],
       [80, undefined],
     ]);

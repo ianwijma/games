@@ -10,6 +10,7 @@
 import { STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft } from "../drive/heft";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
+import type { WantedCar } from "../features/dealers/types";
 import type { JobId } from "../features/jobs/types";
 import type { House } from "../map/finder";
 import { hashText } from "../map/num";
@@ -30,8 +31,8 @@ import type { Muzzle } from "../play/muzzle";
 import { isParked } from "../play/parked";
 import { HEIRS } from "../play/systems";
 import { noOwn } from "../play/upgrades";
-import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { further, isAtStreet, leaves } from "../play/ways";
+import { AROUND, whichOf, wishOf } from "../play/wished";
 import { isHall, shopId } from "../shops/company";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import type { Unit } from "../shops/unit";
@@ -138,7 +139,7 @@ export class LiveCity {
   ) {
     [this.flow, this.town] = this.build();
     this.home = this.start();
-    this.town.supplies.home = this.home;
+    this.town.systems.finds.home = this.home;
   }
   /** A town in which nothing happened yet. */
   private build(): [Flow, OpenTown] {
@@ -180,7 +181,7 @@ export class LiveCity {
   begins(place: number) {
     this.place = place;
     this.home = this.start();
-    this.town.supplies.home = this.home;
+    this.town.systems.finds.home = this.home;
   }
   /** A city without anything that happened in it, and everybody at the beginning. `isSame`: it is the one of yesterday. */
   private renew(isSame: boolean) {
@@ -188,7 +189,7 @@ export class LiveCity {
     [this.flow, this.town] = this.build();
     for (const inherit of HEIRS) inherit(this.town, old, isSame);
     this.home = this.start();
-    this.town.supplies.home = this.home;
+    this.town.systems.finds.home = this.home;
     this.log.length = 0;
     this.jets = [];
     const all = [...this.guests].map(([id, v]) => ({ id, v, kept: this.keep(v) }));
@@ -639,12 +640,6 @@ export class LiveCity {
     // Whoever sits in the back of a patrol car gets in and out of nothing.
     if (v.law.cuffs && (r[0] === "in" || r[0] === "along" || r[0] === "off")) return;
     handle(this, v, r);
-  }
-  /** All they have on them lies there now, in a bag. */
-  empty(v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {
-    this.town.leaveBag(v, v.money, x, y);
-    if (lost) v.tally.lost += Math.round(v.money);
-    v.money = 0;
   }
   /** Metres from where somebody is here to where they were when they hit. In a fast car that is a lot more. */
   armOf({ hero }: Visitor): number {

@@ -17,11 +17,11 @@
  * It loads style sheets, so `Board.tsx` has to import this one below its others.
  */
 import { bank } from "../features/banks/hud";
+import { wish } from "../features/dealers/hud";
 import { hits } from "../features/hitlist/hud";
 import { till } from "../features/holdups/hud";
 import { call, talk } from "../features/jobs/hud";
 import type { BoardPart, Says } from "./boardpart";
-import { wish } from "./boardparts/crime";
 import { message, morning, nightLine, notices, report, saves } from "./boardparts/day";
 import { friendlyFire } from "./boardparts/friendly";
 import { lines } from "./boardparts/lines";
