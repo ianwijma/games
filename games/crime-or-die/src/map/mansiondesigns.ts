@@ -1,7 +1,7 @@
 /**
  * The eleven houses of the rich island and the small buildings in their gardens (rows 502 and 512). Everything is in metres, as in part 12
  * of docs/crime-or-die/research/57-mansions-and-their-plots.md: from the left and from the front, seen from the street. What they look like
- * is in `draw/art.ts` under the same name. Where they stand, and what is round them, is in `mansions.ts`.
+ * is in `draw/paint/mansions.ts` under the same name. Where they stand, and what is round them, is in `mansions.ts`.
  *
  * A part that hangs in the air has `low`. You walk and drive under it, so a court behind one is a real court.
  */

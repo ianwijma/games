@@ -9,9 +9,9 @@ import { hash, unit } from "../map/num";
 import type { Loose } from "../play/loose";
 import { type Crest, fades, GRID, LASTS, MOST_SWELLS, type Sea, SWELLS } from "../play/sea";
 import type { Town } from "../play/town";
-import { SURFACE } from "./art";
 import type { Bounds, Packer, Program } from "./gl";
 import type { Colour, Solids } from "./solids";
+import { SURFACE } from "./surfaces";
 
 /** Cells along one side of the picture that says where land keeps the waves away. It repeats, so it goes along with the camera. */
 const SIDE = 64;

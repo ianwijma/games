@@ -5,10 +5,10 @@
 import { hash, hashText, unit } from "../map/num";
 import type { Rafts } from "../play/rafts";
 import { cornersOf, isOn, type Plank, type Planks, RIM } from "../traffic/planks";
-import { SURFACE } from "./art";
 import type { Bounds, Packer } from "./gl";
 import type { Life } from "./life";
 import { type Colour, PATTERN } from "./solids";
+import { SURFACE } from "./surfaces";
 
 const NO_ZONE = 255;
 /** Metres outside of the screen that one still counts. */
@@ -57,7 +57,7 @@ const [WET, FRESH, OLD]: [Colour, Colour, Colour] = [
   [214, 168, 112],
   [122, 88, 62],
 ];
-/** As the planks of a pier that still stands: see `SURFACE.planks` in `draw/art.ts`. */
+/** As the planks of a pier that still stands: see `SURFACE.planks` in `draw/surfaces.ts`. */
 const DECK: Colour = [124, 92, 68];
 /** The parts of piers that float around, with their boards across and a beam along every side: see `play/rafts.ts`. */
 export function drawRafts(life: Life, rafts: Rafts, view: Bounds) {
