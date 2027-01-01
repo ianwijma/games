@@ -45,7 +45,7 @@
   "src/room/health.test.ts": 31,
   "src/room/inside.test.ts": 30,
   "src/map/journey.test.ts": 29,
-  "src/room/bags.test.ts": 28,
+  "src/features/finds/bags.test.ts": 28,
   "src/sound/ears.test.ts": 28,
   "src/room/police.test.ts": 27,
   "src/scenes/round.test.ts": 27,

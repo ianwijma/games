@@ -401,7 +401,7 @@ night is one in `NIGHTS`. Do not make another way.
 - **`Day` grows.** Who needs more than it has adds it to `play/theday.ts`, and to `dayOf` in `room/game.ts`: the only reason to edit that file.
 - **`HEIRS` is walked after every night,** in the same city and in another one. `isSame` says which of the two it is.
 - **`LineNow` grows too,** the same way: see `room/linepart.ts`.
-- Still by name: `supplies.home` of the finds and cash bags (X33), in `renew` and `begins` of `room/city.ts`.
+- By name, and that stays: `systems.finds.home`, in the constructor, `renew` and `begins` of `room/city.ts`. Where everybody begins is of the city.
 
 **The round.** `room/game.ts` and `room/page.ts` know no feature by name, and you edit neither. `newfeature.test.ts` is red when one of them calls a part by its name.
 **One exception:** when `Day` grows, `dayOf` in `room/game.ts` has to fill in what is new. That is about the day, and not about you. What a feature has there:

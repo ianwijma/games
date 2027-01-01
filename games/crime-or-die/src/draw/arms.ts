@@ -1,4 +1,4 @@
-/** Guns, what comes out of them, fire on the street, and what lies there to pick up. */
+/** What comes out of guns, and fire on the street. One gun: `gun.ts`. What lies there to pick up: `features/finds/draw.ts`. */
 import { ARMS, type ArmId, armOf, comesDown, type Flying, numberOfArm } from "../people/arms";
 import { FLASH, MUZZLE } from "../play/fight";
 import { carOf } from "../play/guest";
@@ -7,34 +7,13 @@ import type { Muzzle } from "../play/muzzle";
 import { FUSE, fuseOf, highAt, POOL, type Shell, spotOf, wideOf } from "../play/shells";
 import { outOf } from "../play/shots";
 import type { World } from "../play/world";
-import type { Find } from "../shops/finds";
 import type { Flow } from "../traffic/flow";
-import { BRASS, DARK, LOOKS, OLIVE, RED, STEEL } from "./armlooks";
+import { BRASS, DARK, OLIVE, RED, STEEL } from "./armlooks";
 import { flames, puff } from "./blast";
 import { drawOutside } from "./burning";
+import { drawGun } from "./gun";
 import type { Layers } from "./layers";
 import { type Colour, PATTERN, type Solids } from "./solids";
-
-/**
- * A gun from `a` metres ahead on, `b` to the side and `z` high. `turn`: of the barrels of a minigun, in radians. What each looks like is in
- * `armlooks.ts`.
- */
-export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k = 1, turn = 0) {
-  const look = LOOKS[id];
-  if (!look) return;
-  const { size, colour, more } = look;
-  const [long, half] = [size[0] * k, (size[1] * k) / 2];
-  const part = (from: number, to: number, wide: number, high: number, c: Colour, light = false) =>
-    o.box(
-      [a + from * k, a + to * k],
-      [b - half * wide, b + half * wide],
-      [z, z + high * k],
-      c,
-      light ? PATTERN.light : 0,
-    );
-  o.box([a, a + long], [b - half, b + half], [z, z + 0.12 * k], colour);
-  more?.({ o, a, b, z, k, half, turn, part });
-}
 
 /** A short light at the end of the gun, and a line to where the bullet went. */
 export function drawShots(life: Layers, flow: Flow, world: World) {
@@ -318,110 +297,6 @@ export function drawAim(life: Layers, flow: Flow, world: World) {
   ] as const) {
     const [wa, wb] = da === 0 ? [0.05, 0.12] : [0.12, 0.05];
     o.box([far + da - wa, far + da + wa], [db - wb, db + wb], [1, 1.05], colour, PATTERN.light);
-  }
-}
-
-const GREEN: Colour = [112, 206, 120];
-/** The cloth of a duffel bag, and the straps round it. */
-const [CANVAS, STRAP]: [Colour, Colour] = [
-  [72, 94, 152],
-  [226, 176, 104],
-];
-const RING: Partial<Record<Find, Colour>> = {
-  cash: GREEN,
-  crate: GREEN,
-  health: [255, 92, 84],
-  armour: [84, 160, 255],
-};
-/** Bigger than it really is, turning round over a ring of light: you look at it from far above. */
-function drawFind(o: Solids, what: Find, z: number) {
-  const box = (a: number, b: number, from: number, to: number, c: Colour, light = false) =>
-    o.box([-a, a], [-b, b], [z + from, z + to], c, light ? PATTERN.light : 0);
-  switch (what) {
-    case "health":
-      box(0.42, 0.34, 0, 0.36, [240, 238, 232]);
-      box(0.24, 0.08, 0.36, 0.4, [226, 44, 44], true);
-      box(0.08, 0.24, 0.36, 0.4, [226, 44, 44], true);
-      return;
-    case "armour":
-      // A vest, seen from above: two shoulders and a chest.
-      box(0.34, 0.4, 0, 0.2, [52, 104, 196]);
-      for (const b of [-1, 1]) {
-        o.box([0.3, 0.52], [b * 0.27 - 0.1, b * 0.27 + 0.1], [z, z + 0.2], [52, 104, 196]);
-      }
-      box(0.2, 0.26, 0.2, 0.26, [124, 178, 255], true);
-      return;
-    case "bullets":
-      box(0.36, 0.26, 0, 0.3, OLIVE);
-      for (const a of [-0.2, 0, 0.2]) {
-        o.box([a - 0.06, a + 0.06], [-0.17, 0.17], [z + 0.3, z + 0.36], BRASS, PATTERN.light);
-      }
-      return;
-    case "crate":
-      box(0.46, 0.46, 0, 0.46, [168, 118, 70]);
-      box(0.46, 0.07, 0.46, 0.5, [116, 78, 44]);
-      box(0.07, 0.46, 0.46, 0.5, [116, 78, 44]);
-      box(0.2, 0.13, 0.5, 0.54, GREEN, true);
-      return;
-    case "cash":
-      // A duffel bag that lies there half open, with the straps over it and money sticking out.
-      box(0.68, 0.3, 0, 0.34, CANVAS);
-      box(0.76, 0.2, 0.04, 0.28, CANVAS);
-      box(0.6, 0.22, 0.34, 0.4, [92, 118, 182]);
-      for (const a of [-0.34, 0.34]) {
-        o.box([a - 0.05, a + 0.05], [-0.36, 0.36], [z, z + 0.43], STRAP);
-      }
-      box(0.24, 0.1, 0.4, 0.46, GREEN);
-      o.box([-0.2, 0.06], [-0.05, 0.14], [z + 0.46, z + 0.5], [178, 240, 176], PATTERN.light);
-      return;
-    default: {
-      const long = LOOKS[what]?.size[0] ?? 0.5;
-      // The long ones are big enough already.
-      const k = Math.min(1.9, 1.7 / long);
-      drawGun(o, what, (-long * k) / 2, 0, z + 0.1, k);
-    }
-  }
-}
-
-/**
- * The same bag on the back of somebody who stands here with their face along `a`. It is so full that it does not close, and now
- * and then a note flies out (row 84).
- */
-export function bagOn(o: Solids, z: number, clock: number) {
-  const up = z + 1.02;
-  o.box([-0.62, -0.2], [-0.5, 0.5], [up, up + 0.36], CANVAS);
-  o.box([-0.56, -0.26], [-0.44, 0.44], [up + 0.36, up + 0.42], [92, 118, 182]);
-  for (const b of [-0.3, 0.3]) {
-    o.box([-0.64, 0.2], [b - 0.05, b + 0.05], [up, up + 0.45], STRAP);
-  }
-  o.box([-0.53, -0.29], [-0.2, 0.2], [up + 0.42, up + 0.52], GREEN);
-  o.box([-0.5, -0.36], [-0.14, 0.02], [up + 0.52, up + 0.56], [178, 240, 176], PATTERN.light);
-  for (let k = 0; k < 3; k++) {
-    const t = (clock * 0.6 + k / 3) % 1;
-    const [a, b] = [-0.55 - t * 1.3, Math.sin(k * 2.1 + clock * 2.6) * (0.12 + t * 0.4)];
-    const at = up + 0.5 + Math.sin(t * Math.PI) * 0.25 - t * 1.4;
-    o.box([a - 0.12, a + 0.12], [b - 0.07, b + 0.07], [at, at + 0.03], GREEN, PATTERN.light);
-  }
-}
-
-export function drawFinds(life: Layers, flow: Flow, world: World, clock: number) {
-  for (const { id, what, x, y, h, shop } of world.town.systems.finds.all) {
-    if (shop !== world.shop) continue;
-    // A bag lies where it fell. All the rest floats, because it is yours when you walk over it.
-    const lies = what === "cash";
-    const turn = lies ? id : clock * 1.4 + id;
-    const layer = life.roomAt(flow, x, y, h);
-    const z = lies ? life.floor(x, y) + 0.02 : 0.3 + Math.sin(clock * 2.6 + id) * 0.09;
-    drawFind(layer.at(x, y, Math.cos(turn), Math.sin(turn), h), what, z);
-    const o = layer.at(x, y, 1, 0, h + life.floor(x, y));
-    const ring = RING[what] ?? BRASS;
-    for (let k = 0; k < 8; k++) {
-      const way = (k / 8) * Math.PI * 2;
-      const [a, b] = [Math.cos(way) * 0.86, Math.sin(way) * 0.86];
-      o.box([a - 0.1, a + 0.1], [b - 0.1, b + 0.1], [0.04, 0.08], ring, PATTERN.light);
-    }
-    const [r, g, b] = ring;
-    life.glow(x, y, 5, [r, g, b, 70 + 60 * life.dark], h);
   }
 }
 

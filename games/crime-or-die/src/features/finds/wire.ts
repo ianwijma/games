@@ -1,8 +1,8 @@
 /** What lies about: things to pick up, and bags with cash. */
 import type { BagMark } from "../../play/drop";
+import type { WirePart } from "../../room/part";
+import type { Near, NearReader, NearWriter } from "../../room/wire/near";
 import { FINDS } from "../../shops/finds";
-import type { WirePart } from "../part";
-import type { Near, NearReader, NearWriter } from "./near";
 
 /** How many things that lie on the street somebody hears of. */
 const MOST_DROPS = 12;

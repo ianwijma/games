@@ -11,13 +11,13 @@ import type { Goods } from "../../shops/kind";
 import { type Stall, stallAt } from "../../shops/kiosks";
 import { withUse } from "../../shops/odds";
 import type { Buyer } from "../../shops/uses";
+import { isWeapon } from "../findable";
 import { goodsAt } from "../garage";
 import { carOf } from "../guest";
 import type { Indoors } from "../indoors";
 import type { Loose } from "../loose";
 import { Part } from "../part";
 import { Samples } from "../samples";
-import { isWeapon } from "../supplies";
 import { isShut } from "../tills";
 import { upgradesFor } from "../upgrades";
 
