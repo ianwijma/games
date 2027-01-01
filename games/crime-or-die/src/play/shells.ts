@@ -5,9 +5,9 @@
 import { inBox, STEP } from "../drive/car";
 import { ARMS, armOf, type Flying, type Gun } from "../people/arms";
 import type { Walker } from "../traffic/walker";
+import { BROAD } from "./airborne";
 import { isSoldier } from "./army";
 import type { Bang } from "./bang";
-import { BROAD } from "./chopper";
 import { carOf, type Guest } from "./guest";
 import type { Loose } from "./loose";
 import type { Muzzle } from "./muzzle";

@@ -37,7 +37,7 @@ export const AIR: WirePart<"air"> = {
   },
   pack: packAir,
   read: readAir,
-  hear({ chopper }, { air }) {
-    chopper.hears(air);
+  hear({ systems }, { air }) {
+    systems.helicopters.hears(air);
   },
 };

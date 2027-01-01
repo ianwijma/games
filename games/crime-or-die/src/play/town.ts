@@ -147,7 +147,7 @@ import {
   tractors,
   unpark,
 } from "./town/cars";
-import { crash, dent, meet, nick, rammed } from "./town/crashing";
+import { crash, dent, meet, nick, rammed, wears } from "./town/crashing";
 import {
   blaze,
   fall,
@@ -188,7 +188,7 @@ import {
   tuned,
 } from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
-import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
+import { covered, patrolCar, spikes } from "./town/lawmen";
 import { crush, unstack } from "./town/lifting";
 import {
   comesOff,
@@ -789,19 +789,19 @@ export class Town {
     return crewed(this, car);
   }
 
-  // --- The police in the air and on the road: see `town/lawmen.ts` ---
+  // --- The police on the road, and what hides somebody from above: see `town/lawmen.ts` ---
 
   get flying(): Flying | null {
-    return flying(this);
+    return this.systems.helicopters.flying;
   }
   covered(who: Guest, x: number, y: number, h: number): boolean {
     return covered(this, who, x, y, h);
   }
-  hitAir(much: number, by: Guest | null) {
-    return hitAir(this, much, by);
+  hitAir(much: number, by: Guest | null = null) {
+    return this.systems.helicopters.hit(much, by);
   }
   rains(x: number, y: number) {
-    return rains(this, x, y);
+    return this.systems.helicopters.rains(x, y);
   }
   patrolCar(x: number, y: number, dir: number): Loose {
     return patrolCar(this, x, y, dir);
@@ -1059,6 +1059,9 @@ export class Town {
   }
   dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
     return dent(this, car, much, vx, vy, by);
+  }
+  wears(car: Loose, much: number) {
+    return wears(car, much);
   }
   meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
     return meet(this, a, b, hurt);

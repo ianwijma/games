@@ -5,7 +5,7 @@
 import { expect, test } from "vitest";
 import type { Flying } from "../play/chopper";
 import { hearFrom } from "./around";
-import { rotor } from "./hums/air";
+import { rotor } from "./hums/helicopters";
 import type { Keeps } from "./mixer";
 import type { Humming } from "./part";
 
