@@ -11,13 +11,14 @@ test("a page sends which till it is and which part of it they have, and does not
   const page = new Page("ann", withQuays(pierCity(HERE.x + 20, HERE.y)));
   page.hears(100, 100, packNear(quiet({})).text, "", []);
   const { mirror, me } = page;
+  const { holdups } = mirror.systems;
   const shop = { key: "0:12" } as never;
-  mirror.holdsUp(me, shop, -1);
-  mirror.letsTillGo(me, 0);
-  mirror.holdsUp(me, shop, 3);
-  mirror.letsTillGo(me, 0.456);
+  holdups.holdsUp(me, shop, -1);
+  holdups.letsTillGo(me, 0);
+  holdups.holdsUp(me, shop, 3);
+  holdups.letsTillGo(me, 0.456);
   // Nobody has more than all of it.
-  mirror.letsTillGo(me, 1.2);
+  holdups.letsTillGo(me, 1.2);
   expect(mirror.controls([60, 40]).r).toEqual([
     ["holdup", 4175962616, -1],
     ["till", 0],

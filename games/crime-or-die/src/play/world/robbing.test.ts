@@ -60,7 +60,7 @@ function begin(room = roomOf(SHOP)) {
   const { inside, people, said } = room;
   const hero = { x: 103, y: 205, v: 4, dx: 1, dy: 0, down: 0 };
   const taken = new Set<string>();
-  const calls = {
+  const holdups = {
     holdsUp: (...given: unknown[]) => void said.push(["holdsUp", ...given]),
     letsTillGo: (...given: unknown[]) => void said.push(["letsTillGo", ...given]),
   };
@@ -73,7 +73,7 @@ function begin(room = roomOf(SHOP)) {
       threat: 2,
     },
     ...{ friends: [] as { shop: number; state: string }[], flow: { city: CITY } },
-    town: { now: 50, stands: { taken }, ...calls, systems: { holdups: calls } },
+    town: { now: 50, stands: { taken }, systems: { holdups } },
     foeIn: (shop: unknown) => (shop === inside ? FOE : null),
     get holdup() {
       return robbing.holdup;

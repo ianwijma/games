@@ -535,18 +535,6 @@ export class Town {
     }
   }
 
-  // --- A hold-up: see `holdups.ts` ---
-
-  get holdups(): Systems["holdups"] {
-    return this.systems.holdups;
-  }
-  holdsUp(by: Guest, floor: Unit, stall: number) {
-    this.systems.holdups.holdsUp(by, floor, stall);
-  }
-  letsTillGo(by: Guest, part: number) {
-    this.systems.holdups.letsTillGo(by, part);
-  }
-
   // --- In a hotel: see `burglary.ts` ---
 
   /** They broke this door open. */
