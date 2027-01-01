@@ -139,7 +139,7 @@ describe.each(BIG)("on board of the %s", (name) => {
     run(0.2);
     expect(hero.h).toBeCloseTo(plan.deck, 1);
     expect(hero.swims).toBe(false);
-    expect(town.ships.under(hero.x, hero.y, hero.h)?.car).toBe(boat);
+    expect(town.systems.ships.under(hero.x, hero.y, hero.h)?.car).toBe(boat);
     // It sails on with them.
     boat.moor = null;
     Object.assign(boat, { vx: 6, vy: 0 });
@@ -163,7 +163,7 @@ describe.each(BIG)("on board of the %s", (name) => {
     run(0.1);
     // In the middle of it nobody steers.
     expect(world.within()).toBeNull();
-    const [x, y] = town.ships.of(boat)?.toMap(plan.helm.a, plan.helm.b) ?? [0, 0];
+    const [x, y] = town.systems.ships.of(boat)?.toMap(plan.helm.a, plan.helm.b) ?? [0, 0];
     // As if they had walked there.
     const inner = world as unknown as { was: { x: number; y: number }; stood: unknown };
     Object.assign(hero, { x, y });
@@ -177,7 +177,7 @@ describe.each(BIG)("on board of the %s", (name) => {
     run(0.1);
     expect(hero.car).toBeNull();
     expect(hero.h).toBeCloseTo(plan.deck, 1);
-    expect(town.ships.under(hero.x, hero.y, hero.h)?.atHelm(hero.x, hero.y)).toBe(true);
+    expect(town.systems.ships.under(hero.x, hero.y, hero.h)?.atHelm(hero.x, hero.y)).toBe(true);
   });
 });
 
@@ -215,7 +215,7 @@ describe("one that lies at its pier", () => {
     run(0.3);
     const boat = town.known.get(k.key) as Loose;
     expect(boat.moor?.rope).toBe(0);
-    expect(town.ships.under(hero.x, hero.y, hero.h)?.car).toBe(boat);
+    expect(town.systems.ships.under(hero.x, hero.y, hero.h)?.car).toBe(boat);
     // The wind does not take it along.
     const at = { x: boat.x, y: boat.y };
     run(10);
@@ -236,6 +236,6 @@ test("one that sinks carries nobody any more", () => {
   Object.assign(boat, { damage: 100, fuse: -2, sunk: 0.05 });
   world.vitals.health = 100;
   run(1.2);
-  expect(town.ships.of(boat)).toBeNull();
+  expect(town.systems.ships.of(boat)).toBeNull();
   expect(hero.h).toBeLessThan(1);
 });

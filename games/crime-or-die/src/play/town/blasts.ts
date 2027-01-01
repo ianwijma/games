@@ -152,7 +152,7 @@ export function burst(
     if (c === car) continue;
     // A ship of a hundred metres does not move because of that, but it does get a hole.
     if (isShip(c)) {
-      town.spills.hit(c, x, y, bang, by);
+      town.systems.ships.spills.hit(c, x, y, bang, by);
       continue;
     }
     const [nx, ny, middle] = away(c.x, c.y);

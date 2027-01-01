@@ -11,7 +11,7 @@ vi.setConfig({ testTimeout: 60_000 });
 test("somebody can stand on a ship and on a part of a pier, for as long as those are there", () => {
   const { town, rafts, floats } = start();
   const ship = {} as never;
-  vi.spyOn(town.ships, "decks", "get").mockReturnValue([{} as never, ship]);
+  vi.spyOn(town.systems.ships, "decks", "get").mockReturnValue([{} as never, ship]);
   const [first, raft] = [floats(1, 2), floats(5, 10)];
   expect([ship, first, raft].map((on) => town.isAfloat(on))).toEqual([true, true, true]);
   rafts.drop(raft);

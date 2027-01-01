@@ -27,7 +27,7 @@ export const liesNow = (c: Loose, clock: number) =>
  * on top of it.
  */
 export function liftAt({ town }: World, x: number, y: number, h: number, clock: number): number {
-  const on = town.ships.under(x, y, h);
+  const on = town.systems.ships.under(x, y, h);
   if (!on || isShip(on.car)) return 0;
   const [a, b] = on.toShip(x, y);
   const { deck, bump } = on.plan;

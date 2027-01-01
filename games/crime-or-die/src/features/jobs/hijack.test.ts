@@ -57,7 +57,7 @@ function starts(many = 2, of = city, spot = SPOT, ways = rides) {
   if (many === 1) jobs.go(first, true);
   const sight = (w = first) => jobs.sight(w) as JobSight;
   run(0.2);
-  const [ship] = town.ships.all as [Vessel];
+  const [ship] = town.systems.ships.all as [Vessel];
   const mark = (what: string, w = first) => sight(w).marks.find(([k]) => k === what);
   /** On its deck, without the walk. */
   const put = (w: World, a: number, b: number) => {
@@ -97,7 +97,7 @@ function steers(many = 2) {
 describe("getting there", () => {
   test("one ship is the one, and the line says to get a boat first", () => {
     const t = starts();
-    expect(t.town.ships.all).toHaveLength(1);
+    expect(t.town.systems.ships.all).toHaveLength(1);
     expect(t.jobs.now).toMatchObject({ phase: "on", total: 8, enough: 5, got: 0 });
     // Twenty minutes, where the others have fourteen. A moment of it is gone already.
     const left = (t.jobs.now?.until ?? 0) - t.town.now;
@@ -215,14 +215,14 @@ describe("on the way", () => {
 
   test("a hard bump costs one container, and a soft one nothing", () => {
     const t = steers();
-    t.town.ships.bumped(t.ship.car as Loose, 1.4);
+    t.town.systems.ships.bumped(t.ship.car as Loose, 1.4);
     t.run(0.3);
     expect(t.jobs.now?.lost).toBe(0);
-    t.town.ships.bumped(t.ship.car as Loose, 3);
+    t.town.systems.ships.bumped(t.ship.car as Loose, 3);
     t.run(0.3);
     expect(t.jobs.now).toMatchObject({ lost: 1, got: 7 });
     // Scraping along the same quay is still the same bump.
-    t.town.ships.bumped(t.ship.car as Loose, 3);
+    t.town.systems.ships.bumped(t.ship.car as Loose, 3);
     t.run(0.3);
     expect(t.jobs.now?.lost).toBe(1);
     expect(t.sight().ship).toEqual([(t.ship.car as Loose).id, 1]);
@@ -302,7 +302,7 @@ describe("the end", () => {
     for (const seed of ["other-37", "other-111"]) {
       const other = makeCity({ ...defaults(), seed });
       const t = starts(2, other, testSpot(other), Rides.of(other));
-      expect(t.town.ships.all.length, seed).toBe(1);
+      expect(t.town.systems.ships.all.length, seed).toBe(1);
       const { quay } = (t.jobs as unknown as { run: { quay: { x: number; y: number } } }).run;
       expect(t.town.ground.wet(quay.x, quay.y), seed).toBe(true);
       const cranes = t.town.dealers.all.filter((p) => p.what === "export");

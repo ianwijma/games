@@ -40,8 +40,8 @@ import type { Body } from "../traffic/body";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import type { Walker } from "../traffic/walker";
-import { Aims } from "./aims";
 import { Around } from "./around";
+import { CITY_PARTS } from "./cityparts";
 import { hourAt, TICK, weatherIn } from "./clock";
 import { handle } from "./handlers";
 import { homesOf, middleOf, type Spot } from "./homes";
@@ -101,7 +101,7 @@ export class LiveCity {
   /** Who held up which shop, and whether they have most of what was in there. For who has that on their list. */
   readonly robbed: { by: Visitor; key: string; most: boolean }[] = [];
   /** Where the jobs on somebody's list are. */
-  readonly aims = new Aims(this);
+  readonly aims = new CITY_PARTS.aims(this);
   /** What somebody who is new has on them. */
   pocket = POCKET;
   /** Every small thing that is gone, in the order they went. */
@@ -463,8 +463,8 @@ export class LiveCity {
     }
     const steps = Math.round(TICK / STEP);
     for (let k = 0; k < steps; k++) {
-      town.ships.clock = this.time - (steps - 1 - k) * STEP;
-      for (const v of all) this.sailsAlong(v, town.ships.clock);
+      town.systems.ships.clock = this.time - (steps - 1 - k) * STEP;
+      for (const v of all) this.sailsAlong(v, town.systems.ships.clock);
       town.begin();
       for (const { hero, pose } of all) {
         if (pose?.sprays && hero.car?.vehicle.name === "fire-engine") {
@@ -590,7 +590,7 @@ export class LiveCity {
     }
     if (kind === "ferry") {
       const n = Number(name);
-      return town.ships.ferryUnder(v.hero)?.n === n ? town.offLine(n) : null;
+      return town.systems.ships.ferryUnder(v.hero)?.n === n ? town.offLine(n) : null;
     }
     if (kind === "yard") {
       const h = town.haulers(x, y).find((o) => o.id === name);

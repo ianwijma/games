@@ -218,7 +218,7 @@ export class Stands {
   readonly heaps: readonly Ramp[];
   /** The boats at the piers, also those that somebody took. */
   readonly moored: readonly Kerb[];
-  /** What stands on the deck of ships. It moves along with them: see `ships.ts`. */
+  /** What stands on the deck of ships. It moves along with them: see `features/ships/rules.ts`. */
   floating: readonly Wall[] = [];
   /** What has a place of its own, by the square of 60 metres it stands in. */
   readonly spots: Map<string, readonly Kerb[]>;

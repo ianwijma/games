@@ -315,6 +315,19 @@ field of the class of the page, and nothing else. `features/docks/page.ts` is th
 - **What lends something to a part keeps its shape.** `Machines` of a player holds a `yard`, and that is in the fingerprint with all that is in it. `MOVED` cannot put back what is gone. So
   the yard stayed, and only who makes it moved: `new Machines(yardOf(this))`.
 
+**What only the owner's device has of it, beside the town.** The hit list (X34) was the first with that: `Aims` finds the places of the jobs. `LiveCity` in `room/city.ts` made it by name, and a hub may take no
+value of a feature. So there is a list, `room/cityparts.ts`, and the class stands in `host.ts` of your folder:
+
+| Your class                                                                | Its list                            |
+| ------------------------------------------------------------------------- | ----------------------------------- |
+| Gets the town, and may begin again after every night                      | `SYSTEM_CLASSES` in `systems.ts`    |
+| Needs the live city (`housesOn`, `parks`, `robbed`), and outlives a night | `CITY_PARTS` in `room/cityparts.ts` |
+
+- **It stays a field of `LiveCity` with its own name,** `live.aims`, made at the same moment. So the fingerprint, the door and the tests change nothing but an import.
+- **Both have to be so.** With only one of the two it is a system, and a page can have a class of its own for it. Here a page has nothing.
+- Safehouses (X25), garages (X30) and dealers (X31) may need it: `sendsOut`, `ownCar` and `hides` are methods of `LiveCity` today.
+- **A picture that two apps show goes down to `designer/`,** because an app takes no values from `room/`: that of a car is in `designer/carpicture.tsx`, for the hit list and the cars that somebody wants (X31).
+
 **Your part of the message.** Every stretch of it is a `WirePart` in `room/wire/` already, with all four, and stands in all three lists. So:
 
 1. **Your piece in `room/mirror/` becomes the class of your page.** Its `hears` goes along as it is, `this.page` becomes `this.town`.
@@ -648,6 +661,10 @@ Which line is for whom:
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
 the hook of who works one is in `me`, with whoever plays.
+
+**A drawing that a hub needs in the middle of its own (X07)** is no drawer. `loose.ts` lays a boat in the water, draws it, and goes on with the next. For the ships there is a list for that, `draw/hulls.ts`, asked by the name
+of the vehicle, and `draw/hullpart.ts` says what one is. **Such a list is right when two hubs ask for the same thing, and a next feature can use it too,** as the boats (X10) can. Only one place asks, and nobody comes after you? Then the file stays in
+`draw/`, as with the cranes. It is a look-up and no walk along a list: it is asked in every picture, for each loose boat and for each container ship far away.
 
 ## What the pilot did not prove
 

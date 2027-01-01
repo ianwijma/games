@@ -1034,7 +1034,7 @@ describe("a ship that somebody took", () => {
     const { x, y, dir } = place.ship(n);
     const it = town.free(vehicleOf(CRAFT.name), [255, 255, 255], 0.5, x, y, dir);
     Object.assign(it, more);
-    const found = vi.spyOn(town.ships, "stolenOne").mockReturnValue(it);
+    const found = vi.spyOn(town.systems.ships, "stolenOne").mockReturnValue(it);
     flow.ferries.taken.add(n);
     /** Somebody on its deck, or beside it. */
     const people: Walker[] = [];
@@ -1137,10 +1137,10 @@ describe("who was thrown out of their car on deck", () => {
   ) => {
     const before = at === "sea" ? -LIES - 19 : -17;
     const place = sea({ turn: 2.4, before, end: at === 1 ? 1 : 0 });
-    place.town.ships.begin();
+    place.town.systems.ships.begin();
     const w = Object.assign(somebody(place, a, b, more.low), more);
     const was = { x: w.x, y: w.y };
-    if (downs) vi.spyOn(place.town.ships, "downs").mockReturnValue(downs);
+    if (downs) vi.spyOn(place.town.systems.ships, "downs").mockReturnValue(downs);
     const lands = vi.spyOn(place.flow.people, "lands").mockImplementation(() => {});
     place.game.tick();
     const [p, q] = place.deckOf(place.own.first, w);
@@ -1205,7 +1205,7 @@ describe("who was thrown out of their car on deck", () => {
   });
   test("it is not about who stands on the street, nor on another ship", () => {
     const place = sea({ before: -LIES - 19 });
-    const onFerry = vi.spyOn(place.town.ships, "onFerry").mockReturnValue(null);
+    const onFerry = vi.spyOn(place.town.systems.ships, "onFerry").mockReturnValue(null);
     const [low, high] = [somebody(place, 3, 2, 1), somebody(place, 3, 2, 1.1)];
     place.game.tick();
     expect(onFerry.mock.calls).toEqual([[high.x, high.y, 1.1]]);

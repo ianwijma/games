@@ -23,7 +23,8 @@ const [WHOLE, ON_DECK, CLOSE_BY, AFTER] = [78, 46, 125, 22] as const;
 function showOf({ hero, loose, town, away }: World): number {
   if (away) return 0;
   const near = (c: Loose) => Math.hypot(c.x - hero.x, c.y - hero.y) < CLOSE_BY;
-  const lost = (c: Loose) => isShip(c) && town.spills.burnsFor(c) >= 0 && timeOf(c) < AFTER;
+  const lost = (c: Loose) =>
+    isShip(c) && town.systems.ships.spills.burnsFor(c) >= 0 && timeOf(c) < AFTER;
   if (!loose.some((c) => lost(c) && near(c))) return 0;
   return hero.h > SHIP.deck - 1.5 && !carOf(hero) ? ON_DECK : WHOLE;
 }
