@@ -39,7 +39,6 @@ import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/walker";
 import type { Gain } from "./combo";
-import { aimsOff, drivesOff, swayAt } from "./drink";
 import type { Drop } from "./drop";
 import type { Effect } from "./effects";
 import { Fight } from "./fight";
@@ -76,7 +75,7 @@ import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
-import { along, towards } from "./world/pace";
+import { along, swayed, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
@@ -772,25 +771,11 @@ export class World extends Indoors implements Guest {
   radio = 0;
   /** How far off their way a drink takes them now, in radians. */
   sway = 0;
-  /** What becomes of what they want after a drink or two (L2): behind the wheel, and with a gun. On foot: see `towards`. */
-  private swayed(wish: Wish): Wish {
-    this.sway = swayAt(this.drinks, this.town.now);
-    const { sway } = this;
-    if (sway === 0) return wish;
-    const off = drivesOff(sway);
-    const drives = this.hero.car && {
-      toward: wish.toward + off,
-      turn: Math.max(-1, Math.min(1, wish.turn + off)),
-    };
-    const { aim } = wish;
-    const aims = aim !== null && aim !== undefined && { aim: aim + aimsOff(sway) };
-    return { ...wish, ...drives, ...aims };
-  }
 
   /** One step for them alone. */
   move(asked: Wish) {
     const { hero } = this;
-    const wish = this.swayed(asked);
+    const wish = swayed(this, asked);
     this.foot = hero.car ? Math.max(wish.gas, wish.push, wish.brake * 0.35) : 0;
     this.horn = wish.horn === true && hero.car !== null && hero.car.damage < 100;
     this.shake *= Math.exp(-STEP * 12);
