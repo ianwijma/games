@@ -1,0 +1,352 @@
+{
+  "slow-money: card": {
+    "name": "Slow Money",
+    "size": "quick",
+    "things": "sacks",
+    "to": "to the chop shop",
+    "about": "A cash van drives 30 all day. Stop it, open it, and bring the sacks to a chop shop.",
+    "minutes": [5, 6],
+    "loud": "Guards, and then the police",
+    "pays": 0.45,
+    "loot": [6, 7, 8, 9, 10, 11, 12, 13],
+    "says": [
+      ["find", "Find the cash van"],
+      ["stop", "Block the road in front of it"],
+      ["open", "Open the back door"],
+      ["load", "Put the sacks in a car"],
+      ["bring", "Drive them to the chop shop"]
+    ]
+  },
+  "slow-money: giver": {
+    "name": "Penny Loafer",
+    "at": "bank",
+    "where": "by a bank",
+    "says": "That van does thirty. My grandmother does forty.",
+    "top": [230, 190, 76],
+    "head": "bun",
+    "item": "bags"
+  },
+  "slow-money: pays": {
+    "first": [
+      "4 of 6: $1500, $2250",
+      "4 of 7: $1600, $2800",
+      "5 of 8: $2100, $3360",
+      "6 of 9: $2640, $3960",
+      "6 of 10: $2700, $4500",
+      "7 of 11: $3150, $4950",
+      "7 of 12: $3185, $5460",
+      "8 of 13: $3840, $6240"
+    ],
+    "again": [
+      "4 of 6: $900, $1350",
+      "4 of 7: $960, $1680",
+      "5 of 8: $1275, $2040",
+      "6 of 9: $1560, $2340",
+      "6 of 10: $1650, $2750",
+      "7 of 11: $1890, $2970",
+      "7 of 12: $1960, $3360",
+      "8 of 13: $2240, $3640"
+    ]
+  },
+  "slow-money: list": [
+    "null: .find .stop .open .load .bring",
+    "find: >find .stop .open .load .bring",
+    "stop: xfind >stop .open .load .bring",
+    "open: xfind xstop >open .load .bring",
+    "load: xfind xstop xopen >load .bring",
+    "bring: xfind xstop xopen xload >bring"
+  ],
+  "snow-day: card": {
+    "name": "Snow Day",
+    "size": "medium",
+    "things": "sacks",
+    "to": "to the launderette",
+    "about": "Sacks of washing powder, in a warehouse without a washing machine. Empty it with the van of a bakery, and bring it to a launderette.",
+    "minutes": [7, 9],
+    "loud": "Guards, their friends, and the police",
+    "pays": 0.7,
+    "loot": [10, 14, 18, 22, 26, 30, 34, 38],
+    "says": [
+      ["fetch", "Get the pink van of the bakery"],
+      ["drive", "Drive it to the warehouse"],
+      ["gate", "Get in, and open the big door"],
+      ["load", "Load the van. More pays more"],
+      ["bring", "Bring it to the launderette"]
+    ]
+  },
+  "snow-day: giver": {
+    "name": "Cole Frost",
+    "at": "police",
+    "where": "by a police station",
+    "says": "Nobody looks for me here. It is washing powder, honest.",
+    "top": [238, 238, 244],
+    "head": "beanie",
+    "item": "none"
+  },
+  "snow-day: pays": {
+    "first": [
+      "6 of 10: $2100, $3500",
+      "8 of 14: $2480, $4340",
+      "11 of 18: $3135, $5130",
+      "13 of 22: $3640, $6160",
+      "15 of 26: $4125, $7150",
+      "18 of 30: $4860, $8100",
+      "20 of 34: $4900, $8330",
+      "22 of 38: $5280, $9120"
+    ],
+    "again": [
+      "6 of 10: $1260, $2100",
+      "8 of 14: $1520, $2660",
+      "11 of 18: $1980, $3240",
+      "13 of 22: $2080, $3520",
+      "15 of 26: $2250, $3900",
+      "18 of 30: $2700, $4500",
+      "20 of 34: $2800, $4760",
+      "22 of 38: $3520, $6080"
+    ]
+  },
+  "snow-day: list": [
+    "null: .fetch .drive .gate .load .bring",
+    "fetch: >fetch .drive .gate .load .bring",
+    "drive: xfetch >drive .gate .load .bring",
+    "gate: xfetch xdrive >gate .load .bring",
+    "load: xfetch xdrive xgate >load .bring",
+    "bring: xfetch xdrive xgate xload >bring"
+  ],
+  "reality-check: card": {
+    "name": "Reality Check",
+    "size": "quick",
+    "things": "scenes",
+    "to": "to the video shop",
+    "needs": "police",
+    "about": "A TV station has no money for special effects. It has you. One is the star and makes trouble, the others film it.",
+    "minutes": [5, 6],
+    "loud": "All of the police. That is the show",
+    "pays": 0.45,
+    "loot": [12, 12, 12, 12, 12, 12, 12, 12],
+    "says": [
+      ["camera", "Get the blue camera van"],
+      ["film", "Keep {star} in the picture"],
+      ["act", "You are the star. Make trouble"],
+      ["solo", "Make trouble with this van"],
+      ["studio", "Bring the tape to the video shop"]
+    ]
+  },
+  "reality-check: giver": {
+    "name": "Kit Bashley",
+    "at": "hospital",
+    "where": "by a hospital",
+    "says": "I need a star. Somebody who falls well.",
+    "top": [190, 62, 60],
+    "head": "sunhat",
+    "item": "camera"
+  },
+  "reality-check: pays": {
+    "first": [
+      "7 of 12: $1330, $2280",
+      "7 of 12: $1610, $2760",
+      "7 of 12: $1995, $3420",
+      "7 of 12: $2240, $3840",
+      "7 of 12: $2625, $4500",
+      "7 of 12: $2940, $5040",
+      "7 of 12: $3185, $5460",
+      "7 of 12: $3640, $6240"
+    ],
+    "again": [
+      "7 of 12: $805, $1380",
+      "7 of 12: $980, $1680",
+      "7 of 12: $1155, $1980",
+      "7 of 12: $1400, $2400",
+      "7 of 12: $1575, $2700",
+      "7 of 12: $1680, $2880",
+      "7 of 12: $1960, $3360",
+      "7 of 12: $2240, $3840"
+    ]
+  },
+  "reality-check: list": [
+    "null: .camera .film .studio",
+    "camera: >camera .film .studio",
+    "film: xcamera >film .studio",
+    "act: xcamera >film .studio",
+    "solo: xcamera >film .studio",
+    "studio: xcamera xfilm >studio"
+  ],
+  "compact-cars: card": {
+    "name": "Compact Cars",
+    "size": "quick",
+    "things": "cars",
+    "to": "to the press",
+    "about": "The gang next door parked its best cars in a row. The press in the harbour is open.",
+    "minutes": [5, 7],
+    "loud": "The gang. They do not call the police",
+    "pays": 0.45,
+    "loot": [5, 6, 7, 8, 9, 10, 11, 12],
+    "says": [
+      ["yard", "Steal a purple car of the gang"],
+      ["press", "Drive it into the press, and sell"]
+    ]
+  },
+  "compact-cars: giver": {
+    "name": "Rusty Nayle",
+    "at": "chop",
+    "where": "by a chop shop",
+    "says": "Next door has lovely cars. I have a very hungry press.",
+    "top": [222, 122, 52],
+    "head": "cap",
+    "item": "none"
+  },
+  "compact-cars: pays": {
+    "first": [
+      "3 of 5: $1350, $2250",
+      "4 of 6: $1880, $2820",
+      "4 of 7: $1920, $3360",
+      "5 of 8: $2500, $4000",
+      "6 of 9: $3000, $4500",
+      "6 of 10: $3060, $5100",
+      "7 of 11: $3675, $5775",
+      "7 of 12: $3640, $6240"
+    ],
+    "again": [
+      "3 of 5: $810, $1350",
+      "4 of 6: $1120, $1680",
+      "4 of 7: $1140, $1995",
+      "5 of 8: $1500, $2400",
+      "6 of 9: $1800, $2700",
+      "6 of 10: $1800, $3000",
+      "7 of 11: $2205, $3465",
+      "7 of 12: $2240, $3840"
+    ]
+  },
+  "compact-cars: list": ["null: .yard .press", "yard: >yard .press", "press: xyard >press"],
+  "ship-happens: card": {
+    "name": "Ship Happens",
+    "size": "big",
+    "things": "containers",
+    "to": "to the quay",
+    "about": "The “Unsinkable Debt” sails round the islands, because nobody paid the harbour. Take it over, and park it where somebody pays.",
+    "minutes": [9, 13],
+    "lasts": 1200,
+    "loud": "Guards on deck, and rivals in fast boats",
+    "pays": 0.95,
+    "loot": [7, 8, 9, 10, 11, 12, 13, 14],
+    "says": [
+      ["boat", "Steal a boat at the pier"],
+      ["sea", "Sail to the ship on your map"],
+      ["climb", "Climb up the ladder at its stern"],
+      ["deck", "Get past the guards, to the tower"],
+      ["bridge", "Force the door of the tower"],
+      ["wheel", "Take the wheel, on the yellow mat"],
+      ["steer", "Steer it to the quay. Hit nothing"],
+      ["watch", "Keep the rivals off the deck"],
+      ["park", "Slow down. Stop in the circle"],
+      ["jump", "It burns and will explode. Jump off!"]
+    ]
+  },
+  "ship-happens: giver": {
+    "name": "Ann Kerr",
+    "at": "gate",
+    "where": "by a warehouse",
+    "says": "There is a ship, and nobody to pay for it. Can you park?",
+    "top": [48, 58, 96],
+    "head": "hood",
+    "item": "cup"
+  },
+  "ship-happens: pays": {
+    "first": [
+      "4 of 7: $2720, $4760",
+      "5 of 8: $3700, $5920",
+      "6 of 9: $4770, $7155",
+      "6 of 10: $5040, $8400",
+      "7 of 11: $6125, $9625",
+      "7 of 12: $6300, $10800",
+      "8 of 13: $7280, $11830",
+      "8 of 14: $7360, $12880"
+    ],
+    "again": [
+      "4 of 7: $1620, $2835",
+      "5 of 8: $2250, $3600",
+      "6 of 9: $2880, $4320",
+      "6 of 10: $3000, $5000",
+      "7 of 11: $3675, $5775",
+      "7 of 12: $3780, $6480",
+      "8 of 13: $4480, $7280",
+      "8 of 14: $4480, $7840"
+    ]
+  },
+  "ship-happens: list": [
+    "null: .boat .sea .climb .deck .bridge .wheel .steer .park",
+    "boat: >boat .sea .climb .deck .bridge .wheel .steer .park",
+    "sea: xboat >sea .climb .deck .bridge .wheel .steer .park",
+    "climb: xboat xsea >climb .deck .bridge .wheel .steer .park",
+    "deck: xboat xsea xclimb >deck .bridge .wheel .steer .park",
+    "bridge: xboat xsea xclimb xdeck >bridge .wheel .steer .park",
+    "wheel: xboat xsea xclimb xdeck xbridge >wheel .steer .park",
+    "steer: xboat xsea xclimb xdeck xbridge xwheel >steer .park",
+    "watch: xboat xsea xclimb xdeck xbridge xwheel >steer .park",
+    "park: xboat xsea xclimb xdeck xbridge xwheel xsteer >park",
+    "jump: xboat xsea xclimb xdeck xbridge xwheel >steer .park"
+  ],
+  "swing-shift: card": {
+    "name": "Swing Shift",
+    "size": "medium",
+    "things": "containers",
+    "to": "to the shoe shop",
+    "about": "One of hundreds of containers is full of fake designer shoes. Each of you knows something else about it. Find it, lift it on a lorry, and bring it to a shoe shop.",
+    "minutes": [7, 9],
+    "loud": "Guards, and then the police",
+    "pays": 0.7,
+    "loot": [3, 3, 4, 4, 5, 5, 6, 6],
+    "says": [
+      ["seek", "Find the container, and knock on it"],
+      ["lift", "Lift it with the orange Boxgrabber"],
+      ["stack", "Put it down on the empty lorry"],
+      ["haul", "Drive it to the shoe shop"]
+    ]
+  },
+  "swing-shift: giver": {
+    "name": "Bill O'Lading",
+    "at": "gate",
+    "where": "by a warehouse",
+    "says": "Shoes. One box out of four hundred. I lost the list.",
+    "top": [62, 132, 120],
+    "head": "cap",
+    "item": "none"
+  },
+  "swing-shift: pays": {
+    "first": [
+      "2 of 3: $2330, $3495",
+      "2 of 3: $2920, $4380",
+      "3 of 4: $3960, $5280",
+      "3 of 4: $4620, $6160",
+      "3 of 5: $4200, $7000",
+      "3 of 5: $4680, $7800",
+      "4 of 6: $5880, $8820",
+      "4 of 6: $6400, $9600"
+    ],
+    "again": [
+      "2 of 3: $1400, $2100",
+      "2 of 3: $1760, $2640",
+      "3 of 4: $2385, $3180",
+      "3 of 4: $2760, $3680",
+      "3 of 5: $2550, $4250",
+      "3 of 5: $2790, $4650",
+      "4 of 6: $3500, $5250",
+      "4 of 6: $3840, $5760"
+    ]
+  },
+  "swing-shift: list": [
+    "null: .seek .lift .stack .haul",
+    "seek: >seek .lift .stack .haul",
+    "lift: xseek >lift .stack .haul",
+    "stack: xseek xlift >stack .haul",
+    "haul: xseek xlift xstack >haul"
+  ],
+  "cards: ABCDEF": {
+    "police": "035 015 045 045 234 234 024 013 024 035 015 014 124 013 124 134 124 034 125 123 123 245 345 012 245 135 015 014 015 123 123 034 135 013 145 235 145 013 014 035",
+    "none": "034 014 045 045 345 345 035 014 035 034 015 015 135 014 135 145 135 045 134 134 134 035 345 013 135 145 013 015 013 134 134 045 145 014 145 034 015 014 015 045"
+  },
+  "cards: another city": {
+    "police": "034 012 345 013 245 045 234 145 245 015 034 035 012 035 345 015 034 245 034 125 025 235 025 012 125 025 025 045 024 135 014 045 135 123 123 024 045 145 125 123",
+    "none": "045 013 145 014 035 015 345 135 135 013 045 034 013 045 045 014 045 135 045 134 034 134 013 013 013 035 034 045 035 014 015 015 014 034 034 035 015 145 013 134"
+  }
+}

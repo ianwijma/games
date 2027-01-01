@@ -9,11 +9,15 @@ import { DiceGame } from "../casino/dice";
 import { FREE, House } from "../casino/house";
 import { bigOf, takingsOf } from "../casino/moments";
 import { entryOf, IN, Poker, STAY } from "../casino/poker";
+import { PRIZES } from "../casino/prizes";
+import { placesOf } from "../casino/seats";
 import { BUY, PULL, Slots } from "../casino/slots";
 import type { TableView } from "../casino/table";
 import { handOf } from "../casino/wheel";
 import { FiveColours } from "../casino/wheelcolours";
 import { Rng } from "../map/num";
+import { type HouseName, PaperHouse } from "../play/testcasino";
+import type { ThingName } from "../shops/kind";
 import type { Hear, Speaker } from "./mixer";
 import { Tables } from "./tables";
 
@@ -176,6 +180,91 @@ describe("at the race machine", () => {
   test("who gets up hears no more of it", () => {
     expect(all({ over: true, won: 0, phase: "paid" }, 2.05)).not.toContain("rake");
   });
+});
+
+describe("what a win sounds like", () => {
+  const n = PRIZES.findIndex((p) => p.id === "tooth");
+  /** Somebody sits down there for real, and half a second later it stands like this. */
+  function wins(house: HouseName, thing: ThingName, more: object) {
+    const hall = new PaperHouse(house, [thing]);
+    const ann = hall.comes("ann");
+    const [place] = placesOf(hall.room);
+    if (!place) throw new Error(`Nobody plays at a ${thing}`);
+    hall.sits(ann, place);
+    const table = hall.view(ann) as TableView;
+    const after = { ...table, ...more } as TableView;
+    return { heard: hears(2, [0, table], [0.5, after]), after };
+  }
+  test.each([
+    ["arcade", "lightgun", { got: null, sold: false }],
+    ["arcade", "hammer", { got: null, sold: false }],
+    ["arcade", "racer", {}],
+  ] as const)("in an %s, at the %s: by how big it is", (house, thing, more) => {
+    // A play costs two dollars.
+    const all = [1, 2, 5, 6, 19, 20].map((paid) =>
+      names(wins(house, thing, { round: 9, paid, ...more }).heard),
+    );
+    expect(all).toEqual([["chip"], ["chip"], ["pays"], ["win"], ["win"], ["jackpot"]]);
+    // Who wins nothing hears nothing of it here.
+    expect(wins(house, thing, { round: 9, paid: 0, ...more }).heard).toEqual([]);
+  });
+  test.each([
+    ["backroom", "sicbo", { round: 9, won: 900, bet: 5 }],
+    ["slothall", "sicbo", { round: 9, won: 900, bet: 5 }],
+    ["casino", "sicbo", { round: 9, won: 900, bet: 5 }],
+    ["slothall", "moneywheel", { round: 9, won: 900, bet: 5 }],
+    ["casino", "moneywheel", { round: 9, won: 900, bet: 5 }],
+    ["arcade", "claw", { out: 9, got: [[n, true]] }],
+    ["casino", "bandit", { paid: 9, won: 900 }],
+    ["casino", "baccarat", { round: 9, got: 900, put: 5 }],
+    ["backroom", "craps", { jumps: 2, took: 900, put: 5 }],
+  ] as const)("in a %s, the %s makes its own sound, also when they win", (house, thing, more) => {
+    const { heard, after } = wins(house, thing, more);
+    expect(takingsOf(after).won).toBeGreaterThan(0);
+    expect(heard).toEqual([]);
+  });
+  test("and so does a coin pusher, where every coin is heard", () => {
+    const paid = { round: 9, won: 900, paid: 900 };
+    expect(wins("arcade", "pusher", paid).heard).toEqual([]);
+    expect(wins("casino", "pusher", paid).heard).toEqual([]);
+  });
+  test("once for each round, and not for what was there when they sat down", () => {
+    const at = (round: number, won: number) => race({ round, won, put: 5, over: true });
+    const heard = (...all: [number, TableView | null][]) => names(hears(3, ...all));
+    expect(heard([0, at(1, 60)], [0.5, at(1, 60)])).toEqual([]);
+    // What they had on it is new in the same picture. What is found last is played first.
+    expect(heard([0, race()], [0.5, at(1, 60)], [1, at(1, 70)])).toEqual(["jackpot", "chip"]);
+    // Up from another game: what stands here has nothing to do with it.
+    const { after } = wins("arcade", "hammer", { round: 9, paid: 0 });
+    expect(heard([0, after], [0.5, at(1, 60)])).toEqual([]);
+    expect(heard([0, race()], [0.5, null], [1, at(1, 60)])).toEqual([]);
+  });
+});
+
+test("at the race: when each of it is heard", () => {
+  const put = (much: number, more: Partial<Of<"race">> = {}) => race({ put: much, ...more });
+  const when = (...all: [number, TableView | null][]) =>
+    // In tenths: there are sixty pictures in a second, and none of them is at exactly half of it.
+    hears(3, ...all).map(({ name, at }) => [name, Math.round(at * 10) / 10]);
+  // Every chip that comes on top, and none that they take back.
+  expect(when([0, put(0)], [0.5, put(5)], [1, put(15)], [1.5, put(10)], [2, put(10)])).toEqual([
+    ["chip", 0.5],
+    ["chip", 1],
+  ]);
+  // In a new round what lies there is new, also when it is less.
+  expect(when([0, put(15)], [1, put(5, { round: 1 })])).toEqual([["chip", 1]]);
+  expect(when([0, put(15)], [1, put(0, { round: 1 })])).toEqual([]);
+  // What the house takes is a moment later, and only when something lay there.
+  const ran = { round: 1, phase: "race" } as const;
+  const lost = { round: 1, phase: "paid", over: true } as const;
+  expect(when([0, put(5, ran)], [1, put(5, lost)], [1.5, put(5, lost)])).toEqual([["rake", 1.1]]);
+  const [rake] = hears(2, [0, put(5, ran)], [1, put(5, lost)]);
+  expect(rake?.at).toBeGreaterThan(1.09);
+  expect(rake?.at).toBeLessThan(1.125);
+  // Whoever gets up in that moment does not hear it when they sit down again.
+  expect(when([0, put(5, ran)], [1, put(5, lost)], [1.05, null], [2, put(5, lost)])).toEqual([]);
+  expect(when([0, put(0, ran)], [1, put(0, lost)])).toEqual([]);
+  expect(when([0, put(5, ran)], [1, put(5, { ...lost, won: 60 })])).toEqual([["jackpot", 1]]);
 });
 
 test("how big a win is", () => {
