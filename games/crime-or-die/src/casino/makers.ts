@@ -1,8 +1,8 @@
 /**
  * Who makes a table of every game: the sister of the list in `games.ts`, with all that is heavy. What a maker is, says `maker.ts`. Pure.
  *
- * **Only `play/casinos.ts` takes this:** every engine comes along with it. When a game is in the other list and not in here, the compiler says
- * so, and also when it stands under the name of another one.
+ * **Only `features/casino/rules.ts` takes this:** every engine comes along with it. When a game is in the other list and not in here,
+ * the compiler says so, and also when it stands under the name of another one.
  */
 import { makesBaccarat } from "./baccarat";
 import { makesBlackjack } from "./blackjack";

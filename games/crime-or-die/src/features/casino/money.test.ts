@@ -1,7 +1,7 @@
 /**
  * What somebody has on a table of a casino when they leave the room, when their page does not know any more that they sit there, when the
  * game is saved and when a night comes: every dollar is paid once. The owner's device and the casino are those of the game. Only the room
- * with the tables is of paper: see `play/testcasino.ts`.
+ * with the tables is of paper: see `testcasino.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { FIELD, GO } from "../../casino/board";

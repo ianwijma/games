@@ -23,7 +23,7 @@ const [FLUNG, TOLD_WHY] = [7.5, 6];
 export class Playing extends Part<Indoors> {
   /** The stool they sit on to play, and for how many seconds already. `idle`: how long nobody said that they sit there. */
   seat: { shop: Inside; place: Place; stool: number; t: number; idle: number } | null = null;
-  /** Who sits where, and who is not welcome: see `casinos.ts`. On a page that one sends. */
+  /** Who sits where, and who is not welcome: see `rules.ts`. On a page that one sends. */
   private get house() {
     return this.me.town.systems.casinos;
   }

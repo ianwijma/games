@@ -1,7 +1,7 @@
 /**
  * An evening at every table, on paper: what each of two people sees who sits down, what they have after two minutes of doing anything at all,
  * and what the house won from them. The dice of a table are thrown in one row, so whoever makes a table with one throw more or less, or gives
- * it another way to play, changes all of its evening. Stored in `casinoevening.json`: when this is red and no rule was changed on purpose,
+ * it another way to play, changes all of its evening. Stored in `evening.json`: when this is red and no rule was changed on purpose,
  * somebody plays another game than yesterday.
  */
 import { expect, test } from "vitest";

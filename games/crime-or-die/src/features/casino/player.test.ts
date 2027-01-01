@@ -61,7 +61,7 @@ function start(
     ...{ plays: new Playing(me), care: { inBed: null }, lifts: { hoist: null, lifting: null } },
     flies: (vx: number, vy: number) => void flown.push([vx, vy]),
     send(to: object) {
-      // As `send` in `doors.ts`: whoever is sent somewhere is not in a shop.
+      // As `send` in `play/indoors/doors.ts`: whoever is sent somewhere is not in a shop.
       me.inside = null;
       Object.assign(hero, to);
     },

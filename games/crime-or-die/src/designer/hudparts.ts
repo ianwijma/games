@@ -12,7 +12,7 @@
  * in it. For those there are `room/lines.ts` and `room/boardparts.ts`.
  */
 import { BURGLARY } from "../features/burglary/hud";
-import { CASINO } from "./casinoeyes";
+import { CASINO } from "../features/casino/hud";
 import { Departures, NextStops } from "./departures";
 import { Eyelids, HospitalBed, OnTheGround } from "./healthparts";
 import { Handcuffs, Police, Sinks } from "./lawparts";

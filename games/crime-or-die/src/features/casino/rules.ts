@@ -210,7 +210,7 @@ export class Casinos {
     return s?.game.owed(s.stool) ?? 0;
   }
 
-  // --- Cheating, and what the people who work there see of it: see `casino/eyes.ts` ---
+  // --- Cheating, and what the people who work there see of it: see `rules-eyes.ts` ---
 
   private readonly eyes = new Map<string, Eyes>();
   /** Everybody who is in a casino now. */

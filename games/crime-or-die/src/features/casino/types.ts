@@ -9,7 +9,7 @@ export interface Sits {
   stool: number;
 }
 
-/** What somebody in a casino sees of all that. */
+/** What somebody in a casino sees of how much they are suspected: see `rules-eyes.ts`. */
 export interface Watched {
   nerves: 0 | 1 | 2;
   blind: boolean;

@@ -1,13 +1,13 @@
 /**
  * What somebody on their feet in a casino has to know: the hidden card when they stand behind the dealer, that they are being
- * looked at, that nobody looks, and that they were thrown out. See `casino/eyes.ts`.
+ * looked at, that nobody looks, and that they were thrown out. See `rules-eyes.ts`.
  */
-import { nameOf } from "../casino/cards";
-import { Card } from "./casinoparts";
-import { speaks } from "./law";
-import { type CasinoSeen, eyesText } from "./minded";
-import type { HudNow, HudPart } from "./part";
-import "./casinoeyes.css";
+import { nameOf } from "../../casino/cards";
+import { Card } from "../../designer/casinoparts";
+import { speaks } from "../../designer/law";
+import { type CasinoSeen, eyesText } from "../../designer/minded";
+import type { HudNow, HudPart } from "../../designer/part";
+import "./hud.css";
 
 function CasinoEyes({ watched, plays, evicted }: CasinoSeen) {
   if (evicted) {

@@ -1,6 +1,6 @@
 /**
  * What the screen knows of somebody in a casino, and whether that says something: then the name of the shop makes room for it. In here,
- * because `signs.tsx` asks it too. How it looks: `casinoeyes.tsx`.
+ * because `signs.tsx` asks it too. How it looks: `features/casino/hud.tsx`.
  */
 import type { Watched } from "../features/casino/types";
 

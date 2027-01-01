@@ -53,7 +53,7 @@
   "sheets": {
     "room/module.ts": [
       "designer/designer.css",
-      "designer/casinoeyes.css",
+      "features/casino/hud.css",
       "designer/cardtable.css",
       "designer/bettable.css",
       "designer/dice/table.css",
@@ -91,7 +91,7 @@
     ],
     "maker/Designer.tsx": [
       "designer/designer.css",
-      "designer/casinoeyes.css",
+      "features/casino/hud.css",
       "designer/cardtable.css",
       "designer/bettable.css",
       "designer/dice/table.css",
@@ -377,7 +377,6 @@
       "play/blocks.ts",
       "play/blows.ts",
       "play/branches.ts",
-      "play/casinos.ts",
       "play/concourse.ts",
       "play/cutters.ts",
       "play/dealers.ts",

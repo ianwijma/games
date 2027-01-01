@@ -485,7 +485,7 @@ export abstract class Indoors {
     return openGate(this);
   }
 
-  // --- Casinos: see `indoors/playing.ts` ---
+  // --- Casinos: see `features/casino/player.ts` ---
 
   get seat(): Playing["seat"] {
     return this.plays.seat;
