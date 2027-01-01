@@ -29,6 +29,7 @@
 import { BanksOnPage } from "../features/banks/page";
 import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
+import { CasinosOnPage } from "../features/casino/page";
 import { DocksOnPage } from "../features/docks/page";
 import { FerryCars } from "../features/ferrycars/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
@@ -38,6 +39,7 @@ import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
 import { RaftsOnPage } from "../features/rafts/page";
 import { ShipsOnPage } from "../features/ships/page";
+import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { ShellsOnPage } from "./mirror/shells";
@@ -66,6 +68,8 @@ export interface PageSystems extends Systems {
   readonly oil: OilOnPage;
   readonly rafts: RaftsOnPage;
   readonly ships: ShipsOnPage;
+  readonly casinos: CasinosOnPage;
+  readonly warehouses: WarehousesOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -93,6 +97,8 @@ export const PAGE_CLASSES: {
   ferrycars: FerryCars,
   rafts: RaftsOnPage,
   ships: ShipsOnPage,
+  casinos: CasinosOnPage,
+  warehouses: WarehousesOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

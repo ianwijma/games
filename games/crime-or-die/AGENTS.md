@@ -22,7 +22,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | `people/`   | What a person is: how they look, their temper, their health, and every weapon          |
 | `traffic/`  | What moves by itself: cars, people, ferries, planes, cranes, animals, the ambulance    |
 | `shops/`    | Every kind of shop, how a room is furnished, who is in it. Also banks, hospitals, dens |
-| `casino/`   | The rules of every casino and arcade game                                              |
+| `casino/`   | The rules of every casino and arcade game. Who sits where: `features/casino/`          |
 | `play/`     | The rules of the game: the town, the player, weapons, police, jobs, boats              |
 | `draw/`     | Draws the city and everything in it on a canvas (WebGL 2)                              |
 | `sound/`    | What you hear, and the radio                                                           |
@@ -181,6 +181,9 @@ Cut already, so your edit there is one line or none: `room/wire.ts`, `designer/p
 
 **The sections of `Town` go to `play/town/`,** as functions that get the `town` first. The method stays in the class as one line, and
 everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its state is a field of `Town`.
+
+**`shops/inside.ts` is the same, in `shops/inside/`.** Those functions get a `ThisShop`, from `shops/inside/shop.ts`, and never the type
+`Inside`: that would be a circle. Does a piece need more of the shop? Then a name goes in there.
 
 ## Tests
 

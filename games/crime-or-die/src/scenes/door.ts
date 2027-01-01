@@ -15,9 +15,12 @@ import { Army } from "../features/army/rules";
 import { Burgling } from "../features/burglary/player";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
+import { Playing } from "../features/casino/player";
+import { Casinos } from "../features/casino/rules";
 import { Docks } from "../features/docks/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { Helicopters } from "../features/helicopters/rules";
+import { Aims } from "../features/hitlist/host";
 import { Robbing } from "../features/holdups/player";
 import { Rooms } from "../features/hotels/player";
 import { Chores } from "../features/jobs/player";
@@ -30,13 +33,13 @@ import { Rafts } from "../features/rafts/rules";
 import { OnDeck } from "../features/ships/player";
 import { Ships } from "../features/ships/rules";
 import { Spills } from "../features/ships/rules-spills";
+import { Warehouses } from "../features/warehouses/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
 import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
 import { Blocks } from "../play/blocks";
-import { Casinos } from "../play/casinos";
 import { Combos } from "../play/combo";
 import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
@@ -52,7 +55,6 @@ import { Care } from "../play/indoors/care";
 import { beforeDoor } from "../play/indoors/doors";
 import { Holes } from "../play/indoors/holes";
 import { Lifts } from "../play/indoors/lifts";
-import { Playing } from "../play/indoors/playing";
 import { Selling } from "../play/indoors/selling";
 import { Welcome } from "../play/indoors/welcome";
 import { Mess } from "../play/mess";
@@ -84,7 +86,6 @@ import { Special } from "../play/world/special";
 import { Transit } from "../play/world/transit";
 import { Waking } from "../play/world/waking";
 import { Wearing } from "../play/world/wearing";
-import { Aims } from "../room/aims";
 import { LiveCity } from "../room/city";
 import { weatherIn } from "../room/clock";
 import { game } from "../room/game";
@@ -192,9 +193,11 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     "systems.ferrycars": "passengers",
     ...{ "systems.rafts": "rafts", "systems.rafts.rafted": "rafted" },
     "systems.rafts.floats": "floats",
+    ...{ "systems.casinos": "casinos", "systems.casinos.table": "table" },
+    ...{ "systems.casinos.sat": "sat", "systems.casinos.shutFor": "shutFor" },
+    // The rules have `eyes` of their own: those of each house.
+    "systems.casinos.sees": "eyes",
     // The pieces of a page, in `room/mirror/`.
-    ...{ "gambling.table": "table", "gambling.sat": "sat" },
-    ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
     ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
@@ -429,8 +432,9 @@ const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).st
  * - The helicopters of the host: the one that flies is a kind of police. It is in the fingerprint there, as `police.chopper`.
  * - The army: how many tanks came and when the next one can is in the `files` of the police. Whom a medic helps and the gun of a tank are with
  *   their patrol, in `units`.
+ * - The warehouses, on a page too: what is gone is in `taken` of `Stands`, and how much is on a truck is `load` of that car.
  */
-const KEEPS_NOTHING = [Docks, Helicopters, Army];
+const KEEPS_NOTHING = [Docks, Helicopters, Army, Warehouses];
 const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
   Object.keys(o).every((name) => name === "town" || name === "police");
@@ -952,6 +956,10 @@ export function goesIn(me: World, { key, title }: Inside["unit"]): Inside {
 }
 /** Somebody called the police about them, and told what they look like. They are not there yet. */
 export const isSought = ({ police }: Town, who: Visitor): boolean => police["sought"].has(who);
+/** What the dice in all casinos of a town begin with. In a session the game throws it before anybody can play. */
+export function secretOf({ systems }: Town, secret: number) {
+  systems.casinos.secret = secret;
+}
 /** How it stands at the table where somebody plays, as their own page has it. */
 export const tableOf = <T>({ table }: World): T => {
   if (!table) throw new Error("They do not play");

@@ -514,6 +514,37 @@ async function theRound(eye) {
   await sees(eye, "round, it is over");
 }
 
+/**
+ * What who works in a casino makes of somebody only comes up for who cheats, and that takes minutes. So here the game is told that it is so,
+ * and draws it by itself: on their feet and at a table, because there it hangs at the top.
+ */
+const STARES = {
+  "a card, and they stare": { watched: { nerves: 2, blind: false, card: 38, told: false } },
+  "no card now": { watched: { nerves: 0, blind: false, card: -1, told: false } },
+  "nobody looks": { watched: { nerves: 1, blind: true, card: null, told: false } },
+  "thrown out": { watched: null, evicted: true },
+};
+async function whoStares(eye, name) {
+  const sits = (await eye.page.locator(".cod-casino").count()) > 0;
+  for (const [what, is] of Object.entries(STARES)) {
+    // Whoever sits at a table sees no card of the dealer.
+    if (sits && what === "no card now") continue;
+    await eye.page.evaluate((says) => {
+      for (const [one, value] of Object.entries(says))
+        Object.defineProperty(window.cityView.play, one, { configurable: true, get: () => value });
+    }, is);
+    await eye.until(".cod-watched");
+    await eye.run(0.5);
+    await sees(eye, `${name}, ${what}`);
+    await eye.page.evaluate((says) => {
+      for (const one of says) delete window.cityView.play[one];
+    }, Object.keys(is));
+    await eye.run(0.5);
+  }
+}
+/** Where the games are played: in the hall, and at the table with the wheel. */
+const STARED_AT = ["city/casino", "city/casino-roulette"];
+
 /** A controller that is not there. The game reads it as any other. `down`: what is pressed on it, by number. Null: it is pulled out. */
 const controller = (down) => {
   const buttons = Array.from({ length: 17 }, (_, n) => ({
@@ -567,7 +598,10 @@ async function atATable(eye) {
       },
     };
   });
-  eye.shoot = (name) => seesWithOne(eye, name.replaceAll("/", ", "));
+  eye.shoot = async (name) => {
+    await seesWithOne(eye, name.replaceAll("/", ", "));
+    if (STARED_AT.includes(name)) await whoStares(eye, `table, ${name.replaceAll("/", ", ")}`);
+  };
   await playTheGames(eye);
 }
 
@@ -581,7 +615,10 @@ const STOPS = [
     name: "pictures",
     async go(eye) {
       const { shoot } = eye;
-      eye.shoot = (name) => sees(eye, name.replaceAll("/", ", "));
+      eye.shoot = async (name) => {
+        await sees(eye, name.replaceAll("/", ", "));
+        if (STARED_AT.includes(name)) await whoStares(eye, name.replaceAll("/", ", "));
+      };
       await go(eye);
       eye.shoot = shoot;
     },

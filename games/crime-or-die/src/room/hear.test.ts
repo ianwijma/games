@@ -55,11 +55,11 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.systems.ships, "opens=unboxes"],
   [
     ({ town }) => town,
-    "suspects caught respray cough moors liftGate loadsUp jumped board " +
+    "suspects caught respray moors jumped board " +
       "rideAlong meet catchUp harms boards shove batter runDown knockDown smash trample tearDown " +
       "uncouple unloads sell mend unknown punch dent shootsInto flash launch tally torch light kindles leaveBag",
   ],
-  [({ town }) => town.casinos, "sit stand ask throws"],
+  [({ town }) => town.systems.casinos, "sit stand ask throws cough"],
   [({ town }) => town.systems.holdups, "begins ends"],
   [({ town }) => town.supplies, "grab"],
   [({ town }) => town.dealers, "at wish"],
@@ -67,6 +67,7 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.systems.callers, "leaves"],
   [({ town }) => town.systems.helicopters, "hit=hitAir"],
   [({ town }) => town.systems.rafts, "splinter"],
+  [({ town }) => town.systems.warehouses, "liftGate loadsUp"],
   [({ live }) => live.flow.people, "alarm"],
 ];
 /** What it says then, when that is anything. A situation can have another answer. */
@@ -1015,10 +1016,10 @@ describe("every report of one message", () => {
     Object.assign(must(ann.pose), { shop });
     ann.hero.h = h;
     const seen: unknown[] = [];
-    vi.spyOn(town, "cough").mockImplementation(() => {
+    vi.spyOn(town.systems.casinos, "cough").mockImplementation(() => {
       seen.push(["cough", town.by, town.where, town.depth]);
     });
-    vi.spyOn(town.casinos, "stand").mockImplementation(() => {
+    vi.spyOn(town.systems.casinos, "stand").mockImplementation(() => {
       seen.push(["rise", town.by, town.where, town.depth]);
     });
     inner(live).take(ann, { ...NEUTRAL, n: 1, r: [["cough"], ["rise"]] });

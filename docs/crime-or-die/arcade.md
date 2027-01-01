@@ -177,7 +177,7 @@ is $2. There you play a shelf for stars, and here you go from one to the next un
   number 4 is, and gives it once: only after somebody paid, and four at most in one play.
 - **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/brakes.ts`, `casino/bonk.ts` and `casino/cans.ts`,
   and what can fall out in `casino/prizes.ts`. The screens have the same names in `designer/`. The rest goes as in a casino: see
-  `play/casinos.ts`.
+  `features/casino/rules.ts`.
 - **A game for points** against a record, such as No Brakes, Bonk a Cop and Uncanny, is a `ScoreGame` in `casino/score.ts`: it takes the
   money, keeps the record and looks whether a score can be true. It only needs to hear the most points that somebody can have by then.
 - **The coin pusher** has its physics, its drawer and its sound from `@games/chip-pusher`, which the game of its own uses too. In

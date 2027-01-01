@@ -89,7 +89,9 @@ function sits(p: Page, game: GameName, place = placeOf(game)) {
 const claw = (p: Page) => p.me.table as ClawView | null;
 /** The machine itself, on the owner's device. */
 const real = (game: GameName) => {
-  const { casinos } = room.live.town as unknown as { casinos: { games: Map<string, unknown> } };
+  const { casinos } = room.live.town.systems as unknown as {
+    casinos: { games: Map<string, unknown> };
+  };
   return casinos.games.get(`${HALL.key}#${placeOf(game).n}`);
 };
 /** What lies in it, by its name. All of it, or only the first few. */
@@ -325,9 +327,11 @@ test("whoever breaks a machine has all that is in it, once", () => {
   room.run(0.5);
   const { town } = room.live;
   const key = stuffKey(HALL, HALL, placeOf("claw").thing);
-  expect(town.casinos.broken(key, visitor(a))).toBe(worth);
+  expect(town.systems.casinos.broken(key, visitor(a))).toBe(worth);
   // Nobody has to have played there before.
   const other = placesOf(shop.room).find((p) => p.game === "pusher");
   if (!other) throw new Error("No pusher");
-  expect(town.casinos.broken(stuffKey(HALL, HALL, other.thing), visitor(a))).toBeGreaterThan(50);
+  expect(
+    town.systems.casinos.broken(stuffKey(HALL, HALL, other.thing), visitor(a)),
+  ).toBeGreaterThan(50);
 });

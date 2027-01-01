@@ -623,6 +623,25 @@ describe("a loose car", () => {
     expect(says("anchor")).toBeGreaterThan(0);
   });
 
+  test("an anchor lies where the boat was when they first heard of it, wherever that drifts to after", () => {
+    const own = open();
+    /** The town says it again, and by now the boat is somewhere else on this page. */
+    const says = (moor: "anchor" | null, x: number, y: number) => {
+      Object.assign(own.numbered(7), { x, y });
+      first(own, {}, { vehicle: YACHT, moor });
+      const { moor: now } = own.numbered(7);
+      return now && { x: now.x, y: now.y };
+    };
+    first(own, {}, { vehicle: YACHT });
+    const here = { x: 3010, y: 2005 };
+    expect(says("anchor", 3010, 2005)).toEqual(here);
+    expect(says("anchor", 3014, 2001)).toEqual(here);
+    expect(says("anchor", 3018, 1999)).toEqual(here);
+    // Once it was loose, the next one lies somewhere else.
+    expect(says(null, 3018, 1999)).toBeNull();
+    expect(says("anchor", 3018, 1999)).toEqual({ x: 3018, y: 1999 });
+  });
+
   test("on a hook, but not what they just let go of", () => {
     const own = open({ cars });
     const held = (c = own.numbered(7)) => {

@@ -264,7 +264,8 @@ export class LiveCity {
   leave(id: string) {
     const v = this.guests.get(id);
     if (!v) return;
-    this.town.casinos.stand(v);
+    // Before `keep`: a card that stays in its machine is money only for who still sits there.
+    this.town.systems.casinos.stand(v);
     this.town.systems.jobs.leave(v);
     this.gone.set(id, this.keep(v));
     this.town.systems.docks.lifts(v, null, () => null);
@@ -393,7 +394,7 @@ export class LiveCity {
     const { x, y } = den ? { x: dx, y: dy } : (rides ?? v.hero);
     const { health, armour, gear, tally, ups } = v;
     // What they won and still turns is theirs, or a reload would take it away again.
-    const money = v.money + this.town.casinos.owed(v);
+    const money = v.money + this.town.systems.casinos.owed(v);
     const own = { money, health: cm(health), armour: cm(armour), gear, tally: { ...tally }, ups };
     const stats = { ...v.stats, now: { ...v.stats.now, seconds: cm(v.stats.now.seconds) } };
     return { x: cm(x), y: cm(y), ...own, stats, car: car?.id ?? 0, along: rides?.id ?? 0 };
@@ -454,7 +455,7 @@ export class LiveCity {
       near.look(x, y);
       // Their page was loaded again, and does not know that they sat down.
       v.idle = pose?.state === "plays" || pose?.state === "bets" ? 0 : v.idle + TICK;
-      if (v.idle > LEFT_TABLE) town.casinos.stand(v);
+      if (v.idle > LEFT_TABLE) town.systems.casinos.stand(v);
       // Whoever walks through a crowd pushes people aside.
       if (!carOf(hero) && !away && !rig && pose && hero.down <= 0 && Math.abs(hero.h) < 1) {
         flow.people.bump(hero.x, hero.y, 0.35, hero.v > 5.5);

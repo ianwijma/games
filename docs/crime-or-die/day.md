@@ -191,7 +191,8 @@ Building sites, yards and factories are full of things that nobody counts (L7, q
   truck. So a truck of your own does not have to go.
 - **Nobody calls the police for a pallet,** but when they see it themselves it is theft (heat 1).
 - **With the truck it is gone,** when that burns or sinks. After the owner reloads it is gone too: a save does not know of it.
-- **How it works:** the rules are in `play/stock.ts`, and the owner's device counts (`loadsUp` and `unloads` in `play/town.ts`).
+- **How it works:** loading is in `features/warehouses/`, and the owner's device counts (`loadsUp` in `rules.ts` there). What the load
+  pays is in `play/dealers.ts`, and `unloads` in `play/town.ts` sells it.
 
 ### Wanted cars
 
@@ -270,8 +271,8 @@ Three jobs a day, only for you (rows 50, 62, 110, 126, 129, 133, 135 and 143). T
 - **New ones** every morning. In Free roam a minute after you did all three.
 - **The app "Hit List"** has the three cards. As long as you are in the middle of one, a line at the top says what to do and how long
   you still have. The report of the day knows who ran the most errands.
-- **How it works:** the rules are in `play/hitlist.ts`, without the city. The owner's device finds the places (`room/aims.ts`) and looks
-  ten times a second how it stands (`room/round/hits.ts`). For a boat it looks for a way over the water first
+- **How it works:** all of it is in `features/hitlist/`. The rules are in `rules.ts`, without the city. The owner's device finds the places
+  (`host.ts`) and looks ten times a second how it stands (`round.ts`). For a boat it looks for a way over the water first
   (`play/sailing.ts`): not every lake leads to the sea. The saved game keeps the lists, but not what you had with you.
 
 ### What damage pays

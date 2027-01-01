@@ -9,10 +9,10 @@ import type { Board } from "../play/travelsign";
 import type { World } from "../play/world";
 import type { Fitting } from "../shops/wear";
 import type { Plays } from "../sound/dial";
-import type { CasinoSeen } from "./casinoeyes";
 import type { Offered } from "./goods";
 import type { Weapons } from "./gunwheel";
 import type { LawSeen } from "./law";
+import type { CasinoSeen } from "./minded";
 import type { Vitals } from "./vitals";
 
 export interface Seen {

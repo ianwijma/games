@@ -3,8 +3,6 @@
  * But what the player touches moves at once: a car they hit flies off here first, and a moment later the
  * version of the owner's device takes over. What they did goes there as reports. No screen.
  */
-import type { Watched } from "../casino/eyes";
-import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
 import { type Moor, ROPE } from "../drive/drift";
 import { crashTips, tiltOf } from "../drive/heft";
@@ -13,7 +11,6 @@ import { hashText } from "../map/num";
 import { heightAt } from "../map/terrain";
 import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
-import type { Sits } from "../play/casinos";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
 import { lastsFor, SWIMS } from "../play/effects";
@@ -29,9 +26,8 @@ import { Town } from "../play/town";
 import { UPS } from "../play/upgrades";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
-import { type Company, shopId } from "../shops/company";
+import type { Company } from "../shops/company";
 import { homeOf } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import type { Hauler } from "../traffic/atwork";
 import type { Body } from "../traffic/body";
@@ -41,7 +37,6 @@ import type { Walker } from "../traffic/walker";
 import { happened } from "./happenings";
 import type { Gone } from "./head";
 import { type Followed, followed, hearsCar, nothing, PUSH, passesOn, rolls } from "./mirror/cars";
-import { CasinoOnPage } from "./mirror/casino";
 import { FindsOnPage } from "./mirror/finds";
 import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
@@ -106,8 +101,6 @@ const STRANGER: Guest = {
 export class Mirror extends Town {
   /** Who plays on this page. */
   me: World | null = null;
-  /** Where they play, and who watches them there. */
-  readonly gambling: CasinoOnPage = new CasinoOnPage(this);
   /** What lies about, and what they picked up of that. */
   readonly finds: FindsOnPage = new FindsOnPage(this);
   /** What drives by itself, and who walks on the street. */
@@ -284,7 +277,7 @@ export class Mirror extends Town {
     if (near.ack < this.first - 1) {
       this.reports.length = 0;
       [this.first, this.boarded, this.outed, this.paid] = [near.ack + 1, 0, 0, 0];
-      [this.joined, this.gambling.sat] = [0, 0];
+      [this.joined, this.systems.casinos.sat] = [0, 0];
       this.finds.grabbed.clear();
       // That they got into this one never arrived, and it has no number to ask for.
       const own = me?.hero.car;
@@ -340,7 +333,8 @@ export class Mirror extends Town {
    * numbers after those.
    *
    * **A feature that keeps the number of a report stands here and in `begins` by its name,** and not in a list. With one list for both,
-   * `gambling.sat` would get a new number too. It does not today, and that is a mistake (#420). Whoever repairs that can make the list.
+   * `systems.casinos.sat` would get a new number too. It does not today, and that is a mistake (#420). Whoever repairs that can make the
+   * list.
    */
   private renumber(ack: number) {
     if (ack < this.first + this.reports.length) return;
@@ -839,13 +833,6 @@ export class Mirror extends Town {
     if (price !== null) this.paid = this.send(["sell"]);
     return price;
   }
-  /** It is off the ground at once. How much is on the truck now the owner's device says. */
-  override loadsUp(_by: Guest, k: Kerb, car: Loose): boolean {
-    if (!this.once(k.key)) return false;
-    this.stands.take(k.key, k.x, k.y);
-    this.send(["stock", k.key, this.refTo(car)]);
-    return true;
-  }
   override unloads(car: Loose, pad: Pad): number | null {
     const price = super.unloads(car, pad);
     if (price !== null) this.paid = this.send(["sell"]);
@@ -939,43 +926,6 @@ export class Mirror extends Town {
     else car.moor ??= { x: car.x, y: car.y, rope: how === "tie" ? 0 : ROPE };
   }
 
-  /** The owner's device opens it, and says so to everybody. */
-  override liftGate(_by: Guest | null, unit: Unit) {
-    this.send(["gate", shopId(hashText(unit.key))]);
-  }
-
-  // --- In a casino: see `mirror/casino.ts` ---
-
-  override sitDown(_by: Guest, { place, stool }: Sits) {
-    this.gambling.table = null;
-    this.gambling.sat = this.send(["sit", this.me?.shop ?? 0, place.n, stool]);
-  }
-  override standUp() {
-    this.gambling.table = null;
-    this.paid = this.send(["rise"]);
-  }
-  /** The owner's device draws what comes of it. Here the money goes at once. */
-  override bets(_by: Guest, what: number, much: number) {
-    this.me?.spends(much);
-    this.paid = this.send(["bet", what, much]);
-  }
-  override throwsDice(_by: Guest, n: number, hand: readonly number[]) {
-    this.send(["dice", n, hand]);
-  }
-  override tableOf(): TableView | null {
-    return this.gambling.table;
-  }
-  override watched(): Watched | null {
-    return this.gambling.eyes;
-  }
-  override barred(): readonly number[] {
-    return this.gambling.shutFor;
-  }
-  override cough() {
-    this.send(["cough"]);
-    // It takes a moment until that comes back, and nobody coughs twice.
-    if (this.gambling.eyes) this.gambling.eyes = { ...this.gambling.eyes, told: true };
-  }
   override helpUp(friend: string) {
     this.send(["help", friend]);
   }
