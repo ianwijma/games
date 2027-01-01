@@ -37,6 +37,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | You add                 | It starts in                                                                               |
 | ----------------------- | ------------------------------------------------------------------------------------------ |
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                   |
+| A thing on the map      | Its name and number: `map/spots.ts` says how. Its looks: `SPOT_PROPS` in `draw/props.ts`   |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`        |
 | A car of the police     | A vehicle first. Then a file in `play/policecars/`, and a line in `play/policecars.ts`     |
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
@@ -241,7 +242,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   number. So a new vehicle goes behind the last group of `FLEET`. But `trafficIn` picks the ordinary cars on the road from
   `VEHICLES` only: a new one of those needs an answer to that first. What sails by a timetable is apart: the ferry is in
   `traffic/ferries.ts`.
-- **The order of `SHOP_KINDS` and `SPOT` counts too.** Another order gives other shops, or another code for every city.
+- **The order of `SHOP_KINDS` counts too.** Another order gives other shops.
+- **The numbers of `SPOT` stand in `map/spots.ts`, by hand.** Another number is another code for every city.
 - **Rules are pure.** No `Math.random`, no clock, no timers, no screen in rows 1 to 4, and in `types`, `rules`, `player`, `wire`
   and `round` of a feature. The guard is red then. Chance comes from `hash`, `unit` and `Rng` in `map/num.ts`.
 - **`map/` has its own sine.** `Math.sin` and friends differ per browser, so a test forbids them there. Use `map/num.ts`.
@@ -256,8 +258,9 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   that of a tick, so of who throws the dice first. They are not the same, and that is no mistake.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
 - **Nothing adds itself to a list when its file loads.**
-- **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so
-  on purpose, `GENERATOR_VERSION` in `map/link.ts` goes up, and old links and saves know it.
+- **The map has pins.** `map/map.test.ts` knows the codes of a few cities, and `map/map.json` has one for every island and layer of
+  them, so red says where the change is. A move never changes them. When a feature does so on purpose, `GENERATOR_VERSION` in
+  `map/link.ts` goes up, and old links and saves know it. How to store them again, and what to do after a merge, stands in that test.
 - **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
   in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do.
 - **The order of your imports is the order of the style sheets.** It is pinned under `sheets` in `structure.json`, and the guard
