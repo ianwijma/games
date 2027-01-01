@@ -4,15 +4,15 @@
  *
  * What is in a room, and whether somebody hears it, is what the game says.
  */
-import type { HotelStyle } from "../shops/hotelsite";
-import type { Room } from "../shops/room";
-import type { Lock } from "../shops/roomparts";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import { Burglaries } from "./burglary";
-import type { Guest } from "./guest";
-import type { Haul } from "./loot";
-import type { Town } from "./town";
+import type { Guest } from "../../play/guest";
+import type { Town } from "../../play/town";
+import type { HotelStyle } from "../../shops/hotelsite";
+import type { Room } from "../../shops/room";
+import type { Lock } from "../../shops/roomparts";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import { Burglaries } from "./rules";
+import type { Haul } from "./types";
 
 /** A spot on the floor, in metres from the left end of its front. */
 export interface Spot {

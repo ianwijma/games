@@ -3,10 +3,9 @@
  * it, and when a room is worth something again. In a real motel, with a page for each player: `room/burglary.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import { pinsIn } from "../map/testpins";
-import type { HotelStyle } from "../shops/hotelsite";
-import { lootOf, lootText, searchSpot } from "./burglary";
-import { LOOT } from "./loot";
+import { pinsIn } from "../../map/testpins";
+import type { HotelStyle } from "../../shops/hotelsite";
+import { lootOf, lootText, searchSpot } from "./rules";
 import {
   FLOOR,
   floorOf,
@@ -19,8 +18,9 @@ import {
   SLANT,
   type Spot,
 } from "./testburglary";
+import { LOOT } from "./types";
 
-const holds = pinsIn(new URL("./burglary.json", import.meta.url));
+const holds = pinsIn(new URL("./rules.json", import.meta.url));
 /** A corridor with so many rooms, all locked. */
 const ROOMS = Array.from({ length: 16 }, (_, k) => lockAt(201 + k, 2 + k, 9));
 const [LOCK_101, LOOT_101] = ["lock:0:12:1#101", "loot:0:12:1#101"];

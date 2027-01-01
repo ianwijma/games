@@ -3,16 +3,16 @@
  * door in is fast, and everybody does. What is in a room is theirs, once a day. The more rooms of one hotel are empty, the sooner
  * somebody there notices. See docs/crime-or-die/burglary.md. No screen.
  */
-import { hash, Rng, unit } from "../map/num";
-import type { Find } from "../shops/finds";
-import { lockKey, lootKey } from "../shops/hotel";
-import type { HotelStyle } from "../shops/hotelsite";
-import type { Lock } from "../shops/roomparts";
-import type { Unit } from "../shops/unit";
-import { inUnit, onMapOf } from "../shops/units";
-import type { Guest } from "./guest";
-import type { LootName } from "./loot";
-import type { Town } from "./town";
+import { hash, Rng, unit } from "../../map/num";
+import type { Guest } from "../../play/guest";
+import type { Town } from "../../play/town";
+import type { Find } from "../../shops/finds";
+import { lockKey, lootKey } from "../../shops/hotel";
+import type { HotelStyle } from "../../shops/hotelsite";
+import type { Lock } from "../../shops/roomparts";
+import type { Unit } from "../../shops/unit";
+import { inUnit, onMapOf } from "../../shops/units";
+import type { LootName } from "./types";
 
 /** Seconds they have to stand still: before a lock, and to go through a room. */
 export const [PICKS, SEARCHES] = [5, 3] as const;

@@ -4,11 +4,11 @@
  * `rooms.ts`, with the rooms that are open for them. No screen.
  */
 import { STEP } from "../../drive/car";
+import type { Indoors } from "../../play/indoors";
+import { Part } from "../../play/part";
 import { lootKey } from "../../shops/hotel";
-import { AT_LOCK, AT_ROOM, lootText, PICKS, SEARCHES, searchSpot } from "../burglary";
-import type { Break, Indoors } from "../indoors";
-import type { Haul } from "../loot";
-import { Part } from "../part";
+import { AT_LOCK, AT_ROOM, lootText, PICKS, SEARCHES, searchSpot } from "./rules";
+import type { Break, Haul } from "./types";
 
 export class Burgling extends Part<Indoors> {
   /** What they do there now, for as long as they hold the button, and which part of it is done. */
