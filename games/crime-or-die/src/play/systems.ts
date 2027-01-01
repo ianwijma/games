@@ -29,6 +29,7 @@ import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
 import { Rafts } from "../features/rafts/rules";
 import { Ragdolls } from "../features/ragdolls/rules";
+import { Safehouses } from "../features/safehouses/rules";
 import { Ships } from "../features/ships/rules";
 import { Warehouses } from "../features/warehouses/rules";
 import { Drivers } from "./drivers";
@@ -37,7 +38,6 @@ import { Desk } from "./police";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";
-import { Safehouses } from "./waterdoor";
 
 /**
  * One part of the rules with a state of its own, such as the boat races. It has only those of these that it needs.

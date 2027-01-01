@@ -4,16 +4,17 @@
  */
 import { speedOf } from "../../drive/car";
 import { isBoat } from "../../drive/vehicles";
+import { carOf } from "../../play/guest";
+import { APART } from "../../play/height";
+import type { Indoors } from "../../play/indoors";
+import { SLOW } from "../../play/loose";
+import { isShip } from "../../play/vessel";
+import type { World } from "../../play/world";
 import { arrivesAt, isAtControl, isAtGo, isAtHatch, upFrom } from "../../shops/den";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
-import { carOf } from "../guest";
-import { APART } from "../height";
-import type { Indoors } from "../indoors";
-import { SLOW } from "../loose";
-import { isShip } from "../vessel";
-import { FROM_BOAT, STEPS_ON, type WaterDoor } from "../waterdoor";
-import type { World } from "../world";
+import { FROM_BOAT, STEPS_ON } from "./rules";
+import type { WaterDoor } from "./types";
 
 /**
  * They come in as number `n`: on their own feet, as good as new, with all they had. For the night, or in the morning, and

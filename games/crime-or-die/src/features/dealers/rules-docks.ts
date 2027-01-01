@@ -5,7 +5,7 @@
 import { ashore } from "../../play/afloat";
 import type { Kerb } from "../../play/kerb";
 import type { Town } from "../../play/town";
-import type { Shore } from "../../play/waterdoor";
+import type { Shore } from "../../play/waterside";
 
 export interface Dock {
   x: number;

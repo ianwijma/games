@@ -16,6 +16,7 @@ import type { Hit } from "../features/hitlist/types";
 import { Rooms } from "../features/hotels/player";
 import { offers, talks } from "../features/jobs/player";
 import type { Giver, JobId } from "../features/jobs/types";
+import { canRead, comeHome, goesInto, reads, waitsAtGo } from "../features/safehouses/player";
 import type { Travelling } from "../features/transit/player";
 import { gateHere, openGate } from "../features/warehouses/player";
 import type { House } from "../map/finder";
@@ -73,7 +74,6 @@ import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
 import type { Town } from "./town";
 import { holdsOf, noOwn, type OwnSteps } from "./upgrades";
-import { canRead, comeHome, goesInto, reads, waitsAtGo } from "./world/safehouse";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];

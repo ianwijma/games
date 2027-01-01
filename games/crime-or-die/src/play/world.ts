@@ -17,6 +17,8 @@ import { Chores } from "../features/jobs/player";
 import type { JobSight } from "../features/jobs/types";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
+import { usesWaterDoor, waterDoor } from "../features/safehouses/player";
+import type { WaterDoor } from "../features/safehouses/types";
 import { OnDeck } from "../features/ships/player";
 import type { Way } from "../features/ships/types";
 import { Transit, type Travelling } from "../features/transit/player";
@@ -55,7 +57,6 @@ import { Security } from "./security";
 import { Town } from "./town";
 import { showsFrom } from "./upgrades";
 import { isShip, lookoutOf } from "./vessel";
-import type { WaterDoor } from "./waterdoor";
 import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
 import {
   beside,
@@ -77,7 +78,6 @@ import { Harm } from "./world/harm";
 import { Helping } from "./world/helping";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
-import { usesWaterDoor, waterDoor } from "./world/safehouse";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
 import { foeIn, rivalIn, shares, visitors } from "./world/strangers";

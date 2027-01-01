@@ -3,9 +3,9 @@
  * by hand: see `testsea.ts`. Which boat and which spot it takes, on paper: `play/hatches.test.ts`.
  */
 import { expect, test, vi } from "vitest";
+import type { Kerb } from "../../play/kerb";
+import { at, DIR, start } from "../../play/town/testsea";
 import { denDoor, densOf } from "../../shops/den";
-import type { Kerb } from "../kerb";
-import { at, DIR, start } from "./testsea";
 
 vi.setConfig({ testTimeout: 60_000 });
 const near6 = (n: number) => expect.closeTo(n, 6);

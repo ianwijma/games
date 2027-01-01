@@ -16,6 +16,7 @@ import { ownCars } from "../features/garages/places";
 import { hitList } from "../features/hitlist/places";
 import { hotels } from "../features/hotels/places";
 import { givers } from "../features/jobs/places";
+import { safehouses } from "../features/safehouses/places";
 import { ships } from "../features/ships/places";
 import { stops } from "../features/transit/places";
 import { warehouses } from "../features/warehouses/places";
@@ -26,7 +27,6 @@ import { hospitals } from "./places/health";
 import { malls } from "./places/malls";
 import { stations } from "./places/police";
 import { prison } from "./places/prison";
-import { safehouses } from "./places/safehouses";
 import { carts, guns, shops } from "./places/shops";
 import type { World } from "./world";
 

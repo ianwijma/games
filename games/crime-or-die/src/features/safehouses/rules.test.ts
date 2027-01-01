@@ -3,9 +3,10 @@
  * one. The water, the boats and the doors are made up, and nothing runs along the map. In a real city: `waterdoor.test.ts`.
  */
 import { describe, expect, test } from "vitest";
-import type { Unit } from "../shops/unit";
-import type { Kerb } from "./kerb";
-import { type Shore, waterDoorsOf } from "./waterdoor";
+import type { Kerb } from "../../play/kerb";
+import type { Shore } from "../../play/waterside";
+import type { Unit } from "../../shops/unit";
+import { waterDoorsOf } from "./rules";
 
 type Spot = { x: number; y: number };
 const off = (p: Spot, q: Spot) => Math.hypot(p.x - q.x, p.y - q.y);

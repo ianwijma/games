@@ -1,5 +1,5 @@
 /** What somebody can do at a safehouse: its door at the water. */
-import type { ActionPart } from "../actionpart";
+import type { ActionPart } from "../../play/actionpart";
 
 export const usesWaterDoor: ActionPart<"hatch"> = (me) => {
   const hatch = me.waterDoor();

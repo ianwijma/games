@@ -2,10 +2,10 @@
  * The safehouses on the maps, and their doors at the water (row 135). The small map has one of the two: on the water it says where they can
  * go in from there. The big map has both, and there a door at the water is a ship.
  */
+import type { Pin } from "../../draw/bigmap";
+import type { MarkPart } from "../../draw/markpart";
+import { DEN } from "../../draw/minimap";
 import { denDoor } from "../../shops/den";
-import type { Pin } from "../bigmap";
-import type { MarkPart } from "../markpart";
-import { DEN } from "../minimap";
 
 export const dens = {
   id: "safehouses",

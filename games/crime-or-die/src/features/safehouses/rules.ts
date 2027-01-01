@@ -3,36 +3,20 @@
  * boat goes straight in, also with the police behind them. On every island at least one safehouse has one. Where they are follows
  * from the map alone, so every device knows the same ones. No screen: see `draw/waterdoor.ts`.
  */
-import type { House } from "../map/finder";
-import { denDoor, densOf } from "../shops/den";
-import type { Unit } from "../shops/unit";
-import type { Kerb } from "./kerb";
-import type { Town } from "./town";
+import type { House } from "../../map/finder";
+import type { Kerb } from "../../play/kerb";
+import type { Town } from "../../play/town";
+import type { Shore } from "../../play/waterside";
+import { denDoor, densOf } from "../../shops/den";
+import type { Unit } from "../../shops/unit";
+import type { WaterDoor } from "./types";
 
-export interface WaterDoor {
-  unit: Unit;
-  x: number;
-  y: number;
-  /** Which way the water is, where a boat lies. */
-  dx: number;
-  dy: number;
-}
 /** Metres from the door of a safehouse to the water that a passage can be long. The best one of an island always has one. */
 const PASSAGE = 260;
 /** Metres round the middle of the hatch that are dry, and how far it can be from the spot where somebody steps off a boat. */
 const [HALF, FURTHEST] = [0.95, 7];
 /** Metres on foot from its middle, and from the side of a boat, from where somebody can use it. */
 export const [STEPS_ON, FROM_BOAT] = [1.6, 7.5] as const;
-
-export interface Shore {
-  moored: readonly Kerb[];
-  /** Whether there is water at a spot, to swim in or under a pier. */
-  wet(x: number, y: number): boolean;
-  /** Whether something stands there: a house, a tree, a bench. */
-  blocked(x: number, y: number): boolean;
-  /** Where somebody steps off a boat that lies here. Null: only into the water. */
-  berth(k: Kerb): { x: number; y: number } | null;
-}
 type Spot = { x: number; y: number };
 
 /**

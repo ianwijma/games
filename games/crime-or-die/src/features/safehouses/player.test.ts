@@ -4,15 +4,15 @@
  * with another look and at another slant. Only where the two stand is made up. Their floor and their walls are those of the game.
  */
 import { describe, expect, test, vi } from "vitest";
-import { type Car, parked } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { roomOf } from "../shops/floors";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
+import { type Car, parked } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { when } from "../../play/testwhen";
+import { World } from "../../play/world";
+import { roomOf } from "../../shops/floors";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
 import { BOATS, BOTH, HALL } from "./testdens";
-import { when } from "./testwhen";
-import type { WaterDoor } from "./waterdoor";
-import { World } from "./world";
+import type { WaterDoor } from "./types";
 
 /** The whole width of one: in the second one everything lies so far from the other side. */
 const WIDE = 38;

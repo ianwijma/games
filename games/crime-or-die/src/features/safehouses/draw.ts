@@ -1,12 +1,12 @@
 /** The door of a safehouse at the water (row 135): a hatch in the ground, and the one it comes out of beside the front door inside. */
-import type { World } from "../play/world";
-import { HATCH, mirrored } from "../shops/den";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import { denIn } from "./indoors";
-import type { Life } from "./life";
-import type { Street } from "./part";
-import { type Colour, PATTERN, type Solids } from "./solids";
+import { denIn } from "../../draw/indoors";
+import type { Life } from "../../draw/life";
+import type { Street } from "../../draw/part";
+import { type Colour, PATTERN, type Solids } from "../../draw/solids";
+import type { World } from "../../play/world";
+import { HATCH, mirrored } from "../../shops/den";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
 
 /** The purple of a safehouse on the maps. */
 const PURPLE: Colour = [206, 156, 255];
