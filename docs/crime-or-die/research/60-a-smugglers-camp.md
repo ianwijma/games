@@ -427,7 +427,7 @@ I read the plan with a script (M).
 - **Sheds without a front wall, nets on posts.** So nobody needs a door. Only the cave, the tunnel and the boat cave have a closed roof,
   that fades when you are under it. **That is the hardest part.** Without it: draw the cave open from above, as a pit.
 - **Draw it by the metre** for `plan.ts`: this one is by two, to keep it readable.
-- **Who is there already:** `play/crew.ts` has people who are calm, get angry together, calm down, and stay dead (M). The camp is that,
+- **Who is there already:** `features/ships/rules-crew.ts` has people who are calm, get angry together, calm down, and stay dead (M). The camp is that,
   with a clock for every player.
 - **We have** `cabin` (7 x 5), `netshed` (18 x 12), `nets`, `stall`, `fire`, `tent`, `barrel`, `pallet`, `crate`, `davit`,
   `boatstand`, `boatlift`, `clothesline`, `seastack` and `boulder` (M). The `radiomast` is 70 m high: too big.
@@ -521,5 +521,5 @@ Nobody decided on any of these.
 
 **Sizes.** R18 [Australian guideline for marinas, AS 3962, 2001](https://webstore.ansi.org/standards/sai/39622001), read in a copy, and there is a newer one of 2020 · R19 [Newquay slipway](https://historicengland.org.uk/listing/the-list/list-entry/1312227), [Southend](https://www.southendtimeline.co.uk/4/southend-timeline-southend-lifeboats-history-of-southend-on-sea.html), [boathouses in Hobart](https://heritage.tas.gov.au/Documents/Cornelian%20Bay%20Boathouses%20Guidelines.pdf) · R20 [Lookout towers](https://en.wikipedia.org/wiki/Observation_tower) · R21 [Steliko lookout](https://en.wikipedia.org/wiki/Steliko_Lookout) · R22 [Lantern in the museum of Rye](https://www.ryenews.org.uk/culture/a-history-of-rye-through-museum-objects-4) · R23 [Fire safety of a festival camp](https://quaggapedia.afrikaburn.com/index.php?title=FIRE%2C_FIRE_SAFETY)
 
-**Our own.** `play/guards.ts`, `play/crew.ts`, `traffic/temper.ts`, `shops/kinds.ts`, `shops/plan.ts`, `drive/vehicles.ts` and `draw/props*.ts`, and the pages [army](../army.md),
+**Our own.** `play/guards.ts`, `features/ships/rules-crew.ts`, `traffic/temper.ts`, `shops/kinds.ts`, `shops/plan.ts`, `drive/vehicles.ts` and `draw/props*.ts`, and the pages [army](../army.md),
 [ships](../ships.md), [weapons](../weapons.md), [boats](../boats.md), [hospitals](../hospitals.md) and [jobs](../jobs.md).
