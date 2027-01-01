@@ -21,7 +21,6 @@ import { actionsOf, wanted } from "./actions";
 import { garageOnRight } from "./chops";
 import { type Wish, World } from "./world";
 
-
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());
 const rides = Rides.of(city);

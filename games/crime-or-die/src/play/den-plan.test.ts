@@ -5,7 +5,19 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { DENS } from "../shops/buildingsites";
-import { across, arrivesAt, asksSide, CONTROL, denDoor, densOf, GO, inBay, isAtControl, isAtGo, isAtPig } from "../shops/den";
+import {
+  across,
+  arrivesAt,
+  asksSide,
+  CONTROL,
+  denDoor,
+  densOf,
+  GO,
+  inBay,
+  isAtControl,
+  isAtGo,
+  isAtPig,
+} from "../shops/den";
 import { entrancesOf } from "../shops/entrances";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
@@ -14,7 +26,6 @@ import { Flow } from "../traffic/flow";
 import { chopsOf, garageOnRight } from "./chops";
 import { homesOf } from "./homes";
 import { World } from "./world";
-
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());
