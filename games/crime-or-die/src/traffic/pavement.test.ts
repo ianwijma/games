@@ -294,6 +294,11 @@ describe("who was not on the pavement", () => {
       return [long(b), both !== null, came];
     });
     holds("small", codeOf(own));
+    const shortest = long(blocks[0] as BlockAt);
+    const tiny = near.slice(0, 8).map((b) => looks(at(b), { walkers: 2500 }, 15).people.walkers);
+    const all = tiny.map((walkers) => walkers.map((w) => [w.id, w.lane, w.ring.line.long]));
+    expect(all.flat().length).toBeGreaterThan(20);
+    holds("tiny", `${Math.round(shortest)} ${codeOf(all)}`);
   });
 
   test("how far they look for a pavement", () => {
@@ -378,6 +383,14 @@ describe("only just", () => {
     const at = ZONES.find(([zone]) => zone === "parks")?.[1] as Spot;
     const { flow, people } = looks(at, { walkers: 2600 }, 100);
     const before = people.walkers.length;
+    // Which part of everybody there is room for, and the same counted again while it is still that full.
+    const shares = [people["thin"]];
+    people["ticks"] = 99;
+    filmOf(flow, 1);
+    shares.push(people["thin"]);
+    expect(Math.max(...shares)).toBeLessThan(0.9);
+    holds("shares", codeOf(shares));
+    people["ticks"] = 0;
     flow.hour = 3;
     flow.view = [round(at, 20)];
     for (let k = 0; k < 101; k++) {
