@@ -1,6 +1,6 @@
 /**
  * How the player is doing, as the whole screen knows it: the bar, the red edge when something hurts, and what the big button does for as
- * long as they hold it. What they see while they lie there or in a bed: `healthparts.tsx`.
+ * long as they hold it. What they see while they lie there or in a bed: `features/health/hud.tsx`.
  */
 import { useRef } from "react";
 import { BESIDE, type Condition, FULL, PATCH_TIME } from "../people/health";

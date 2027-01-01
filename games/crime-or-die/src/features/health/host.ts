@@ -1,6 +1,6 @@
 /** A friend who helped somebody up. */
 import { BESIDE } from "../../people/health";
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
 
 export const HEALTH = {
   help(host, v, r) {

@@ -1,12 +1,12 @@
 /** The prison for who plays (rows 541 and 542): you wake up there after a lot of heat, you walk out, and no car gets on its ferry. */
 import { describe, expect, test, vi } from "vitest";
-import { makeCity } from "../map/generate";
-import { ferriesOf, withQuays } from "../map/quays";
-import { defaults } from "../map/settings";
-import { SPOT, SPOT_STRIDE } from "../map/types";
-import { HOSPITAL } from "../people/health";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
+import { makeCity } from "../../map/generate";
+import { ferriesOf, withQuays } from "../../map/quays";
+import { defaults } from "../../map/settings";
+import { SPOT, SPOT_STRIDE } from "../../map/types";
+import { HOSPITAL } from "../../people/health";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city = withQuays(makeCity({ ...defaults(), ...PLAIN, "prison-island": true }));
