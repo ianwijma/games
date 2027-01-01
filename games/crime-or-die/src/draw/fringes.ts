@@ -7,9 +7,9 @@
 import { coastRoadAt } from "../map/coastroad";
 import { area, clip, holder, holds, type Poly, type PolySet, polyAt } from "../map/poly";
 import { type Built, type Coast, PARK, PATH } from "../map/types";
-import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE, type SurfaceName } from "./art";
 import { type Packer, type Tile, tilesOf } from "./gl";
 import { NO_ZONE, POINT, SHORE_LOOK, triangle, trianglesOf } from "./ground";
+import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE, type SurfaceName } from "./surfaces";
 
 /**
  * What such ground says where a zone would be: from this number on two for every size of patch. The second of the two shows exactly

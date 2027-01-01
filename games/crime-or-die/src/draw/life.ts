@@ -29,7 +29,8 @@ import { drawCall } from "./law";
 import type { Layers } from "./layers";
 import { drawLeft, drawRound } from "./rounds";
 import { type Colour, PATTERN, Solids } from "./solids";
-import { drawTrailer, drawVehicle } from "./vehicles";
+import { drawVehicle } from "./vehicles";
+import { drawTrailer } from "./vehicles/trailers";
 import { drawHauler, drawWelding } from "./works";
 
 const LIGHTS: Record<"green" | "amber" | "red", Colour> = {
