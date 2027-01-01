@@ -9,7 +9,7 @@ import { heightOf } from "./mansiondesigns";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { holds, type Poly } from "./poly";
 import { PARKING, PATH, SPORT, type SpotName } from "./types";
-import { Yard } from "./yards";
+import { Yard } from "./yards/yard";
 
 type Area = [u0: number, u1: number, v0: number, v1: number];
 /** A place in its own directions: `v` goes from the road into the land. */

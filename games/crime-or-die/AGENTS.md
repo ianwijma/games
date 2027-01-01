@@ -222,7 +222,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | head           | The small state that every device and the relay know: `Head` in `room/head.ts`                   |
 | part of a head | What a feature keeps in there, and so in the save of a round: `RoundPart` in `room/roundpart.ts` |
 | body, loose    | A car in the traffic (`Body`). Hit or stolen, it becomes a real one with weight (`Loose`)        |
-| walker, person | Somebody on the street (`traffic/people.ts`), and somebody in a shop (`shops/person.ts`)         |
+| walker, person | Somebody on the street (`traffic/walker.ts`), and somebody in a shop (`shops/person.ts`)         |
 | unit           | In `shops`: one shop in a building. In the police: one patrol car with its officers              |
 | branch         | One kind of police: all their cars, their boats, the helicopter. A list: `play/branches.ts`      |
 | kind           | One entry of a list of data: a kind of shop, of person, of thing                                 |

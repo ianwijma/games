@@ -5,64 +5,47 @@
  * they stay down until an ambulance comes: see `rescue.ts`.
  */
 import type { BlockAt } from "../map/finder";
-import { hash, Rng, unit } from "../map/num";
+import { hash, Rng } from "../map/num";
 import { inset, type Poly } from "../map/poly";
 import { outline } from "../map/taken";
-import { ROAD } from "../map/types";
-import { zebraShift } from "../map/zebras";
-import { ALLEY_FOLK, kindFor, lookOf, YARD_FOLK } from "../people/folk";
-import type { Kind, Look } from "../people/look";
-import { BRAWLS, dares, reactionTo, type Trouble, temperOf, toolOf } from "../people/temper";
+import { ALLEY_FOLK, YARD_FOLK } from "../people/folk";
+import type { Look } from "../people/look";
+import type { Trouble } from "../people/temper";
 import { alleysOf } from "./alleys";
 import { type Area, together, wider, within } from "./areas";
+import { enter, expected, populate, settle, stroll, zebrasOf } from "./belonging";
 import type { Flow } from "./flow";
+import {
+  alarm,
+  dodge,
+  faces,
+  fight,
+  fly,
+  hit,
+  panic,
+  provoke,
+  reacts,
+  run,
+  scare,
+  stagger,
+} from "./hurting";
+import { bursts, comes, lands, pair, reaches, sends, turnOff } from "./joining";
 import { type Crossing, lightOf } from "./junctions";
 import { Line } from "./line";
 import { TICK } from "./pace";
-import {
-  BODY,
-  briskOf,
-  CLASH,
-  CROWD,
-  KEEPS,
-  KERB_PLACE,
-  LANES,
-  MOST,
-  NEAR_DOOR,
-  outside,
-  TO_DOOR,
-  TOGETHER,
-} from "./pavement";
+import { BODY, briskOf, CROWD, KERB_PLACE, LANES, MOST, outside, TO_DOOR } from "./pavement";
 import {
   type Foe,
   type Ride,
   type Ring,
   type Spot,
   type State,
-  sideOf,
   Walker,
   type Zebra,
 } from "./walker";
 
 /** Metres round the screen where people walk. Less than for cars, because there are so many more. */
 const ROUND = 45;
-const GRAVITY = 9.8;
-/** Hit with this many metres per second or more, somebody is hurt and stays down. Slower is a push. */
-const HARD = 5;
-/** The same for who flies into a wall. */
-const CRASH = 7;
-
-/**
- * How many seconds before it hits them somebody notices a car, by a throw from 0 to 1. More than half see it
- * well in time, three in ten only at the last moment, and the others freeze.
- */
-function noticed(roll: number): number {
-  if (roll < 0.55) return 0.7 + roll * 0.7;
-  return Math.max(0, 0.85 - roll) * 0.7;
-}
-
-/** Metres before a car that stands still from which its horn chases them off. */
-const HORN = 9;
 
 /** In these states somebody can be in the way of a car. */
 const ON_ROAD = new Set<State>(["cross", "back", "flee", "lie", "work", "fight"]);
@@ -70,35 +53,25 @@ const ON_ROAD = new Set<State>(["cross", "back", "flee", "lie", "work", "fight"]
 const OFF_KERB = new Set<State>(["fly", "lie", "flee", "back", "work", "fight"]);
 /** Whoever is in one of these does not go home yet. */
 const BUSY = new Set<State>(["work", "call"]);
-/** Metres per second somebody comes after you, and metres from where they give up. */
-const [CHASES, LOSES] = [3.7, 17];
-/** Metres that count as right beside it, when somebody is hit and when somebody shoots: see `reactionTo`. */
-const [BESIDE, IN_IT] = [5, 11];
-/** Metres per second from which nobody runs after a car any more. */
-const OUTRUN = 4;
-/** Metres somebody who runs for their life looks ahead along the pavement. */
-const AHEAD = 1.6;
-/** Metres per second somebody blind runs who has no idea where to. */
-const BLINDLY = 3.4;
 
 export class People {
   walkers: Walker[] = [];
   /** How hard it rains, from 0 to 1. */
   wet = 0;
   private readonly rings = new Map<string, Ring>();
-  private near: BlockAt[] = [];
+  near: BlockAt[] = [];
   /** Blocks that came near and have no people yet, with the area that had them already. See `Flow.enough`. */
   private due = new Map<BlockAt, readonly Area[]>();
-  private area: readonly Area[] = [];
+  area: readonly Area[] = [];
   /** Which part of everybody there is room for. */
-  private thin = 1;
-  private guests = 0;
-  private readonly out = new Set<number>();
-  private readonly rng: Rng;
-  private readonly seed: number;
+  thin = 1;
+  guests = 0;
+  readonly out = new Set<number>();
+  readonly rng: Rng;
+  readonly seed: number;
   private ticks = 0;
 
-  constructor(private readonly flow: Flow) {
+  constructor(readonly flow: Flow) {
     this.seed = hash(flow.city.thingSeed, 95, 1, 1);
     this.rng = new Rng(this.seed, 96);
   }
@@ -133,20 +106,20 @@ export class People {
       this.drop(w);
       return false;
     });
-    this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
+    this.thin = Math.min(1, MOST / 1.1 / Math.max(1, expected(this)));
     this.due = new Map(blocks.map((b) => [b, this.due.get(b) ?? before]));
     this.bring();
     // Whoever hangs about in the alleys, late at night too.
     const alleys = alleysOf(this.flow.city);
     for (const p of together(area, (a) => alleys.near(a.x0, a.y0, a.x1, a.y1).people)) {
       if (this.out.has(p.id) || within(before, p.x, p.y) || !within(area, p.x, p.y)) continue;
-      this.settle(p, ALLEY_FOLK[p.who], false);
+      settle(this, p, ALLEY_FOLK[p.who], false);
     }
     const { hour, works } = this.flow;
     for (const p of together(area, (a) => works.near(a.x0, a.y0, a.x1, a.y1).crew)) {
       if (this.out.has(p.id) || within(before, p.x, p.y)) continue;
       if (p.day !== (hour >= 7 && hour < 19) && (p.day || p.who === "guard")) continue;
-      const w = this.settle(p, YARD_FOLK[p.who], p.who !== "lasher" && p.who !== "welder");
+      const w = settle(this, p, YARD_FOLK[p.who], p.who !== "lasher" && p.who !== "welder");
       if (w) w.low = p.floor;
     }
   }
@@ -156,7 +129,7 @@ export class People {
     if (this.flow.walkers <= 0) return;
     for (const [b, before] of this.due) {
       this.due.delete(b);
-      this.populate(b, before);
+      populate(this, b, before);
       if (this.flow.enough()) return;
     }
   }
@@ -165,58 +138,9 @@ export class People {
     const w = this.walkers.find((o) => o.id === id);
     return w?.state === "stand";
   }
-  /** Puts somebody where they belong. */
-  private settle(
-    p: { id: number; x: number; y: number; dx: number; dy: number },
-    kind: Kind,
-    roams: boolean,
-  ): Walker | null {
-    const { id, x, y, dx, dy } = p;
-    const w = this.join(x, y, lookOf(kind, hash(this.seed, id, 8, 0)), id, 600);
-    if (!w) return null;
-    const home = { x, y, dx, dy, tx: x, ty: y, roams };
-    const left = roams ? this.rng.next() * 8 : Infinity;
-    Object.assign(w, { state: "stand", left, hangs: true, dx, dy, home });
-    this.out.add(id);
-    return w;
-  }
-  /** Another spot a few steps away, for who walks about at their work. */
-  private stroll(w: Walker) {
-    const { home, look, low } = w;
-    if (!home?.roams) return;
-    const far = look.item === "none" ? 2.5 : 6;
-    const [x, y] = [
-      home.x + (this.rng.next() * 2 - 1) * far,
-      home.y + (this.rng.next() * 2 - 1) * far,
-    ];
-    w.left = 2 + this.rng.next() * 7;
-    const { works } = this.flow;
-    // Both the spot and the way there have to be free.
-    const free = [0.25, 0.5, 0.75, 1].every((t) =>
-      works.isClear(w.x + (x - w.x) * t, w.y + (y - w.y) * t, 0.6),
-    );
-    if (!free || Math.abs((this.flow.hollows.at(x, y)?.z ?? 0) - low) > 0.5) return;
-    [home.tx, home.ty] = [x, y];
-    w.state = "back";
-  }
 
-  /** How many people belong in the area when nobody counts them. */
-  private expected(): number {
-    let sum = 0;
-    const spot = { x: 0, y: 0 };
-    for (const b of this.near) {
-      const much = this.muchOf(b) / this.thin;
-      if (much <= 0) continue;
-      const { line } = this.ringOf(b, 1);
-      for (let s = KERB_PLACE / 2; s < line.long; s += KERB_PLACE) {
-        line.locate(s, spot);
-        if (within(this.area, spot.x, spot.y)) sum += much * TOGETHER;
-      }
-    }
-    return sum;
-  }
   /** How many people there are on average for one place. */
-  private muchOf(b: BlockAt): number {
+  muchOf(b: BlockAt): number {
     const busy = CROWD[b.zone] * outside(this.flow.hour, b.zone);
     return Math.min(8, (this.flow.walkers * busy * KERB_PLACE * this.thin) / 1000);
   }
@@ -226,7 +150,7 @@ export class People {
     this.out.delete(w.id);
   }
 
-  private ringOf(b: BlockAt, lane: number): Ring {
+  ringOf(b: BlockAt, lane: number): Ring {
     const key = `${b.island}:${b.block}:${lane}`;
     const old = this.rings.get(key);
     if (old) return old;
@@ -236,104 +160,9 @@ export class People {
     let shape: Poly = walk ? outline(walk) : inset(b.shape, () => off);
     if (shape.x.length < 3) shape = b.shape;
     const line = new Line([...shape.x, shape.x[0] as number], [...shape.y, shape.y[0] as number]);
-    const ring = { line, zebras: walk ? [] : this.zebrasOf(b, line) };
+    const ring = { line, zebras: walk ? [] : zebrasOf(this, b, line) };
     this.rings.set(key, ring);
     return ring;
-  }
-
-  /** The zebras at the corners of a block, as they are painted on the road. */
-  private zebrasOf(b: BlockAt, line: Line): Zebra[] {
-    const { x, y, tag } = b.shape;
-    const n = x.length;
-    const out: Zebra[] = [];
-    const edge = (i: number): [number, number, number] => {
-      const j = (i + 1) % n;
-      const [ex, ey] = [(x[j] as number) - (x[i] as number), (y[j] as number) - (y[i] as number)];
-      const len = Math.hypot(ex, ey) || 1;
-      return [ex / len, ey / len, len];
-    };
-    for (let i = 0; i < n; i++) {
-      const road = tag[i] as number;
-      if (road === ROAD.none || road === ROAD.highway) continue;
-      const [ux, uy, len] = edge(i);
-      if (len < 30) continue;
-      const [px, py] = edge((i - 1 + n) % n);
-      const [qx, qy] = edge((i + 1) % n);
-      const wide = this.flow.city.widths[road] as number;
-      const spots: number[] = [];
-      const { city } = this.flow;
-      const ground = city.islands[b.island] as (typeof city.islands)[0];
-      const [first, last] = zebraShift(ground.blocks, city.widths, b.block, i);
-      if (px * ux + py * uy < 0.85) spots.push(2.8 + first);
-      if (qx * ux + qy * uy < 0.85) spots.push(len - 2.8 - last);
-      for (const d of spots) {
-        const [kx, ky] = [(x[i] as number) + ux * d, (y[i] as number) + uy * d];
-        // Over the road is to the other side of the edge than the block.
-        const [ox, oy] = [uy, -ux];
-        const to = this.flow.finder.blockAt(kx + ox * (wide + 1.2), ky + oy * (wide + 1.2));
-        if (!to || to === b) continue;
-        const over = new Line(
-          [kx - ox * 0.4, kx + ox * (wide + 0.4)],
-          [ky - oy * 0.4, ky + oy * (wide + 0.4)],
-        );
-        out.push({ line: over, at: line.nearest(kx, ky).s, to });
-      }
-    }
-    return out;
-  }
-
-  /** Everybody that belongs on a block. `hidden`: only out of this view. */
-  private populate(b: BlockAt, hidden: readonly Area[]) {
-    const much = this.muchOf(b);
-    if (much <= 0) return;
-    const ring = this.ringOf(b, 1);
-    const places = Math.floor(ring.line.long / KERB_PLACE);
-    for (let k = 0; k < places; k++) {
-      for (let n = 0; n < much && this.walkers.length < MOST; n++) {
-        this.enter(b, k, n, much - n, hidden);
-      }
-    }
-  }
-
-  /** Number `n` of the people of one place. */
-  private enter(
-    b: BlockAt,
-    place: number,
-    n: number,
-    much: number,
-    hidden: readonly Area[],
-  ): boolean {
-    const id = ((b.island * 65_536 + b.block) * 256 + (place & 255)) * 8 + n;
-    if (this.out.has(id)) return false;
-    const roll = (k: number) => unit(hash(this.seed, k, id, 0));
-    if (roll(1) >= much) return false;
-    const kind = kindFor(b.zone, this.flow.hour, this.wet, hash(this.seed, 2, id, 0));
-    if (!kind) return false;
-    const lane = Math.floor(roll(3) * LANES.length);
-    const ring = this.ringOf(b, lane);
-    if (ring.line.long < 30) return false;
-    const spot = { x: 0, y: 0 };
-    const way = roll(4) < 0.5 ? 1 : -1;
-    const s = (((place + roll(5)) * KERB_PLACE) % ring.line.long) + (kind.pace > 0 ? 0 : 6);
-    ring.line.locate(s % ring.line.long, spot);
-    if (within(hidden, spot.x, spot.y) || !within(this.area, spot.x, spot.y)) return false;
-    let leader: Walker | null = null;
-    for (let k = 0; k < kind.group; k++) {
-      const look = lookOf(kind, hash(this.seed, 6, id, k));
-      // A tour guide is followed by tourists.
-      if (kind.name === "guide" && k > 0) {
-        Object.assign(look, { item: "camera", head: k % 2 ? "sunhat" : "cap", top: look.thing });
-      }
-      const w: Walker = new Walker(k === 0 ? id : -id * 8 - k, look, b, lane, leader, k, ring);
-      w.way = way;
-      w.s = s % ring.line.long;
-      if (kind.pace === 0) w.state = "stand";
-      [w.x, w.y, w.px, w.py] = [spot.x, spot.y, spot.x, spot.y];
-      this.walkers.push(w);
-      if (k === 0) leader = w;
-    }
-    this.out.add(id);
-    return true;
   }
 
   /** Somebody who was not on the pavement: out of a car, or a medic. Null when no block is close. */
@@ -348,28 +177,29 @@ export class People {
     this.walkers.push(w);
     return w;
   }
-  /**
-   * Two officers on the pavement there, who walk beside each other (decision 567), the way that leads to `to`. Null: there is no
-   * pavement close enough, or somebody would see them appear.
-   */
+
+  // --- Onto the pavement, and off it to a door: see `joining.ts` ---
+
   pair(x: number, y: number, looks: readonly [Look, Look], to: Spot): [Walker, Walker] | null {
-    const block = this.blockBy(x, y, 30);
-    const ring = block && this.ringOf(block, 1);
-    if (!ring || ring.line.long < 60) return null;
-    const { s } = ring.line.nearest(x, y);
-    const at = { x: 0, y: 0 };
-    ring.line.locate(s, at);
-    if (within(this.flow.view, at.x, at.y, 6)) return null;
-    const [tx, ty] = ring.line.way(s);
-    const way = tx * (to.x - at.x) + ty * (to.y - at.y) >= 0 ? 1 : -1;
-    const make = (look: Look, leader: Walker | null) => {
-      const w = new Walker(-1e12 - ++this.guests, look, block, 1, leader, leader ? 1 : 0, ring);
-      Object.assign(w, { ...at, px: at.x, py: at.y, s, way, duty: true, state: "walk" });
-      this.walkers.push(w);
-      return w;
-    };
-    const first = make(looks[0], null);
-    return [first, make(looks[1], first)];
+    return pair(this, x, y, looks, to);
+  }
+  lands(w: Walker) {
+    return lands(this, w);
+  }
+  bursts(x: number, y: number, look: Look, dx: number, dy: number, long: number): Walker | null {
+    return bursts(this, x, y, look, dx, dy, long);
+  }
+  reaches(w: Walker, x: number, y: number): number | null {
+    return reaches(this, w, x, y);
+  }
+  turnOff(x: number, y: number): { x: number; y: number } | null {
+    return turnOff(this, x, y);
+  }
+  comes(x: number, y: number, look: Look, seconds: number): Walker | null {
+    return comes(this, x, y, look, seconds);
+  }
+  sends(w: Walker, x: number, y: number, arrives: () => void) {
+    return sends(this, w, x, y, arrives);
   }
   /** Whatever they do now: from here on somebody else moves them. */
   serves(w: Walker) {
@@ -377,7 +207,7 @@ export class People {
     Object.assign(w, { crossing: null, zebra: null, state: "work", v: 0, foe: null });
   }
   /** The block they are on, or the closest one that is no more than so many metres off. */
-  private blockBy(x: number, y: number, far: number): BlockAt | null {
+  blockBy(x: number, y: number, far: number): BlockAt | null {
     let [block, least] = [this.flow.finder.blockAt(x, y) ?? null, Infinity];
     // Step by step further away: out at sea the closest one can be a kilometre off.
     for (let reach = Math.min(far, 250); !block; reach = Math.min(far, reach * 2)) {
@@ -388,70 +218,6 @@ export class People {
       if (reach >= far) break;
     }
     return block;
-  }
-  /** Off a ship, on another island than where they got on: to the pavement there, and on with their day. */
-  lands(w: Walker) {
-    const block = this.blockBy(w.x, w.y, 500);
-    if (block) this.onto(w, block);
-  }
-  /** Somebody runs out of a door there, away from what is that way behind them. See `features/callers/rules.ts`. */
-  bursts(x: number, y: number, look: Look, dx: number, dy: number, long: number): Walker | null {
-    const w = this.join(x, y, look, undefined, 40);
-    if (w) this.scare(w, dx, dy, 1, long);
-    return w;
-  }
-  /** Seconds until somebody who walks here can be in that door. Null: they do not get there without crossing a road. */
-  reaches({ ring: { line }, s, kind }: Walker, x: number, y: number): number | null {
-    const door = line.nearest(x, y);
-    if (door.off > NEAR_DOOR) return null;
-    const on = Math.abs(door.s - s);
-    return Math.min(on, line.long - on) / kind.pace + door.off / Math.min(TO_DOOR, briskOf(kind));
-  }
-  /** Where somebody turns off the pavement to that door. Null: there is no pavement close enough. */
-  turnOff(x: number, y: number): { x: number; y: number } | null {
-    const block = this.blockBy(x, y, 40);
-    if (!block) return null;
-    const { line } = this.ringOf(block, 1);
-    const { s, off } = line.nearest(x, y);
-    if (off > NEAR_DOOR) return null;
-    const spot = { x: 0, y: 0 };
-    line.locate(s, spot);
-    return spot;
-  }
-  /**
-   * Somebody comes walking along the pavement from where nobody sees them, and is in that door in so many seconds. Null: from
-   * there somebody would see them appear.
-   */
-  comes(x: number, y: number, look: Look, seconds: number): Walker | null {
-    const block = this.blockBy(x, y, 40);
-    if (!block) return null;
-    const lane = Math.floor(look.dice * LANES.length);
-    const ring = this.ringOf(block, lane);
-    const { line } = ring;
-    const door = line.nearest(x, y);
-    const left = seconds - door.off / Math.min(TO_DOOR, briskOf(look.kind));
-    const far = look.kind.pace * (0.9 + look.dice * 0.2) * left;
-    // The short way round the block, or they would arrive from the other side.
-    if (door.off > NEAR_DOOR || left < 1 || far > line.long * 0.45) return null;
-    const spot = { x: 0, y: 0 };
-    for (const way of [1, -1] as const) {
-      const s = (door.s - way * far + line.long) % line.long;
-      line.locate(s, spot);
-      if (within(this.flow.view, spot.x, spot.y, 4) || !within(this.area, spot.x, spot.y)) continue;
-      const w = new Walker(-1e12 - ++this.guests, look, block, lane, null, 0, ring);
-      [w.x, w.y, w.px, w.py] = [spot.x, spot.y, spot.x, spot.y];
-      [w.s, w.way] = [s, way];
-      this.walkers.push(w);
-      return w;
-    }
-    return null;
-  }
-  /** They go on to that door, and in. Then nobody on the street sees them any more. */
-  sends(w: Walker, x: number, y: number, arrives: () => void) {
-    const { line } = w.ring;
-    const { s } = line.nearest(x, y);
-    w.way = (s - w.s + line.long) % line.long < line.long / 2 ? 1 : -1;
-    w.errand = { x, y, s, arrives };
   }
   /** Runs a few metres that way, and then on over the pavement. */
   away(w: Walker, dx: number, dy: number, seconds: number) {
@@ -493,7 +259,7 @@ export class People {
     this.ticks++;
     const empty = this.flow.walkers <= 0;
     if (!empty && this.ticks % 20 === 0) this.refill();
-    if (!empty) this.dodge();
+    if (!empty) dodge(this);
     for (const w of this.walkers) this.move(w);
   }
 
@@ -501,8 +267,8 @@ export class People {
     const { view } = this.flow;
     // As it gets late people go home, but never before your eyes.
     if (this.ticks % 100 === 0) {
-      this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
-      let spare = this.walkers.length - this.expected() * this.thin * 1.15 - 8;
+      this.thin = Math.min(1, MOST / 1.1 / Math.max(1, expected(this)));
+      let spare = this.walkers.length - expected(this) * this.thin * 1.15 - 8;
       this.walkers = this.walkers.filter((w) => {
         const stays =
           w.leader || w.hurt || w.hangs || BUSY.has(w.state) || within(view, w.x, w.y, 4);
@@ -519,7 +285,7 @@ export class People {
       const places = Math.floor(this.ringOf(b, 1).line.long / KERB_PLACE);
       if (much <= 0 || places === 0) continue;
       const n = this.rng.int(Math.ceil(much));
-      this.enter(b, this.rng.int(places), n, much - n, view);
+      enter(this, b, this.rng.int(places), n, much - n, view);
     }
   }
 
@@ -542,7 +308,7 @@ export class People {
     }
     switch (w.state) {
       case "fly":
-        return this.fly(w);
+        return fly(this, w);
       case "lie":
         w.left -= TICK;
         if (w.hurt || w.left > 0) return;
@@ -551,7 +317,7 @@ export class People {
           return;
         }
         // Up again, and whoever did it is still there.
-        if (w.foe && this.reacts(w)) return;
+        if (w.foe && reacts(this, w)) return;
         w.phoning = w.look.dice < 0.25;
         return this.calm(w);
       case "work":
@@ -562,17 +328,17 @@ export class People {
       case "fight":
         // An officer who aims: that is up to the police.
         if (w.duty) return;
-        return this.fight(w);
+        return fight(this, w);
       case "dodge":
       case "flee":
-        return this.run(w);
+        return run(this, w);
       case "back":
         return this.goBack(w);
       case "stand":
         w.v = 0;
         w.left -= TICK;
         // Whoever stares keeps looking at them.
-        if (w.foe && !w.dazed) this.faces(w, w.foe.hero);
+        if (w.foe && !w.dazed) faces(this, w, w.foe.hero);
         if (w.left > 0) return;
         if (w.dazed) {
           w.dazed = false;
@@ -581,11 +347,11 @@ export class People {
             return;
           }
           // They looked at who hit them. What now depends on who they are.
-          if (!w.foe || !this.reacts(w)) this.scare(w, -w.dx, -w.dy, 1);
+          if (!w.foe || !reacts(this, w)) scare(this, w, -w.dx, -w.dy, 1);
           return;
         }
         w.foe = null;
-        if (w.home) this.stroll(w);
+        if (w.home) stroll(this, w);
         else if (w.kind.pace > 0) w.state = "walk";
         return;
       case "wait":
@@ -638,7 +404,7 @@ export class People {
   }
 
   /** Goes to a spot and looks that way. */
-  private head(w: Walker, x: number, y: number) {
+  head(w: Walker, x: number, y: number) {
     const [dx, dy] = [x - w.x, y - w.y];
     const far = Math.hypot(dx, dy);
     if (far > 0.02) {
@@ -736,7 +502,7 @@ export class People {
   }
 
   /** Walks on round another block, from where they are. */
-  private onto(w: Walker, b: BlockAt) {
+  onto(w: Walker, b: BlockAt) {
     w.block = b;
     w.ring = this.ringOf(b, w.lane);
     w.s = w.ring.line.nearest(w.x, w.y).s;
@@ -792,7 +558,7 @@ export class People {
     arrives();
   }
 
-  private calm(w: Walker) {
+  calm(w: Walker) {
     w.errand = null;
     if (w.crossing) this.flow.junctions.leave(w, w.crossing);
     [w.crossing, w.zebra, w.z, w.v] = [null, null, 0, 0];
@@ -814,126 +580,29 @@ export class People {
   /** Where to go first when cars stand in between, apart from `but`. Null: straight on. */
   detour: ((w: Walker, to: Spot, but: Ride | null) => Spot | null) | null = null;
 
-  /** Somebody gets out of their car because of this one, and goes for them or for the car they sit in. */
-  provoke(w: Walker, foe: Foe) {
-    const rage = 12 + w.look.dice * 6;
-    Object.assign(w, { foe, state: "fight", rage, rests: 0.5, v: 0, vx: 0, vy: 0 });
-  }
-  /** They stare, or go after who did it. False: neither, so they run or go on with their day. */
-  private reacts(w: Walker): boolean {
-    const { foe } = w;
-    const temper = temperOf(w.look);
-    const near = foe?.fair && Math.hypot(foe.hero.x - w.x, foe.hero.y - w.y) < LOSES;
-    const runs = temper === "runs" || (temper === "fights" && foe && !dares(w.look, foe.threat));
-    if (!foe || !near || runs) {
-      w.foe = null;
-      return false;
-    }
-    if (temper === "stares") Object.assign(w, { state: "stand", v: 0, left: 3 + w.look.dice * 3 });
-    else Object.assign(w, { state: "fight", rage: 9 + w.look.dice * 6, rests: 0.3 });
-    // Somebody blind has no idea where that came from (feedback 173).
-    if (temper === "fights" && toolOf(w.look) === "cane") this.anyWay(w);
-    return true;
-  }
-  private anyWay(w: Walker) {
-    const turn = this.rng.next() * Math.PI * 2;
-    [w.dx, w.dy] = [Math.cos(turn), Math.sin(turn)];
-  }
-  /** Somebody blind: straight on as fast as they can, with the cane round and round, whoever is there. */
-  private flails(w: Walker) {
-    const { foe } = w;
-    w.rage -= TICK;
-    w.rests = Math.max(0, w.rests - TICK);
-    if (!foe || w.rage <= 0) {
-      w.foe = null;
-      this.calm(w);
-      return;
-    }
-    const { reach, every } = BRAWLS.cane;
-    const [x, y] = [w.x, w.y];
-    w.v = BLINDLY;
-    [w.x, w.y] = [x + w.dx * w.v * TICK, y + w.dy * w.v * TICK];
-    w.steps += w.v * TICK;
-    this.keepOut?.(w);
-    // Something is in the way. They only feel that, so any other way will do.
-    if (Math.hypot(w.x - x, w.y - y) < w.v * TICK * 0.6) this.anyWay(w);
-    if (w.rests > 0) return;
-    w.rests = every * (0.85 + 0.3 * this.rng.next());
-    [w.swings, w.swungAt] = [(w.swings + 1) & 255, this.flow.now];
-    const level = Math.abs(foe.hero.h - w.low) < 1;
-    const far = Math.hypot(foe.hero.x - w.x, foe.hero.y - w.y);
-    if (foe.fair && level && far <= reach) this.onBlow?.(w, foe);
-  }
-  private faces(w: Walker, { x, y }: { x: number; y: number }): number {
-    const [dx, dy] = [x - w.x, y - w.y];
-    const far = Math.hypot(dx, dy) || 1;
-    [w.dx, w.dy] = [dx / far, dy / far];
-    return far;
-  }
-  /** After them, until they are close enough, and then blow after blow. */
-  private fight(w: Walker) {
-    if (toolOf(w.look) === "cane") return this.flails(w);
-    const { foe } = w;
-    w.rage -= TICK;
-    w.rests = Math.max(0, w.rests - TICK);
-    const ride = foe?.sitsIn ?? null;
-    const side = ride && sideOf(w, ride);
-    const far = side ? this.faces(w, side) : foe ? this.faces(w, foe.hero) : Infinity;
-    const level = foe !== null && Math.abs(foe.hero.h - w.low) < 1;
-    if (!(foe?.fair || ride) || !level || w.rage <= 0 || far > LOSES) {
-      w.foe = null;
-      this.calm(w);
-      return;
-    }
-    if (ride && Math.hypot(ride.vx, ride.vy) > OUTRUN) {
-      // Nobody runs after a car. They shout at it, and that is over soon.
-      [w.v, w.rage] = [0, w.rage - 2 * TICK];
-      return;
-    }
-    // You took something better in your hands: most of them think again.
-    if (!dares(w.look, foe.threat)) {
-      const { x, y } = foe.hero;
-      w.foe = null;
-      this.scare(w, w.x - x, w.y - y, far);
-      return;
-    }
-    const { reach, every, aims } = BRAWLS[toolOf(w.look)];
-    // Nobody is slower than that, or they would never get there.
-    const fast = CHASES * Math.max(0.55, w.kind.quick ?? 1);
-    const goal = side && aims === undefined ? side : (ride ?? foe.hero);
-    // Round the cars in between, and nobody shoots into one of those.
-    const past = far > reach || aims !== undefined ? this.detour?.(w, goal, ride) : null;
-    if (past) w.v = Math.min(fast, this.faces(w, past) / TICK);
-    else w.v = far > reach * 0.85 ? Math.min(fast, (far - reach * 0.7) / TICK) : 0;
-    w.x += w.dx * w.v * TICK;
-    w.y += w.dy * w.v * TICK;
-    w.steps += w.v * TICK;
-    if (w.v > 0) this.keepOut?.(w);
-    if (past || far > reach || w.rests > 0) return;
-    w.rests = every * (0.85 + 0.3 * this.rng.next());
-    [w.swings, w.swungAt] = [(w.swings + 1) & 255, this.flow.now];
-    this.onBlow?.(w, foe);
-  }
+  // --- Hurt and scared: see `hurting.ts` ---
 
-  private run(w: Walker) {
-    w.left -= TICK;
-    if (w.round && w.state === "flee") this.corners(w);
-    const [x, y] = [w.x + w.vx * TICK, w.y + w.vy * TICK];
-    w.v = Math.hypot(w.vx, w.vy);
-    w.steps += w.v * TICK;
-    this.head(w, x, y);
-    if (w.left <= 0) this.calm(w);
+  provoke(w: Walker, foe: Foe) {
+    return provoke(this, w, foe);
   }
-  /** On along the pavement, and round the corner with it. */
-  private corners(w: Walker) {
-    const { line } = w.ring;
-    const fast = Math.hypot(w.vx, w.vy);
-    w.s = (w.s + fast * TICK * w.way + line.long) % line.long;
-    const to = { x: 0, y: 0 };
-    line.locate((w.s + AHEAD * w.way + line.long) % line.long, to);
-    const [dx, dy] = [to.x - w.x, to.y - w.y];
-    const far = Math.hypot(dx, dy);
-    if (far > 0.05) [w.vx, w.vy] = [(dx / far) * fast, (dy / far) * fast];
+  hit(w: Walker, vx: number, vy: number, soft = false, blow: boolean | null = null): boolean {
+    return hit(this, w, vx, vy, soft, blow);
+  }
+  stagger(w: Walker, dx: number, dy: number, seconds: number) {
+    return stagger(this, w, dx, dy, seconds);
+  }
+  panic(w: Walker, dx: number, dy: number) {
+    return panic(this, w, dx, dy);
+  }
+  alarm(
+    x: number,
+    y: number,
+    far: number,
+    long = 0,
+    what: Trouble = "blast",
+    foe: Foe | null = null,
+  ) {
+    return alarm(this, x, y, far, long, what, foe);
   }
 
   /**
@@ -946,207 +615,6 @@ export class People {
   };
   /** Somebody who flies knocks this one over: for who shows it. */
   onClash: ((o: Walker, vx: number, vy: number) => void) | null = null;
-  /** Who flies into others takes them along. Hard enough, and both need an ambulance. */
-  private topple(w: Walker) {
-    const v = Math.hypot(w.vx, w.vy);
-    if (v < 4 || w.z > 1.3) return;
-    for (const o of this.walkers) {
-      if (o === w || o.state === "fly" || o.state === "lie" || o.state === "work") continue;
-      if (Math.abs(o.x - w.x) > 0.9 || Math.abs(o.y - w.y) > 0.9) continue;
-      if (Math.abs(o.low - w.low) > 1) continue;
-      const soft = w.soft || v < CLASH;
-      const [vx, vy] = [w.vx, w.vy];
-      this.hit(o, vx, vy, soft);
-      if (!soft) w.hurt = true;
-      this.onClash?.(o, vx, vy);
-      // One at a time: the next step they are slower.
-      [w.vx, w.vy] = [vx * KEEPS, vy * KEEPS];
-      return;
-    }
-  }
-  private fly(w: Walker) {
-    // Against a wall that fast nobody gets up by themselves.
-    if (this.glide(w, TICK) > CRASH && !w.soft) w.hurt = true;
-    this.topple(w);
-    if (w.z > 0 || w.vz > 0) {
-      w.z = Math.max(0, w.z + w.vz * TICK - (GRAVITY * TICK * TICK) / 2);
-      w.vz -= GRAVITY * TICK;
-      return;
-    }
-    // Sliding over the ground until it stops.
-    const v = Math.hypot(w.vx, w.vy);
-    const next = Math.max(0, v - 0.7 * GRAVITY * TICK);
-    w.v = next;
-    [w.vx, w.vy] = v > 0 ? [(w.vx * next) / v, (w.vy * next) / v] : [0, 0];
-    if (next > 0) return;
-    w.state = "lie";
-    w.since = this.flow.now;
-    w.left = 2.6 + w.look.dice * 1.6;
-  }
-
-  /**
-   * A car hit them. They fly in an arc and slide on. After a soft hit they get up a bit later, after a hard
-   * one they stay down. Says whether it counts. `blow`: it was somebody, not a car. Then they fall however slow
-   * it was, and this says whether they stay down.
-   */
-  hit(w: Walker, vx: number, vy: number, soft = false, blow: boolean | null = null): boolean {
-    const v = Math.hypot(vx, vy);
-    if (w.state === "fly" || w.state === "lie" || (blow === null && v < 3)) return false;
-    this.onHurt?.(w, vx, vy);
-    w.hurt = blow ?? (v >= HARD && !soft);
-    if (w.crossing) this.flow.junctions.leave(w, w.crossing);
-    [w.crossing, w.zebra] = [null, null];
-    // Never further than about 25 metres, or they are off the screen.
-    const throwIt = Math.min(0.8, 16 / v);
-    w.dazed = false;
-    w.soft = soft;
-    w.state = "fly";
-    [w.vx, w.vy, w.vz] = [vx * throwIt, vy * throwIt, Math.min(6, 0.3 * v)];
-    w.z = 0.01;
-    const counts = w.paid <= 0;
-    w.paid = 20;
-    this.alarm(w.x, w.y, 12, 0, "blow");
-    return counts;
-  }
-
-  /** A blow that does not knock them over: they stand there for a moment, and then they run. */
-  stagger(w: Walker, dx: number, dy: number, seconds: number) {
-    if (w.state === "fly" || w.state === "lie") return;
-    this.onHurt?.(w, dx, dy);
-    if (w.crossing) this.flow.junctions.leave(w, w.crossing);
-    [w.crossing, w.zebra] = [null, null];
-    Object.assign(w, { state: "stand", left: seconds, v: 0, dazed: true });
-    // A step back, and they look at who did it.
-    [w.x, w.y] = [w.x + dx * 0.18, w.y + dy * 0.18];
-    [w.dx, w.dy] = [-dx, -dy];
-    for (const o of this.walkers) {
-      if (o === w || o.dazed || o.foe || (o.state !== "walk" && o.state !== "stand")) continue;
-      const [ex, ey] = [o.x - w.x, o.y - w.y];
-      const far = Math.hypot(ex, ey);
-      if (far < 5) this.minds(o, ex, ey, far, "blow");
-    }
-  }
-  /** Something bad happens to somebody else, close enough to notice. What this one does then depends on who they are. */
-  private minds(
-    w: Walker,
-    dx: number,
-    dy: number,
-    d: number,
-    what: Trouble,
-    long = 0,
-    foe: Foe | null = null,
-  ) {
-    const near = d < (what === "blow" ? BESIDE : IN_IT);
-    const does = reactionTo(w.look, what, near, foe?.fair ? foe.threat : null);
-    if (does === "runs") {
-      this.scare(w, dx, dy, d, long);
-      return;
-    }
-    // Who runs already or is on the phone goes on with that.
-    if (w.state !== "walk" && w.state !== "stand" && w.state !== "wait") return;
-    if (does === "fights" && foe) {
-      this.provoke(w, foe);
-      return;
-    }
-    w.state = "stand";
-    w.v = 0;
-    w.left = does === "freezes" ? 4 + w.look.dice * 4 : 2 + w.look.dice * 2;
-    [w.dx, w.dy] = [-dx / (d || 1), -dy / (d || 1)];
-  }
-
-  /** They are on fire and run, away from where it came from. */
-  panic(w: Walker, dx: number, dy: number) {
-    if (w.state === "fly" || w.state === "lie") return;
-    if (w.crossing) this.flow.junctions.leave(w, w.crossing);
-    [w.crossing, w.zebra] = [null, null];
-    this.scare(w, dx, dy, Math.hypot(dx, dy));
-  }
-
-  /**
-   * Something bad happens here: whoever is close runs away or keeps still, and further off they look. `long`: that many seconds
-   * more than usual. `foe`: who did it, for who is brave enough.
-   */
-  alarm(
-    x: number,
-    y: number,
-    far: number,
-    long = 0,
-    what: Trouble = "blast",
-    foe: Foe | null = null,
-  ) {
-    for (const w of this.walkers) {
-      if (w.duty || w.state === "fly" || w.state === "lie" || w.state === "cross") continue;
-      const [dx, dy] = [w.x - x, w.y - y];
-      const d = Math.hypot(dx, dy);
-      // A medic goes on with their work, until it is right beside them. When it is quiet they come back for it.
-      if (w.state === "work" && d > far) continue;
-      // Too angry, or still finding out what happened to them.
-      if (w.state === "fight" || w.foe) continue;
-      if (d > far * 1.6 || w.kind.name === "statue") continue;
-      if (d > far) {
-        if (w.state !== "walk" || what === "blow") continue;
-        w.state = "stand";
-        w.left = 2 + w.look.dice * 2;
-        [w.dx, w.dy] = [-dx / (d || 1), -dy / (d || 1)];
-        continue;
-      }
-      if (w.state === "work") {
-        if (what !== "blow" || d < BESIDE) this.scare(w, dx, dy, d, long);
-      } else this.minds(w, dx, dy, d, what, long, foe);
-    }
-  }
-  /** Runs away. `dx, dy`: from what scared them to where they are, `d` metres. */
-  private scare(w: Walker, dx: number, dy: number, d: number, long = 0) {
-    [w.dazed, w.errand] = [false, null];
-    const fast = (4.2 + w.look.dice * 0.8) * (w.kind.quick ?? 1);
-    if (w.home) {
-      // No pavement here: straight away from it, and back when it is over.
-      this.away(w, dx / (d || 1), dy / (d || 1), 1.6 + w.look.dice * 1.2);
-      return;
-    }
-    // Along the pavement, the way that leads away from it.
-    const { s } = w.ring.line.nearest(w.x, w.y);
-    const [tx, ty] = w.ring.line.way(s);
-    const on = tx * dx + ty * dy >= 0 ? 1 : -1;
-    [w.way, w.s, w.state] = [on, s, "flee"];
-    w.left = 1.6 + w.look.dice * 1.2 + long;
-    // The longer it lasts, the more corners there are.
-    w.round = long > 0;
-    [w.vx, w.vy] = [tx * on * fast, ty * on * fast];
-  }
-
-  /**
-   * Whoever stands in the way of something fast jumps aside, if they see it in time: see `noticed`. A horn they always hear,
-   * also of a car that only crawls.
-   */
-  private dodge() {
-    for (const o of this.flow.others) {
-      const { who: car } = o;
-      const { horns } = car;
-      if (car.v < 5 && !horns) continue;
-      for (const w of this.walkers) {
-        if (w.state === "fly" || w.state === "lie" || w.state === "dodge") continue;
-        if (w.state === "work" || w.duty) continue;
-        const [dx, dy] = [w.x - o.x, w.y - o.y];
-        const ahead = dx * car.dx + dy * car.dy;
-        if (ahead < 0 || ahead > car.v * 1.1 + (horns ? HORN : 3)) continue;
-        const side = dy * car.dx - dx * car.dy;
-        if (Math.abs(side) > o.r + 0.9) continue;
-        // One throw per person and car, not one every step.
-        const roll = unit(hash(this.seed, 40, w.id, Math.floor(this.flow.now / 3)));
-        const { quick = 1, nimble } = w.kind;
-        if (!nimble && !horns && ahead - o.r > car.v * noticed(roll) * quick) continue;
-        const to = side >= 0 ? 1 : -1;
-        const fast = nimble ? 7 : 5 * quick;
-        if (w.crossing) this.flow.junctions.leave(w, w.crossing);
-        [w.crossing, w.zebra] = [null, null];
-        w.state = "dodge";
-        // Until they are out of the way, and no longer than it takes to see what comes next.
-        w.left = Math.max(0.5, Math.min(1, (o.r + 0.9 - Math.abs(side)) / fast));
-        [w.vx, w.vy] = [-car.dy * to * fast, car.dx * to * fast];
-      }
-    }
-  }
 
   /** Pushes somebody on foot out of the people around them, and them a bit aside. */
   bump(

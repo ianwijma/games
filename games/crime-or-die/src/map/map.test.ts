@@ -60,12 +60,14 @@ afterAll(() => cities.clear());
 
 describe("numbers", () => {
   test("the map maker only uses maths that is the same in every browser", () => {
-    const files = import.meta.glob(["./*.ts", "!./*.test.ts"], {
+    // The folders in here too: a big file of the map has its parts in one.
+    const files = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"], {
       query: "?raw",
       import: "default",
       eager: true,
     });
     expect(Object.keys(files).length).toBeGreaterThan(8);
+    expect(Object.keys(files)).toContain("./testing/testmap.ts");
     for (const [file, text] of Object.entries(files)) {
       const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
       expect(code, file).not.toMatch(
@@ -150,6 +152,8 @@ describe("island by island", () => {
     for (const { island, layer, code } of partCodesOf(city)) {
       const what = island?.index === 0 ? "main island" : island?.far?.parts.join(" and ");
       const name = island ? `${island.name}${what ? ` (${what})` : ""}` : "all islands together";
+      // Two islands with one name would take each other's place here, and nobody would hear of it.
+      expect(codes[name]?.[layer], `${name}, ${layer}, twice`).toBeUndefined();
       codes[name] = { ...codes[name], [layer]: code };
     }
     known.set(city, codes);
@@ -205,11 +209,18 @@ describe("the city", () => {
     //
     // "island by island" above says where the change is. After a merge, with all of that green and only a code here red (or in the next
     // test): both changes are in, so store this code again. Is an island red that you did not touch? Then look first.
-    expect(cityOf(defaults()).code).toMatchInlineSnapshot(`"YVH28L"`);
-    expect(cityOf(withSettings({ "prison-island": false })).code).toBe("RF2334");
-    // The islands without a bridge come on top of it: without them it is the map of generator 15, to the last number.
     const without = { "nature-island": false, "boat-islands": "none", "prison-island": false };
-    expect(cityOf(withSettings(without)).code).toBe("BWJPJN");
+    // All in one, so red shows each of them that is another one now.
+    expect({
+      usual: cityOf(defaults()).code,
+      "without the prison": cityOf(withSettings({ "prison-island": false })).code,
+      // The islands without a bridge come on top of it: without them it is the map of generator 15, to the last number.
+      "without any island that has no bridge": cityOf(withSettings(without)).code,
+    }).toEqual({
+      usual: "YVH28L",
+      "without the prison": "RF2334",
+      "without any island that has no bridge": "BWJPJN",
+    });
   });
 
   test("a link of before the railway still gives the map of then", () => {
