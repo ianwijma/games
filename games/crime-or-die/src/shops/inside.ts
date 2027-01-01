@@ -7,9 +7,6 @@ import { FOLK, lookOf } from "../people/folk";
 import type { Trouble } from "../people/temper";
 import { Comings, type Leaver } from "./comings";
 import { shopId, type Company, type ShopFloor } from "./company";
-import { WALL } from "./grid";
-import { lockKey } from "./hotel";
-import { stallAt } from "./mall";
 import { Nerves } from "./nerves";
 import { hasDuty, type Foe, type Haste, type Person } from "./person";
 import { ashKey, liftKey, type Piece } from "./pieces";
@@ -27,6 +24,7 @@ import { clerkAt, handsUp } from "./inside/holdup";
 import { alert, apart, calm, holdsOn, lowers, shoots } from "./inside/station";
 import { callsHelp, dismiss, guards, strikes } from "./inside/guards";
 import { broken, isBroken, look, news, open, paneKey, panesNear, pieces, piecesAt, scorched, shut, strewn, wears } from "./inside/breaks";
+import { doorway, holds, inCabin, isOpen, liftAt, lockAt, placeAt, rackAt, shopAt, tillAt, within } from "./inside/where";
 
 /** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
 export type Opened = "key" | "picked" | "kicked";
@@ -481,55 +479,38 @@ export class Inside implements Company, ShopFloor {
 
   /** Doors of a hotel that somebody has the key of, or that they broke open themselves, by the number of the room. */
   readonly opened = new Map<number, Opened>();
+
+  // --- Where somebody is: see `inside/where.ts` ---
+
   isOpen(l: Lock): boolean {
-    return l.open || this.opened.has(l.number) || this.taken.has(lockKey(this.unit, l.number));
+    return isOpen(this, l);
   }
-  /** The locked door somebody walks into. */
   lockAt(p: Point, da: number, db: number): Lock | null {
-    for (const l of this.room.halls?.locks ?? []) {
-      if (this.isOpen(l)) continue;
-      const { before: at } = l;
-      const [ea, eb] = [p.a - at.a, p.b - at.b];
-      const near = ea * at.da + eb * at.db;
-      if (Math.abs(ea) < 0.7 && near > 0 && near < 0.8 && da * at.da + db * at.db > 0.6) return l;
-    }
-    return null;
+    return lockAt(this, p, da, db);
   }
   inCabin(p: Point): boolean {
-    const c = this.room.halls?.cabin;
-    return c !== undefined && p.a > c.a0 && p.a < c.a1 && p.b > c.b0 && p.b < c.b1;
+    return inCabin(this, p);
   }
-
-  /** The shop whose till somebody stands at, or null when they cannot pay from there. */
   tillAt(p: Point): Unit | null {
-    const till = this.room.tills.find((t) => Math.hypot(t.pay.a - p.a, t.pay.b - p.b) < 1.8);
-    return till ? (till.of ?? this.unit) : null;
+    return tillAt(this, p);
   }
-  /** The rack somebody stands at that they can take from. */
   rackAt(p: Point): Unit | null {
-    const near = ({ rect: r }: { rect: Rect }) =>
-      Math.hypot(
-        p.a - Math.max(r.a0, Math.min(r.a1, p.a)),
-        p.b - Math.max(r.b0, Math.min(r.b1, p.b)),
-      ) < 1.1;
-    return this.room.halls?.racks?.find(near)?.unit ?? null;
+    return rackAt(this, p);
   }
-  /** What the room is called they are in. Null: it has no name, or this is a shop. */
   placeAt(p: Point): string | null {
-    return this.room.halls?.placeAt?.(p) ?? null;
+    return placeAt(this, p);
   }
-  /** The shop somebody is in: in a mall one of its shops, or the mall itself when they are in the hall. */
   shopAt(p: Point): Unit {
-    return stallAt(this.room, p) ?? this.unit;
+    return shopAt(this, p);
   }
-  /** The escalator somebody steps on, when they walk this way. */
   liftAt(p: Point, da: number, db: number): Lift | null {
-    const lifts = this.room.halls?.lifts ?? [];
-    return (
-      lifts.find(
-        (l) => Math.abs(p.a - l.a) < 0.75 && Math.abs(p.b - l.b) < 1 && da * l.da + db * l.db > 0.5,
-      ) ?? null
-    );
+    return liftAt(this, p, da, db);
+  }
+  holds(p: Point): boolean {
+    return holds(this, p);
+  }
+  within(p: Point): number {
+    return within(this, p);
   }
 
   /** From the map to the shop, and back. */
@@ -555,58 +536,7 @@ export class Inside implements Company, ShopFloor {
     const { ux, uy } = this.unit;
     return [da * ux - db * uy, da * uy + db * ux];
   }
-
-  /** In the shop, or in its doorway: there the walls of the building do not count. */
-  holds(p: Point): boolean {
-    const { wide, deep, door, half, halls } = this.room;
-    if (this.gap(p)) return true;
-    if (halls) {
-      if (this.doorway(p) !== null) return true;
-      // The shops along the front of a hotel have doors of their own.
-      if (halls.others?.some((r) => p.a > r.a0 && p.a < r.a1 && p.b > r.b0 && p.b < r.b1)) {
-        return false;
-      }
-      return p.b > WALL && p.b < deep - WALL && p.a > WALL && p.a < wide - WALL;
-    }
-    if (p.b > WALL && p.b < deep && p.a > 0 && p.a < wide) return true;
-    return p.b > -1.4 && p.b <= WALL && Math.abs(p.a - door) < half - 0.1;
-  }
-  /** Whether somebody is in a hole in the outside: a broken window or wall. On the street side, as far as before a door. */
-  private gap(p: Point): boolean {
-    const { wide, deep } = this.room;
-    this.look();
-    return this.gaps.some((w) => {
-      const flat = w.a1 - w.a0 > w.b1 - w.b0;
-      // Of a window the posts still stand.
-      const post = w.pane ? 0.3 : 0;
-      const along = flat
-        ? p.a > w.a0 + post && p.a < w.a1 - post
-        : p.b > w.b0 + post && p.b < w.b1 - post;
-      if (!along) return false;
-      const [at, most, low] = flat ? [p.b, deep, w.b0 < 1] : [p.a, wide, w.a0 < 1];
-      return low ? at > -1.4 && at <= WALL : at >= most - WALL && at < most + 1.4;
-    });
-  }
-  isInDoor = (p: Point): boolean => this.doorway(p) !== null;
-  /** For who stands in a door to the outside: how many metres out of it they are. Null: they are in none. */
-  private doorway(p: Point): number | null {
-    for (const e of this.room.halls?.exits ?? []) {
-      const [ea, eb] = [p.a - e.a, p.b - e.b];
-      const out = ea * e.da + eb * e.db;
-      if (out <= -WALL - 0.1 || out >= 1.4) continue;
-      if (Math.abs(ea * e.db - eb * e.da) < e.half - 0.1) return out;
-    }
-    return null;
-  }
-  /** How many metres over the doorstep somebody is. Below zero they are still outside. */
-  within(p: Point): number {
-    const { wide, deep, halls } = this.room;
-    // Not every door is in the outermost wall.
-    const out = halls?.others ? this.doorway(p) : null;
-    if (out !== null) return -out;
-    // Out of a shop also through a broken window at the side, or through a hole at the back.
-    return Math.min(p.a, wide - p.a, p.b, deep - p.b);
-  }
+  isInDoor = (p: Point): boolean => doorway(this, p) !== null;
 }
 
 function turn(p: Person, da: number, db: number, dt: number) {
