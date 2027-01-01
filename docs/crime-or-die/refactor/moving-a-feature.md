@@ -574,6 +574,10 @@ Which line is for whom:
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
 the hook of who works one is in `me`, with whoever plays.
 
+**A drawing that a hub needs in the middle of its own (X07)** is no drawer. `loose.ts` lays a boat in the water, draws it, and goes on with the next. For the ships there is a list for that, `draw/hulls.ts`, asked by the name
+of the vehicle, and `draw/hullpart.ts` says what one is. **Such a list is right when two hubs ask for the same thing, and a next feature can use it too,** as the boats (X10) can. Only one place asks, and nobody comes after you? Then the file stays in
+`draw/`, as with the cranes. It is a look-up and no walk along a list: it is asked for every boat in every picture.
+
 ## What the pilot did not prove
 
 - **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. The six after the pilot had no sound of their own either. The helicopters (X14) have one: see
