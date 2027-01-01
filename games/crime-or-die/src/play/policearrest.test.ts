@@ -83,6 +83,16 @@ describe("a grip on who is on foot", () => {
     own.look(3);
     expect(own.police.fileOf(who).grip).toBe(0);
   });
+  test("begins in the same look in which they find who held up a shop", () => {
+    const own = start();
+    const who = own.player();
+    own.police.heldUp(who, HERE.x, HERE.y);
+    own.town.now += 3.1;
+    own.officer(1, 0, WEST);
+    own.look();
+    const { heat, grip } = own.police.fileOf(who);
+    expect([heat, about(grip)]).toEqual([2, stands]);
+  });
   test("only of who is in the same shop", () => {
     const away = { shop: SHOP, away: true };
     const inShop = (id: number) => (own: Looks) =>
@@ -249,6 +259,11 @@ describe("in the back of their car", () => {
     own.police.jails(who);
     expect(who.jailed).toHaveBeenCalledTimes(1);
     expect(then).toEqual([0, 0]);
+    // Who cannot go to a cell is forgiven all the same.
+    const other = own.player(5, 0, { jailed: undefined });
+    own.police.accuse(other, 1);
+    own.police.jails(other);
+    expect(own.police.fileOf(other).heat).toBe(0);
   });
   test("somebody stopped it: they are free, wanted for it, and nobody sees them at first", () => {
     const own = start();
@@ -301,6 +316,17 @@ describe("driving off with a car of the police", () => {
     ]);
     expect([car.aboard, car.driven]).toEqual([[], false]);
     expect(flow.people.walkers.filter((w) => w.duty)).toHaveLength(2);
+  });
+  test("such a unit comes last in the row: that is the order of their turns", () => {
+    const { car, police } = takes((own) => {
+      const one = own.patrol(0);
+      own.police.units.length = 0;
+      own.patrol(-90);
+      return one.car as NonNullable<Patrol["car"]>;
+    });
+    expect(police.units).toHaveLength(2);
+    const near = (u: Patrol) => u.onStreet.some((w) => Math.hypot(w.x - car.x, w.y - car.y) < 4);
+    expect(police.units.map(near)).toEqual([false, true]);
   });
   test("parked and empty: nobody comes out of it, and it counts all the same", () => {
     const { said, heat, police, car } = takes(empty, { driven: true });
