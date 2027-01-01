@@ -5,6 +5,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 import { expect, test } from "vitest";
 
 const SRC = join(import.meta.dirname, "..");
@@ -30,22 +31,38 @@ const screens = files
   .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file) && !isMaker(file))
   .map((file) => ({ file, text: textOf(file).replace(/\b(id|htmlFor)="[^"]*"/g, "") }));
 
+/** A comment may speak of the map maker. */
+const withoutComments = (file: string, text: string) =>
+  ts
+    .createPrinter({ removeComments: true })
+    .printFile(ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true));
+/** What stands between the brackets of `word`, everywhere in the code of the game. Reading the code takes long, so only where it is at all. */
+const inCode = (word: RegExp) =>
+  screens
+    .filter(({ text }) => text.search(word) >= 0)
+    .flatMap(({ file, text }) =>
+      Array.from(withoutComments(file, text).matchAll(word), ([, name = ""]) => ({ file, name })),
+    );
+
+test("a comment does not count, and the code beside it does", () => {
+  const text = `
+    /** As high as .cod-zoom. */
+    // And cod-lift.
+    const address = "https://cod-top"; // cod-field
+    export const A = () => <p className="cod-note">{/* cod-board */}cod-tour</p>;`;
+  const all = withoutComments("a.tsx", text).match(/cod-\w+/g);
+  expect(all).toEqual(["cod-top", "cod-note", "cod-tour"]);
+});
 test("no screen of the game uses a class that only the map maker has a style for", () => {
   expect(own.length).toBeGreaterThan(50);
   const word = new RegExp(`(?<![\\w-])(${own.join("|")})(?![\\w-])`, "g");
-  expect(
-    screens.flatMap(({ file, text }) =>
-      Array.from(text.matchAll(word), ([, name]) => `${file} uses ${name}`),
-    ),
-  ).toEqual([]);
+  expect(inCode(word).map(({ file, name }) => `${file} uses ${name}`)).toEqual([]);
 });
 test("nor one that it puts together", () => {
-  const begins = screens.flatMap(({ file, text }) =>
-    Array.from(text.matchAll(/(?<![\w-])(cod-[\w-]*)\$\{/g), ([, start = ""]) => ({ file, start })),
-  );
   // Such as `cod-steers-${what}`.
+  const begins = inCode(/(?<![\w-])(cod-[\w-]*)\$\{/g);
   expect(begins.length).toBeGreaterThan(0);
-  for (const { file, start } of begins)
+  for (const { file, name: start } of begins)
     expect(
       own.filter((name) => name.startsWith(start)),
       `${file}: ${start}…`,

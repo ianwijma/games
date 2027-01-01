@@ -5,6 +5,10 @@
   outline: 3px solid #ffd34d;
   outline-offset: 2px;
 }
+/* A slider has a ring of its own, in radio.css, that this sheet comes behind. As strong as the first rule, so it stands below it. */
+:where([data-pad]) .cod-slider input:focus-visible {
+  outline-color: #ffd76a;
+}
 /* These fill a list that cuts off whatever sticks out. */
 [data-pad] .cod-play-goods button:focus,
 [data-pad] .cod-phone-bar button:focus {
