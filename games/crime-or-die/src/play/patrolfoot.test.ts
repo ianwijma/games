@@ -761,6 +761,43 @@ describe("two of them, and only one is", () => {
       expect(own.all.map(({ v }) => v)).toEqual(only(k, close(JOG), close(SPRINT)));
     }
   });
+  test("at the spot where they look around: the other one still walks to their own", () => {
+    for (const k of TWO) {
+      const own = hunts([[9], [9, 2]], { file: { seen: false, hidden: 2, crumbs: [] } });
+      for (const [n, o] of own.unit.officers.entries()) {
+        Object.assign(o, { there: true, waits: 1, to: n === k ? on(9, 2 * n) : on(30) });
+      }
+      own.look();
+      expect(own.all.map(({ v }) => v)).toEqual(only(k, 0, close(JOG)));
+      expect(own.unit.officers.map(({ waits }) => waits)).toEqual(only(k, close(1 - TICK), 1));
+    }
+  });
+  test("on top of a fence, or over it: the other one runs on, or still has to climb", () => {
+    for (const k of TWO) {
+      const climbs = hunts([[9], [9, 2]]);
+      Object.assign(climbs.unit.officers[k] as Officer, { climbs: 0.5 });
+      climbs.look();
+      expect(climbs.all.map(({ v }) => v)).toEqual(only(k, 0, close(SPRINT)));
+      const over = hunts([[9], [9, 2]]);
+      Object.assign(over.unit.officers[k] as Officer, { over: Number.POSITIVE_INFINITY });
+      const fence = { ...on(9, 1), dir: 0, long: 9, wide: 9, kind: { climb: 1 } };
+      vi.mocked(over.town.around).mockReturnValue({
+        ...{ wallsAt: () => [], kerbs: [], panels: [fence] },
+      } as never);
+      over.look();
+      expect(over.unit.officers.map((o) => o.climbs)).toEqual(only(k, 0, close(1.2)));
+    }
+  });
+  test("done aiming: the other one does not shoot yet", () => {
+    for (const k of TWO) {
+      const own = hunts([[9], [9, 2]], { heat: WAR });
+      const fires = vi.spyOn(own.police, "fires").mockImplementation(() => {});
+      Object.assign(own.unit.officers[k] as Officer, { aims: 9 });
+      own.look();
+      expect(fires.mock.calls.map(([from]) => from.y - HERE.y)).toEqual([close(2 * k)]);
+      expect(own.unit.officers.map(({ aims }) => aims)).toEqual(only(k, 9 + TICK, TICK));
+    }
+  });
   test("done with their warning: the other one still fires past somebody first, also with a rocket", () => {
     for (const k of TWO) {
       const ready = (x: number, kind: string) => {
