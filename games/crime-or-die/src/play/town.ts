@@ -191,7 +191,7 @@ import {
 } from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
-import { crush, liftable, unstack } from "./town/lifting";
+import { crush, unstack } from "./town/lifting";
 import {
   comesOff,
   goesAdrift,
@@ -829,11 +829,8 @@ export class Town {
   /** Where every car of a player was a moment ago: it can go a few metres between two reports. */
   readonly rolled = new WeakMap<Loose, { x: number; y: number }>();
 
-  // --- What a hook or a fork takes: see `town/lifting.ts` ---
+  // --- Off a pile, and what is below something that falls: see `town/lifting.ts` ---
 
-  liftable(x: number, y: number, h: number): Loose | null {
-    return liftable(this, x, y, h);
-  }
   unstack(k: Kerb): Loose {
     return unstack(this, k);
   }

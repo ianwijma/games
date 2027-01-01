@@ -525,7 +525,7 @@ describe("what comes of a report", () => {
       const lift = goes(
         (m, { me }) => {
           me.near.kerbs.push(what);
-          expect(m.liftable(what.x, what.y, h)?.from).toBe(what.key);
+          expect(m.systems.docks.liftable(what.x, what.y, h)?.from).toBe(what.key);
         },
         ({ ann }) => ann.near.kerbs.push(what),
       );

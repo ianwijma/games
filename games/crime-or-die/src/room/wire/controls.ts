@@ -1,6 +1,7 @@
 /** What a page says 30 times a second: where its player is, what they drive and work with, and what they did. */
 import type { Turned } from "../../drive/heft";
 import type { Gear } from "../../people/arms";
+import type { Rig } from "../../play/rigs";
 import { byte, FAR, FAST, flag, isBag, isGear, num, part, readTilt, word } from "./checks";
 import { POSES, type Pose, type PoseState } from "./pose";
 import { isReport, type Report } from "./report";
@@ -31,26 +32,6 @@ export interface Wheels {
   /** The digger's arm, when it swings. */
   arm: number | null;
   trailer: { x: number; y: number; dir: number } | null;
-}
-/** The crane somebody works or the forklift they drive, and what they lifted with it. */
-export interface Rig {
-  /** The key of the crane. Empty: it is a forklift, or the big grabber of the harbour. */
-  crane: string;
-  /** Where the hook hangs: on the crane, and on the map. */
-  turn: number;
-  out: number;
-  high: number;
-  x: number;
-  y: number;
-  load: {
-    ref: string;
-    x: number;
-    y: number;
-    h: number;
-    dir: number;
-    vx: number;
-    vy: number;
-  } | null;
 }
 
 export interface Controls {

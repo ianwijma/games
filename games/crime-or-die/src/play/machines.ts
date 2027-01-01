@@ -4,11 +4,10 @@
  * and the big grabber of the harbour carry things in the same way. No screen in here.
  */
 import { inBox, STEP } from "../drive/car";
-import { isCargo } from "../drive/vehicles";
 import type { Hook, Machine } from "../traffic/atwork";
 import type { Works } from "../traffic/works";
-import type { Guest } from "./guest";
-import type { Loose, Wish } from "./world";
+import { carOf, type Guest } from "./guest";
+import type { Loose, Wish, World } from "./world";
 
 /** What the world lends to who works a machine. */
 export interface Yard {
@@ -207,8 +206,35 @@ export class Machines {
 
   /** What hangs in the air is nobody's to steal, and does not roll. */
   has = (c: Loose): boolean => c === this.holds;
-  /** A box is no car, whatever happens to it. */
-  static isBox = (c: Loose): boolean => isCargo(c.vehicle);
+}
+
+/** What somebody who plays lends to it. Nothing in here looks at them before they are there, but for the town. */
+export const yardOf = (me: World): Yard => {
+  const { town } = me;
+  const { flow } = town;
+  return {
+    works: flow.works,
+    time: () => flow.time,
+    // Not what somebody drives, or has on a hook already.
+    loose: () => town.loose.filter((c) => !town.driverOf(c) && !town.isHeld(c)),
+    by: me,
+    free: (px, py, h) => town.systems.docks.liftable(px, py, h),
+    ground: (px, py) => town.floors.at(px, py, 0.5)?.z ?? 0,
+  };
+};
+
+/** The crane they can climb into from here. */
+export function craneHere(me: World): ReturnType<Machines["near"]> {
+  const { x, y, down, z } = me.hero;
+  if (carOf(me.hero) || down > 0 || z > 0 || me.away || me.held) return null;
+  return me.machines.run ? null : me.machines.near(x, y);
+}
+export function workCrane(me: World): boolean {
+  const crane = craneHere(me);
+  if (!crane) return false;
+  me.machines.start(crane.machine);
+  Object.assign(me.hero, { v: 0, dx: crane.machine.dx, dy: crane.machine.dy });
+  return true;
 }
 
 /** Whether somebody holds the button that lowers the hook. */

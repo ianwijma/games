@@ -14,6 +14,7 @@ import { Races } from "../features/races/rules";
 import { Banks } from "./banks";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
+import { Docks } from "./rigs";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";
@@ -62,6 +63,7 @@ export const SYSTEM_CLASSES = {
   drivers: Drivers,
   shells: Shells,
   races: Races,
+  docks: Docks,
   banks: Banks,
 } satisfies Readonly<Record<string, new (town: Town) => System & object>>;
 /** Those of one town. */

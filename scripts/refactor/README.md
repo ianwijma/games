@@ -61,6 +61,22 @@ node --max-semi-space-size=64 scripts/refactor/same-screens.mjs --base <the base
 - **It does not see** the maps, the feedback form, the order of the style sheets (the guard does), and what a button does: that is in
   `room/board.test.tsx`.
 
+## Move a part of the message to the folder of its feature
+
+**`same-bytes.mjs` of part N1 stays until all features have moved too.** It plays the scenes once, on the code of now, and gives everything that
+goes between a page and the owner's device to two whole wires: that of now, and that of another commit. It compares what each of them packs and
+reads: messages, also when not everything fits, what a page says, also damaged, and where everybody is.
+
+```sh
+node --max-semi-space-size=64 scripts/refactor/same-bytes.mjs --base origin/develop water/ road/      # --long: the bots and the evening
+```
+
+- `--base` is a commit, and no checkout. It begins with the files that it took for each side: **look whether yours is among them.** One that
+  is not under `OWN` at its top is compared with itself, and that is always the same.
+- It ends with "The same: every byte", and says before that in how many messages each part was. So look whether yours was there at all.
+- **See for yourself that it still finds a mistake,** with `--plant`: how, stands at its top.
+- **It does not see** who fills a message in and who takes it in, so not `near` and `hear` of a part. The scenes do.
+
 ## Move the police, the helicopter or the army
 
 **`same-police.mjs` of part F4 stays until parts X13, X14 and X15 are in.** It plays made-up evenings in a real town on both sides, at every

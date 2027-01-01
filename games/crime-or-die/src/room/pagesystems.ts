@@ -31,6 +31,7 @@ import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
 import { BanksOnPage } from "./mirror/banks";
+import { DocksOnPage } from "./mirror/cranes";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -47,6 +48,7 @@ export interface PageSystem extends System {
 export interface PageSystems extends Systems {
   readonly shells: ShellsOnPage;
   readonly races: RacesOnPage;
+  readonly docks: DocksOnPage;
   readonly banks: BanksOnPage;
 }
 /**
@@ -64,6 +66,7 @@ export const PAGE_CLASSES: {
   drivers: Drivers,
   shells: ShellsOnPage,
   races: RacesOnPage,
+  docks: DocksOnPage,
   banks: BanksOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
@@ -79,20 +82,14 @@ interface Itself {
   fades(): void;
   slides(now: number, known: number): void;
   /** Pieces of it that are no system yet: see `mirror/piece.ts`. */
-  readonly hooks: {
-    letsDown(): void;
-    forgets(): void;
-    overnight(): void;
-    swings(now: number): void;
-  };
   readonly jetties: { floatOn(): void; forgets(): void };
   readonly chopper: { flies(passed: number): void };
   readonly traffic: { forgets(): void; goes(now: number, known: number): void };
   readonly street: { forgets(): void; goes(now: number, known: number, passed: number): void };
 }
 /**
- * One line of a list: what it does on this page. **Whoever becomes a system changes one word in its own lines,** `page.hooks` into
- * `page.systems.docks`, and nothing else in here.
+ * One line of a list: what it does on this page. **Whoever becomes a system changes one word in its own lines,** `page.jetties` into
+ * `page.systems.rafts`, and nothing else in here.
  */
 export type PageStep = (page: PageHost & Itself) => void;
 /**
@@ -116,7 +113,7 @@ export const FOLLOWS: readonly PageStep[] = [
   (page) => page.trade(),
   (page) => page.leftWheel(),
   (page) => page.leftSeat(),
-  (page) => page.hooks.letsDown(),
+  (page) => page.systems.docks.follows(),
   (page) => page.rollsOn(),
   (page) => page.systems.shells.follows(),
   (page) => page.jetties.floatOn(),
@@ -139,7 +136,7 @@ export const PICTURES: readonly PictureStep[] = [
   (page, now, passed, known) => page.street.goes(now, known, passed),
   (page, now, _passed, known) => page.slides(now, known),
   (page, _now, passed) => page.chopper.flies(passed),
-  (page, now) => page.hooks.swings(now),
+  (page, now) => page.systems.docks.swings(now),
 ];
 
 /**
@@ -152,7 +149,7 @@ export const PICTURES: readonly PictureStep[] = [
 export const BREAKS: readonly PageStep[] = [
   (page) => page.traffic.forgets(),
   (page) => page.street.forgets(),
-  (page) => page.hooks.forgets(),
+  (page) => page.systems.docks.forgets(),
   (page) => page.jetties.forgets(),
 ];
 
@@ -161,7 +158,7 @@ export const BREAKS: readonly PageStep[] = [
  * stands only what comes on top of that. Again nobody asks another one.
  */
 export const NIGHTS: readonly PageStep[] = [
-  (page) => page.hooks.overnight(),
+  (page) => page.systems.docks.overnight(),
   (page) => page.fires.splice(0),
   (page) => page.effects.splice(0),
   (page) => page.systems.shells.overnight(),
