@@ -16,7 +16,7 @@ const city = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 const RED: Rgb = [200, 60, 50];
 
-/** Spikes ten metres further on, and whoever plays at the spot. */
+/** Spikes ten metres further on, and whoever plays at the spot. In the list stands a strip far away before them: every one of them counts. */
 function start() {
   const all = policeTown(city, HERE);
   const { town, me } = all;
@@ -26,7 +26,8 @@ function start() {
     return Object.assign(car, { driven: false }, more);
   };
   const { desk } = town.systems;
-  desk.strips.push({ id: 1, x: HERE.x + 10, y: HERE.y, dir: 0, long: 6, out: true });
+  const strip = { y: HERE.y, dir: 0, long: 6, out: true };
+  desk.strips.push({ id: 1, x: HERE.x - 400, ...strip }, { id: 2, x: HERE.x + 10, ...strip });
   return { ...all, desk, make };
 }
 
