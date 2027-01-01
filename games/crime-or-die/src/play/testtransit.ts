@@ -36,7 +36,7 @@ import { Rides } from "../traffic/rides";
 import { Guide } from "./guide";
 import type { Stand } from "./stationwalk";
 import { Transit } from "./transit";
-import { Travels } from "./travel";
+import { type Travel, Travels } from "./travel";
 import { World } from "./world";
 
 /** Which way every line runs, but for those that cross one. To its left is where the trains run that go along with it. */
@@ -401,6 +401,35 @@ export function paperLines(change?: (city: City) => void) {
 }
 export type Paper = ReturnType<typeof paperLines>;
 
+/**
+ * On the second island every line has another number than on the first one, as in a real city: the railway comes first there. For
+ * `paperLines`. Who looks up a line of the one island on the other finds something else, and so does who forgets to ask which island it is.
+ */
+export function turned({ islands }: City) {
+  const { lines, stations, stops } = (islands[1] as Island).transit;
+  lines.unshift(lines.pop() as TransitLine);
+  for (const o of [...stations, ...stops]) o.line = numberOn(1, o.line);
+}
+/** The number of a line in such a city, by that of the first island. */
+export const numberOn = (island: number, line: number): number =>
+  island === 0 ? line : (line + 1) % Object.keys(LINE).length;
+/**
+ * The elevated station stands right above one of the metro, as in the middle of a real city. Both have stairs to the same pavement: those
+ * up are 30 metres further along.
+ */
+export function stacked({ islands, terrain }: City) {
+  for (const { transit } of islands) {
+    const [low, high] = [STOP.north, STOP.lane].map((n) =>
+      transit.stations.find((s) => s.stop === n),
+    ) as [Station, Station];
+    Object.assign(high, { x: low.x, y: low.y, ground: heightAt(terrain, low.x, low.y) });
+    for (const w of high.ways) {
+      const [a, b] = w.from;
+      w.from = [a, b, heightAt(terrain, ...onMap(high, a, b)) - high.ground];
+    }
+  }
+}
+
 /** Somebody who travels. Each has a way of their own, as each player has: two of them only share the city and the trains. */
 export function traveller({ city, rides }: Paper, vehicles: Vehicles = rides) {
   const travels = new Travels(city, vehicles, belowAt);
@@ -449,45 +478,131 @@ export function traveller({ city, rides }: Paper, vehicles: Vehicles = rides) {
   return { travels, me, stationOf, stand, onFloor, onTrack, inside };
 }
 
+export type Who = ReturnType<typeof traveller>;
+
+const labels = ({ travels, me }: Pick<Who, "travels" | "me">, time: number) =>
+  travels.choices(me, time).map((c) => c.label);
+const stationIn = (now: Travel | null) => {
+  if (now?.kind !== "station") throw new Error("They are in no station");
+  return now;
+};
+/** What the tests of a trip ask of who travels over these lines. Two of them, mostly: `pair`. */
+export function tripsOn(paper: Paper) {
+  const { city, rides } = paper;
+  /** A moment without a train at North, so nobody who walks over its rails meets one. */
+  const empty = momentOf((t) => {
+    const s = traveller(paper).stationOf(0, STOP.north);
+    return [1, -1].every((side) =>
+      [0, 20, 40].every((a) => !rides.over(...onMap(s, a, side * s.apart), t, "metro")),
+    );
+  }, 15);
+  return {
+    ...{ paper, city, rides, labels, stationIn },
+    pair: (of: Paper = paper, vehicles?: Vehicles) =>
+      [traveller(of, vehicles), traveller(of, vehicles)] as const,
+    streetAt: ({ x, y }: { x: number; y: number }) => heightAt(city.terrain, x, y),
+    transitOf: (island: number, of: City = city) => (of.islands[island] as Island).transit,
+    signs: ({ travels, me }: Pick<Who, "travels" | "me">, time: number) =>
+      travels.board(me, time)?.list.map((d) => `${d.title} ${d.towards}`) ?? null,
+    act: (who: Pick<Who, "travels" | "me">, time: number, label: string) => {
+      const own = who.travels.choices(who.me, time).find((c) => c.label === label);
+      if (!own) throw new Error(`They cannot do that: ${label}, but ${labels(who, time)}`);
+      own.act();
+    },
+    rideIn: (now: Travel | null) => {
+      if (now?.kind !== "ride") throw new Error("They ride nothing");
+      return now;
+    },
+    /** Which floor they stand on, or what else is under them. */
+    under: ({ travels }: Pick<Who, "travels">): string | number => {
+      const { on } = stationIn(travels.now).at;
+      return on.kind === "floor" ? on.floor : on.kind;
+    },
+    /** Steps of a thirtieth of a second, until it is so. */
+    walks: (who: Who, [ax, ay]: readonly number[], until: () => boolean, time = empty) => {
+      for (let k = 0; k < 2000; k++) {
+        if (until()) return k;
+        who.travels.step(who.me, { ax: ax as number, ay: ay as number, v: 4 }, 1 / 30, time);
+      }
+      throw new Error("They never get there");
+    },
+    /** A direction on the map: so much along a station, and to its left. */
+    wayIn: (s: { dx: number; dy: number }, a: number, b: number) => [
+      a * s.dx - b * s.dy,
+      a * s.dy + b * s.dx,
+    ],
+    /** Each has a train of their own before them. With one train there they are both offered that one: see issue 645. */
+    bothIn: (ann: Who, bob: Who) => (t: number) => {
+      const [own, other] = [labels(ann, t)[0], labels(bob, t)[0]];
+      return own !== undefined && other !== undefined && own !== other;
+    },
+  };
+}
+
 /** Where the ferry leaves on both islands: metres along the lines, and to the left of the first one. */
 export const PIERS = [
   [1610, 300],
   [3890, 300],
 ] as const;
+/** A second line, from the second island to the first: what is its first end lies where the other one has its second. */
+export const OTHER_PIERS = [
+  [3890, 900],
+  [1610, 900],
+] as const;
+type Pier = readonly [along: number, left: number];
 
-/** A city with a ferry between its islands as well. Its ships have a timetable of their own, so a trip can go that way. */
-export function paperFerry() {
-  const paper = paperLines();
-  const { city, rides } = paper;
-  const landing = (island: 0 | 1): Landing => {
-    const [along, left] = PIERS[island];
+/** A ferry between two spots on the coast. `from`: the island of the first one. */
+function ferryOf(piers: readonly [Pier, Pier], from: 0 | 1): Ferry {
+  const landing = (end: 0 | 1): Landing => {
+    const [along, left] = piers[end];
+    const island = end === 0 ? from : 1 - from;
     const out = island === 0 ? 1 : -1;
     const [x, y] = spotAt(along, left);
     const inland = (metres: number) => spotAt(along - out * metres, left);
     const ends = { gate: inland(40), stop: inland(6), covers: [] };
     return { island, x, y, dx: DX * out, dy: DY * out, ...ends };
   };
-  const landings = [landing(0), landing(1)] as const;
-  const path = PIERS.map(([along, left]) => spotAt(along, left));
-  const ferry: Ferry = { landings, path, road: 9000, gain: 300 };
+  const path = piers.map(([along, left]) => spotAt(along, left));
+  return { landings: [landing(0), landing(1)], path, road: 9000, gain: 300 };
+}
+
+/**
+ * A city with a ferry between its islands as well. Its ships have a timetable of their own, so a trip can go that way. `other` is a line of
+ * the city too, but it is in no plan: then a test knows which one they get, and the ships of this one are all wrong.
+ */
+export function paperFerry(change?: (city: City) => void) {
+  const paper = paperLines(change);
+  const { city, rides } = paper;
   const taken = new Set<number>();
-  const line = new FerryLine(ferry, 0, city, taken);
+  const line = new FerryLine(ferryOf(PIERS, 0), 0, city, taken);
+  const other = new FerryLine(ferryOf(OTHER_PIERS, 1), line.many, city, taken);
   rides.sails = [line.sails];
-  return { ...paper, line };
+  return { ...paper, line, other };
 }
 
 /**
  * Somebody with a phone that plans their trip, in a town of their own. Who they are, the guide over the streets and the plans are those of
  * the game. Only where they are is up to the test: `obeys` puts them where the phone sends them, and lets the time pass.
  */
-export function planner({ city, rides, line }: Paper & { line?: FerryLine }, now = 200.013) {
+export function planner(
+  { city, rides, line, other }: Paper & { line?: FerryLine; other?: FerryLine },
+  now = 200.013,
+) {
   const flow = new Flow(city);
-  if (line) Object.assign(flow.ferries, { lines: [line], many: line.many });
+  if (line && other) {
+    Object.assign(flow.ferries, { lines: [line, other], many: line.many + other.many });
+  }
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   const world = new World(flow, ...spotAt(100, 30), parkedIn, undefined, rides);
   const guide = new Guide(world);
   const plan = new Transit(world, guide);
   const { hero } = world;
+  // The phone has a clock of its own, that began long before that of the trains: who takes the one for the other is hours off. Here it is
+  // added for the test, so all that stands in a test is the clock of the trains.
+  for (const own of [guide, plan]) {
+    const look = own.look.bind(own);
+    own.look = (time) => look(time + 7000);
+  }
   const travels = world.travels as Travels;
   const clock = { now };
   world.time = now;
