@@ -162,9 +162,9 @@ describe("who nobody looks for", () => {
     who.gone = true;
     look();
     expect([file.heat, file.looks, who.law.heat]).toEqual([0, false, 0]);
-    const clears = vi.spyOn(police as unknown as { clears(file: File): void }, "clears");
+    file.looks = true;
     look();
-    expect(clears).not.toHaveBeenCalled();
+    expect(file.looks).toBe(true);
     // Nobody finds them there either, whatever they know of them.
     police["faces"].set(who as Guest, 1e9);
     look();

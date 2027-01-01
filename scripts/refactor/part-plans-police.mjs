@@ -134,14 +134,6 @@ export const PLANS = {
     ],
     head: "  // --- What somebody does wrong: see `police/crimes.ts` ---",
     outside: ["FIRST_STRIP"],
-    others: [
-      [
-        "forgets",
-        "room/pagesystems.test.ts",
-        "...{ follows() {}, forgets() {}, overnight() {} },",
-        "a system of a page that the test makes up",
-      ],
-    ],
   }),
   "police-looks": piece({
     to: "play/police/search.ts",
@@ -153,6 +145,11 @@ export const PLANS = {
     seen: ["forgives"],
     head: "  // --- Whom they look for: see `police/search.ts` ---",
     outside: [],
+    others: [
+      "if (opts.ended && gameOver) gameOver.lost = true;",
+      "gameOver.lost = true;",
+      "if (gameOver && gameOver.runId === bound.runId && !gameOver.landed) gameOver.lost = true;",
+    ].map((line) => ["lost", "world-controller.ts", line, "the end of a round"]),
   }),
   "police-arrests": piece({
     to: "play/police/arrest.ts",
