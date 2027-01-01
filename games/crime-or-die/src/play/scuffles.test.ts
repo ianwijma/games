@@ -1,6 +1,7 @@
 /**
  * What it costs whoever plays when somebody in a shop hits back or shoots (decisions 561 to 563). The shop is one of paper with the people
- * of the game, see `shops/testinside.ts`, and the player only writes down what they get. Who hits, and when, is in `shops/trouble.test.ts`.
+ * of the game, see `shops/testinside.ts`, and the player only writes down what they get. Who hits, and when, is in
+ * `shops/trouble-after.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { hash, unit } from "../map/num";
