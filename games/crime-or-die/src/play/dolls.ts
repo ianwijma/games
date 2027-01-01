@@ -17,7 +17,7 @@ import type { Rider } from "./vessel";
 
 /** What threw them. It says where the push lands: a car takes the legs away, a fist the head. */
 export type Cause = "car" | "blow" | "swing" | "shot" | "blast";
-/** The most that move at once. Who comes after that falls the simple way, as in `draw/folk.ts`. */
+/** The most that move at once. Who comes after that falls the simple way, as in `tumble` of `draw/folk/moves.ts`. */
 export const MOST_AWAKE = 24;
 /** The most there are, also those that lie still. */
 const MOST = 60;
