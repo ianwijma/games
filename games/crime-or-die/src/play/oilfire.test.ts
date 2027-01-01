@@ -19,13 +19,13 @@ describe("a boat in burning oil", () => {
     const sea = paperSea();
     const boat = sea.boat("splashback", 0, 0);
     fire(sea, 0, 0, 8);
-    const after = (n: number) => {
+    const later = (n: number) => {
       sea.steps(n);
       return boat.damage;
     };
-    expect([after(LOOK - 1), after(1), after(LOOK - 1), after(1)]).toEqual([0, 3, 3, 6]);
-    expect(after(LOOK * 3)).toBeCloseTo(15, 9);
-    expect(after(LOOK * 40)).toBe(100);
+    expect([later(LOOK - 1), later(1), later(LOOK - 1), later(1)]).toEqual([0, 3, 3, 6]);
+    expect(later(LOOK * 3)).toBeCloseTo(15, 9);
+    expect(later(LOOK * 40)).toBe(100);
   });
 
   test("only once some of it burns for 0.4 seconds", () => {

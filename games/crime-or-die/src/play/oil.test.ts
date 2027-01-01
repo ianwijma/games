@@ -124,15 +124,15 @@ describe("one patch, to the centimetre", () => {
     const oil = none();
     const [cold, burns] = [oil.spill(0, 0, 5), oil.spill(90, 0, 5, { lit: 0, burns: 300 })];
     // By eighths: those add up to whole seconds.
-    const after = (n: number) => {
+    const later = (n: number) => {
       for (let k = 0; k < n; k++) oil.step(1 / 8);
       return idsOf(oil);
     };
-    expect(after(240 * 8 - 1)).toEqual([cold.id, burns.id]);
+    expect(later(240 * 8 - 1)).toEqual([cold.id, burns.id]);
     expect([cold.old, cold.lit, burns.lit]).toEqual([239.875, -1, 239.875]);
-    expect(after(1)).toEqual([burns.id]);
-    expect(after(60 * 8 - 1)).toEqual([burns.id]);
-    expect(after(1)).toEqual([]);
+    expect(later(1)).toEqual([burns.id]);
+    expect(later(60 * 8 - 1)).toEqual([burns.id]);
+    expect(later(1)).toEqual([]);
   });
 
   test("burns from the very first moment as fire, not as cold oil", () => {
