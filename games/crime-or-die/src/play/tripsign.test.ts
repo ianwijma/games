@@ -136,6 +136,19 @@ describe("the sign", () => {
     expect(signs(bob, 30)).toEqual(["Train Birch"]);
   });
 
+  test("a train stops beside a platform when its track lies no more than 2.6 metres from the edge", () => {
+    const seen = [1.22, 1.18].map((apart) => {
+      const own = paperLines((c) => {
+        const halt = transitOf(0, c).stations.find((s) => s.stop === STOP.halt);
+        Object.assign(halt as object, { apart });
+      });
+      const who = traveller(own);
+      who.onFloor(0, STOP.halt, 0, 5, 5);
+      return signs(who, 30);
+    });
+    expect(seen).toEqual([["Train Birch"], []]);
+  });
+
   test("of a tram: with one foot on its platform, and only there", () => {
     const [ann, bob] = pair();
     const at = (who: Who, stop: number, a: number, b: number, line?: number) => {

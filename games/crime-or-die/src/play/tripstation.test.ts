@@ -3,7 +3,14 @@ import { describe, expect, test } from "vitest";
 import { onMap } from "../map/stations";
 import { heightAt } from "../map/terrain";
 import { hallId } from "../shops/company";
-import { LINE, paperLines, STOP, traveller, tripsOn, type Who } from "./testtransit";
+import type { City } from "../map/types";
+import { LINE, paperLines, STOP, stacked, traveller, tripsOn, type Who } from "./testtransit";
+
+/** The same two stations, and the upper one was built first. So whoever stops at the first one they meet stops at the other one. */
+const stackedLast = (city: City) => {
+  stacked(city);
+  for (const { transit } of city.islands) transit.stations.reverse();
+};
 
 const { paper, city, pair, streetAt, stationIn, under, walks, wayIn } = tripsOn(paperLines());
 
@@ -60,6 +67,28 @@ describe("from the street into a station", () => {
     ]);
     // Where the stairs up are still low. Further on they are over their head.
     expect([blocked(56, 0, STOP.arch), blocked(50, 0, STOP.arch)]).toEqual([true, false]);
+  });
+
+  test("where one station stands right above another, each has its own stairs and its own railing", () => {
+    for (const change of [stacked, stackedLast]) {
+      const [ann, bob] = tripsOn(paperLines(change)).pair();
+      for (const [n, who] of [ann, bob].entries()) {
+        const at = (a: number) => {
+          who.stand(n, STOP.north, a, 0);
+          const goesIn = who.travels.enter(who.me);
+          return goesIn ? stationIn(who.travels.now).stop : null;
+        };
+        const isBlocked = (a: number) => {
+          who.stand(n, STOP.north, a, 0);
+          return who.travels.blocks(who.me.x, who.me.y);
+        };
+        expect([at(26.6), at(57.5), at(35)]).toEqual([STOP.north, STOP.lane, null]);
+        expect([24, 56, 35].map(isBlocked)).toEqual([true, true, false]);
+        who.stand(n, STOP.north, 0, 0);
+        const halls = who.travels.hallsNear(who.me.x, who.me.y, 5).map((h) => h.id);
+        expect(halls.sort()).toEqual([hallId(n, STOP.north), hallId(n, STOP.lane)].sort());
+      }
+    }
   });
 });
 

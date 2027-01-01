@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Journey, Leg, Ride } from "../map/journey";
 import type { Goal } from "../play/goal";
-import { paperFerry, planner, spotAt } from "../play/testtransit";
+import { numberOn, paperFerry, planner, spotAt, turned } from "../play/testtransit";
 import type { Step, Transit } from "../play/transit";
 import type { World } from "../play/world";
 import type { Hands, OwnNow } from "./apppart";
@@ -20,7 +20,7 @@ import { sayTransit } from "./transit";
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
 }
-const paper = paperFerry();
+const paper = paperFerry(turned);
 const { city } = paper;
 
 let box: HTMLElement;
@@ -116,6 +116,9 @@ describe("under the minimap", () => {
     );
     const bus = rideOf(5, { system: "bus", title: "Bus B1" });
     expect(says({ ...wait, ride: bus, towards: "Alder Lock" })?.title).toBe("Bus B1 in 1:05");
+    // On the other island the same line has another number, and that number is another line here.
+    const there = rideOf(numberOn(1, 2), { island: 1, system: "express", title: "E1" });
+    expect(says({ ...wait, ride: there, towards: "Birch Pier" })?.title).toBe("E1 in 1:05");
   });
 
   test("when to get off", () => {
@@ -317,7 +320,7 @@ describe("what leads somebody", () => {
     own().go("transit", goal);
     beat(ann);
     ann.puts(goal.x, goal.y);
-    beat(ann);
+    // At the first look: the guide looks first, and then the trip knows of it already.
     beat(ann);
     const there = { by: "transit", title: "You are there", about: "Home", end: "there" };
     expect(own().going).toEqual(there);

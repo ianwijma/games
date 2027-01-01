@@ -3,7 +3,16 @@ import { describe, expect, test } from "vitest";
 import { inStation, onMap } from "../map/stations";
 import type { System } from "../map/types";
 import type { Vehicles } from "../traffic/departures";
-import { LINE, momentOf, paperLines, STOP, traveller, tripsOn, type Who } from "./testtransit";
+import {
+  LINE,
+  momentOf,
+  NAMES,
+  paperLines,
+  STOP,
+  traveller,
+  tripsOn,
+  type Who,
+} from "./testtransit";
 
 const { paper, rides, pair, transitOf, labels, signs, act, stationIn, rideIn, bothIn } = tripsOn(
   paperLines(),
@@ -40,6 +49,42 @@ describe("what the map and the phone ask", () => {
     const tram = momentOf((t) => labels(bob, t).length > 0);
     act(bob, tram, labels(bob, tram)[0] as string);
     expect(level(bob)).toBeNull();
+  });
+
+  test("two in two trains are as high as their own, also in the next one that they take", () => {
+    const [ann, bob] = pair();
+    const still = { ax: 0, ay: 0, v: 0 };
+    /** On board of what stops at that platform, a moment later. */
+    const boards = (who: Who, stop: number, n: number, a: number, b: number, line: number) => {
+      who.onFloor(0, stop, n, a, b, line);
+      const time = momentOf((t) => labels(who, t).length > 0);
+      act(who, time, labels(who, time)[0] as string);
+      who.travels.step(who.me, still, 0.1, time);
+      return rides.where(rideIn(who.travels.now).id, time)?.high;
+    };
+    const low = boards(ann, STOP.market, 1, 28, 6, LINE.m1);
+    const high = boards(bob, STOP.arch, 0, 5, 2, LINE.e1);
+    expect([ann, bob].map((who) => who.travels.level)).toEqual([
+      { value: "metro-1", high: low },
+      { value: "trains", high },
+    ]);
+    expect((high ?? 0) - (low ?? 0)).toBeGreaterThan(15);
+    const next = boards(ann, STOP.arch, 0, 5, 2, LINE.e1);
+    expect(ann.travels.level).toEqual({ value: "trains", high: next });
+  });
+
+  test("the stairs from the street to the bridge over an elevated station show its trains, all the way from their foot", () => {
+    const { travels, stationOf } = traveller(paper);
+    const s = stationOf(0, STOP.arch);
+    // As `map/overstation.ts` builds them: past the platform, up to the bridge.
+    const way = { kind: "stairs", from: [58, 0, 0], to: [30, 0, 12.4], wide: 3, kerb: 4 } as const;
+    const seen = [0, 8.4, 10.2, 10.4, 12.4].map((z) => {
+      const at = { on: { kind: "way", station: s, way }, z: s.ground + z } as const;
+      const walk = travels.walkOf(0, STOP.arch);
+      travels.now = { kind: "station", island: 0, stop: STOP.arch, walk, at };
+      return travels.level?.value;
+    });
+    expect(seen).toEqual(["trains", "trains", "trains", "all", "all"]);
   });
 
   test("the bridge over an elevated station lies above its trains, and the stairs of it too", () => {
@@ -163,6 +208,18 @@ describe("what the map and the phone ask", () => {
     expect((["tram", "bus"] as const).map((o) => nobody.travels.closest(o, 2000, 6000))).toEqual([
       ...[null, null],
     ]);
+  });
+
+  test("the closest stop is one of the island where they are, for each of two on two islands", () => {
+    const both = pair();
+    for (const [n, who] of both.entries()) {
+      who.stand(n, STOP.oak, 0, 0);
+      for (const system of ["bus", "tram", "metro", "express", "train"] as const) {
+        const to = who.travels.closest(system, who.me.x, who.me.y);
+        const far = Math.hypot((to?.x ?? 1e9) - who.me.x, (to?.y ?? 1e9) - who.me.y);
+        expect(far, `${NAMES[n]} ${system}`).toBeLessThan(1300);
+      }
+    }
   });
 
   test("where to stand for one tram: in the middle of the right platform, or of the right half", () => {

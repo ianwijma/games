@@ -19,10 +19,11 @@ import {
   planner,
   STOP,
   spotAt,
+  turned,
 } from "./testtransit";
 
 const paper = paperFerry();
-const { city, rides, line: ferry } = paper;
+const { city, rides, line: ferry, other } = paper;
 const transitOf = (island: number) => (city.islands[island] as Island).transit;
 const stopAt = (island: number, stop: number) => transitOf(island).stops[stop] as TransitStop;
 const goalAt = (along: number, left: number, name = "Home"): Goal => {
@@ -532,6 +533,54 @@ describe("on board", () => {
     expect(who.plan.step).toEqual({ do: "off", at: "Alder Market" });
   });
 
+  test("when another line is best from the next stop they get off, also when this one comes there too", () => {
+    const who = planner(paper);
+    who.puts(...spotAt(740, 30));
+    who.plan.go(goalAt(1290, 30));
+    who.pass(1);
+    const own = rideOf(goes("M1"));
+    const at = (stop: number): Ride["to"] => {
+      const { name, x, y } = stopAt(0, stop);
+      return { name, x, y, island: 0, stop };
+    };
+    // From North with the second line, to a stop that this train comes to as well.
+    const [from, to] = [at(STOP.north), at(STOP.market)];
+    const walk: Leg = {
+      ...{ kind: "walk", from, to: from, metres: 0, seconds: 0, path: new Float32Array() },
+    };
+    const says = (line: number) => {
+      who.plan.journey = null;
+      const ride: Ride = { ...own, line, from, to, stops: 1 };
+      const legs = [walk, ride, { ...walk, from: to, to }];
+      const plan = vi.spyOn(who.travels.trips, "plan").mockClear();
+      plan.mockReturnValue({ seconds: 9, onFoot: null, legs });
+      const asks = northbound(who);
+      expect(asks).toHaveBeenCalledTimes(1);
+      return who.plan.step;
+    };
+    expect(says(LINE.m2)).toEqual({ do: "off", at: "Alder North" });
+    expect(says(LINE.m1)).toMatchObject({ do: "ride", stops: 2 });
+  });
+
+  test("where the lines have other numbers it still knows its own, on both islands", () => {
+    const own = paperFerry(turned);
+    for (const [n, name] of NAMES.entries()) {
+      const far = 4000 * n;
+      const who = planner(own);
+      who.puts(...spotAt(far + 150, 20));
+      who.plan.go(goalAt(far + 1290, 30));
+      who.pass(1);
+      expect(who.plan.step).toEqual({ do: "walk", to: `${name} North`, exit: "A" });
+      until(who, "ride");
+      const line = own.city.islands[n]?.transit.lines[rideOf(who).line];
+      expect(who.travels.now, name).toMatchObject({ kind: "ride", title: "M1", line });
+      until(who, "last");
+      who.obeys();
+      who.pass(1);
+      expect(who.plan.news, name).toEqual({ name: "Home", why: "there" });
+    }
+  });
+
   test("it never sends them the long way round in the one they are in", () => {
     const who = rides2("T1");
     const back = rideOf(goes("T1", { back: true }));
@@ -814,8 +863,9 @@ describe("with the ferry", () => {
   const sailor = (more = {}) => {
     const who = goes("Ferry", more);
     let on: number | null = null;
+    // Of whichever line: the city knows which one a ship belongs to.
     vi.spyOn(who.world, "ferry").mockImplementation(() =>
-      on === null ? null : ferry.at(on, who.world.time),
+      on === null ? null : who.flow.ferries.at(on, who.world.time),
     );
     const sails = (n: number | null) => {
       on = n;
@@ -918,6 +968,71 @@ describe("with the ferry", () => {
       expect(asks.mock.lastCall?.slice(0, 2)).toMatchObject([ferry.ends[1], { x: fx, y: fy }]);
       expect(who.plan.step).toEqual({ do: "off", at: "Birch landing" });
     }
+  });
+
+  test("a ship of another line is the wrong one: nothing to say while it lies there, and at sea where it really goes", () => {
+    const wrong = other.first;
+    const shipOf = (from: number, is: (s: ReturnType<typeof other.at>) => boolean) =>
+      momentOf((t) => is(other.at(wrong, t)), from);
+    // At both of its landings, so it goes to each of the two islands.
+    for (const end of [0, 1] as const) {
+      const who = sailor();
+      const old = who.plan.journey;
+      const lies = shipOf(who.clock.now, (s) => s.at === end && s.left < 30 && s.left > 5);
+      // Who stands on its deck goes on with their own plan: to the landing of the other one. Nothing better turns up meanwhile.
+      const nothing = vi.spyOn(who.travels.trips, "plan").mockReturnValue(null);
+      who.sails(wrong);
+      who.pass(lies - who.clock.now);
+      expect(who.plan.step, `${end}`).toEqual({ do: "walk", to: "Alder landing" });
+      expect([who.plan.at, who.plan.journey === old]).toEqual([0, true]);
+      nothing.mockRestore();
+      const sea = shipOf(lies, (s) => s.at === null);
+      who.pass(sea + 2 - who.clock.now);
+      const to = other.ends[end === 0 ? 1 : 0];
+      expect(who.plan.step).toEqual({ do: "off", at: to.name });
+      expect(to.name).toBe(end === 0 ? "Alder quay" : "Birch quay");
+      // And from there on: from that landing, and not from that of the line in the plan.
+      expect(who.plan.journey?.legs[0]?.from).toMatchObject({ x: to.x, y: to.y });
+    }
+  });
+
+  test("with two ferries in the plan it is the one that they are at now", () => {
+    const who = sailor();
+    const there = rideOf(who);
+    const walk = (at: Ride["to"]): Leg => ({
+      ...{ kind: "walk", from: at, to: at, metres: 0, seconds: 0, path: new Float32Array() },
+    });
+    const back: Ride = { ...there, from: there.to, to: there.from, towards: "Alder" };
+    const legs = [walk(there.from), there, walk(there.to), back, walk(back.to)];
+    vi.spyOn(who.travels.trips, "plan").mockReturnValue({ seconds: 900, onFoot: null, legs });
+    who.plan.go(goalAt(1400, 300));
+    who.pass(0.1);
+    who.plan.at = 2;
+    who.sails(0);
+    const lies = shipAt(who.clock.now, (s) => s.at === 1 && s.left < 30);
+    who.world.time = who.clock.now = lies;
+    who.plan.look(who.clock.now);
+    const seconds = ferry.at(0, lies).left + ferry.takes;
+    expect([who.plan.step, who.plan.at]).toEqual([{ do: "sail", ride: back, seconds }, 3]);
+  });
+
+  test("a friend who leaves the city while they are at sea ends the trip right there", () => {
+    const who = sailor();
+    const [x, y] = spotAt(3990, 300);
+    const bo: Friend = { id: "b", name: "Bo", x, y, h: 0, shop: 0, state: "walk" };
+    const cy: Friend = { ...bo, id: "c", name: "Cy" };
+    who.world.friends = [cy, bo];
+    who.plan.go({ name: "Bo", friend: "b", x, y });
+    who.pass(0.2);
+    who.sails(0);
+    const sea = shipAt(who.clock.now, (s) => s.at === null && s.to === 1);
+    who.pass(sea + 2 - who.clock.now);
+    expect(doing(who)).toBe("sail");
+    who.world.friends = [cy];
+    who.pass(0.2);
+    expect([doing(who), who.plan.goal, who.plan.news]).toEqual([
+      ...["nothing", null, { name: "Bo", why: "gone" }],
+    ]);
   });
 
   test("when its line is gone from the city it still leads to where it was", () => {

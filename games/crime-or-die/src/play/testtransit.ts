@@ -567,8 +567,8 @@ function ferryOf(piers: readonly [Pier, Pier], from: 0 | 1): Ferry {
 }
 
 /**
- * A city with a ferry between its islands as well. Its ships have a timetable of their own, so a trip can go that way. `other` is a line of
- * the city too, but it is in no plan: then a test knows which one they get, and the ships of this one are all wrong.
+ * A city with two ferries between its islands as well. Their ships have a timetable of their own, so a trip can go that way. Every landing
+ * has a name of its own, as in the game: a trip knows a landing by that.
  */
 export function paperFerry(change?: (city: City) => void) {
   const paper = paperLines(change);
@@ -576,7 +576,8 @@ export function paperFerry(change?: (city: City) => void) {
   const taken = new Set<number>();
   const line = new FerryLine(ferryOf(PIERS, 0), 0, city, taken);
   const other = new FerryLine(ferryOf(OTHER_PIERS, 1), line.many, city, taken);
-  rides.sails = [line.sails];
+  for (const end of other.ends) end.name = `${NAMES[end.island]} quay`;
+  rides.sails = [line.sails, other.sails];
   return { ...paper, line, other };
 }
 

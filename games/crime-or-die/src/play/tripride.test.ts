@@ -3,7 +3,18 @@ import { describe, expect, test } from "vitest";
 import { inStation, onMap } from "../map/stations";
 import type { Island, System } from "../map/types";
 import type { Vehicles } from "../traffic/departures";
-import { LINE, momentOf, paperLines, STOP, traveller, tripsOn, type Who } from "./testtransit";
+import {
+  LINE,
+  momentOf,
+  NAMES,
+  numberOn,
+  paperLines,
+  STOP,
+  traveller,
+  tripsOn,
+  turned,
+  type Who,
+} from "./testtransit";
 import { getOn } from "./travel";
 
 const {
@@ -60,6 +71,52 @@ describe("getting on and off", () => {
     const where = rides.where(ride.id, there);
     expect(ann.inside(s)[0]).toBeCloseTo(inStation(s, where?.x ?? 0, where?.y ?? 0)[0], 1);
     expect(ann.inside(s)[1]).toBeCloseTo(4.2, 1);
+  });
+
+  test("where two lines cross, each gets off on the platform of the line that they came with", () => {
+    const [ann, bob] = pair();
+    ann.onFloor(0, STOP.market, 1, 28, 6, LINE.m1);
+    bob.onFloor(0, STOP.market, 0, 20, -3, LINE.m2);
+    for (const [who, line, n, title] of [
+      [ann, LINE.m1, 1, "M1"],
+      [bob, LINE.m2, 0, "M2"],
+    ] as const) {
+      const time = momentOf((t) => labels(who, t)[0]?.startsWith(`Get on ${title} `) === true);
+      act(who, time, labels(who, time)[0] as string);
+      act(who, time, "Get off");
+      const { on, z } = stationIn(who.travels.now).at;
+      if (on.kind !== "floor") throw new Error(`They stand on ${on.kind}`);
+      expect([on.station.line, on.floor], title).toEqual([line, n]);
+      expect(z).toBeCloseTo(on.station.ground + (line === LINE.m1 ? -10 : -15), 6);
+    }
+  });
+
+  test("how far to the doors: ten metres from a platform of the tram, and else three and a half", () => {
+    const asks: unknown[] = [];
+    const listens: Vehicles = Object.create(rides, {
+      standing: {
+        value: (...[, , reach, , systems]: unknown[]) => {
+          asks.push([reach, systems]);
+          return null;
+        },
+      },
+    });
+    const who = traveller(paper, listens);
+    for (const [stop, a, b] of [
+      [STOP.cross, 5, 4],
+      [STOP.bridge, 0, 9],
+      // On no stop at all.
+      [STOP.cross, 100, 30],
+    ] as const) {
+      who.stand(0, stop, a, b, stop === STOP.cross ? LINE.t1 : undefined);
+      labels(who, 30);
+    }
+    const street = ["tram", "bus"];
+    expect(asks).toEqual([
+      [10, street],
+      [3.4, street],
+      [3.4, street],
+    ]);
   });
 
   test("with two trains at once each gets on the one before them, and off on that side", () => {
@@ -478,5 +535,66 @@ describe("before a train", () => {
       ann.me.h = h;
       expect(far(ann, time) !== null, `${h}`).toBe(hears);
     }
+  });
+});
+
+describe("on an island where every line has another number", () => {
+  const own = tripsOn(paperLines(turned));
+  const [m1, e1] = [LINE.m1, LINE.e1].map((n) => numberOn(1, n)) as [number, number];
+
+  test("the trains of their own line stop there, and that is the one that they ride", () => {
+    const [ann, bob] = own.pair();
+    ann.onFloor(0, STOP.arch, 0, 5, 2, LINE.e1);
+    bob.onFloor(1, STOP.arch, 0, 5, 2, e1);
+    for (const [n, who] of [ann, bob].entries()) {
+      const time = momentOf((t) => labels(who, t).length > 0);
+      const [title = ""] = labels(who, time);
+      expect(title).toMatch(new RegExp(`^Get on E1 to ${NAMES[n]} (Pier|Lane)$`));
+      act(who, time, title);
+      expect(rideIn(who.travels.now).line).toBe(own.transitOf(n).lines[numberOn(n, LINE.e1)]);
+      expect(who.travels.level?.value).toBe("trains");
+      act(who, time, "Get off");
+      expect(stationIn(who.travels.now)).toMatchObject({ island: n, stop: STOP.arch });
+    }
+  });
+
+  test("the map shows the floor of that line, and the bridge over an elevated one", () => {
+    const [ann, bob] = own.pair();
+    for (const [n, who] of [ann, bob].entries()) {
+      who.onFloor(n, STOP.north, 1, 5, 6);
+      expect(who.travels.level?.value, NAMES[n]).toBe("metro-1");
+      who.onFloor(n, STOP.arch, 0, 5, 2);
+      const now = stationIn(who.travels.now);
+      who.travels.now = { ...now, at: { ...now.at, z: now.at.z + 5 } };
+      expect(who.travels.level?.value, NAMES[n]).toBe("all");
+    }
+  });
+
+  test("they hear the trains of their own line come, and only those hit them", () => {
+    const still = { ax: 0, ay: 0, v: 0 };
+    const [ann, bob] = own.pair();
+    for (const [n, who] of [ann, bob].entries()) {
+      who.onTrack(n, STOP.arch, 1, 10);
+      const { x, y } = who.me;
+      const time = momentOf((t) => {
+        const train = own.rides.over(x, y, t, "express");
+        return train !== null && Math.hypot(train.vx, train.vy) > 3;
+      });
+      expect(who.travels.drivesBy(who.me, 60, time), NAMES[n]).toEqual(
+        own.rides.passing(x, y, 60, time, ["express"]),
+      );
+      who.travels.step(who.me, still, 0.1, time);
+      expect(who.travels.hit?.v, NAMES[n]).toBeGreaterThan(3);
+    }
+  });
+
+  test("the sign of a platform is about its own line", () => {
+    const [ann, bob] = own.pair();
+    ann.onFloor(0, STOP.market, 1, 28, 6, LINE.m1);
+    bob.onFloor(1, STOP.market, 1, 28, 6, m1);
+    expect([signs(ann, 30), signs(bob, 30)]).toEqual([["M1 Alder South"], ["M1 Birch South"]]);
+    // Beside the spare tracks of the railway there is nothing, and that is no last stop.
+    bob.onFloor(1, STOP.central, 2, 5, 17);
+    expect(bob.travels.board(bob.me, 30)).toEqual({ name: "Birch Central", list: [] });
   });
 });
