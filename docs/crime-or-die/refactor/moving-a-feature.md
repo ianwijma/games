@@ -646,6 +646,10 @@ stop or a scene, and what needs a friend: [the README](../../../scripts/refactor
 **A comparison can be green without you in it.** In `same-bytes.mjs` and in `play.mjs` a name of a scene that does not exist is no error: the day asked for `indoors/days` (it is `indoors/day` and `indoors/night`), and every byte was the
 same, in three scenes without a day. So count the films, and look whether what is yours was there.
 
+**`same-bytes.mjs` cannot load the old side?** Then your wire asked a file that is gone since the run. Put the old and the new one in `OWN`, at its top, and each side takes its own.
+
+**A test file that dies behind 6 GB is not red.** Ask for it alone before you look for a mistake: `frames.test.ts` beside 94 others was that.
+
 **A stop that looks at a thing waits for that thing.** One of `same-styles.mjs` said "with the bill" on a page that has none, and was green.
 
 **Never `| tee /dev/stderr`** in a command that writes its output to a file: it empties that file.

@@ -1,17 +1,5 @@
 /** The signs on the roofs of banks and hospitals, jumps, and the way out of a safehouse. */
-import {
-  CONCRETE,
-  DARK,
-  flat,
-  GLASS,
-  one,
-  PAPER,
-  type Prop,
-  RED,
-  STEEL,
-  WARM,
-  WOOD,
-} from "./palette";
+import { CONCRETE, DARK, flat, GLASS, one, PAPER, type Prop, STEEL, WARM, WOOD } from "./palette";
 import { type Colour, PATTERN } from "./solids";
 import type { Picture } from "./sprites";
 

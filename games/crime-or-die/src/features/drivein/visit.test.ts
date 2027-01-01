@@ -1,6 +1,6 @@
 /** Driving into a shop, and breaking what stands in it: see docs/crime-or-die/driving-in.md. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, inBox, STEP, speedOf } from "../../drive/car";
+import { HANDS_OFF, inBox, STEP } from "../../drive/car";
 import { parkedIn } from "../../drive/parked";
 import { vehicleOf } from "../../drive/vehicles";
 import { makeCity } from "../../map/generate";

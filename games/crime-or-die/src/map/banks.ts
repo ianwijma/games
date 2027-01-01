@@ -321,11 +321,10 @@ function channel(
   life: number,
   rng: Rng,
 ) {
-  const { deep, ramps, town, banks } = s.water;
+  const { deep, ramps, town } = s.water;
   /** How far the sides slope in. */
   const lean = 6.5;
   const step = s.step(0);
-  const edge = (side: number): number => banks[side > 0 ? 0 : 1];
   const back = ((widths[s.water.road] as number) / 2 + 4) / step;
   const from = back + lean / step;
   const stops = [from];

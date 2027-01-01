@@ -1072,7 +1072,7 @@ const ofFeatures = (more) => () => {
     // A second file neither: the line may use that one of the app, and would load the sheet with it.
     for (const layer of ["app", "hud"]) {
       const next = { [`features/races/${layer}-next.tsx`]: `import "./${layer}.css";` };
-      isRed(problems(next, {}), /Only the `\.tsx` of the same name loads that/);
+      isRed(problems(next, {}), /Only the file of the same name loads that/);
     }
     const second = { "features/races/hud-line.css": "" };
     assert.deepEqual(

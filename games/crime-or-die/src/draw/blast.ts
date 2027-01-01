@@ -202,7 +202,7 @@ function ball(c: Cast, b: Ball, from = 0, x = 0, y = 0, part = 1, salt = 0) {
   const size = c.size * part;
   const count = max(4, round(b.count * c.share * part));
   for (let k = 0; k < count; k++) {
-    const [u, v, w] = [dice(k, salt), dice(k, salt + 1), dice(k, salt + 2)];
+    const [v, w] = [dice(k, salt + 1), dice(k, salt + 2)];
     // The outside comes last, so it seems to boil.
     const t = c.t - from - 0.16 * w * b.fire;
     if (t < 0) continue;
