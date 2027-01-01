@@ -2,7 +2,7 @@
  * What the information board at a stop says: which lines call here, their stops in order, where you
  * can change, and the exits. The page shows it when you tap a stop; the game can use it as it is.
  */
-import { facing } from "./transit";
+import { facing } from "./transit/paths";
 import type { System, Transit, TransitLine, TransitStop } from "./types";
 
 export interface BoardStop {
