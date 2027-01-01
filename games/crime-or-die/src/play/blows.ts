@@ -2,7 +2,7 @@
  * What an explosion does to a building (feedback 359 and 361): what stands near it breaks, and the walls round it, further away
  * when it is bigger. Through a wall that it took it goes on into the shop next door, with less force. It runs outwards, so what is
  * closest goes first, and nobody hears of a whole street at once. Only the device that runs the town works it out. The windows are
- * in `shards.ts`. No screen.
+ * in `features/glass/rules.ts`. No screen.
  */
 import { hashText } from "../map/num";
 import { shopId } from "../shops/company";
@@ -81,7 +81,7 @@ export class Blows {
       const holes = hits.some((p) => p.outer) || stands.isOpen(u);
       // Its walls hold, so nothing gets in there.
       if (u !== own && !holes) continue;
-      // The windows are broken already: see `shards.ts`.
+      // The windows are broken already: see `features/glass/rules.ts`.
       this.opens(u, hits, x, y, by);
       for (const p of hits) {
         if (gone.has(p.key) || stands.taken.has(p.key)) continue;

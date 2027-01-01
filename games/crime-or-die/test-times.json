@@ -37,7 +37,7 @@
   "src/room/temper.test.ts": 34,
   "src/map/farislands.test.ts": 33,
   "src/play/afloat.test.ts": 33,
-  "src/room/shards.test.ts": 32,
+  "src/features/glass/street.test.ts": 32,
   "src/traffic/rounds.test.ts": 32,
   "src/casino/slots.test.ts": 31,
   "src/room/arcade.test.ts": 31,

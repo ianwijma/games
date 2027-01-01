@@ -236,7 +236,7 @@ export abstract class Indoors {
   /** Where they aim a gun from now, which way, and how far it shoots. */
   abstract readonly barrel: (Muzzle & { reach: number }) | null;
 
-  // --- Shop windows: see `indoors/windows.ts` ---
+  // --- Shop windows: see `features/glass/player.ts` ---
 
   cracks(x: number, y: number, reach: number, vx: number, vy: number): number {
     return cracks(this, x, y, reach, vx, vy);

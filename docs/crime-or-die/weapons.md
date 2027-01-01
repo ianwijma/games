@@ -260,7 +260,8 @@ Asked for on 2026-12-25. Every shop front is glass, in panes of about 3 metres, 
   street see you in there and shoot back in, next to each other. Below heat 3 they come in to arrest you.
 - **How it works:** the whole way of a bullet between the street and a shop is in `play/ways.ts`.
 - **Not glass:** the counters of a food court, the outer walls of a mall, and hotels.
-- The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in `play/indoors.ts`.
+- The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in
+  `features/glass/player.ts`.
 
 An explosion on the street does more (feedback 273 to 275):
 
@@ -278,8 +279,8 @@ An explosion on the street does more (feedback 273 to 275):
 - **Players** in the shop are cut too: half as much, and never more than 60 of 100. With friendly fire off only by a car that
   explodes.
 - **A wreck or a tree** that burns within 3 metres of a broken window can light that shop as well, but that takes a while.
-- **How it works:** `play/shards.ts`, only on the owner's device. When no page has that shop ready, everybody in it stands where
-  who comes in first would find them.
+- **How it works:** `features/glass/rules.ts`, only on the owner's device. When no page has that shop ready, everybody in it stands
+  where who comes in first would find them: `play/companyof.ts`.
 
 ## People hit back, as built
 

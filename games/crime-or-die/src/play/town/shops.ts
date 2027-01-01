@@ -84,7 +84,7 @@ export function welcomes(town: Town, shop: number, caller: Caller, door: number)
 export function runsDry(town: Town, shop: number, x: number, y: number) {
   for (const g of town.guests) g.hearsOf?.(shop, x, y);
 }
-/** Glass flies into somebody in a shop: see `shards.ts`. */
+/** Glass flies into somebody in a shop: see `features/glass/rules.ts`. */
 export function cut(
   town: Town,
   place: Company,

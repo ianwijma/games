@@ -1,7 +1,7 @@
 /**
  * An explosion and the shop windows round it, on the town alone: which of them break and in what order, how far the glass flies and which
  * way, who is cut by it, and when a fire on the street goes in through a hole. The shops are made by hand and stand at a slant, so everything
- * is right before or right behind the point where it begins to count. With real shops, and with others who look on: `room/shards.test.ts`.
+ * is right before or right behind the point where it begins to count. With real shops, and with others who look on: `street.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";
