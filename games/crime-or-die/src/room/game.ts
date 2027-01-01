@@ -40,7 +40,21 @@ import {
   roundOpens,
   travelled,
 } from "./roundparts";
-import * as days from "./run";
+import {
+  bank,
+  better,
+  isDay,
+  isWaiting,
+  type Member,
+  MORNING,
+  madeIt,
+  newRun,
+  readRun,
+  reseat,
+  say,
+  spend,
+  step as timePasses,
+} from "./run";
 import { paint, readWorld, type SavedWorld, type Took } from "./saved";
 import { Standers } from "./standers";
 import { TELLS } from "./tells";
@@ -58,7 +72,7 @@ export const MOST_PLAYERS = 8;
 type Json = WorldSave<unknown>["world"];
 
 /** The hour a round begins for who roams free. */
-const MORNING = 9;
+const BEGINS = 9;
 /** Bytes of small things that are gone in one piece for a player who comes in later. */
 const PIECE = 5000;
 
@@ -83,7 +97,7 @@ function readHead(raw: unknown): Head {
   const mood = { later: num(later), sky: sky === null ? null : text(sky, 24) };
   const map = { map: text(raw.map, 20_000), code: text(raw.code, 12), start: num(raw.start) };
   // Nor were there days. Then they roam free. Where everybody begins the city says again.
-  const run = raw.run ? days.readRun(raw.run) : null;
+  const run = raw.run ? readRun(raw.run) : null;
   const dice = readDice(raw.dice ?? null);
   // Nor police, and everybody carried as much.
   const police = oneOf(STRENGTHS, raw.police ?? "normal");
@@ -215,7 +229,7 @@ function dayOf({ run }: Head, many: number, { random }: Tick): Day {
     ...{ nr: run?.day ?? null, quota: run?.quota ?? null },
     asks: run?.quota ?? first(Math.max(1, many)),
     alone: run ? quotaOf(run.day, 1, run.rules) : first(1),
-    isOn: days.isDay(run),
+    isOn: isDay(run),
     first,
     throws: (sides) => random.int(sides),
   };
@@ -230,51 +244,51 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
   let news = false;
   for (const { by, id, step } of city.wishes.splice(0)) {
     const who = city.guests.get(by);
-    if (who && days.better(run, who, id, step)) news = true;
+    if (who && better(run, who, id, step)) news = true;
   }
   city.town.shared = run?.ups ?? null;
   if (!run) return;
-  const team = ctx.seats.flatMap((id): days.Member[] => {
+  const team = ctx.seats.flatMap((id): Member[] => {
     const v = city.guests.get(id);
     const here = inputs.find((i) => i.player === id)?.connected === true;
     const name = head.players[id]?.name ?? "";
     const heat = v?.law.heat ?? 0;
-    const out = days.isWaiting(run) && scratch.leavers.look(id, city.isInDen(id));
+    const out = isWaiting(run) && scratch.leavers.look(id, city.isInDen(id));
     return v ? [{ id, name, here, arrived: v.pose !== null, out, heat, has: v }] : [];
   });
   for (const id of tellers) {
     const who = team.find((m) => m.id === id);
-    const much = who ? days.bank(run, who) : 0;
+    const much = who ? bank(run, who) : 0;
     if (much === 0) continue;
     news = true;
     ctx.emit({ k: "banked", by: id, much });
   }
-  for (const much of bought) days.spend(run, much);
+  for (const much of bought) spend(run, much);
   news ||= bought.length > 0;
   const { phase } = run;
-  const waited = days.isWaiting(run);
+  const waited = isWaiting(run);
   // At night whoever stands at the spot for it is ready (row 397). Not before the city of tomorrow is there.
   for (const { id, here } of phase === "night" ? team : []) {
     const at = city.isAtGo(id);
     const on = at === true && here && !tomorrow(head);
     if (at === null || on === run.yes.includes(id)) continue;
-    days.say(run, id, on);
+    say(run, id, on);
     news = true;
   }
   // By day the same spot ends it early, once the quota is there (feedback 278). Then they have to stand still on it.
-  if (phase !== "day" || waited || !days.madeIt(run)) scratch.standers.clear();
+  if (phase !== "day" || waited || !madeIt(run)) scratch.standers.clear();
   else {
     for (const { id, here } of team) {
       const hero = here && city.isAtGo(id) ? city.guests.get(id)?.hero : null;
       const says = scratch.standers.look(id, hero ?? null, city.time);
       if (says === null || says === run.yes.includes(id)) continue;
-      days.say(run, id, says);
+      say(run, id, says);
       news = true;
     }
   }
   const homes = homesOf(city.city).length;
   const terms = { forced: scratch.forced, homes, inside: city.hasDens, owner: ctx.owner };
-  const what = days.step(run, city.time, team, terms);
+  const what = timePasses(run, city.time, team, terms);
   scratch.forced = false;
   if (what === "dawn") {
     scratch.leavers.clear();
@@ -292,9 +306,9 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     // It is morning now, however late it was. Only the clock goes ahead. As long as nobody goes out it stays that early, and it is
     // put back every time it went on a bit.
     const own = hourAt(city.settings, city.time);
-    const late = (((own + head.later - days.MORNING) % 24) + 24) % 24;
-    if (phase !== "day" || !days.isWaiting(run) || late > SLACK) {
-      head.later = (days.MORNING - own + 24) % 24;
+    const late = (((own + head.later - MORNING) % 24) + 24) % 24;
+    if (phase !== "day" || !isWaiting(run) || late > SLACK) {
+      head.later = (MORNING - own + 24) % 24;
       ctx.emit({ k: "mood", later: head.later, sky: head.sky });
     }
   }
@@ -331,7 +345,7 @@ export const game = defineRealtimeGame<
     const settings = settingsOf(config, () => 0);
     const { difficulty, growth, minutes, mode } = config;
     // In the morning, and a bit later every time, so the traffic is not the same in every round.
-    const start = momentAt(settings, MORNING) + random.int(60);
+    const start = momentAt(settings, BEGINS) + random.int(60);
     const quota = mode === "quota";
     const head: Head = {
       ...{ map: "", code: "", start, since: 0, home: null },
@@ -344,7 +358,7 @@ export const game = defineRealtimeGame<
       breaks: config.breaks,
       later: 0,
       sky: null,
-      run: quota ? days.newRun({ difficulty, growth, minutes }, start, players.length) : null,
+      run: quota ? newRun({ difficulty, growth, minutes }, start, players.length) : null,
       ...newParts(),
       players: {},
     };
@@ -555,7 +569,7 @@ export const game = defineRealtimeGame<
         if (place) world.world.kept[id] = place;
         if (was !== undefined) seats.set(was, id);
       }
-      const run = saved.head.run && days.reseat(saved.head.run, seats);
+      const run = saved.head.run && reseat(saved.head.run, seats);
       const { dice } = saved.head;
       // Who roams free comes in again at every Start, and with Random in another city. After a reload they go on where
       // they were.
