@@ -219,7 +219,9 @@ async function plays(root) {
         ...{ map: toQuery(defaults()), code: "scene", start: 0, since: 0, home: null, later: 0 },
         ...{ sky: null, friendly: turn % 4 !== 3, wait: 5, police: live.police, ammo: "normal" },
         ...{ breaks: "normal", dice: turn % 5 === 4 ? { nr: turn % 2 ? 1 : 4 } : null },
-        ...{ run: run ?? null, garage: live.town.garage, wanted: live.town.dealers.wanted },
+        ...{ run: run ?? null, garage: live.town.garage },
+        // On a base from before part X31 they were a field of the town.
+        wanted: (live.town.systems.dealers ?? live.town.dealers).wanted,
         jobs: {
           now: jobs.now && { ...jobs.now, until },
           done: [...jobs.done],

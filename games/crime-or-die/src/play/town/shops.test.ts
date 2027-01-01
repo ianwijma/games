@@ -42,8 +42,8 @@ const another = () => ++shops;
 function start() {
   const { town, police } = street();
   Object.assign(town, { now: NOW, friendlyFire: true, shared: null });
-  town.dealers.deals.length = 0;
-  town.dealers.sold.clear();
+  town.systems.dealers.deals.length = 0;
+  town.systems.dealers.sold.clear();
   town.stands.taken.clear();
   const player = (dx: number, dy: number, more: object = {}) =>
     ({
@@ -537,13 +537,13 @@ test("a car is sold: everybody gets out of it first, and it brings what they sai
   [one.hero.rides, two.hero.rides, three.hero.rides] = [car, other, car];
   const pad = padOf("chop");
   let price = 300.4;
-  const offer = vi.spyOn(town.dealers, "offer").mockImplementation(() => ({ price }));
+  const offer = vi.spyOn(town.systems.dealers, "offer").mockImplementation(() => ({ price }));
   const letOut = vi.spyOn(town, "letOut").mockImplementation(oneOut);
   const putOut = vi.spyOn(town, "putOut");
-  const begins = vi.spyOn(town.dealers, "start").mockImplementation(() => {
+  const begins = vi.spyOn(town.systems.dealers, "start").mockImplementation(() => {
     price = 1;
   });
-  expect(town.sell(car, pad)).toBe(300.4);
+  expect(town.systems.dealers.sell(car, pad)).toBe(300.4);
   expect(offer.mock.calls).toEqual([[pad, car]]);
   expect(letOut.mock.calls.map(([c, danger]) => [c === car, danger])).toEqual([
     [true, true],
@@ -559,16 +559,16 @@ test("they do not want it, or are busy with another one: then nobody gets out", 
   const { town, make } = start();
   const car = make("merrow", { aboard: crowd(1) });
   const pad = padOf("chop");
-  const offer = vi.spyOn(town.dealers, "offer").mockReturnValue({ no: "Too dented" });
+  const offer = vi.spyOn(town.systems.dealers, "offer").mockReturnValue({ no: "Too dented" });
   const spies = [
     vi.spyOn(town, "letOut").mockImplementation(oneOut),
     vi.spyOn(town, "putOut"),
-    vi.spyOn(town.dealers, "start"),
+    vi.spyOn(town.systems.dealers, "start"),
   ];
-  expect(town.sell(car, pad)).toBe(null);
+  expect(town.systems.dealers.sell(car, pad)).toBe(null);
   offer.mockReturnValue({ price: 5 });
-  const busy = vi.spyOn(town.dealers, "on").mockReturnValue({} as Deal);
-  expect(town.sell(car, pad)).toBe(null);
+  const busy = vi.spyOn(town.systems.dealers, "on").mockReturnValue({} as Deal);
+  expect(town.systems.dealers.sell(car, pad)).toBe(null);
   expect(busy.mock.calls).toEqual([[pad]]);
   for (const spy of spies) expect(spy).not.toHaveBeenCalled();
 });
@@ -577,8 +577,12 @@ test("two of the same car in one step: the second brings less, and not on the sa
   const { town, make } = start();
   const [one, two] = [make(), make()];
   const [pad, other] = [padOf("press"), padOf("press")];
-  expect([town.sell(one, pad), town.sell(two, pad), town.sell(two, other)]).toEqual([90, null, 70]);
-  expect(town.dealers.deals.map((d) => [d.pad === pad, d.car === one])).toEqual([
+  expect([
+    town.systems.dealers.sell(one, pad),
+    town.systems.dealers.sell(two, pad),
+    town.systems.dealers.sell(two, other),
+  ]).toEqual([90, null, 70]);
+  expect(town.systems.dealers.deals.map((d) => [d.pad === pad, d.car === one])).toEqual([
     [true, true],
     [false, false],
   ]);
@@ -587,10 +591,10 @@ test("two of the same car in one step: the second brings less, and not on the sa
 test("what is on a truck is sold, to the cent, and they keep the truck", () => {
   const { town, make } = start();
   const [car, pad] = [make("flatbed", { load: 3 }), padOf("loads")];
-  const asks = vi.spyOn(town.dealers, "loadOf").mockReturnValue(null);
-  expect([town.unloads(car, pad), car.load]).toEqual([null, 3]);
+  const asks = vi.spyOn(town.systems.dealers, "loadOf").mockReturnValue(null);
+  expect([town.systems.dealers.unloads(car, pad), car.load]).toEqual([null, 3]);
   asks.mockReturnValue(300.4);
-  expect([town.unloads(car, pad), car.load]).toEqual([300.4, 0]);
+  expect([town.systems.dealers.unloads(car, pad), car.load]).toEqual([300.4, 0]);
   expect(asks.mock.calls).toEqual([
     [pad, car],
     [pad, car],
@@ -624,10 +628,10 @@ test("what is done is gone, and a press shakes who stands close to it", () => {
     { car: shed, pad: padOf("loads", 500, 500) },
     { car: two, pad: far },
   ].map((d) => ({ ...d, t: 9, gap: 1 }));
-  const step = vi.spyOn(town.dealers, "step").mockReturnValue(done);
+  const step = vi.spyOn(town.systems.dealers, "goesOn").mockReturnValue(done);
   const remove = vi.spyOn(town, "remove");
   const flash = vi.spyOn(town, "flash").mockImplementation(() => {});
-  town.trade();
+  town.systems.dealers.step();
   expect(step.mock.calls).toEqual([[STEP]]);
   expect(remove.mock.calls.map(([car]) => car.id)).toEqual([ship.id, one.id, shed.id, two.id]);
   expect(town.loose).toEqual([]);

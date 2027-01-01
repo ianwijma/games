@@ -1,5 +1,5 @@
-/** Shop windows that break. No screen. */
-import type { Indoors } from "../indoors";
+/** A shop window that somebody breaks themselves: with a blow, a bullet or their car, from the street or in a shop. No screen. */
+import type { Indoors } from "../../play/indoors";
 
 /**
  * Something hits a spot, from inside or from the street: every shop window within `reach` metres of it breaks.

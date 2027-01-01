@@ -9,6 +9,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
 import { numberOfArm } from "../people/arms";
 import { FOLK } from "../people/folk";
+import { Dealers } from "../play/dealers";
 import type { Drop } from "../play/drop";
 import type { Loose } from "../play/loose";
 import type { Shove } from "../play/shove";
@@ -152,16 +153,16 @@ const ROWS: Row[] = [
   {
     does: (m, { car }) => {
       // There is no buyer out at sea, so the page only thinks that somebody pays.
-      const pays = vi.spyOn(Town.prototype, "sell").mockReturnValue(1500);
-      m.sell(car(1), PAD);
+      const pays = vi.spyOn(Dealers.prototype, "sell").mockReturnValue(1500);
+      m.systems.dealers.sell(car(1), PAD);
       pays.mockRestore();
     },
     sends: ["sell"],
-    town: ["sell", "c:1", PAD],
+    town: ["systems.dealers.sell", "c:1", PAD],
     when: ({ ann, own, town }) => {
       Object.assign(ann.hero, { car: own(1) });
-      vi.spyOn(town.dealers, "at").mockReturnValue(PAD);
-      vi.spyOn(town, "unloads").mockReturnValue(null);
+      vi.spyOn(town.systems.dealers, "at").mockReturnValue(PAD);
+      vi.spyOn(town.systems.dealers, "unloads").mockReturnValue(null);
     },
   },
   // --- People and trams ---

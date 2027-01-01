@@ -205,7 +205,7 @@ export class Hijack implements Running {
       const [x, y] = course.spot(s);
       round.add(`${Math.round(x / CELL)},${Math.round(y / CELL)}`);
     }
-    return town.dealers.all.flatMap((p) => {
+    return town.systems.dealers.all.flatMap((p) => {
       if (p.what !== "export") return [];
       const [x, y] = [p.x + p.dx * OFF, p.y + p.dy * OFF];
       if (!this.fits(x, y, WIDE * 0.8)) return [];

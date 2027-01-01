@@ -144,7 +144,7 @@ export class Aims {
       (key) => !known.some((h) => h.key === key),
     );
     // Not one that somebody pays much more for.
-    const { cars } = live.town.dealers.wanted;
+    const { cars } = live.town.systems.dealers.wanted;
     const models = MODELS.filter((m) => !cars.some((c) => c.name === m.name));
     const model = models[Math.floor(dice() * models.length)];
     if (!free || !model) return null;

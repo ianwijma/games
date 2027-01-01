@@ -350,7 +350,7 @@ describe("a car", () => {
       nr: 1,
       cars: names.map((name) => ({ name, colour: [1, 2, 3], price: 1, sold: false, area: "" })),
     });
-    Object.assign(live.town.dealers, { wanted: wanted(others.map((m) => m.name)) });
+    Object.assign(live.town.systems.dealers, { wanted: wanted(others.map((m) => m.name)) });
     for (const seed of [1, 2, 3]) {
       const hit = must(aims.again(hitOf("wreck"), ann, [], diceOf(seed)));
       expect(hit.name).toBe(must(one).name);
@@ -358,7 +358,7 @@ describe("a car", () => {
       expect([car.vehicle.name, car.colour]).toEqual([hit.name, hit.colour]);
       expect([hit.x, hit.y]).toEqual([Math.round(car.x), Math.round(car.y)]);
     }
-    Object.assign(live.town.dealers, { wanted: wanted(MODELS.map((m) => m.name)) });
+    Object.assign(live.town.systems.dealers, { wanted: wanted(MODELS.map((m) => m.name)) });
     expect(aims.again(hitOf("wreck"), ann, [], diceOf(1))?.kind).toBe("parcel");
   });
 

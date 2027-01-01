@@ -146,7 +146,8 @@ test("a highway: in a car at the foot of the closest way up", () => {
 describe("who buys", () => {
   const pad = (what: Pad["what"], x: number, more: Partial<Pad> = {}) =>
     ({ what, name: "", slogan: "", x, y: 200, dx: 0.6, dy: 0.8, crane: null, ...more }) as Pad;
-  const buyers = (...all: Pad[]) => vi.spyOn(own.town.dealers, "all", "get").mockReturnValue(all);
+  const buyers = (...all: Pad[]) =>
+    vi.spyOn(own.town.systems.dealers, "all", "get").mockReturnValue(all);
 
   test("the closest of a kind, that they are not at already", () => {
     const { me } = own;

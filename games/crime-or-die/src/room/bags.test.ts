@@ -293,9 +293,9 @@ describe("who leaves the game", () => {
     Object.assign(inTown(0), { money: 500 });
     leaves(0);
     room.run(0.3);
-    expect(live.town.supplies.bags).toEqual([]);
+    expect(live.town.systems.finds.bags).toEqual([]);
     live.join("p0");
-    expect([inTown(0).money, live.town.supplies.bags.length]).toEqual([500, 0]);
+    expect([inTown(0).money, live.town.systems.finds.bags.length]).toEqual([500, 0]);
   });
 
   test("leaves the bag that they put down: a friend can have it, and it is still theirs when they are back", () => {
@@ -305,8 +305,8 @@ describe("who leaves the game", () => {
     room.run(0.4);
     leaves(0);
     room.run(0.3);
-    expect(live.town.supplies.bags.map((b) => b.much)).toEqual([mine]);
-    const isMine = (n: number) => live.town.supplies.bagsFor(inTown(n)).map((b) => b.mine);
+    expect(live.town.systems.finds.bags.map((b) => b.much)).toEqual([mine]);
+    const isMine = (n: number) => live.town.systems.finds.bagsFor(inTown(n)).map((b) => b.mine);
     live.join("p0");
     expect([isMine(0), isMine(1)]).toEqual([[true], [false]]);
     leaves(0);
@@ -316,7 +316,7 @@ describe("who leaves the game", () => {
     room.run(0.4);
     expect(inTown(1).money).toBe(theirs + mine);
     live.join("p0");
-    expect([inTown(0).money, live.town.supplies.bags.length]).toEqual([0, 0]);
+    expect([inTown(0).money, live.town.systems.finds.bags.length]).toEqual([0, 0]);
   });
 });
 
@@ -328,7 +328,7 @@ test("a save has the bags of everybody, each with what is in it and whose it is"
   room.run(0.4);
   const late = new TestRoom(city, settings, 2);
   late.live.load(room.save());
-  expect(late.live.town.supplies.bags.map((b) => [b.much, b.whose])).toEqual([
+  expect(late.live.town.systems.finds.bags.map((b) => [b.much, b.whose])).toEqual([
     [300, "p0"],
     [70, "p1"],
   ]);

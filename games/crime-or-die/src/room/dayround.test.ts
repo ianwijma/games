@@ -722,7 +722,7 @@ describe("a night", () => {
     const { code } = live.city;
     const old = live.town;
     for (let k = 0; k < 30; k++) old.stands.take(`thing:${k}`, 1, 2);
-    old.dealers.sold.set("merrow", 3);
+    old.systems.dealers.sold.set("merrow", 3);
     day.goes();
     day.ends();
     let events: TownEvent[] = [];
@@ -733,7 +733,7 @@ describe("a night", () => {
     expect(live.town).not.toBe(old);
     expect(heirs).toEqual([[live.town, old]]);
     // And they want a bit more of it again.
-    expect([...live.town.dealers.sold]).toEqual([["merrow", 2]]);
+    expect([...live.town.systems.dealers.sold]).toEqual([["merrow", 2]]);
     const [city] = about(events, "city");
     expect(city).toMatchObject({ code, dice: null });
     goneSince(day, events);
@@ -793,7 +793,7 @@ describe("with Random, another city after a night", () => {
     expect(scratch.next?.settings).toEqual(settings);
     scratch.next = { settings, parts };
     for (let k = 0; k < 30; k++) live.log.push([`thing:${k}`, 1, 2]);
-    live.town.dealers.sold.set("merrow", 3);
+    live.town.systems.dealers.sold.set("merrow", 3);
     // However long the owner waited already, they cannot go on without that city.
     const { since } = day.run;
     day.run.since = live.time - 100;
@@ -821,7 +821,7 @@ describe("with Random, another city after a night", () => {
     expect(live.log.map(([name]) => name)).not.toContain("thing:3");
     goneSince(day, events);
     // They never sold anything there.
-    expect(live.town.dealers.sold.size).toBe(0);
+    expect(live.town.systems.dealers.sold.size).toBe(0);
     const [city] = about(events, "city");
     expect(city).toMatchObject({
       code: made.code,

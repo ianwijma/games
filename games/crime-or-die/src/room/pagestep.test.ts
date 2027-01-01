@@ -88,7 +88,7 @@ test("the step of a page: first what they let go of, then what moves by itself, 
   });
   effects.push(bang);
 
-  says(mirror, "trade", () => "the buyers");
+  says(systems.dealers, "follows", () => "the buyers");
   says(mirror, "send", (r: readonly string[]) => `sends ${r[0]}`);
   changes(must((mirror as unknown as Inner).cars.get(numbered(9))), "held", "lets go of 9");
   says(mirror, "roll", (c: Loose) => `${[7, 8, 9, 10].find((id) => numbered(id) === c)} rolls`);

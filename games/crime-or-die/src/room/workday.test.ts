@@ -139,7 +139,7 @@ describe("the days and the quota", () => {
     }
     // Bo sells the first one, and then another one of the same model.
     const bo = must(live.guests.get(idOf(t, 1)));
-    const pad = must(live.town.dealers.all.find((p) => p.front === "den"));
+    const pad = must(live.town.systems.dealers.all.find((p) => p.front === "den"));
     const [first, second] = cars;
     let nrs = 1;
     const sells = async (name: string) => {
@@ -148,7 +148,7 @@ describe("the days and the quota", () => {
       live.town.board(bo, car);
       bo.hero.car = car;
       const before = bo.money;
-      live.town.dealers.deals.length = 0;
+      live.town.systems.dealers.deals.length = 0;
       t.setControls(1, says(pose(pad.x, pad.y), nrs++, [["sell"]] as Report[]));
       await t.advance(300);
       return bo.money - before;

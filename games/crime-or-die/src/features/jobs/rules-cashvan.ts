@@ -113,10 +113,12 @@ export class CashVan implements Running, Haul {
   /** The closest chop shop that is a bit of a drive away. */
   private dropOff(): Pad | null {
     const { van, town } = this;
-    const all = town.dealers.all
+    const all = town.systems.dealers.all
       .filter((p) => p.what === "chop" && between(p, van) < 2600)
       .sort((a, b) => between(a, van) - between(b, van));
-    return all.find((p) => between(p, van) > FAR_ENOUGH) ?? all[0] ?? town.dealers.all[0] ?? null;
+    return (
+      all.find((p) => between(p, van) > FAR_ENOUGH) ?? all[0] ?? town.systems.dealers.all[0] ?? null
+    );
   }
 
   get step(): JobStep {

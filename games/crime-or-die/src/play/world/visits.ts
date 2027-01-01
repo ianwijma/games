@@ -1,10 +1,9 @@
 /**
- * Straight to a place, to try it: which one is the closest, and being put there. Onto a container ship: see `features/ships/player.ts`.
- * The list of places: `places.ts`. No screen.
+ * Straight to a place, to try it: which one is the closest, and being put there. Onto a container ship: see `features/ships/player.ts`, and
+ * to who buys stolen things: `selling.ts`. The list of places: `places.ts`. No screen.
  */
 import { vehicleOf } from "../../drive/vehicles";
 import type { System } from "../../map/types";
-import type { Dealer, Pad } from "../dealers";
 import type { Before } from "../indoors/doors";
 import type { Town } from "../town";
 import type { World } from "../world";
@@ -71,28 +70,6 @@ export function visitHighway(me: World): boolean {
   car.driven = false;
   const [dx, dy] = [Math.cos(foot.dir), Math.sin(foot.dir)];
   me.send({ x: foot.x, y: foot.y, dx, dy, car, h: 0, z: 0 });
-  return true;
-}
-/** The mat of the closest buyer of a kind, more than `beyond` metres away. */
-export function closestDealer(me: World, what: Dealer, beyond: number): Pad | null {
-  const { hero } = me;
-  const far = (p: Pad) => Math.hypot(p.x - hero.x, p.y - hero.y);
-  const [pad] = me.dealers.all
-    .filter((p) => p.what === what && far(p) > beyond)
-    .sort((p, q) => far(p) - far(q));
-  return pad ?? null;
-}
-/** Puts them on foot beside the closest buyer of a kind, with something to sell close by. */
-export function visitDealer(me: World, what: Dealer): boolean {
-  const pad = me.closestDealer(what, 25);
-  if (!pad) return false;
-  if (pad.foot) {
-    me.send({ ...pad.foot, dx: -pad.dx, dy: -pad.dy });
-    return true;
-  }
-  // Further back from a chop shop is the street.
-  const back = what === "chop" ? 3 : 9;
-  me.send({ x: pad.x - pad.dx * back, y: pad.y - pad.dy * back, dx: pad.dx, dy: pad.dy });
   return true;
 }
 /** The closest boats that still lie at a pier, and from where they can get in. */

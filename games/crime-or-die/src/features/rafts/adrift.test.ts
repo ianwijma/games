@@ -127,7 +127,9 @@ describe("a pier of the city", () => {
         world.step({ ...HANDS_OFF, run: false, ...wish });
       }
     };
-    const feet = town.dealers.all.flatMap((d) => (d.what === "dock" && d.foot ? [d.foot] : []));
+    const feet = town.systems.dealers.all.flatMap((d) =>
+      d.what === "dock" && d.foot ? [d.foot] : [],
+    );
     const stays = [...town.waterDoors, ...feet];
     for (const p of planks.all) {
       if (planks.isAshore(p) || p.joins.length < 2) continue;
