@@ -45,6 +45,7 @@ import { Ragdolls } from "../features/ragdolls/rules";
 import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
+import { Shards } from "../play/shards";
 import type { System, Systems } from "../play/systems";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
@@ -109,6 +110,7 @@ export const PAGE_CLASSES: {
   ragdolls: Ragdolls,
   drivein: DriveIn,
   fire: FiresOnPage,
+  glass: Shards,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

@@ -50,7 +50,6 @@ import { type Nearby, Stands } from "./nearby";
 import { Police } from "./police";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
-import { Shards } from "./shards";
 import type { Pool } from "./shells";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
@@ -1099,7 +1098,9 @@ export class Town {
   }
 
   /** What an explosion does to the shops round it: their windows, who is behind those, and fire. */
-  readonly shards = new Shards(this);
+  get shards() {
+    return this.systems.glass;
+  }
 
   // --- What an explosion does to walls, and what is not paid for yet: see `blows.ts` ---
 

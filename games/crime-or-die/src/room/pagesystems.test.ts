@@ -149,6 +149,9 @@ const ON_A_PAGE: {
     // that by the car.
     ...{ kindle: "same", blaze: "same" },
   },
+  // For the owner's device alone: no explosion runs on a page, a bottle only flies there, and its fires do not go on. A window that somebody
+  // breaks by hand or with a car is `cracks`, and goes up by `tearDown` of `Mirror`.
+  glass: { blast: "same", lights: "same", litBy: "same" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
