@@ -353,10 +353,14 @@ describe("over the ground", () => {
     });
     expect(smear.mock.calls).toEqual([[hero.x, hero.y, hero.vx, hero.vy]]);
     expect(aches).not.toHaveBeenCalled();
-    // Their ragdoll leaves a trail by itself, and slowly there is none.
-    expect(
-      slides(3, 4, ({ doll }) => doll.mockReturnValue({} as never)).smear,
-    ).not.toHaveBeenCalled();
+    // Their ragdoll leaves a trail by itself, and slowly there is none. That of somebody else is no reason.
+    const limp = (isMine: boolean) =>
+      slides(3, 4, (own) => {
+        own.doll.mockImplementation((who) =>
+          (who === own.hero) === isMine ? ({} as never) : null,
+        );
+      }).smear.mock.calls.length;
+    expect([limp(true), limp(false)]).toEqual([0, 1]);
     const [quick, slow] = [2.05, 1.95].map((v) => slides(v + 7 * STEP, 0).smear.mock.calls.length);
     expect([quick, slow]).toEqual([1, 0]);
     const last = slides(0, 6.9 * STEP);
