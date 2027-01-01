@@ -16,8 +16,8 @@
  */
 import type { Steering } from "../drive/car";
 import type { Guest } from "./guest";
-import type { JobCard, Who } from "./jobcard";
-import type { Does, JobSight, JobStep } from "./jobsight";
+import type { JobCard } from "./jobcard";
+import type { Does, JobSight, JobStep, Who } from "./jobsight";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
 

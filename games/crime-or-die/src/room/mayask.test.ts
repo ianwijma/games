@@ -5,7 +5,8 @@
 import { expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
-import { type Giver, TALKS } from "../play/givers";
+import { TALKS } from "../play/givers";
+import type { Giver } from "../play/jobsight";
 import { PLAIN } from "../play/testspot";
 import { densOf, isAtBoard } from "../shops/den";
 import type { Unit } from "../shops/unit";

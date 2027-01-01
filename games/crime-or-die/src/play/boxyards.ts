@@ -6,6 +6,7 @@ import { paintOf } from "../drive/vehicles";
 import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import { fencesOf } from "../traffic/fences";
 import type { Works } from "../traffic/works";
+import type { Clue } from "./jobsight";
 import type { Kerb } from "./kerb";
 
 /** The map is looked at in squares of so many metres. With so many containers one of those is a yard. */
@@ -77,14 +78,6 @@ export function sideFor(k: Kerb, free: Free): 1 | -1 | 0 {
   });
   return side ?? 0;
 }
-
-/**
- * What can be said of the one on top of a pile. - colour: its number in `BOX_PAINT`. pile: how many there are on top of each
- * other, with this one. part: which quarter of the yard, 0 to 3: north-west, north-east, south-west, south-east. beside: the
- * colour of the closest other one.
- */
-export const CLUES = ["colour", "pile", "part", "beside"] as const;
-export type Clue = readonly [what: (typeof CLUES)[number], value: number];
 /** The colour on top of a pile. */
 const topOf = (k: Kerb) => paintOf(k.dice, k.box ?? 1);
 

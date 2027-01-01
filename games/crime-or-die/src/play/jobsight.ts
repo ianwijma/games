@@ -2,7 +2,8 @@
  * What others may know of the jobs for the whole group: their names, how the one that goes on stands, what everybody in the crew sees of it
  * and can do there, and who has one. What is on the card of a job is in `types-card.ts`, and the jobs themselves in `rules-list.ts`.
  */
-import type { Clue } from "./boxyards";
+import type { Rgb } from "../drive/vehicles";
+import type { Head, Item, Look } from "../people/look";
 
 /** What the screen says to do now: see `room/jobcards.tsx`. */
 export type JobStep =
@@ -100,3 +101,45 @@ export const ASKED = ["join", "leave", "go", "alone"] as const;
 export type Asked = (typeof ASKED)[number];
 
 export type Wants = (id: JobId, what: Asked) => void;
+
+/**
+ * What can be said of the one on top of a pile. - colour: its number in `BOX_PAINT`. pile: how many there are on top of each
+ * other, with this one. part: which quarter of the yard, 0 to 3: north-west, north-east, south-west, south-east. beside: the
+ * colour of the closest other one.
+ */
+export const CLUES = ["colour", "pile", "part", "beside"] as const;
+export type Clue = readonly [what: (typeof CLUES)[number], value: number];
+
+/** Where somebody likes to stand. */
+export type Haunt = "bank" | "police" | "hospital" | "chop" | "gate";
+/** Somebody in the city who has a job. */
+export interface Who {
+  name: string;
+  /** What they say when you come to them: at most two short sentences. */
+  says: string;
+  at: Haunt;
+  /** What it says in the app, before how far it is. */
+  where: string;
+  top: Rgb;
+  head: Head;
+  item: Item;
+}
+
+export interface Giver extends Who {
+  id: JobId;
+  x: number;
+  y: number;
+  /** Which way they look: away from the wall. */
+  dx: number;
+  dy: number;
+  look: Look;
+}
+
+/** What they need to know about the city and the day. */
+export interface Today {
+  /** Which day it is. Null: they roam free. */
+  day: number | null;
+  /** Where the team began it. */
+  home: { x: number; y: number };
+  jobs: readonly JobId[];
+}

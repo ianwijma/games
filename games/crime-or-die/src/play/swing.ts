@@ -8,7 +8,6 @@ import { diceForLoad, EMPTY, HITCH, paintOf, type Rgb, vehicleOf } from "../driv
 import { between, type Spot } from "./between";
 import {
   besideBox,
-  type Clue,
   dealt,
   type Free,
   freeGround,
@@ -23,7 +22,7 @@ import { type Guard, goHome, guardAt, type Minds } from "./guards";
 import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
 import type { JobCrew, JobDef, Running } from "./jobdef";
-import type { Does, JobSight, JobStep } from "./jobsight";
+import type { Clue, Does, JobSight, JobStep } from "./jobsight";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
 import { fellIn } from "./sinking";

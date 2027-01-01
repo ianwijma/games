@@ -6,29 +6,18 @@ import { diceOf } from "../map/code";
 import { hash, hashText } from "../map/num";
 import type { City } from "../map/types";
 import { FOLK, lookOf } from "../people/folk";
-import type { Kind, Look } from "../people/look";
+import type { Kind } from "../people/look";
 import { bankDoor, banksOf } from "../shops/bank";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { Unit } from "../shops/unit";
 import { beforeGate, warehousesOf } from "../shops/warehouse";
 import type { Works } from "../traffic/works";
 import { chopsOf } from "./chops";
-import type { Haunt, Who } from "./jobcard";
 import { WHO } from "./joblist";
-import type { JobId } from "./jobsight";
+import type { Giver, Haunt, Today } from "./jobsight";
 
 /** Who they are stands with their job: `giver` in the file of each. */
 export const GIVERS = WHO;
-
-export interface Giver extends Who {
-  id: JobId;
-  x: number;
-  y: number;
-  /** Which way they look: away from the wall. */
-  dx: number;
-  dy: number;
-  look: Look;
-}
 /** Metres from them that is close enough to talk. */
 export const TALKS = 2.6;
 /** How far from where the day begins they like to be, in metres. Not right at the door, and not on the other side of the map. */
@@ -67,15 +56,6 @@ function haunts(city: City, works: Works): Record<Haunt, Door[]> {
     known.set(city, own);
   }
   return own;
-}
-
-/** What they need to know about the city and the day. */
-export interface Today {
-  /** Which day it is. Null: they roam free. */
-  day: number | null;
-  /** Where the team began it. */
-  home: { x: number; y: number };
-  jobs: readonly JobId[];
 }
 /** `onFoot`: the closest spot on a pavement. */
 export function giversOf(

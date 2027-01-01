@@ -4,8 +4,7 @@
  * every job is in `jobcards.tsx` and `jobhud.tsx`.
  */
 import type { ReactElement } from "react";
-import type { Clue } from "../play/boxyards";
-import type { JobId, JobNow } from "../play/jobsight";
+import type { Clue, JobId, JobNow } from "../play/jobsight";
 import { Clues, heard } from "./containerclues";
 import { oddJobsIcon } from "./jobicons";
 

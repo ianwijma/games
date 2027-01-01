@@ -5,9 +5,10 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { homesOf } from "../room/homes";
 import { Flow } from "../traffic/flow";
-import { GIVERS, type Giver, giversOf } from "./givers";
+import { GIVERS, giversOf } from "./givers";
 import { Ground } from "./ground";
 import { JOB_IDS, jobsOf } from "./joblist";
+import type { Giver } from "./jobsight";
 
 vi.setConfig({ testTimeout: 120_000 });
 const NONE = { done: [], rests: null };

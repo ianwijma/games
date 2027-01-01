@@ -3,10 +3,10 @@
  * has one for them where they stand. The jobs themselves: `jobs.ts`. No screen.
  */
 import { isAtBoard } from "../../shops/den";
-import { type Giver, TALKS } from "../givers";
+import { TALKS } from "../givers";
 import { carOf } from "../guest";
 import type { Indoors } from "../indoors";
-import type { JobSight } from "../jobsight";
+import type { Giver, JobSight } from "../jobsight";
 import { Part } from "../part";
 import type { Wish } from "../world";
 

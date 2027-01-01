@@ -7,8 +7,8 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import { Flow } from "../traffic/flow";
-import { type Giver, giversOf, TALKS, type Today } from "./givers";
-import type { JobId } from "./jobsight";
+import { giversOf, TALKS } from "./givers";
+import type { Giver, JobId, Today } from "./jobsight";
 import { PLAIN, testSpot } from "./testspot";
 
 vi.setConfig({ testTimeout: 60_000 });

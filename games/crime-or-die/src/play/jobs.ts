@@ -5,12 +5,12 @@
  */
 import { HANDS_OFF, STEP, type Steering } from "../drive/car";
 import { hash, unit } from "../map/num";
-import { type Giver, giversOf, TALKS, type Today } from "./givers";
+import { giversOf, TALKS } from "./givers";
 import type { Guest } from "./guest";
 import { TICK } from "./jobconsts";
 import type { JobCrew, Running } from "./jobdef";
 import { cardsOf, DEFS, dealOf, goalOf, JOB_IDS, shutOf } from "./joblist";
-import type { Does, JobId, JobNow, JobSight } from "./jobsight";
+import type { Does, Giver, JobId, JobNow, JobSight, Today } from "./jobsight";
 import type { Loose } from "./loose";
 import type { Day } from "./theday";
 import type { Town } from "./town";

@@ -1,6 +1,4 @@
 /** What is written on the card of a job for the group. Only this folder asks that. How to make a new job is at the top of `rules-def.ts`. */
-import type { Rgb } from "../drive/vehicles";
-import type { Head, Item } from "../people/look";
 import type { JobStep } from "./jobsight";
 
 export interface JobCard {
@@ -26,19 +24,4 @@ export interface JobCard {
   loot: (crew: number) => number;
   /** What to do in every step of it, and never more than eight words. `{star}`: the first one who said yes. */
   says: Partial<Record<JobStep, string>>;
-}
-
-/** Where somebody likes to stand. */
-export type Haunt = "bank" | "police" | "hospital" | "chop" | "gate";
-/** Somebody in the city who has a job. */
-export interface Who {
-  name: string;
-  /** What they say when you come to them: at most two short sentences. */
-  says: string;
-  at: Haunt;
-  /** What it says in the app, before how far it is. */
-  where: string;
-  top: Rgb;
-  head: Head;
-  item: Item;
 }

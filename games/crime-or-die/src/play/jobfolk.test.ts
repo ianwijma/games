@@ -8,9 +8,9 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { isAtBoard } from "../shops/den";
 import type { Unit } from "../shops/unit";
-import { type Giver, giversOf, TALKS, type Today } from "./givers";
+import { giversOf, TALKS } from "./givers";
 import { JOB_IDS } from "./joblist";
-import type { JobId, JobSight } from "./jobsight";
+import type { Giver, JobId, JobSight, Today } from "./jobsight";
 import { PLAIN, testSpot } from "./testspot";
 import { asked, sameStreet } from "./teststreet";
 

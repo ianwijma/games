@@ -11,18 +11,8 @@ import { homesOf } from "../room/homes";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { between } from "./between";
-import {
-  besideBox,
-  CLUES,
-  cluesOf,
-  dealt,
-  freeGround,
-  riddles,
-  sideFor,
-  WIDE,
-  yardsOf,
-} from "./boxyards";
-import type { JobSight } from "./jobsight";
+import { besideBox, cluesOf, dealt, freeGround, riddles, sideFor, WIDE, yardsOf } from "./boxyards";
+import { CLUES, type JobSight } from "./jobsight";
 import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
 import type { SwingShift } from "./swing";
