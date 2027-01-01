@@ -24,7 +24,9 @@ const [ABOUT, BLOCK] = [25, 60] as const;
 type Spot = { x: number; y: number };
 
 /** `decks`: wooden piers, each from a corner with its length along and its width across, and turned. They all stand in the water. */
-export function paperSea(decks: readonly (Spot & { long: number; wide: number; dir?: number })[] = []) {
+export function paperSea(
+  decks: readonly (Spot & { long: number; wide: number; dir?: number })[] = [],
+) {
   /** What happened, in that order. */
   const told: unknown[][] = [];
   const [loose, vessels, walkers, kerbs]: [Loose[], Vessel[], Walker[], Kerb[]] = [[], [], [], []];
@@ -79,7 +81,12 @@ export function paperSea(decks: readonly (Spot & { long: number; wide: number; d
     offRound(r: Rounder) {
       told.push(["offRound", r.id]);
       sails.splice(sails.indexOf(r), 1);
-      return free(vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback"), r.x, r.y, Math.atan2(r.dy, r.dx));
+      return free(
+        vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback"),
+        r.x,
+        r.y,
+        Math.atan2(r.dy, r.dx),
+      );
     },
     unpark(k: Kerb) {
       told.push(["unpark", k.key]);
@@ -142,7 +149,16 @@ export function paperSea(decks: readonly (Spot & { long: number; wide: number; d
       sails.push({ ...r, tractor: null });
     },
     kerb(key: string, more: Partial<Kerb>) {
-      kerbs.push({ key, dx: 1, dy: 0, dice: 0.4, zone: "harbour", what: "car", h: 0, ...more } as Kerb);
+      kerbs.push({
+        key,
+        dx: 1,
+        dy: 0,
+        dice: 0.4,
+        zone: "harbour",
+        what: "car",
+        h: 0,
+        ...more,
+      } as Kerb);
     },
     walker(id: number, x: number, y: number, more: Partial<Walker> = {}) {
       walkers.push({ id, x, y, low: 0, indoors: null, ...more } as unknown as Walker);

@@ -2,8 +2,8 @@
 import { describe, expect, test } from "vitest";
 import type { Guest } from "./guest";
 import type { Patch } from "./oil";
-import { paperSea } from "./testoil";
 import { FIRES } from "./shipwreck";
+import { paperSea } from "./testoil";
 import { SHIP } from "./vessel";
 
 type Sea = ReturnType<typeof paperSea>;
@@ -50,7 +50,8 @@ describe("a boat in burning oil", () => {
         boat.damage = 0;
         sea.oil.all.length = 0;
         const way = Math.hypot(a, b) === 0 ? 0 : 1;
-        const [u, v] = b === 0 ? [along + Math.sign(a) * (over + off), 0] : [along, b * (over + off)];
+        const [u, v] =
+          b === 0 ? [along + Math.sign(a) * (over + off), 0] : [along, b * (over + off)];
         fire(sea, 40 + (c * u - s * v) * way, -30 + (s * u + c * v) * way, wide);
         sea.steps(LOOK);
         return boat.damage > 0;
@@ -115,7 +116,12 @@ describe("what nobody took yet", () => {
     const sea = paperSea();
     // The list gives what is 25 metres outside of the square too. So these are in it or not by less than a metre.
     const half = { x: 30, y: -50 };
-    for (const [id, dx, dy] of [["east", 1, 0], ["west", -1, 0], ["north", 0, -1], ["south", 0, 1]] as const) {
+    for (const [id, dx, dy] of [
+      ["east", 1, 0],
+      ["west", -1, 0],
+      ["north", 0, -1],
+      ["south", 0, 1],
+    ] as const) {
       // As long as 38 metres: its end is in the flames, though its middle is far away.
       const dir = Math.atan2(dy, dx);
       const far = 8 + 11.5;
@@ -175,8 +181,16 @@ describe("what nobody took yet", () => {
     fire(sea, 0, 0, 8);
     sea.steps(LOOK);
     expect(sea.told).toEqual([
-      ...[["offRound", "round 1"], ["unpark", "boat 1"], ["torch", 1, 0, 0, null]],
-      ...[["offRound", "round 0"], ["unpark", "boat 0"], ["torch", 0, 0, 0, ANN]],
+      ...[
+        ["offRound", "round 1"],
+        ["unpark", "boat 1"],
+        ["torch", 1, 0, 0, null],
+      ],
+      ...[
+        ["offRound", "round 0"],
+        ["unpark", "boat 0"],
+        ["torch", 0, 0, 0, ANN],
+      ],
     ]);
   });
 
@@ -230,7 +244,13 @@ describe("a wooden pier in burning oil", () => {
   /** Right on its fifth piece. */
   const middle = (sea: Sea) => pieces(sea)[4] as { x: number; y: number };
   /** Of every piece in the middle, when nothing gets in between. */
-  const USUAL: [string, number][] = [["6", 14], ["4", 17], ["2", 23], ["3", 23], ["5", 23]];
+  const USUAL: [string, number][] = [
+    ["6", 14],
+    ["4", 17],
+    ["2", 23],
+    ["3", 23],
+    ["5", 23],
+  ];
 
   test("falls apart one piece after the other, each at its own moment, at a whole second", () => {
     const sea = paperSea([jetty]);
@@ -238,7 +258,8 @@ describe("a wooden pier in burning oil", () => {
     fire(sea, x, y, 8);
     expect(goes(sea, 30)).toEqual(USUAL);
     // Nobody throws the pieces anywhere, and it is on the account of who lit it.
-    for (const [what, , ...how] of sea.told) expect([what, ...how]).toEqual(["splinter", 0, 0, ANN]);
+    for (const [what, , ...how] of sea.told)
+      expect([what, ...how]).toEqual(["splinter", 0, 0, ANN]);
   });
 
   test("only what stands at seven tenths of the oil, in the water, and on a few posts", () => {

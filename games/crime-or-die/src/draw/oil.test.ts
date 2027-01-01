@@ -42,7 +42,13 @@ const LIT = { lit: 5, burns: 50 };
 
 describe("the oil and its flames", () => {
   test("cold oil is one flat thing on the water, each at a height and with a shine of its own", () => {
-    pinned("cold oil", drawn([{ x: 3, y: -4, wide: 5 }, { x: 8, y: -4, wide: 2, old: 0 }]));
+    pinned(
+      "cold oil",
+      drawn([
+        { x: 3, y: -4, wide: 5 },
+        { x: 8, y: -4, wide: 2, old: 0 },
+      ]),
+    );
     // Ids 14 and on are as high as the first ones again.
     const all = drawn(Array.from({ length: 15 }, (_, k) => ({ x: k, y: 0, wide: 1 })));
     const boxes = all.filter((l) => l.startsWith("box")).map((l) => l.split(" "));
@@ -64,7 +70,10 @@ describe("the oil and its flames", () => {
       pinned("a moment later, at night", drawn([at], { clock: 4.9, dark: 1 }));
     });
     test("when it comes up, of the second patch", () => {
-      const all = drawn([{ ...at, lit: -1 }, { ...at, wide: 3, lit: 0.4 }]);
+      const all = drawn([
+        { ...at, lit: -1 },
+        { ...at, wide: 3, lit: 0.4 },
+      ]);
       pinned("it comes up", all.slice(4));
     });
     test("in a storm from the other side", () => {
@@ -103,11 +112,22 @@ describe("the oil and its flames", () => {
       const all = drawn([{ x, y, wide: 5, ...more }]);
       return [count(all, "box") > 0, count(all, "glow") > 0];
     };
-    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    for (const [x, y] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
       const at = (off: number, more = {}) => seen(x * (50 + off), y * (50 + off), more);
-      expect([at(4.99), at(5.01)]).toEqual([[true, false], [false, false]]);
+      expect([at(4.99), at(5.01)]).toEqual([
+        [true, false],
+        [false, false],
+      ]);
       // Flames and smoke stick out further.
-      expect([at(10.99, LIT), at(11.01, LIT)]).toEqual([[true, true], [false, false]]);
+      expect([at(10.99, LIT), at(11.01, LIT)]).toEqual([
+        [true, true],
+        [false, false],
+      ]);
     }
   });
 });
@@ -126,11 +146,27 @@ describe("the light of the fires", () => {
   test("is that of the three closest ones, at least 22 metres from each other", () => {
     const where = (all: readonly Some[], eye?: { x: number; y: number }) =>
       lights(all, eye && { eye }).map(({ x, y }) => [x, y]);
-    expect(where([at(90), at(60), at(30), at(1)])).toEqual([[1, 0], [30, 0], [60, 0]]);
-    expect(where([at(0), at(22), at(22.01)])).toEqual([[0, 0], [22.01, 0]]);
-    expect(where([at(0), at(0, 22), at(0, 22.01)])).toEqual([[0, 0], [0, 22.01]]);
-    expect(where([at(0, 50), at(0, -40)], { x: 0, y: 30 })).toEqual([[0, 50], [0, -40]]);
-    expect(where([at(50, 7), at(-40, 7)], { x: 30, y: 7 })).toEqual([[50, 7], [-40, 7]]);
+    expect(where([at(90), at(60), at(30), at(1)])).toEqual([
+      [1, 0],
+      [30, 0],
+      [60, 0],
+    ]);
+    expect(where([at(0), at(22), at(22.01)])).toEqual([
+      [0, 0],
+      [22.01, 0],
+    ]);
+    expect(where([at(0), at(0, 22), at(0, 22.01)])).toEqual([
+      [0, 0],
+      [0, 22.01],
+    ]);
+    expect(where([at(0, 50), at(0, -40)], { x: 0, y: 30 })).toEqual([
+      [0, 50],
+      [0, -40],
+    ]);
+    expect(where([at(50, 7), at(-40, 7)], { x: 30, y: 7 })).toEqual([
+      [50, 7],
+      [-40, 7],
+    ]);
   });
 
   test("only from half a second on, and up to 120 metres away", () => {
