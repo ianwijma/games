@@ -15,6 +15,9 @@ import { run } from "./shared/run.mjs";
 /** What was private, and another file needs it now. */
 const shown = (file, names, why) => names.map((name) => ({ file, name, why }));
 
+const HARBOUR = "src/map/harbour";
+const YARDS = "src/map/yards";
+const LANDMARKS = "src/map/landmarks";
 const AIR = "src/map/airplans";
 /** One plan of an airport, in a file of its own. */
 const airport = (file, about, names) => ({ from: AIR, to: `${AIR}/${file}`, about, names });
@@ -51,6 +54,104 @@ export const STEPS = {
         was: "six plans, drawn by hand after 80 real ones. Only numbers, no code.",
         is: "seven plans in `airplans/`, drawn by hand after 80 real ones. Only numbers, no code.",
         why: "Where they went. There were seven already.",
+      },
+    ],
+  },
+  harbour: {
+    name: "Q2, the harbour",
+    moves: [
+      {
+        from: HARBOUR,
+        to: `${HARBOUR}/berth`,
+        about: "One straight quay with the land behind it, and how things are put there.",
+        names: ["Way", "EDGE", "SIDE", "Berth"],
+      },
+      {
+        from: HARBOUR,
+        to: `${HARBOUR}/quayside`,
+        about:
+          "What more than one kind of terminal has: light, a gate, a train and ships at the quay.",
+        names: ["masts", "gates", "railway", "moor"],
+      },
+      {
+        from: HARBOUR,
+        to: `${HARBOUR}/cargo`,
+        about:
+          "The terminals for goods, one function for each. `TERMINALS` in `map/harbour.ts` says which comes where.",
+        names: ["containers", "stack", "oldPiers", "sheds", "bulk", "oil", "newCars"],
+      },
+      {
+        from: HARBOUR,
+        to: `${HARBOUR}/ships`,
+        about:
+          "The terminals that are about the ships themselves: where they fish from, where they are built and where they end, and the white ones.",
+        names: ["fish", "shipyard", "scrapyard", "cruise"],
+      },
+    ],
+    exports: [
+      ...shown(`${HARBOUR}/berth`, ["Berth"], "It was private, and every terminal stands on one."),
+      ...shown(
+        `${HARBOUR}/quayside`,
+        ["masts", "gates", "railway", "moor"],
+        "It was private, and the terminals are in other files now.",
+      ),
+      ...shown(
+        `${HARBOUR}/cargo`,
+        ["containers", "oldPiers", "sheds", "bulk", "oil", "newCars"],
+        "It was private, and the list of terminals stays.",
+      ),
+      ...shown(
+        `${HARBOUR}/ships`,
+        ["fish", "shipyard", "scrapyard", "cruise"],
+        "It was private, and the list of terminals stays.",
+      ),
+    ],
+  },
+  yards: {
+    name: "Q2, the yards",
+    moves: [
+      {
+        from: YARDS,
+        to: `${YARDS}/yard`,
+        about:
+          "One lot, and how things are put on it: for what stands round a building, and for a lot without one.",
+        names: ["Walls", "Area", "Yard", "containers"],
+      },
+      {
+        from: YARDS,
+        to: `${YARDS}/open`,
+        about: "What a lot without a building is used for.",
+        names: [
+          ...["Use", "USES", "fillLot", "scrap", "areaOf", "carPark", "buildingSite", "square"],
+          ...["market", "junkyard", "playground", "streetCourt", "tennis", "allotments"],
+          ...["containerYard", "filling", "cropField"],
+        ],
+      },
+    ],
+    exports: shown(
+      `${YARDS}/yard`,
+      ["Area", "containers"],
+      "It was private. Lots with and without a building both use it.",
+    ),
+    edits: [
+      {
+        file: YARDS,
+        in: "top",
+        was: "crops on the land. And what an open lot is used for.",
+        is: "crops on the land. What an open lot is used for is in `yards/open.ts`.",
+        why: "Where it went.",
+      },
+    ],
+  },
+  landmarks: {
+    name: "Q2, the plot of a landmark",
+    moves: [
+      {
+        from: LANDMARKS,
+        to: `${LANDMARKS}/plot`,
+        about:
+          "One whole block with the directions of its longest side, and how things are put on it. For landmarks, malls, schools and hospitals.",
+        names: ["Plot"],
       },
     ],
   },
