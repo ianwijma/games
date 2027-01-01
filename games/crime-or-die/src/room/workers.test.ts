@@ -20,7 +20,7 @@ test("every path of a worker is that of a file", () => {
   for (const { from, to } of starts)
     expect(existsSync(join(SRC, to)), `${to}, for ${from}`).toBe(true);
   expect(starts.map(({ from, to }) => `${from} starts ${to}`).sort()).toEqual([
-    "maker/Designer.tsx starts room/cityworker.ts",
+    "maker/studio.tsx starts room/cityworker.ts",
     "room/Board.tsx starts room/cityworker.ts",
     "room/module.ts starts room/worker.ts",
     "room/worldmap.tsx starts room/cityworker.ts",
