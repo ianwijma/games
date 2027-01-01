@@ -204,8 +204,26 @@ describe("its light", () => {
     };
     expect(moved(30.1, 2)).toBeCloseTo(34, 6);
     expect(moved(29.9, 2)).toBeCloseTo(11, 6);
+    expect(moved(30.1, 1.01)).toBeCloseTo(34, 6);
     // They were seen a moment ago.
     expect(moved(30.1, 1)).toBeCloseTo(24, 6);
+  });
+
+  test("goes to who stands in it, and not to where the rest of the police saw them last", () => {
+    const file = wanted(4);
+    const sky = lit(file);
+    Object.assign(air(sky), { lx: AT.x, ly: AT.y });
+    Object.assign(file.who.hero, { x: AT.x + 0.3, y: AT.y - 0.1 });
+    Object.assign(file.last, { x: AT.x - 5 });
+    sky.steps(1);
+    expect([air(sky).lx, air(sky).ly]).toEqual([AT.x + 0.3, AT.y - 0.1]);
+    // So close it does not move any more.
+    Object.assign(file.who.hero, { x: AT.x + 0.3115 });
+    sky.steps(1);
+    expect(air(sky).lx).toBe(AT.x + 0.3115);
+    Object.assign(file.who.hero, { x: AT.x + 0.3205 });
+    sky.steps(1);
+    expect(air(sky).lx).toBe(AT.x + 0.3115);
   });
 
   test("falls 7 metres round its middle, on who is out there and who they know", () => {
@@ -248,6 +266,40 @@ describe("its light", () => {
   });
 });
 
+/** What the gun itself does is in `gunshipsteps.test.ts`. */
+describe("the gun of the army", () => {
+  const isOff = (sky: Sky) => air(sky).gun === "off";
+
+  test("is for who stands in its light, and for nobody who hides", () => {
+    const sky = lit(wanted(6));
+    expect(sky.until(() => !isOff(sky))).toBe(102);
+    sky.says.covered = true;
+    sky.steps(1);
+    expect(isOff(sky)).toBe(true);
+    sky.steps(600);
+    expect(isOff(sky)).toBe(true);
+    expect(sky.said).toEqual([]);
+    sky.says.covered = false;
+    sky.until(() => sky.said.length > 0);
+    expect(sky.said).toEqual([["bang", air(sky).gx, air(sky).gy]]);
+  });
+
+  test("is not there on that of the police", () => {
+    const sky = lit(wanted(5));
+    sky.steps(900);
+    expect([isOff(sky), sky.said]).toEqual([true, []]);
+  });
+
+  test("begins all over with the next one", () => {
+    const sky = lit(wanted(6));
+    sky.until(() => !isOff(sky));
+    sky.steps(20);
+    sky.chopper.rest();
+    sky.until(() => sky.chopper.flying?.sees === true);
+    expect(sky.until(() => !isOff(sky))).toBe(102);
+  });
+});
+
 describe("shooting at it", () => {
   const by = wanted(0).who;
 
@@ -263,7 +315,11 @@ describe("shooting at it", () => {
     sky.chopper.hit(1, by);
     expect(own).toMatchObject({ whole: 0, falls: true, sees: false, gun: "off" });
     expect(sky.said).toEqual([
-      ...[["provoked", by], ["provoked", null], ["provoked", by]],
+      ...[
+        ["provoked", by],
+        ["provoked", null],
+        ["provoked", by],
+      ],
       ["enraged", by],
     ]);
     // On its way down it is nobody's any more.

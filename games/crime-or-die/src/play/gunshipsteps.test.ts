@@ -92,6 +92,9 @@ describe("the spot", () => {
     Object.assign(own, { gx: AT.x + 0.009, gy: AT.y });
     steps(1);
     expect(own.gx).toBe(AT.x + 0.009);
+    Object.assign(own, { gx: AT.x + 0.0115, gy: AT.y });
+    steps(1);
+    expect(own.gx).toBe(AT.x);
   });
 });
 

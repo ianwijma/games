@@ -70,7 +70,9 @@ describe("the one of the army", () => {
     expect([code(fires), code(fires, { clock: 5.17 }), code(fires, { calm: true })]).toEqual([
       ...["101 rows y5wn4a", "101 rows g4ujjv", "100 rows 11wsnkz"],
     ]);
-    expect([glows(drawn(fires)).length, glows(drawn(fires, { calm: true })).length]).toEqual([2, 1]);
+    expect([glows(drawn(fires)).length, glows(drawn(fires, { calm: true })).length]).toEqual([
+      2, 1,
+    ]);
     // Right below it there is no way for a bullet to go.
     const { x, y, dir } = OVER;
     const nose = { gx: x + Math.cos(dir) * 2.9, gy: y + Math.sin(dir) * 2.9 };
