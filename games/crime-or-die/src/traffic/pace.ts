@@ -6,13 +6,15 @@ export const SPEED = [0, 21, 14, 12.5, 9, 8];
 export const BUSY = [0, 2.6, 2.4, 2, 1, 0.5];
 /** The longest that may drive there on its own. */
 export const LONGEST = [0, 17, 17, 17, 10, 10];
-export const PACE: Record<"car" | "heavy" | "bus" | "tram", { top: number; gain: number; brake: number }> =
-  {
-    car: { top: 0, gain: 2.4, brake: 2.8 },
-    heavy: { top: 0, gain: 1.1, brake: 1.9 },
-    bus: { top: 11, gain: 1.1, brake: 1.4 },
-    tram: { top: 12.5, gain: 1.1, brake: 1.3 },
-  };
+export const PACE: Record<
+  "car" | "heavy" | "bus" | "tram",
+  { top: number; gain: number; brake: number }
+> = {
+  car: { top: 0, gain: 2.4, brake: 2.8 },
+  heavy: { top: 0, gain: 1.1, brake: 1.9 },
+  bus: { top: 11, gain: 1.1, brake: 1.4 },
+  tram: { top: 12.5, gain: 1.1, brake: 1.3 },
+};
 
 /** Seconds per step. What you see lies in between two steps. */
 export const TICK = 0.1;
