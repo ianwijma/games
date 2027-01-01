@@ -6,7 +6,7 @@
 //   --evenings  So many, each with other dice.
 //   --speed     Only measures it: the old one, the old one once more, and the new one, in turns. On one core: `taskset -c 9`.
 //
-// Thirty who play stand in one street, with friendly fire on, and sixty people and twenty cars around them. Each has every weapon, takes another
+// Thirty who play stand in one street, two by two, with friendly fire on, and sixty people and twenty cars around them. Each has every weapon, takes another
 // one every two seconds, and holds the button, taps, aims, lets go and changes their mind by the dice of that evening. Some sit in a car, two
 // drive a tank, and now and then the helicopter of the police flies over. Nobody runs out of health or bullets, or it would be over in a second.
 //
@@ -96,9 +96,10 @@ function* evening(side, seed, heard = false) {
   while (all.length < MANY) {
     all.push(new World(flow, spot.x, spot.y, parkedIn, undefined, null, town));
   }
+  // In pairs, so close that a fist or a bat reaches the other one.
   const at = all.map((_, k) => ({
-    x: spot.x + ((k % 10) - 4.5) * 4 + rng.next(),
-    y: spot.y + (Math.floor(k / 10) - 1) * 3 + rng.next(),
+    x: spot.x + (Math.floor((k % 10) / 2) - 2) * 8 + (k % 2) * 1.2 + rng.next() * 0.6,
+    y: spot.y + (Math.floor(k / 10) - 1) * 3 + rng.next() * 0.6,
   }));
   const carry = ARMS.flatMap((a, n) => (a.mounted ? [] : [n]));
   for (const [k, who] of all.entries()) {
