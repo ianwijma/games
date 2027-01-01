@@ -83,6 +83,68 @@ test("spikes: from where the car was in the step before, on the street, and not 
   expect(over(make("merrow"))).toBeFalsy();
 });
 
+/** Players in these cars, who all drive in the same step, the first one first. Which of them have flat tyres after it. */
+function drives(names: readonly string[], seat: "car" | "rides" = "car") {
+  const { town, desk, make } = start();
+  const cars = names.map((name) => make(name));
+  const all = cars.map((car) => ({ hero: { car: null, rides: null, [seat]: car } }));
+  town.guests.splice(0, town.guests.length, ...(all as unknown as Guest[]));
+  const step = (by: number) => {
+    for (const car of cars) car.x += by;
+    desk.spikes();
+    return cars.map((car) => car.flat === true);
+  };
+  return { cars, step };
+}
+
+test("spikes: every car that comes over them, whatever became of the one before it", () => {
+  for (const [names, flat] of [
+    [
+      ["merrow", "merrow"],
+      [true, true],
+    ],
+    [
+      ["army-tank", "merrow"],
+      [false, true],
+    ],
+  ] as const) {
+    const { step } = drives(names);
+    step(0);
+    expect(step(20)).toEqual(flat);
+  }
+  // Also behind one that had flat tyres already.
+  const { cars, step } = drives(["merrow", "merrow"]);
+  Object.assign(cars[0] as Loose, { flat: true });
+  expect(step(0)).toEqual([true, false]);
+  expect(step(20)).toEqual([true, true]);
+});
+
+test("spikes: a car that is mended behind them stays whole, also when it came over them with flat tyres", () => {
+  const { cars, step } = drives(["merrow"]);
+  const [car] = cars as [Loose];
+  step(0);
+  car.flat = true;
+  step(20);
+  car.flat = false;
+  expect(step(5)).toEqual([false]);
+});
+
+test("spikes: only for who drives, and not for who rides along", () => {
+  const { step } = drives(["merrow"], "rides");
+  step(0);
+  expect(step(20)).toEqual([false]);
+});
+
+test("every bridge that they closed is on the desk, in their order", () => {
+  const { desk, police } = start();
+  const mouths = [1, 2].map((x) => ({ x, y: 0 }));
+  for (const mouth of mouths) {
+    police.blocks.closed.push({ mouth, units: null, strip: null } as never);
+  }
+  police.blocks["tells"]();
+  expect(desk.closed).toEqual(mouths);
+});
+
 test("how strong they are is what the police say at that moment, and what somebody tells goes to them", () => {
   const { me, police, desk } = start();
   for (const strength of ["low", "off", "high"] as const) {

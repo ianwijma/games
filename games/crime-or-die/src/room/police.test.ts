@@ -11,6 +11,7 @@ import { Patrol } from "../play/patrol";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
 import { game } from "./game";
+import { showsStrength } from "./mirror/desk";
 import { type Page, TestRoom } from "./testroom";
 import { type Near, packNear, readNear } from "./wire";
 
@@ -315,6 +316,14 @@ test("without police in the world the officers in a station do not mind either",
   expect(mirror.systems.desk.policed()).toBe(true);
   mirror.systems.desk.strength = "off";
   expect(mirror.systems.desk.policed()).toBe(false);
+});
+
+test("a page hears it too when there are no police any more", () => {
+  const desk = { strength: "low" };
+  for (const police of ["high", "off"] as const) {
+    showsStrength({ systems: { desk } } as never, { police } as never);
+    expect(desk.strength).toBe(police);
+  }
 });
 
 test("what somebody knows about the police survives the wire", () => {
