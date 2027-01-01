@@ -5,7 +5,7 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
-import type { Wish } from "./world";
+import type { Wish } from "./wish";
 
 export const nothing = () => {};
 export const none = () => [];

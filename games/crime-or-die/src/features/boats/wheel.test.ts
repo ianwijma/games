@@ -11,7 +11,7 @@ import { PLAIN, testSpot } from "../../play/testspot";
 import { asked, sameStreet } from "../../play/teststreet";
 import { BOOST } from "../../play/tuning";
 import { HELM, SHIP } from "../../play/vessel";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

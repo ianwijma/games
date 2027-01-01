@@ -7,7 +7,7 @@ import type { City } from "../../map/types";
 import type { Loose } from "../../play/loose";
 import { policeTown } from "../../play/testpolice";
 import { PLAIN } from "../../play/testspot";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 import { courseOf } from "./rules-course";
 import type { Course } from "./types";
 

@@ -84,6 +84,7 @@ import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
 import { Payouts } from "../play/world/payouts";
 import { Special } from "../play/world/special";
+import { visitAirport, visitMarina, visitStop } from "../play/world/visits";
 import { Wearing } from "../play/world/wearing";
 import { LiveCity } from "../room/city";
 import { weatherIn } from "../room/clock";
@@ -136,7 +137,8 @@ export { actionsOf } from "../play/actions";
 export type { Loose } from "../play/loose";
 export { PLAIN, testSpot } from "../play/testspot";
 export type { Town } from "../play/town";
-export type { Wish, World } from "../play/world";
+export type { Wish } from "../play/wish";
+export type { World } from "../play/world";
 export type { SavedWorld } from "../room/saved";
 export { type Page, TestRoom } from "../room/testroom";
 export { type Controls, readNear, type TownEvent } from "../room/wire";
@@ -1012,12 +1014,12 @@ export const tableOf = <T>({ table }: World): T => {
 
 /** Where the game itself can put somebody, as its cheats do. False: there is no such place in this city. */
 export const SENDS = {
-  airport: (me) => me.visitAirport(),
+  airport: (me) => visitAirport(me),
   arcade: (me) => sendsToShop(me, "tokeneffort"),
   backroom: (me) => sendsToShop(me, "foldsons"),
   bank: (me) => sendsToBuilding(me, me.banks),
-  boats: (me) => me.marinas.slice(0, 1).some((m) => me.visitMarina(m.n)),
-  bus: (me) => me.visitStop("bus"),
+  boats: (me) => me.marinas.slice(0, 1).some((m) => visitMarina(me, m.n)),
+  bus: (me) => visitStop(me, "bus"),
   cart: (me) => me.visitCart("cart-hotdog"),
   casino: (me) => ["embezzagio", "fulllouse"].some((kind) => sendsToShop(me, kind)),
   chop: (me) => me.visitDealer("chop"),
@@ -1026,13 +1028,13 @@ export const SENDS = {
   hospital: (me) => sendsToBuilding(me, me.hospitals),
   hotel: (me) => sendsToBuilding(me, me.hotels),
   mall: (me) => sendsToBuilding(me, me.malls),
-  metro: (me) => me.visitStop("metro"),
+  metro: (me) => visitStop(me, "metro"),
   police: (me) => sendsToBuilding(me, me.stations),
   ship: (me) => me.cargoShips.slice(0, 1).some((s) => me.visitShip(s.id)),
   slots: (me) => sendsToShop(me, "lemons"),
   street: (me) => me.visitPavement(me.hero.x, me.hero.y),
   supermarket: (me) => sendsToShop(me, "supermarket"),
-  tram: (me) => me.visitStop("tram"),
+  tram: (me) => visitStop(me, "tram"),
   warehouse: (me) => sendsToBuilding(me, me.warehouses),
 } satisfies Record<string, (me: World) => boolean>;
 export type Place = keyof typeof SENDS;

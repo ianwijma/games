@@ -9,7 +9,9 @@ import { defaults } from "../map/settings";
 import { type City, PATH } from "../map/types";
 import { Flow } from "../traffic/flow";
 import { TRUCK_RAMP } from "./height";
-import { type Loose, type Wish, World } from "./world";
+import type { Loose } from "./loose";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 

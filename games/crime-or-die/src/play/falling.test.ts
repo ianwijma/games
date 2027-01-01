@@ -15,7 +15,7 @@ import { HELMET } from "./safety";
 import { BODY } from "./shove";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
-import type { Wish } from "./world";
+import type { Wish } from "./wish";
 import { LEAP } from "./world/climbing";
 
 vi.setConfig({ testTimeout: 60_000 });

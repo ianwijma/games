@@ -5,7 +5,8 @@
 import { describe, expect, test } from "vitest";
 import { ZONES } from "../../map/settings";
 import type { City } from "../../map/types";
-import type { Wish, World } from "../../play/world";
+import type { Wish } from "../../play/wish";
+import type { World } from "../../play/world";
 import type { Inside } from "../../shops/inside";
 import type { Unit } from "../../shops/unit";
 import { Robbing } from "./player";

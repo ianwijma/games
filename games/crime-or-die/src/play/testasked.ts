@@ -18,6 +18,9 @@ export type Answer = readonly [Question, unknown];
 
 /** These only stand there. To look at one is no question. */
 const QUIET: readonly string[] = ["hero", "machines", "hideout", "town", "inside"];
+/** With what they were told to do it. Of a spot it says all that is in there. */
+const asText = (given: unknown): string =>
+  given !== null && typeof given === "object" ? JSON.stringify(given) : String(given);
 
 export class Asked {
   /** What they were asked, one after the other. */
@@ -72,7 +75,7 @@ export class Asked {
     if (!this.acts) throw new Error(`Nobody said what ${name} is`);
     return function (this: unknown, ...all: unknown[]) {
       mustBe(this);
-      told.push(`${name}(${all.join(", ")})`);
+      told.push(`${name}(${all.map(asText).join(", ")})`);
       return true;
     };
   }

@@ -1,10 +1,10 @@
 /** What happens in a moment: bangs, glass, money, a splash, and who swims off after it. */
 import { inBox } from "../drive/car";
 import { STARS } from "../play/bang";
-import { SWIMS, SWIMS_FOR } from "../play/effects";
+import { type Effect, SWIMS, SWIMS_FOR } from "../play/effects";
 import { mateOf } from "../play/riders";
 import { isShip, SHIP } from "../play/vessel";
-import type { Effect, World } from "../play/world";
+import type { World } from "../play/world";
 import { drawBlast } from "./blast";
 import { drawPerson } from "./folk";
 import type { Life } from "./life";

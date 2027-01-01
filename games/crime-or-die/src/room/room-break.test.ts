@@ -1,7 +1,7 @@
 /** Several players in one city when a connection breaks, and when the owner's page loads again. See `room.test.ts`. */
 import { describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
-import type { Loose } from "../play/world";
+import type { Loose } from "../play/loose";
 import type { SavedCar } from "./saved";
 import type { Page } from "./testroom";
 import { at, onOneRoad, put, steal, there } from "./testtogether";

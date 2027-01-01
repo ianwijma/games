@@ -309,14 +309,6 @@
         "ZONES"
       ]
     },
-    "play/world.ts": {
-      "play/boxes.ts": ["boxesOf"],
-      "play/effects.ts": ["Effect"],
-      "play/guest.ts": ["Hero"],
-      "play/kerb.ts": ["ParkedLook"],
-      "play/loose.ts": ["Dropped", "Loose"],
-      "play/nearby.ts": ["keyOf"]
-    },
     "room/wire.ts": {
       "drive/vehicles.ts": ["FLEET"],
       "room/wire/checks.ts": ["isGear"],

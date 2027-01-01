@@ -10,8 +10,8 @@ import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
 import type { Kind, Look } from "../people/look";
 import { type Temper, type Tool, temperOf, toolOf } from "../people/temper";
+import type { Loose } from "../play/loose";
 import { PLAIN, testSpot } from "../play/testspot";
-import type { Loose } from "../play/world";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000 });

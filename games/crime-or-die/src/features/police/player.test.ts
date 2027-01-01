@@ -11,7 +11,7 @@ import { numberOfArm } from "../../people/arms";
 import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "../../play/law";
 import { PLAIN, testSpot } from "../../play/testspot";
 import { asked, newcomer, sameStreet } from "../../play/teststreet";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 import { GUN } from "../../shops/lawconsts";
 
 vi.setConfig({ testTimeout: 60_000 });

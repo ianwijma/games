@@ -8,7 +8,8 @@ import { vehicleOf } from "../../drive/vehicles";
 import { badgeOf } from "../../play/garage";
 import type { Loose } from "../../play/loose";
 import { BOOST, burstOf, PLAIN, type Tune, WILD } from "../../play/tuning";
-import type { Wish, World } from "../../play/world";
+import type { Wish } from "../../play/wish";
+import type { World } from "../../play/world";
 import { Nitro } from "./player";
 import { FILLS, Tank } from "./rules-tank";
 

@@ -1,10 +1,10 @@
 /**
- * Somebody who plays, in the town: what makes them, what the town and the screen may ask of them, the order of a step in `move`, and what
- * the one key does first in `use`. What they do in it is in `world/`, one file for each thing. A name that others use stays here as one
- * line that hands it on: see `part.ts`. Everything that is not theirs alone is in `town.ts`, and the shops they go into in `indoors.ts`.
- * No screen and no dice of its own.
+ * Somebody who plays, in the town: what makes them, what the town and the screen may ask of them, and the order of a step in `move`. What they
+ * do in it is in `world/`, one file for each thing. A name that many use, or that a test makes up, stays here as one line that hands it on: see
+ * `part.ts`. Who else wants something of a part asks the part: `me.deck.carried()`. Everything that is not theirs alone is in `town.ts`, and
+ * the shops they go into in `indoors.ts`. No screen and no dice of its own.
  */
-import { type Box, type Help, STEP, type Steering } from "../drive/car";
+import { type Box, type Help, STEP } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { Hideout } from "../features/bins/player";
 import { Hopping, Mooring } from "../features/boats/player";
@@ -26,7 +26,6 @@ import type { Way } from "../features/ships/types";
 import { Transit, type Travelling } from "../features/transit/player";
 import type { Board, Choice } from "../features/transit/types";
 import { loadsUp, stockHere } from "../features/warehouses/player";
-import type { System } from "../map/types";
 import { ARMS, type Gear, threatOf } from "../people/arms";
 import { type Friend, painOf } from "../people/health";
 import type { Company } from "../shops/company";
@@ -40,7 +39,6 @@ import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/walker";
 import type { Gain } from "./combo";
-import { aimsOff, drivesOff, swayAt } from "./drink";
 import type { Drop } from "./drop";
 import type { Effect } from "./effects";
 import { Fight } from "./fight";
@@ -58,7 +56,7 @@ import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import { Town } from "./town";
 import { showsFrom } from "./upgrades";
-import { isShip, lookoutOf } from "./vessel";
+import type { Wish } from "./wish";
 import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
 import {
   beside,
@@ -75,8 +73,10 @@ import { Climbing } from "./world/climbing";
 import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
 import { Finding } from "./world/finding";
+import { focus } from "./world/focus";
 import { Harm } from "./world/harm";
-import { along, towards } from "./world/pace";
+import { boards, leave, usesKey } from "./world/onekey";
+import { along, swayed, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Special } from "./world/special";
 import { holdOn, steer } from "./world/steering";
@@ -87,45 +87,11 @@ import {
   boatsHere,
   marinaAt,
   marinasHere,
-  visitAirport,
-  visitBoat,
-  visitHighway,
-  visitMarina,
   visitPavement,
   visitSpot,
-  visitStop,
 } from "./world/visits";
 import { around, walk } from "./world/walking";
 import { Wearing } from "./world/wearing";
-
-export { boxesOf } from "./boxes";
-export type { Effect } from "./effects";
-export type { Hero } from "./guest";
-export type { ParkedLook } from "./kerb";
-export type { Dropped, Loose } from "./loose";
-export { keyOf } from "./nearby";
-
-export interface Wish extends Steering {
-  run: boolean;
-  /** The special thing of what they drive, such as a water cannon. */
-  special?: boolean;
-  /** They lean on the horn. */
-  horn?: boolean;
-  /** Helps up the friend beside them, for as long as it is held. */
-  help?: boolean;
-  /** Hits with what they have in their hands, and which way. Null: at whatever is in front of them. */
-  fire?: boolean;
-  aim?: number | null;
-  /** They pressed it just now. It counts, also when what they hold is not ready yet. */
-  tap?: boolean;
-  /** They aim with a mouse, so nothing has to help them, and how many metres away it points. */
-  exact?: boolean;
-  far?: number;
-  /** With a thumb: how far it is out, from 0 to 1, for what they throw. Null: it did not move yet. */
-  out?: number | null;
-  /** They changed their mind, and do not throw what they hold back. */
-  off?: boolean;
-}
 
 export class World extends Indoors implements Guest {
   readonly hero: Hero;
@@ -595,18 +561,9 @@ export class World extends Indoors implements Guest {
     return this.away ? null : this.garages.at(x, y);
   }
 
-  /** Where the camera has to look: at who plays, or at the hook of the crane they work. */
+  /** Where the camera has to look: at who plays, or at the hook of the crane they work. See `world/focus.ts`. */
   focus(): { x: number; y: number; vx: number; vy: number } {
-    const { hero, machines } = this;
-    const { run } = machines;
-    if (run) {
-      const [x, y] = machines.spot();
-      return { x, y, vx: run.vx, vy: run.vy };
-    }
-    const { x, y, dx, dy, v } = hero;
-    const car = carOf(hero);
-    if (car && isShip(car)) return lookoutOf(car);
-    return car ? { x, y, vx: car.vx, vy: car.vy } : { x, y, vx: dx * v, vy: dy * v };
+    return focus(this);
   }
 
   // --- Climbing: see `world/climbing.ts` ---
@@ -641,12 +598,6 @@ export class World extends Indoors implements Guest {
   airportSpot(): Before | null {
     return airportSpot(this);
   }
-  visitAirport(): boolean {
-    return visitAirport(this);
-  }
-  visitHighway(): boolean {
-    return visitHighway(this);
-  }
   closestDealer(what: Dealer, beyond = -1): Pad | null {
     return closestDealer(this, what, beyond);
   }
@@ -662,9 +613,6 @@ export class World extends Indoors implements Guest {
   marinaAt(n: number): { x: number; y: number } | null {
     return marinaAt(this, n);
   }
-  visitMarina(n: number): boolean {
-    return visitMarina(this, n);
-  }
   boatAt(key: string): { x: number; y: number } | null {
     return boatAt(this, key);
   }
@@ -673,12 +621,6 @@ export class World extends Indoors implements Guest {
   }
   visitShip(id: string): boolean {
     return this.deck.visitShip(id);
-  }
-  visitBoat(key: string): boolean {
-    return visitBoat(this, key);
-  }
-  visitStop(system: System): boolean {
-    return visitStop(this, system);
   }
 
   // --- The door of a safehouse at the water: see `features/safehouses/player.ts` ---
@@ -738,52 +680,22 @@ export class World extends Indoors implements Guest {
     return drop(this);
   }
 
-  // --- What the one key does first ---
+  // --- What the one key does first: see `world/onekey.ts` ---
 
-  /**
-   * What stands at their stop, when they want that more than what they can get into. On a platform they always do. But a car
-   * right beside them comes before a bus that stands a few steps away.
-   */
   boards(): Choice | null {
-    const [first] = this.choices();
-    const door = first?.bus ? this.within() : null;
-    return first && (!door || door.line) ? first : null;
+    return boards(this);
   }
-
-  /**
-   * Out of what they are in. Otherwise what they want most here (row 340): the bag beside them, the tram or the train at
-   * their platform, the car next to them, or a crane.
-   */
   use(): boolean {
-    if (this.held) return false;
-    if (this.hideout.climbsOut()) return true;
-    // On a low deck they get with a key of its own: this one is for its wheel.
-    const climbs = this.ladder()?.low === false && this.climbAboard();
-    if (this.getUpFromTable() || this.usesWaterDoor() || climbs) return true;
-    if (this.pullsOpen() || this.jumpsOver()) return true;
-    if (this.leave() || this.pickUp()) return true;
-    // Down again goes with another key.
-    if ((this.job?.can !== "put" && this.handles()) || this.openGate()) return true;
-    if (this.loadsUp()) return true;
-    if (this.reads() || this.talks()) return true;
-    const line = this.boards();
-    line?.act();
-    if (line !== null || this.getIn() || this.workCrane() || this.play()) return true;
-    return this.hideout.climbsIn();
+    return usesKey(this);
+  }
+  leave(): boolean {
+    return leave(this);
   }
   get barrel() {
     return this.fight.barrel;
   }
   get self(): this {
     return this;
-  }
-  /** Out of the car they sit in, or down from the crane. */
-  leave(): boolean {
-    const { hero, machines } = this;
-    if (this.held) return false;
-    if (!machines.run) return carOf(hero) !== null && this.getOut();
-    machines.stop();
-    return true;
   }
 
   // --- Who buys what they stole: see `features/dealers/player.ts`. And supplies out of a yard: `features/warehouses/player.ts` ---
@@ -821,25 +733,11 @@ export class World extends Indoors implements Guest {
   radio = 0;
   /** How far off their way a drink takes them now, in radians. */
   sway = 0;
-  /** What becomes of what they want after a drink or two (L2): behind the wheel, and with a gun. On foot: see `towards`. */
-  private swayed(wish: Wish): Wish {
-    this.sway = swayAt(this.drinks, this.town.now);
-    const { sway } = this;
-    if (sway === 0) return wish;
-    const off = drivesOff(sway);
-    const drives = this.hero.car && {
-      toward: wish.toward + off,
-      turn: Math.max(-1, Math.min(1, wish.turn + off)),
-    };
-    const { aim } = wish;
-    const aims = aim !== null && aim !== undefined && { aim: aim + aimsOff(sway) };
-    return { ...wish, ...drives, ...aims };
-  }
 
   /** One step for them alone. */
   move(asked: Wish) {
     const { hero } = this;
-    const wish = this.swayed(asked);
+    const wish = swayed(this, asked);
     this.foot = hero.car ? Math.max(wish.gas, wish.push, wish.brake * 0.35) : 0;
     this.horn = wish.horn === true && hero.car !== null && hero.car.damage < 100;
     this.shake *= Math.exp(-STEP * 12);
@@ -973,9 +871,6 @@ export class World extends Indoors implements Guest {
 
   get railway(): boolean {
     return this.transit.railway;
-  }
-  rises() {
-    return this.transit.rises();
   }
   get halls(): Transit["halls"] {
     return this.transit.halls;

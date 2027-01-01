@@ -277,6 +277,9 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
 - **A round has two orders,** and both are in `room/roundparts.ts`: that of the fields in the head, so in every save that people have, and
   that of a tick, so of who throws the dice first. They are not the same, and that is no mistake.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
+- **A name that a test writes with `Object.assign(me, …)` or through a cast has no compiler.** `stood` and `halls` of a player have fourteen of
+  those. Move one off `World`, and they write a loose field: most of them stay green, and test nothing. Before you move a name of a player or
+  a town: search all tests for it, also between quotes.
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities, and `map/map.json` has one for every island and layer of
   them, so red says where the change is. A move never changes them. When a feature does so on purpose, `GENERATOR_VERSION` in

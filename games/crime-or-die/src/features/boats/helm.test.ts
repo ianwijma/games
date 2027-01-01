@@ -10,7 +10,7 @@ import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import { PLAIN, testSpot } from "../../play/testspot";
 import { asked, newcomer, sameStreet } from "../../play/teststreet";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

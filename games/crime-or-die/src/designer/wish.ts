@@ -1,7 +1,8 @@
 /** What whoever plays wants at this moment, out of all that they hold down and point at. The game asks for it in every step. */
 import type { CityView } from "../draw/index";
 import { STEP } from "../drive/car";
-import type { Wish, World } from "../play/world";
+import type { Wish } from "../play/wish";
+import type { World } from "../play/world";
 import { steerOf } from "./controller";
 import type { Input } from "./input";
 import { DEAD, FULL } from "./pad";

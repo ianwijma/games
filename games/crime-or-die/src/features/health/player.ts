@@ -16,7 +16,7 @@ import type { Indoors } from "../../play/indoors";
 import type { Past } from "../../play/lives";
 import { Part } from "../../play/part";
 import { aidOf } from "../../play/upgrades";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 import { civicDoor } from "../../shops/civic";
 import { levelsOf, roomOf } from "../../shops/floors";
 import type { Inside } from "../../shops/inside";

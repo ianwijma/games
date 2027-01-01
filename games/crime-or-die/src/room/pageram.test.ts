@@ -128,6 +128,19 @@ describe("one that nobody drives", () => {
     expect(felt).toHaveBeenCalledTimes(1);
   });
 
+  test("one that the blow itself takes away is not in a report: it has no name there any more", () => {
+    // Of one that somebody drives only a push goes up, so this blow gives one: and when the car stays, it does.
+    const stays = open();
+    expect(stays.meets(stays.theirs, { theirs: FLIES })).toHaveLength(1);
+    for (const who of ["empty", "theirs"] as const) {
+      const own = open();
+      const gone = own[who];
+      own.felt.mockImplementation(() => own.mirror.remove(gone));
+      expect.soft(own.meets(gone, { theirs: FLIES }), who).toEqual([]);
+      expect([own.felt.mock.calls.length, own.mirror.cars.has(gone)]).toEqual([1, false]);
+    }
+  });
+
   test("each of two has its own tenth of a second", () => {
     const { theirs, empty, meets, knows } = open();
     knows(theirs).driver = null;

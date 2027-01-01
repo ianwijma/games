@@ -8,6 +8,7 @@ import type { Loose } from "./loose";
 import type { Marina } from "./marinas";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
+import { visitAirport, visitBoat, visitHighway, visitMarina, visitStop } from "./world/visits";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
@@ -83,7 +84,7 @@ describe("the airport", () => {
     airports(field(-50, { gates: [] }), field(120, { small: true }), field(300));
     const to = me.airportSpot();
     expect(to).toMatchObject({ x: 500 - 0.6 * 4 - 0.8 * 9, y: 600 - 0.8 * 4 + 0.6 * 9 });
-    expect(me.visitAirport()).toBe(true);
+    expect(visitAirport(me)).toBe(true);
     expect(hero).toMatchObject({ ...to, h: 0 });
     Object.assign(hero, { x: 100, y: 200 });
     airports(field(100, { ay: 190, small: true }), field(100, { ay: 20 }));
@@ -93,7 +94,7 @@ describe("the airport", () => {
     const { me, at } = own;
     for (const all of [[], [field(120, { gates: [] })]]) {
       airports(...all);
-      expect([me.airportSpot(), me.visitAirport()]).toEqual([null, false]);
+      expect([me.airportSpot(), visitAirport(me)]).toEqual([null, false]);
     }
     expect(at()).toEqual([100, 200, 3, 2]);
   });
@@ -113,7 +114,7 @@ test("a highway: in a car at the foot of the closest way up", () => {
     { way: 1, path: path(400) },
     { way: 1, path: path(130) },
   );
-  expect(me.visitHighway()).toBe(true);
+  expect(visitHighway(me)).toBe(true);
   expect(free.mock.lastCall?.slice(1)).toEqual([
     ...[[214, 70, 58], 0.4, 130, 210, expect.closeTo(Math.atan2(4, 3), 9)],
   ]);
@@ -128,17 +129,17 @@ test("a highway: in a car at the foot of the closest way up", () => {
   ]) {
     Object.assign(hero, { x: 100, y: 200, car: null });
     ramps({ way: 1, path: far }, { way: 1, path: near });
-    me.visitHighway();
+    visitHighway(me);
     expect([hero.x, hero.y]).toEqual(near?.slice(0, 2));
   }
   // Who drives the other way begins at its end.
   Object.assign(hero, { x: 100, y: 200, car: null });
   ramps({ way: -1, path: path(130) });
-  expect(me.visitHighway()).toBe(true);
+  expect(visitHighway(me)).toBe(true);
   expect(hero).toMatchObject({ x: 145, y: 230 });
   expect([hero.dx, hero.dy]).toEqual([expect.closeTo(-0.6, 9), expect.closeTo(-0.8, 9)]);
   ramps({ off: true, way: 1, path: path(100) });
-  expect(me.visitHighway()).toBe(false);
+  expect(visitHighway(me)).toBe(false);
   expect(hero.x).toBe(145);
 });
 
@@ -174,9 +175,9 @@ describe("boats", () => {
     expect(me.marinaAt(2)).toEqual({ x: 5, y: 6 });
     expect(berth).toHaveBeenLastCalledWith(all[2], 100, 200);
     expect(me.marinaAt(7)).toBeNull();
-    expect(me.visitMarina(7)).toBe(false);
+    expect(visitMarina(me, 7)).toBe(false);
     expect(at()).toEqual([100, 200, 3, 2]);
-    expect(me.visitMarina(2)).toBe(true);
+    expect(visitMarina(me, 2)).toBe(true);
     expect([hero.x, hero.y]).toEqual([5, 6]);
   });
   test("on the pier beside one of them", () => {
@@ -186,9 +187,9 @@ describe("boats", () => {
     const berth = vi.spyOn(town, "berth").mockReturnValue({ x: 5, y: 6, dx: 0, dy: 1 } as never);
     expect(me.boatAt("b")).toMatchObject({ x: 5, y: 6 });
     expect(berth).toHaveBeenLastCalledWith(other);
-    expect([me.boatAt("c"), me.visitBoat("c")]).toEqual([null, false]);
+    expect([me.boatAt("c"), visitBoat(me, "c")]).toEqual([null, false]);
     expect(at()).toEqual([100, 200, 3, 2]);
-    expect(me.visitBoat("a")).toBe(true);
+    expect(visitBoat(me, "a")).toBe(true);
     expect(hero).toMatchObject({ x: 5, y: 6, dx: 0, dy: 1 });
   });
 });
@@ -197,12 +198,12 @@ test("the closest stop of a line", () => {
   const { me, hero, at } = own;
   const closest = vi.fn().mockReturnValue(null);
   Object.assign(me, { travels: null });
-  expect(me.visitStop("tram")).toBe(false);
+  expect(visitStop(me, "tram")).toBe(false);
   Object.assign(me, { travels: { now: null, closest } });
-  expect(me.visitStop("tram")).toBe(false);
+  expect(visitStop(me, "tram")).toBe(false);
   expect(closest).toHaveBeenLastCalledWith("tram", 100, 200);
   expect(at()).toEqual([100, 200, 3, 2]);
   closest.mockReturnValue({ x: 5, y: 6 });
-  expect(me.visitStop("tram")).toBe(true);
+  expect(visitStop(me, "tram")).toBe(true);
   expect([hero.x, hero.y]).toEqual([5, 6]);
 });

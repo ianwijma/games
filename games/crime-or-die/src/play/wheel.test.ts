@@ -16,7 +16,7 @@ import { HIT } from "./shove";
 import { PLAIN, testSpot } from "./testspot";
 import { asked, sameStreet } from "./teststreet";
 import { BOOST, gripOf, PLAIN as STOCK } from "./tuning";
-import type { Wish } from "./world";
+import type { Wish } from "./wish";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

@@ -5,7 +5,7 @@
 import { carOf } from "../../play/guest";
 import type { Indoors } from "../../play/indoors";
 import { Part } from "../../play/part";
-import type { Wish } from "../../play/world";
+import type { Wish } from "../../play/wish";
 import { isAtBoard } from "../../shops/den";
 import { TALKS } from "./rules-givers";
 import type { Giver, JobSight } from "./types";

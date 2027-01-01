@@ -25,7 +25,8 @@ import { type City, FIELD_STRIDE, type Island, SPORT, SPOT, SPOT_STRIDE } from "
 import { Carts } from "../shops/carts";
 import { Flow } from "../traffic/flow";
 import { Ground } from "./ground";
-import { type Wish, World } from "./world";
+import type { Wish } from "./wish";
+import { World } from "./world";
 
 // One of them makes the city of every preset, and that takes long on a busy machine.
 vi.setConfig({ testTimeout: 180_000 });

@@ -7,7 +7,8 @@ import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import type { City } from "../../map/types";
 import type { Pad } from "../../play/pads";
-import { type Wish, World } from "../../play/world";
+import type { Wish } from "../../play/wish";
+import { World } from "../../play/world";
 import { Flow } from "../../traffic/flow";
 
 vi.setConfig({ testTimeout: 90_000 });
