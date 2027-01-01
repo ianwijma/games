@@ -1,9 +1,9 @@
 /** Two holes beside each other in a front are one room, so no wall runs through the car that stands there. */
 import { expect, test } from "vitest";
-import type { House } from "../map/finder";
-import { type Bite, biteOf } from "../play/bites";
-import { cutOf, drawBite } from "./bites";
-import { Solids } from "./solids";
+import { Solids } from "../../draw/solids";
+import type { House } from "../../map/finder";
+import { type Bite, biteOf } from "../../play/bites";
+import { cutOf, drawBite } from "./draw-bites";
 
 const bite = (n: number): Bite => ({
   ...{ key: `bite:0:5:0:0:${n}`, x: 0, y: 0, dir: Math.PI / 2 },

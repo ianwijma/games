@@ -3,19 +3,19 @@
  * And an explosion before a front, that does the same. See docs/crime-or-die/driving-in.md. No screen.
  */
 import { type Box, collide, harm, inBox, speedOf } from "../../drive/car";
+import { bitesAt } from "../../play/bites";
+import type { Guest } from "../../play/guest";
+import { APART } from "../../play/height";
+import type { Wall } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Nearby } from "../../play/nearby";
+import { STRIP } from "../../play/nearby/close";
+import type { Town } from "../../play/town";
 import { isHall } from "../../shops/company";
 import { frontKey, type Piece, SORTS, shutIn } from "../../shops/pieces";
 import type { Rect } from "../../shops/spots";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
-import { bitesAt } from "../bites";
-import type { Guest } from "../guest";
-import { APART } from "../height";
-import type { Wall } from "../kerb";
-import type { Loose } from "../loose";
-import type { Nearby } from "../nearby";
-import { STRIP } from "../nearby/close";
-import type { Town } from "../town";
 
 /** From this speed on, straight at it, a car goes through the wall of an upper floor. */
 const THROUGH = 9;

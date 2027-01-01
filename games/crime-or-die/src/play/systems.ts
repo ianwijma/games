@@ -15,6 +15,7 @@ import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
 import { Casinos } from "../features/casino/rules";
 import { Docks } from "../features/docks/rules";
+import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { Helicopters } from "../features/helicopters/rules";
 import { Holdups } from "../features/holdups/rules";
@@ -29,7 +30,6 @@ import type { Loose } from "./loose";
 import { Shells } from "./shells";
 import type { Day } from "./theday";
 import type { Town } from "./town";
-import { DriveIn } from "./town/walls";
 
 /**
  * One part of the rules with a state of its own, such as the boat races. It has only those of these that it needs.

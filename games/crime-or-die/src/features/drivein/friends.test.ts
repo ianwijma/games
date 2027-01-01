@@ -1,18 +1,18 @@
 /** One of two friends drives into a shop: it is open for both, and they see each other in there. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { Other } from "../draw/other";
-import { sees } from "../draw/others";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { freeShops, outside } from "../play/testshops";
-import { PLAIN } from "../play/testspot";
-import type { Loose } from "../play/world";
-import type { Inside } from "../shops/inside";
-import { frontKey } from "../shops/pieces";
-import type { Unit } from "../shops/unit";
-import { type Page, TestRoom } from "./testroom";
+import type { Other } from "../../draw/other";
+import { sees } from "../../draw/others";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import { freeShops, outside } from "../../play/testshops";
+import { PLAIN } from "../../play/testspot";
+import type { Loose } from "../../play/world";
+import { type Page, TestRoom } from "../../room/testroom";
+import type { Inside } from "../../shops/inside";
+import { frontKey } from "../../shops/pieces";
+import type { Unit } from "../../shops/unit";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

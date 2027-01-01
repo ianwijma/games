@@ -31,6 +31,7 @@ import { BurglariesOnPage } from "../features/burglary/page";
 import { CallersOnPage } from "../features/callers/page";
 import { CasinosOnPage } from "../features/casino/page";
 import { DocksOnPage } from "../features/docks/page";
+import { DriveIn } from "../features/drivein/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
@@ -42,7 +43,6 @@ import { ShipsOnPage } from "../features/ships/page";
 import { WarehousesOnPage } from "../features/warehouses/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { DriveIn } from "../play/town/walls";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
