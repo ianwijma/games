@@ -3,7 +3,9 @@ import type { World } from "../play/world";
 import { HATCH, mirrored } from "../shops/den";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
+import { denIn } from "./indoors";
 import type { Life } from "./life";
+import type { Street } from "./part";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 /** The purple of a safehouse on the maps. */
@@ -54,9 +56,14 @@ export function drawWaterDoors(life: Life, { hero, town }: World, clock: number)
   }
 }
 /** The same hatch in the safehouse, when it has one. */
-export function drawHatch(s: Solids, unit: Unit, { town }: World) {
+function drawHatch(s: Solids, unit: Unit, { town }: World) {
   if (!town.waterDoors.some((d) => d.unit.key === unit.key)) return;
   const r = mirrored(unit, HATCH);
   const [x, y] = onMapOf(unit, (r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2);
   hatch(s.at(x, y, unit.ux, unit.uy), 0.05);
+}
+/** The door to the water in there. */
+export function drawWayOut({ life, world, indoors }: Street) {
+  const den = denIn(indoors);
+  if (den) drawHatch(life.inner, den, world);
 }
