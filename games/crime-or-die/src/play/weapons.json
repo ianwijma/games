@@ -1,0 +1,450 @@
+{
+  "three in a row": {
+    "fists": "6 28 50, 3 blows, nothing: cracks at 0.91|0 0.55 4|0, noise bump",
+    "bat": "13 49 85, 3 blows, nothing: cracks at 1.33|0 0.55 4|0, noise bump",
+    "pistol": "0 17 34, 3 blows, 3 of 20: loud",
+    "smg": "0 6 12, 3 blows, 3 of 20: loud",
+    "shotgun": "0 51 102, 3 blows, 3 of 20: loud",
+    "molotov": "11 67 123, 3 blows, 3 of 20: launch me molotov 0|0 turned 0 9 -",
+    "rocket": "0 72 144, 3 blows, 3 of 20: launch me rocket 0|0 turned 0 32 -, loud",
+    "flamer": "0 7 14, 3 blows, 3 of 20: loud",
+    "grenade": "11 67 123, 3 blows, 3 of 20: launch me grenade 0|0 turned 0 9 -",
+    "minigun": "32 36 40, 3 blows, 3 of 20: loud",
+    "launcher": "0 34 68, 3 blows, 3 of 20: launch me launcher 0|0 turned 0 9 -, loud",
+    "fireworks": "0 19 38, 3 blows, 3 of 20: launch me fireworks 0|0 turned 0 9 -, loud",
+    "revolver": "0 34 68, 3 blows, 3 of 20: loud",
+    "rifle": "0 8 16, 3 blows, 3 of 20: loud",
+    "sniper": "0 91 182, 3 blows, 3 of 20: loud",
+    "cannon": "0 145 290, 3 blows, nothing: launch me cannon 5|0 turned 0 46 -, loud",
+    "teddy": "11 67 123, 3 blows, 3 of 20: launch me teddy 0|0 turned 0 9 -"
+  },
+  "three people": {
+    "fists": "6: because blow, punch middle 34 2.2|0 me false, noise punch",
+    "bat": "13: because swing, punch middle 100 4.3|0 me true, because swing, punch right 100 4.3|0 me true, because swing, punch left 100 4.3|0 me true, noise whack",
+    "pistol": "0: because shot, punch middle 50 2.8|0.01 me true, loud",
+    "smg": "0: because shot, punch middle 34 2.6|0.03 me true, loud",
+    "shotgun": "0: because shot, punch middle 100 4.98|-0.47 me true, loud",
+    "molotov": "11: launch me molotov 0|0 turned 0 0.65 -",
+    "rocket": "0: launch me rocket 0|0 turned 0 32 -, loud",
+    "flamer": "0: torch middle 1.1|0 me, torch right 1|0.5 me, torch left 1|-0.5 me, loud",
+    "grenade": "11: launch me grenade 0|0 turned 0 0.65 -",
+    "minigun": "32: because shot, punch middle 45 3.2|0.04 me true, loud",
+    "launcher": "0: launch me launcher 0|0 turned 0 0.65 -, loud",
+    "fireworks": "0: launch me fireworks 0|0 turned 0 0.65 -, loud",
+    "revolver": "0: because shot, punch middle 100 4|0.01 me true, loud",
+    "rifle": "0: because shot, punch middle 50 3|0.02 me true, loud",
+    "sniper": "0: because shot, punch middle 100 6|0 me true, loud",
+    "cannon": "0: launch me cannon 0.15|0 turned 0 46 -, loud",
+    "teddy": "11: launch me teddy 0|0 turned 0 0.65 -"
+  },
+  "a soldier": {
+    "fists": "6: because blow, punch soldier 34 2.2|0 me false, noise punch",
+    "bat": "13: because swing, punch soldier 100 4.3|0 me true, noise whack",
+    "pistol": "0: because shot, punch soldier 50 2.8|0.01 me true, loud",
+    "smg": "0: because shot, punch soldier 34 2.6|0.03 me true, loud",
+    "shotgun": "0: because shot, punch soldier 100 4.98|-0.47 me true, loud",
+    "molotov": "11: launch me molotov 0|0 turned 0 0.65 -",
+    "rocket": "0: launch me rocket 0|0 turned 0 32 -, loud",
+    "flamer": "0: torch soldier 1.1|0 me, loud",
+    "grenade": "11: launch me grenade 0|0 turned 0 0.65 -",
+    "minigun": "32: because shot, punch soldier 45 3.2|0.04 me true, loud",
+    "launcher": "0: launch me launcher 0|0 turned 0 0.65 -, loud",
+    "fireworks": "0: launch me fireworks 0|0 turned 0 0.65 -, loud",
+    "revolver": "0: because shot, punch soldier 100 4|0.01 me true, loud",
+    "rifle": "0: because shot, punch soldier 50 3|0.02 me true, loud",
+    "sniper": "0: because shot, punch soldier 200 6|0 me true, loud",
+    "cannon": "0: launch me cannon 0.15|0 turned 0 46 -, loud",
+    "teddy": "11: launch me teddy 0|0 turned 0 0.65 -"
+  },
+  "a friend": {
+    "fists": "6: strike ann 7 2.2|0, flash shout at 1.1|0, noise punch",
+    "bat": "13: strike ann 20 4.3|0, flash shout at 1.1|0, noise whack",
+    "pistol": "0: strike ann 14 2.8|0.01, flash shout at 1.1|0, loud",
+    "smg": "0: strike ann 6 2.6|0.03, flash shout at 1.1|0, loud",
+    "shotgun": "0: strike ann 63 4.98|-0.47, flash shout at 1.1|0, loud",
+    "molotov": "11: launch me molotov 0|0 turned 0 0.65 -",
+    "rocket": "0: launch me rocket 0|0 turned 0 32 -, loud",
+    "flamer": "0: scald ann 2, loud",
+    "grenade": "11: launch me grenade 0|0 turned 0 0.65 -",
+    "minigun": "32: strike ann 5 3.2|0.04, flash shout at 1.1|0, loud",
+    "launcher": "0: launch me launcher 0|0 turned 0 0.65 -, loud",
+    "fireworks": "0: launch me fireworks 0|0 turned 0 0.65 -, loud",
+    "revolver": "0: strike ann 27 4|0.01, flash shout at 1.1|0, loud",
+    "rifle": "0: strike ann 9 3|0.02, flash shout at 1.1|0, loud",
+    "sniper": "0: strike ann 62 6|0, flash shout at 1.1|0, loud",
+    "cannon": "0: launch me cannon 0.15|0 turned 0 46 -, loud",
+    "teddy": "11: launch me teddy 0|0 turned 0 0.65 -"
+  },
+  "a car": {
+    "fists": "6: dent car 1 2.2|0 me, noise bump",
+    "bat": "13: dent car 7 4.3|0 me, noise bump",
+    "pistol": "0: sparks, shootsInto car 1 me, dent car 6 2.8|0.01 me, loud",
+    "smg": "0: sparks, shootsInto car 1 me, dent car 2.5 2.6|0.03 me, loud",
+    "shotgun": "0: sparks, sparks, sparks, sparks, sparks, sparks, sparks, shootsInto car 7 me, dent car 35 4.98|-0.47 me, loud",
+    "molotov": "11: launch me molotov 0|0 turned 0 0.9 -",
+    "rocket": "0: launch me rocket 0|0 turned 0 32 -, loud",
+    "flamer": "0: loud, dent car 2.5 0|0 me",
+    "grenade": "11: launch me grenade 0|0 turned 0 0.9 -",
+    "minigun": "32: sparks, shootsInto car 1 me, dent car 4 3.2|0.04 me, loud",
+    "launcher": "0: launch me launcher 0|0 turned 0 0.9 -, loud",
+    "fireworks": "0: launch me fireworks 0|0 turned 0 0.9 -, loud",
+    "revolver": "0: sparks, shootsInto car 1 me, dent car 12 4|0.01 me, loud",
+    "rifle": "0: sparks, shootsInto car 1 me, dent car 4 3|0.02 me, loud",
+    "sniper": "0: sparks, shootsInto car 1 me, dent car 34 6|0 me, loud",
+    "cannon": "0: launch me cannon 5|0 turned 0 46 -, loud",
+    "teddy": "11: launch me teddy 0|0 turned 0 0.9 -"
+  },
+  "a thing, a tree, a fence and a cart": {
+    "fists": "6: cracks at 0.91|0 0.55 4|0, noise bump",
+    "bat": "13: cracks at 1.33|0 0.55 4|0, smash thing 4.3|0 me, tearDown fence at 1.2|0 4.3|0 boards me, trample cart 4.3|0 me, noise bump",
+    "pistol": "0: sparks, smash thing 2.8|0.01 me, loud",
+    "smg": "0: sparks, smash thing 2.6|0.03 me, loud",
+    "shotgun": "0: sparks, sparks, sparks, sparks, sparks, sparks, sparks, smash thing 4.98|-0.47 me, loud",
+    "molotov": "11: launch me molotov 0|0 turned 0 0.6 -",
+    "rocket": "0: launch me rocket 0|0 turned 0 32 -, loud",
+    "flamer": "0: loud, light tree",
+    "grenade": "11: launch me grenade 0|0 turned 0 0.6 -",
+    "minigun": "32: sparks, smash thing 3.2|0.04 me, loud",
+    "launcher": "0: launch me launcher 0|0 turned 0 0.6 -, loud",
+    "fireworks": "0: launch me fireworks 0|0 turned 0 0.6 -, loud",
+    "revolver": "0: sparks, smash thing 4|0.01 me, loud",
+    "rifle": "0: sparks, smash thing 3|0.02 me, loud",
+    "sniper": "0: sparks, smash thing 6|0 me, loud",
+    "cannon": "0: launch me cannon 0.1|0 turned 0 46 -, loud",
+    "teddy": "11: launch me teddy 0|0 turned 0 0.6 -"
+  },
+  "a cart": {
+    "fists": "6: cracks at 0.91|0 0.55 4|0, noise bump",
+    "bat": "13: cracks at 1.33|0 0.55 4|0, trample cart 4.3|0 me, noise bump",
+    "pistol": "0: trample cart 2.8|0.01 me, loud",
+    "smg": "0: trample cart 2.6|0.03 me, loud",
+    "shotgun": "0: trample cart 4.98|-0.47 me, loud",
+    "molotov": "11: launch me molotov 0|0 turned 0 1.15 -",
+    "rocket": "0: launch me rocket 0|0 turned 0 32 -, loud",
+    "flamer": "0: loud",
+    "grenade": "11: launch me grenade 0|0 turned 0 1.15 -",
+    "minigun": "32: trample cart 3.2|0.04 me, loud",
+    "launcher": "0: launch me launcher 0|0 turned 0 1.15 -, loud",
+    "fireworks": "0: launch me fireworks 0|0 turned 0 1.15 -, loud",
+    "revolver": "0: trample cart 4|0.01 me, loud",
+    "rifle": "0: trample cart 3|0.02 me, loud",
+    "sniper": "0: trample cart 6|0 me, loud",
+    "cannon": "0: launch me cannon 0.65|0 turned 0 46 -, loud",
+    "teddy": "11: launch me teddy 0|0 turned 0 1.15 -"
+  },
+  "a shop window": {
+    "fists": "6: cracks at 0.91|0 0.55 4|0, noise bump",
+    "bat": "13: cracks at 1.33|0 0.55 4|0, noise bump",
+    "pistol": "0: sparks, cracks at 1.15|0 0.9 4|0.01, loud",
+    "smg": "0: sparks, cracks at 1.15|0.01 0.9 4|0.05, loud",
+    "shotgun": "0: sparks, cracks at 1.15|-0.11 0.9 3.98|-0.37, sparks, cracks at 1.15|-0.07 0.9 3.99|-0.25, sparks, cracks at 1.15|0.02 0.9 4|0.05, sparks, cracks at 1.15|0 0.9 4|0.01, sparks, cracks at 1.15|0.02 0.9 4|0.06, sparks, cracks at 1.15|0.12 0.9 3.98|0.43, sparks, cracks at 1.15|0.15 0.9 3.97|0.52, loud",
+    "molotov": "11: launch me molotov 0|0 turned 0 1.15 -",
+    "rocket": "0: launch me rocket 0|0 turned 0 32 -, loud",
+    "flamer": "0: loud",
+    "grenade": "11: launch me grenade 0|0 turned 0 1.15 -",
+    "minigun": "32: sparks, cracks at 1.15|0.01 0.9 4|0.04, loud",
+    "launcher": "0: launch me launcher 0|0 turned 0 1.15 -, loud",
+    "fireworks": "0: launch me fireworks 0|0 turned 0 1.15 -, loud",
+    "revolver": "0: sparks, cracks at 1.15|0 0.9 4|0.01, loud",
+    "rifle": "0: sparks, cracks at 1.15|0.01 0.9 4|0.02, loud",
+    "sniper": "0: sparks, cracks at 1.15|0 0.9 4|0, loud",
+    "cannon": "0: launch me cannon 0.65|0 turned 0 46 -, loud",
+    "teddy": "11: launch me teddy 0|0 turned 0 1.15 -"
+  },
+  "in a shop": {
+    "fists": [
+      "6: because blow, brawl shop 0 34 2.2|0 - - me, noise punch",
+      "21: cracks at 0.91|0 0.55 4|0, noise bump"
+    ],
+    "bat": [
+      "13: because swing, brawl shop 0 100 4.3|0 hurts - me, noise whack",
+      "35: cracks at 1.33|0 0.55 4|0, noise bump"
+    ],
+    "pistol": [
+      "0: because shot, brawl shop 0 50 2.8|0.01 hurts - me, offends shop - true",
+      "15: sparks, tearDown rack at 2.4|0 4|0.01 boards me, tearDown stool at 1.9|0 4|0.01 boards me, offends shop - true"
+    ],
+    "smg": [
+      "0: because shot, brawl shop 0 34 2.6|0.03 hurts - me, offends shop - true",
+      "4: sparks, tearDown rack at 2.4|0 4|0.04 boards me, tearDown stool at 1.9|0 4|0.04 boards me, offends shop - true"
+    ],
+    "shotgun": [
+      "0: because shot, brawl shop 0 100 4.98|-0.47 hurts - me, offends shop - true",
+      "49: sparks, tearDown rack at 2.4|0 3.99|-0.33 boards me, tearDown stool at 1.9|0 3.99|-0.33 boards me, sparks, tearDown rack at 2.4|0 3.98|-0.36 boards me, tearDown stool at 1.9|0 3.98|-0.36 boards me, sparks, tearDown rack at 2.4|0 4|-0.17 boards me, tearDown stool at 1.9|0 4|-0.17 boards me, sparks, tearDown rack at 2.4|0 4|-0.05 boards me, tearDown stool at 1.9|0 4|-0.05 boards me, sparks, tearDown rack at 2.4|0 3.99|0.22 boards me, tearDown stool at 1.9|0 3.99|0.22 boards me, sparks, tearDown rack at 2.4|0 3.98|0.37 boards me, tearDown stool at 1.9|0 3.98|0.37 boards me, sparks, tearDown rack at 2.4|0 3.98|0.35 boards me, tearDown stool at 1.9|0 3.98|0.35 boards me, offends shop - true"
+    ],
+    "molotov": [
+      "11: launch me molotov 0|0 turned 0 0.55 -, offends shop - true",
+      "55: launch me molotov 0|0 turned 0 2.3 -, offends shop - true"
+    ],
+    "rocket": [
+      "0: launch me rocket 0|0 turned 0 0.55 -, offends shop - true",
+      "70: launch me rocket 0|0 turned 0 2.3 -, offends shop - true"
+    ],
+    "flamer": [
+      "0: because blow, brawl shop 0 100 3.4|0 hurts burns me, offends shop - true, kindles at 0.55|0 0 shop me",
+      "5: offends shop - true, kindles at 2.3|0 0 shop me"
+    ],
+    "grenade": [
+      "11: launch me grenade 0|0 turned 0 0.55 -, offends shop - true",
+      "55: launch me grenade 0|0 turned 0 2.3 -, offends shop - true"
+    ],
+    "minigun": [
+      "32: because shot, brawl shop 0 45 3.2|0.04 hurts - me, offends shop - true",
+      "2: sparks, tearDown rack at 2.4|0 4|0.03 boards me, tearDown stool at 1.9|0 4|0.03 boards me, tearDown table at 1.6|0 4|0.03 boards me, offends shop - true"
+    ],
+    "launcher": [
+      "0: launch me launcher 0|0 turned 0 0.55 -, offends shop - true",
+      "32: launch me launcher 0|0 turned 0 2.3 -, offends shop - true"
+    ],
+    "fireworks": [
+      "0: launch me fireworks 0|0 turned 0 0.55 -, offends shop - true",
+      "17: launch me fireworks 0|0 turned 0 2.3 -, offends shop - true"
+    ],
+    "revolver": [
+      "0: because shot, brawl shop 0 100 4|0.01 hurts - me, offends shop - true",
+      "32: sparks, tearDown rack at 2.4|0 4|0.01 boards me, tearDown stool at 1.9|0 4|0.01 boards me, offends shop - true"
+    ],
+    "rifle": [
+      "0: because shot, brawl shop 0 50 3|0.02 hurts - me, offends shop - true",
+      "6: sparks, tearDown rack at 2.4|0 4|0.02 boards me, tearDown stool at 1.9|0 4|0.02 boards me, offends shop - true"
+    ],
+    "sniper": [
+      "0: because shot, brawl shop 0 100 6|0 hurts - me, offends shop - true",
+      "89: sparks, tearDown rack at 2.4|0 4|0 boards me, tearDown stool at 1.9|0 4|0 boards me, offends shop - true"
+    ],
+    "cannon": "Nobody takes it in there",
+    "teddy": [
+      "11: launch me teddy 0|0 turned 0 0.55 -, offends shop - true",
+      "55: launch me teddy 0|0 turned 0 2.3 -, offends shop - true"
+    ]
+  },
+  "out of a car": {
+    "fists": "not in here. 0: because shot, punch somebody 34 2.6|0.03 me true, loud",
+    "bat": "not in here. 0: because shot, punch somebody 34 2.6|0.03 me true, loud",
+    "pistol": "ready. 0: because shot, punch somebody 50 2.8|0.01 me true, loud",
+    "smg": "ready. 0: because shot, punch somebody 34 2.6|0.03 me true, loud",
+    "shotgun": "ready. 0: because shot, punch somebody 100 4.99|-0.31 me true, loud",
+    "molotov": "ready. 11: launch me molotov 0.5|0.92 turned -0.22 4.15 -",
+    "rocket": "ready. 0: launch me rocket 0.5|0.92 turned -0.22 32 -, loud",
+    "flamer": "ready. 0: torch somebody 5|0 me, loud",
+    "grenade": "ready. 11: launch me grenade 0.5|0.92 turned -0.22 4.15 -",
+    "minigun": "ready. 32: because shot, punch somebody 45 3.2|0.04 me true, loud",
+    "launcher": "ready. 0: launch me launcher 0.5|0.92 turned -0.22 4.15 -, loud",
+    "fireworks": "ready. 0: launch me fireworks 0.5|0.92 turned -0.22 4.15 -, loud",
+    "revolver": "ready. 0: because shot, punch somebody 100 4|0.01 me true, loud",
+    "rifle": "ready. 0: because shot, punch somebody 50 3|0.02 me true, loud",
+    "sniper": "ready. 0: because shot, punch somebody 100 6|0 me true, loud",
+    "cannon": "It has its own",
+    "teddy": "ready. 11: launch me teddy 0.5|0.92 turned -0.22 4.15 -"
+  },
+  "camera": {
+    "fists": "null for 0 steps, shakes 0.07",
+    "bat": "null for 0 steps, shakes 0.22",
+    "pistol": "26 for 21 steps, shakes 0.07",
+    "smg": "22 for 21 steps, shakes 0.07",
+    "shotgun": "13 for 21 steps, shakes 0.09",
+    "molotov": "15 for 108 steps, shakes 0.06",
+    "rocket": "32 for 138 steps, shakes 0.3",
+    "flamer": "7.5 for 21 steps, shakes 0.04",
+    "grenade": "16 for 177 steps, shakes 0.06",
+    "minigun": "28 for 21 steps, shakes 0.08",
+    "launcher": "25 for 89 steps, shakes 0.16",
+    "fireworks": "23 for 95 steps, shakes 0.16",
+    "revolver": "28 for 21 steps, shakes 0.08",
+    "rifle": "31 for 21 steps, shakes 0.07",
+    "sniper": "58 for 21 steps, shakes 0.1",
+    "cannon": "46 for 114 steps, shakes 0.3",
+    "teddy": "13 for 260 steps, shakes 0.06"
+  },
+  "numbers": [
+    "id fists, label Fists, verb Punch, every 0.36, lands 0.09, reach 1.3, wide 0.9, most 1, people 34, player 7, car 1, push 2.2, hurts false, breaks false",
+    "id bat, label Bat, verb Swing, every 0.6, lands 0.2, reach 1.9, wide 1.25, most 3, people 100, player 20, car 7, push 4.3, hurts true, breaks true",
+    "id pistol, label Pistol, verb Shoot, every 0.28, lands 0, reach 26, wide 0.14, most 1, people 50, player 14, car 6, push 2.8, hurts true, breaks true, shot bullets, pellets 1, spread 0.02, box 48, most 240",
+    "id smg, label SMG, verb Shoot, every 0.09, lands 0, reach 22, wide 0.14, most 1, people 34, player 6, car 2.5, push 2.6, hurts true, breaks true, shot bullets, pellets 1, spread 0.08, box 90, most 450",
+    "id shotgun, label Shotgun, verb Shoot, every 0.85, lands 0, reach 13, wide 0.1, most 1, people 40, player 9, car 5, push 5, hurts true, breaks true, shot bullets, pellets 7, spread 0.17, box 16, most 80",
+    "id molotov, label Molotov, verb Throw, every 0.9, lands 0.14, reach 15, wide 0.2, most 1, people 0, player 0, car 0, push 0, hurts true, breaks true, shot molotov, pellets 1, spread 0, box 3, most 12, again 3 molotovs for 90",
+    "id rocket, label Rocket, verb Fire, every 1.2, lands 0, reach 32, wide 0.08, most 1, people 0, player 0, car 0, push 0, hurts true, breaks true, shot rocket, pellets 1, spread 0, box 2, most 8, again 2 rockets for 400",
+    "id flamer, label Flamer, verb Burn, every 0.1, lands 0, reach 7.5, wide 0.24, most 6, people 100, player 2, car 2.5, push 3.4, hurts true, breaks false, shot flame, pellets 1, spread 0, box 100, most 300, again Can of fuel for 80",
+    "id grenade, label Grenade, verb Throw, every 0.9, lands 0.14, reach 16, wide 0.2, most 1, people 0, player 0, car 0, push 0, hurts true, breaks true, shot grenade, pellets 1, spread 0, box 3, most 12, again 3 grenades for 150",
+    "id minigun, label Minigun, verb Shoot, every 0.066, lands 0, reach 28, wide 0.14, most 1, people 45, player 5, car 4, push 3.2, hurts true, breaks true, slow 0.85, spins 0.55, tears true, shot bullets, pellets 1, spread 0.07, box 300, most 1200, again 300 for the minigun for 250",
+    "id launcher, label Launcher, verb Fire, every 0.55, lands 0, reach 25, wide 0.12, most 1, people 0, player 0, car 0, push 0, hurts true, breaks true, shot bomb, pellets 1, spread 0, box 6, most 24, again 6 for the launcher for 320",
+    "id fireworks, label Fireworks, verb Light, every 0.3, lands 0, reach 23, wide 0.12, most 1, people 0, player 0, car 0, push 0, hurts false, breaks true, shot party, pellets 1, spread 0, box 10, most 40, again 10 fireworks for 120",
+    "id revolver, label Revolver, verb Shoot, every 0.55, lands 0, reach 28, wide 0.13, most 1, people 100, player 27, car 12, push 4, hurts true, breaks true, shot bullets, pellets 1, spread 0.012, box 48, most 240, eats pistol",
+    "id rifle, label Rifle, verb Shoot, every 0.12, lands 0, reach 31, wide 0.12, most 1, people 50, player 9, car 4, push 3, hurts true, breaks true, shot bullets, pellets 1, spread 0.035, box 60, most 360",
+    "id sniper, label Sniper, verb Shoot, every 1.5, lands 0, reach 58, wide 0.05, most 1, people 100, player 62, car 34, push 6, hurts true, breaks true, shot bullets, pellets 1, spread 0, box 10, most 50, pierces true",
+    "id cannon, label Cannon, verb Fire, every 2.4, lands 0, reach 46, wide 0.06, most 1, people 0, player 0, car 0, push 0, hurts true, breaks true, mounted true, shot shell, pellets 1, spread 0, box 0, most 0",
+    "id teddy, label Boom Bear, verb Throw, every 0.9, lands 0.14, reach 13, wide 0.2, most 1, people 0, player 0, car 0, push 0, hurts true, breaks true, shot teddy, pellets 1, spread 0, box 1, most 3"
+  ],
+  "sums": {
+    "fists": "threat 0, start 0, late 0, most 0 0 0 0, shares with fists",
+    "bat": "threat 1, start 0, late 0, most 0 0 0 0, shares with bat",
+    "pistol": "threat 2, start -1, late 48, most 120 240 480 9999, shares with pistol revolver, takes a box, a weapon to find",
+    "smg": "threat 2, start -1, late -1, most 225 450 900 9999, shares with smg, takes a box, a weapon to find",
+    "shotgun": "threat 2, start -1, late -1, most 40 80 160 9999, shares with shotgun, takes a box, a weapon to find",
+    "molotov": "threat 2, start -1, late -1, most 6 12 24 9999, shares with molotov, thrown, comes down, a weapon to find",
+    "rocket": "threat 2, start -1, late -1, most 4 8 16 9999, shares with rocket, a weapon to find",
+    "flamer": "threat 2, start -1, late -1, most 150 300 600 9999, shares with flamer, a weapon to find",
+    "grenade": "threat 2, start -1, late -1, most 6 12 24 9999, shares with grenade, thrown, comes down, a weapon to find",
+    "minigun": "threat 2, start -1, late -1, most 600 1200 2400 9999, shares with minigun, a weapon to find",
+    "launcher": "threat 2, start -1, late -1, most 12 24 48 9999, shares with launcher, comes down, a weapon to find",
+    "fireworks": "threat 2, start -1, late -1, most 20 40 80 9999, shares with fireworks, comes down, a weapon to find",
+    "revolver": "threat 2, start -1, late -1, most 120 240 480 9999, shares with pistol revolver, takes a box, a weapon to find",
+    "rifle": "threat 2, start -1, late -1, most 180 360 720 9999, shares with rifle, takes a box, a weapon to find",
+    "sniper": "threat 2, start -1, late -1, most 25 50 100 9999, shares with sniper, takes a box, a weapon to find",
+    "cannon": "threat 2, start -1, late -1, most 0 0 0 0, shares with cannon, a weapon to find",
+    "teddy": "threat 2, start -1, late -1, most 2 3 6 9999, shares with teddy, thrown, comes down, a weapon to find"
+  },
+  "wheel": [
+    "1 hands \"Hands\": fists bat",
+    "2 pistols \"Pistols\": pistol revolver",
+    "3 smg \"SMG\": smg",
+    "4 shotgun \"Shotgun\": shotgun",
+    "5 rifles \"Rifles\": rifle",
+    "6 sniper \"Sniper\": sniper",
+    "7 heavy \"Heavy\": minigun rocket launcher flamer fireworks",
+    "8 throw \"Throw\": molotov grenade teddy"
+  ],
+  "the next one": {
+    "fists": "0: bat bat fists pistol fists fists bat teddy fists pistol fists fists",
+    "bat": "0: fists pistol bat pistol fists fists fists fists bat pistol fists fists",
+    "pistol": "1: revolver revolver revolver revolver pistol fists revolver bat revolver teddy pistol fists",
+    "smg": "2: smg shotgun smg shotgun smg fists smg revolver smg revolver smg fists",
+    "shotgun": "3: shotgun rifle shotgun rifle shotgun fists shotgun smg shotgun smg shotgun fists",
+    "molotov": "7: grenade grenade grenade grenade molotov fists teddy fireworks teddy fireworks molotov fists",
+    "rocket": "6: launcher launcher launcher launcher rocket fists minigun minigun minigun minigun rocket fists",
+    "flamer": "6: fireworks fireworks fireworks fireworks flamer fists launcher launcher launcher launcher flamer fists",
+    "grenade": "7: teddy teddy teddy teddy grenade fists molotov molotov molotov molotov grenade fists",
+    "minigun": "6: rocket rocket rocket rocket minigun fists fireworks sniper fireworks sniper minigun fists",
+    "launcher": "6: flamer flamer flamer flamer launcher fists rocket rocket rocket rocket launcher fists",
+    "fireworks": "6: minigun molotov minigun molotov fireworks fists flamer flamer flamer flamer fireworks fists",
+    "revolver": "1: pistol smg pistol smg revolver fists pistol pistol pistol pistol revolver fists",
+    "rifle": "4: rifle sniper rifle sniper rifle fists rifle shotgun rifle shotgun rifle fists",
+    "sniper": "5: sniper minigun sniper minigun sniper fists sniper rifle sniper rifle sniper fists",
+    "cannon": "-1: cannon fists cannon pistol cannon fists cannon fists cannon pistol cannon fists",
+    "teddy": "7: molotov fists molotov pistol teddy fists grenade grenade grenade grenade teddy fists"
+  },
+  "out of the window": "smg rifle pistol revolver shotgun minigun flamer molotov grenade fireworks launcher rocket sniper teddy",
+  "flies on the street": {
+    "fists": "It does not fly",
+    "bat": "It does not fly",
+    "pistol": "It does not fly",
+    "smg": "It does not fly",
+    "shotgun": "It does not fly",
+    "molotov": [
+      "molotov 4.12^2.88 8.45^2.23 off after 56 steps",
+      "throughWindow 12|0 / flash glass 12|0 / spread light 12|0 0 0 1.56 0.05"
+    ],
+    "rocket": [
+      "rocket 8.55^1.15 off after 27 steps",
+      "burst 12|0 wrecks 5.5 pushes 10.5 spreads false pays 0"
+    ],
+    "flamer": "It does not fly",
+    "grenade": [
+      "grenade 4.43^2.93 9.1^1.9 12^0.32 12^0.18 12^0.08 12^0.08 off after 123 steps",
+      "burst 12|0 wrecks 3.4 pushes 7.5 spreads false pays 0"
+    ],
+    "minigun": "It does not fly",
+    "launcher": [
+      "bomb 7.6^1.21 off after 30 steps",
+      "burst 12|0 wrecks 2.7 pushes 6 spreads false pays 0"
+    ],
+    "fireworks": [
+      "party 6.02^1.45 off after 38 steps",
+      "show party 3.8 / throughWindow 12|0 / burst 12|0 wrecks 0 pushes 3.8 spreads false pays 0 / spread catches 12|0 0 0 4 0"
+    ],
+    "revolver": "It does not fly",
+    "rifle": "It does not fly",
+    "sniper": "It does not fly",
+    "cannon": [
+      "shell off after 12 steps",
+      "burst 12|0 wrecks 4.6 pushes 9 spreads false pays 0 pierces 2.2"
+    ],
+    "teddy": [
+      "teddy 3.48^2.74 7.15^2.72 10.82^0.83 12^0.27 12^0.14 12^0.08 12^0.08 12^0.08 12^0.08 12^0.08 off after 210 steps",
+      "burst 12|0 wrecks 6.5 pushes 12 spreads false pays 0"
+    ]
+  },
+  "flies in a shop": {
+    "fists": "It does not fly",
+    "bat": "It does not fly",
+    "pistol": "It does not fly",
+    "smg": "It does not fly",
+    "shotgun": "It does not fly",
+    "molotov": ["molotov 4.12^2.88 8.45^2.23 off after 56 steps", ""],
+    "rocket": ["rocket 8.55^1.15 off after 27 steps", "boom 12|0 size usual"],
+    "flamer": "It does not fly",
+    "grenade": [
+      "grenade 4.43^2.93 9.1^1.9 12^0.32 12^0.18 12^0.08 12^0.08 off after 123 steps",
+      "boom 12|0 size usual"
+    ],
+    "minigun": "It does not fly",
+    "launcher": ["bomb 7.6^1.21 off after 30 steps", "boom 12|0 size usual"],
+    "fireworks": [
+      "party 6.02^1.45 off after 38 steps",
+      "boom 12|0 size 3.8 / spread catches 12|0 0 77 4 0"
+    ],
+    "revolver": "It does not fly",
+    "rifle": "It does not fly",
+    "sniper": "It does not fly",
+    "cannon": ["shell off after 12 steps", "boom 12|0 size usual"],
+    "teddy": [
+      "teddy 3.48^2.74 7.15^2.72 10.82^0.83 12^0.27 12^0.14 12^0.08 12^0.08 12^0.08 12^0.08 12^0.08 off after 210 steps",
+      "boom 12|0 size 9"
+    ]
+  },
+  "shots": {
+    "bullets": "wide 2.6, lies 0, high 2.81 3.25 0.93",
+    "molotov": "wide 2.6, lies 0, high 2.81 3.25 0.93",
+    "rocket": "wide 5.5, lies 0, high 2.81 3.25 0.93",
+    "flame": "wide 2.6, lies 0, high 2.81 3.25 0.93",
+    "grenade": "wide 3.4, lies 1.2, high 2.81 3.25 0.93",
+    "bomb": "wide 2.7, lies 0, high 1.61 1.55 0.41",
+    "party": "wide 1.2, lies 0, high 1.61 1.55 0.41",
+    "shell": "wide 4.6, lies 0, high 2.81 3.25 0.93",
+    "teddy": "wide 6.5, lies 2.4, high 2.81 3.25 0.93"
+  },
+  "put away": {
+    "fists": "It does not fly",
+    "bat": "It does not fly",
+    "pistol": "It does not fly",
+    "smg": "It does not fly",
+    "shotgun": "It does not fly",
+    "molotov": "after 0.7 1.3 1.9 2.3",
+    "rocket": "after 0 0.3 0.7 1.3 1.9 2.3",
+    "flamer": "It does not fly",
+    "grenade": "after 0.7 1.3 1.9 2.3",
+    "minigun": "It does not fly",
+    "launcher": "after 0 0.3 0.7 1.3 1.9 2.3",
+    "fireworks": "after 0 0.3 0.7 1.3 1.9 2.3",
+    "revolver": "It does not fly",
+    "rifle": "It does not fly",
+    "sniper": "It does not fly",
+    "cannon": "after 0 0.3 0.7 1.3 1.9 2.3",
+    "teddy": "after 1.9 2.3"
+  },
+  "ten thousand parts": {
+    "bullets": 1248,
+    "smg": 115,
+    "-": 5037,
+    "pistol": 315,
+    "health": 1068,
+    "crate": 611,
+    "launcher": 31,
+    "rocket": 49,
+    "armour": 460,
+    "molotov": 268,
+    "shotgun": 188,
+    "revolver": 146,
+    "sniper": 33,
+    "grenade": 219,
+    "flamer": 37,
+    "fireworks": 104,
+    "rifle": 61,
+    "minigun": 10
+  },
+  "where": {
+    "first": "bullets smg - pistol - health bullets health - health health bullets crate120 - - crate90 - health - bullets crate150 bullets - pistol launcher rocket health health - - crate100 - - - bullets bullets - health crate110 armour",
+    "all": 3527767935
+  },
+  "close to home": "shotgun flamer shotgun shotgun fireworks fireworks grenade pistol fireworks molotov shotgun pistol"
+}
