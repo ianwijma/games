@@ -20,12 +20,17 @@ export interface Spot {
   b: number;
 }
 
-/** A floor of a hotel. `house`: which hotel of its island. */
-export function floorOf({ house = 12, level = 1, style = "motel" as HotelStyle | null } = {}) {
+/** A floor of a hotel. `house`: which building of its island that is, so there is one with the same number on every other island. */
+export function floorOf({
+  island = 0,
+  house = 12,
+  level = 1,
+  style = "motel" as HotelStyle | null,
+} = {}) {
   const kind = { id: "paper", goods: [], guests: [0, 0], staff: [0, 0] };
   const at = { x: 100, y: 200, ux: 0.6, uy: -0.8, wide: 24, deep: 20, seed: 4200 + level };
   const mall = { level, ...(style && { hotel: { site: { style } } }) };
-  const own = { key: `0:${house}:${level}`, house: { island: 0, index: house } };
+  const own = { key: `${island}:${house}:${level}`, house: { island, index: house } };
   return { ...own, kind, mall, ...at } as unknown as Unit;
 }
 export const FLOOR = floorOf();

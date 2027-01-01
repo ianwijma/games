@@ -238,13 +238,15 @@ describe("who hears it", () => {
   });
 
   test("counts all floors of one hotel, whoever it was, and not those of another", () => {
-    const [up, far] = [floorOf({ level: 2 }), floorOf({ house: 13 })];
     const same = paperHotel(ROOMS);
-    same.robs(other, same.guest("bo"), up);
+    same.robs(other, same.guest("bo"), floorOf({ level: 2 }));
     expect(isHeard(same.robs(soon))).toBe(true);
-    const apart = paperHotel(ROOMS);
-    apart.robs(other, apart.ann, far);
-    expect(isHeard(apart.robs(soon))).toBe(false);
+    // The second one has the same number as this hotel, and is on another island.
+    for (const where of [{ house: 13 }, { island: 1 }]) {
+      const apart = paperHotel(ROOMS);
+      apart.robs(other, apart.ann, floorOf(where));
+      expect(isHeard(apart.robs(soon)), JSON.stringify(where)).toBe(false);
+    }
   });
 
   test("forgets it as soon as a room is worth something again", () => {
