@@ -72,4 +72,4 @@ one from before the refactor. What the refactor did is repaired before it is cal
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Drive into the side of a moving train, and the car flies off and burns     | No. `takesAlong` in `play/tracks.ts` is the same, word for word     |
 | The police lose you at once when you get away                              | No. That is decision 58 of the game. A cooldown there is a wish now |
-| A car that goes down the tracks of the train looks as if it is upside down | Being looked at                                                     |
+| A car that goes down the tracks of the train looks as if it is upside down | No. It does the same on the site from before the refactor           |
