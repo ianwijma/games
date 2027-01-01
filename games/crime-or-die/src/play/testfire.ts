@@ -130,11 +130,22 @@ export function paperFire() {
     deep: number,
   ): Unit => {
     const [x, y] = inHouse(h, from, back);
-    const own = { key: `${h.island}:${h.index}:${n}`, kind: { id: "paper" }, face: "front", seed: n };
+    const own = {
+      key: `${h.island}:${h.index}:${n}`,
+      kind: { id: "paper" },
+      face: "front",
+      seed: n,
+    };
     return { ...own, house: h, ...{ x, y, ux: h.ux, uy: h.uy, wide, deep } } as unknown as Unit;
   };
   const floors = (house: House, levels: number) =>
-    floorsOf({ house, levels, seed: 7, zone: "downtown", title: { name: "Paper" } } as unknown as Mall);
+    floorsOf({
+      house,
+      levels,
+      seed: 7,
+      zone: "downtown",
+      title: { name: "Paper" },
+    } as unknown as Mall);
   const up = floors(mall, 3) as [Unit, Unit, Unit];
   const units = {
     // Two floors of five squares by four, and one of five by eight. Behind the first two there is only wall.
@@ -161,7 +172,10 @@ export function paperFire() {
     M0: {
       // A vault, in which nothing burns through.
       walls: [{ a0: 14, a1: 14 + WALL, b0: 9, b1: 14, steel: true }],
-      lifts: [stairs(1, { a: 5, b: 5 }, { a: 13, b: 3 }), stairs(2, { a: 17, b: 3 }, { a: 3, b: 11 })],
+      lifts: [
+        stairs(1, { a: 5, b: 5 }, { a: 13, b: 3 }),
+        stairs(2, { a: 17, b: 3 }, { a: 3, b: 11 }),
+      ],
       // The first stairs themselves: of concrete.
       counters: [{ a0: 6.5, a1: 8.5, b0: 3.7, b1: 4.5 }],
     },
@@ -172,7 +186,10 @@ export function paperFire() {
         { a0: 4, a1: 20, b0: 0, b1: WALL },
       ],
       walls: [{ a0: 4, a1: 4 + WALL, b0: 9, b1: 13.8 }],
-      lifts: [stairs(0, { a: 13, b: 3 }, { a: 5, b: 5 }), stairs(2, { a: 7, b: 9 }, { a: 15, b: 9 })],
+      lifts: [
+        stairs(0, { a: 13, b: 3 }, { a: 5, b: 5 }),
+        stairs(2, { a: 7, b: 9 }, { a: 15, b: 9 }),
+      ],
       door: 4,
     },
     // To a floor that is not there.

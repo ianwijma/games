@@ -214,7 +214,13 @@ describe("a flame", () => {
     expect(p.spread.blazes).toEqual([
       {
         ...{ x: near(x), y: near(y), h: 0, high: 3, size: 4, since: 777 },
-        ...{ house: units.M0.house, left: Number.POSITIVE_INFINITY, water: 1, calls: 75, engines: 1 },
+        ...{
+          house: units.M0.house,
+          left: Number.POSITIVE_INFINITY,
+          water: 1,
+          calls: 75,
+          engines: 1,
+        },
       },
     ]);
     const [blaze] = p.spread.blazes;
@@ -774,7 +780,7 @@ describe("to another floor and another shop", () => {
 
 describe("when the last flame of a shop is out", () => {
   /** So many of its twenty squares are black. */
-  const after = (many: number) => {
+  const leaves = (many: number) => {
     const all = squares(units.A);
     for (const s of all.slice(0, many - 1)) p.stands.take(s.key, 0, 0);
     p.dice(0);
@@ -785,17 +791,17 @@ describe("when the last flame of a shop is out", () => {
     return told().did;
   };
   test("and eleven of twenty squares are black, it is a ruin without windows that is open to the street", () => {
-    expect(after(11)).toEqual([
+    expect(leaves(11)).toEqual([
       ...["tear front of A as ash by me", "gone front of A"],
       "gone A glass 2,0.1",
     ]);
   });
   test("and with ten of them it is not", () => {
-    expect(after(10)).toEqual([]);
+    expect(leaves(10)).toEqual([]);
   });
   test("one that is open already only loses its windows", () => {
     p.stands.take("front:0:0:0", 0, 0);
-    expect(after(15)).toEqual(["gone A glass 2,0.1"]);
+    expect(leaves(15)).toEqual(["gone A glass 2,0.1"]);
   });
   test("not as long as something burns in there, and what burns in another shop does not count", () => {
     p.dice(0);
@@ -923,7 +929,10 @@ describe("with nobody around", () => {
     for (const f of p.spread.all) f.left = 1e6;
     const [blaze] = p.spread.blazes;
     if (!blaze) throw new Error("No fire");
-    Object.assign(p.town.guests[0]?.hero ?? {}, { x: blaze.x + metres * 0.6, y: blaze.y - metres * 0.8 });
+    Object.assign(p.town.guests[0]?.hero ?? {}, {
+      x: blaze.x + metres * 0.6,
+      y: blaze.y - metres * 0.8,
+    });
     p.flow.now += already;
     p.news();
   };

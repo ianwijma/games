@@ -16,7 +16,12 @@
     "A 1_0": { "A glass 2,0.1": 11, "front of A": 165, "A wall 4.6,0.1": 165 },
     "A 1_1": { "A wall 3.7,4": 32, "A wall 2.3,4": 42 },
     "A 1_3": { "A stuff 2.9,6": 14, "front of A": 94, "A wall 4,7.9": 94, "A wall 2.4,7.9": 216 },
-    "A 3_3": { "A stuff 6.7,7": 14, "front of A": 182, "A wall 7.2,7.9": 182, "A wall 5.6,7.9": 197 },
+    "A 3_3": {
+      "A stuff 6.7,7": 14,
+      "front of A": 182,
+      "A wall 7.2,7.9": 182,
+      "A wall 5.6,7.9": 197
+    },
     "A 4_1": { "front of A": 95, "A wall 9.5,4": 95, "A wall 9.5,2.4": 222 },
     "C 4_7": {
       "front of C": 116,
