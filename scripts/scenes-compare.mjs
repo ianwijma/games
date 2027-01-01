@@ -22,6 +22,7 @@ import { join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs, promisify } from "node:util";
+import { DOOR, keepsDoor } from "../games/crime-or-die/src/scenes/doorfiles.mjs";
 
 const { existsSync, readdirSync, readFileSync, rmSync } = fs;
 const ROOT = resolve(import.meta.dirname, "..");
@@ -72,7 +73,7 @@ export function madeOf(root, base) {
   const all = readdirSync(join(root, SCENES), { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile() && !/\.(md|test\.ts)$/.test(f.name))
     .map((f) => relative(join(root, SCENES), join(f.parentPath, f.name)))
-    .filter((f) => !(own && f === "door.ts"))
+    .filter((f) => !(own && DOOR.includes(f)))
     .sort();
   const hash = createHash("sha256");
   for (const f of all) hash.update(`${f}\0`).update(readFileSync(join(root, SCENES, f)));
@@ -127,7 +128,9 @@ function prepare(root, base) {
     fs.renameSync(to, old);
   }
   fs.cpSync(join(root, SCENES), to, { recursive: true });
-  if (existsSync(join(old, "door.ts"))) fs.copyFileSync(join(old, "door.ts"), join(to, "door.ts"));
+  keepsDoor(to, (file) =>
+    existsSync(join(old, file)) ? readFileSync(join(old, file), "utf8") : undefined,
+  );
 }
 
 /** Plays all scenes of a side in fresh processes. Undefined: one of them went wrong. A scene that stops is no error, its film says so. */
@@ -259,7 +262,7 @@ export async function onlyPathsChanged(was, is) {
     return [...own, ...each];
   };
   const [a, b] = [was, is].map((text) => {
-    const file = ts.createSourceFile("door.ts", text, ts.ScriptTarget.ESNext);
+    const file = ts.createSourceFile(DOOR[0], text, ts.ScriptTarget.ESNext);
     const names = [];
     let [rest, end] = ["", 0];
     for (const s of file.statements) {
@@ -276,8 +279,9 @@ export async function onlyPathsChanged(was, is) {
   return a.errors === 0 && isDeepStrictEqual(a, b);
 }
 /**
- * What the pull request changes of the lock and of the scenes. `lock`: files that decide what "the same" means. `quiet`: the door is one
- * of those, but only its paths changed, so it is not in the list. `edited`: scenes that were there already, by the name of their file.
+ * What the pull request changes of the lock and of the scenes. `lock`: files that decide what "the same" means. `quiet`: files of the door
+ * are those too, but of these only paths changed, so they are not in that list. `edited`: scenes that were there already, by the name of
+ * their file.
  */
 async function changesIn(root, base, commit) {
   const diff = git(root, "diff", "--name-status", "--no-renames", "-z", commit).split("\0");
@@ -287,13 +291,14 @@ async function changesIn(root, base, commit) {
   const edited = all
     .filter(({ how, file }) => how !== "A" && file.startsWith(`${SCENES}/`) && !isLock(file))
     .map(({ file }) => file.slice(SCENES.length + 1).replace(/\.ts$/, ""));
-  const [door, now] = [`${SCENES}/door.ts`, join(root, SCENES, "door.ts")];
-  const quiet =
-    files.includes(door) &&
-    has(base, door) &&
-    existsSync(now) &&
-    (await onlyPathsChanged(git(base, "show", `HEAD:${door}`), readFileSync(now, "utf8")));
-  return { lock: quiet ? files.filter((f) => f !== door) : files, quiet, edited };
+  const quiet = [];
+  for (const name of DOOR) {
+    const [file, now] = [`${SCENES}/${name}`, join(root, SCENES, name)];
+    if (!files.includes(file) || !has(base, file) || !existsSync(now)) continue;
+    const was = git(base, "show", `HEAD:${file}`);
+    if (await onlyPathsChanged(was, readFileSync(now, "utf8"))) quiet.push(name);
+  }
+  return { lock: files.filter((f) => !quiet.some((n) => f === `${SCENES}/${n}`)), quiet, edited };
 }
 
 /** Plays and compares both sides, and gives everything that there is to say. */
@@ -348,7 +353,7 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
     }
   }
   if (head?.unused.length > 0) {
-    const text = `MOVED in door.ts has rules that found nothing:\n  ${head.unused.join("\n  ")}`;
+    const text = `MOVED in the door has rules that found nothing:\n  ${head.unused.join("\n  ")}`;
     wrong.push(["The door", text]);
   }
 
@@ -389,7 +394,7 @@ export function tellAll({ wrong, open, played, same, fresh, lock, quiet, edited 
       ? `Not the same as the base: ${wrong.map(([name]) => name).join(", ")}`
       : `The same as the base: ${same} scenes${fresh > 0 ? `. New, so NOT compared: ${fresh}` : ""}`;
   const lines = [`Played: ${played.base} on the base, ${played.head} on the pull request.`];
-  if (quiet) lines.push("door.ts: only import paths changed.");
+  for (const name of quiet) lines.push(`${name}: only import paths changed.`);
   for (const name of edited) lines.push(`scene changed: ${name}`);
   if (wrong.length > 0 && !strict) {
     lines.push("This branch has no `refactor` in its name, so this only reports.");
