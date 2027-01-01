@@ -1,7 +1,7 @@
 /**
  * What half of the game asks about the army, that comes at heat 6 (feedback 228 to 235): who is a soldier, how each of them shoots and what
  * they wear, and what a tank is, also that of a player. What the army itself does is in `features/army/`, and how a squad drives and walks in
- * `patrol.ts`, the same as for the police. Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
+ * `patrol.ts` and `patrol/`, the same as for the police. Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
  */
 import { turnTo } from "../drive/car";
 import { type ArmId, numberOfArm } from "../people/arms";

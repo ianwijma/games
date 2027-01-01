@@ -3,7 +3,7 @@
  */
 import { blast, hasHeft } from "../../drive/heft";
 import { BOOM } from "../../play/bang";
-import { PATROL } from "../../play/patrol";
+import { PATROL } from "../../play/officer";
 import type { Happenings } from "../happening";
 import type { ThisPage } from "./piece";
 

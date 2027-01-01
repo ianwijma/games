@@ -14,7 +14,7 @@ import type { Hero } from "../guest";
 import type { Kerb } from "../kerb";
 import { chanceOf } from "../law";
 import type { Loose } from "../loose";
-import { PATROL } from "../patrol";
+import { PATROL } from "../officer";
 import type { Premises } from "../premises";
 import type { Town } from "../town";
 import { SHIP } from "../vessel";
