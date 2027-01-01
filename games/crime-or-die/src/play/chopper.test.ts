@@ -5,8 +5,9 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { ARMS, numberOfArm } from "../people/arms";
 import { type Flying, HIGH, LIGHT } from "./chopper";
-import { AIR, ALL_OUT, ARMOUR, FORCES, LASTS, MOST_HEAT, PAYS, WAR, WORSE } from "./law";
+import { AIR, ALL_OUT, FORCES, LASTS, MOST_HEAT, PAYS, WAR, WORSE } from "./law";
 import type { Loose } from "./loose";
+import { ARMOUR } from "./policecars";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 

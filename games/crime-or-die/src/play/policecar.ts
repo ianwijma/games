@@ -1,0 +1,37 @@
+/**
+ * What one line of the list of police cars is: something that the police, the FBI or the army drive. Only types, and it knows none of the
+ * lines: the list of them is in `policecars.ts`. How big one is and how fast it goes is in `drive/vehicles.ts`, and how it looks in
+ * `draw/vehicles.ts`, both under the same name.
+ */
+import type { CREW } from "../people/folk";
+
+/** Whose it is. That also says who shoots out of its window. */
+export type Side = "police" | "fbi" | "army";
+
+interface Theirs {
+  /** As in `FLEET`. */
+  name: string;
+  side: Side;
+  /** Which part of a blow, a bullet or an explosion gets through. Without it: all of it. */
+  armour?: number;
+  /** The same for an explosion alone, where that is another part. */
+  blast?: number;
+  /** It goes on driving into somebody, and does not wait for its turn. */
+  rams?: true;
+}
+/** One that comes over the road. */
+interface Sent extends Theirs {
+  /** Who sits in it then. The first one drives. */
+  crew: readonly (keyof typeof CREW)[];
+  /**
+   * How many of these are after one player at this heat. Of the list the first one is sent that there are not enough of. Without it: it does
+   * not come by itself, and something else sends it.
+   */
+  many?: (heat: number) => number;
+}
+/** One that something else puts there, with its own crew. So it cannot have a `many`: it would come over the road without anybody in it. */
+interface Put extends Theirs {
+  crew?: never;
+  many?: never;
+}
+export type PoliceCar = Sent | Put;

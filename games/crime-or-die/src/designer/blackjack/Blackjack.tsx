@@ -44,6 +44,7 @@ import { Card, type CasinoProps, Chips, Clock, dollars } from "../casinoparts";
 import { useComfort } from "../comfort";
 import { loudNow } from "../loud";
 import { Party } from "../party";
+import { gained } from "../winwords";
 import { casinoLook, casinoScenery, clayOf, rackOf, STRAIGHT, valuesOf } from "./look";
 import "../cardtable.css";
 import "./table.css";
@@ -417,7 +418,7 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
           </button>
         </>
       )}
-      <Party table={party} />
+      <Party table={party} says={gained} />
     </div>
   );
 }

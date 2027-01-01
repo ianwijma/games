@@ -1,6 +1,6 @@
 /**
  * Where somebody can sit down to play: the stools before the machines of a casino or an arcade, exactly where
- * `draw/gamethings.ts` draws them. At which things a game is played, and with which stools, it says itself in `games/`. Pure.
+ * `draw/games/` draws them. At which things a game is played, and with which stools, it says itself in `games/`. Pure.
  */
 import type { ThingName } from "../shops/kind";
 import type { Room } from "../shops/room";

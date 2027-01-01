@@ -66,7 +66,7 @@ costs, is in the comment at the top of the file with the types.
 | List                   | What is in it                                                                                   | Its types                                  | Now  |
 | ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ | ---- |
 | `play/systems.ts`      | The order of a step, who steers, a new day (`DAYS`, `HEIRS`), and the classes of `town.systems` | The same file                              | Full |
-| `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing                      | The same file. A class: `room/pagetown.ts` | Full |
+| `room/pagesystems.ts`  | The step, picture, break and night of a page. `PAGE_CLASSES`: what it sends instead of doing    | The same file. A class: `room/pagetown.ts` | Full |
 | `room/parts.ts`        | What a page hears of each feature, in three orders: `LIST` (bytes), `GATHERS` and `HEARS`       | `room/part.ts`                             | Full |
 | `room/handlers.ts`     | What the owner's device does with a report, by its name                                         | `room/handler.ts`                          | Full |
 | `room/roundparts.ts`   | What features keep in the head and the save of a round, and who does what first in a tick of it | `room/roundpart.ts`                        | Full |
@@ -113,7 +113,7 @@ them side by side.
 | --------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Casino games                | Rules: one definition, a line in `casino/games.ts` and `makers.ts`. The rest: by name  | The same for the screen, the sound and the furniture          |
 | Kinds of shop               | Six files by sector in `shops/kinds/`, and one list in a fixed order: `shops/kinds.ts` | The same                                                      |
-| Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                             | One file and one line                                         |
+| Jobs for the group          | One file, a line in `play/jobs.ts`, and a picture in `room/`                           | The same                                                      |
 | Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                | One file and one line                                         |
 | Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                       | The same                                                      |
 | Phone apps                  | One file and one line, in `room/apps.tsx` or `designer/ownapps.tsx`                    | The same                                                      |

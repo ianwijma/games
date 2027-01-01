@@ -11,6 +11,9 @@
  * 5. Does its dealer hide a card, or does a bet fit that comes too late? Then also `hides` in here, and `cheats` in the class. **These two
  *    the compiler cannot name,** because a game may go without.
  *
+ * **Then what somebody sees and hears of it:** three sister lists, that each say at the top what goes in there. Without a line in one of them the
+ * compiler is red: `designer/panels.ts` (the panel, and what the coins say), `sound/tables.ts`, and `draw/gamethings.ts` (how it stands in a room).
+ *
  * - **It stays light.** The sound and the screen ask it in every picture. So it takes what a page shows of the game as a type, and never the
  *   class that plays it: that one brings its engine along.
  * - **`V` is what a page shows of it.** A game that is played in another way in every kind of house has more of them: `LiarView | OpenView`.
@@ -23,7 +26,7 @@ import type { Takings } from "./takings";
 
 /** A machine or a table that it is played at, as it stands in a room. */
 export interface PlayedAt {
-  /** Exactly where `draw/gamethings.ts` draws them. */
+  /** Exactly where `draw/games/<game>.ts` draws them: `draw/gamethings.test.ts` holds both. */
   stools: readonly Stool[];
   /** There are no stools: they stand at it. */
   stands?: boolean;

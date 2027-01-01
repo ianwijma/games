@@ -263,21 +263,22 @@ A world that was saved before there were police has them at normal.
 
 ## How it is made
 
-| File                | What                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------ |
-| `play/law.ts`       | The numbers, and what somebody's own screen has to know: heat, the circle, the bar   |
-| `play/police.ts`    | Who saw what, who calls, heat, the search, the arrest, and how many patrol cars come |
-| `play/patrol.ts`    | One patrol car with its two officers: driving, running, shooting, standing guard     |
-| `play/blocks.ts`    | Which bridge is closed, and where spikes lie                                         |
-| `play/chopper.ts`   | The helicopter and its light                                                         |
-| `play/cutters.ts`   | Their boats: when they come, how they steer, who they hold on to and shoot at        |
-| `play/chase.ts`     | The hands at the wheel: where to steer, when to brake, and backing out of a corner   |
-| `traffic/ways.ts`   | A way over the lanes from one spot to another, and where somebody is a bit later     |
-| `play/floor.ts` etc | What an officer sees in a shop and how they walk there. `stationfloor.ts`: a station |
-| `shops/shift.ts`    | The officers in a station who go after somebody                                      |
-| `draw/law.ts`       | Their lights, the spikes, sparks from the rims, and what the maps show               |
-| `designer/law.tsx`  | What the screen says                                                                 |
-| `sound/ears.ts` etc | Who dials, the sirens and the rotor: see [sound.md](sound.md)                        |
+| File                 | What                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `play/law.ts`        | The numbers, and what somebody's own screen has to know: heat, the circle, the bar   |
+| `play/police.ts`     | Who saw what, who calls, heat, the search, the arrest, and how many patrol cars come |
+| `play/patrol.ts`     | One patrol car with its two officers: driving, running, shooting, standing guard     |
+| `play/policecars.ts` | What they drive, in the order in which it comes. A file for each: `play/policecars/` |
+| `play/blocks.ts`     | Which bridge is closed, and where spikes lie                                         |
+| `play/chopper.ts`    | The helicopter and its light                                                         |
+| `play/cutters.ts`    | Their boats: when they come, how they steer, who they hold on to and shoot at        |
+| `play/chase.ts`      | The hands at the wheel: where to steer, when to brake, and backing out of a corner   |
+| `traffic/ways.ts`    | A way over the lanes from one spot to another, and where somebody is a bit later     |
+| `play/floor.ts` etc  | What an officer sees in a shop and how they walk there. `stationfloor.ts`: a station |
+| `shops/shift.ts`     | The officers in a station who go after somebody                                      |
+| `draw/law.ts`        | Their lights, the spikes, sparks from the rims, and what the maps show               |
+| `designer/law.tsx`   | What the screen says                                                                 |
+| `sound/ears.ts` etc  | Who dials, the sirens and the rotor: see [sound.md](sound.md)                        |
 
 - **Only the owner's device thinks about it.** The town there has the police in it, as it has the ambulance. Pages see patrol
   cars as loose cars and officers as people on the street, so nothing new moves over the wire.

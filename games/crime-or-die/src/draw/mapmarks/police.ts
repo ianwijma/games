@@ -2,6 +2,7 @@
  * The police on the maps. Everybody of them that whoever plays can see close by is only on the small map, and so are the spikes on the road.
  * The order between them, with the army and the helicopter, is in `mapmarks.ts`.
  */
+import { ofPolice } from "../../play/policecars";
 import type { Pin } from "../bigmap";
 import { AMBER } from "../law";
 import { busy, lawAt } from "../lawmark";
@@ -16,9 +17,7 @@ export const sirens = {
 export const patrols = {
   id: "patrols",
   spots: ({ flow }) =>
-    flow.bodies
-      .filter((b) => b.vehicle?.name.startsWith("patrol") && b.stop !== null)
-      .map((b) => lawAt(b)),
+    flow.bodies.filter((b) => ofPolice(b.vehicle?.name) && b.stop !== null).map((b) => lawAt(b)),
   small: { shows: "near" },
 } satisfies MarkPart;
 
