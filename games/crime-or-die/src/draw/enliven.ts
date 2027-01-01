@@ -50,6 +50,8 @@ export function enliven(me: Viewed, view: Bounds, floor: number): boolean {
   alive.hall = me.play?.hall ?? null;
   alive.sea = me.play?.town.sea ?? null;
   flow.advance(me.moment, view);
+  // Not before the traffic: that works for so many milliseconds of the picture, and `park` can use up some of those. No test sees it,
+  // because their clock stands still.
   park(me, me.play);
   // At the moment of the last step, as whoever stands on it.
   alive.sails = me.play?.town.ships.clock ?? null;
