@@ -1,7 +1,7 @@
 /**
  * The mats of the chop shops in the list of who buys stolen things: behind those of the harbour and before those of the boats, with what the
  * map says of each. The chop shops are those of a small city, and the harbour beside them is on paper: `testdealers.ts`. All the others:
- * `mats.test.ts`. Where a chop shop can be: `chops.test.ts`.
+ * `mats.test.ts`. Where a chop shop can be: `play/chops.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";

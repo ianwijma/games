@@ -1,6 +1,6 @@
 /**
  * Who buys the car or the boat that they sit in, and what is on it. And straight to the closest one of a kind, to try it. What they pay:
- * `dealers.ts`. No screen.
+ * `rules.ts`. No screen.
  */
 import { speedOf } from "../../drive/car";
 import { isBoat } from "../../drive/vehicles";

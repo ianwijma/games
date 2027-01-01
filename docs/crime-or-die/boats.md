@@ -280,7 +280,8 @@ What is only for the boats that somebody can take is in `features/boats/`:
 - The races are a feature with a folder of its own, `features/races/`. There `rules-course.ts` is the lap: its marks, and when somebody is
   past one. `rules.ts` runs a race, only on the owner's device, and steers the boats of the game. Every page gets a `RaceSight` of its own,
   and `draw.ts` and `hud.tsx` show it. What both maps point out is in `marks.ts`.
-- `play/docks.ts` finds the piers where somebody buys boats, from the map alone. What they pay is in `play/dealers.ts`.
+- Who buys boats is in `features/dealers/`, with who buys cars: `rules-docks.ts` finds the piers, from the map alone, and what they pay is in
+  `rules.ts`.
 - `draw/boats.ts` draws them, `draw/racers.ts` those that race and `draw/yachts.ts` the two yachts. Boats at the piers are drawn the same
   way, so nothing changes when somebody takes one. Their dice are steps of one byte for that, as on the wire: see `berthDice`.
 - `drive/boatseats.ts` says where the seats are, and where on deck somebody lies or stands. `draw/crews.ts` draws who is there. How many

@@ -1,6 +1,9 @@
-/** What a parked car is called in the town that somebody wants today, in `Loose.from`, and how big the circle is that it stands in. What is wanted is in `features/dealers/`. */
+/**
+ * The cars that somebody wants today, for who only has to know that a car is one, or about where it stands. The list itself is in
+ * `features/dealers/`.
+ */
 
-/** Metres from the middle of that circle to its edge. */
+/** Metres from the middle of the circle that everybody sees to its edge. */
 export const AROUND = 90;
 
 /** What the parked one is called in the town, in `Loose.from`. And which one of the list that is, or -1. */

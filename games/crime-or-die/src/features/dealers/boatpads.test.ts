@@ -1,6 +1,6 @@
 /**
  * Who buys boats, on the town alone: what of its piers, its water and its cranes counts for where they are. The sea is made by hand: see
- * `testsea.ts`. Along a quay on paper: `rules-docks.test.ts`.
+ * `play/town/testsea.ts`. Along a quay on paper: `rules-docks.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { start } from "../../play/town/testsea";

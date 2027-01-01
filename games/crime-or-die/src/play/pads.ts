@@ -1,4 +1,7 @@
-/** A mat on the ground or on the water where somebody buys what was stolen: what the town, the maps, the drawing and the jobs know of it. Who buys there, and what they pay, is in `features/dealers/`. */
+/**
+ * A mat on the ground or on the water where somebody buys what was stolen: what the town, the maps, the drawing and the jobs know of it. Who
+ * buys there, and what they pay, is in `features/dealers/`.
+ */
 import type { Machine } from "../traffic/atwork";
 import type { Front } from "./chops";
 
@@ -22,5 +25,5 @@ export interface Pad {
 }
 /** How far from its middle a mat still counts, in metres. */
 export const MAT = 3.4;
-/** The press closes, and the cube comes out. The shed swallows a lorry. */
+/** Seconds until a press is closed, and until the cube comes out. */
 export const [CLOSE, CUBE] = [2.6, 4.2];

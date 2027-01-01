@@ -11,6 +11,7 @@ import type { ReactElement } from "react";
 import { bank } from "../features/banks/icons";
 import { anchor, ladder } from "../features/boats/icons";
 import { cough, play } from "../features/casino/icons";
+import { sell } from "../features/dealers/icons";
 import { crane, down } from "../features/docks/icons";
 import { talk } from "../features/jobs/icons";
 import { race } from "../features/races/icons";
@@ -35,9 +36,7 @@ const SIGNS: Record<Sign, ReactElement> = {
   ),
   seat: <path d="M6 3h4l2 9h6a2 2 0 0 1 2 2v5h-1v2h-2v-2h-6v2H9v-2a3 3 0 0 1-3-3z" />,
   out: <path d="M3 3h10v18H3zM10 12h1M15 10V7l7 5-7 5v-3h-4v-4z" />,
-  sell: (
-    <path d="M3 11l8-8h9a1 1 0 0 1 1 1v9l-8 8a1 1 0 0 1-2 0l-8-8a1 1 0 0 1 0-2zM17 7h1M14 11l-4 4" />
-  ),
+  sell,
   bank,
   bag: <path d={BAG} />,
   put: (

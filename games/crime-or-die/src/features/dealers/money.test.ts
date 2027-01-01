@@ -1,7 +1,7 @@
 /**
  * Whoever sells something is paid once, and nobody else is: two cars on two mats and two on one, a passenger, whoever leaves right after it,
  * a car that two want, one that was sold today already, and one that burns or goes under while the buyer has it. The owner's device is that
- * of the game, over a tiny city, and only the mats are put there by the test. What they pay for what: `play/offers.test.ts`.
+ * of the game, over a tiny city, and only the mats are put there by the test. What they pay for what: `rules.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import { type Rgb, vehicleOf } from "../../drive/vehicles";

@@ -1,7 +1,7 @@
 /**
  * Cars that somebody wants today (rows 74, 135, 143 and 410): three to five models, and each pays well once for the whole team,
  * at everybody who buys cars. One of each is parked somewhere, and everybody knows about where. Any other one of that model
- * counts as well. Only the rules: where they stand is in `room/city.ts`. No screen.
+ * counts as well. Only the rules: where they stand is in `room/city.ts`, and which models there can be in `play/models.ts`. No screen.
  */
 import type { Rgb, Vehicle } from "../../drive/vehicles";
 import { MODELS } from "../../play/models";

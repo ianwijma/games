@@ -1,6 +1,6 @@
 /**
  * The cars that somebody wants in a round (row 135): when there is a new list, where the cars on it are hidden, and what everybody hears
- * of it. What is on a list and what it pays, without a round: `play/wanted.test.ts`.
+ * of it. What is on a list and what it pays, without a round: `rules-wanted.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
 import type { Rgb } from "../../drive/vehicles";

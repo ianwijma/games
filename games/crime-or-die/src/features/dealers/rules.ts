@@ -1,8 +1,8 @@
 /**
  * Who buys what you stole. All over the city there are chop shops, for cars and vans. The harbour pays more: a crane
  * that puts cars on a ship, a press that turns any wreck into a cube, and a shed that takes lorries and machines with
- * all that is on them. Each has a mat on the ground you drive on to. At a pier somebody buys boats, with a mat on the water.
- * No screen in here. The prices are a first try.
+ * all that is on them. Each has a mat on the ground you drive on to: `play/pads.ts`. At a pier somebody buys boats, with a
+ * mat on the water: `rules-docks.ts`. No screen in here. The prices are a first try.
  */
 import { STEP } from "../../drive/car";
 import { isBoat, type Vehicle } from "../../drive/vehicles";
@@ -74,6 +74,7 @@ const [NEARBY, DOOR] = [0.7, 8.5];
 /** Seconds of each part of the crane's work: down to the car, up, out to sea, down, and back. */
 const [HOOKS, LIFTS, SEA, ABOARD] = [2.5, 5.5, 10, 13];
 const [HIGH, SHIP, ROOF] = [19, 24, 7];
+/** The shed swallows a lorry, and a chop shop a car. */
 const [SWALLOW, INDOORS] = [5, 3.2];
 /** A cover goes over a boat, and a while later it is gone. */
 export const [COVERS, GONE] = [2.4, 1.8];
@@ -84,9 +85,9 @@ export class Dealers {
   readonly deals: Deal[] = [];
   /** How many of each vehicle they sold already. */
   readonly sold = new Map<string, number>();
-  /** What they are looking for today: see `wanted.ts`. Whoever runs or shows the world says so. */
+  /** What they are looking for today: see `rules-wanted.ts`. Whoever runs or shows the world says so. */
   wanted: Wanted = NOTHING_WANTED;
-  /** How many times the team made a better deal with them: see `upgrades.ts`. */
+  /** How many times the team made a better deal with them: see `play/upgrades.ts`. */
   better = 0;
   /** Cubes that lie beside a press, with their colour. */
   readonly cubes: { x: number; y: number; colour: Loose["colour"]; turn: number }[] = [];

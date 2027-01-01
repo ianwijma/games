@@ -1,6 +1,6 @@
 /**
  * What a buyer pays for a car, a boat and a load, why they do not want it, and what they do with it after that, second by second. The mats
- * are on paper: `testdealers.ts`. Where they are in a city: `mats.test.ts`, and in a real harbour: `dealers.test.ts`.
+ * are on paper: `testdealers.ts`. Where they are in a city: `mats.test.ts`, and in a real harbour: `harbour.test.ts`.
  */
 import { describe, expect, test } from "vitest";
 import type { Loose } from "../../play/loose";
