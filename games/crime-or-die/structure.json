@@ -286,7 +286,6 @@
         "NEUTRAL",
         "packControls",
         "parseControls",
-        "Rig",
         "Wheels"
       ],
       "room/wire/events.ts": ["Dressed", "Mood", "PlayerLook", "TownEvent", "Whereabouts"],
@@ -371,6 +370,7 @@
       "play/part.ts",
       "play/patrol.ts",
       "play/police.ts",
+      "play/rigs.ts",
       "play/rivals.ts",
       "play/scuffles.ts",
       "play/security.ts",

@@ -1,7 +1,4 @@
-/**
- * What the hook of a crane or the fork of a truck takes: a parked car, one out of the traffic, or the top one of a pile of containers. And
- * what is below it when it comes down. No screen.
- */
+/** The top one of a pile of containers comes loose, and what is below something heavy when it comes down. No screen. */
 import { type Box, inBox } from "../../drive/car";
 import { boxPaint, vehicleOf } from "../../drive/vehicles";
 import { boxesOf } from "../boxes";
@@ -9,7 +6,6 @@ import { carOf } from "../guest";
 import { APART } from "../height";
 import type { Kerb } from "../kerb";
 import type { Loose } from "../loose";
-import { boxOfKerb } from "../nearby";
 import type { Town } from "../town";
 
 /** Whether two boxes lie over each other. Five spots along each are close enough. */
@@ -24,29 +20,6 @@ const overlap = (a: Box, b: Box): boolean =>
       inBox(o, i.x + c * t * i.long, i.y + s * t * i.long, i.wide * 0.35),
     );
   });
-/** Whether a hook at a height is about at the top of something. */
-const touches = (top: number, h: number) => h < top + 0.8;
-
-/** What a hook or a fork finds at a spot, `h` metres up: it comes loose there. */
-export function liftable(town: Town, x: number, y: number, h: number): Loose | null {
-  for (const k of town.nearTo(x, y)?.kerbs ?? []) {
-    if (Math.abs(k.x - x) + Math.abs(k.y - y) > 16) continue;
-    if (k.what === "car") {
-      const v = town.stands.vehicleAt(k);
-      if (inBox(boxOfKerb(k, v), x, y, 0.3) && touches(k.h + v.high, h)) return town.unpark(k);
-    } else if (k.box) {
-      const pile = vehicleOf(`steelbox${k.box}`);
-      if (inBox(boxOfKerb(k, pile), x, y, 0.3) && touches(pile.high, h)) return town.unstack(k);
-    }
-  }
-  if (h > 4) return null;
-  for (const b of town.flow.bodies) {
-    if (!b.vehicle || b.kind === "tram" || Math.abs(b.x - x) + Math.abs(b.y - y) > 16) continue;
-    if (b.h > 1) continue;
-    if (boxesOf(b).some((box) => inBox(box, x, y, 0.3))) return town.outOfTraffic(b);
-  }
-  return null;
-}
 /** Containers that stood still until now. What lies below the top one stays behind. */
 export function unstack(town: Town, k: Kerb): Loose {
   town.stands.take(k.key, k.x, k.y);

@@ -1,9 +1,9 @@
 /**
- * Getting in and out: what they could get into from where they stand, the wheel of it, a crane, and where they come out. What the one key
- * does first when there is more than one thing for it: `use` in `world.ts`. No screen.
+ * Getting in and out: what they could get into from where they stand, the wheel of it, and where they come out. What the one key does
+ * first when there is more than one thing for it: `use` in `world.ts`. No screen.
  */
 import { type Box, inBox, speedOf } from "../../drive/car";
-import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../../drive/vehicles";
+import { isBoat, isCargo, ON_ROUND, TRAMCAR, vehicleOf } from "../../drive/vehicles";
 import { CRAFT } from "../../traffic/ferries";
 import { ashore, boxOfRound, LEAPS } from "../afloat";
 import { isTank } from "../army";
@@ -12,7 +12,6 @@ import { placeOf } from "../garage";
 import { carOf } from "../guest";
 import { APART } from "../height";
 import { JUMP, type Loose, SLOW } from "../loose";
-import { Machines } from "../machines";
 import { boxOfKerb } from "../nearby";
 import { BODY } from "../shove";
 import { fellIn } from "../sinking";
@@ -33,12 +32,6 @@ export interface Door {
   ours?: boolean;
 }
 
-/** The crane they can climb into from here. */
-export function craneHere(me: World): ReturnType<Machines["near"]> {
-  const { x, y, down, z } = me.hero;
-  if (carOf(me.hero) || down > 0 || z > 0 || me.away || me.held) return null;
-  return me.machines.run ? null : me.machines.near(x, y);
-}
 /** What they could get into from here. */
 export function within(me: World): Door | null {
   const { x, y, down, z, h } = me.hero;
@@ -66,7 +59,7 @@ export function within(me: World): Door | null {
     if (out < least) [best, least] = [{ label, get, along, line, ours }, out];
   };
   for (const c of me.loose) {
-    if (Machines.isBox(c) || town.isHeld(c) || c.vehicle.name === TRAMCAR) continue;
+    if (isCargo(c.vehicle) || town.isHeld(c) || c.vehicle.name === TRAMCAR) continue;
     const own = town.ships.of(c);
     if (isShip(c) || (own?.carries(h) && own.holds(x, y))) {
       // On its deck: only at its wheel, and with nobody there yet.
@@ -126,13 +119,6 @@ export function getIn(me: World): boolean {
   if (!car) return false;
   if (near?.along) me.town.rideAlong(me, car);
   else me.drives(car);
-  return true;
-}
-export function workCrane(me: World): boolean {
-  const crane = craneHere(me);
-  if (!crane) return false;
-  me.machines.start(crane.machine);
-  Object.assign(me.hero, { v: 0, dx: crane.machine.dx, dy: crane.machine.dy });
   return true;
 }
 export function drives(me: World, car: Loose) {

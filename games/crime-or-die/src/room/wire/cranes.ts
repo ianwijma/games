@@ -33,7 +33,7 @@ export const CRANES: WirePart<"cranes", "load"> = {
   },
   pack: packCranes,
   read: readCranes,
-  hear({ hooks }, { cranes, load }, { t }) {
-    hooks.hears(cranes, load, t);
+  hear({ systems }, { cranes, load }, { t }) {
+    systems.docks.hears(cranes, load, t);
   },
 };

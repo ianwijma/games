@@ -287,8 +287,8 @@ describe("a fingerprint", () => {
       ["guests.p0.idle", on.guest(0)],
       ["host.ticks", live],
       ["players.p0.fight.rests", on.me(0).fight],
-      // It moved to a piece of the page, and has its old name: see `MOVED` in `door.ts`.
-      ["sees.p0.doubts", on.page(0).mirror.hooks],
+      // It moved to a system of the page, and has its old name: see `MOVED` in `door.ts`.
+      ["sees.p0.doubts", on.page(0).mirror.systems.docks],
       ["pages.p0.played", on.page(0)],
     ];
     for (const [field, of] of hidden) {
@@ -311,7 +311,7 @@ describe("a fingerprint", () => {
     const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));
     // In `room/mirror/`. One that becomes a system of the page goes out of this list.
     expect(pieces.map(([name]) => name).sort()).toEqual([
-      ...["chopper", "finds", "gambling", "hooks", "jetties", "oils", "street", "traffic", "work"],
+      ...["chopper", "finds", "gambling", "jetties", "oils", "street", "traffic", "work"],
     ]);
     const before = look(on);
     for (const [name, piece] of pieces) {

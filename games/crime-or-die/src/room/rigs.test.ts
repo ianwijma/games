@@ -3,11 +3,12 @@
  * sea and a crane on paper. The same with both pages and a real crane: `lifts.test.ts`.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { Rig } from "../play/rigs";
 import type { Machine } from "../traffic/atwork";
 import { quiet } from "./testnear";
 import { inner, must, open, SEA } from "./testreports";
 import type { Visitor } from "./visitor";
-import { type Controls, packNear, type Rig, readNear } from "./wire";
+import { type Controls, packNear, readNear } from "./wire";
 
 afterEach(() => {
   vi.restoreAllMocks();

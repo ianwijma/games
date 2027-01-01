@@ -5,8 +5,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import type { Kerb } from "./kerb";
+import { Docks } from "./rigs";
 import type { Town } from "./town";
-import { liftable } from "./town/lifting";
 
 const AT = { x: 500, y: 300 };
 const CAR = vehicleOf("tamsin");
@@ -20,8 +20,9 @@ function paper() {
     unstack: (k: Kerb) => `${k.key} off the pile`,
     outOfTraffic: (b: { name: string }) => `${b.name} out of the traffic`,
   } as unknown as Town;
+  const docks = new Docks(town);
   /** What a hook finds so many metres from the spot, and so high up. */
-  const finds = (h: number, dx = 0, dy = 0) => liftable(town, AT.x + dx, AT.y + dy, h);
+  const finds = (h: number, dx = 0, dy = 0) => docks.liftable(AT.x + dx, AT.y + dy, h);
   /** It looks along the street that goes up on the map. */
   const stands = (key: string, more: object = {}) => {
     const k = { key, ...AT, dx: 0, dy: 1, h: 0, what: "car", ...more };
