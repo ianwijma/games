@@ -7,6 +7,7 @@
 import { type Box, type Help, STEP, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { Hideout } from "../features/bins/player";
+import { Hopping, Mooring } from "../features/boats/player";
 import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
 import { Robbing } from "../features/holdups/player";
 import { Chores } from "../features/jobs/player";
@@ -72,7 +73,6 @@ import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/fa
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
 import { Helping } from "./world/helping";
-import { Hopping, Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";

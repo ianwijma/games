@@ -3,15 +3,15 @@
  * which order, and for two players: `helm.test.ts`. How a boat sails: `rules.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF } from "../drive/car";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import { painOf } from "../people/health";
-import { PLAIN, testSpot } from "./testspot";
-import { asked, sameStreet } from "./teststreet";
-import { BOOST } from "./tuning";
-import { HELM, SHIP } from "./vessel";
-import type { Wish } from "./world";
+import { HANDS_OFF } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { painOf } from "../../people/health";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { asked, sameStreet } from "../../play/teststreet";
+import { BOOST } from "../../play/tuning";
+import { HELM, SHIP } from "../../play/vessel";
+import type { Wish } from "../../play/world";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

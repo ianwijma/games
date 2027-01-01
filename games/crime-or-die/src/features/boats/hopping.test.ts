@@ -3,15 +3,15 @@
  * `decks.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { ON_ROUND, vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
-import type { Rounder } from "../traffic/rounds";
-import { boxOfRound, LEAPS } from "./afloat";
-import { PLAIN, testSpot } from "./testspot";
-import { sameStreet } from "./teststreet";
-import { when } from "./testwhen";
+import { STEP } from "../../drive/car";
+import { ON_ROUND, vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { defaults } from "../../map/settings";
+import { boxOfRound, LEAPS } from "../../play/afloat";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { sameStreet } from "../../play/teststreet";
+import { when } from "../../play/testwhen";
+import type { Rounder } from "../../traffic/rounds";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });

@@ -3,18 +3,26 @@
  * sea hears of all boats before each step. How a boat moves by itself is in `drive/boat.ts` and `afloat.ts`. Where somebody can step into one
  * that still lies at its pier: `town/boats.ts`. No screen.
  */
-import { type Boost, collide, HANDS_OFF, harm, ON_WATER, STEP, type Steering } from "../drive/car";
-import { drifts, LEE, type Moor } from "../drive/drift";
-import { isBoat, ON_ROUND, vehicleOf } from "../drive/vehicles";
-import { DRIVES } from "../drive/vehicles/drives";
-import { bank, boxOfRound, levelOf, rams, sail } from "./afloat";
-import type { Guest } from "./guest";
-import { APART } from "./height";
-import type { Loose } from "./loose";
-import { boxOfKerb } from "./nearby";
-import { isUnder, sinks } from "./sinking";
-import type { Town } from "./town";
-import { isShip } from "./vessel";
+import {
+  type Boost,
+  collide,
+  HANDS_OFF,
+  harm,
+  ON_WATER,
+  STEP,
+  type Steering,
+} from "../../drive/car";
+import { drifts, LEE, type Moor } from "../../drive/drift";
+import { isBoat, ON_ROUND, vehicleOf } from "../../drive/vehicles";
+import { DRIVES } from "../../drive/vehicles/drives";
+import { bank, boxOfRound, levelOf, rams, sail } from "../../play/afloat";
+import type { Guest } from "../../play/guest";
+import { APART } from "../../play/height";
+import type { Loose } from "../../play/loose";
+import { boxOfKerb } from "../../play/nearby";
+import { isUnder, sinks } from "../../play/sinking";
+import type { Town } from "../../play/town";
+import { isShip } from "../../play/vessel";
 
 /** Metres round whoever plays where boats on their round make waves. */
 const AWASH = 150;

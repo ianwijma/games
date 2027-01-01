@@ -17,14 +17,14 @@ import {
 import { drifts, LEE } from "../../drive/drift";
 import { vehicleOf } from "../../drive/vehicles";
 import { DRIVES } from "../../drive/vehicles/drives";
+import { bank, boxOfRound, levelOf, rams, sail } from "../../play/afloat";
+import type { Fire } from "../../play/effects";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import { boxOfKerb } from "../../play/nearby";
+import { sinksFor, UNDER } from "../../play/sinking";
+import { at, DIR, guest, type Raft, start } from "../../play/town/testsea";
 import { BOATS, type Rounder } from "../../traffic/rounds";
-import { bank, boxOfRound, levelOf, rams, sail } from "../afloat";
-import type { Fire } from "../effects";
-import type { Kerb } from "../kerb";
-import type { Loose } from "../loose";
-import { boxOfKerb } from "../nearby";
-import { sinksFor, UNDER } from "../sinking";
-import { at, DIR, guest, type Raft, start } from "./testsea";
 
 vi.setConfig({ testTimeout: 60_000 });
 const near6 = (n: number) => expect.closeTo(n, 6);

@@ -1,9 +1,9 @@
 /** What the town tells the sea at the beginning of every step: which boats there are, who sails one, and what of it somebody can see. */
 import { expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../../drive/car";
-import type { Loose } from "../loose";
-import { SYSTEM_CLASSES } from "../systems";
-import { at, guest, start } from "./testsea";
+import type { Loose } from "../../play/loose";
+import { SYSTEM_CLASSES } from "../../play/systems";
+import { at, guest, start } from "../../play/town/testsea";
 
 vi.setConfig({ testTimeout: 60_000 });
 
