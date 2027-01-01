@@ -2,10 +2,10 @@
  * What a page does with something that happened, of all that has no file of its own yet. What stands in here and why: `../happening.ts`.
  */
 import { blast, hasHeft } from "../../drive/heft";
+import { lookFrom } from "../../people/dressed";
 import { BOOM } from "../../play/bang";
 import { PATROL } from "../../play/patrol";
 import type { Happenings } from "../happening";
-import { lookFrom } from "../wire/looks";
 import type { ThisPage } from "./piece";
 
 export const EVENTS = {
