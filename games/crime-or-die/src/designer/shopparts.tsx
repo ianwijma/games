@@ -1,15 +1,10 @@
 /** What somebody does in a shop and in a casino, as parts of the screen: what is for sale, a colour to pick, and the table they play at. */
 import { useCallback } from "react";
 import { Casino } from "./casino";
-import { CasinoEyes } from "./casinoeyes";
 import { GoodsList } from "./goods";
-import { speaks } from "./law";
 import { usePad } from "./ownkeys";
 import type { HudNow } from "./part";
 import { Shades } from "./shades";
-
-export const WhoStares = ({ seen }: HudNow) =>
-  !seen.unwanted && !speaks(seen.law) && <CasinoEyes {...seen.casino} />;
 
 export function CasinoTable({ seen, world, view, fingers, input }: HudNow) {
   const brand = usePad();

@@ -6,7 +6,8 @@
 import { act, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { type Hit, saysOf } from "../play/hitlist";
+import { saysOf } from "../features/hitlist/rules";
+import type { Hit } from "../features/hitlist/types";
 import type { BoardNow } from "./boardpart";
 import { BESIDE, NEWS, OVER, saysOf as partsSay } from "./boardparts";
 import { notices } from "./boardparts/day";

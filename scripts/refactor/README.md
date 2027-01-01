@@ -194,6 +194,9 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
   one second of a full city takes, of an old and a new version: `full-street.mjs`, at its top is how.
 - **What stands in the city, for part Q5:** `part-plans-nearby.mjs`, with two sections of `Stands`. A constant that the class and what moved
   both need goes to a small file first, with the move of `shared/`: otherwise the two files take values from each other.
+- **A shop with its people, for part X22:** `part-plans-shops.mjs`, with six sections of `Inside`. `shops/` is in no circle of types, so they
+  get a `ThisShop`, as the pieces of a page get a `ThisPage`. How long the people in a full mall, station and hospital take, of an old and a
+  new version: `full-shop.mjs`.
 - **A guest's page, for part N3:** `part-plans-mirror.mjs`. `room/mirror.ts` is in no circle of types, so what comes out of it may not know
   `Mirror`. With `host` in a plan the functions get another type, `ThisPage`, that says by name what they take. With `base` a part extends
   another class than `Part`. Whatever that type asks has to be visible in the class before the move.

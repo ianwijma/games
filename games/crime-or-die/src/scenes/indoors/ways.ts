@@ -36,8 +36,8 @@ export function stallIn(city: City) {
 }
 
 /** What the dice in all casinos of a town begin with. In a session the game throws it before anybody can play. */
-export function throwsSecret(on: Stage) {
-  on.town.casinos.secret = 7919;
+export function throwsSecret(on: Stage, { secretOf }: Door) {
+  secretOf(on.town, 7919);
 }
 
 /** On their feet in there, at so many metres along the front and into it. */

@@ -1,0 +1,23 @@
+/*
+ * Their own list on the phone. The cards are those of the cars that somebody wants, in `room/wanted.css`. This is what is different here: no
+ * picture of a car, but what kind of job it is.
+ */
+.cod-hit-art {
+  justify-self: center;
+  width: 52px;
+  height: 52px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #3a3250;
+  fill: #ff8b7c;
+}
+.cod-wants article:has(.cod-hit-art) {
+  grid-template-columns: 68px minmax(0, 1fr);
+}
+.cod-wants[data-hits] article[data-on] {
+  border-color: #ff8b7c;
+}
+.cod-designer .cod-wants p[data-says] {
+  color: #b9aecb;
+  font-size: 15px;
+}

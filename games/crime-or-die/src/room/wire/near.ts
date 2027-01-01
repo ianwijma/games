@@ -1,8 +1,8 @@
 /** What is close to one player, as the town tells it 15 times a second, and what writes and reads such a message. */
-import type { Watched } from "../../casino/eyes";
 import type { TableView } from "../../casino/table";
 import type { Turned } from "../../drive/heft";
 import type { Rgb, TrailerName } from "../../drive/vehicles";
+import type { Watched } from "../../features/casino/types";
 import type { Flying } from "../../features/helicopters/types";
 import type { JobSight } from "../../features/jobs/types";
 import type { RaceSight } from "../../features/races/types";

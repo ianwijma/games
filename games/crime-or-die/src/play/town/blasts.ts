@@ -64,7 +64,7 @@ export function tears(
 // --- Fire and water ---
 
 export function burn(town: Town, car: Loose) {
-  // Steel does not burn. And a ship only burns when its oil does: see `spills.ts`.
+  // Steel does not burn. And a ship only burns when its oil does: see `features/ships/rules-spills.ts`.
   if (isCargo(car.vehicle)) car.damage = 0;
   if (isShip(car)) return;
   if (car.damage < 85) return;

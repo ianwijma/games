@@ -1083,7 +1083,7 @@ Each one waits for W1, X0, F5, F6 and F7, and for what the table adds. **The fir
 | X19  | shells      | Shells and weapons        | —              | X19 (3) |
 | X20  | glass       | Glass and wreckage        | —              | —       |
 | X21  | ragdolls    | Ragdolls                  | —              | —       |
-| X22  | shoppers    | People in shops           | —              | X22 (4) |
+| X22  | none        | People in shops           | —              | X22 (4) |
 | X23  | drivein     | Driving into buildings    | —              | —       |
 | X24  | health      | Health and hospitals      | —              | —       |
 | X25  | safehouses  | Safehouses                | —              | —       |
@@ -1102,7 +1102,7 @@ The notes:
 1. **X08:** Oil and rafts share one flag byte: they stay one network part.
 2. **X13:** The biggest: the town names it 41 times. `police.ts` and `patrol.ts`, 1,100 lines each, are cut here.
 3. **X19:** `fight.ts` (966 lines) is cut here.
-4. **X22:** `shops/inside.ts` (937 lines) is cut here.
+4. **X22:** `shops/inside.ts` (937 lines) is cut here, by subject, into `shops/inside/`. **It has no folder in `features/`:** people in shops belong to the building. Everybody indoors asks `Inside`, and `features/callers/` takes values from `visits.ts` and `comings.ts`, which a feature may not do from a feature. What was left for a folder was one file of 61 lines, `play/scuffles.ts`, and that is a part of who plays. Row 42 of [the decisions](decisions.md).
 5. **X32:** Jobs and the quota meet in the same lines of a tick: the owner of `game.ts` merges them one after the other.
 6. **X34:** Found by part F6 on 1 January 2027: it has marks, an app, a line at the top and a part of the round, and stood nowhere in this plan. Its drawing, `drawHits`, is in `draw/jobs.ts`, and `room/aims.ts` finds the places for it.
 7. **X04:** It was called "Phone callers" here. It is everybody who walks in and out of the shops, and who runs out of one and calls the police.

@@ -1,13 +1,13 @@
 /** What there is to do in a day on the whole runtime, and what a save keeps. */
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import type { Hit, HitKind } from "../features/hitlist/types";
 import { cardsOf, dealOf, JOB_IDS } from "../features/jobs/rules-list";
 import type { Asked, JobId } from "../features/jobs/types";
 import { seedFrom } from "../level/seeds";
 import { fromQuery } from "../map/link";
 import { NONE, numberOfArm, START } from "../people/arms";
 import { DEALS, STOCK } from "../play/garage";
-import type { Hit, HitKind } from "../play/hitlist";
 import { AROUND } from "../play/wanted";
 import { seedOf } from "./cities";
 import { tidyConfig } from "./config";

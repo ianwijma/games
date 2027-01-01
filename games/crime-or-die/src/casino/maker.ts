@@ -4,7 +4,7 @@
  *
  * - **It decides which way it is played there,** when every kind of house has its own: `wayIn` in `crooks.ts`.
  * - **The dice of that table are thrown in one row,** and what somebody rolls follows from their place in it. So a maker that throws one more
- *   or less, or in another order, gives everybody another evening. `play/casinoevening.test.ts` is red then.
+ *   or less, or in another order, gives everybody another evening. `features/casino/evening.test.ts` is red then.
  */
 import type { Rng } from "../map/num";
 import type { ThingName } from "../shops/kind";

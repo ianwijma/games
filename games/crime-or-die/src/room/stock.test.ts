@@ -1,13 +1,14 @@
 /** Supplies out of a yard, onto a truck and sold (L7), in a real room. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { VEHICLES, vehicleOf } from "../drive/vehicles";
+import { bedOf, stockOf } from "../features/warehouses/rules-stock";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { actionsOf } from "../play/actions";
+import { EACH } from "../play/dealers";
 import type { Kerb } from "../play/kerb";
 import type { Loose } from "../play/loose";
-import { bedOf, EACH, stockOf } from "../play/stock";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -111,6 +112,26 @@ describe("in a yard", () => {
     expect(a.me.loadsUp()).toBe(true);
     room.run(0.4);
     expect(crime.mock.calls.map((c) => c[1])).toEqual(["theft"]);
+  });
+
+  test("and they mind it of whoever did it, also when that is the second one in the room", () => {
+    const things = yardWith(5);
+    const [first] = things as [Kerb];
+    const crime = vi.spyOn(room.live.town.police, "crime");
+    goes(a, first.x + 1.2, first.y);
+    truck("flatbed", first.x + 7, first.y);
+    /** They take the first thing that they get hold of. */
+    const loads = (p: Page) =>
+      things.some((k) => {
+        goes(p, k.x + 1.1, k.y);
+        return p.me.loadsUp();
+      });
+    for (const p of [b, a]) {
+      expect(loads(p), p.id).toBe(true);
+      room.run(0.4);
+    }
+    const who = crime.mock.calls.map(([by]) => [visitor(a), visitor(b)].indexOf(by as never));
+    expect(who).toEqual([1, 0]);
   });
 });
 
