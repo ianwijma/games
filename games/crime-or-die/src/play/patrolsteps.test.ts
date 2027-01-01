@@ -120,6 +120,9 @@ describe("orders", () => {
     const body = { x: 3, y: 4, vehicle: own.car("patrol-van", 60).vehicle } as Body;
     Object.assign(walks, { body });
     expect([walks.spot === body, walks.name]).toEqual([true, "patrol-van"]);
+    // Who lost their car is no van any more: then another one can come.
+    walks.body = null;
+    expect(walks.name).toBeUndefined();
   });
   test("who counts as on the street, and in which shop", () => {
     const own = open();
@@ -397,6 +400,9 @@ describe("a look", () => {
     own.unit.leaveCar(1);
     const [w] = walkersOf(own.unit) as [Walker];
     Object.assign(w, on(0, 30));
+    own.look(own.unit);
+    // They were all in it a look ago, and this one is on the way back at once.
+    expect(w.v).toBeCloseTo(4.2, 6);
     expect([stands(0.71), stands(0.69)]).toEqual([
       [0, 1],
       [0, 0],
@@ -509,7 +515,10 @@ describe("to the station", () => {
     const second = own.player(3);
     own.unit.takes(second);
     expect([own.unit.prisoners.length, inOf(own.unit).before]).toEqual([2, 10]);
+    // Who of the army takes a rocket launcher is asked before anything else, also now.
+    const arms = vi.spyOn(own.police.army, "arms");
     own.look();
+    expect(arms.mock.calls.map(([unit]) => unit === own.unit)).toEqual([true]);
     expect(own.follows.mock.calls).toEqual([[own.theirs, station, 17]]);
     expect(own.unit.wish.gas).toBe(0.11);
     const without = open().unit();

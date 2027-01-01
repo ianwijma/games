@@ -214,6 +214,16 @@ describe("after somebody nobody sees", () => {
     const trail = lost(20, 2, { crumbs: [{ x: HERE.x + 20, y: HERE.y + 5, n: 1 }] });
     trail.look();
     expect([trail.w.dx, trail.w.dy]).toEqual([0, 1]);
+    // In the look in which their breath is gone they know it, and get the first bit of it back.
+    for (const [puff, tired, left] of [
+      [0.05, true, -0.005],
+      [0.15, false, 0.05],
+    ] as const) {
+      const out = lost(20);
+      out.o.puff = puff;
+      out.look();
+      expect([out.o.tired, out.o.puff]).toEqual([tired, expect.closeTo(left, 9)]);
+    }
   });
   test("for sixteen seconds, and no further than they go from their car", () => {
     const back = (x: number, hidden: number) => {
@@ -601,6 +611,8 @@ describe("from heat 3 on", () => {
         9,
       );
       expect([from.h, own.fires.mock.calls.length]).toEqual([0, 0]);
+      // One for the next shot and one for how far off. To which side is only thrown for a warning.
+      expect(throws).toHaveBeenCalledTimes(warned ? 2 : 3);
       const off = from.dir - Math.PI;
       return Math.round(off * 1e6) / 1e6;
     };
@@ -648,7 +660,11 @@ describe("what stands in between", () => {
     for (const [x, y] of loose) own.car("merrow", x, y);
     const car = own.theirs as Loose;
     Object.assign(car, { y: HERE.y + car.wide / 2 + 0.5, x: HERE.x + 40 });
-    vi.spyOn(own.town.stands, "vehicleAt").mockReturnValue(vehicleOf("merrow"));
+    const { stands } = own.town;
+    vi.spyOn(stands, "vehicleAt").mockImplementation(function (this: unknown) {
+      if (this !== stands) throw new Error("asked without what stands there");
+      return vehicleOf("merrow");
+    });
     vi.mocked(own.town.around).mockReturnValue({
       ...{ wallsAt: () => [], kerbs: [], panels: [], ...near },
     } as never);

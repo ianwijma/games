@@ -112,6 +112,12 @@ describe("after somebody on foot", () => {
       const fast = chases([-60, 0], { heat });
       expect(fast.follows.mock.calls).toEqual([[fast.car, fast.file.last, most]]);
     }
+    const own = chases([-60, 0]);
+    for (const heat of [2, 3]) {
+      own.file.heat = heat;
+      own.look();
+    }
+    expect(own.follows.mock.calls.map(([, , fast]) => fast)).toEqual([23, 27, 31]);
   });
   test("within sixteen metres they stop, and get out as soon as it goes slow enough", () => {
     for (const [x, v, out] of [
@@ -609,10 +615,13 @@ describe("out of the window", () => {
     expect(shoots("army-carrier")).toEqual(["army", "rifle", 14]);
   });
   test("nobody, when the driver is alone, or there is nobody to shoot at", () => {
-    const alone = leans("patrol", ({ unit }) => void unit.officers.pop());
-    expect([alone.aims.mock.calls.length, alone.fires.mock.calls.length]).toEqual([0, 0]);
-    const calm = leans("patrol", ({ file }) => void Object.assign(file, { heat: 1 }));
-    expect([calm.aims.mock.calls.length, calm.fires.mock.calls.length]).toEqual([1, 0]);
+    const does = (...how: Parameters<typeof leans>) => {
+      const { aims, fires, police } = leans(...how);
+      return [aims, fires, vi.mocked(police.dice)].map((spy) => spy.mock.calls.length);
+    };
+    expect(does("patrol", ({ unit }) => void unit.officers.pop())).toEqual([0, 0, 0]);
+    const calm = ({ file }: { file: File }) => void Object.assign(file, { heat: 1 });
+    expect(does("patrol", calm)).toEqual([1, 0, 0]);
   });
   test("at the car that somebody sits in, and not at where they got in", () => {
     const own = leans("patrol", ({ town, parks }) => {

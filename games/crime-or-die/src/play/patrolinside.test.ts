@@ -154,8 +154,10 @@ describe("who does not see them any more", () => {
 
   test("goes to where they saw them last, if that is in there, and else somewhere by the dice", () => {
     const own = lost(9, { file: { last: { ...on(2), h: 0.5, vx: 0, vy: 0 } } });
+    const dice = vi.spyOn(own.police, "dice");
     expect(own.goes()).toBeCloseTo(SPRINT * TICK, 6);
     expect(own.o.to).toEqual({ ...on(2), h: 0.5 });
+    expect(dice).not.toHaveBeenCalled();
     const corner = vi.fn(() => on(5));
     const holds = ({ x }: Spot) => x > HERE.x + 3;
     const other = lost(9, { place: { corner, holds } });
@@ -214,6 +216,17 @@ describe("who does not see them any more", () => {
     const own = lost(9, { file: { inside: null }, officer: { puff: 1 } });
     own.look();
     expect(own.o.puff).toBeCloseTo(1 + 0.45 * TICK, 9);
+  });
+  test("goes to the door that is closest to where they are by now", () => {
+    const other = { ...on(30), in: on(29), out: on(31) };
+    const door = vi.fn(({ x }: Spot) => (x < HERE.x + 5 ? DOOR : other));
+    const own = lost(9, { file: { inside: null }, place: { door } });
+    own.look();
+    expect(own.w.dx).toBe(1);
+    own.w.x = HERE.x;
+    own.town.now += 1;
+    own.look();
+    expect(own.w.dx).toBe(-1);
   });
   test("steps out of the door on the street when they are at it, or when there is no way to it", () => {
     const at = (x: number, place: Partial<Premises> = {}, officer: Partial<Officer> = {}) => {
