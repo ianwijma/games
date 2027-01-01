@@ -50,8 +50,7 @@ declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
 
 /** How long after somebody came in their device makes a file of the city. Then the loading is long over. */
 const KEEP_AFTER_MS = 12_000;
-const newWorker = () =>
-  new Worker(new URL("./cityworker.ts", import.meta.url), { type: "module" });
+const newWorker = () => new Worker(new URL("./cityworker.ts", import.meta.url), { type: "module" });
 
 /** Where this browser keeps whether it shows flashes. Without it: what the device says about movement. */
 const FLASHES = "crime-or-die:flashes";

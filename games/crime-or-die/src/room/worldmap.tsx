@@ -20,8 +20,7 @@ import type { LobbyPart } from "./Settings";
 /** Wait until the typing in a setting stops for so long, ms. */
 const PAUSE = 350;
 
-const worker = () =>
-  new Worker(new URL("./cityworker.ts", import.meta.url), { type: "module" });
+const worker = () => new Worker(new URL("./cityworker.ts", import.meta.url), { type: "module" });
 const onPhone = () => matchMedia("(pointer: coarse)").matches;
 
 /** The city of these settings, once it is made. Another one takes its place, and what was being made stops. */
