@@ -1,10 +1,13 @@
-/** Where somebody has to go now for their job, and how far that is: the message on their phone, and the same at the top of Odd Jobs. */
+/**
+ * Where somebody has to go now for their job, and how far that is: the message on their phone, and the same at the top of Odd Jobs. When that
+ * message comes up is in `jobcall.tsx`.
+ */
 import { useEffect, useState } from "react";
-import { APP_ICONS } from "../designer/phone";
 import type { Goal } from "../play/goal";
 import { placeOf } from "../play/jobplace";
 import { farText } from "../play/placewords";
 import type { World } from "../play/world";
+import { oddJobsIcon } from "./jobicons";
 
 /** Milliseconds between two looks at how far it is. */
 const BEAT = 400;
@@ -37,7 +40,7 @@ export function JobCallCard({ world, title, says, read }: ToDo) {
     <aside className="cod-buzzes" aria-label="A message on your phone">
       <header>
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          {APP_ICONS.jobs}
+          {oddJobsIcon}
         </svg>
         <b>Odd Jobs</b>
         <small>{next.far}</small>

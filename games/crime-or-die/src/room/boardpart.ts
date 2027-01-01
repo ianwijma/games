@@ -73,6 +73,8 @@ export interface BoardNow {
   begins: (place: number) => void;
   /** How much of the city of tomorrow is there, from 0 to 1. Null: all of it, or it is the same one. */
   making: number | null;
+  /** They wake up in another city tomorrow. By day nobody knows that yet, and then it is false. */
+  elsewhere: boolean;
 }
 
 /** A line that comes up on the screen by itself, and goes again after a few seconds. The next one takes its place. */

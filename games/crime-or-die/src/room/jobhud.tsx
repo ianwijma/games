@@ -1,7 +1,7 @@
 /**
- * Jobs for the whole group on the screen: the app that says where one begins, what they see at that place, the question to join
- * it, and one line that says what to do now. It knows no job by name: what only one of them shows is in `jobscreens.tsx`. The rules are in
- * `play/jobs.ts`.
+ * Jobs for the whole group on the screen: what somebody has to say about theirs, the question to join it, one line that says what to do now,
+ * and how it ended. It knows no job by name: what only one of them shows is in `jobscreens.tsx`. The app is `jobapp.tsx`, and the cards that
+ * both of them have are in `jobcards.tsx`. The rules are in `play/jobs.ts` and `play/joblist.ts`.
  */
 import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";

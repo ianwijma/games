@@ -3,14 +3,18 @@ import { cardsOf } from "../../play/joblist";
 import { type JobId, NO_JOBS } from "../../play/jobsight";
 import { quotaOf } from "../../play/quota";
 import type { BoardPart } from "../boardpart";
-import { tomorrow } from "../cities";
 import type { Head } from "../head";
 import { toDo } from "../jobcards";
-import { JobTalk } from "../jobhud";
+import { JobLine, JobTalk } from "../jobhud";
+import "../jobhud.css";
 import { JobCallCard } from "../jobnext";
+import type { LinePart } from "../linepart";
+
+/** The question to join one, what to do now, or how it ended. */
+export const JOBS: LinePart = { id: "job", Line: JobLine };
 
 /** What they see where a job begins. At night that is about tomorrow, once it is known in which city they wake up. */
-function talkOf(at: JobId | "board", head: Head) {
+function talkOf(at: JobId | "board", head: Head, elsewhere: boolean) {
   const { run, jobs, code, police } = head;
   const cards = (day: number | null) => cardsOf(code, day, police !== "off");
   if (run?.phase !== "night") {
@@ -19,7 +23,7 @@ function talkOf(at: JobId | "board", head: Head) {
   }
   const day = run.day + 1;
   const next = { ...run, day, quota: quotaOf(day, run.crew, run.rules) };
-  return { at, run: next, jobs: NO_JOBS, cards: cards(day), tomorrow: tomorrow(head) === null };
+  return { at, run: next, jobs: NO_JOBS, cards: cards(day), tomorrow: !elsewhere };
 }
 
 /** The message of a job, when there is none about the day. */
@@ -36,11 +40,11 @@ export const call: BoardPart = {
 export const talk: BoardPart = {
   id: "job talk",
   covers: ({ over }) => over.asking !== null,
-  Show: ({ head, world, me, here, name, wants, over, stopsAsking }) => {
+  Show: ({ head, world, me, here, name, wants, over, elsewhere, stopsAsking }) => {
     if (!over.asking || !head || !world || over.picks || over.asleep) return null;
     return (
       <JobTalk
-        {...talkOf(over.asking, head)}
+        {...talkOf(over.asking, head, elsewhere)}
         {...{ me, name }}
         here={here.map((p) => p.id)}
         wants={(id, what) => {

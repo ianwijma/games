@@ -4,7 +4,7 @@
  */
 import type { Clue } from "./boxyards";
 
-/** What the screen says to do now: see `room/oddjobs.tsx`. */
+/** What the screen says to do now: see `room/jobcards.tsx`. */
 export type JobStep =
   | ("find" | "stop" | "open" | "load" | "bring" | "fetch" | "drive" | "gate")
   | ("camera" | "film" | "act" | "solo" | "studio" | "yard" | "press")

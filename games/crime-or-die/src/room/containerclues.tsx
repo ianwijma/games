@@ -1,6 +1,6 @@
 /**
  * The container that everybody looks for in the job "Swing Shift": what each of them knows of it, and what they hear when they knock on one.
- * How that job goes is in `play/swing.ts`. The style is in `oddjobs.css`, with the rest of the line at the top.
+ * How that job goes is in `play/swing.ts`. The style is in `jobhud.css`.
  */
 import { BOX_PAINT } from "../drive/vehicles";
 import type { Clue } from "../play/boxyards";

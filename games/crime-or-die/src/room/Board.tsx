@@ -36,9 +36,10 @@ import { COLOURS, RoomPage } from "./page";
 import { dayNow } from "./today";
 import { NEUTRAL } from "./wire";
 
-// It loads sheets that come behind those of the others, so it stands below them. The guard has their order under `sheets` in
-// `structure.json`.
+// These load sheets that come behind those of the others, so they stand below them. First what every line at the top looks like, and then
+// what one of them has of its own. The guard has their order under `sheets` in `structure.json`.
 
+import "./line.css";
 import { BESIDE, NEWS, OVER, saysOf } from "./boardparts";
 
 /** What all of them say when something happens, whether they are on the screen now or not. */
@@ -336,10 +337,11 @@ export function Board(props: Props) {
   const picks = run ? run.phase === "wait" : choosing;
   const world = page && inside && !busy ? page.world : null;
   // The city of tomorrow, while it is made here or still has to come from the owner's device.
-  const making = head && tomorrow(head) ? 0 : (busy?.part ?? null);
+  const elsewhere = head !== null && tomorrow(head) !== null;
+  const making = elsewhere ? 0 : (busy?.part ?? null);
   const now: BoardNow = {
     ...{ page, world, inside, head, run, me, isOwner, here, nameOf, name, colour: colourOf },
-    ...{ chat: props.chat, act, wants, buzz, call, making },
+    ...{ chat: props.chat, act, wants, buzz, call, making, elsewhere },
     again: () => void props.backToLobby().catch(() => {}),
     over: { asleep, reading, picks, asking },
     ...{ stopsReading, stopsAsking, says: SAYS },
