@@ -48,7 +48,70 @@ describe("the card of the phone", () => {
   });
 });
 
+describe("word by word", () => {
+  const LEFT = ". The $1,250 on you is not in the bank yet";
+  const all = mates("Ann", "Bo", "Cy");
+  const ENDS = [
+    ["End the day", "yes"],
+    ["Keep going", "away"],
+  ];
+  const ASKS = [
+    ["Me too", "yes"],
+    ["Not yet", "away"],
+  ];
+
+  test("the quota is there, for one and for more of them", () => {
+    expect(cardOf(run(), "ann", mates("Ann"), false, 1250.4)).toEqual({
+      ...{ key: "made 3", title: "Quota hit!", answers: ENDS },
+      about: `You can call it a day early${LEFT}`,
+    });
+    expect(cardOf(run({ day: 4 }), "ann", mates("Ann", "Bo"), false, 0.99)).toEqual({
+      ...{ key: "made 4", title: "Quota hit!", answers: ENDS },
+      about: "You can all call it a day early",
+    });
+    expect(cardOf(run(), "ann", mates("Ann"), false, 1)?.about).toMatch(/The \$1 on you/);
+  });
+
+  test("they stand on NEXT DAY", () => {
+    expect(cardOf(run(), "ann", all, true, 1250)).toEqual({
+      ...{ key: "stands 3", title: "Call it a day?", answers: [] },
+      about: `Stay here for a moment to end day 3${LEFT}`,
+    });
+    expect(cardOf(run({ banked: 5800.4 }), "ann", all, true, 1250)).toEqual({
+      ...{ key: "early 3", title: "Too early for the next day", answers: [] },
+      about: "$3,200 to go for the quota",
+    });
+  });
+
+  test("one of the others wants it, and then the second: also for who stands there already", () => {
+    expect(cardOf(run({ yes: ["cy"] }), "ann", all, true, 1250)).toEqual({
+      ...{ key: "asks 3 cy", title: "Cy calls it a day", answers: ASKS },
+      about: `1 of 3 want to go to the next day${LEFT}`,
+    });
+    expect(cardOf(run({ yes: ["cy", "bo"] }), "ann", all, false, 0)).toEqual({
+      ...{ key: "asks 3 bo cy", title: "Bo and Cy call it a day", answers: ASKS },
+      about: "2 of 3 want to go to the next day",
+    });
+    // Whoever is not connected has no say.
+    expect(cardOf(run({ yes: ["di"] }), "ann", all, false, 0)?.key).toBe("made 3");
+  });
+
+  test("they want it themselves: for whom they wait, and for nobody it is over in a moment", () => {
+    const answers = [["Not yet after all", "back"]];
+    expect(cardOf(run({ yes: ["ann"] }), "ann", all, true, 1250)).toEqual({
+      ...{ key: "mine 3 2", title: "You call it a day", about: "Waiting for Bo and Cy", answers },
+    });
+    expect(cardOf(run({ yes: ["ann", "bo"] }), "ann", all, false, 0)).toEqual({
+      ...{ key: "mine 3 1", title: "You call it a day", about: "Waiting for Cy", answers },
+    });
+    expect(cardOf(run({ yes: ["cy", "ann", "bo"] }), "ann", all, false, 0)).toBeNull();
+    expect(cardOf(run({ yes: ["ann"] }), "ann", mates("Ann"), false, 0)).toBeNull();
+  });
+});
+
 test("names in a row", () => {
+  expect(listed([])).toBe("");
+  expect(listed(mates("Ann", "Bo"))).toBe("Ann and Bo");
   expect(listed(mates("Ann"))).toBe("Ann");
   expect(listed(mates("Ann", "Bo", "Cy"))).toBe("Ann, Bo and Cy");
 });
