@@ -58,12 +58,9 @@ const paint = (file, about, names) => ({ from: ART, to: `${PAINT}/${file}`, abou
 
 const PLAN = {
   name: "Q4, the programs of the graphics card, and what buildings and the ground look like",
+  // What the programs share stays where it was, with the comment at its top, and that file moves: COMMON, SHEER, LIGHT, S and BOX_INPUT.
+  files: [[SHADERS, `${SHADERS}/shared`]],
   moves: [
-    shader(
-      "shared",
-      "What the programs of the graphics card share, as text. The camera hangs straight above the map at `uEye.z` metres. A point at height z is drawn as if\n * seen from there, so tall buildings lean away from the middle of the screen by themselves.",
-      ["COMMON", "SHEER", "LIGHT", "S", "BOX_INPUT"],
-    ),
     shader("ground", "The program that draws the ground and the water.", [
       "GROUND_VERTEX",
       "GROUND_FRAGMENT",
