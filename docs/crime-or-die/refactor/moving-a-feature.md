@@ -458,11 +458,11 @@ Without `--against` it compares nothing, and ends with 0 when no rule breaks. **
 
 Checked on paper against the code of 1 January 2027. Where a reader would get stuck:
 
-| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                                                                                         |
-| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                                                                                             |
-| **Helicopter** (X14)         | State that only a page has, and no town of its own | Done. It has two classes in one `rules.ts`: see "A kind of police". `BROAD`, how wide one is for a bullet, went to `play/airborne.ts`, because bullets and rockets both ask it. `LIGHT` stayed: only its own drawer takes it                                                                                                       |
-| **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers                                                                          |
+| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                |
+| ---------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world/waking.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                    |
+| **Helicopter** (X14)         | State that only a page has, and no town of its own | Done. It has two classes in one `rules.ts`: see "A kind of police". `BROAD`, how wide one is for a bullet, went to `play/airborne.ts`, because bullets and rockets both ask it. `LIGHT` stayed: only its own drawer takes it                              |
+| **Garage** (X30)             | It is in the save of the round                     | It goes by the lists of a round, by part N6. `room/round/garage.ts` becomes `round.ts` of its folder as it is, and takes the deals, the evening and the morning along. `sendsOut` and `ownCar` stay in `room/city.ts`. The same for jobs, hits and buyers |
 
 **The garage, where a reviewer got stuck** when they tried it:
 
@@ -481,11 +481,11 @@ call your system: `town.systems.<f>`. Never change what is in a save, nor the or
 
 For the army (X15) and the police (X13). The helicopters were the first, and they have **two classes, each with a line of its own:**
 
-| Class         | Its line                            | What it is                                                                                      |
-| ------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `Chopper`     | `chopper` in `play/branches.ts`     | What flies, and all of its state. It `implements Branch`, and its place is its turn at the dice |
-| `Helicopters` | `helicopters` in `play/systems.ts`  | What the town and everybody who plays ask: `flying`, `hit`, `rains`. It keeps nothing           |
-| `…OnPage`     | The same in `room/pagesystems.ts`   | The second one on a page: `flying` is what it heard, and `hit` sends                            |
+| Class         | Its line                           | What it is                                                                                      |
+| ------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `Chopper`     | `chopper` in `play/branches.ts`    | What flies, and all of its state. It `implements Branch`, and its place is its turn at the dice |
+| `Helicopters` | `helicopters` in `play/systems.ts` | What the town and everybody who plays ask: `flying`, `hit`, `rains`. It keeps nothing           |
+| `…OnPage`     | The same in `room/pagesystems.ts`  | The second one on a page: `flying` is what it heard, and `hit` sends                            |
 
 - **Why two:** a page has police too, and nobody runs them there. A branch has no class for a page, and a system has. And what is in `police` has to stay there: `MOVED`
   cannot put it back.
