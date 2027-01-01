@@ -1,6 +1,7 @@
 /** What the map maker makes. Metres; x runs east and y runs south; (0, 0) is the main island. */
 import type { FarPart } from "./farparts";
 import type { PolySet } from "./poly";
+import { SPOT_GROUPS } from "./spots";
 
 /** Road classes, also the tags on the edges of blocks. */
 export const ROAD = { none: 0, highway: 1, boulevard: 2, avenue: 3, street: 4 } as const;
@@ -251,49 +252,16 @@ export const RAIL_GAP = 5;
 /** A car park has rows this deep: places, a lane, places. And places this wide. In metres. */
 export const PARKING = { row: 16, place: 5, wide: 2.7 } as const;
 
-/** Single things. A map stores the number of a name, so new ones go at the end. */
-const SPOT_LIST = {
-  street: "lamp bench tree bush person tent fire crate hatch fountain",
-  yard: "dumpster trash barrel pallet container truck car wreck tyres spool tank silo crane digger",
-  yard2: "pipes cone vent",
-  coast:
-    "gantry ship boat bollard towel parasol lifeguard kiosk palm rock wheel lighthouse lounger",
-  home: "stall planter statue table trampoline shed playset clothesline wheelie hoop pump canopy",
-  farm: "bales tractor windmill grave",
-  harbour:
-    "hall mast goliath coal ore gravel scrap conveyor bigtank wagon loco newcars gate beacon",
-  ships: "tanker cruiser ferry trawler tug barge",
-  funfair: "coaster carousel droptower swings arcade tickets seastack",
-  shops: "terrace sign icecream rack fruit billboard",
-  roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
-  sport: "stand dugout goal scoreboard skatepark clubhouse",
-  hills: "boulder radiomast observatory telescope cabin",
-  channel: "culvert",
-  airport: "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
-  filling: "petroltruck",
-  fields: "fruittree",
-  runways: "taxideck",
-  landmarks:
-    "obelisk bigsign customsdome clockhall domedvilla library marketroof archway paintedslab carpole bandstand grandstand filmtank bucketwheel",
-  places:
-    "markbank marksafe markhospital markpolice markchop markspray markstore ramptruck dirtramp waterdoor",
-  transit: "bus bushall buscanopy",
-  campus: "schoolbus ambulance",
-  nature:
-    "acacia gum pine deadtree stump logs reeds cactus tuft turbine termite oilpump bones redrock column",
-  styles: "lanterngate glassdome",
-  quays:
-    "icehouse netshed clubdeck drystack boatlift boatstand racetrailer nets houseboat davit pittent racestand startlights buoy",
-  golf: "golfflag teemarker golfcart dearcar guardpost widepost",
-  prison: "carstop",
-} as const;
-type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
-export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
-/** A single thing with its own place, unlike the street things that are spread evenly. */
+type SpotGroups = typeof SPOT_GROUPS;
+export type SpotName = { [G in keyof SpotGroups]: keyof SpotGroups[G] }[keyof SpotGroups];
+/**
+ * A single thing with its own place, unlike the street things that are spread evenly. The numbers are in `spots.ts`. Here they go from low
+ * to high, for the pictures and the harbour look a name up by its place in here.
+ */
 export const SPOT = Object.fromEntries(
-  Object.values(SPOT_LIST)
-    .flatMap((names) => names.split(" "))
-    .map((name, i) => [name, i]),
+  Object.values(SPOT_GROUPS)
+    .flatMap((group) => Object.entries<number>(group))
+    .sort(([, a], [, b]) => a - b),
 ) as Record<SpotName, number>;
 /**
  * x, y, which way it faces, and how high the floor it stands on is: 0, that of a roof, or less than
