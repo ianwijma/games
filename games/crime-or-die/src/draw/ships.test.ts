@@ -9,7 +9,10 @@ import type { Loose } from "../play/loose";
 import { BREAKS, LEAKS } from "../play/shipwreck";
 import { sinksFor } from "../play/sinking";
 import { leftOf, SHIP, stacksOf } from "../play/vessel";
+import { swell } from "./afloat";
 import { hullOf } from "./hulls";
+import { drawLoose } from "./loose";
+import { drawRound } from "./rounds";
 import { drawShip, LAMPS, type ShipDress } from "./ship";
 import { SHIPS } from "./ships";
 import { bubbles } from "./sinks";
@@ -77,6 +80,34 @@ test("far away it has its own colour, all of its containers, and no small things
   const colour = colourOf(vehicleOf(SHIP.name), 0.7);
   drawShip(other.at(X, Y, 1, 0), { colour, dice: 0.7, plain: true });
   expect(bytes(own)).toEqual(bytes(other));
+  // And that is what comes in the picture of one on its round.
+  const sails = { id: "s", x: X, y: Y, dx: 1, dy: 0, v: 4.6, dice: 0.7, tractor: null } as const;
+  const round = new Solids();
+  drawRound({ solids: round, dark: 0 } as never, { ...sails, boat: "boxship" }, CLOCK, true, null);
+  expect(bytes(round)).toEqual(bytes(other));
+});
+
+test("between its first blast and its last one it is a whole ship on fire, and not a boat that sinks", () => {
+  const sunk = 2 / sinksFor({ long: SHIP.long });
+  const { car, spills, dress } = scene({ damage: 100, fuse: -2, sunk, colour: RED }, { burns: 27 });
+  const seen = (draw: (life: { solids: Solids }) => void) => {
+    const [solids, glows] = [new Solids(), [] as unknown[]];
+    draw({ ...{ solids, dark: 0 }, ...{ glow: (...given: unknown[]) => void glows.push(given) } });
+    return [...bytes(solids), glows];
+  };
+  const town = {
+    ...{ hasSiren: () => false, driverOf: () => null, hasPassenger: () => false },
+    systems: { ships: { spills, rampsOf: () => [0, 0] } },
+  };
+  const world = { flow: {}, town, loose: [car], job: null, dealers: { deals: [] } };
+  const burns = seen((life) => {
+    const o = life.solids.at(X, Y, Math.cos(DIR), Math.sin(DIR), swell(car, CLOCK));
+    o.soot = 0.25 + (0.25 * 2) / BREAKS;
+    drawShip(o, dress({ open: true }));
+    o.soot = 0;
+    drawDeckFires(life as never, spills as never, car, CLOCK);
+  });
+  expect(seen((life) => drawLoose(life as never, [], world as never, CLOCK))).toEqual(burns);
 });
 
 test("a whole one, without what a job took off it", () => {

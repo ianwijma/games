@@ -57,7 +57,7 @@ test("only of one that explodes in a moment, and of each of them", () => {
   expect(heard(0.1, ...all).map(([name]) => name)).toEqual(["horn:1", "horn:5"]);
 });
 
-test("it comes right behind the horns of who plays: with too many sounds the order says who is left out", () => {
+test("its line is right behind that of the horns of who plays, and before the cars behind them", () => {
   const at = HUMS.indexOf(horns);
   expect(HUMS.slice(at, at + 3)).toEqual([horns, alarm, honks]);
 });
