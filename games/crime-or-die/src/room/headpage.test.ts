@@ -13,8 +13,8 @@ import type { Unit } from "../shops/unit";
 import { besideHome } from "./city";
 import { TICK } from "./clock";
 import type { Head } from "./head";
-import { todayOf } from "./homes";
 import type { Mirror } from "./mirror";
+import { todayOf } from "./round/jobs";
 import { newRun, type Run } from "./run";
 import type { Tempo } from "./tempo";
 import { HOMES, twoHomes } from "./testday";
@@ -52,7 +52,7 @@ describe("what the town on a page hears of the head", () => {
     ...{ epoch: m.epoch, friendlyFire: m.friendlyFire, carry: m.carry, breaks: m.breaks },
     ...{ strength: m.strength, wallet: m.wallet, shared: m.shared },
     tellers: m.systems.banks.open,
-    ...{ garage: m.garage, today: m.today, wanted: m.dealers.wanted, hits: m.hits },
+    ...{ garage: m.garage, today: m.systems.jobs.cards, wanted: m.dealers.wanted, hits: m.hits },
   });
 
   test("with days, by day", () => {
@@ -68,7 +68,7 @@ describe("what the town on a page hears of the head", () => {
       ...{ tellers: true, wallet: 321, shared: run.ups, garage: { places: garage, day: true } },
       ...{ today: todayOf(city, head), wanted, hits: [HIT] },
     });
-    expect(mirror.today?.day).toBe(2);
+    expect(mirror.systems.jobs.cards?.day).toBe(2);
     expect(mirror.hits).toBe(head.hits.ann?.hits);
   });
 

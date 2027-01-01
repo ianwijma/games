@@ -245,8 +245,9 @@ Reality Check is 12 scenes for everybody, and 7 are enough. Swing Shift, with co
 ## For who builds the next one
 
 - **A new job, step by step, is at the top of `play/jobcard.ts`:** one file, with a class that says it is `Running` and below it its
-  card, who has it and how it begins, as in `play/cashvan.ts`. Then a line at the end of `LIST` in `play/jobs.ts`, and its picture.
-- `play/jobs.ts` has everything that is the same for every job: the crew, the pay, the clock.
+  card, who has it and how it begins, as in `play/cashvan.ts`. Then a line at the end of `LIST` in `play/joblist.ts`, and its picture.
+- `play/jobs.ts` has everything that is the same for every job: the crew, the clock, who is paid. `play/joblist.ts` has which ones a day has
+  and what each pays.
 - `play/stage.ts` has where a job begins and ends: a car that waits on the place of a parked one, and the closest shop of a kind.
 - `play/cargo.ts` has everything about sacks: carrying, loading, falling, lying there, bringing. Also `Hold`, for a door that takes
   time and hands.
@@ -255,7 +256,7 @@ Reality Check is 12 scenes for everybody, and 7 are enough. Swing Shift, with co
 - Only the town on the owner's device runs a job. Every page hears what it may see with `job` in `room/wire/near.ts`: marks, what
   lies there and stands there in piles, how far the door is, and what the button does.
 - `room/oddjobs.tsx` has the app and the line at the top, for every job the same. `room/jobscreens.tsx` has what only one of them shows:
-  its picture, and the clues of Swing Shift. `draw/jobs.ts` has the sacks and the rings.
+  its picture, and the clues of Swing Shift. `draw/jobs.ts` draws it in the city, with the ring of `draw/ring.ts` and the sack of `draw/sack.ts`.
 - `play/givers.ts` has who stands where: every device works out the same from the city, the day and the safehouse. The owner's
   device checks that whoever asks really is there (`mayAsk` in `room/city.ts`).
 - In a test version there is a button "Alone, as a test", at the places where a job begins.

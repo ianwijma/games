@@ -37,6 +37,7 @@ import { OilOnPage } from "../features/oil/page";
 import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
+import { JobsOnPage } from "./mirror/jobs";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -58,6 +59,7 @@ export interface PageSystems extends Systems {
   readonly banks: BanksOnPage;
   readonly holdups: HoldupsOnPage;
   readonly burglaries: BurglariesOnPage;
+  readonly jobs: JobsOnPage;
   readonly helicopters: HelicoptersOnPage;
   readonly oil: OilOnPage;
 }
@@ -81,6 +83,7 @@ export const PAGE_CLASSES: {
   banks: BanksOnPage,
   holdups: HoldupsOnPage,
   burglaries: BurglariesOnPage,
+  jobs: JobsOnPage,
   helicopters: HelicoptersOnPage,
   oil: OilOnPage,
   ferrycars: FerryCars,

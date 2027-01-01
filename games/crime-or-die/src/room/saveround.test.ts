@@ -13,7 +13,7 @@ import { fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
-import { NO_JOBS } from "../play/jobs";
+import { NO_JOBS } from "../play/jobsight";
 import { MODELS, NOTHING_WANTED } from "../play/wanted";
 import { seedOf } from "./cities";
 import { LiveCity } from "./city";

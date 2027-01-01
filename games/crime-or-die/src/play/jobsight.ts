@@ -1,4 +1,7 @@
-/** What everybody in the crew sees of a job, and what they can do there. The jobs are in `jobs.ts`. */
+/**
+ * What others may know of the jobs for the whole group: their names, how the one that goes on stands, what everybody in the crew sees of it,
+ * and what they can do there. The jobs are in `joblist.ts`.
+ */
 import type { Clue } from "./boxyards";
 
 /** What the screen says to do now: see `room/oddjobs.tsx`. */
@@ -45,3 +48,53 @@ export interface JobSight {
   /** What they heard when they knocked on one a moment ago: 0 is the right one, and from 1 on it is something else. */
   said: number | null;
 }
+
+/**
+ * The name of every job. Written out, and not taken from `LIST`: many only want the name, and that list loads all of them. The compiler holds
+ * the two against each other.
+ */
+export type JobId =
+  | "slow-money"
+  | "snow-day"
+  | "reality-check"
+  | "compact-cars"
+  | "ship-happens"
+  | "swing-shift";
+
+/** What everybody in the room may know about the job that goes on. */
+export interface JobNow {
+  id: JobId;
+  /** By whom, the one who began it first. */
+  crew: string[];
+  /** - asks: somebody wants to, and waits for the others. on: it goes on. over: that was it. */
+  phase: "asks" | "on" | "over";
+  /** The clock of the town when this phase ends by itself. */
+  until: number;
+  step: JobStep;
+  /** Of what there is to bring: all of it, how much is enough, what is there already, and what is lost. */
+  total: number;
+  enough: number;
+  brought: number;
+  lost: number;
+  /** What they have already, and did not bring yet. */
+  got: number;
+  /** Dollars for enough and for all of it, for the crew together, and what everybody has of it. */
+  safe: number;
+  pay: number;
+  each: number;
+}
+/**
+ * What the phone shows of it: how one stands, which were done today, which of those they passed, and which one is not back yet for
+ * who roams free.
+ */
+export interface JobBoard {
+  now: JobNow | null;
+  done: JobId[];
+  /** A save does not know this. Then it only says that they did it. */
+  won: JobId[];
+  rests: JobId | null;
+}
+export const NO_JOBS: JobBoard = { now: null, done: [], won: [], rests: null };
+/** What somebody wants with a job. - go: not wait for the rest. alone: begin without anybody else, only to try it. */
+export const ASKED = ["join", "leave", "go", "alone"] as const;
+export type Asked = (typeof ASKED)[number];

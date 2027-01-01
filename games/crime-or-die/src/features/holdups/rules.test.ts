@@ -59,7 +59,8 @@ function begin() {
   const taken = new Set<string>();
   const guests: Guest[] = [];
   const town = {
-    ...{ now: 50, guests, flow: { city: CITY }, jobs: { quota: null as number | null } },
+    ...{ now: 50, guests, flow: { city: CITY } },
+    systems: { jobs: { quota: null as number | null } },
     stands: {
       taken,
       roomIn: (u: Unit) => ({ room: ROOMS[u.key] }),
@@ -423,11 +424,11 @@ describe("a step", () => {
     const { town, holdups, hears } = busy();
     town.now = 700;
     for (const quota of [0, 500]) {
-      town.jobs.quota = quota;
+      town.systems.jobs.quota = quota;
       holdups.step(5);
       expect(hears()).toEqual([]);
     }
-    town.jobs.quota = null;
+    town.systems.jobs.quota = null;
     holdups.step(5);
     expect(hears()).toHaveLength(1);
   });

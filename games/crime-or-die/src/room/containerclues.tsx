@@ -4,7 +4,7 @@
  */
 import { BOX_PAINT } from "../drive/vehicles";
 import type { Clue } from "../play/boxyards";
-import type { JobNow } from "../play/jobs";
+import type { JobNow } from "../play/jobsight";
 
 const PAINTS = ["red", "blue", "green", "yellow", "grey", "purple"] as const;
 const PILES = ["It stands by itself", "It stands on one other", "It stands on two others"] as const;
