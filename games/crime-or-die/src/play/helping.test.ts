@@ -1,10 +1,10 @@
 /** What a player holds the button for beside somebody or something: a friend who cannot get up alone, and the job of the group. */
 import { describe, expect, test, vi } from "vitest";
 import { STEP } from "../drive/car";
+import type { Does, JobSight } from "../features/jobs/types";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { BESIDE, type Friend, HELP_TIME } from "../people/health";
-import type { Does, JobSight } from "./jobsight";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import { when } from "./testwhen";

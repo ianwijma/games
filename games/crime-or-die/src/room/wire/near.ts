@@ -4,13 +4,13 @@ import type { TableView } from "../../casino/table";
 import type { Turned } from "../../drive/heft";
 import type { Rgb, TrailerName } from "../../drive/vehicles";
 import type { Flying } from "../../features/helicopters/types";
+import type { JobSight } from "../../features/jobs/types";
 import type { RaceSight } from "../../features/races/types";
 import type { Gear } from "../../people/arms";
 import type { Look } from "../../people/look";
 import type { Mouth, Strip } from "../../play/blocks";
 import type { BagMark, Drop } from "../../play/drop";
 import type { HoseLine } from "../../play/hoses";
-import type { JobSight } from "../../play/jobsight";
 import type { Law } from "../../play/law";
 import type { Pool } from "../../play/shells";
 import type { Patch } from "../../play/slick";
@@ -107,7 +107,7 @@ export interface NearTrailer {
   y: number;
   dir: number;
 }
-/** A part of a pier that floats: see `play/rafts.ts`. */
+/** A part of a pier that floats: see `features/rafts/rules-raft.ts`. */
 export interface NearRaft {
   id: number;
   x: number;

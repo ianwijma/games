@@ -26,7 +26,7 @@ export const DAY: Scene = {
     const [one, two, three] = ["swing-shift", "compact-cars", "reality-check"] as const;
     round.refuses("a job far from the table", 1, job(one, "join"));
     round.goes(1, 19.9, 10.8);
-    const { jobs } = on.room.live.town;
+    const jobs = door.jobsOf(on.room.live.town);
     const pays: number[] = [];
     for (const id of [one, two]) {
       for (const n of [1, 0]) round.asks(n, job(id, "join"));

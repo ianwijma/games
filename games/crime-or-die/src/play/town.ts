@@ -34,7 +34,6 @@ import { Blows } from "./blows";
 import { Casinos, type Sits } from "./casinos";
 import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
-import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import type { Dock } from "./docks";
@@ -60,10 +59,8 @@ import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
 import type { Pool } from "./shells";
-import { Ships } from "./ships";
 import type { Shot, Shove } from "./shove";
 import { glide } from "./solid";
-import { Spills } from "./spills";
 import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { Supplies } from "./supplies";
@@ -153,7 +150,6 @@ import {
   scald,
   spray,
   torch,
-  unboxes,
 } from "./town/fire";
 import {
   around,
@@ -247,8 +243,6 @@ export class Town {
   readonly police = new Police(this);
   /** What takes part in a step and is no field of its own any more. */
   readonly systems: Systems;
-  /** The sailors of the container ships. */
-  readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
   readonly guests: Guest[] = [];
@@ -269,10 +263,6 @@ export class Town {
   breaks: Breaks = "walls";
   /** Whether houses and offices break too. They have no inside, so for now they do not (row 373). */
   fronts = false;
-  /** The container ships close to somebody, with everything on their deck. */
-  readonly ships = new Ships(this);
-  /** How a container ship is lost. */
-  readonly spills = new Spills(this);
   /** Cars that fell in the water. */
   readonly depths = new Depths(this);
   /** Loose cars by what they were before. */
@@ -346,6 +336,16 @@ export class Town {
   /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
   get shells(): Systems["shells"] {
     return this.systems.shells;
+  }
+  /** The ships and every other deck that carries somebody, their crew, and how one is lost. By their old names, until everybody asks the system. */
+  get ships(): Systems["ships"] {
+    return this.systems.ships;
+  }
+  get crews(): Systems["ships"]["crews"] {
+    return this.systems.ships.crews;
+  }
+  get spills(): Systems["ships"]["spills"] {
+    return this.systems.ships.spills;
   }
 
   // --- Who is here: see `town/guests.ts` ---
@@ -461,15 +461,6 @@ export class Town {
   /** They want this step of an upgrade. False: nobody else keeps count of that, so it is theirs right away. */
   betters(_id: UpId, _step: number): boolean {
     return false;
-  }
-
-  // --- The jobs for the whole group, by their old names: only for scenes and tests, until those ask `systems.jobs` too (part X03) ---
-
-  get jobs() {
-    return this.systems.jobs;
-  }
-  get givers() {
-    return this.systems.jobs.givers;
   }
 
   // --- In a warehouse ---
@@ -1171,9 +1162,6 @@ export class Town {
   }
   kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
     return kindles(this, x, y, h, shop, by);
-  }
-  unboxes(by: Guest, box: Loose) {
-    return unboxes(this, by, box);
   }
   kindle(tree: Kerb | null, car: Loose | null) {
     return kindle(this, tree, car);

@@ -203,7 +203,7 @@ which. Together you do.
 - **From five of you on** there are two lorries and two Boxgrabbers. A wreck is replaced, twice for each.
 - **A container is lost** when it burns with the lorry, or lies in the water. The trailer can come off, and you can pick it up again.
 - **It is over** when all of them are there or lost, or when you brought some and nobody was at the yard for a minute.
-- **How:** `play/swing.ts` has the job and `play/boxyards.ts` the yards and the clues. The containers are those of the map. Half of all
+- **How:** `rules-swing.ts` has the job and `rules-yards.ts` the yards and the clues, both in `features/jobs/`. The containers are those of the map. Half of all
   yards have enough of them with room for the lifter.
 
 ## The same in every job
@@ -244,19 +244,24 @@ Reality Check is 12 scenes for everybody, and 7 are enough. Swing Shift, with co
 
 ## For who builds the next one
 
-- **A new job, step by step, is at the top of `play/jobcard.ts`:** one file, with a class that says it is `Running` and below it its
-  card, who has it and how it begins, as in `play/cashvan.ts`. Then a line at the end of `LIST` in `play/joblist.ts`, and its picture.
-- `play/jobs.ts` has everything that is the same for every job: the crew, the clock, who is paid. `play/joblist.ts` has which ones a day has
+All of it stands in `features/jobs/`, and what is not in there says so.
+
+- **A new job, step by step, is at the top of `rules-def.ts`:** one file, with a class that says it is `Running` and below it its
+  card, who has it and how it begins, as in `rules-cashvan.ts`. Then its name in `JobId` of `types.ts`, a line at the end of `LIST` in
+  `rules-list.ts`, and its picture.
+- `rules.ts` has everything that is the same for every job: the crew, the clock, who is paid. `rules-list.ts` has which ones a day has
   and what each pays.
-- `play/stage.ts` has where a job begins and ends: a car that waits on the place of a parked one, and the closest shop of a kind.
-- `play/cargo.ts` has everything about sacks: carrying, loading, falling, lying there, bringing. Also `Hold`, for a door that takes
+- `rules-stage.ts` has where a job begins and ends: a car that waits on the place of a parked one, and the closest shop of a kind.
+- `rules-cargo.ts` has everything about sacks: carrying, loading, falling, lying there, bringing. Also `Hold`, for a door that takes
   time and hands.
-- `play/guards.ts` has a guard who shoots. It is somebody of the street with a uniform, so nothing new goes over the wire. A group
-  of them can know of nothing yet. `play/rivals.ts` has a car that brings more of them, and `play/hijack.ts` a boat that does.
+- `play/guards.ts` has a guard who shoots: the crew of a container ship has them too. It is somebody of the street with a uniform, so nothing
+  new goes over the wire. A group of them can know of nothing yet. `rules-rivals.ts` has a car that brings more of them, and
+  `rules-hijack.ts` a boat that does.
 - Only the town on the owner's device runs a job. Every page hears what it may see with `job` in `room/wire/near.ts`: marks, what
   lies there and stands there in piles, how far the door is, and what the button does.
-- `room/jobapp.tsx` has the app, `room/jobhud.tsx` the line at the top and the talk, and `room/jobcards.tsx` the cards of both, for every
-  job the same. `room/jobscreens.tsx` has what only one of them shows: its picture, and the clues of Swing Shift. `draw/jobs.ts` draws it in the city, with the ring of `draw/ring.ts` and the sack of `draw/sack.ts`.
-- `play/givers.ts` has who stands where: every device works out the same from the city, the day and the safehouse. The owner's
+- `app-oddjobs.tsx` has the app, `hud-line.tsx` the line at the top and the talk, and `app-cards.tsx` the cards of both, for every job the
+  same. `app-screens.tsx` has what only one of them shows: its picture, and the clues of Swing Shift. What every line at the top looks like is
+  in `room/line.css`. `draw.ts` draws it in the city, with the ring of `draw/ring.ts` and the sack of `draw/sack.ts`.
+- `rules-givers.ts` has who stands where: every device works out the same from the city, the day and the safehouse. The owner's
   device checks that whoever asks really is there (`mayAsk` in `room/city.ts`).
 - In a test version there is a button "Alone, as a test", at the places where a job begins.

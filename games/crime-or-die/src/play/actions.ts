@@ -8,6 +8,7 @@
 import { deposits } from "../features/banks/actions";
 import { climbsOut, hides } from "../features/bins/actions";
 import { climbsDown, worksCrane } from "../features/docks/actions";
+import { lifts, putsDown, talks, works } from "../features/jobs/actions";
 import { races } from "../features/races/actions";
 import type { ActionOf, ActionPart, HoldPart, Look, Place } from "./actionpart";
 import { drops, picksUp, robs } from "./actions/bags";
@@ -17,7 +18,6 @@ import { reads } from "./actions/day";
 import { sells } from "./actions/dealers";
 import { dropsTrailer, getsIn, getsOut, takesWheel, wears } from "./actions/driving";
 import { helps } from "./actions/health";
-import { lifts, putsDown, talks, works } from "./actions/jobs";
 import { usesWaterDoor } from "./actions/safehouses";
 import { pullsOpen } from "./actions/ships";
 import { boards, boardsLater } from "./actions/transit";
