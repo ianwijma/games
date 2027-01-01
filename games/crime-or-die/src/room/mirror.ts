@@ -20,7 +20,6 @@ import type { Drop } from "../play/drop";
 import { lastsFor, SWIMS } from "../play/effects";
 import { DEALS, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
-import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
@@ -50,7 +49,6 @@ import { FindsOnPage } from "./mirror/finds";
 import { type MirrorFlow, Shown } from "./mirror/flow";
 import { HearingOnPage } from "./mirror/hearing";
 import { HelicopterOnPage } from "./mirror/helicopter";
-import { JobOnPage } from "./mirror/jobs";
 import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
 import { StreetOnPage } from "./mirror/street";
@@ -120,8 +118,6 @@ export class Mirror extends Town {
   readonly jetties: RaftsOnPage = new RaftsOnPage(this);
   /** The helicopter that is close by. */
   readonly chopper: HelicopterOnPage = new HelicopterOnPage(this);
-  /** The job that they are in. */
-  readonly work: JobOnPage = new JobOnPage(this);
   /** Where they play, and who watches them there. */
   readonly gambling: CasinoOnPage = new CasinoOnPage(this);
   /** What lies about, and what they picked up of that. */
@@ -554,7 +550,7 @@ export class Mirror extends Town {
     const { driver = null, along = 0, police = null } = this.cars.get(car) ?? {};
     // Through the hatch of a tank they get in anyway.
     if (police && !isTank(car)) return false;
-    if (this.work.locked > 0 && this.cars.get(car)?.id === this.work.locked) return false;
+    if (this.systems.jobs.isLocked(car)) return false;
     return along + (driver === null ? 0 : 1) < seatsIn(car.vehicle);
   }
   override crewed(car: Loose): boolean {
@@ -957,19 +953,6 @@ export class Mirror extends Town {
   override respray(car: Loose, colour: Loose["colour"]) {
     super.respray(car, colour);
     this.send(["paint", this.refTo(car), colour]);
-  }
-
-  // --- A job for the whole group: see `mirror/jobs.ts` ---
-
-  override jobOf(): JobSight | null {
-    return this.work.job;
-  }
-  override jobDoes(_by: Guest, what: Does, on = true) {
-    this.send(["job", DOES.indexOf(what), on]);
-    // At once in their own hands. Whether that is so the owner's device says a moment later.
-    if (this.work.job && what !== "work") {
-      this.work.job = { ...this.work.job, carries: what === "take", can: "none" };
-    }
   }
 
   // --- How a boat is held ---

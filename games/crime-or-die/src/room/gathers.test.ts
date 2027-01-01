@@ -1011,10 +1011,10 @@ describe("what they hear of themselves", () => {
       vi.spyOn(town.casinos, "view").mockImplementation((by) => (by === ann ? table : null)),
       vi.spyOn(town, "watched").mockImplementation((by) => (by === ann ? watched : null)),
       vi.spyOn(town, "barred").mockImplementation((by) => (by === ann ? [4, 5] : [])),
-      vi.spyOn(town, "jobOf").mockImplementation((by) => (by === ann ? job : null)),
+      vi.spyOn(town.systems.jobs, "sight").mockImplementation((by) => (by === ann ? job : null)),
       vi.spyOn(town.supplies, "bagsFor"),
     ];
-    vi.spyOn(town.jobs, "locked", "get").mockReturnValue(8);
+    vi.spyOn(town.systems.jobs, "locked", "get").mockReturnValue(8);
     town.supplies.drop("cash", { ...at(300, 0), h: 0 }, { much: 99, whose: "ann" });
     const own = { table, watched, barred: [4, 5], job, locked: 8 };
     expect(room.hears("ann")).toMatchObject(own);

@@ -797,19 +797,19 @@ describe("the job", () => {
 
   test("it is what the town said last", () => {
     const own = open();
-    expect(own.mirror.jobOf()).toBeNull();
+    expect(own.mirror.systems.jobs.sight()).toBeNull();
     own.hears(100.1, { job });
-    expect(own.mirror.jobOf()).toBe(job);
+    expect(own.mirror.systems.jobs.sight()).toBe(job);
     own.hears(100.2);
-    expect(own.mirror.jobOf()).toBeNull();
+    expect(own.mirror.systems.jobs.sight()).toBeNull();
   });
 
   test("what they take or put down is in their hands at once, and work is not", () => {
     const own = open();
-    const does = (...given: [Parameters<typeof own.mirror.jobDoes>[1], boolean?]) => {
+    const does = (...given: [Parameters<typeof own.mirror.systems.jobs.does>[1], boolean?]) => {
       own.hears(100.1, { job: { ...job, carries: given[0] !== "take" } });
-      own.mirror.jobDoes(own.me, ...given);
-      const { carries, can, part } = must(own.mirror.jobOf());
+      own.mirror.systems.jobs.does(own.me, ...given);
+      const { carries, can, part } = must(own.mirror.systems.jobs.sight());
       return [carries, can, part];
     };
     expect(does("take")).toEqual([true, "none", 0.5]);
@@ -821,8 +821,8 @@ describe("the job", () => {
 
   test("without a job there is nothing in their hands", () => {
     const own = open();
-    own.mirror.jobDoes(own.me, "take");
-    expect(own.mirror.jobOf()).toBeNull();
+    own.mirror.systems.jobs.does(own.me, "take");
+    expect(own.mirror.systems.jobs.sight()).toBeNull();
   });
 
   test("nobody gets into the car that is locked because of it", () => {
@@ -853,7 +853,12 @@ describe("after a break in the connection", () => {
     own.hears(100.1, { air, job: must(job), table: must(table), watched, barred: [4] });
     own.shows(100.1);
     mirror.forget();
-    const all = () => [mirror.jobOf(), mirror.tableOf(), mirror.watched(), mirror.barred()];
+    const all = () => [
+      mirror.systems.jobs.sight(),
+      mirror.tableOf(),
+      mirror.watched(),
+      mirror.barred(),
+    ];
     expect([mirror.flying, ...all()]).toEqual([air, job, table, watched, [4]]);
     own.shows(100.2);
     expect([mirror.flying, ...all()]).toEqual([air, job, table, watched, [4]]);

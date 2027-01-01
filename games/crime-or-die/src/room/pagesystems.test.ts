@@ -71,8 +71,8 @@ const ON_A_PAGE: {
   },
   burglaries: { opens: "page", searches: "page" },
   jobs: {
-    ...{ sight: "same", does: "same" },
-    // No job runs on a page, so for these it has nobody in a crew and no car of one. What it knows of the one that is locked it was told.
+    ...{ sight: "page", does: "page", hears: "page", hearsLocked: "page", isLocked: "page" },
+    // No job runs on a page, so for these it has nobody in a crew and no car of one.
     ...{ dice: "same", firstDay: "same", shut: "same", join: "same", go: "same", leave: "same" },
     ...{ stop: "same", pays: "same", has: "same", keeps: "same", wishOf: "same", today: "same" },
     // Who has one a page works out by itself, from the same day.
