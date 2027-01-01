@@ -823,17 +823,161 @@ describe("on the way in", () => {
     expect(least).toBeGreaterThan(car.wide / 2);
   });
 
-  test("out of a wall and a parked car that they were pushed into", () => {
-    const { C } = units;
-    lights(C, 5, 13);
-    const run = engine(C, 1);
-    p.hoses.works(run);
-    const { w } = team(0);
-    const [x, y] = [w.x, w.y];
-    p.near.wallsAt = () => [{ x, y, dir: 0, long: 2, wide: 2 }];
-    p.tick();
-    p.hoses.works(run);
-    expect(Math.max(Math.abs(w.x - x), Math.abs(w.y - y))).toBeGreaterThan(1);
+  test("out of a wall, a parked car and a loose one that they were pushed into", () => {
+    /** How far they come in one tick out of something that stands right on top of them. A step alone is 0.47 metres. */
+    const comes = (puts: (x: number, y: number) => void) => {
+      p = paperHoses();
+      ({ units } = p);
+      lights(units.C, 5, 13);
+      const run = engine(units.C, 1);
+      p.hoses.works(run);
+      const { w } = team(0);
+      const [x, y] = [w.x, w.y];
+      puts(x, y);
+      p.tick();
+      p.hoses.works(run);
+      return Math.hypot(w.x - x, w.y - y);
+    };
+    expect(comes(() => {})).toBeCloseTo(0.47, 6);
+    const wall = comes((x, y) => {
+      p.near.wallsAt = () => [{ x, y, dir: 0, long: 2, wide: 2 }];
+    });
+    const parked = comes((x, y) => {
+      const own = { key: "car:1", what: "car", x, y, dx: 1, dy: 0, h: 0, name: "merrow" };
+      p.near.kerbs.push(own as never);
+    });
+    const loose = comes((x, y) => {
+      Object.assign(p.car(units.C.house, 0, 0), { x, y });
+    });
+    for (const far of [wall, parked, loose]) expect(far).toBeGreaterThan(1);
+  });
+
+  test("what a door leads to is known for that one spot: another one on the same line of the map has its own", () => {
+    const { H } = units;
+    doors(H, [16, 0, 0, -1]);
+    blocks(H, 10, 12);
+    // The hall lies at a slant. Of the first two the `x` is the same, of the others the `y`. Of each pair the second is behind the wall.
+    const spots = [
+      [5, 5],
+      [21, 17],
+      [17, 5],
+      [5, 21],
+    ] as const;
+    const all = spots.map(([a, b]) => flameAt(H, a, b));
+    const [one, two, three, four] = all.map(({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }));
+    expect([one?.x, three?.y]).toEqual([two?.x, four?.y]);
+    const floor = inside().floorOf(H);
+    expect(all.map((f) => inside().doorsTo(floor, f, true).length)).toEqual([1, 0, 1, 0]);
+  });
+
+  test("a building with the same number on another island has floors of its own", () => {
+    const { M0, F } = units;
+    const other = { ...F, key: M0.key.replace("mall:0:", "mall:1:") };
+    const [here, there] = [inside().floorOf(M0), inside().floorOf(other)];
+    expect([here.unit, there.unit]).toEqual([M0, other]);
+    expect(here.id).not.toBe(there.id);
+  });
+});
+
+// --- More than one engine ---
+
+/** For more than twenty squares two of them come. */
+describe("two engines at one fire", () => {
+  const two = (u: Unit, many = 1) => [
+    p.engine(u.house, 6, -8, many),
+    p.engine(u.house, 14, -8, many),
+  ];
+  test("know of each other who is busy with what", () => {
+    const { H } = units;
+    for (const b of [5, 20]) lights(H, 16, b);
+    const [one, other] = two(H) as [Run, Run];
+    p.both(
+      [
+        [one, "works"],
+        [other, "works"],
+      ],
+      0.1,
+    );
+    expect(inside().teams.map((t) => t.run === one)).toEqual([true, false]);
+    expect(inside().teams.map((t) => called(t.target))).toEqual(["H 8_2", "H 8_9"]);
+  });
+
+  test("the first one drives off while it still burns: its people come out, and those of the other one put it out", () => {
+    const { H } = units;
+    for (const b of [5, 14]) lights(H, 16, b);
+    const [one, other] = two(H, 2) as [Run, Run];
+    const soak = vi.spyOn(p.spread, "soak").mockImplementation(() => {});
+    p.both(
+      [
+        [one, "works"],
+        [other, "works"],
+      ],
+      6,
+    );
+    expect(inside().teams.map((t) => t.sprays)).toEqual([true, true, true, true]);
+    soak.mockRestore();
+    const theirs = inside().teams.filter((t) => t.run === other);
+    let gone = 0;
+    p.both(
+      [
+        [one, "back"],
+        [other, "works"],
+      ],
+      20,
+      (after) => {
+        // Whoever is called back has no water any more.
+        expect(inside().teams.some((t) => t.run === one && t.sprays)).toBe(false);
+        if (gone === 0 && !inside().teams.some((t) => t.run === one)) gone = after;
+        return gone > 0 && p.spread.all.length === 0;
+      },
+    );
+    expect(gone).toBeGreaterThan(1);
+    expect(p.burning()).toEqual([]);
+    // The same ones, still with their own hose, and on duty.
+    expect(inside().teams).toEqual(theirs);
+    expect(other.crew?.map((w) => w.duty)).toEqual([true, true]);
+    expect(one.crew?.map((w) => [w.duty, w.indoors])).toEqual([
+      [false, null],
+      [false, null],
+    ]);
+  });
+
+  test("each waits forty seconds of its own for who cannot get back", () => {
+    const { H } = units;
+    lights(H, 16, 5);
+    const [one, other] = two(H) as [Run, Run];
+    p.both(
+      [
+        [one, "works"],
+        [other, "works"],
+      ],
+      3,
+    );
+    for (const { w } of inside().teams) Object.assign(w, { state: "fly" });
+    expect(p.back(one, 30)).toBe(30);
+    expect(p.back(other, 60)).toBeCloseTo(40.1, 5);
+    // The first one was called back long before.
+    expect(p.back(one, 60)).toBeCloseTo(0.1, 5);
+  });
+
+  test("everybody sees the hoses of both", () => {
+    const { H } = units;
+    lights(H, 16, 5);
+    const [one, other] = two(H, 2) as [Run, Run];
+    p.both(
+      [
+        [one, "works"],
+        [other, "works"],
+      ],
+      1,
+    );
+    const from = p.hoses
+      .seenBy(p.looksAt(null))
+      .map(({ line: [o] }) => o && street(o.x, o.y, H.house));
+    expect(from).toEqual([
+      ...["street 4.3,-9.3", "street 4.3,-6.7"],
+      ...["street 12.3,-9.3", "street 12.3,-6.7"],
+    ]);
   });
 });
 
