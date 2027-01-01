@@ -13,7 +13,7 @@ import { lockKey } from "./hotel";
 import { GUN } from "./lawconsts";
 import { stallAt } from "./mall";
 import { Nerves } from "./nerves";
-import type { Duty, Foe, Haste, Person } from "./person";
+import { DAZED, type Duty, type Foe, type Haste, HURT, hasDuty, type Person } from "./person";
 import { ashKey, BLOWN, blownKey, frontKey, liftKey, type Piece, piecesOf, shutIn } from "./pieces";
 import type { Lift, Room } from "./room";
 import type { Crew, Lock } from "./roomparts";
@@ -31,15 +31,12 @@ export type Opened = "key" | "picked" | "kicked";
 const [PACE, SPACE] = [1.25, 0.72];
 /** Metres per second of who runs for their life. */
 const FLEES = 4.2;
-/**
- * Seconds on the floor after a punch. After something worse they stay there (feedback 136): no ambulance comes in here,
- * so after five minutes they are gone, and somebody else comes in through the door.
- */
-export const [DAZED, HURT] = [5, 300];
 /** Metres from which an officer in a station sees what somebody does. */
 const NOTICES = 14;
-/** Metres that those who go after the same one keep between them, and from which who has a round minds a blow. */
-const [ELBOWS, BESIDE] = [0.75, 7];
+/** Metres that those who go after the same one keep between them. */
+const ELBOWS = 0.75;
+/** Metres from which who has a round minds a blow. */
+const BESIDE = 7;
 /** Whoever has no hours at all only comes when somebody calls. */
 const isReserve = ({ crew }: Duty): boolean => crew.when?.length === 0;
 /** Metres from who stands at a till to who works there. */
@@ -63,7 +60,7 @@ export class Inside implements Company, ShopFloor {
     readonly unit: Unit,
     readonly room: Room,
     /** Everything in the city that is broken or gone, by name: see `Stands.taken`. */
-    private readonly taken: ReadonlySet<string> = new Set(),
+    readonly taken: ReadonlySet<string> = new Set(),
   ) {
     this.id = shopId(hashText(unit.key));
     this.rng = new Rng(unit.seed, 5);
@@ -849,8 +846,6 @@ export class Inside implements Company, ShopFloor {
     return Math.min(p.a, wide - p.a, p.b, deep - p.b);
   }
 }
-
-const hasDuty = (p: Person): p is Person & { duty: Duty } => p.duty !== undefined;
 
 function turn(p: Person, da: number, db: number, dt: number) {
   const k = 1 - Math.exp(-dt * 9);

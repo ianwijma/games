@@ -5,6 +5,12 @@ import type { Pose } from "./duty";
 import type { Crew } from "./roomparts";
 import type { Point, Stand } from "./spots";
 
+/**
+ * Seconds on the floor after a punch. After something worse they stay there (feedback 136): no ambulance comes in here,
+ * so after five minutes they are gone, and somebody else comes in through the door.
+ */
+export const [DAZED, HURT] = [5, 300];
+
 export interface Person extends Point {
   da: number;
   db: number;
@@ -54,6 +60,8 @@ export interface Person extends Point {
   /** They cannot leave their place: behind a table, or at the stove. */
   stays?: boolean;
 }
+/** Whether they have a round of their own. */
+export const hasDuty = (p: Person): p is Person & { duty: Duty } => p.duty !== undefined;
 
 export interface Duty {
   crew: Crew;

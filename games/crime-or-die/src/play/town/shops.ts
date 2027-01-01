@@ -6,8 +6,8 @@
 import { STEP } from "../../drive/car";
 import type { Caller } from "../../shops/comings";
 import type { Company } from "../../shops/company";
-import { HURT, Inside } from "../../shops/inside";
-import type { Foe } from "../../shops/person";
+import { Inside } from "../../shops/inside";
+import { type Foe, HURT } from "../../shops/person";
 import type { Pad } from "../dealers";
 import { SHOP_FLOOR } from "../dolls";
 import type { Guest } from "../guest";
