@@ -43,7 +43,7 @@ export function lands(people: People, w: Walker) {
   const block = people.blockBy(w.x, w.y, 500);
   if (block) people.onto(w, block);
 }
-/** Somebody runs out of a door there, away from what is that way behind them. See `play/callers.ts`. */
+/** Somebody runs out of a door there, away from what is that way behind them. See `features/callers/rules.ts`. */
 export function bursts(
   people: People,
   x: number,

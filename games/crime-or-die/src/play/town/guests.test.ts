@@ -302,7 +302,7 @@ test("what only counts for who keeps count of all of them does nothing here", ()
   town.lose(5);
   town.ends("car");
   town.rob("bob");
-  town.deposit();
+  town.systems.banks.deposit();
   town.spends(5);
   town.deals(1, { what: "buy", stock: 2 });
   expect(town.betters("cars", 1)).toBe(false);

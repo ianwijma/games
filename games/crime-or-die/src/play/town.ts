@@ -50,7 +50,6 @@ import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import type { Hit as Errand } from "./hitlist";
-import { Holdups } from "./holdups";
 import { type HoseLine, Hoses } from "./hoses";
 import { type JobId, Jobs } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
@@ -272,7 +271,6 @@ export class Town {
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
-  readonly holdups = new Holdups(this);
   readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
   readonly guests: Guest[] = [];
@@ -451,8 +449,6 @@ export class Town {
   isCarOf(who: Body | Walker, ...cars: (Loose | null)[]): boolean {
     return "loose" in who && who.loose !== null && cars.includes(who.loose as Loose);
   }
-  /** The tellers in the banks take cash now. Only by day, in a game with a quota. */
-  tellers = false;
   /** Dollars the team has, for what is on sale in a safehouse. Null: there is no team, and everybody pays with their own cash. */
   wallet: number | null = null;
   steps: SharedSteps | null = null;
@@ -472,7 +468,7 @@ export class Town {
   /** What damage pays by now: see `combo.ts`. */
   readonly combos = new Combos<Guest>();
 
-  // The town itself does nothing with these eight: they are for whoever keeps count of everybody, and a guest's page reports them.
+  // The town itself does nothing with these seven: they are for whoever keeps count of everybody, and a guest's page reports them.
 
   /** Somebody bought something, or has other clothes or hair now. */
   pay(_price: number) {}
@@ -482,8 +478,6 @@ export class Town {
   ends(_how: End) {}
   /** What a friend who is down has on them falls beside them, in a bag. */
   rob(_friend: string) {}
-  /** Somebody hands a teller all they have on them. */
-  deposit() {}
   /** Somebody buys something with the money of the team: see `wallet`. */
   spends(_price: number) {}
   /** Somebody wants something with a place in the garage. */
@@ -531,17 +525,6 @@ export class Town {
     for (const p of gate) {
       stands.take(p.key, ...onMapOf(unit, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2));
     }
-  }
-
-  // --- A hold-up: see `holdups.ts` ---
-
-  /** They point a gun at whoever stands behind the till of this shop: which one of that floor, or -1 when it has only one. */
-  holdsUp(by: Guest, floor: Unit, stall: number) {
-    this.holdups.begins(by, floor, stall);
-  }
-  /** They let go of it: they have this part of what was in there. */
-  letsTillGo(by: Guest, part: number) {
-    this.holdups.ends(by, part);
   }
 
   // --- In a hotel: see `burglary.ts` ---

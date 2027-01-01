@@ -1,6 +1,6 @@
 /** Who went out of the door of a shop, as the page of somebody close to it saw it. */
+import type { Handlers } from "../../room/handler";
 import { HASTES } from "../../shops/comings";
-import type { Handlers } from "../handler";
 
 export const CALLERS = {
   leaves(host, v, r) {

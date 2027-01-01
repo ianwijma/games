@@ -73,7 +73,7 @@ export function opens(town: Town, place: Inside) {
   }
 }
 
-// --- In and out of a shop, for who is in there. For who is on the street: `callers.ts` ---
+// --- In and out of a shop, for who is in there. For who is on the street: `features/callers/` ---
 
 /** Somebody from the street is in the door of this shop. */
 export function welcomes(town: Town, shop: number, caller: Caller, door: number) {

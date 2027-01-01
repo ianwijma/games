@@ -4,11 +4,12 @@
  * **Every event has one, or stands in `QUIET`.** The compiler says so here when somebody forgot one, or when two of them take the same. Which
  * file comes first does not matter: an event is found by its name, and each page takes them in the order in which they came.
  */
+import { CALLERS } from "../features/callers/page";
 import type { Happenings, Happens } from "./happening";
 import type { HeadParts } from "./head";
-import { CALLERS } from "./mirror/callers";
 import { EVENTS } from "./mirror/events";
 import { HIT_NEWS } from "./mirror/hits";
+import { HOLDUPS } from "./mirror/holdups";
 import type { ThisPage } from "./mirror/piece";
 import type { NamesIn, Some, WrongFor } from "./table";
 import type { TownEvent } from "./wire/events";
@@ -18,6 +19,7 @@ const LIST = [
   EVENTS,
   CALLERS,
   HIT_NEWS,
+  HOLDUPS,
 ] as const;
 
 /**

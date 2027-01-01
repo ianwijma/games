@@ -2,7 +2,7 @@
  * Where many boats lie together (feedback 291): the marinas and the long quays of a city, for the maps and for "Go to". Found from
  * the boats themselves, so it is right for every city. No screen.
  */
-import type { QuayKind } from "../map/quays";
+import type { QuayKind } from "../map/quays/kinds";
 import type { Kerb } from "./kerb";
 
 export interface Marina {

@@ -1,5 +1,4 @@
 /** The day and its quota on the screen of a room, from the morning until the report at night. */
-import { moneyText } from "../../designer/moneytext";
 import type { BoardNow, BoardPart } from "../boardpart";
 import { BuzzCard } from "../buzz";
 import { Morning } from "../morning";
@@ -32,19 +31,6 @@ function Notices({ page, world, inside, run, nameOf, says }: BoardNow) {
   );
 }
 export const notices: BoardPart = { id: "notices", Show: Notices };
-/** Somebody was at the bank. Who roams free has none. */
-export const bank: BoardPart = {
-  id: "bank",
-  says: {
-    banked({ by, much }, { run, name }) {
-      if (!run) return null;
-      const rest = run.quota - run.banked;
-      const about = rest > 0 ? `${moneyText(rest)} to go` : "The quota is there";
-      const key = `bank ${run.day} ${run.total} ${by}`;
-      return { key, title: `${name(by)} brought ${moneyText(much)} to the bank`, about };
-    },
-  },
-};
 
 /** Keeps the game after every day. */
 export const saves: BoardPart = {

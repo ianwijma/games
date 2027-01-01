@@ -256,7 +256,7 @@ const ROWS: Row[] = [
   { does: (m) => m.pay(12.4), sends: ["pay", 12] },
   { does: (m) => m.spends(13.4), sends: ["spend", 13] },
   { does: (m) => m.lose(14.4), sends: ["lose", 14] },
-  { does: (m) => m.deposit(), sends: ["bank"] },
+  { does: (m) => m.systems.banks.deposit(), sends: ["bank"] },
   // --- In a shop ---
   {
     does: (m, { me }) => m.brawl(indoors, 5, 12, SHOVE, me),
@@ -273,15 +273,15 @@ const ROWS: Row[] = [
     town: ["systems.callers.leaves", "ann", "0:12", { door: 1, who: 2, trip: 3, haste: "runs" }],
   },
   {
-    does: (m, { me }) => m.holdsUp(me, unit, 3),
+    does: (m, { me }) => m.systems.holdups.holdsUp(me, unit, 3),
     sends: ["holdup", SHOP, 3],
-    town: ["holdups.begins", "ann", "0:12", 3],
+    town: ["systems.holdups.begins", "ann", "0:12", 3],
     when: inShop,
   },
   {
-    does: (m, { me }) => m.letsTillGo(me, 0.456),
+    does: (m, { me }) => m.systems.holdups.letsTillGo(me, 0.456),
     sends: ["till", 46],
-    town: ["holdups.ends", "ann", 0.46],
+    town: ["systems.holdups.ends", "ann", 0.46],
   },
   {
     does: (m, { me }) => m.opensRoom(me, unit, 412, true),

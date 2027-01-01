@@ -63,7 +63,7 @@ test("every system has one line for each thing that it does", () => {
     ...{ today: days(), inherits: heirs() },
   };
   for (const [name, Kind] of Object.entries(SYSTEM_CLASSES)) {
-    const own: System = new Kind(paper().town);
+    const own: System & object = new Kind(paper().town);
     for (const hook of Object.keys(lines) as (keyof System)[]) {
       const its = lines[hook].filter((line) => line.split("(")[0] === `${name}.${hook}`);
       expect(its.length, `lines for ${name}.${hook}`).toBe(own[hook] ? 1 : 0);

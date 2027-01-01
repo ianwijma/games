@@ -26,7 +26,7 @@ import { drawEffects } from "./effects";
 import { drawBites, drawFronts } from "./fronts";
 import { drawDeepHalls, drawHighHalls, drawRaiders } from "./halls";
 import { drawKept, drawRooms, drawWayOut } from "./indoors";
-import { drawGivers, drawHits, drawJob, drawTill, drawWanted } from "./jobs";
+import { drawGivers, drawHits, drawJob, drawWanted, HOLDUPS } from "./jobs";
 import { drawChopper, drawLasers, drawStrip } from "./law";
 import { drawLoose, drawTrailers } from "./loose";
 import { drawMess } from "./mess";
@@ -100,7 +100,7 @@ export const NAMED = {
     street: ({ life, world, clock }) =>
       drawHoses(life, world.flow, world.town.hosesFor(world), clock),
   },
-  till: { street: ({ life, world, clock }) => drawTill(life, world, clock) },
+  till: HOLDUPS,
   strips: {
     street: ({ life, world, clock }) => {
       for (const o of world.town.strips) drawStrip(life, o, clock);

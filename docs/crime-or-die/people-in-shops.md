@@ -95,7 +95,7 @@ Where they run to:
 - `shops/comings.ts`: the doors, coming in and leaving, and where everybody goes when something happens.
 - `shops/nerves.ts`: who notices something, and who keeps still, looks, or fights. Also the guards of a casino and a bank.
 - `play/scuffles.ts`: what a blow or a shot of theirs costs you.
-- `play/callers.ts`: the street. Only the owner's device lets people walk in and out there.
+- `features/callers/`: the street. Only the owner's device lets people walk in and out there.
 - `shops/samples.ts`: where the tables with free samples stand: beside the way from the door to the back, before the racks take that
   room. `play/samples.ts` is taking one, and only the page of who plays knows of it.
 

@@ -60,7 +60,7 @@ test("by day the pig takes their cash, and what is bought there the team pays", 
   visitor(a).money = 700;
   room.run(0.5);
   goes(a, 18, 2.7);
-  a.mirror.tellers = true;
+  a.mirror.systems.banks.open = true;
   room.run(0.3);
   expect(a.me.deposit()).toBe(true);
   a.mirror.wallet = 5000;
