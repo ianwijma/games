@@ -489,6 +489,13 @@ describe("what the city puts down", () => {
       [first.from, 170],
       [second.from, 180],
     ]);
+    // In another town, over the same city and at the same moment, nobody took anything.
+    const other = paper(ASIDE);
+    other.comes("ann", 40, 60, () => false);
+    other.supplies.step();
+    expect(other.supplies.away()).toEqual([]);
+    expect(other.supplies.all.slice(0, 2)).toEqual([first, second]);
+
     Object.assign(ann, { takes });
     Object.assign(ann.hero, { x: 40, y: 60 });
     const lies = (d: Drop) => supplies.all.some((o) => o.from === d.from);
