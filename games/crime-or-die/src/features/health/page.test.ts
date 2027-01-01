@@ -1,8 +1,8 @@
 /** Helping a friend up, on paper: what a page sends, and when somebody gets up by the number that comes down. For two pages side by side. */
 import { expect, test } from "vitest";
-import { Mirror } from "../mirror";
-import type { PageHost } from "../part";
-import { FirstAidOnPage } from "./health";
+import { Mirror } from "../../room/mirror";
+import type { PageHost } from "../../room/part";
+import { FirstAidOnPage } from "./page";
 
 /** A page, and what it did: the reports that it sent, and how often who plays there got up. */
 function page(isIn = true) {
