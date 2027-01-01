@@ -211,8 +211,8 @@ export class Shards {
       if (reach > 8) spread.light(ix, iy, h, idOf(u), reach / 5, 0.35, by);
     }
   }
-  /** One step of `dt` seconds: whatever burns on the street right before a shop. */
-  step(dt: number, fires: readonly { x: number; y: number; h: number; by: Guest | null }[]) {
+  /** One step of `dt` seconds: whatever burns on the street right before a shop. The fire asks it, in the middle of its own step. */
+  litBy(dt: number, fires: readonly { x: number; y: number; h: number; by: Guest | null }[]) {
     this.rests -= dt;
     if (this.rests > 0) return;
     this.rests = LOOKS;

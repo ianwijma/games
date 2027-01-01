@@ -255,7 +255,7 @@ describe("the fire", () => {
     const { shards, stands } = room.live.town;
     const fire = [{ ...street(1.5, 2), h: 0, by: guest(0) }];
     const waits = (seconds: number) => {
-      for (let k = 0; k < seconds * 2 && !burns(); k++) shards.step(0.5, fire);
+      for (let k = 0; k < seconds * 2 && !burns(); k++) shards.litBy(0.5, fire);
       return burns();
     };
     expect(waits(900)).toBe(false);

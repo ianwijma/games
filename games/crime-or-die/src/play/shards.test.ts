@@ -958,17 +958,17 @@ test("whatever burns on the street is looked at twice a second, every one of the
     [1, 2, 0.5, 3.4, me, 0.01],
     [3, 4, 0, 3.4, null, 0.01],
   ];
-  glass.step(0.25, fires);
+  glass.litBy(0.25, fires);
   expect(lights).not.toHaveBeenCalled();
-  glass.step(0.25, fires);
+  glass.litBy(0.25, fires);
   expect(lights.mock.calls).toEqual(both);
-  glass.step(0.375, fires);
+  glass.litBy(0.375, fires);
   expect(lights).toHaveBeenCalledTimes(2);
-  glass.step(0.25, fires);
+  glass.litBy(0.25, fires);
   expect(lights.mock.calls).toEqual([...both, ...both]);
   // It begins to count again from there, and not from when it was due.
-  glass.step(0.375, fires);
+  glass.litBy(0.375, fires);
   expect(lights).toHaveBeenCalledTimes(4);
-  glass.step(0.125, fires);
+  glass.litBy(0.125, fires);
   expect(lights).toHaveBeenCalledTimes(6);
 });

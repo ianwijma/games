@@ -47,7 +47,7 @@ function start() {
     hit: vi.spyOn(people, "hit").mockReturnValue(true),
     heal: vi.spyOn(town, "heal").mockImplementation(nothing),
     takes: vi.spyOn(town.stands, "take").mockImplementation(nothing),
-    glass: vi.spyOn(town.shards, "step").mockImplementation(nothing),
+    glass: vi.spyOn(town.shards, "litBy").mockImplementation(nothing),
     quench: vi.spyOn(town.systems.fire.spread, "quench").mockImplementation(nothing),
   };
   const make = (name = "merrow", dir = 0.6, more: Partial<Loose> = {}): Loose => {
