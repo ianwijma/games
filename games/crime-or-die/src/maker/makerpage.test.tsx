@@ -546,10 +546,17 @@ describe("over a lobby", () => {
     expect(page.view.look).toMatchObject({ "show-cars": false, "show-people": false });
   });
   test("a preset keeps the seed of that world, and another seed is no change", async () => {
-    const { name } = PRESETS[1] as { name: string };
-    await page.opens(<MapMaker settings={SMALL} lobby={{ ...lobby(), preset: name }} />, "");
-    await page.types(PRESET, name);
+    const [, one, other] = PRESETS as [
+      (typeof PRESETS)[0],
+      (typeof PRESETS)[0],
+      (typeof PRESETS)[0],
+    ];
+    const settings = { ...presetSettings(one), seed: "h" };
+    await page.opens(<MapMaker {...{ settings }} lobby={{ ...lobby(), preset: one.name }} />, "");
+    expect(title()).toBe(one.name);
+    await page.types(PRESET, other.name);
+    expect(page.workers).toHaveLength(2);
     expect(page.worker.job).toEqual({ make: expect.objectContaining({ seed: "h" }) });
-    expect(title()).toBe(name);
+    expect(title()).toBe(other.name);
   });
 });
