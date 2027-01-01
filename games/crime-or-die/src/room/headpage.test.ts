@@ -6,6 +6,7 @@
  * mistake in the rest of this.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { todayOf } from "../features/jobs/round";
 import { testCity } from "../level/testcity";
 import type { Hit } from "../play/hitlist";
 import * as dens from "../shops/den";
@@ -14,7 +15,6 @@ import { besideHome } from "./city";
 import { TICK } from "./clock";
 import type { Head } from "./head";
 import type { Mirror } from "./mirror";
-import { todayOf } from "./round/jobs";
 import { newRun, type Run } from "./run";
 import type { Tempo } from "./tempo";
 import { HOMES, twoHomes } from "./testday";

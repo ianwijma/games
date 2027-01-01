@@ -98,7 +98,7 @@ export class Rescue {
     return this.runs.some((r) => r.body === b && r.medics !== null);
   }
 
-  /** Whom no ambulance comes for now, because it is a war zone there. For who knows about that: see `inWar` in `play/armyrules.ts`. */
+  /** Whom no ambulance comes for now, because it is a war zone there. For who knows about that: see `inWar` in `features/army/rules.ts`. */
   avoids: (w: Walker) => boolean = () => false;
   /** Medics of the army who kneel beside somebody: those have no ambulance. */
   readonly kneeling = new WeakSet<Walker>();

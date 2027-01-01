@@ -305,6 +305,8 @@ function impureIn(source, checker) {
 //   types    the same for types
 //   screen   false: nothing of what the host never loads, and no package under "screens"
 //   own      which other layers of its own folder it may use. Its own layer always, but never in a circle
+//   second   the same, but only the second files of those layers. The main one of `app` has a style sheet, and the order of those does not
+//            show who took it: the list loads the apps first anyway. So such a second file takes nothing from its main one either
 //   pure     no chance, no clock, no timers and no screen
 //   endings  when a file of it may end in something else than `.ts`
 //   taken    a list has to take something of its main file, or somebody forgot its line. "folder": or another main file of its own folder
@@ -411,10 +413,16 @@ function whyNot({ from, to, kind }, rules) {
     if (a.feature !== b.feature) {
       return "A feature never uses another feature, no type either. What both need goes to play/, room/ or draw/.";
     }
-    if (!a.layer || !b.layer || a.layer === b.layer) return undefined;
-    const { own } = layers[a.layer];
-    if (own.includes(b.layer)) return undefined;
-    return `Of its own folder \`${a.layer}\` may use: ${own.join(", ") || "nothing"}.`;
+    if (!a.layer || !b.layer) return undefined;
+    if (a.layer === b.layer) {
+      const by = Object.keys(layers).filter((one) => layers[one].second?.includes(b.layer));
+      if (a.isMain || !b.isMain || by.length === 0) return undefined;
+      return `\`${by.join("` and `")}\` may use a second file of \`${b.layer}\`, and would load the main one with it. So it takes nothing from that.`;
+    }
+    const { own, second = [] } = layers[a.layer];
+    if (own.includes(b.layer) || (second.includes(b.layer) && !b.isMain)) return undefined;
+    const more = second.map((one) => ` And a second file of \`${one}\`, such as \`${one}-cards\`.`);
+    return `Of its own folder \`${a.layer}\` may use: ${own.join(", ") || "nothing"}.${more.join("")}`;
   }
   if (b) {
     const may = lists[from];
@@ -447,10 +455,12 @@ function whyNot({ from, to, kind }, rules) {
 /** The same for a style sheet. */
 function whyNoSheet({ from, to }, rules) {
   const [a, b] = [from, to].map((file) => placeOf(file, featuresOf(rules)));
-  if ((!a && !b) || (a?.feature === b?.feature && a.layer && a.layer === b.layer)) return undefined;
+  if (!a && !b) return undefined;
+  // Not a second file: another layer may use that, and would load the sheet with it.
+  if (a?.feature === b?.feature && a.isMain && a.layer === b.layer) return undefined;
   return (
     "The style sheet of a feature is `hud.css`, and that of its app on the phone `app.css`. Only the `.tsx` of the same name loads" +
-    " that, and no other one."
+    " that, and no other one. That one loads a second sheet too, such as `hud-line.css`."
   );
 }
 

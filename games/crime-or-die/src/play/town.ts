@@ -463,15 +463,6 @@ export class Town {
     return false;
   }
 
-  // --- The jobs for the whole group, by their old names: only for scenes and tests, until those ask `systems.jobs` too (part X03) ---
-
-  get jobs() {
-    return this.systems.jobs;
-  }
-  get givers() {
-    return this.systems.jobs.givers;
-  }
-
   // --- In a warehouse ---
 
   /** Somebody pulls the chain of its big door. Up it goes, and until the next day the hall is a part of the street. */

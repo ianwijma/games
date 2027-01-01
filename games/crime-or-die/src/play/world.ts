@@ -9,6 +9,8 @@ import { isBoat } from "../drive/vehicles";
 import { Hideout } from "../features/bins/player";
 import { craneHere, lowers, Machines, workCrane, yardOf } from "../features/docks/player";
 import { Robbing } from "../features/holdups/player";
+import { Chores } from "../features/jobs/player";
+import type { JobSight } from "../features/jobs/types";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import type { System } from "../map/types";
@@ -33,7 +35,6 @@ import { Fight } from "./fight";
 import { carOf, type Guest, type Hero } from "./guest";
 import { Indoors } from "./indoors";
 import type { Before } from "./indoors/doors";
-import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
@@ -63,7 +64,6 @@ import {
   within,
 } from "./world/boarding";
 import { Caught } from "./world/caught";
-import { Chores } from "./world/chores";
 import { Climbing } from "./world/climbing";
 import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
@@ -537,7 +537,7 @@ export class World extends Indoors implements Guest {
     return this.helping.aids;
   }
 
-  // --- A job for the whole group: see `world/chores.ts` ---
+  // --- A job for the whole group: see `features/jobs/player.ts` ---
 
   get job(): JobSight | null {
     return this.chores.job;

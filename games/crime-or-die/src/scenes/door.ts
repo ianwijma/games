@@ -11,6 +11,7 @@ import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { Army } from "../features/army/rules";
 import { Burgling } from "../features/burglary/player";
 import { Burglaries } from "../features/burglary/rules";
 import { Callers } from "../features/callers/rules";
@@ -18,14 +19,18 @@ import { Docks } from "../features/docks/rules";
 import { FerryCars } from "../features/ferrycars/rules";
 import { Helicopters } from "../features/helicopters/rules";
 import { Robbing } from "../features/holdups/player";
+import { Chores } from "../features/jobs/player";
+import { Jobs } from "../features/jobs/rules";
+import { SwingShift } from "../features/jobs/rules-swing";
+import type { JobId } from "../features/jobs/types";
 import { Oil } from "../features/oil/rules";
 import { Races } from "../features/races/rules";
+import { Rafts } from "../features/rafts/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
 import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { CREW, FOLK, lookOf } from "../people/folk";
-import { Army } from "../play/armyrules";
 import { Blocks } from "../play/blocks";
 import { Casinos } from "../play/casinos";
 import { Combos } from "../play/combo";
@@ -47,13 +52,10 @@ import { Playing } from "../play/indoors/playing";
 import { Rooms } from "../play/indoors/rooms";
 import { Selling } from "../play/indoors/selling";
 import { Welcome } from "../play/indoors/welcome";
-import { Jobs } from "../play/jobs";
-import type { JobId } from "../play/jobsight";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
 import { Patrol } from "../play/patrol";
 import { Police } from "../play/police";
-import { Rafts } from "../play/rafts";
 import { Sailing } from "../play/sailing";
 import { Samples } from "../play/samples";
 import { Sea } from "../play/sea";
@@ -64,13 +66,11 @@ import { StationFloor } from "../play/stationfloor";
 import { StationPlan } from "../play/stationplan";
 import { StationWalk } from "../play/stationwalk";
 import { Supplies } from "../play/supplies";
-import { SwingShift } from "../play/swing";
 import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
 import { Caught } from "../play/world/caught";
-import { Chores } from "../play/world/chores";
 import { Climbing } from "../play/world/climbing";
 import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
@@ -673,9 +673,7 @@ export function asksJob(live: LiveCity, who: string, id: JobId): string | null {
 }
 /** The job that the group does now, with its step and how much they brought. Null: none. */
 export const jobIn = (town: Town) => town.systems.jobs.now;
-/** The people in the city who have a job for the group today, and did not give it out yet. */
-export const whoHasJobs = (town: Town) => town.systems.jobs.givers;
-/** All of the jobs of a town: also which cars are a part of one, and which of those nobody else can have. */
+/** All of the jobs of a town: who has one, how theirs stands, which cars are a part of it, and which of those nobody else can have. */
 export const jobsOf = (town: Town): Jobs => town.systems.jobs;
 /** The warehouse closest to a spot, and how its big door, its chain and the place for a van lie. */
 export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: Depot } {
@@ -760,7 +758,7 @@ export function walkedThere(me: World) {
 
 // --- Crime and police (`law/`) ---
 
-export { SQUAD } from "../play/army";
+export { SQUAD } from "../features/army/rules-numbers";
 export { Patrol, type Walker };
 
 /** There is police in this world. The town and every page have to know it. */
@@ -933,13 +931,13 @@ export * as slots from "../casino/slots";
 export type { TableView } from "../casino/table";
 export * as wheel from "../casino/wheel";
 export { searchSpot } from "../features/burglary/rules";
+export { todayOf } from "../features/jobs/round";
+export { JOB_IDS } from "../features/jobs/rules-list";
+export type { JobId } from "../features/jobs/types";
 export { HELP_TIME, HOSPITAL } from "../people/health";
-export { JOB_IDS } from "../play/joblist";
-export type { JobId } from "../play/jobsight";
 export { hasTill, isShut } from "../play/tills";
 export { game, type Scratch } from "../room/game";
 export type { Action, Head } from "../room/head";
-export { todayOf } from "../room/round/jobs";
 export { tellsPage } from "../room/tells";
 export { bankDoor, banksOf } from "../shops/bank";
 export { across, denDoor, densOf } from "../shops/den";
