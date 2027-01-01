@@ -21,7 +21,7 @@ import { unitsOf } from "../../shops/units";
 import type { Hero } from "../guest";
 import { Indoors } from "../indoors";
 import { PLAIN } from "../testspot";
-import { Care } from "./care";
+import { Care } from "../world/health";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = withQuays(makeCity({ ...defaults(), ...PLAIN, "prison-island": true }));

@@ -73,7 +73,7 @@ import { drowns, sinking } from "./world/drowning";
 import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
-import { Helping } from "./world/helping";
+import { Fallen, Helping, Waking } from "./world/health";
 import { Nitro } from "./world/nitro";
 import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
@@ -94,7 +94,6 @@ import {
   visitSpot,
   visitStop,
 } from "./world/visits";
-import { Waking } from "./world/waking";
 import { around, walk } from "./world/walking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
@@ -162,7 +161,7 @@ export class World extends Indoors implements Guest {
   readonly chores = new Chores(this);
   /** What their vehicle does besides driving. */
   readonly extras = new Special(this);
-  /** What hurts them, and how they went down. */
+  /** What hurts them. */
   readonly harm = new Harm(this);
   /** Getting better, and waking up. */
   readonly waking = new Waking(this);
@@ -176,6 +175,8 @@ export class World extends Indoors implements Guest {
   readonly finding = new Finding(this);
   /** The boat that they jump to. */
   readonly hopping = new Hopping(this);
+  /** How they went down, and what they had on them then. */
+  readonly fallen = new Fallen(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -385,23 +386,11 @@ export class World extends Indoors implements Guest {
 
   // --- Health: see `world/harm.ts` ---
 
-  get lost(): number {
-    return this.harm.lost;
-  }
-  set lost(lost: number) {
-    this.harm.lost = lost;
-  }
   get how(): End {
     return this.harm.how;
   }
   set how(how: End) {
     this.harm.how = how;
-  }
-  get bill(): Past | null {
-    return this.harm.bill;
-  }
-  set bill(bill: Past | null) {
-    this.harm.bill = bill;
   }
   get thrown(): Harm["thrown"] {
     return this.harm.thrown;
@@ -415,11 +404,29 @@ export class World extends Indoors implements Guest {
   hurt(much: number, how: End = "other") {
     return this.harm.hurt(much, how);
   }
+  comeBack(health: number, armour: number, gear: Gear) {
+    return this.harm.comeBack(health, armour, gear);
+  }
+
+  // --- Down, and giving up: see `world/health.ts` ---
+
+  get lost(): number {
+    return this.fallen.lost;
+  }
+  set lost(lost: number) {
+    this.fallen.lost = lost;
+  }
+  get bill(): Past | null {
+    return this.fallen.bill;
+  }
+  set bill(bill: Past | null) {
+    this.fallen.bill = bill;
+  }
   collapse() {
-    return this.harm.collapse();
+    return this.fallen.collapse();
   }
   giveUp(): boolean {
-    return this.harm.giveUp();
+    return this.fallen.giveUp();
   }
 
   // --- The bag with cash: see `features/finds/player.ts` ---
@@ -486,13 +493,10 @@ export class World extends Indoors implements Guest {
     return this.vitals.condition !== "up";
   }
 
-  // --- Getting better, and waking up: see `world/waking.ts` ---
+  // --- Getting better, and waking up: see `world/health.ts` ---
 
   getUp() {
     return this.waking.getUp();
-  }
-  comeBack(health: number, armour: number, gear: Gear) {
-    return this.waking.comeBack(health, armour, gear);
   }
   get sentenced(): boolean {
     return this.waking.sentenced;
@@ -516,7 +520,7 @@ export class World extends Indoors implements Guest {
     return this.waking.arrive(x, y);
   }
 
-  // --- A friend who cannot get up alone: see `world/helping.ts` ---
+  // --- A friend who cannot get up alone: see `world/health.ts` ---
 
   get tending(): Helping["tending"] {
     return this.helping.tending;

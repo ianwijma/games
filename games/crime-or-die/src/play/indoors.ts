@@ -60,7 +60,6 @@ import {
   warehouses,
 } from "./indoors/buildings";
 import { Buying } from "./indoors/buying";
-import { Care } from "./indoors/care";
 import { type Before, doorTo } from "./indoors/doors";
 import { HEARD, Holes } from "./indoors/holes";
 import { canRead, comeHome, goesInto, reads, waitsAtGo } from "./indoors/home";
@@ -74,6 +73,7 @@ import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
 import type { Town } from "./town";
 import { holdsOf, noOwn, type OwnSteps } from "./upgrades";
+import { Care } from "./world/health";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -544,7 +544,7 @@ export abstract class Indoors {
     this.score -= much;
   }
 
-  // --- Hospitals: see `indoors/care.ts` ---
+  // --- Hospitals: see `world/health.ts` ---
 
   get inBed(): Care["inBed"] {
     return this.care.inBed;
