@@ -1,16 +1,16 @@
 /**
  * What somebody has on a table of a casino when they leave the room, when their page does not know any more that they sit there, when the
  * game is saved and when a night comes: every dollar is paid once. The owner's device and the casino are those of the game. Only the room
- * with the tables is of paper: see `play/testcasino.ts`.
+ * with the tables is of paper: see `testcasino.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { FIELD, GO } from "../casino/board";
-import { NUMBERS } from "../casino/boards";
-import type { GameName } from "../casino/games";
-import { BUY } from "../casino/slots";
-import { PaperHouse } from "../play/testcasino";
-import { TICK } from "./clock";
-import { TestDay } from "./testday";
+import { FIELD, GO } from "../../casino/board";
+import { NUMBERS } from "../../casino/boards";
+import type { GameName } from "../../casino/games";
+import { BUY } from "../../casino/slots";
+import { TICK } from "../../room/clock";
+import { TestDay } from "../../room/testday";
+import { PaperHouse } from "./testcasino";
 
 /** Ann and Bo stand in a casino with a roulette and a slot machine, with $1000 each. */
 function start() {
@@ -42,20 +42,20 @@ function start() {
     Object.assign(day.guest(id).hero, { x: a, y: b });
   }
   day.goes();
-  const { casinos } = day.live.town;
+  const { casinos } = day.live.town.systems;
   const sits = (id: string, game: GameName = "roulette") => {
     // A slot machine has only one.
     const n = game === "slots" ? 0 : day.seats.indexOf(id);
     const { a, b } = hall.placeOf(game).stools[n] as { a: number; b: number };
     Object.assign(day.guest(id).hero, { x: a, y: b });
     const { town } = day.live;
-    expect(town.casinos.sit(day.guest(id), hall.unit, hall.placeOf(game).n, n)).toBe(true);
+    expect(town.systems.casinos.sit(day.guest(id), hall.unit, hall.placeOf(game).n, n)).toBe(true);
     stands(id, game, n, "plays");
     day.goes();
   };
   const asks = (id: string, what: number, much = 0) =>
-    day.live.town.casinos.ask(day.guest(id), what, much);
-  const plays = (id: string) => day.live.town.casinos.view(day.guest(id)) !== null;
+    day.live.town.systems.casinos.ask(day.guest(id), what, much);
+  const plays = (id: string) => day.live.town.systems.casinos.view(day.guest(id)) !== null;
   const money = (id: string) => day.guest(id).money;
   return { day, live: day.live, hall, casinos, opens, stands, sits, asks, plays, money };
 }
@@ -159,7 +159,7 @@ describe("a save", () => {
     asks("ann", FIELD, 25);
     for (let k = 0; k < 2; k++) expect(live.save().kept.ann?.money).toBe(1000);
     expect([money("ann"), plays("ann")]).toEqual([975, true]);
-    live.town.casinos.stand(live.guests.get("ann") as never);
+    live.town.systems.casinos.stand(live.guests.get("ann") as never);
     expect(money("ann")).toBe(1000);
     expect(live.save().kept.ann?.money).toBe(1000);
   });
@@ -183,7 +183,7 @@ describe("a night", () => {
     expect(live.join("bo").money).toBe(0);
     // The machines are new too: nobody has a card in there any more.
     sits("bo", "slots");
-    expect(live.town.casinos.view(day.guest("bo"))).toMatchObject({ bought: null, sum: 0 });
-    expect(live.town.casinos.houseOf(hall.shop, 2).won).toBe(0);
+    expect(live.town.systems.casinos.view(day.guest("bo"))).toMatchObject({ bought: null, sum: 0 });
+    expect(live.town.systems.casinos.houseOf(hall.shop, 2).won).toBe(0);
   });
 });

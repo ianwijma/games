@@ -16,7 +16,6 @@ import { gained } from "./winwords";
 import "./casino.css";
 import "./party.css";
 import "./casinoparts.css";
-import "./casinoeyes.css";
 import "./casinowide.css";
 import "./arcade.css";
 

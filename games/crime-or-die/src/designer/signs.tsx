@@ -2,8 +2,8 @@
 import { ARMS } from "../people/arms";
 import type { Because } from "../play/indoors";
 import type { Thing } from "../shops/finds";
-import { minded } from "./casinoeyes";
 import { speaks } from "./law";
+import { minded } from "./minded";
 import type { HudNow } from "./part";
 
 /** What it says when they pick something up. A weapon says that itself: see `found` in `people/arm.ts`. */

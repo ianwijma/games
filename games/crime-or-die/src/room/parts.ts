@@ -15,6 +15,7 @@
  * **Two features that share a byte** have one line in `LIST` together, and each their own one in the other two: `AFLOAT` packs what `RAFTS` and
  * `OIL` tell.
  */
+import { BARRED, TABLE, WATCHED } from "../features/casino/wire";
 import { CRANES } from "../features/docks/wire";
 import { AIR } from "../features/helicopters/wire";
 import { JOB, LOCKED } from "../features/jobs/wire";
@@ -26,7 +27,6 @@ import type { Hearing, Host, PageHost, TellPart } from "./part";
 import type { Visitor } from "./visitor";
 import { AFLOAT } from "./wire/afloat";
 import { CARS, TRAILERS } from "./wire/cars";
-import { BARRED, TABLE, WATCHED } from "./wire/casino";
 import { BAGS, DROPS } from "./wire/finds";
 import { FIRES, HOSES, JETS, POOLS } from "./wire/fire";
 import { CLOSED, LAW, STRIPS } from "./wire/law";

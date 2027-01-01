@@ -2,26 +2,26 @@
  * For tests: a casino on paper. One room with only the machines and tables that a test puts there, guests with money, and a town that knows
  * nothing else. No city, so a whole evening takes a few milliseconds, and everybody stands exactly where a test wants them.
  */
-import { bendAt } from "../casino/baccarat";
-import { timed } from "../casino/dome";
-import type { GameName } from "../casino/games";
-import { dealersOf, type Place, placesOf } from "../casino/seats";
-import type { TableView } from "../casino/table";
-import { handOf } from "../casino/wheel";
-import { STEP } from "../drive/car";
-import { hashText, type Rng } from "../map/num";
-import { shopId } from "../shops/company";
-import type { ThingName } from "../shops/kind";
-import { SHOP_KINDS } from "../shops/kinds";
-import { stuffKey } from "../shops/pieces";
-import type { Room } from "../shops/room";
-import type { Placed, Turn } from "../shops/spots";
-import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
-import { Casinos } from "./casinos";
-import type { Drop } from "./drop";
-import type { Guest } from "./guest";
-import type { Town } from "./town";
+import { bendAt } from "../../casino/baccarat";
+import { timed } from "../../casino/dome";
+import type { GameName } from "../../casino/games";
+import { dealersOf, type Place, placesOf } from "../../casino/seats";
+import type { TableView } from "../../casino/table";
+import { handOf } from "../../casino/wheel";
+import { STEP } from "../../drive/car";
+import { hashText, type Rng } from "../../map/num";
+import type { Drop } from "../../play/drop";
+import type { Guest } from "../../play/guest";
+import type { Town } from "../../play/town";
+import { shopId } from "../../shops/company";
+import type { ThingName } from "../../shops/kind";
+import { SHOP_KINDS } from "../../shops/kinds";
+import { stuffKey } from "../../shops/pieces";
+import type { Room } from "../../shops/room";
+import type { Placed, Turn } from "../../shops/spots";
+import type { Unit } from "../../shops/unit";
+import { onMapOf } from "../../shops/units";
+import { Casinos } from "./rules";
 
 /** One of each kind of house: from a back room to a grand casino, and where nobody watches you: a bright and a dark arcade, and a bar. */
 export const HOUSES = {

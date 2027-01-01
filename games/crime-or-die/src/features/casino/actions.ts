@@ -1,5 +1,5 @@
 /** What somebody can do in a casino: sit down at a game, and tell a table what the dealer has. */
-import type { ActionPart } from "../actionpart";
+import type { ActionPart } from "../../play/actionpart";
 
 export const coughs: ActionPart<"cough"> = (me) => {
   const { watched } = me;
