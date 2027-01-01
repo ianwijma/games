@@ -3,54 +3,26 @@
  * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
-import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
+import { HANDS_OFF, type Steering } from "../drive/car";
 import { hash, unit } from "../map/num";
-import { isHall } from "../shops/company";
 import { KNOWN } from "../shops/lawconsts";
 import type { Walker } from "../traffic/walker";
-import { isTank } from "./army";
 import { between, type Spot } from "./between";
 import type { Branch, OpenCar, OwnCar } from "./branch";
 import type { Floor } from "./floor";
 import { carOf, type Guest } from "./guest";
 import type { Headquarters, Soldiers } from "./headquarters";
-import {
-  ARM,
-  type Beat,
-  beatOf,
-  CREEPS,
-  type Crime,
-  FORCES,
-  type Force,
-  HOLD,
-  RUNS,
-  SLIPS,
-  type Strength,
-  WAR,
-  WINDOW,
-  WORN,
-} from "./law";
+import { FORCES, beatOf, type Beat, type Crime, type Force, type Strength } from "./law";
 import type { End } from "./lives";
 import type { Loose } from "./loose";
 import type { Patrol, Place } from "./patrol";
-import { TICK } from "./patroltick";
 import { fires, rammed, rams, targetFor } from "./police/aims";
 import { heldUp, phones, ranOut, reported, seeks } from "./police/calls";
-import {
-  accuse,
-  bares,
-  crime,
-  enraged,
-  forgets,
-  forgetsLooks,
-  handed,
-  provoked,
-  stolen,
-} from "./police/crimes";
+import { accuse, bares, crime, enraged, forgets, forgetsLooks, handed, provoked, stolen } from "./police/crimes";
 import { allEyes, clear, hides, recognises, sees } from "./police/eyes";
 import type { Call, Job, Office, Sought } from "./police/office";
 import { floorOf, hasRoom, watches } from "./police/premises";
-import { clears, forgives, patience, search } from "./police/search";
+import { forgives, patience, search } from "./police/search";
 import { dispatch, follows, raided, sends } from "./police/sending";
 import { follow } from "./police/trail";
 import type { PatrolName, PoliceCar } from "./policecar";
@@ -59,9 +31,7 @@ import type { Premises } from "./premises";
 import type { Shot } from "./shove";
 import type { StationFloor } from "./stationfloor";
 import type { Town } from "./town";
-
-/** The most players in the back of one car. */
-const SEATS = 2;
+import { frees, holds, jails } from "./police/arrest";
 /** What the police are handed when a town makes them, by `policeOf` in `branches.ts`: two lists that they may not take themselves. */
 interface Lists {
   /** One of each kind of police, in the order of their turns, by the name of its field: `police.blocks`. */
@@ -307,74 +277,16 @@ export class Police implements Office {
     for (const kind of this.#fly) kind.fly?.([...this.files.values()], dt);
   }
 
-  // --- The arrest ---
+  // --- The arrest: see `police/arrest.ts` ---
 
-  /** Whether an officer has somebody, a bit more or a bit less than a moment ago. */
-  private holds(file: File) {
-    const { who, heat } = file;
-    const { hero } = who;
-    // From heat 3 on they only shoot (feedback 197).
-    const calm = heat === 0 || heat >= WAR || (who.away && !this.floorOf(who));
-    if (calm || who.gone || who.helpless || who.law?.cuffs) {
-      file.grip = 0;
-      return;
-    }
-    const car = carOf(hero);
-    const level = (w: Walker) => Math.abs(w.low - hero.h) < 1.5;
-    const officers = this.units.flatMap((u) => u.inShop(who.shop)).filter(level);
-    const long = this.first((b) => b.grips?.(who));
-    if (long) file.grip += TICK / long;
-    else if (car) {
-      // The hatch of a tank does not open from the outside for them.
-      const by = !isTank(car) && officers.some((w) => inBox(car, w.x, w.y, WINDOW));
-      file.grip += by && speedOf(car) < CREEPS ? TICK / HOLD.sits : -TICK;
-    } else {
-      // Over the edge of a bin they reach a bit further.
-      const arm = who.binned ? ARM + 0.7 : ARM;
-      const by = !hero.swims && officers.some((w) => between(w, hero) < arm);
-      const long = hero.down > 0 ? HOLD.lies : HOLD.stands / (hero.v > RUNS ? SLIPS : 1);
-      file.grip += by ? TICK / long : -TICK / 0.7;
-    }
-    file.grip = Math.max(0, file.grip);
-    if (file.grip >= 1) this.arrests(file);
+  holds(file: File) {
+    return holds(this, file);
   }
-  private arrests(file: File) {
-    const { who } = file;
-    const afloat = this.first((b) => b.grips?.(who));
-    clears(this, file);
-    // Out of the water they go straight to the cell: nobody can stop a boat on the way.
-    if (afloat) {
-      this.jails(who);
-      return;
-    }
-    // Out of a station nobody carries them up all those stairs.
-    if (isHall(who.shop)) {
-      this.jails(who);
-      return;
-    }
-    // Alone there is nobody to wait for (row 34).
-    const car = carOf(who.hero) ?? who.hero;
-    const [own] = this.units
-      .filter((u) => u.car && u.car.damage < WORN && u.prisoners.length < SEATS)
-      .filter((u) => between(u.spot, car) < 60)
-      .sort((a, b) => between(a.spot, car) - between(b.spot, car));
-    if (this.town.guests.length < 2 || !own || !who.cuffed) {
-      this.jails(who);
-      return;
-    }
-    own.takes(who);
-  }
-  /** They are at the station. */
   jails(who: Guest) {
-    this.forgives(who);
-    who.jailed?.();
+    return jails(this, who);
   }
-  /** Somebody stopped the car they sat in. */
   frees(who: Guest) {
-    who.freed?.();
-    const file = this.fileOf(who);
-    this.accuse(who, 1);
-    file.seen = false;
+    return frees(this, who);
   }
 
   // --- Who goes where: see `police/sending.ts` ---
