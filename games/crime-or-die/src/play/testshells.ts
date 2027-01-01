@@ -10,6 +10,7 @@ import { type Box, parked } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { CREW, FOLK } from "../people/folk";
 import type { Kind } from "../people/look";
+import type { Body } from "../traffic/body";
 import type { Walker } from "../traffic/walker";
 import type { Guest } from "./guest";
 import type { Kerb } from "./kerb";
@@ -96,15 +97,21 @@ export function paperStreet() {
         const kerbs = near.kerbs as Kerb[];
         if (kerbs.includes(k)) kerbs.splice(kerbs.indexOf(k), 1);
       }
-      return null;
+      return car(`${names.get(k)}, loose`, k.x, k.y, { h: k.h });
     },
-    outOfTraffic(b: object) {
+    outOfTraffic(b: Body) {
       tells("outOfTraffic")(b);
       bodies.splice(bodies.indexOf(b), 1);
-      return null;
+      return car(`${names.get(b)}, loose`, b.x, b.y, { h: b.h });
     },
   };
   const asTown = town as unknown as Town;
+  const car = (name: string, x: number, y: number, more: object = {}) => {
+    const own = { ...parked(vehicleOf("merrow"), x, y, 0), h: 0, damage: 0, ...more };
+    const made = named(name, own as unknown as Loose);
+    loose.push(made);
+    return made;
+  };
 
   /** What stands round somebody: nothing, until a test puts something there. */
   const nearby = () => {
@@ -155,12 +162,7 @@ export function paperStreet() {
     wall(near: ReturnType<typeof nearby>, x: number, y: number, dir = 0) {
       near.walls.push({ x, y, dir, long: 0.4, wide: 6, mass: 0, ...still });
     },
-    car(name: string, x: number, y: number, more: object = {}) {
-      const own = { ...parked(vehicleOf("merrow"), x, y, 0), h: 0, damage: 0, ...more };
-      const car = named(name, own as unknown as Loose);
-      loose.push(car);
-      return car;
-    },
+    car,
     /** Something in the traffic, that goes to the east. */
     body(name: string, x: number, y: number, more: object = {}) {
       const own = { ...{ x, y, h: 0, s: 0, v: 0, long: 4, wide: 2, kind: "car" } };

@@ -626,15 +626,18 @@ describe("a fire on the street", () => {
         on.kerb("k", on.guest("bob", 8, 0).near, what, x, 0, more);
       });
     expect(kerbs(1)).toEqual([["lights", "k"]]);
-    expect(kerbs(1, {}, "car")).toEqual([["unpark", "k"]]);
+    // It is loose from then on, so it gets its first dent in that same step.
+    expect(kerbs(1, {}, "car")).toEqual([
+      ["unpark", "k"],
+      ["dent", "k, loose", near(2.6), 0, 0, "ann"],
+    ]);
     expect(kerbs(1, {}, "loose")).toEqual([]);
-    expect([kerbs(3.09).length, kerbs(3.11).length]).toEqual([1, 0]);
-    expect([kerbs(3.19, {}, "car").length, kerbs(3.21, {}, "car").length]).toEqual([1, 0]);
+    const reached = (...all: Parameters<typeof kerbs>) => kerbs(...all).length > 0;
+    expect([reached(3.09), reached(3.11)]).toEqual([true, false]);
+    expect([reached(3.19, {}, "car"), reached(3.21, {}, "car")]).toEqual([true, false]);
     for (const what of ["tree", "car"] as const) {
-      expect([kerbs(1, { h: 0.99 }, what).length, kerbs(1, { h: 1.01 }, what).length]).toEqual([
-        1, 0,
-      ]);
-      expect(kerbs(1, { h: -1.01 }, what)).toEqual([]);
+      const high = [0.99, 1.01, -1.01].map((h) => reached(1, { h }, what));
+      expect(high).toEqual([true, false, false]);
     }
   });
 
@@ -651,13 +654,15 @@ describe("a fire on the street", () => {
       }
       for (const name of ["body 1", "body 2"]) body(name, 1, 0);
     });
-    expect(all).toEqual([
+    expect(all.map(([what, who]) => [what, who])).toEqual([
       ["unpark", "car 1"],
       ["unpark", "car 2"],
       ["lights", "tree 1"],
       ["lights", "tree 2"],
       ["outOfTraffic", "body 1"],
       ["outOfTraffic", "body 2"],
+      // And then all that came loose, in that order.
+      ...["car 1", "car 2", "body 1", "body 2"].map((name) => ["dent", `${name}, loose`]),
     ]);
   });
 
@@ -671,9 +676,13 @@ describe("a fire on the street", () => {
 
   test("who drives through it gets out of the traffic, but never a tram or what has no wheels", () => {
     const drives = (x: number, more: object = {}) => scorches(({ body }) => body("b", x, 0, more));
-    expect(drives(1)).toEqual([["outOfTraffic", "b"]]);
-    expect([drives(3.19).length, drives(3.21).length, drives(-3.19).length]).toEqual([1, 0, 1]);
-    expect([drives(1, { h: 0.99 }).length, drives(1, { h: 1 }).length]).toEqual([1, 0]);
+    expect(drives(1)).toEqual([
+      ["outOfTraffic", "b"],
+      ["dent", "b, loose", near(2.6), 0, 0, "ann"],
+    ]);
+    const reached = (...all: Parameters<typeof drives>) => drives(...all).length > 0;
+    expect([reached(3.19), reached(3.21), reached(-3.19)]).toEqual([true, false, true]);
+    expect([reached(1, { h: 0.99 }), reached(1, { h: 1 })]).toEqual([true, false]);
     expect([drives(1, { h: -1 }), drives(1, { kind: "tram" })]).toEqual([[], []]);
     expect(drives(1, { vehicle: undefined })).toEqual([]);
   });
@@ -707,7 +716,7 @@ describe("a fire on the street", () => {
         },
         { h: 5 },
       ).map(([, who]) => who);
-    expect(reached(5.5)).toEqual(["tree", "parked", "b", "c"]);
+    expect(reached(5.5)).toEqual(["tree", "parked", "b", "c", "parked, loose", "b, loose"]);
     expect([reached(0), reached(-5)]).toEqual([[], []]);
   });
 
