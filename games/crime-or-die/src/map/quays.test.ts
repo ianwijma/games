@@ -8,7 +8,9 @@ import { codeOf } from "./code";
 import { makeCity } from "./generate";
 import { mooringsOf } from "./moorings";
 import { PRESETS } from "./presets";
-import { isBuiltOver, piersOf, type Quay, quaysOf, SIZES, withQuays } from "./quays";
+import { isBuiltOver, piersOf, quaysOf, withQuays } from "./quays";
+import { SIZES } from "./quays/builder";
+import type { Quay } from "./quays/kinds";
 import { defaults } from "./settings";
 import { type City, isShorePath, PATH, SPOT, SPOT_STRIDE } from "./types";
 

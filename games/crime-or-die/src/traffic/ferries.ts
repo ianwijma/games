@@ -7,7 +7,8 @@
 import type { Point } from "../map/extras";
 import type { End, Sails } from "../map/journey";
 import { SAILS, STRAIGHT } from "../map/landings";
-import { type Ferry, ferriesOf } from "../map/quays";
+import { ferriesOf } from "../map/quays";
+import type { Ferry } from "../map/quays/kinds";
 import type { City } from "../map/types";
 
 /** Metres of the ship, and from the water to the deck with the cars. */
