@@ -188,6 +188,21 @@ node scripts/refactor/cut-by-subject.mjs scripts/refactor/cuts/q7-1.mjs --verify
 - **It does not see** whether a test leaned on one that is in another file now. Run each piece alone, and all of them in another order:
   `--sequence.shuffle.tests --sequence.seed=1`.
 
+## Change who fights
+
+**`same-fight.mjs` of part X19 stays until part X24 (health) is in.** Thirty who play shoot, throw, burn and hit each other in one street, with
+people, cars and the helicopter around them. It compares both sides after every step: what each of them holds, aims at and sees, everybody on
+the street, every car, what flies and what burns.
+
+```sh
+node --max-semi-space-size=64 scripts/refactor/same-fight.mjs --base <the base> --evenings 6
+taskset -c 9 node scripts/refactor/same-fight.mjs --base <the base> --speed
+```
+
+- `<the base>` is another checkout with its own install.
+- **It plays on the street alone:** no shop, no station and no page. For those there are the scenes, and the tests in `play/fight/`.
+- One `--speed` can differ 1% from itself. So play it three times before you believe a small number.
+
 ## Cut a section out of the player
 
 For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`part-out.mjs` and `plant.mjs` have one owner: part H9.**

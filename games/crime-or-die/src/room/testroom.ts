@@ -187,6 +187,31 @@ export class TestRoom {
     const seats = packSeats(this.pages.map((p) => live.seen(p.id)));
     page.hears(live.time, local, live.message(page.id), seats, []);
   }
+  /**
+   * Somebody closes the game. What they said last is gone too, or the town would hear it again as soon as they are back. `inRound`: a round
+   * with days is on, and then their cash stays behind, as `playerGone` in `game.ts` does. This room has no round, so who tests one says so.
+   */
+  leaves(n: number, inRound = false) {
+    const id = `p${n}`;
+    this.away.add(id);
+    this.newest.delete(id);
+    for (const one of this.up.filter((m) => m.id === id)) this.up.splice(this.up.indexOf(one), 1);
+    this.live.leave(id);
+    const kept = this.live.gone.get(id);
+    if (inRound && kept) kept.money = 0;
+  }
+  /** And opens it again, on a page that knows nothing yet. */
+  comesBack(n: number) {
+    const page = new Page(`p${n}`, this.city);
+    for (const one of this.down.filter((m) => m.to.id === page.id)) {
+      this.down.splice(this.down.indexOf(one), 1);
+    }
+    this.pages[n] = page;
+    this.pending.delete(page.id);
+    this.live.join(page.id);
+    page.mirror.missed({ list: [...this.live.log], whole: true });
+    this.away.delete(page.id);
+  }
 
   run(seconds: number, each?: () => void) {
     for (let t = 0; t < seconds - 1e-9; t += STEP) {

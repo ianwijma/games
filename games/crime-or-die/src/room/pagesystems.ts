@@ -38,6 +38,7 @@ import { FerryCars } from "../features/ferrycars/rules";
 import { FindsOnPage } from "../features/finds/page";
 import { FiresOnPage } from "../features/fire/page";
 import { Glass } from "../features/glass/rules";
+import { FirstAidOnPage } from "../features/health/page";
 import { HelicoptersOnPage } from "../features/helicopters/page";
 import { HoldupsOnPage } from "../features/holdups/page";
 import { JobsOnPage } from "../features/jobs/page";
@@ -84,6 +85,7 @@ export interface PageSystems extends Systems {
   readonly dealers: DealersOnPage;
   readonly finds: FindsOnPage;
   readonly desk: DeskOnPage;
+  readonly health: FirstAidOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -122,6 +124,7 @@ export const PAGE_CLASSES: {
   finds: FindsOnPage,
   desk: DeskOnPage,
   safehouses: Safehouses,
+  health: FirstAidOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

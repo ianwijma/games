@@ -267,14 +267,15 @@ const C = { name: "law/c" };
 /** A repository with a pull request in it, and its base next to it. What a side does not say is the same as in the base. */
 function sides({ base = {}, head = {} } = {}) {
   const root = place();
-  const was = { scenes: [A, B, C], door: ["car"], game: { rule: 1 }, files: {}, ...base };
+  const was = { scenes: [A, B, C], door: ["car"], game: { rule: 1 }, files: {}, play: PLAY };
+  Object.assign(was, base);
   const is = { ...was, ...head };
   fs.mkdirSync(root);
   run(root, "init", "-q", "-b", "develop");
   run(root, "config", "user.name", "a");
   run(root, "config", "user.email", "a@example.com");
-  const commit = ({ scenes, door, game, files }) => {
-    put(root, { [`${SCENES}/play.mjs`]: PLAY, [`${GAME}/game.json`]: game });
+  const commit = ({ scenes, door, game, files, play }) => {
+    put(root, { [`${SCENES}/play.mjs`]: play, [`${GAME}/game.json`]: game });
     put(join(root, SCENES), files);
     put(root, sceneFiles(scenes, door));
     run(root, "add", "-A");
@@ -487,6 +488,121 @@ whole("every scene that was there and changed has a quiet line", async () => {
     sides({ base: { files }, head: { files: { ...files, "road/index.ts": "2" } } }),
   );
   assert.deepEqual([list.lock, list.edited], [[`${SCENES}/road/index.ts`], []]);
+});
+
+// --- Who decides what a fingerprint leaves out ---
+
+/**
+ * A game that is one town, and a door that says what of it is left out (`without`) and where something was before (`moved`). The walk through
+ * the town is the real one, `snap.ts` of the scenes. So these are pull requests on paper that try to get something past the lock.
+ */
+const TOWN = `
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { Snap } from "./snap.mjs";
+const text = { type: "string" };
+const { values } = parseArgs({ options: { out: text, part: text, names: text, reverse: { type: "boolean" } } });
+const read = (f) => JSON.parse(readFileSync(f, "utf8").trim().split("\\n").at(-1));
+if (values.names) {
+  console.log(JSON.stringify(read("src/" + values.names + "/all.ts").map((s) => s.name)));
+  process.exit(0);
+}
+const rules = read("src/scenes/door.ts");
+const town = read("game.json");
+const nothing = () => undefined;
+const without = (o) => (o === town ? new Set(rules.without) : undefined);
+const [part, parts] = values.part.split("/").map(Number);
+const mine = read("src/scenes/all.ts").filter((_, k) => k % parts === part - 1);
+const file = (s) => s.name.replaceAll("/", "-") + ".jsonl";
+mkdirSync(values.out, { recursive: true });
+for (const s of mine) {
+  const lines = [];
+  try {
+    const snap = new Snap({ named: nothing, titled: nothing, without, unordered: nothing, also: nothing });
+    snap.before(town, rules.moved);
+    lines.push({ scene: s.name }, { step: 60, town: snap.whole(town, "town") });
+  } catch (e) {
+    lines.push({ scene: s.name, failed: e.message });
+  }
+  writeFileSync(values.out + "/" + file(s), lines.map((l) => JSON.stringify(l)).join("\\n"));
+}
+const scenes = Object.fromEntries(mine.map((s) => [s.name, file(s)]));
+writeFileSync(values.out + "/part-" + part + ".json", JSON.stringify({ parts, scenes, unused: [] }));
+`;
+const SNAP = await own.toScript("snap.ts");
+/** What the base has: how much somebody is wanted, and where boats lie, that nobody guards. */
+const BASE = { town: { heat: 1, berths: 5 }, door: { without: ["berths"], moved: {} } };
+/** This pull request on that base, with what it does not say as the base has it. */
+function attempt({ town = BASE.town, door = {} }) {
+  const side = (game, rules) => ({ game, door: rules, play: TOWN, files: { "snap.mjs": SNAP } });
+  const head = side(town, { ...BASE.door, ...door });
+  return result(sides({ base: side(BASE.town, BASE.door), head }));
+}
+const DOOR_CHANGED = [`${SCENES}/door.ts`];
+
+whole(
+  "a field that the pull request leaves out is red: the base goes by its own rules",
+  async () => {
+    const same = await attempt({});
+    assert.deepEqual([same.red, same.same, same.lock], [false, 3, []]);
+    // What nobody guards may change.
+    assert.equal((await attempt({ town: { heat: 1, berths: 6 } })).red, false);
+
+    const changed = await attempt({ town: { heat: 2, berths: 5 } });
+    assert.match(changed.text, /road\/a: DIFFERENT after 1 seconds, at town\.heat\n {2}was 1\n/);
+    // The same change, hidden. If the base would take the rules of the pull request, neither side had it, and this was green.
+    const door = { without: ["berths", "heat"] };
+    const hidden = await attempt({ town: { heat: 2, berths: 5 }, door });
+    assert.ok(hidden.red);
+    assert.match(hidden.text, /road\/a: DIFFERENT after 1 seconds, at town\.heat\n {2}was 1\n/);
+    assert.deepEqual([hidden.same, hidden.lock], [0, DOOR_CHANGED]);
+    // And when nothing changed but that it is hidden now.
+    assert.ok((await attempt({ door })).red);
+    // The other way round: what the base leaves out and the pull request does not.
+    const shown = await attempt({ door: { without: [] } });
+    assert.match(shown.text, /road\/a: DIFFERENT after 1 seconds, at town\.berths/);
+  },
+);
+
+whole("something that is called by an old name and did not move from there is red", async () => {
+  // This one did move.
+  const moved = {
+    town: { desk: { heat: 1 }, berths: 5 },
+    door: { moved: { "desk.heat": "heat" } },
+  };
+  const fine = await attempt(moved);
+  assert.deepEqual([fine.red, fine.same, fine.lock], [false, 3, DOOR_CHANGED]);
+  assert.ok((await attempt({ ...moved, door: {} })).red, "nobody said that it moved");
+  assert.ok((await attempt({ ...moved, town: { desk: { heat: 2 }, berths: 5 } })).red);
+
+  // The old one is gone, and something else is shown in its place.
+  const other = { desk: { calls: 3 }, berths: 5 };
+  const faked = await attempt({ town: other, door: { moved: { "desk.calls": "heat" } } });
+  assert.ok(faked.red);
+  assert.match(
+    faked.text,
+    /road\/a: DIFFERENT after 1 seconds, at town\.heat\n {2}was 1\n {2}is {2}3/,
+  );
+  // It is still there, and changed. What is put over it is what it was.
+  const copy = { heat: 2, desk: { heat: 1 }, berths: 5 };
+  const covered = await attempt({ town: copy, door: { moved: { "desk.heat": "heat" } } });
+  assert.ok(covered.red);
+  assert.match(covered.text, /MOVED puts desk\.heat at heat, but heat is taken by something else/);
+  // Nor by leaving out the one that is in the way.
+  const both = { moved: { "desk.heat": "heat" }, without: ["berths", "heat"] };
+  const twice = await attempt({ town: copy, door: both });
+  assert.match(twice.text, /MOVED puts desk\.heat at heat, but heat is taken by something else/);
+});
+
+whole("a new field is red, and who leaves it out by name has to say so", async () => {
+  const town = { heat: 1, berths: 5, rage: 0 };
+  const more = await attempt({ town });
+  assert.ok(more.red);
+  assert.match(more.text, /road\/a: DIFFERENT after 1 seconds, at town\.rage/);
+  // The base has none, so only a reader can judge this one. It is the first thing that is said.
+  const named = await attempt({ town, door: { without: ["berths", "rage"] } });
+  assert.deepEqual([named.red, named.lock], [false, DOOR_CHANGED]);
+  assert.match(named.notice, /^THE LOCK ITSELF CHANGED[\s\S]*scenes\/door\.ts$/);
 });
 
 whole("a base from before the scenes gets the door of the pull request", async () => {

@@ -1,20 +1,22 @@
 /**
  * What hurts a player, how they go down and give up, and where they wake up. Each thing stands right where it just counts, and where it
- * just does not. How it plays from begin to end: `hospital.test.ts`, `prison.test.ts` and `lives.test.ts`.
+ * just does not. Helping a friend and the bed: `player-helping.test.ts` and `player-bed.test.ts`. How it plays from begin to end:
+ * `visit.test.ts`, `prison.test.ts`, `together.test.ts` and `room/lives.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import { STEP } from "../drive/car";
-import { makeCity } from "../map/generate";
-import { withQuays } from "../map/quays";
-import { defaults } from "../map/settings";
-import { BURNS, type Friend, FULL, HELP_WINDOW, HELPED, HOSPITAL } from "../people/health";
-import type { Unit } from "../shops/unit";
-import { feltOf } from "./drink";
-import { APART } from "./height";
-import { POOL_HURTS } from "./shells";
-import { policeTown } from "./testpolice";
-import { PLAIN, testSpot } from "./testspot";
-import { when } from "./testwhen";
+import { STEP } from "../../drive/car";
+import { makeCity } from "../../map/generate";
+import { withQuays } from "../../map/quays";
+import { defaults } from "../../map/settings";
+import { BURNS, type Friend, FULL, HELP_WINDOW, HELPED, HOSPITAL } from "../../people/health";
+import { feltOf } from "../../play/drink";
+import { APART } from "../../play/height";
+import { POOL_HURTS } from "../../play/shells";
+import { policeTown } from "../../play/testpolice";
+import { PLAIN, testSpot } from "../../play/testspot";
+import { when } from "../../play/testwhen";
+import { World } from "../../play/world";
+import type { Unit } from "../../shops/unit";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city = withQuays(makeCity({ ...defaults(), ...PLAIN, "prison-island": true }));
@@ -59,6 +61,17 @@ describe("something hurts them", () => {
     me.vitals.rise();
     me.hurt(500, "wire");
     expect(ends.mock.calls).toEqual([["wire"]]);
+  });
+
+  test("going down goes by the name on the player, when it is already said why, and only for the last bit", () => {
+    const { me } = start();
+    const lies = vi.spyOn(me, "collapse").mockImplementation(() => {
+      expect(me.how).toBe("blast");
+    });
+    me.hurt(99, "car");
+    expect([lies.mock.calls.length, me.how]).toEqual([0, "other"]);
+    me.hurt(1, "blast");
+    expect(lies).toHaveBeenCalledTimes(1);
   });
 
   test("what throws them is why it hurts for a moment", () => {
@@ -423,6 +436,95 @@ describe("in every step", () => {
     expect(alone(HELP_WINDOW - 2.01, [])).toBe("gone");
   });
 
+  test("who goes down by what burns them is down for all that comes after it in that same step", () => {
+    /** One step with so little left, and something that burns. Then how they are, and how long still. */
+    const burns = (lit: (own: Own) => void, friends: boolean) => {
+      const own = start();
+      const { me, hero, ends, step } = own;
+      if (friends) own.waits();
+      me.vitals.health = STEP / 100;
+      hero.down = 0;
+      lit(own);
+      step();
+      expect(hero.down, "and not half a second, as who lies there already").toBeGreaterThan(0.9);
+      expect(me.how).toBe("fire");
+      return [me.vitals.condition, me.vitals.left, ends.mock.calls.length];
+    };
+    const fires: ((own: Own) => void)[] = [
+      ({ me }) => vi.spyOn(me.mess, "burns").mockReturnValue(true),
+      ({ town }) => vi.spyOn(town.shells, "holds").mockReturnValue(true),
+      ({ town }) => vi.spyOn(town.systems.oil, "heat").mockReturnValue(7),
+      // All three at once: only the first one is the last bit, so they go down once.
+      (own) => fires.slice(0, 3).forEach((lit) => void lit(own)),
+    ];
+    for (const lit of fires) {
+      expect(burns(lit, true)).toEqual(["down", HELP_WINDOW - STEP, 0]);
+      expect(burns(lit, false)).toEqual(["gone", HOSPITAL - STEP, 1]);
+    }
+  });
+
+  test("who lies there since a moment ago catches fire all the same, and who is up stays on their feet", () => {
+    const { me, hero, town, waits, step } = start();
+    waits();
+    const lit = vi.spyOn(me.mess, "ignite").mockImplementation(() => {});
+    hero.down = 0;
+    step();
+    expect([hero.down, lit.mock.calls.length]).toEqual([0, 0]);
+    vi.spyOn(me.mess, "burns").mockReturnValue(true);
+    vi.spyOn(town.shells, "holds").mockReturnValue(true);
+    vi.spyOn(town.systems.oil, "heat").mockReturnValue(7);
+    step();
+    expect([hero.down, me.vitals.condition, lit.mock.calls.length]).toEqual([0, "up", 2]);
+    me.vitals.health = STEP / 100;
+    lit.mockClear();
+    step();
+    expect([me.vitals.condition, lit.mock.calls.map(([who]) => who === hero)]).toEqual([
+      "down",
+      [true, true],
+    ]);
+  });
+
+  test("first the fire on them, then petrol, then oil: each is asked after what the one before did", () => {
+    const { me, town, step } = start();
+    me.score = 0;
+    const asked: [string, number][] = [];
+    const left = () => Math.round((FULL - me.vitals.health) / STEP);
+    vi.spyOn(me.mess, "burns").mockImplementation(() => asked.push(["on them", left()]) > 0);
+    vi.spyOn(town.shells, "holds").mockImplementation(() => asked.push(["petrol", left()]) > 0);
+    vi.spyOn(town.systems.oil, "heat").mockImplementation(() => {
+      asked.push(["oil", left()]);
+      return 7;
+    });
+    step();
+    expect(asked.slice(0, 3)).toEqual([
+      ["on them", 0],
+      ["petrol", BURNS],
+      ["oil", BURNS + POOL_HURTS],
+    ]);
+    expect(left()).toBe(BURNS + POOL_HURTS + 7);
+  });
+
+  test("what burns somebody else in the same town does nothing to them", () => {
+    const { me, town, step } = start();
+    const other = new World(
+      me.flow,
+      me.hero.x + 3,
+      me.hero.y,
+      () => null as never,
+      undefined,
+      null,
+      town,
+    );
+    me.mess.ignite(other.hero, 5);
+    const holds = vi.spyOn(town.shells, "holds").mockImplementation((x) => x === other.hero.x);
+    step();
+    expect([me.vitals.health, other.vitals.health]).toEqual([FULL, FULL]);
+    other.waking.recover();
+    expect(other.vitals.health).toBeCloseTo(FULL - (BURNS + POOL_HURTS) * STEP, 9);
+    expect(me.vitals.health).toBe(FULL);
+    holds.mockRestore();
+  });
+
   test("alone in cuffs nobody gives in by themselves", () => {
     const { me, step } = start();
     expect([me.lost, me.woke]).toEqual([0, 0]);
@@ -446,7 +548,7 @@ describe("they wake up", () => {
    * Two islands with a hospital and a station each: those on the first are the closest. `ward`: which building they wake up in, and
    * otherwise where they stand.
    */
-  const wakes = (own: Own, burnt: readonly string[] = [], lists = true) => {
+  const wakes = (own: Own, burnt: readonly string[] = [], lists = true, more: string[] = []) => {
     const { me, hero, flow, town, step } = own;
     const at = (kind: string, x: number, y = 0) => ({ kind, x: hero.x + x, y: hero.y + y });
     const spots = [at("hospital", 40), at("police", -60)];
@@ -457,7 +559,11 @@ describe("they wake up", () => {
     Object.assign(flow, { city: { ...city, islands } });
     const house = (name: string, island: number, x: number) =>
       ({ key: name, x, y: hero.y, house: { name, island } }) as unknown as Unit;
-    const all = (what: string) => [house(`${what} 0`, 0, 7), house(`${what} 1`, 1, 8)];
+    const all = (what: string) => [
+      ...[house(`${what} 0`, 0, 7), house(`${what} 1`, 1, 8)],
+      // Further away on the same two islands.
+      ...more.map((name, k) => house(`${what} ${name}`, k % 2, 9 + k)),
+    ];
     vi.spyOn(me, "hospitals", "get").mockReturnValue(lists ? all("hospital") : []);
     vi.spyOn(me, "stations", "get").mockReturnValue(lists ? all("station") : []);
     vi.spyOn(town.stands, "isScorched").mockImplementation((h) =>
@@ -488,6 +594,15 @@ describe("they wake up", () => {
     // It counts there too.
     expect(own.me.woke).toBe(1);
     expect(wakes(gone(), [], false)).toBe(40);
+  });
+  test("in the second one on that island, when the first burnt down, and never on another", () => {
+    const more = ["far 0", "far 1"];
+    expect(wakes(gone(), [], true, more)).toBe("hospital 1");
+    expect(wakes(gone(), ["hospital 1"], true, more)).toBe("hospital far 1");
+    expect(wakes(gone(), ["hospital 0"], true, more)).toBe("hospital 1");
+    expect(wakes(gone(), ["hospital 1", "hospital far 1"], true, more)).toBe(40);
+    // The police take the second one of the island too, before they drive to another.
+    expect(wakes(gone(true), ["station 0"], true, more)).toBe("station far 0");
   });
   test("in a cell of the closest station, or of any other that is open", () => {
     expect(wakes(gone(true))).toBe("station 0");

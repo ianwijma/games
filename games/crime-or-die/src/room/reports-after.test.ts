@@ -147,7 +147,7 @@ describe("what comes of a report", () => {
   });
 
   test("help, and taking what somebody has", () => {
-    const { bo, r } = goes((m) => m.helpUp("bo"));
+    const { bo, r } = goes((m) => m.systems.health.helpUp("bo"));
     expect([r, bo.helped]).toEqual([[["help", "bo"]], 1]);
     const robbed = goes((m) => m.systems.finds.rob("bo"));
     expect([robbed.r, robbed.bo.money]).toEqual([[["rob", "bo"]], 0]);

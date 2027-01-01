@@ -4,7 +4,7 @@
 // any class: those of `CityView` in `draw/view.ts` are in `part-plans-view.mjs`. There `me` is the view. Those of `Town` in `play/town.ts`
 // are in `part-plans-town.mjs`, and they get the `town`. Those of `Mirror` in `room/mirror.ts` are in `part-plans-mirror.mjs`: the `page`.
 // Those of `Patrol` in `play/patrol.ts` are in `part-plans-patrol.mjs`, and they get the `unit`. Those of `Police` in `play/police.ts` are in
-// `part-plans-police.mjs`: the `police`.
+// `part-plans-police.mjs`: the `police`. Those of `Fight` in `play/fight.ts` are in `part-plans-fight.mjs`: the `fight`.
 //
 // What is in a plan:
 //   from, of   The file and the class that the section is in. With `of: "Indoors"` it becomes a `Part<Indoors>`, that only takes the
@@ -64,6 +64,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
+import { PLANS as FIGHT } from "./part-plans-fight.mjs";
 import { PLANS as INDOORS } from "./part-plans-indoors.mjs";
 import { PLANS as MIRROR } from "./part-plans-mirror.mjs";
 import { PLANS as NEARBY } from "./part-plans-nearby.mjs";
@@ -94,7 +95,7 @@ export function together(...lists) {
 }
 const PLANS = together(
   ...[WORLD, INDOORS, VIEW, TOWN, MIRROR, TRAFFIC, NEARBY, PATROL, POLICE],
-  SHOPS,
+  ...[SHOPS, FIGHT],
 );
 const { SyntaxKind } = ts;
 const treeOf = (text) => ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);

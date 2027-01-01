@@ -25,6 +25,8 @@ import { Finds } from "../features/finds/rules";
 import { Hoses } from "../features/fire/rules-hoses";
 import { Spread } from "../features/fire/rules-spread";
 import { Nitro } from "../features/garages/player";
+import { Care, Fallen, Helping, Waking } from "../features/health/player";
+import { FirstAid } from "../features/health/rules";
 import { Helicopters } from "../features/helicopters/rules";
 import { Aims } from "../features/hitlist/host";
 import { Robbing } from "../features/holdups/player";
@@ -60,7 +62,6 @@ import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
 import { Floors } from "../play/height";
 import { Buying } from "../play/indoors/buying";
-import { Care } from "../play/indoors/care";
 import { beforeDoor } from "../play/indoors/doors";
 import { Holes } from "../play/indoors/holes";
 import { Lifts } from "../play/indoors/lifts";
@@ -81,10 +82,8 @@ import { World } from "../play/world";
 import { Climbing } from "../play/world/climbing";
 import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
-import { Helping } from "../play/world/helping";
 import { Payouts } from "../play/world/payouts";
 import { Special } from "../play/world/special";
-import { Waking } from "../play/world/waking";
 import { Wearing } from "../play/world/wearing";
 import { LiveCity } from "../room/city";
 import { weatherIn } from "../room/clock";
@@ -213,6 +212,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.desk.strips": "strips", "systems.desk.closed": "closed" },
     // And so with `strength`.
     ...{ "systems.desk.rolled": "rolled", "systems.desk.strength": "strength" },
+    // Only a page has it.
+    "systems.health.helped": "helped",
     // The pieces of a page, in `room/mirror/`.
     ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
@@ -230,7 +231,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "payouts.gained": "gained", "payouts.chain": "chain", "payouts.air": "air" },
     ...{ "helping.tending": "tending", "chores.works": "works" },
     ...{ "extras.jet": "jet", "extras.wasSpecial": "wasSpecial" },
-    ...{ "harm.lost": "lost", "harm.how": "how", "harm.bill": "bill", "harm.thrown": "thrown" },
+    ...{ "harm.how": "how", "harm.thrown": "thrown", "fallen.lost": "lost", "fallen.bill": "bill" },
     ...{ "waking.sentenced": "sentenced", "waking.woke": "woke" },
     ...{ "deck.stood": "stood", "deck.sentTo": "sentTo", "hopping.crossing": "crossing" },
     ...{ "transit.halls": "halls", "transit.turns": "turns" },
@@ -291,6 +292,7 @@ const WITHOUT: Fields = [
   [Chores, "me"],
   [Special, "me"],
   [Harm, "me"],
+  [Fallen, "me"],
   [Waking, "me"],
   [OnDeck, "me"],
   [Hopping, "me"],
@@ -456,8 +458,9 @@ const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).st
  * - The warehouses, on a page too: what is gone is in `taken` of `Stands`, and how much is on a truck is `load` of that car.
  * - The safehouses, on a page too: where their doors at the water are follows from the map, until a pier breaks. From then on they are in
  *   `aboutPiers`.
+ * - Helping a friend up, on the host: how often somebody was helped is `helped` of each player. A page has that number in a field: see `MOVED`.
  */
-const KEEPS_NOTHING = [Docks, Helicopters, Army, Warehouses, Safehouses];
+const KEEPS_NOTHING = [Docks, Helicopters, Army, Warehouses, Safehouses, FirstAid];
 const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
   Object.keys(o).every((name) => name === "town" || name === "police" || withoutIn(o)?.has(name));

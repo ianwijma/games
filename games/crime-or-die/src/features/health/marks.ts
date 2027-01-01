@@ -1,7 +1,7 @@
 /** Where the hospitals are, on the big map. One you can go into has its own name, and the pin is at its door. */
+import type { Pin } from "../../draw/bigmap";
+import type { MarkPart } from "../../draw/markpart";
 import { civicDoor } from "../../shops/civic";
-import type { Pin } from "../bigmap";
-import type { MarkPart } from "../markpart";
 
 export const hospitals = {
   id: "hospitals",

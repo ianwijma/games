@@ -12,6 +12,7 @@ import { Playing } from "../features/casino/player";
 import type { Watched } from "../features/casino/types";
 import type { WantedCar } from "../features/dealers/types";
 import { cracks } from "../features/glass/player";
+import { Care } from "../features/health/player";
 import type { Hit } from "../features/hitlist/types";
 import { Rooms } from "../features/hotels/player";
 import { offers, talks } from "../features/jobs/player";
@@ -61,7 +62,6 @@ import {
   warehouses,
 } from "./indoors/buildings";
 import { Buying } from "./indoors/buying";
-import { Care } from "./indoors/care";
 import { type Before, doorTo } from "./indoors/doors";
 import { HEARD, Holes } from "./indoors/holes";
 import { Lifts } from "./indoors/lifts";
@@ -544,7 +544,7 @@ export abstract class Indoors {
     this.score -= much;
   }
 
-  // --- Hospitals: see `indoors/care.ts` ---
+  // --- Hospitals: see `features/health/player.ts` ---
 
   get inBed(): Care["inBed"] {
     return this.care.inBed;

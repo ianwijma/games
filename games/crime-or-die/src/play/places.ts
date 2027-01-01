@@ -13,6 +13,7 @@ import { buyers, wantedCars } from "../features/dealers/places";
 import { ferries } from "../features/ferrycars/places";
 import { otherBags, ownBags } from "../features/finds/places";
 import { ownCars } from "../features/garages/places";
+import { hospitals, prison } from "../features/health/places";
 import { hitList } from "../features/hitlist/places";
 import { hotels } from "../features/hotels/places";
 import { givers } from "../features/jobs/places";
@@ -24,9 +25,7 @@ import { warehouses } from "../features/warehouses/places";
 import type { Spot } from "./goal";
 import type { PlaceGroup, PlacePart } from "./placepart";
 import { friends } from "./places/friends";
-import { hospitals } from "./places/health";
 import { malls } from "./places/malls";
-import { prison } from "./places/prison";
 import { carts, guns, shops } from "./places/shops";
 import type { World } from "./world";
 

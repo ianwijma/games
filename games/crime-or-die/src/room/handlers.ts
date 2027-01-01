@@ -17,6 +17,7 @@ import { DEALERS } from "../features/dealers/host";
 import { FINDS } from "../features/finds/host";
 import { FIRES } from "../features/fire/host";
 import { GARAGE } from "../features/garages/host";
+import { HEALTH } from "../features/health/host";
 import { HELICOPTERS } from "../features/helicopters/host";
 import { HOLDUPS } from "../features/holdups/host";
 import { JOBS } from "../features/jobs/host";
@@ -57,6 +58,7 @@ const LIST = [
   BURGLARY,
   POLICE,
   CASINO,
+  HEALTH,
   LIFE,
 ] as const;
 
