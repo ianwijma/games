@@ -11,7 +11,6 @@ import type { Paid } from "./game";
 import { FREE, House, type Level } from "./house";
 import type { DomeTableView } from "./table";
 
-
 const WAYS = { liar: [Liar, 0], streak: [Streak, 1], open: [OpenUp, 2] } as const;
 type Views = { liar: LiarView; streak: StreakView; open: OpenView };
 /** A table in its own kind of house, where everybody begins with so many dollars on them. */

@@ -10,10 +10,9 @@ import { APART } from "./height";
 import type { Wall } from "./kerb";
 import { JUMP, type Loose } from "./loose";
 import { BODY } from "./shove";
+import { besideThem, DIR, nothing } from "./testgetin";
 import { asked } from "./teststreet";
 import { when } from "./testwhen";
-import { nothing, DIR, besideThem } from "./testgetin";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -4,9 +4,19 @@ import { dares, temperOf } from "../people/temper";
 import type { Inside } from "./inside";
 import type { Person } from "./person";
 import type { Point } from "./spots";
-import { across, closet, foe, lookLike, type Plan, paperShop, put, run, STEP, who } from "./testinside";
-import { A, B, left, one, guard, tempers } from "./testtrouble";
-
+import {
+  across,
+  closet,
+  foe,
+  lookLike,
+  type Plan,
+  paperShop,
+  put,
+  run,
+  STEP,
+  who,
+} from "./testinside";
+import { A, B, guard, left, one, tempers } from "./testtrouble";
 
 const { FREEZES, STARES, FISTS, GUN } = tempers();
 

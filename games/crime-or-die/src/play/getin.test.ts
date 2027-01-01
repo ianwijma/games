@@ -11,10 +11,9 @@ import { TRACTOR } from "./boxes";
 import { APART } from "./height";
 import type { Kerb } from "./kerb";
 import { type Loose, SLOW } from "./loose";
+import { besideThem, nothing } from "./testgetin";
 import { when } from "./testwhen";
 import { SHIP } from "./vessel";
-import { nothing, besideThem } from "./testgetin";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -9,8 +9,21 @@ import { dares, reactionTo, temperOf, toolOf } from "../people/temper";
 import type { Inside } from "./inside";
 import { DAZED, HURT, type Person } from "./person";
 import type { Point } from "./spots";
-import { across, DOOR, foe, isCalm, lookLike, type Plan, paperShop, put, run, STEP, type Worker, who, works } from "./testinside";
-
+import {
+  across,
+  DOOR,
+  foe,
+  isCalm,
+  lookLike,
+  type Plan,
+  paperShop,
+  put,
+  run,
+  STEP,
+  type Worker,
+  who,
+  works,
+} from "./testinside";
 
 const [A, B] = [50, 6.3];
 const left = (metres: number): Point => ({ a: A - metres, b: B });

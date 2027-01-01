@@ -2,12 +2,27 @@
 import { describe, expect, test } from "vitest";
 import { Rng } from "../map/num";
 import { FIELD, GO, UNDO } from "./board";
-import { BELIEVE, BETS, CHOOSES, capOf, DOUBT, HIGHER, IN, KEEP, LIFT, LOWER, OUT, SHAKE, sum, TAKE, WAIT } from "./dome";
+import {
+  BELIEVE,
+  BETS,
+  CHOOSES,
+  capOf,
+  DOUBT,
+  HIGHER,
+  IN,
+  KEEP,
+  LIFT,
+  LOWER,
+  OUT,
+  SHAKE,
+  sum,
+  TAKE,
+  WAIT,
+} from "./dome";
 import { HEARTS, sayOf } from "./domeliar";
 import type { LiarView } from "./domeliarview";
 import { growsTo } from "./domestreak";
-import { sits, type Table, eyesOf } from "./testdome";
-
+import { eyesOf, sits, type Table } from "./testdome";
 
 describe("streak", () => {
   /** On, with these under the dome. The last one was `than`. */

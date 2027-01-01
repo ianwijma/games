@@ -6,14 +6,31 @@ import { BIG, chanceOn, dieField, FIELDS, SAME, SMALL, totalField } from "@games
 import { describe, expect, test } from "vitest";
 import { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
-import { BELIEVE, BETS, capOf, DOUBT, HIGHER, HOLD, IN, KEEP, LIFT, LOWER, OUT, SHAKE, SHAKES, sum, TAKE, timed, WAIT } from "./dome";
+import {
+  BELIEVE,
+  BETS,
+  capOf,
+  DOUBT,
+  HIGHER,
+  HOLD,
+  IN,
+  KEEP,
+  LIFT,
+  LOWER,
+  OUT,
+  SHAKE,
+  SHAKES,
+  sum,
+  TAKE,
+  timed,
+  WAIT,
+} from "./dome";
 import { sayOf } from "./domeliar";
 import { fitsOn } from "./domeopen";
 import type { OpenView } from "./domeopenview";
 import { FREE, House } from "./house";
 import type { DomeTableView } from "./table";
-import { sits, type Table, eyesOf } from "./testdome";
-
+import { eyesOf, sits, type Table } from "./testdome";
 
 describe("the dome", () => {
   test("is only for who has it, and a tap that comes too late does nothing", () => {

@@ -6,7 +6,6 @@ import type { Person } from "./person";
 import type { Point } from "./spots";
 import { lookLike, type Plan, paperShop, put, who } from "./testinside";
 
-
 /** Where they stand, and a spot so many metres to their left. */
 export const [A, B] = [78, 6.3];
 export const left = (metres: number, from = A): Point => ({ a: from - metres, b: B });
@@ -30,9 +29,9 @@ export function guard(of: "casino" | "bank" = "casino", plan: Plan = {}): [Insid
 
 /** Somebody of every temper, looked up once for each test file. */
 export function tempers() {
-const FREEZES = lookLike((l) => near("shot")(l) === "freezes" && temperOf(l) === "runs");
-const STARES = lookLike((l) => temperOf(l) === "stares");
-const FISTS = fighter("fists", 0);
-const GUN = fighter("pistol");
-return { FREEZES, STARES, FISTS, GUN };
+  const FREEZES = lookLike((l) => near("shot")(l) === "freezes" && temperOf(l) === "runs");
+  const STARES = lookLike((l) => temperOf(l) === "stares");
+  const FISTS = fighter("fists", 0);
+  const GUN = fighter("pistol");
+  return { FREEZES, STARES, FISTS, GUN };
 }

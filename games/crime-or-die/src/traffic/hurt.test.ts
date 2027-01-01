@@ -9,9 +9,8 @@ import { describe, expect, test, vi } from "vitest";
 import type { Look } from "../people/look";
 import { type Trouble, temperOf } from "../people/temper";
 import { codeOf, filmOf, stateOf } from "./testfilm";
+import { hurtStreet, onZebra, somebody } from "./testhurt";
 import type { Foe, State, Walker } from "./walker";
-import { somebody, onZebra, hurtStreet } from "./testhurt";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

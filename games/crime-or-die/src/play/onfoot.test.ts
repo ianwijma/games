@@ -12,9 +12,8 @@ import { APART } from "./height";
 import type { Kerb, Wall } from "./kerb";
 import { boxOfKerb } from "./nearby";
 import { BODY } from "./shove";
+import { boxAt, near, none, nothing, onFoot } from "./testonfoot";
 import type { Wish } from "./world";
-import { nothing, none, near, boxAt, onFoot } from "./testonfoot";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 

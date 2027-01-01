@@ -6,8 +6,7 @@ import { Body } from "../traffic/body";
 import { APART } from "./height";
 import type { Wall } from "./kerb";
 import { BODY, HIT } from "./shove";
-import { nothing, none, near, boxAt, onFoot } from "./testonfoot";
-
+import { boxAt, near, none, nothing, onFoot } from "./testonfoot";
 
 vi.setConfig({ testTimeout: 60_000 });
 

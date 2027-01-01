@@ -9,7 +9,7 @@ import { dares, reactionTo, type Trouble, temperOf, toolOf } from "../people/tem
 import type { Inside } from "./inside";
 import type { Foe, Person } from "./person";
 import { across, CANE, foe, isCalm, lookLike, type Plan, paperShop, put, who } from "./testinside";
-import { A, B, left, near, fighter, one, guard, tempers } from "./testtrouble";
+import { A, B, fighter, guard, left, near, one, tempers } from "./testtrouble";
 
 const away = (what: Trouble) => (l: Look) => reactionTo(l, what, false, 0);
 
