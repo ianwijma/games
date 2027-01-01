@@ -98,7 +98,7 @@ still have it.
 | `play/gunship.ts`   | The gun of their helicopter. How that flies is in `play/chopper.ts`, for both of them                    |
 | `play/police.ts`    | `mobilises`: the others leave and carriers come. `rollsOut`: tanks. `casualty`: who the medic helps      |
 | `play/fight.ts`     | `mans`: your own cannon. It is a weapon with `mounted`, so nobody carries, buys or finds it              |
-| `play/shells.ts`    | How fast a shell flies and what it does. `STEEL` in `play/law.ts`: what of that gets through             |
+| `play/shells.ts`    | How fast a shell flies and what it does. What of that gets through a tank: `play/policecars/tank.ts`     |
 | `draw/law.ts`       | The red lines, and the marks on the minimap                                                              |
 | `play/army.test.ts` | Plays the squads. `play/tanks.test.ts` and `room/tank.test.ts`: the tanks, in one town and over the wire |
 
