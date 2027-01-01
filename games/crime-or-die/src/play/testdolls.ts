@@ -15,12 +15,12 @@ import type { Body } from "../traffic/body";
 import type { Decks } from "../traffic/decks";
 import type { Hollows } from "../traffic/hollows";
 import type { Walker } from "../traffic/walker";
-import { Dolls } from "./dolls";
+import { Ragdolls } from "./dolls";
 import type { Guest, Hero } from "./guest";
 import { Floors } from "./height";
 import type { Kerb, Wall } from "./kerb";
+import { PART } from "./limp";
 import type { Loose } from "./loose";
-import { PART } from "./ragdoll";
 import type { Town } from "./town";
 
 type Spot = { x: number; y: number };
@@ -68,7 +68,7 @@ export function paperStreet() {
       return best;
     },
   };
-  const dolls = new Dolls(town as unknown as Town);
+  const dolls = new Ragdolls(town as unknown as Town);
 
   /** Somebody who plays, with what stands round them. */
   const guest = (x: number, y: number, more: Partial<Hero> = {}) => {
@@ -142,7 +142,7 @@ export function paperStreet() {
       const [vx, vy] = "vx" in c ? [c.vx, c.vy] : [c.dx * c.v, c.dy * c.v];
       [c.x, c.y] = [c.x + vx * STEP, c.y + vy * STEP];
     }
-    dolls.step();
+    dolls.moves();
   };
   const run = (steps: number, each?: () => void) => {
     for (let k = 0; k < steps; k++) {

@@ -354,7 +354,7 @@ export class Ships {
   ) {
     const { decks, town } = this;
     if (decks.length === 0) return;
-    const { mess, shells, supplies, dolls } = town;
+    const { mess, shells, supplies } = town;
     const things = [...bags, ...supplies.all, ...shells.pools, ...mess.stains];
     for (const v of decks) {
       const isOn = (x: number, y: number, h: number) => v.carries(h) && v.held(x, y);
@@ -367,7 +367,7 @@ export class Ships {
         ...things.filter((o: Rider & { h?: number }) => isOn(o.x, o.y, o.h ?? v.plan.deck)),
         ...cars,
       ];
-      const turned = dolls.rides(isOn, (bodies) => v.carry([...own, ...bodies]));
+      const turned = town.systems.ragdolls.rides(isOn, (bodies) => v.carry([...own, ...bodies]));
       const [c, s] = [Math.cos(turned), Math.sin(turned)];
       for (const r of own) {
         const { dx, dy } = r;

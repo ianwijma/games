@@ -310,7 +310,7 @@ test("officers in their car: the patrol hears which seat it was, and nobody of t
 test("who is shot falls out on the side of their seat, with some speed of the car and of the bullet", () => {
   const { town, me, make, walls } = start();
   const runDown = vi.spyOn(town, "runDown").mockReturnValue(true);
-  const because = vi.spyOn(town.dolls, "because");
+  const because = vi.spyOn(town.systems.ragdolls, "because");
   const falls = (name: string, line: (car: Loose) => Line, more: Partial<Loose> = {}) => {
     const car = make(name, 1, { driven: true, vx: 10, vy: 5, ...more });
     town.shootsInto(car, [line(car)], me);

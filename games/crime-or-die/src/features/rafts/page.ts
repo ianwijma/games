@@ -68,7 +68,7 @@ export class RaftsOnPage extends Rafts {
       const on = things.filter((o) => isOn(o.x, o.y, o.h));
       const k = 0.06;
       // First who lies on it, and only then it moves.
-      town.dolls.rides(isOn, (bodies) => {
+      town.systems.ragdolls.rides(isOn, (bodies) => {
         raft.place({
           x: raft.x + (at.x - raft.x) * k,
           y: raft.y + (at.y - raft.y) * k,
