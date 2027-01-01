@@ -121,6 +121,6 @@ From research [59](research/59-inside-a-prison.md). The setting is "Prison islan
 | `map/richplaces.ts`     | The club house, the park and the ferry quarter                                |
 | `map/tidy.ts`           | Takes a tree or a lamp away that ended up in a wall, in a pool or on a road   |
 | `draw/guardpost.ts`     | The bars that go up                                                           |
-| `map/quays.ts`          | `ferriesFor`: the lines, and that they do not cross or come too close to land |
+| `map/quays/ferries.ts`  | `ferriesFor`: the lines, and that they do not cross or come too close to land |
 | `traffic/ferries.ts`    | `FerryLine`: one line. `Ferries`: all of them, with a number per ship         |
 | `play/ferrycars.ts`     | The cars of the game on every line with a road on both sides                  |

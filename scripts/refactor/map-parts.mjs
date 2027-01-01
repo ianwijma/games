@@ -20,6 +20,7 @@ const YARDS = "src/map/yards";
 const LANDMARKS = "src/map/landmarks";
 const DESIGNS = "src/map/designs";
 const SETTINGS = "src/map/settings";
+const QUAYS = "src/map/quays";
 const AIR = "src/map/airplans";
 /** One plan of an airport, in a file of its own. */
 const airport = (file, about, names) => ({ from: AIR, to: `${AIR}/${file}`, about, names });
@@ -202,6 +203,72 @@ export const STEPS = {
           "One whole block with the directions of its longest side, and how things are put on it. For landmarks, malls, schools and hospitals.",
         names: ["Plot"],
       },
+    ],
+  },
+  quays: {
+    name: "Q2, the harbours in the sea and the ferries",
+    moves: [
+      {
+        from: QUAYS,
+        to: `${QUAYS}/kinds`,
+        about:
+          "What `map/quays.ts` adds to a finished city: a harbour, a small pier and a ferry with its landings.",
+        names: ["QuayKind", "Berth", "Quay", "Pier", "Landing", "Ferry"],
+      },
+      {
+        from: QUAYS,
+        to: `${QUAYS}/coastline`,
+        about: "Where there is room to build out into the sea.",
+        names: [
+          ...["Room", "GOOD", "STRIP", "BENDS", "HIGH", "HULLS", "Frame", "spotIn", "gapOf"],
+          ...["lengthOf", "Coastline", "frameAt"],
+        ],
+      },
+      {
+        from: QUAYS,
+        to: `${QUAYS}/builder`,
+        about: "What lays the decks of a harbour, and puts things on them and boats beside them.",
+        names: ["Builder", "SIZES", "Moored", "Mix", "BESIDE", "HALF"],
+      },
+      {
+        from: QUAYS,
+        to: `${QUAYS}/harbours`,
+        about:
+          "The three harbours and the small pier, metre by metre. `s` runs along the coast, `d` out to sea.",
+        names: [
+          ...["Plan", "boatHarbour", "raceCorner", "LAP", "yachtMarina", "PIER", "smallPier"],
+          "PLANS",
+        ],
+      },
+      {
+        from: QUAYS,
+        to: `${QUAYS}/ferries`,
+        about: "The ferry lines of a city: which routes, where they land, and what stands there.",
+        names: [
+          ...["LANDING", "APRON", "ARMS", "NEXT", "OFF_QUAY", "OFF_PIER", "CROSSING", "SHIFTS"],
+          ...["BIG", "SHARP", "SHARPEST", "BENT", "QUEUE", "ferryLanding", "sizeOf"],
+          ...["APART_LINES", "LANE", "Fits", "TIGHT", "spotsOn", "isCrossed", "cutsLand", "HULL"],
+          ...["SERVED", "DRIVE_COUNTS", "ferriesFor"],
+        ],
+      },
+    ],
+    exports: [
+      ...shown(
+        `${QUAYS}/coastline`,
+        ["Room", "GOOD", "STRIP", "Frame", "spotIn", "gapOf", "lengthOf", "Coastline", "frameAt"],
+        "It was private. The harbours, the piers and the ferries all look for room with it.",
+      ),
+      ...shown(
+        `${QUAYS}/builder`,
+        ["Builder", "Moored", "Mix", "BESIDE"],
+        "It was private. The harbours, the piers and the ferries are all built with it.",
+      ),
+      ...shown(
+        `${QUAYS}/harbours`,
+        ["Plan", "smallPier", "PLANS"],
+        "It was private, and `quays.ts` still picks the place.",
+      ),
+      ...shown(`${QUAYS}/ferries`, ["ferriesFor"], "It was private, and `quays.ts` still asks it."),
     ],
   },
   // Before this the types and the zones went to `settings/kinds.ts` by hand. `settings.ts` hands those on, because 363 files take them.

@@ -58,20 +58,9 @@ export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holder, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
-export {
-  type Ferry,
-  ferriesOf,
-  ferryOf,
-  isBuiltOver,
-  type Landing,
-  type Pier,
-  piersOf,
-  type Quay,
-  type QuayKind,
-  quaysOf,
-  SIZES,
-  withQuays,
-} from "./quays";
+export { ferriesOf, ferryOf, isBuiltOver, piersOf, quaysOf, withQuays } from "./quays";
+export { SIZES } from "./quays/builder";
+export type { Ferry, Landing, Pier, Quay, QuayKind } from "./quays/kinds";
 export {
   AIRPORT,
   ALL_SETTINGS,
