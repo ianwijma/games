@@ -134,6 +134,12 @@ one by far: the town on paper was easier than the game.**
 | Only the first player was ever in the shop                           | Put the second one in there too                                       |
 | The planter makes no mistake in a text, such as the key `0:12`       | Try the same number on another island, and the same words twice       |
 | Whoever plays stood in the way of a shot, and was hit first          | Let them step aside before something is fired at somebody else        |
+| Every throw of the dice gave the same                                | Give two different ones, and ask for what comes of both, in order     |
+| The clock on paper never moved                                       | Let it jump a few seconds: what had to happen in between?             |
+| It looked at a list only before something changed                    | Look before, and again right after                                    |
+
+**A cut of a file into pieces makes the last three:** something is read once where it was read each time. And two more: a field that is set one step later, and `this` that is another object in a callback. Plant
+those by hand before you cut. For the people in shops nine of 15 such mistakes went through tests that saw 1,094 of the 1,128 of the planter.
 
 ## Step 2: through the lists
 
