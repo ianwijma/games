@@ -14,6 +14,7 @@ import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import {
   ARMS,
+  type ArmId,
   armOf,
   CARRIES,
   comesDown,
@@ -33,10 +34,24 @@ import { type Cart, VENDORS, type Vendor } from "../shops/carts";
 import type { Inside } from "../shops/inside";
 import type { Piece } from "../shops/pieces";
 import { unitsOf } from "../shops/units";
+import type { Drop } from "./drop";
+import { OUT_FIRST } from "./fight";
 import { GROUPS, groupOf, nextOf, nextOfAll, ownIn } from "./groups";
 import type { Kerb, Panel, Wall } from "./kerb";
-import { fuseOf, highAt, type Shell, Shells, spotOf, wideOf } from "./shells";
-import { isWeapon, Supplies } from "./supplies";
+import type { Loose } from "./loose";
+import {
+  FLAME,
+  fuseOf,
+  highAt,
+  POOL,
+  POOL_BURNS,
+  POOL_HURTS,
+  type Shell,
+  Shells,
+  spotOf,
+  wideOf,
+} from "./shells";
+import { isWeapon, OFTEN, Supplies } from "./supplies";
 import { PLAIN, testSpot } from "./testspot";
 import { sameStreet } from "./teststreet";
 import type { Town } from "./town";
@@ -455,6 +470,28 @@ describe("what somebody has", () => {
     fight.step({ ...HANDS_OFF, run: false });
     expect(fight.arm.id).toBe("teddy");
   });
+
+  test("the whole list of those: no fists, no bat and no cannon. One without bullets stays where it is", () => {
+    expect(OUT_FIRST).toEqual([
+      ...["smg", "rifle", "pistol", "revolver", "shotgun", "minigun", "flamer"],
+      ...["molotov", "grenade", "fireworks", "launcher", "rocket", "sniper", "teddy"],
+    ]);
+    const { fight, seat } = stage(0);
+    seat();
+    /** What they have in their hands after one step, with a bat in them. `before`: what they held before that. */
+    const comes = (own: Partial<Record<ArmId, number>>, before: ArmId = "fists") => {
+      Object.assign(fight, { armed: 1, before: numberOfArm(before), kept: null });
+      fight.wear(ARMS.map(({ id }) => (id === "fists" || id === "bat" ? 0 : (own[id] ?? NONE))));
+      fight.step({ ...HANDS_OFF, run: false });
+      return fight.arm.id;
+    };
+    expect(comes({ smg: 0, rifle: 5 })).toBe("rifle");
+    expect(comes({ smg: 0, rifle: 0, teddy: 1 })).toBe("teddy");
+    expect(comes({ smg: 3, rocket: 0 }, "rocket")).toBe("smg");
+    expect(comes({ smg: 3, rocket: 1 }, "rocket")).toBe("rocket");
+    expect(comes({ smg: 0, rifle: 0 })).toBe("bat");
+    expect(comes({})).toBe("bat");
+  });
 });
 
 describe("what flies", () => {
@@ -533,6 +570,28 @@ describe("what flies", () => {
     ]);
   });
 
+  test("the fire of a bottle: how wide, for how long and how hot. And out of a car a shot is as much faster as the car goes that way", () => {
+    expect([POOL, POOL_BURNS, POOL_HURTS, FLAME]).toEqual([2.6, 7, 14, 1.1]);
+    const { me, shells, town } = air(numberOfArm("molotov"), 0);
+    vi.spyOn(town, "closest").mockReturnValue(null);
+    let steps = 0;
+    for (; shells.all.length > 0; steps++) shells.step();
+    expect([shells.pools.length, shells.pools[0]?.wide]).toEqual([1, 2.6]);
+    for (steps = 0; shells.pools.length > 0; steps++) shells.step();
+    // Seven seconds, after the step in which it lands.
+    expect(steps).toBe(420);
+    const rush = (vx: number, vy: number, dir: number) => {
+      const out = { vx, vy } as Loose;
+      shells.launch(me, numberOfArm("rocket"), { ...HERE, h: 0, dir }, 12, me.near, 0, out);
+      const shell = shells.all.pop() as Shell;
+      return [shell.rush, shell.out === out];
+    };
+    expect(rush(10, 0, 0)).toEqual([10, true]);
+    expect(rush(0, 6, Math.PI / 2)).toEqual([expect.closeTo(6, 6), true]);
+    // Backwards out of a car it goes as fast as from the street.
+    expect(rush(10, 0, Math.PI)).toEqual([0, true]);
+  });
+
   test("below the police helicopter only a rocket goes up into it", () => {
     const into = ids.filter((_, n) => {
       const { town, shells } = air(n, 0);
@@ -576,7 +635,7 @@ describe("what lies on the street", () => {
     const supplies = new Supplies(town);
     supplies.home = home;
     const parts = supplies as unknown as {
-      partOf(i: number, j: number): { what: string; much: number } | null;
+      partOf(i: number, j: number): Omit<Drop, "id"> | null;
     };
     // Once they know what lies there, it stays that.
     expect(parts.partOf(3, 4)).toBe(parts.partOf(3, 4));
@@ -584,11 +643,43 @@ describe("what lies on the street", () => {
     return Array.from({ length: 10_000 }, (_, k) =>
       // That one is not among these, so each of them is worked out here.
       parts.partOf((k % 100) + 10, Math.floor(k / 100)),
-    ).map((d) => (d ? `${d.what}${d.much || ""}` : "-"));
+    );
   };
+  const named = (all: ReturnType<typeof lying>) =>
+    all.map((d) => (d ? `${d.what}${d.much || ""}` : "-"));
+
+  test("what the dice choose from, in the order that they walk along it: no fists, no bat, no cannon and no bear", () => {
+    expect(OFTEN).toEqual([
+      ["bullets", 28],
+      ["health", 24],
+      ["crate", 15],
+      ["armour", 11],
+      ["pistol", 7],
+      ["molotov", 6],
+      ["grenade", 5],
+      ["shotgun", 4],
+      ["smg", 3],
+      ["fireworks", 2],
+      ["flamer", 1],
+      ["rocket", 1],
+      ["launcher", 1],
+      ["minigun", 0.5],
+      ["revolver", 3],
+      ["rifle", 1.5],
+      ["sniper", 0.7],
+    ]);
+  });
 
   test("ten thousand parts of a city: how often each thing lies there, and where", () => {
-    const all = lying("a city", null);
+    const drops = lying("a city", null);
+    const all = named(drops);
+    // Where each really lies: on the pavement, and not where the dice said.
+    const exact = drops.flatMap((d) => {
+      if (!d) return [];
+      const { what, x, y, h, much, from, shop } = d;
+      return [`${what} ${x.toFixed(3)} ${y.toFixed(3)} ${h} ${much} ${from} ${shop}`];
+    });
+    holds("the drops", { first: exact.slice(0, 5), all: hashText(exact.join()) });
     const many: Record<string, number> = {};
     for (const one of all) {
       const what = one.replace(/\d+/, "");
@@ -600,9 +691,9 @@ describe("what lies on the street", () => {
   });
 
   test("no weapon lies close to where everybody begins: there is first aid in its place", () => {
-    const far = lying("a city", null);
+    const far = named(lying("a city", null));
     const other = [1000, 2500, 4000, 5500, 7000].flatMap((x) => {
-      const near = lying("a city", { x, y: 4000 });
+      const near = named(lying("a city", { x, y: 4000 }));
       return far.flatMap((one, k) => (one === near[k] ? [] : [`${one} ${near[k]}`]));
     });
     expect(other.length).toBeGreaterThan(9);
