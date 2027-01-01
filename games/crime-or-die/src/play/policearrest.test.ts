@@ -221,6 +221,22 @@ describe("when they have somebody", () => {
 });
 
 describe("in the back of their car", () => {
+  test("they go to the closest station of the whole city, and to no other place", () => {
+    const own = start();
+    const all = city.islands.flatMap(({ places }) => places);
+    const stations = all.filter((p) => p.kind === "police");
+    expect(stations.length).toBeGreaterThan(0);
+    expect(all.length).toBeGreaterThan(stations.length);
+    for (const at of [HERE, ...all]) {
+      const far = (p: { x: number; y: number }) => Math.hypot(p.x - at.x, p.y - at.y);
+      const near = own.police.stationNear(at);
+      expect(near && far(near)).toBe(Math.min(...stations.map(far)));
+    }
+    const without = start();
+    const none = city.islands.map((island) => ({ ...island, places: [] }));
+    Object.assign(without.police, { town: { flow: { city: { ...city, islands: none } } } });
+    expect(without.police.stationNear(HERE)).toBeNull();
+  });
   test("they are at the station: nobody wants them any more, and they are in no car", () => {
     const own = start();
     const who = own.player();

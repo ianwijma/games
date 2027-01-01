@@ -236,13 +236,32 @@ describe("who they still know", () => {
     for (const x of [0.5, FACE - 0.1]) expect(wanted(x, {})).toBe(0);
     for (const sits of ["car", "rides"] as const) expect(wanted(5, { face: true }, sits)).toBe(0);
   });
-  test("a car from as far as they see, also of who sits beside the driver of it", () => {
+  test("a car from as far as they see, when they look at who drives it", () => {
     for (const sits of ["car", "rides"] as const) {
       const heat = sits === "car" ? 1 : 0;
       expect(wanted(31, { car: true }, sits)).toBe(heat);
       expect(wanted(33, { car: true }, sits)).toBe(0);
     }
     expect(wanted(5, {}, "car")).toBe(0);
+  });
+  test("both only until the three minutes are over", () => {
+    for (const [late, heat] of [
+      [0.15, 1],
+      [0.05, 0],
+    ] as const) {
+      for (const sits of [false, true]) {
+        const own = start();
+        const car = own.car("merrow", 0);
+        const who = own.player(0, 0, {}, sits ? { car } : {});
+        const until = own.town.now + late;
+        if (sits) own.police["known"].set(car, until);
+        else own.police["faces"].set(who, until);
+        own.look();
+        own.officer(5, 0, WEST);
+        own.look();
+        expect(own.police.fileOf(who).heat).toBe(heat);
+      }
+    }
   });
   test("not who is in a shop, until they shoot out of it", () => {
     const own = start();
