@@ -1,7 +1,7 @@
 /** What a page says 30 times a second: where its player is, what they drive and work with, and what they did. */
 import type { Turned } from "../../drive/heft";
+import type { Rig } from "../../features/docks/types";
 import type { Gear } from "../../people/arms";
-import type { Rig } from "../../play/rigs";
 import { byte, FAR, FAST, flag, isBag, isGear, num, part, readTilt, word } from "./checks";
 import { POSES, type Pose, type PoseState } from "./pose";
 import { isReport, type Report } from "./report";

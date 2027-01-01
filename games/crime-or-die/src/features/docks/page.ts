@@ -3,11 +3,12 @@
  * device hears that with every message, and says when somebody else has it.
  */
 import type { Loose } from "../../play/loose";
-import { Docks, type Rig } from "../../play/rigs";
+import { mix, mixTurn, type Sample, Track } from "../../play/track";
 import type { World } from "../../play/world";
-import type { PageTown } from "../pagetown";
-import { mix, mixTurn, type Sample, Track } from "../tempo";
-import type { Near, NearCrane } from "../wire/near";
+import type { PageTown } from "../../room/pagetown";
+import type { Near, NearCrane } from "../../room/wire/near";
+import { Docks } from "./rules";
+import type { Rig } from "./types";
 
 /** Seconds that what they let go of from high up falls by itself here. */
 const FALLS = 2.2;

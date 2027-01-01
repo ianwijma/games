@@ -3,10 +3,10 @@
  * traffic. On a town of paper, where everything stands exactly where it just counts.
  */
 import { describe, expect, test, vi } from "vitest";
-import { vehicleOf } from "../drive/vehicles";
-import type { Kerb } from "./kerb";
-import { Docks } from "./rigs";
-import type { Town } from "./town";
+import { vehicleOf } from "../../drive/vehicles";
+import type { Kerb } from "../../play/kerb";
+import type { Town } from "../../play/town";
+import { Docks } from "./rules";
 
 const AT = { x: 500, y: 300 };
 const CAR = vehicleOf("tamsin");
