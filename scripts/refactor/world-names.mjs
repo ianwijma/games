@@ -9,8 +9,8 @@
 //
 //   node scripts/refactor/world-names.mjs       run it once, and then the formatter on what it names
 //
-// It asks TypeScript what stands before the dot, so only somebody who plays counts. What it lists is by hand: `const { rises } = me`, and a
-// spy on one of the names.
+// It asks TypeScript what stands before the dot, so only somebody who plays counts. What it lists is by hand: `const { rises } = me`, a spy
+// on one of the names, and one behind a `?.`.
 // It leaves the scenes alone, but for their door: the base has to play them too. It writes names and nothing else. The same as `finds-names.mjs`.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -57,7 +57,10 @@ for (const source of program.getSourceFiles()) {
   const visit = (node) => {
     if (ts.isPropertyAccessExpression(node) && isOld(node.name.text)) {
       const { name, expression, parent } = node;
-      if (isPlayer(expression)) {
+      // `me?.visitBoat(k)` does nothing without a player, and `visitBoat(me, k)` would.
+      if (isPlayer(expression) && (node.questionDotToken || parent.questionDotToken)) {
+        say(node, `?.${name.text}`);
+      } else if (isPlayer(expression)) {
         if (PARTS.has(name.text)) {
           const at = name.getStart();
           edits.push({ at, end: at, text: `${PARTS.get(name.text)}.` });
