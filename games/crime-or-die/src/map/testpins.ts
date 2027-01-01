@@ -10,7 +10,7 @@ import { env } from "node:process";
 import { expect } from "vitest";
 
 /** On CI nothing is ever stored, or a pin would always fit. */
-const WRITES = env.PINS === "write" && !env.CI;
+export const WRITES = env.PINS === "write" && !env.CI;
 
 /** So many letters of a message on one line, so a difference shows where it is. 76 of them are 57 bytes. */
 const WIDE = 76;
