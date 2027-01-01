@@ -1,0 +1,490 @@
+{
+  "link": "?generator=18&seed=kept-at-the-base&island-count=1&hub-size=1&islet-count=0&boat-islands=none&nature-island=no&prison-island=no",
+  "code": "NCZSGV",
+  "level": {
+    "name": "Kept at the base",
+    "bytes": 121106,
+    "sha256": "6f56d9102d53fc74ca8a1e00522f4aa9b0d14fa281a8f5d8283552bcc8cd01d5"
+  },
+  "round": {
+    "head": {
+      "map": "?generator=18&seed=q9&island-count=1&islet-count=1&street-lamps=18800&fire-hydrants=3750&bins=7050&benches=2800&street-trees=11750&parked-cars=14100&people=4250&planters=2350&trash-bags=4250&phone-booths=550&manholes=5650&mailboxes=3750&park-trees=17500&park-bushes=10000&garden-trees=11000&garden-bushes=13200",
+      "code": "MT56DK",
+      "start": 853.0333333333149,
+      "since": 607,
+      "home": { "x": -431.81392842487, "y": 590.5712836628747 },
+      "dice": null,
+      "friendly": true,
+      "wait": 3,
+      "police": "normal",
+      "ammo": "normal",
+      "breaks": "walls",
+      "later": 21.869444444444824,
+      "sky": null,
+      "run": {
+        "rules": { "difficulty": "normal", "growth": "step", "minutes": 15 },
+        "phase": "day",
+        "day": 2,
+        "since": 877.8333333333107,
+        "until": 1777.8333333333107,
+        "place": 0,
+        "picks": {},
+        "crew": 2,
+        "quota": 7500,
+        "banked": 0,
+        "total": 90000,
+        "wallet": 81800,
+        "line": [],
+        "heats": [0],
+        "yes": [],
+        "report": {
+          "day": 1,
+          "quota": 6250,
+          "banked": 90000,
+          "line": [90000],
+          "heats": [0],
+          "rows": [
+            {
+              "id": "seat-ann",
+              "name": "Ann",
+              "earned": 0,
+              "banked": 0,
+              "haul": 0,
+              "lost": 0,
+              "downs": 0,
+              "crashes": 0,
+              "arrests": 0,
+              "jump": 0,
+              "combo": 0,
+              "hits": 0
+            },
+            {
+              "id": "seat-bo",
+              "name": "Bo",
+              "earned": 0,
+              "banked": 90000,
+              "haul": 90000,
+              "lost": 0,
+              "downs": 0,
+              "crashes": 0,
+              "arrests": 0,
+              "jump": 0,
+              "combo": 0,
+              "hits": 0
+            }
+          ]
+        },
+        "sums": [
+          {
+            "id": "seat-ann",
+            "name": "Ann",
+            "earned": 0,
+            "banked": 0,
+            "haul": 0,
+            "lost": 0,
+            "downs": 0,
+            "crashes": 0,
+            "arrests": 0,
+            "jump": 0,
+            "combo": 0,
+            "hits": 0
+          },
+          {
+            "id": "seat-bo",
+            "name": "Bo",
+            "earned": 0,
+            "banked": 90000,
+            "haul": 90000,
+            "lost": 0,
+            "downs": 0,
+            "crashes": 0,
+            "arrests": 0,
+            "jump": 0,
+            "combo": 0,
+            "hits": 0
+          }
+        ],
+        "ups": { "cars": 1, "jobs": 0, "damage": 0 }
+      },
+      "jobs": {
+        "now": {
+          "id": "slow-money",
+          "crew": ["seat-ann", "seat-bo"],
+          "phase": "on",
+          "until": 1717.099999999978,
+          "step": "find",
+          "total": 7,
+          "enough": 4,
+          "safe": 1920,
+          "pay": 3360,
+          "brought": 0,
+          "lost": 0,
+          "got": 0,
+          "each": 0
+        },
+        "done": ["slow-money"],
+        "won": [],
+        "rests": null
+      },
+      "garage": [
+        {
+          "name": "packhorse",
+          "colour": [58, 90, 150],
+          "stands": "out",
+          "at": [-428, 595],
+          "tune": { "nitro": 1, "tyres": 0 }
+        },
+        { "name": "gravelgrin", "colour": [186, 50, 54], "stands": "out", "at": [-428, 595] },
+        null
+      ],
+      "wanted": {
+        "nr": 2,
+        "cars": [
+          {
+            "name": "pipkin",
+            "price": 1550,
+            "colour": [112, 112, 126],
+            "x": 1104,
+            "y": -1434,
+            "area": "Swift Halls",
+            "sold": false
+          },
+          {
+            "name": "fulmine",
+            "price": 2700,
+            "colour": [58, 90, 150],
+            "x": -1687,
+            "y": -1186,
+            "area": "Lockley Crescent",
+            "sold": false
+          }
+        ]
+      },
+      "hits": {
+        "seat-ann": {
+          "nr": 2,
+          "hits": [
+            {
+              "kind": "supply",
+              "text": 2,
+              "state": "open",
+              "until": 0,
+              "pays": 750,
+              "x": -1441,
+              "y": -787,
+              "to": [-2069, -1372],
+              "name": "The High Court",
+              "key": "0:2190:5"
+            },
+            {
+              "kind": "wreck",
+              "text": 4,
+              "state": "open",
+              "until": 0,
+              "pays": 520,
+              "x": 117,
+              "y": 929,
+              "name": "nubbin",
+              "key": "hit:0",
+              "colour": [116, 164, 206]
+            },
+            {
+              "kind": "parcel",
+              "text": 2,
+              "state": "open",
+              "until": 0,
+              "pays": 700,
+              "x": -560,
+              "y": -1660,
+              "to": [-1013, -475],
+              "seconds": 190
+            }
+          ]
+        },
+        "seat-bo": {
+          "nr": 2,
+          "hits": [
+            {
+              "kind": "escape",
+              "text": 1,
+              "state": "open",
+              "until": 0,
+              "pays": 1000,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "kind": "wreck",
+              "text": 0,
+              "state": "open",
+              "until": 0,
+              "pays": 540,
+              "x": -1653,
+              "y": 486,
+              "name": "halcyne",
+              "key": "hit:1",
+              "colour": [186, 50, 54]
+            },
+            {
+              "kind": "boat",
+              "text": 0,
+              "state": "open",
+              "until": 0,
+              "pays": 850,
+              "x": 1349,
+              "y": 599,
+              "to": [1311, -1672]
+            }
+          ]
+        }
+      },
+      "players": {
+        "seat-ann": { "name": "Ann", "money": 640, "top": null, "hair": null, "legs": null },
+        "seat-bo": { "name": "Bo", "money": 4950, "top": null, "hair": null, "legs": null }
+      }
+    },
+    "world": {
+      "time": 881.7333333333072,
+      "log": [
+        ["3:1104.2:-1389.2", 1104.1998727965736, -1389.2452965439181],
+        ["3:-1534.1:1934.4", -1534.087375474163, 1934.3700572944672],
+        ["3:-1686.7:-1187.3", -1686.7463153957208, -1187.262553342279],
+        ["3:116.8:929.0", 116.75119516479528, 929.0380385685525],
+        ["3:-1653.0:486.5", -1653.02463525025, 486.4978146866199],
+        ["8:-448.6:616.1", -448.6073724837618, 616.1256742177767],
+        ["spot:0:41881", 158.0367431640625, 995.640869140625],
+        ["spot:0:41882", 158.0367431640625, 995.640869140625]
+      ],
+      "kept": {
+        "seat-ann": {
+          "x": -431.81,
+          "y": 590.57,
+          "money": 640,
+          "health": 100,
+          "armour": 0,
+          "gear": [0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+          "tally": {
+            "earned": 0,
+            "banked": 0,
+            "haul": 0,
+            "lost": 0,
+            "downs": 0,
+            "crashes": 0,
+            "arrests": 0,
+            "jump": 0,
+            "combo": 0,
+            "hits": 0
+          },
+          "ups": { "body": 0, "vest": 0, "aid": 0, "bag": 0 },
+          "stats": {
+            "lives": 0,
+            "all": { "people": 0, "police": 0, "fbi": 0, "army": 0, "bullets": 0, "damage": 0 },
+            "now": {
+              "people": 0,
+              "police": 0,
+              "fbi": 0,
+              "army": 0,
+              "bullets": 0,
+              "damage": 0,
+              "seconds": 28.34,
+              "heat": 0
+            },
+            "past": []
+          },
+          "car": 9,
+          "along": 0
+        },
+        "seat-bo": {
+          "x": 139.55,
+          "y": 1022.34,
+          "money": 5000,
+          "health": 100,
+          "armour": 0,
+          "gear": [0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+          "tally": {
+            "earned": 0,
+            "banked": 0,
+            "haul": 0,
+            "lost": 0,
+            "downs": 0,
+            "crashes": 0,
+            "arrests": 0,
+            "jump": 0,
+            "combo": 0,
+            "hits": 0
+          },
+          "ups": { "body": 0, "vest": 1, "aid": 0, "bag": 0 },
+          "stats": {
+            "lives": 0,
+            "all": { "people": 0, "police": 0, "fbi": 0, "army": 0, "bullets": 0, "damage": 0 },
+            "now": {
+              "people": 0,
+              "police": 0,
+              "fbi": 0,
+              "army": 0,
+              "bullets": 0,
+              "damage": 0,
+              "seconds": 27.94,
+              "heat": 0
+            },
+            "past": []
+          },
+          "car": 0,
+          "along": 0
+        }
+      },
+      "cars": [
+        {
+          "id": 1,
+          "name": "pipkin",
+          "colour": [112, 112, 126],
+          "dice": 0.034205,
+          "from": "wanted:0",
+          "x": 1104.2,
+          "y": -1389.25,
+          "dir": -2.04,
+          "h": 0,
+          "damage": 0,
+          "mends": 0,
+          "fuse": null,
+          "doused": false,
+          "trailer": null
+        },
+        {
+          "id": 2,
+          "name": "fulmine",
+          "colour": [58, 90, 150],
+          "dice": 0.327282,
+          "from": "wanted:2",
+          "x": -1534.09,
+          "y": 1934.37,
+          "dir": 2.16,
+          "h": 0,
+          "damage": 0,
+          "mends": 0,
+          "fuse": null,
+          "doused": false,
+          "trailer": null
+        },
+        {
+          "id": 3,
+          "name": "fulmine",
+          "colour": [58, 90, 150],
+          "dice": 0.883971,
+          "from": "wanted:1",
+          "x": -1686.75,
+          "y": -1187.26,
+          "dir": 3.1,
+          "h": 0,
+          "damage": 0,
+          "mends": 0,
+          "fuse": null,
+          "doused": false,
+          "trailer": null
+        },
+        {
+          "id": 4,
+          "name": "nubbin",
+          "colour": [116, 164, 206],
+          "dice": 0.662292,
+          "from": "hit:0",
+          "x": 116.75,
+          "y": 929.04,
+          "dir": 1.57,
+          "h": 0,
+          "damage": 0,
+          "mends": 0,
+          "fuse": null,
+          "doused": false,
+          "trailer": null
+        },
+        {
+          "id": 5,
+          "name": "halcyne",
+          "colour": [186, 50, 54],
+          "dice": 0.480177,
+          "from": "hit:1",
+          "x": -1653.02,
+          "y": 486.5,
+          "dir": 2.18,
+          "h": 0,
+          "damage": 0,
+          "mends": 0,
+          "fuse": null,
+          "doused": false,
+          "trailer": null
+        },
+        {
+          "id": 6,
+          "name": "packhorse",
+          "colour": [58, 90, 150],
+          "dice": 0.4,
+          "from": "own:0",
+          "x": -428.16,
+          "y": 595.27,
+          "dir": -0.87,
+          "h": 0,
+          "damage": 0,
+          "mends": 0,
+          "fuse": null,
+          "doused": false,
+          "trailer": null
+        },
+        {
+          "id": 7,
+          "name": "gravelgrin",
+          "colour": [186, 50, 54],
+          "dice": 0.4,
+          "from": "own:1",
+          "x": -428.16,
+          "y": 595.27,
+          "dir": -0.87,
+          "h": 0,
+          "damage": 0,
+          "mends": 0,
+          "fuse": null,
+          "doused": false,
+          "trailer": null
+        },
+        {
+          "id": 8,
+          "name": "vaultline",
+          "colour": [168, 170, 182],
+          "dice": 0.29961477662436664,
+          "from": "",
+          "x": -37,
+          "y": -95.15,
+          "dir": -2.5,
+          "h": 0,
+          "damage": 0,
+          "mends": 0,
+          "fuse": null,
+          "doused": false,
+          "trailer": null
+        },
+        {
+          "id": 9,
+          "name": "merrow",
+          "colour": [1, 2, 3],
+          "dice": 0.5,
+          "from": "",
+          "x": -422.81,
+          "y": 590.57,
+          "dir": 1,
+          "h": 0,
+          "damage": 40,
+          "mends": 0,
+          "fuse": null,
+          "doused": false,
+          "trailer": null
+        }
+      ],
+      "trailers": [],
+      "traffic": [],
+      "yards": [],
+      "cash": [{ "x": -437.81, "y": 590.57, "h": 0, "much": 250, "shop": 0, "whose": "seat-ann" }],
+      "found": [],
+      "rafts": []
+    }
+  }
+}
