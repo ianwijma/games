@@ -33,7 +33,7 @@ export const officers = {
 export const spikes = {
   id: "spikes",
   spots: ({ town }) =>
-    town.strips
+    town.systems.desk.strips
       .filter((o) => o.out)
       .map(({ x, y }): Pin => ({ x, y, colour: AMBER, kind: "spikes" })),
   small: { shows: "near" },
@@ -43,7 +43,7 @@ export const spikes = {
 export const shut = {
   id: "shut",
   spots: ({ town }) =>
-    town.closed.map(({ x, y }): Pin => {
+    town.systems.desk.closed.map(({ x, y }): Pin => {
       return { x, y, colour: [232, 62, 58], kind: "shut", name: "Closed by the police" };
     }),
   small: { shows: "all" },

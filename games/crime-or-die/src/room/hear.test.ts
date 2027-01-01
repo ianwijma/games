@@ -55,10 +55,11 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
   [({ town }) => town.systems.ships, "opens=unboxes"],
   [
     ({ town }) => town,
-    "suspects caught respray moors jumped board " +
+    "respray moors jumped board " +
       "rideAlong meet catchUp harms boards shove batter runDown knockDown smash trample tearDown " +
       "uncouple mend unknown punch dent shootsInto flash launch tally torch kindles",
   ],
+  [({ town }) => town.systems.desk, "suspects caught"],
   [({ town }) => town.systems.fire, "light"],
   [({ town }) => town.systems.casinos, "sit stand ask throws cough"],
   [({ town }) => town.systems.holdups, "begins ends"],
@@ -1110,7 +1111,7 @@ describe("every report of one message", () => {
 
   test("they are judged by where somebody was in the message before", () => {
     const { live, town, ann } = open();
-    const asked = vi.spyOn(town, "suspects").mockReturnValue(undefined);
+    const asked = vi.spyOn(town.systems.desk, "suspects").mockReturnValue(undefined);
     const pose = must(ann.pose);
     ann.pose = { ...pose, shop: SHOP };
     const says = (n: number, shop: number) =>

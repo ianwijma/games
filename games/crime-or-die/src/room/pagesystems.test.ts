@@ -170,6 +170,11 @@ const ON_A_PAGE: {
     ...{ drop: "same", grab: "same", bagsFor: "same", isFree: "same" },
     ...{ away: "same", keepAway: "same" },
   },
+  desk: {
+    // There are no police on a page: how strong they are it heard, and what somebody does goes up. Flat tyres only the town says.
+    ...{ forces: "page", policed: "page", suspects: "page", caught: "page", yields: "page" },
+    spikes: "page",
+  },
   // Where those doors are follows from the map, and a page works it out by itself.
   safehouses: { waterDoors: "same" },
 };

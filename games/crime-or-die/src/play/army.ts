@@ -51,6 +51,8 @@ export const isTank = (car: { vehicle: { name: string } } | null | undefined): b
   car?.vehicle.name === TANK;
 /** What a tank fires, as a number of the list of weapons: that of the army, and that of who plays. A feature may not ask that list. */
 export const CANNON = numberOfArm("cannon");
+/** The same for what an officer in a station shoots with. */
+export const PISTOL = numberOfArm("pistol");
 /** Turns the turret of a tank, at most so many radians, to a direction on the map. Says where the barrel points then. */
 export function trains(car: Pick<Loose, "dir" | "arm">, to: number | null, most: number): number {
   const { dir, arm = 0 } = car;

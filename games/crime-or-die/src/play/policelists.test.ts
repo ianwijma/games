@@ -372,6 +372,17 @@ describe("who goes where", () => {
     expect(came).toHaveLength(7);
   });
 
+  test("two places where somebody called: both get a car in the same look", () => {
+    const own = sending("normal");
+    const { police, town, hero, look } = own;
+    const units = [at(own, -30), at(own, 30)];
+    for (const x of [-100, 100]) police.reported({ x: hero.x + x, y: hero.y }, false);
+    for (const job of police.jobs) job.next = town.now + TICK / 2;
+    look(TICK);
+    expect(police.jobs).toEqual([]);
+    expect(units.map((u) => u.place && Math.round(u.place.x - hero.x))).toEqual([-100, 100]);
+  });
+
   test("for a call one joins from further away than for somebody they chase", () => {
     const sent = (x: number) => {
       const own = sending("normal");

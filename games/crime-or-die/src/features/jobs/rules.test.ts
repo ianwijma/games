@@ -35,7 +35,7 @@ function paper(many = 2) {
   );
   const town = {
     ...{ now: 100, guests, flow: { city: { code: "ABCDEF" } } },
-    ...{ policed: () => true, earn: vi.fn(), free: () => ({}) },
+    ...{ earn: vi.fn(), free: () => ({}), systems: { desk: { policed: () => true } } },
   };
   const jobs = new Jobs(town as unknown as Town);
   return { jobs, town, guests, all: [...guests] as [Guest, Guest, Guest, Guest] };
@@ -107,10 +107,11 @@ describe("somebody asks who is in", () => {
   });
   test("only one of the cards of today", () => {
     const { jobs, all, town } = paper(3);
-    town.policed = () => false;
+    const { desk } = town.systems;
+    desk.policed = () => false;
     expect(jobs.join(all[0], "reality-check")).toBe(false);
     expect(jobs.now).toBeNull();
-    town.policed = () => true;
+    desk.policed = () => true;
     expect(jobs.join(all[0], "reality-check")).toBe(true);
   });
   test("one that rests, or was done today, does not begin", () => {

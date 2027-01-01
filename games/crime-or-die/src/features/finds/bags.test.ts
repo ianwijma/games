@@ -124,7 +124,7 @@ describe("your own bag", () => {
 
   test("it is hot for a friend as long as the police are after whoever dropped it, and free after that", () => {
     room.live.police = "normal";
-    for (const p of pages) p.mirror.strength = "normal";
+    for (const p of pages) p.mirror.systems.desk.strength = "normal";
     room.run(0.1);
     const { police } = room.live.town;
     const heat = () => [0, 1].map((n) => police.fileOf(inTown(n)).heat);

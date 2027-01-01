@@ -20,22 +20,18 @@
  */
 import { Army } from "../features/army/rules";
 import { Chopper } from "../features/helicopters/rules";
-import { Beats } from "./beats";
-import { Blocks } from "./blocks";
 import type { Branch } from "./branch";
-import { Cutters } from "./cutters";
 import type { Headquarters } from "./headquarters";
-import { Patrols } from "./patrols";
-import { Police } from "./police";
+import { KINDS, Police } from "./police";
 import { nextCar, policeCar } from "./policecars";
 import type { Town } from "./town";
 
 /** Each with its name: `police.blocks`. */
 const BRANCH_CLASSES = {
-  blocks: Blocks,
-  beats: Beats,
-  patrols: Patrols,
-  cutters: Cutters,
+  blocks: KINDS.blocks,
+  beats: KINDS.beats,
+  patrols: KINDS.patrols,
+  cutters: KINDS.cutters,
   chopper: Chopper,
   army: Army,
 } satisfies Readonly<Record<string, new (police: Headquarters) => Branch>>;

@@ -1,10 +1,10 @@
 /**
- * What the screen says about the police: somebody calls them, an officer has you, you lost them, or you sit in the back of
- * their car. The lights are in `heat.tsx`, and the circle is in `minimap.tsx`. See docs/crime-or-die/police.md.
+ * The one line that the screen has for what matters most now: somebody calls the police, an officer has you, you lost them, the guards of a
+ * hospital are after you, or a ship close by burns. The lights are in `heat.tsx`, and the circle is in `minimap.tsx`. In the back of their car:
+ * `features/police/hud.tsx`. See docs/crime-or-die/police.md.
  */
 import { CALL, LASTS, type Law, PAYS } from "../play/law";
 import type { Alarm } from "../play/security";
-import { Key } from "./ownkeys";
 
 /** They closed a bridge, spikes in the tyres, the helicopter has somebody in its light, heat 5, heat 6, and one that shoots. */
 export type News = "bridge" | "flat" | "air" | "pays" | "army" | "guns";
@@ -148,21 +148,5 @@ export function LawLine({ law }: { law: LawSeen }) {
     <p className="cod-law" data-kind="lost" role="status">
       <strong>You lost them</strong>
     </p>
-  );
-}
-
-/** In the back of a patrol car. */
-export function Cuffed({ law, keys, yields }: { law: LawSeen; keys: boolean; yields: () => void }) {
-  if (!law.cuffs || law.arrested) return null;
-  return (
-    <section className="cod-down cod-cuffed" aria-label="You are arrested">
-      <p role="status">
-        <strong>You are arrested</strong>
-        <span>A friend can wreck this car before it is at the station</span>
-      </p>
-      <button type="button" onClick={yields}>
-        {keys && <Key does="leave" />} Skip the ride
-      </button>
-    </section>
   );
 }
