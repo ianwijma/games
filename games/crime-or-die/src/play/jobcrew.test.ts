@@ -8,8 +8,8 @@ import { CashVan } from "./cashvan";
 import type { Guest } from "./guest";
 import { TICK } from "./jobconsts";
 import type { Running } from "./jobdef";
-import { type JobId, type JobNow, Jobs } from "./jobs";
-import type { JobSight } from "./jobsight";
+import { Jobs } from "./jobs";
+import type { JobId, JobNow, JobSight } from "./jobsight";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
 

@@ -10,7 +10,7 @@ import { type City, SPOT, SPOT_STRIDE } from "./types";
 export interface Mooring {
   /** Its name, for when somebody took it. */
   key: string;
-  /** Which boat it is: see `FLOATS` in `drive/vehicles.ts`. */
+  /** Which boat it is: see `FLOATS` in `drive/vehicles/boats.ts`. */
   name: string;
   x: number;
   y: number;

@@ -13,7 +13,9 @@ import type { Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { inUnit, onMapOf } from "../shops/units";
 import { beforeGate, warehousesOf } from "../shops/warehouse";
-import { between, Cargo, type Haul, Hold, isFree, type Spot } from "./cargo";
+import { between, type Spot } from "./between";
+import { Cargo, type Haul, Hold, isFree } from "./cargo";
+import { crosses } from "./crosses";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
 import type { Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
@@ -21,7 +23,7 @@ import type { JobCrew, JobDef, Running } from "./jobdef";
 import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import { Rivals } from "./rivals";
-import { beforeDealer, beforeShop, crosses, leastOf, parks, parksNear } from "./stage";
+import { beforeDealer, beforeShop, leastOf, parks, parksNear } from "./stage";
 import type { Town } from "./town";
 
 /** Metres to the hall from the crew at least, and how many of the closest ones it can be. */

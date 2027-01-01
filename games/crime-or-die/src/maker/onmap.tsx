@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import { floorOf } from "../map/floors";
 import type { Settings } from "../map/settings";
 import type { Label } from "../map/types";
-import type { Score } from "../score/score";
+import type { Score } from "../score/common";
 import type { Busy, Info, Opened } from "./types";
 
 /** Every name once. Where they are, and which of them fit, is up to every picture: see `loop.ts`. */

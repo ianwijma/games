@@ -70,8 +70,9 @@ export function hasPassenger(town: Town, car: Loose): boolean {
 /** Whether one more player fits in it. */
 export function hasSeat(town: Town, car: Loose): boolean {
   // Nobody gets in with the police of their own free will, and a cash van is locked. But a tank has a hatch on top.
-  if ((town.police.has(car) && !isTank(car)) || town.jobs.has(car)) return false;
-  if (town.jobs.locked !== 0 && town.jobs.locked === car.id) return false;
+  const { jobs } = town.systems;
+  if ((town.police.has(car) && !isTank(car)) || jobs.has(car)) return false;
+  if (jobs.locked !== 0 && jobs.locked === car.id) return false;
   return town.guests.filter((g) => carOf(g.hero) === car).length < seatsIn(car.vehicle);
 }
 /** Whether other players sit in it, and this one does not. */

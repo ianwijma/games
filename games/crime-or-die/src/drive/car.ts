@@ -3,7 +3,8 @@
  * docs/crime-or-die/research/28-driving.md, section 4. Always the same steps, no screen and no dice, so a
  * host and a phone get the same answer.
  */
-import { DRIVES, type Drive, HITCH, TRAILERS, type TrailerName, type Vehicle } from "./vehicles";
+import { DRIVES, type Drive } from "./vehicles/drives";
+import { HITCH, TRAILERS, type TrailerName, type Vehicle } from "./vehicles/kind";
 
 /** Seconds per step. Never mix it with another one: the car would drive differently. */
 export const STEP = 1 / 60;

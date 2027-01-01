@@ -6,7 +6,7 @@ import type { ReactNode, RefObject } from "react";
 import type { Stats } from "../draw/index";
 import { MAP_SETTINGS, type Settings, type Value } from "../map/settings";
 import { LOOK_SETTINGS } from "../map/settings/look";
-import type { Check, Score } from "../score/score";
+import type { Check, Score } from "../score/common";
 import { Groups } from "./controls";
 import { Scores } from "./scores";
 import type { SpeedResult } from "./speed";

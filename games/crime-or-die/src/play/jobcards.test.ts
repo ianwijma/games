@@ -9,22 +9,19 @@ import { GIVERS } from "./givers";
 import {
   A_DAY,
   AGAIN_PAYS,
-  ASKED,
-  ASKS,
   cardsOf,
+  DEFS,
   dealOf,
-  ENDS,
   goalOf,
   JOB_IDS,
   JOBS,
-  type JobId,
   jobsOf,
-  LASTS,
   listOf,
-  NO_JOBS,
   shutOf,
-} from "./jobs";
-import type { JobStep } from "./jobsight";
+  stepSays,
+} from "./joblist";
+import { ASKS, ENDS, LASTS } from "./jobs";
+import { ASKED, type JobId, type JobStep, NO_JOBS } from "./jobsight";
 
 const holds = pinsIn(new URL("./jobcards.json", import.meta.url));
 /** Those with pins. */
@@ -117,6 +114,22 @@ describe("which can still begin", () => {
     expect(free.jobs).toEqual(cardsOf("ABCDEF", null, false));
     expect(free.open).toEqual(free.jobs);
   });
+});
+
+test("what the screen says at a step, also to who is alone, and for a step without words", () => {
+  const { says, name } = JOBS["reality-check"];
+  const steps = Object.keys(says) as JobStep[];
+  const { alone = {} } = DEFS["reality-check"];
+  expect(Object.keys(alone).length).toBeGreaterThan(0);
+  for (const step of steps) {
+    for (const crew of [2, 3, 8]) expect(stepSays("reality-check", step, crew)).toBe(says[step]);
+    expect(stepSays("reality-check", step, 1)).toBe(says[alone[step] ?? step]);
+  }
+  for (const [step, own] of Object.entries(alone) as [JobStep, JobStep][]) {
+    expect(says[own]).not.toBe(says[step]);
+  }
+  expect(says.wheel).toBeUndefined();
+  expect(stepSays("reality-check", "wheel", 2)).toBe(name);
 });
 
 test("how close they are to enough", () => {

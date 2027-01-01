@@ -250,7 +250,7 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 - What you see below a pier is `sideTiles` in `draw/ground.ts`: a beam, posts every 4 metres and shade, and closed walls below a quay.
   It is drawn before all land and all decks, or you would see one pier through another one (feedback 325 and 326).
 - `Town.offRound` takes a boat off its round, and `Ships.sailsOn` lets it sail on by itself.
-- For the rest of the game a boat is a loose car of the family `boat` (`FLOATS` in `drive/vehicles.ts`). So passengers, damage,
+- For the rest of the game a boat is a loose car of the family `boat` (`FLOATS` in `drive/vehicles/boats.ts`). So passengers, damage,
   fire, saves and the wire work without anything new.
 - Its `h` is -1.1, a bit below the street: you can step over and shoot at who stands on a pier. Under a bridge it is -3, so it is
   out of reach of what drives there. Whoever sits in it counts as standing on the street, or they would land below it.

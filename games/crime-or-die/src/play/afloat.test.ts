@@ -2,7 +2,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { FLOATS, isBoat, mooredBy, ON_ROUND, vehicleOf } from "../drive/vehicles";
+import { isBoat, mooredBy, ON_ROUND, vehicleOf } from "../drive/vehicles";
+import { FLOATS } from "../drive/vehicles/boats";
 import { isWild } from "../map/farislands";
 import { makeCity } from "../map/generate";
 import { mooringsOf } from "../map/moorings";
