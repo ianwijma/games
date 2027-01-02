@@ -81,6 +81,10 @@ What a finished task leaves for the next ones.
 - **From M1, for 3:** `room/keptcity.ts` opens a saved world of this release from its kept file, by the map code in the save, on the owner's
   device. `BUILD` in `map/release.ts` is the exact name of this code, and null on your own machine. `page.open(city)` in `room/page.ts` and the
   job `open` of the helper are there for the page.
+- **From M1, for 4:** a world of another release has no kept file to open. `readyCity` in `room/levels.ts` is where the owner's device gets a
+  city that is there already.
+- **From M1, for 7, 11 and 12:** a new map setting that is on by default needs a line in `LATER` of `map/link.ts`, with the last release that
+  does not have it. Comes a release out before the merge, then that line goes up. Nothing guards that.
 - **From 2, for 4:** the small map in the lobby waits while the map maker lies over it, and the city is made again after "Use this map". That is
   time to win.
 - **From 5, for 4:** the lists for the graphics card are not made in the lobby. They would hold 30 MB on a phone for a game that may never
