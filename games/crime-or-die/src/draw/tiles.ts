@@ -5,8 +5,11 @@
 
 /** Pixels along one side of a square, and metres along it from the closest by. Every next level is twice as wide. */
 export const [PIXELS, CLOSEST, LEVELS] = [256, 128, 8];
-/** So many squares stay, or as many as the screen takes, and some more for the rough ones. A phone takes sixty at most, a big screen more. */
-const [KEEP, SPARE] = [64, 16];
+/**
+ * So many squares stay, and every one that was used in the last pictures. A whole screen of the big map takes twenty to sixty on a phone, and
+ * more on a big screen. The small map uses the same ones, so they both count.
+ */
+const [KEEP, RECENT] = [64, 30];
 
 /** The part of the map a square shows, and how many pixels a metre is in it. */
 export interface Part {
@@ -31,8 +34,9 @@ export interface Look {
 }
 
 export class Tiles {
-  private readonly kept = new Map<string, HTMLCanvasElement>();
-  private room = KEEP;
+  /** The one that was used last is at the end. `used`: in which picture that was. */
+  private readonly kept = new Map<string, { square: HTMLCanvasElement; used: number }>();
+  private pictures = 0;
   constructor(
     private readonly make: (part: Part, at: At) => HTMLCanvasElement,
     /** Whether there is anything at all in that square. */
@@ -46,15 +50,13 @@ export class Tiles {
     isBusy = false,
   ): { made: boolean; missing: boolean } {
     const { left, top, k } = look;
+    this.pictures++;
     // The first level that is sharp enough. A bit less than that nobody sees.
     let level = 0;
     while (level < LEVELS - 1 && PIXELS / (CLOSEST * 2 ** (level + 1)) > k * 0.8) level++;
     const side = CLOSEST * 2 ** level;
     // First a rough one of the whole view, so there is never an empty spot while the sharp ones are made.
-    let [made, missing] = [isBusy || this.rough(level, look), false];
-    const across = (pixels: number) => Math.ceil(pixels / k / side) + 1;
-    // With fewer than are on the screen the first ones would go for the last ones, and it would never be done.
-    this.room = Math.max(KEEP, across(look.wide) * across(look.high) + SPARE);
+    let [made, missing] = [this.rough(level, look, isBusy) || isBusy, false];
     for (let i = Math.floor(left / side); i * side < left + look.wide / k; i++) {
       for (let j = Math.floor(top / side); j * side < top + look.high / k; j++) {
         if (!this.has(side, i, j)) continue;
@@ -64,7 +66,7 @@ export class Tiles {
           Math.round(((i + 1) * side - left) * k),
           Math.round(((j + 1) * side - top) * k),
         ];
-        let square = this.kept.get(`${level} ${i} ${j}`);
+        let square = this.find(`${level} ${i} ${j}`);
         if (!square && !made) {
           made = true;
           square = this.keep({ level, i, j });
@@ -78,27 +80,37 @@ export class Tiles {
     }
     return { made, missing };
   }
-  /** Makes one square of a few levels further away that this view still needs. True when it made one. */
-  private rough(level: number, { left, top, wide, high, k }: Look): boolean {
+  /** Makes one square of a few levels further away that this view still needs, unless this picture `isBusy`. True when it made one. */
+  private rough(level: number, { left, top, wide, high, k }: Look, isBusy: boolean): boolean {
     const up = Math.min(LEVELS - 1, level + 3);
     if (up === level) return false;
     const side = CLOSEST * 2 ** up;
     for (let i = Math.floor(left / side); i * side < left + wide / k; i++) {
       for (let j = Math.floor(top / side); j * side < top + high / k; j++) {
-        if (this.kept.has(`${up} ${i} ${j}`) || !this.has(side, i, j)) continue;
+        if (this.find(`${up} ${i} ${j}`) || isBusy || !this.has(side, i, j)) continue;
         this.keep({ level: up, i, j });
         return true;
       }
     }
     return false;
   }
+  /** That square, when it is there. It is used now, so it goes behind all others. */
+  private find(key: string): HTMLCanvasElement | null {
+    const own = this.kept.get(key);
+    if (!own) return null;
+    this.kept.delete(key);
+    this.kept.set(key, own);
+    own.used = this.pictures;
+    return own.square;
+  }
   private keep({ level, i, j }: At): HTMLCanvasElement {
     const side = CLOSEST * 2 ** level;
     const part = { x0: i * side, y0: j * side, side, sharp: PIXELS / side };
     const square = this.make(part, { level, i, j });
-    this.kept.set(`${level} ${i} ${j}`, square);
-    for (const oldest of this.kept.keys()) {
-      if (this.kept.size <= this.room) break;
+    this.kept.set(`${level} ${i} ${j}`, { square, used: this.pictures });
+    for (const [oldest, { used }] of this.kept) {
+      // One that is on a screen never goes for another: then that one is missing in the next picture, and the map would never be done.
+      if (this.kept.size <= KEEP || used > this.pictures - RECENT) break;
       this.kept.delete(oldest);
     }
     return square;
@@ -112,7 +124,7 @@ export class Tiles {
     for (let up = 1; level + up < LEVELS; up++) {
       const times = 2 ** up;
       const [a, b] = [Math.floor(i / times), Math.floor(j / times)];
-      const square = this.kept.get(`${level + up} ${a} ${b}`);
+      const square = this.find(`${level + up} ${a} ${b}`);
       if (!square) continue;
       const size = PIXELS / times;
       const [sx, sy] = [(i - a * times) * size, (j - b * times) * size];
