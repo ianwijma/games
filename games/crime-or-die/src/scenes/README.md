@@ -102,6 +102,8 @@ round.loads(); // into a save and out of it again, with the head
     stops when the thing is not there, or is not written out at that place: what goes into it would be seen by nobody. Does the other
     half move too, as `"systems.ships": "spills"`, or the thing that has the field? Then that rule comes first.
   - A rule that found nothing in all scenes makes `play.mjs` fail, also with `--out`. Then the path is wrong, or it can go.
+- **There is something new that is still empty in every scene:** leave it out only as long as it is empty, as `isUncut` in `shape.ts` does. So no
+  scene changes, and it is in the fingerprint as soon as anything happens with it. A test has to show both.
 - **There is a new field that is only a memo:** add it to group 3 of `WITHOUT`. That needs a reviewer who agrees, because from
   then on nobody guards it. A field that does say something about the game is a difference, and that is right.
 - **There is a new map or set in which the game only looks things up:** add it to `UNORDERED`. Without that its order counts too.

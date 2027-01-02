@@ -64,9 +64,10 @@ function stretch(soil: string, long: number): { x: number; y: number } {
 
 describe("on foot", () => {
   test("somebody runs between high trees as fast as in a street, and in dense forest nobody does more than 2 m/s", () => {
-    const pace = (soil: string) => {
+    const pace = (soil: string, isCut = false) => {
       const at = stretch(soil, 9);
-      const { hero, run } = arrives(at.x, at.y);
+      const { hero, run, town } = arrives(at.x, at.y);
+      for (let d = 0; isCut && d < 9; d++) town.paths.cut(at.x + d, at.y, 3);
       run(0.5, 0);
       const from = hero.x;
       run(0.5, 0);
@@ -74,6 +75,8 @@ describe("on foot", () => {
     };
     expect(pace("jungle")).toBeCloseTo(7, 0);
     expect(pace("dense")).toBeCloseTo(2, 0);
+    // And where somebody cut their way through it is as open as under the high trees.
+    expect(pace("dense", true)).toBeCloseTo(7, 0);
   });
 
   test("nobody gets through a trunk, and a giant is as thick as it looks", () => {

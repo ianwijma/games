@@ -115,6 +115,46 @@ describe("a fingerprint", () => {
     expect([...fieldsOf(before, look(on))]).toEqual([]);
   });
 
+  test("has nothing of the lands as long as nobody cut anything there, and all of it from the first cut on", () => {
+    const on = busy();
+    const { mirror } = on.page(0);
+    const bare = look(on);
+    const { town, sees, guests } = bare as unknown as Record<string, Record<string, object>>;
+    for (const of of [town, sees?.p0, guests?.p0]) {
+      expect(of).toBeDefined();
+      expect(of).not.toHaveProperty("paths");
+      expect(of).not.toHaveProperty("news");
+    }
+    const inner = (o: object) => o as unknown as Record<string, unknown>;
+    /** What is new in the fingerprint after that, and it has to be all in this place. */
+    const shows = (field: string, does: () => void) => {
+      const before = look(on);
+      does();
+      const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
+      expect(seen.length, field).toBeGreaterThan(0);
+      for (const one of seen) expect(one.startsWith(field), `${one} in ${field}`).toBe(true);
+    };
+    // A field that somebody adds later, while nothing is cut.
+    for (const [field, of] of [
+      ["town.paths", on.town.paths],
+      ["sees.p0.paths", mirror.paths],
+      ["sees.p0.news", inner(mirror).news as object],
+    ] as const) {
+      shows(field, () => Object.assign(of, { added: 1 }));
+      Reflect.deleteProperty(of, "added");
+    }
+    expect([...fieldsOf(bare, look(on))]).toEqual([]);
+    // That a player was told, also when it was nothing. Then a cut of the host, one more in the same piece, and one on a page.
+    shows("guests.p0.paths", () => Object.assign(on.guest(0), { paths: new Map() }));
+    shows("town.paths", () => on.town.paths.grow("somewhere", 0, 0, [7]));
+    shows("town.paths", () => on.town.paths.grow("somewhere", 0, 0, [8]));
+    const news = [{ land: "somewhere", i: 0, j: 0, dots: [7], lost: [] }];
+    shows("sees.p0", () => mirror.missed({ list: [], whole: false, paths: news }));
+    // And that there was something before the night.
+    shows("town.paths", () => on.town.paths.clear());
+    expect(look(on).town).toHaveProperty("paths.clears", 1);
+  });
+
   test("and to the army, that has nothing but the police", () => {
     const on = busy();
     const before = look(on);

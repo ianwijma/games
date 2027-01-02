@@ -14,6 +14,7 @@ import type { World } from "../play/world";
 import type { Garage } from "../shops/garages";
 import type { Inside } from "../shops/inside";
 import type { Flow } from "../traffic/flow";
+import type { CutLeaves } from "./cutleaves";
 import type { Detail } from "./detail";
 import {
   type Bounds,
@@ -131,6 +132,8 @@ export interface DrawnPart {
   /** How sharp it is: 0 is the sharpest, and how all of it looks from far away is the least sharp, without an end. */
   readonly level: number;
   used: number;
+  /** Takes out what somebody cut. Not given: nothing low grows in it. */
+  readonly cut?: CutLeaves | undefined;
 }
 /** What there is of another land: all of it from far away, and the pieces of it that are close by, by their square. */
 export interface DrawnLand {

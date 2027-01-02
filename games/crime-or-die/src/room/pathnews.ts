@@ -120,8 +120,7 @@ export class PathsOnPage {
     }
     for (; this.handled < list.length; this.handled++) {
       const { land, i, j, dots, lost } = list[this.handled] as PathNews;
-      const patch = paths.patch(land, i, j);
-      for (const dot of dots) patch.add(dot);
+      paths.grow(land, i, j, dots);
       // What was not gone here yet, the town writes down by itself.
       for (const [name, x, y] of lost) stands.gone(name, x, y);
     }

@@ -14,6 +14,8 @@ import { squareKey } from "../map/num";
 
 /** For every so many metres one yes or no: cut, or not. */
 export const DOT = 2;
+/** Metres: nothing cuts wider than that in one go, a bulldozer neither. The owner's device refuses a page that says so. */
+export const WIDEST = 12;
 /** So many of them on one side of a piece, and in all of it. */
 const SIDE = SQUARE / DOT;
 export const DOTS = SIDE * SIDE;
@@ -39,6 +41,10 @@ export class Patch {
   has(dot: number): boolean {
     return (((this.bits[dot >> 3] as number) >> (dot & 7)) & 1) === 1;
   }
+  /** Metres from the corner of the piece to the middle of a dot. */
+  middleOf(dot: number): [x: number, y: number] {
+    return [((dot % SIDE) + 0.5) * DOT, (Math.floor(dot / SIDE) + 0.5) * DOT];
+  }
   /** Whether it was not cut yet. */
   add(dot: number): boolean {
     if (this.has(dot)) return false;
@@ -53,13 +59,18 @@ export class Paths {
   private readonly all = new Map<string, Map<number, Patch>>();
   /** Hears of every cut that took something away. */
   onCut: ((x: number, y: number, wide: number) => void) | null = null;
+  /** Another number whenever something is cut or whole again, for who draws it. */
+  stamp = 0;
+  /** How often all of it was whole again. */
+  clears = 0;
 
   constructor(private readonly lands: Lands) {}
 
-  /** Cuts what grows round that spot, so many metres wide. Gives whether anything there was not cut yet. In the city there is nothing to cut. */
-  cut(x: number, y: number, wide: number): boolean {
+  /** Cuts what grows round that spot, so many metres wide, `WIDEST` at most. Gives whether anything there was not cut yet. In the city there is nothing to cut. */
+  cut(x: number, y: number, much: number): boolean {
     const known = this.lands.at(x, y);
     if (!known) return false;
+    const wide = Math.min(WIDEST, much);
     const { key, middle } = known.land;
     const [px, py, r] = [x - middle.x, y - middle.y, wide / 2];
     const [oi, oj] = [Math.floor(px / DOT), Math.floor(py / DOT)];
@@ -73,8 +84,15 @@ export class Paths {
         if (patch.add((j - patch.j * SIDE) * SIDE + i - patch.i * SIDE)) isNew = true;
       }
     }
-    if (isNew) this.onCut?.(x, y, wide);
-    return isNew;
+    if (!isNew) return false;
+    this.stamp++;
+    this.onCut?.(x, y, wide);
+    return true;
+  }
+  /** Dots of a piece that somebody else cut. */
+  grow(land: string, i: number, j: number, dots: readonly number[]) {
+    const patch = this.patch(land, i, j);
+    for (const dot of dots) if (patch.add(dot)) this.stamp++;
   }
   isCut(x: number, y: number): boolean {
     const known = this.lands.at(x, y);
@@ -136,8 +154,28 @@ export class Paths {
     return out.sort((a, b) => a.far - b.far).map((o) => o.patch);
   }
 
+  /** Those in a part of the world, and where in the world the corner of each is. */
+  patchesIn({ x0, y0, x1, y1 }: { x0: number; y0: number; x1: number; y1: number }) {
+    const known = this.lands.at((x0 + x1) / 2, (y0 + y1) / 2);
+    const own = known && this.all.get(known.land.key);
+    const out: { patch: Patch; x: number; y: number }[] = [];
+    if (!own) return out;
+    const { middle } = known.land;
+    const cell = (v: number) => Math.floor(v / SQUARE);
+    for (let j = cell(y0 - middle.y); j <= cell(y1 - middle.y); j++) {
+      for (let i = cell(x0 - middle.x); i <= cell(x1 - middle.x); i++) {
+        const patch = own.get(squareKey(i, j));
+        if (patch) out.push({ patch, x: middle.x + i * SQUARE, y: middle.y + j * SQUARE });
+      }
+    }
+    return out;
+  }
+
   /** Nothing is cut or gone any more. */
   clear() {
+    if (this.all.size === 0) return;
     this.all.clear();
+    this.clears++;
+    this.stamp++;
   }
 }

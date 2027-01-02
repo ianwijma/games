@@ -3,6 +3,7 @@ import type { Rgb } from "../../drive/vehicles";
 import { DEALS, PLACES, STOCK } from "../../play/garage";
 import { MOST_HEAT } from "../../play/law";
 import { ENDS } from "../../play/lives";
+import { WIDEST } from "../../play/paths";
 import { STEPS, UPS } from "../../play/upgrades";
 import { HASTES } from "../../shops/comings";
 import { byte, FAR, FAST, flag, isRgb, num, part, word } from "./checks";
@@ -124,8 +125,6 @@ export type Report =
   | ["stats"];
 /** The most bullets of one shot that can go through the same car. */
 export const MOST_LINES = 12;
-/** Metres: nothing cuts wider than that, a bulldozer neither. */
-const WIDEST = 12;
 
 const at = (v: unknown) => num(v, FAR);
 const speed = (v: unknown) => num(v, FAST);
