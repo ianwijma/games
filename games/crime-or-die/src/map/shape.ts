@@ -1,6 +1,6 @@
 /** Step 1: the name of an island, its coast and its sides. */
 import { layShoreline, RAYS, type Sides } from "./coast";
-import { gatesIn, layFieldEdge, runThrough, towards } from "./fieldedge";
+import { asideFor, gatesIn, layFieldEdge, runThrough, towards } from "./fieldedge";
 import { atan2, clamp, cos, Rng, ringNoise, sin, TAU, turn } from "./num";
 import type { RoadPlan } from "./onplan";
 import { type Plan, rayAt } from "./plan";
@@ -103,13 +103,12 @@ export function shape(
   let [cx, cy] = [0, 0];
   if (place !== null) {
     const away = numberOf(settings, "downtown-away") / 100;
-    const far = rayAt(radius, place) * away;
+    const wanted = rayAt(radius, place) * away;
+    const far = gates ? asideFor(gates, place, wanted) : wanted;
     [cx, cy] = [cos(place) * far, sin(place) * far];
     const bay = rayAt(radius, bayAt);
     working = atan2(sin(bayAt) * bay - cy, cos(bayAt) * bay - cx);
     radius.set(seenFrom(radius, cx, cy));
-    // Seen from there a gate can hide behind a point of the edge, and then that is filled up around it.
-    runThrough(radius, aims(cx, cy));
   }
   let mean = 0;
   for (let i = 0; i < RAYS; i++) mean += (radius[i] as number) / RAYS;

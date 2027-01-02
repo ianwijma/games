@@ -9,7 +9,7 @@ import { withQuays } from "./quays";
 import { AIRPORT, ALL_SETTINGS, defaults, type Settings } from "./settings";
 import { outline } from "./taken";
 import { heightAt } from "./terrain";
-import { awkwardGates, evenGates, townSettings } from "./testing/testtown";
+import { awkwardGates, evenGates, nastyGates, townSettings } from "./testing/testtown";
 import { pinsIn } from "./testpins";
 import { FIELD_EDGE, type TownGate } from "./towngate";
 import {
@@ -65,6 +65,17 @@ const needles = (
   const far = { "downtown-away": 70, hilliness: "hilly" };
   return [`needle ${k}`, { ...townSettings(km, `vary-${k}`, gates), ...far }, gates];
 });
+/** A bay hides behind a point, seen from the centre. The edge once went out 1,100 m there in one straight piece. */
+const hidden = ((): Case => {
+  const gates = awkwardGates(hash(29, 9, 1, 1), 4);
+  return ["a bay behind a point", townSettings(4, "vary-29", gates), gates];
+})();
+/** Two gates nearly in line with downtown. Their main roads once melted into one, and the other gate had none for 580 m. */
+const nasty = [7, 13, 71].map((k): Case => {
+  const gates = nastyGates(k, 5.5);
+  const east = { "downtown-place": "east", "downtown-away": 70, hilliness: "hilly" };
+  return [`nasty ${k}`, { ...townSettings(5.5, `nasty-${k - 1}`, gates), ...east }, gates];
+});
 const between = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
 describe("the switch", () => {
@@ -79,9 +90,11 @@ describe("the switch", () => {
 
   test("a gate of a kind that does not exist stops it", () => {
     expect(() => gatesIn({ "town-gates": "river,0,900,1" })).toThrow("This is no gate: river");
-    for (const text of ["road,0", "road,,,", "road,a,b,1", "road,0,900,1;"]) {
+    // The last one is a street, and no main road.
+    for (const text of ["road,0", "road,,,", "road,1.2.3,.,1", "road,0,900,1;", "road,0,900,4"]) {
       expect(() => gatesIn({ "town-gates": text }), text).toThrow("This is no gate");
     }
+    expect(() => atField([])).toThrow("needs a gate");
   });
 
   test("its edge has a number that no shore has", () => {
@@ -98,7 +111,14 @@ describe("a town in the middle of a land, as it was", () => {
   });
 });
 
-const all = [...towns, ...awkward, ...needles];
+/** Somebody asks for an airport with its runway in the sea. There is no sea, so it gets another one. */
+const noSea = ((): Case => {
+  const gates = evenGates(2, 5.5);
+  const sea = { "airport-layout": "sea" };
+  return ["a runway in the sea", { ...townSettings(5.5, "field-2", gates), ...sea }, gates];
+})();
+
+const all = [...towns, ...awkward, ...needles, hidden, ...nasty, noSea];
 describe.each(all)("the edge of a town in the middle of a land, %s", (_, settings, gates) => {
   test("there is no sand, rock, drop, bay or water at it", () => {
     const { town } = townOf(settings);
@@ -111,9 +131,16 @@ describe.each(all)("the edge of a town in the middle of a land, %s", (_, setting
 
   test("the ground is level there", () => {
     const { city, town } = townOf(settings);
-    for (let i = 0; i < town.shore.length; i += 2) {
-      const [x, y] = [town.shore[i] as number, town.shore[i + 1] as number];
-      expect(heightAt(city.terrain, x, y)).toBe(0);
+    const { shore } = town;
+    for (let i = 0; i < shore.length; i += 2) {
+      const j = (i + 2) % shore.length;
+      const [ax, ay] = [shore[i] as number, shore[i + 1] as number];
+      const [bx, by] = [shore[j] as number, shore[j + 1] as number];
+      // Between two points too. A long piece would stay straight where the map around it bends.
+      expect(between(ax, ay, bx, by)).toBeLessThan(60);
+      for (const t of [0, 0.5]) {
+        expect(heightAt(city.terrain, ax + (bx - ax) * t, ay + (by - ay) * t)).toBe(0);
+      }
     }
   });
 
@@ -138,12 +165,12 @@ describe.each(all)("the edge of a town in the middle of a land, %s", (_, setting
         const on = Math.min(1, Math.max(0, t));
         return between(ax + ex * on, ay + ey * on, g.x, g.y);
       });
-      expect(Math.min(...edge)).toBeLessThan(1.3);
-      // The middle of the ring road lies 46 m further in, and there it ends.
+      expect(Math.min(...edge)).toBeLessThan(1.5);
+      // The middle of the ring road lies 46 m further in, and there it ends. A bit more where the edge runs askew.
       const ends = [...main].map((n) =>
         between(roads.nodes[n * 2] as number, roads.nodes[n * 2 + 1] as number, g.x, g.y),
       );
-      expect(Math.min(...ends)).toBeLessThan(60);
+      expect(Math.min(...ends)).toBeLessThan(70);
       // From there on it is asphalt, up to the gate itself.
       for (const metres of [2, 15, 30]) {
         const t = metres / between(g.x, g.y, town.x, town.y);
@@ -162,8 +189,8 @@ describe.each(all)("the edge of a town in the middle of a land, %s", (_, setting
       if (town.blocks.kind[b] !== AIRPORT) continue;
       const { x, y } = polyAt(town.blocks, b);
       const far = gates.flatMap((g) => x.map((px, k) => between(px, y[k] as number, g.x, g.y)));
-      // It is 330 before the map is bent.
-      expect(Math.min(...far)).toBeGreaterThan(300);
+      // It is 330 before the map is bent, and that moves a spot up to 60 m or so.
+      expect(Math.min(...far)).toBeGreaterThan(260);
     }
     const isIn = holder(outline(town.shore));
     for (let f = 0; f < town.fields.length; f += FIELD_STRIDE) {

@@ -23,17 +23,19 @@ const ALONE: Settings = {
 };
 
 /** What a town needs in its settings to lie in the middle of a land, with these gates. They keep to `GATE_RULES`. */
-export const atField = (gates: readonly TownGate[]): Settings => ({
-  ...ALONE,
-  [GATES]: gates.map(({ kind, x, y, road }) => [kind, x, y, road].join()).join(";"),
-});
+export function atField(gates: readonly TownGate[]): Settings {
+  if (gates.length === 0) throw new Error("A town in the middle of a land needs a gate");
+  const text = gates.map(({ kind, x, y, road }) => [kind, x, y, road].join()).join(";");
+  return { ...ALONE, [GATES]: text };
+}
 
 /** The gates of a town, or null for one that lies at the sea. */
 export function gatesIn(settings: Settings): TownGate[] | null {
   const text = settings[GATES];
   if (typeof text !== "string" || text === "") return null;
   return text.split(";").map((one): TownGate => {
-    const found = /^road,(-?[\d.]+),(-?[\d.]+),(\d)$/.exec(one);
+    // A highway or a boulevard: those are the main roads.
+    const found = /^road,(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),([12])$/.exec(one);
     if (!found) throw new Error(`This is no gate: ${one}`);
     const [x, y, road] = found.slice(1).map(Number) as [number, number, number];
     return { kind: "road", x, y, road };
@@ -50,6 +52,22 @@ export interface Aim {
 export function towards({ x, y }: TownGate, cx: number, cy: number): Aim {
   const [dx, dy] = [x - cx, y - cy];
   return { angle: atan2(dy, dx), far: Math.sqrt(dx * dx + dy * dy) };
+}
+
+/** In radians: seen from downtown two gates lie at least so far apart. Closer together their main roads would melt into one. */
+const CLEAR = (30 / 360) * TAU;
+/**
+ * Downtown mostly lies to one side, so many metres from the middle of a town. How many of those it can be here: from there every gate has
+ * to lie well apart from the others. In the middle they always do, by `GATE_RULES`.
+ */
+export function asideFor(gates: readonly TownGate[], angle: number, metres: number): number {
+  const isClear = (far: number) => {
+    const seen = gates.map((g) => towards(g, cos(angle) * far, sin(angle) * far).angle);
+    return seen.every((a, k) => seen.every((b, m) => m <= k || turn(a, b) >= CLEAR));
+  };
+  const steps = 20;
+  for (let k = steps; k > 0; k--) if (isClear((metres * k) / steps)) return (metres * k) / steps;
+  return 0;
 }
 
 /** Bends an outline so that it runs through all of these. `radius`: per ray, seen from the same spot. */
@@ -88,9 +106,28 @@ function withRoom(radius: Float64Array, gates: readonly Aim[]): Float64Array {
       out[i] = Math.max(out[i] as number, end);
     }
   }
+  fillBays(out);
   // Where that ground meets an edge that runs askew, the line between two rays passes a few metres outside of the gate.
   runThrough(out, gates);
   return out;
+}
+
+/** How steeply the edge may go out at most: so many metres for every metre round the town. At 3 the ring road stays 100 m away from some gates. */
+const STEEP = 1.7;
+/**
+ * Beside that ground, and where a bay hides behind a point, the edge would jump hundreds of metres from one ray to the next. That is one
+ * straight piece, while the map around it bends. So the town fills the bay up, until the edge runs askew and not straight out.
+ */
+function fillBays(radius: Float64Array) {
+  const least = 1 - (STEEP * TAU) / RAYS;
+  // Twice round, because what it begins with can lie in the middle of a bay.
+  for (const way of [1, -1]) {
+    for (let k = 1; k <= RAYS * 2; k++) {
+      const i = (way * k + RAYS * 2) % RAYS;
+      const before = radius[(i - way + RAYS) % RAYS] as number;
+      radius[i] = Math.max(radius[i] as number, before * least);
+    }
+  }
 }
 
 /**
@@ -167,7 +204,7 @@ export function heldAt(warp: Warp, gates: readonly TownGate[]): Warp {
   };
 }
 
-/** The last piece of road to every road gate: from the middle of the ring road, where the main road of the town ends, to the gate itself. */
+/** The last piece of road to every road gate: from the outline of the city, on the ring road, to the gate itself. */
 export function gateRoads({ city, x, y, gates = [] }: Coast): { from: Point; gate: TownGate }[] {
   const n = city.length / 2;
   return gates.map((gate) => {
