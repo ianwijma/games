@@ -50,7 +50,7 @@ export class KnownLand {
     this.name = `${land.key} ${land.seed} ${land.middle.x} ${land.middle.y}`;
   }
   get plan(): LandPlan {
-    if (!this.made) this.takes(this.maker.plan(this.land));
+    if (!this.made && !this.isPlanned) this.takes(this.maker.plan(this.land));
     return this.made as LandPlan;
   }
   /** Whether `plan` costs nothing any more. */
@@ -92,7 +92,10 @@ export class KnownLand {
   far(metres: number): LandPart {
     return this.maker.far(this.land, this.plan, metres);
   }
-  /** All trunks with their middle less than so many metres from there. */
+  /**
+   * All trunks with their middle less than so many metres from there. Only for a place that `Lands.at` found on this land: that is never an
+   * endless number, and with one of those this would count squares for ever.
+   */
   trunksNear(x: number, y: number, far: number): Trunk[] {
     const { middle } = this.land;
     const [px, py] = [x - middle.x, y - middle.y];
@@ -175,11 +178,13 @@ export class Lands {
 
 /**
  * Who makes the land with that name, for a worker: that has no city, and is told which land it is about. Null: a worker does not know it, and
- * who wants something of it makes that themselves. The jungle is not ready, so a release does not have it: the bundler takes this line out there,
- * and the code of the jungle with it.
+ * who wants something of it makes that themselves. The jungle is not ready, so a release does not have it: the bundler takes what is inside this
+ * `if` out there, and the code of the jungle with it. Not what stands beside the check: with `&& key === JUNGLE` its name was in a release.
  */
 export function makerOf(key: string): LandMaker | null {
-  if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && key === JUNGLE) return jungleMaker;
+  if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1") {
+    return key === JUNGLE ? jungleMaker : null;
+  }
   return null;
 }
 

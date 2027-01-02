@@ -1,17 +1,18 @@
 import { describe, expect, test, vi } from "vitest";
 import { codeOf } from "../map/code";
-import { makeCity } from "../map/generate";
+import { Assembly, generate, makeCity } from "../map/generate";
 import { MAKER } from "../map/link";
 import { PRESETS } from "../map/presets";
 import { type Harbours, harboursOf, withQuays } from "../map/quays";
 import { defaults, type Settings, ZONES } from "../map/settings";
 import { FIELD_EDGE } from "../map/towngate";
-import type { City, Island } from "../map/types";
+import type { City, Island, Step } from "../map/types";
 import { LevelError, type Trouble } from "./error";
 import { type Level, levelFile, openLevel, packLevel, START } from "./level";
 import { mapPart } from "./mapparts";
 import { LIST_NAMES, NAMES, type Names, renumber } from "./names";
 import { fromBytes, KINDS, type Kind, type Numbers, strideOf, toBytes } from "./numbers";
+import { partsOf } from "./steps";
 import { testCity } from "./testcity";
 import { flatten, Restorer } from "./tree";
 
@@ -75,6 +76,17 @@ describe("a level file", () => {
     const { name, code, maker } = level;
     expect({ name, code, maker }).toEqual({ name: preset, code: city.code, maker: MAKER });
     expect(level.settings).toEqual(settings);
+  });
+
+  test("it goes to another thread in the same parts as the map maker hands out", async () => {
+    const level = await openLevel(await packLevel(dusk, { name: "x", settings: {} }));
+    const inOrder = (steps: Iterable<Step>) =>
+      [...steps].sort((a, b) => a.type.localeCompare(b.type));
+    const [made, opened] = [generate(settingsOf("Dusk City")), partsOf(level.city)].map(inOrder);
+    expect(difference(made, opened)).toBeNull();
+    const parts = new Assembly();
+    const city = [...partsOf(level.city)].reduce<City | null>((_, s) => parts.add(s), null);
+    expect(difference(level.city, city)).toBeNull();
   });
 
   test("its harbours are those of the map that was made", async () => {

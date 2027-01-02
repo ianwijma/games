@@ -56,11 +56,13 @@ describe("the jungle", () => {
       return { level, i: at.i >> level, j: at.j >> level };
     });
     const one = all.map((at) => bytes(LAND_OF.piece(at)));
-    let own = fresh();
+    // From the maker itself: a `KnownLand` takes a plan that was made before.
+    let plan = PLAN;
     const other = [...all].reverse().map((at, k) => {
-      if (k % 10 === 0) own = fresh();
-      return bytes(own.piece(at));
+      if (k % 10 === 0) plan = jungleMaker.plan(LAND) as JunglePlan;
+      return bytes(jungleMaker.piece(LAND, plan, at));
     });
+    expect(plan).not.toBe(PLAN);
     expect(other.reverse()).toEqual(one);
     expect(one.filter((p) => p[3] !== "").length).toBeGreaterThan(50);
   });
@@ -83,8 +85,8 @@ describe("the jungle", () => {
 
   test("is another one for another seed, and the same one for the same city", () => {
     const of = (seed: number) => {
-      const own = new KnownLand(jungleBy(cityOf(1250, seed)), jungleMaker);
-      return [...(own.plan.shores[0] as Float64Array)];
+      const plan = jungleMaker.plan(jungleBy(cityOf(1250, seed)));
+      return [...(plan.shores[0] as Float64Array)];
     };
     expect(of(4821)).toEqual(of(4821));
     expect(of(4821)).not.toEqual(of(4822));
