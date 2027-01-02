@@ -13,6 +13,7 @@ import { baysOf, isOffBeach } from "../map/beaches";
 import { DESIGNS } from "../map/designs";
 import type { Finder, House } from "../map/finder";
 import { bulkOf, FENCE, type Flotsam, flotsamOf } from "../map/flotsam";
+import { landsOf } from "../map/lands";
 import { berthDice, mooringsOf } from "../map/moorings";
 import { isBuiltOver } from "../map/quays";
 import { measure, THINGS, type Totals, thingsOnBlock } from "../map/things";
@@ -616,6 +617,12 @@ export class Stands {
     for (const g of this.garages.all) {
       if (Math.hypot(g.house.x - x, g.house.y - y) > g.house.width + CLOSE) continue;
       out.push(...this.parkedIn(g));
+    }
+    // On another land: its trees. A giant is thicker than a car is wide, and it counts from its middle too.
+    const land = landsOf(this.city).at(x, y);
+    for (const { key, x: tx, y: ty, round } of land?.trunksNear(x, y, CLOSE) ?? []) {
+      const at = { key, x: tx, y: ty, dx: 1, dy: 0, dice: 0, h: 0, round };
+      out.push({ ...at, zone: "countryside", what: "tree" });
     }
     return out.filter((k) => !this.taken.has(k.key) && Math.hypot(k.x - x, k.y - y) < CLOSE);
   }
