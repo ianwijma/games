@@ -40,8 +40,30 @@ const done = <T>(request: IDBRequest<T>): Promise<T> =>
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
-/** Opens the store for one job, and closes it again. Null: it did not work. */
+/** So long the storage may take for one job, ms. Reading the biggest city takes a fifth of a second on a slow device. */
+export const PATIENCE = 2000;
+/** The storage that took longer once. Nobody asks it again until the next visit, or every change in the map maker waits that long. */
+let silent: IDBFactory | null = null;
+/** Opens the store for one job, and closes it again. Null: it did not work, or it took too long. */
 async function inStore<T>(
+  mode: IDBTransactionMode,
+  job: (store: IDBObjectStore) => Promise<T>,
+): Promise<T | null> {
+  const storage = globalThis.indexedDB;
+  if (storage && storage === silent) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // A browser can let the storage wait for another tab, and say nothing. Nobody waits for that: the city is made, as without a file.
+  const late = new Promise<null>((goOn) => {
+    timer = setTimeout(() => {
+      silent = storage;
+      goOn(null);
+    }, PATIENCE);
+  });
+  const found = await Promise.race([doesIn(mode, job), late]);
+  clearTimeout(timer);
+  return found;
+}
+async function doesIn<T>(
   mode: IDBTransactionMode,
   job: (store: IDBObjectStore) => Promise<T>,
 ): Promise<T | null> {
