@@ -104,8 +104,9 @@ npm test && npm run typecheck && npm run build   # everything; slow, run once be
   parent thread or the owner first.
 - Before a refactor, look at its cost: read the file and what imports it. Tokens
   count. Say so in the PR when it is more than a few files.
-- No name that its own file never uses: `npm run typecheck` is red for one. Take
-  it out. It does not see an export that nobody imports.
+- No import or local name that its file never uses: `npm run typecheck` is red
+  for one. Take it out. It does not see a parameter, or an export that nobody
+  imports.
 - A test file of Crime or Die over a minute in `test-times.json` is cut, or
   `docs/testing.md` says why it stays. `npm run check` is red without.
 
