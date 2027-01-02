@@ -70,6 +70,21 @@ All stops together from Start until in the city: 4.6 to 0.16 s. The goal was 0.0
 | Jump from one picture to the next        | 1.37 px | 0     |
 | A whole picture in the city, for the cost | 1.777 ms | 1.734 |
 
+## 8: one helper for the lands (PR 788)
+
+Until the first piece of the jungle is there, Chrome on `ubuntu-devbox`, the middle of five:
+
+| When                                     | Before   | After  |
+| ---------------------------------------- | -------- | ------ |
+| While a city is kept                     | 965 ms   | 202 ms |
+| The same as on a phone                   | 1,448 ms | 189 ms |
+| Nothing else to do: it starts cold       | 74 ms    | 117 ms |
+| As on a phone, nothing else to do        | 116 ms   | 129 ms |
+
+Measured first: one helper keeps up in the jungle. 0.0% of the pictures miss a piece, on foot, in the fastest car and boat, and at a made-up
+120 m/s, also 12x slower. Only a zoom from all of it down to a street in 3 s gains by more: 5.3% with one and 3.9 with six on a PC, 22.8 and
+11.1 at 12x slower. So no team of helpers.
+
 ## 12, parts 1 and 2: a town in the middle of a land (PRs 762, 770)
 
 A main road ends at most 1.5 m from where the land wants it, 4.2 m on the roughest edge, in over 1,600 towns. The mean of five seeds, Node 22 on
@@ -82,9 +97,8 @@ A main road ends at most 1.5 m from where the land wants it, 4.2 m on the roughe
 - **4:** from Start until somebody is in the city, owner and guest, real relay, software drawing, both on `ubuntu-devbox`, the middle of three in
   turns. Old town: 4.0 and 4.0 s before, 2.6 and 2.6 now. Dusk City: 8.1 and 7.5, now 4.5 and 5.1. 12 islands: 8.9 and 8.7, now 5.0 and 5.6.
 
-- **8:** measured first, and one helper keeps up in the jungle: 0.0% of the pictures miss a piece, on foot, in the fastest car and boat, and at a
-  made-up 120 m/s, also 12x slower. Only a zoom from all of it down to a street in 3 s gains by more: 5.3% with one and 3.9 with six on a PC,
-  22.8 and 11.1 at 12x slower. So no team, but one helper for the lands beside the one for cities.
+- **10:** it worked already. Eight players for 40 s, of one core of `ubuntu-devbox`: 7.2% all in the city by car, 5.0% half in the jungle, and 1.8%
+  all in the jungle, far apart. A page gets 54 to 58 kbit/s in the jungle and 99 to 179 in the city.
 - **7:** the longest picture of our script, a processor 6x slower, before and after the worker makes the land: a fast boat 114 to 28 ms, from above
   down to a street 89 to 49, put down in the middle of it 1,264 to 862.
 - **7:** our script for one picture, screen of a phone and a processor 6x slower: 2.2 ms in the jungle and 6.5 in the city. A step in the city
