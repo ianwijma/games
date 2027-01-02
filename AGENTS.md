@@ -104,16 +104,17 @@ npm test && npm run typecheck && npm run build   # everything; slow, run once be
   parent thread or the owner first.
 - Before a refactor, look at its cost: read the file and what imports it. Tokens
   count. Say so in the PR when it is more than a few files.
-- No name that nobody uses: `npm run typecheck` is red for one. Take it out.
-- A test file of Crime or Die that takes over a minute is cut, or
+- No name that its own file never uses: `npm run typecheck` is red for one. Take
+  it out. It does not see an export that nobody imports.
+- A test file of Crime or Die over a minute in `test-times.json` is cut, or
   `docs/testing.md` says why it stays. `npm run check` is red without.
 
 ### For refactors only
 
 - Behaviour must not change. If the code has no test, add one first. Show the
   same result: tests, and a check of the output where one exists. Crime or Die
-  has two, the lock and the pictures in `docs/testing.md`. They are only red for
-  a branch with `refactor` in its name, so give yours one.
+  has two, the lock and the pictures in `docs/testing.md`. A difference is only
+  red on a branch with `refactor` in its name, so name yours like that.
 - A move or rename is merged alone. Then develop is green before the next move.
 - Merge conflicts and CI time are real costs here. A hub (a file many others
   import) reaches most tests, so change it only when the task needs it. While
