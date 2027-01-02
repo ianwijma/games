@@ -5,7 +5,7 @@
 import { createRandom, type SaveContext } from "@games/game";
 import { defineRealtimeGame, type TickInput, type WorldSave } from "@games/realtime";
 import { makeCity } from "../map/generate";
-import { fromQuery, renewed, toQuery } from "../map/link";
+import { fromQuery, isNewer, isOurs, makerName, renewed, toQuery } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES, LATE } from "../people/arms";
@@ -25,7 +25,7 @@ import { hourAt, momentAt, TICK } from "./clock";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import type { Action, Gone, Head } from "./head";
 import { Leavers } from "./leavers";
-import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
+import { Incoming, LEVEL_PIECE, opens, readyCity, toText } from "./levels";
 import type { Tick } from "./roundpart";
 import {
   dayBreaks,
@@ -131,13 +131,16 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
     const mode = run ? "quota" : "roam";
     const name = MODE_NAMES[mode] + (run ? `, day ${run.day}` : "");
     // An older one of these maps still has the name of that map.
-    const city = chosenFor(renewed(fromQuery(map)));
+    const link = fromQuery(map);
+    const city = chosenFor(renewed(link));
     // With Random the lobby shows the city they are about to go to.
     const next = coming(head);
     if (next) city.seed = seedOf(next);
     const random = next !== null;
     const rules = { friendly, police, ammo, breaks, difficulty, growth, minutes };
-    return { name, mode, ...rules, ...city, random };
+    // Who roams free with Random goes to another city at every Start anyway.
+    const madeIn = isOurs(link.maker) || (random && !run) ? "" : makerName(link.maker);
+    return { name, mode, ...rules, ...city, random, madeIn };
   } catch {
     return undefined;
   }
@@ -145,13 +148,15 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
 
 /**
  * A save on its way to the city. `again`: another round of who roams free, so everybody comes in again. `moved`: and in
- * another city, so only the players come along.
+ * another city, so only the players come along. `fresh`: another release made its city. So nothing of its streets comes along either,
+ * but the day and the clock go on.
  */
 interface Loaded {
   head: Head;
   world: SavedWorld;
   again?: boolean;
   moved?: boolean;
+  fresh?: boolean;
 }
 
 /** The map of a city, for every other device. */
@@ -325,7 +330,9 @@ export const game = defineRealtimeGame<
   Gone
 >({
   id: "crime-or-die",
-  version: 1,
+  // Everybody in a room has the same one. It is 2 since links say which release made a map: a page of before that cannot read those, and
+  // would wait for ever. Nothing in a save changed with it, so there is no `migrate`.
+  version: 2,
   minPlayers: 1,
   maxPlayers: MOST_PLAYERS,
   defaultConfig: tidyConfig(undefined),
@@ -387,6 +394,8 @@ export const game = defineRealtimeGame<
         head.dice = { ...dice, seed: String(city.settings.seed).slice(0, LONGEST_SEED) };
       }
       roundOpens(head, city);
+      // In the middle of a day the cars of the team stand before the door again, as in the morning.
+      if (city.fresh && isDay(head.run)) dayBreaks(head, ctx);
       if (head.run) city.pocket = 0;
       // With one place to begin at there is nothing to say.
       else city.asks = homesOf(city.city).length > 1;
@@ -472,17 +481,16 @@ export const game = defineRealtimeGame<
         return new LiveCity(makeCity(settings), settings, -1);
       }
       const { map, code } = saved.head;
-      const { settings, maker } = fromQuery(map);
-      const { world, again, moved } = saved;
-      const file = isOld(map) ? takeOld(code) : null;
-      const old = file && { bytes: file.bytes, maker };
-      const own = file ? file.level.city : makeCity(settings);
-      const city = new LiveCity(own, settings, moved ? -1 : world.time, old);
-      if (!moved) city.load(world);
+      const { settings } = fromQuery(map);
+      const { world, again, moved, fresh } = saved;
+      const own = readyCity(code) ?? makeCity(settings);
+      const city = new LiveCity(own, settings, moved ? -1 : world.time);
+      if (!moved && !fresh) city.load(world);
       // The day goes on from where the team began it.
       const { run } = saved.head;
       if (run?.phase === "day") city.begins(run.place);
-      if (again) city.arrive(world.kept);
+      if (again || fresh) city.arrive(world.kept);
+      city.fresh = fresh === true;
       return city;
     },
     near: (city, _head, id) => city.message(id),
@@ -541,6 +549,8 @@ export const game = defineRealtimeGame<
     fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
       if (!isBag(data)) throw new Error("no save");
       const [head, world] = [readHead(data.head), readWorld(data.world)];
+      // The number of the map maker stays the same, so that one does not say it any more: see `supportsGenerator`.
+      if (isNewer(fromQuery(head.map).maker)) throw new Error("of a newer release");
       return { head, world: { head, world } as unknown as Json };
     },
     meta({ players, run }) {
@@ -580,10 +590,18 @@ export const game = defineRealtimeGame<
         Object.assign(head, { map: toQuery(settings, { changedOnly: true }), code: "" });
         Object.assign(head, { start: current.start, later: 0, sky: null, ...travelled(head) });
       }
-      const next: Loaded = { head, world: world.world, again, moved };
+      // Another release makes another city of the same settings, so nothing in the save would be where it was. It takes what that link says:
+      // what its map maker did not have yet stays away.
+      const link = fromQuery(head.map);
+      const fresh = !moved && !isOurs(link.maker);
+      if (fresh) {
+        Object.assign(head, { map: toQuery(link.settings, { changedOnly: true }), code: "" });
+        Object.assign(head, travelled(head));
+      }
+      const next: Loaded = { head, world: world.world, again, moved, fresh };
       return { state: { head, world: next as unknown as Json }, refused: [] };
     },
-    // Another map maker makes another map. Then the city comes from the file that was kept: see `levels.ts`.
+    // Only for the saves of long ago. Another release is another city, and then a world opens in that one: see `fresh`.
     supportsGenerator: opens,
     cache: {
       create: () => ({ list: [], whole: false, file: null }),

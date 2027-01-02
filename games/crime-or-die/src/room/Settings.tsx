@@ -9,6 +9,7 @@ import { useEffect, useId } from "react";
 import { PadMenus } from "../designer/padmenus";
 import { seedFrom } from "../level/seeds";
 import { toQuery } from "../map/link";
+import { RELEASE } from "../map/release";
 import { defaults } from "../map/settings";
 import { CARRIES, type Carry } from "../people/arms";
 import { STRENGTHS, type Strength } from "../play/law";
@@ -79,7 +80,7 @@ export interface LobbyPart {
 /** What a saved world was made with. Nothing of it can change. */
 function Made({ config }: { config: Config }) {
   const { mode, minutes, difficulty, growth, map, seed, random, goesOn } = config;
-  const { police, ammo, breaks } = config;
+  const { police, ammo, breaks, madeIn } = config;
   const facts: [string, string][] = [
     ["Mode", goesOn || MODE_NAMES[mode]],
     ["City", map],
@@ -95,7 +96,18 @@ function Made({ config }: { config: Config }) {
   }
   facts.push(["Police", POLICE[police]], ["Ammo to carry", AMMO[ammo]]);
   facts.push(["Driving into buildings", THROUGH[breaks]]);
-  return <Facts facts={facts} />;
+  return (
+    <>
+      {madeIn !== "" && (
+        <p className="notice neutral" role="note">
+          <strong>The city can be different now.</strong> This world was made in version {madeIn},
+          and this is version {RELEASE}. You keep your money and your things, but the streets start
+          fresh.
+        </p>
+      )}
+      <Facts facts={facts} />
+    </>
+  );
 }
 
 export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart) {
@@ -111,7 +123,7 @@ export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart
       const { name, ...rules } = saved;
       onChange({ ...config, ...rules, goesOn: name });
     } else if (goesOn !== "" || seed === "") {
-      onChange({ ...config, goesOn: "", seed: seed || seedFrom(Math.random) });
+      onChange({ ...config, goesOn: "", madeIn: "", seed: seed || seedFrom(Math.random) });
     }
   }, [disabled, goal, goesOn !== "", seed === ""]);
 

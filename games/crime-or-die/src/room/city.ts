@@ -113,6 +113,8 @@ export class LiveCity {
   /** Where everybody begins, and which safehouse that is. Below zero: none was picked yet. */
   home: Spot;
   place = -1;
+  /** A world of another release goes on here: everybody and their things came along, and nothing of its streets. */
+  fresh = false;
   /**
    * Who roams free says at which safehouse they come in (row 306). Not after a reload of the owner's page: `back` are
    * those who were here already.

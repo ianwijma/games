@@ -108,7 +108,7 @@ describe("a link of a map", () => {
    * A link leaves out what has its usual value. So another usual value makes another city out of every old link and every save, and a
    * setting with another name is one that they do not know.
    *
-   * The first part is the version of the map maker. When that goes up on purpose, store this again.
+   * The first two parts say what made the map: a number that stays 19, and the release. In a test that is "dev".
    */
   test("the version, and the name, the place and the usual value of every setting", () => {
     holds("usual settings", toQuery(defaults()).split("&"));

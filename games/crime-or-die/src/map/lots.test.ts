@@ -1,7 +1,7 @@
 /**
  * Small islands that together have every kind of block, pinned. `map.test.ts` has pins of whole cities, but those take long, are made once
  * for that file, and say nothing of what the code of a city does not eat. Here each test makes its own islands, so a mistake that somebody
- * plants in `lots/` shows. When one is red on purpose, `GENERATOR_VERSION` goes up: see `map.test.ts`.
+ * plants in `lots/` shows. When one is red on purpose: see `map.test.ts`.
  */
 import { expect, test, vi } from "vitest";
 import { partCodesOf } from "./code";

@@ -44,11 +44,13 @@ export interface Config extends Rules {
   friendly: boolean;
   /** The saved game this lobby goes on with, such as "Quota, day 4". Empty: a new one. */
   goesOn: string;
+  /** The release that saved game was made in, when that is another one: then its city can be another too. Else empty. */
+  madeIn: string;
 }
 /** A map of your own, made in the map maker (row 294). */
 export const CUSTOM = "Custom";
 export const LONGEST_SEED = 24;
-const [LONGEST_NAME, LONGEST_MAP] = [40, 12_000];
+const [LONGEST_NAME, LONGEST_MAP, LONGEST_RELEASE] = [40, 12_000, 60];
 /** Not everything that is fun to look at is a map to play on. */
 const NOT_HERE = new Set(["A million hydrants"]);
 export const MAPS: readonly Preset[] = PRESETS.filter((p) => !NOT_HERE.has(p.name));
@@ -77,6 +79,7 @@ export function tidyConfig(raw: unknown): Config {
     growth: one(GROWTHS, from.growth, "step"),
     minutes: one(LENGTHS, from.minutes, 15),
     goesOn: words(from.goesOn, LONGEST_NAME),
+    madeIn: words(from.madeIn, LONGEST_RELEASE),
   };
 }
 

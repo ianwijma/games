@@ -8,10 +8,13 @@ import { ALL_SETTINGS, defaults, type Settings, tidy, type Value } from "./setti
  */
 export const GENERATOR_VERSION = 19;
 /**
- * What an older link knows nothing of: the first version that makes it, and the value that means "without". With that it still
- * makes the maps of before.
+ * Since when the map maker has something. A number is the first version that has it. From now on it is the **last release that does not
+ * have it**, the version in the root `package.json` while you build: nobody knows yet in which release it comes out. Is there a release
+ * before yours is merged, then write that one here, or its links get the new thing too.
  */
-const LATER: Readonly<Record<string, readonly [since: number, without: Value]>> = {
+type Since = number | string;
+/** What an older link knows nothing of, and the value that means "without". With that it still makes the maps of before. */
+const LATER: Readonly<Record<string, readonly [since: Since, without: Value]>> = {
   railway: [13, false],
   "grand-casino": [14, false],
   "nature-island": [16, false],
@@ -35,6 +38,30 @@ export const readRelease = (raw: unknown): string | null =>
 export const isOurs = ({ generator, release }: Maker): boolean =>
   generator === GENERATOR_VERSION && release === RELEASE;
 
+/** The numbers of a release, and then: 0 for a candidate that came before it, 1 for itself, 2 for a preview that came after it. */
+function rank(release: string): number[] | null {
+  const [, a, b, c, rest = ""] = /^(\d+)\.(\d+)\.(\d+)(.*)$/.exec(release) ?? [];
+  if (!a) return null;
+  return [Number(a), Number(b), Number(c), rest === "" ? 1 : /^-(pr|sha|dev)/.test(rest) ? 2 : 0];
+}
+/** Whether this release came out after that one. Two previews of the same release: nobody can say, so no. */
+function isAfter(release: string, other: string): boolean {
+  const [own, last] = [rank(release), rank(other)];
+  if (!own || !last) return false;
+  const at = own.findIndex((n, i) => n !== last[i]);
+  return at >= 0 && (own[at] as number) > (last[at] as number);
+}
+/** Whether this map maker has what came in then. When nobody can say, it has not. */
+export const knows = (maker: Maker, since: Since): boolean =>
+  typeof since === "number"
+    ? maker.generator >= since
+    : isOurs(maker) || isAfter(maker.release ?? "", since);
+/** Whether it came with a newer release than this game: that can know things that are not here. */
+export const isNewer = ({ generator, release }: Maker, own = RELEASE): boolean =>
+  generator > GENERATOR_VERSION || isAfter(release ?? "", own);
+/** What it is called on the screen. The releases up to 0.8.0 did not say who they were. */
+export const makerName = ({ release }: Maker): string => release ?? "0.8.0 or older";
+
 /** What a link remembers besides the settings. */
 export interface LinkExtras {
   /** Leave out what has its default value, for a shorter link. */
@@ -51,17 +78,18 @@ const write = (v: Value): string => (v === true ? "yes" : v === false ? "no" : S
 
 /** `?generator=19&release=0.9.0&seed=dusk-4821&island-count=3…` */
 export function toQuery(settings: Settings, extras: LinkExtras = {}): string {
-  const { generator, release } = extras.maker ?? MAKER;
+  const { maker = MAKER } = extras;
+  const { generator, release } = maker;
   const q = new URLSearchParams({ generator: String(generator) });
   if (release !== null) q.set("release", release);
   if (extras.preset) q.set("preset", extras.preset);
   if (extras.code) q.set("map-code", extras.code);
   for (const s of ALL_SETTINGS) {
     const v = settings[s.name] ?? s.value;
-    const [since, without] = LATER[s.name] ?? [0];
-    if (generator < since) {
+    const later = LATER[s.name];
+    if (later && !knows(maker, later[0])) {
       // An older map does not have it, and nobody turned it off. Does it have it after all, then the link has to say so.
-      if (v !== without) q.set(s.name, write(v));
+      if (v !== later[1]) q.set(s.name, write(v));
     } else if (!extras.changedOnly || v !== s.value) q.set(s.name, write(v));
   }
   return `?${q}`;
@@ -92,18 +120,19 @@ export function fromQuery(query: string): FromLink {
   }
   // Somebody who types an address by hand does not say what made it.
   const typed = !q.has("generator");
-  const generator = typed ? GENERATOR_VERSION : Number(q.get("generator"));
-  const release = typed ? RELEASE : readRelease(q.get("release"));
+  const number = Number(q.get("generator"));
+  const generator = Number.isFinite(number) ? number : 0;
+  const maker = typed ? MAKER : { generator, release: readRelease(q.get("release")) };
   const unknown: string[] = [];
   for (const [name, [since, without]] of Object.entries(LATER)) {
-    if (generator >= since || q.has(name)) continue;
+    if (knows(maker, since) || q.has(name)) continue;
     settings[name] = without;
     unknown.push(name);
   }
   const code = q.get("map-code");
   return {
     settings,
-    maker: { generator: Number.isFinite(generator) ? generator : 0, release },
+    maker,
     preset: q.get("preset")?.slice(0, 60) ?? null,
     code: code && /^[A-Z2-9]{6}$/.test(code) ? code : null,
     unknown,

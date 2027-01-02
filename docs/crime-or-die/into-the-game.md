@@ -297,11 +297,11 @@ How it works, in `games/crime-or-die/src/level`:
 | Topic        | How                                                                                                                                                                                               |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The file     | `CODMAP`, one byte with the version of the format, then gzip: the length of the header, the header as JSON, all lists of numbers                                                                  |
-| The header   | Name, version of the generator, map code, settings by full name, the lists of names, and the city with a note in the place of every list of numbers                                               |
+| The header   | Name, the release that made it, map code, settings by full name, the lists of names, and the city with a note in the place of every list of numbers                                               |
 | Small        | All x's together and all y's together, each as the difference with the one before, the low bytes first (`numbers.ts`). It finds out by itself how many numbers belong together                    |
 | Names        | 13 lists, such as `DESIGNS`, `SPOT` and `ZONES` (`names.ts`). When a list has another order now, the numbers change with it. A name that is gone gives a message, but only when the level uses it |
 | Safe to open | Never more than 256 MB unpacked, no memory for what is not there, and nothing may point past the end of a list (`check.ts`). The map code has to match. A wrong file gives a message for a player |
-| Saved again  | A level of an older version keeps its own lists, its map code and the version of its generator                                                                                                    |
+| Saved again  | A level of an older version keeps its own lists, its map code and the name of what made it                                                                                                        |
 | Measured     | On a fast desktop (2026-12-24): 2.58 MB for the default map, saved in 0.2 s and opened in 0.08 s. The biggest preset takes 6.5 MB and 0.15 s. Not measured on a phone yet                         |
 
 When you change the map maker:

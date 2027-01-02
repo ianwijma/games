@@ -1,14 +1,14 @@
 /**
- * Finished maps that this device keeps. With the same settings a newer version of the map maker makes another
- * city, and then nothing in an old save would be where it was. So every device keeps the level file of a city
- * it plays in, and an old city opens from that. Works on a page and in a worker, and never throws: without
- * storage there is simply nothing kept.
+ * Finished maps that this device keeps: to open one is a lot quicker than to make it again. Every device keeps the level file of a city
+ * it plays in. Works on a page and in a worker, and never throws: without storage there is simply nothing kept.
+ *
+ * Only for a world of this release. Another release is another city (`docs/crime-or-die/into-the-game.md`), also when nothing changed.
  */
-import { GameError } from "@games/game";
-import { type Level, openLevel, packLevel } from "../level/index";
+import { openLevel, packLevel } from "../level/index";
 import { makeCity } from "../map/generate";
 import { fromQuery, GENERATOR_VERSION, isOurs } from "../map/link";
 import type { Settings } from "../map/settings";
+import type { City } from "../map/types";
 
 const [DATABASE, STORE] = ["crime-or-die:levels", "levels"];
 /** How many cities are kept. One is about 2.6 MB, the biggest 6.5. The one that was used longest ago goes. */
@@ -86,34 +86,21 @@ export async function keepCity(settings: Settings, code: string): Promise<boolea
   return keepLevel(code, bytes as Bytes);
 }
 
-/** Whether the city of this link has to come from its level file: this map maker would make another one. */
+/** Whether another release made the city of this link. Then the same settings are another city now. */
 export const isOld = (map: string): boolean => !isOurs(fromQuery(map).maker);
 /** Whether a save with a map of this version can open here at all. Which release it was is in its link. */
 export const opens = (version: number): boolean =>
   version >= FIRST_KEPT && version <= GENERATOR_VERSION;
 
-/** Files that were opened for a world that is about to begin, by their map code. */
-const ready = new Map<string, OldCity>();
-export interface OldCity {
-  level: Level;
-  /** The file itself, for friends who do not have it. */
-  bytes: Bytes;
+/** Cities that were opened for a world that is about to begin, by their map code. So it can never be another one than that of the save. */
+const ready = new Map<string, City>();
+/** From here on `readyCity` has it. */
+export async function makeReady(bytes: Bytes) {
+  const { code, city } = await openLevel(bytes);
+  ready.set(code, city);
 }
-export async function openOld(bytes: Bytes): Promise<OldCity> {
-  return { level: await openLevel(bytes), bytes };
-}
-/** From here on `takeOld` has it. */
-export const putOld = (city: OldCity) => ready.set(city.level.code, city);
-export function takeOld(code: string): OldCity {
-  const own = ready.get(code);
-  if (!own) {
-    // The owner reads this.
-    throw new GameError(
-      "This city was made by an older version, and its map is not on this device.",
-    );
-  }
-  return own;
-}
+/** Null: it was not kept, so it has to be made. */
+export const readyCity = (code: string): City | null => ready.get(code) ?? null;
 
 // --- To a friend who does not have it ---
 

@@ -1,17 +1,17 @@
-/** Cities of an older map maker: kept on this device, opened from there, and sent to a friend. */
+/** Cities that a device keeps: opened from there for a saved world, and sent to a friend. */
 import "fake-indexeddb/auto";
-import { GameError } from "@games/game";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel, packLevel } from "../level/index";
 import { makeCity } from "../map/generate";
-import { fromQuery, GENERATOR_VERSION, MAKER, toQuery } from "../map/link";
+import { GENERATOR_VERSION, MAKER, type Maker, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
 import { game } from "./game";
 import type { Action, Gone, Head } from "./head";
+import { keptCityOf } from "./keptcity";
 import {
   fromText,
   Incoming,
@@ -22,9 +22,9 @@ import {
   LEVEL_PIECE,
   MOST_LEVELS,
   opens,
+  readyCity,
   toText,
 } from "./levels";
-import { oldCityOf } from "./oldcity";
 import { newParts } from "./roundparts";
 import type { SavedWorld } from "./saved";
 import { type Scope, waits } from "./waits";
@@ -89,14 +89,14 @@ describe("the cities a device keeps", () => {
   });
 });
 
-test("only a city of another version comes from a file", () => {
+test("the city of another release is another one", () => {
   expect(isOld(toQuery(settings))).toBe(false);
   expect(isOld(toQuery(settings, { maker: OLD }))).toBe(true);
   expect(isOld(toQuery(settings, { maker: { ...MAKER, release: "0.1.0" } }))).toBe(true);
   // Without the name of its release nobody knows.
   expect(isOld(toQuery(settings, { maker: { ...MAKER, release: null } }))).toBe(true);
   expect(opens(GENERATOR_VERSION)).toBe(true);
-  // From before cities were kept, and from a version this one does not know.
+  // From long ago, and from a version this one does not know.
   expect(opens(9)).toBe(false);
   expect(opens(GENERATOR_VERSION + 1)).toBe(false);
 });
@@ -148,53 +148,52 @@ describe("a worker that waits for a file", () => {
   });
 });
 
-describe("a save of an older map maker", () => {
+describe("a saved world", () => {
   const world = must(game.world);
-  /** As a save of that version has it. */
-  const saveOf = (live: LiveCity, code = live.city.code) => {
+  const config = tidyConfig({ map: "One island" });
+  const saveOf = (live: LiveCity, maker?: Maker) => {
     const [police, ammo, breaks] = ["normal", "normal", "walls"] as const;
     const rules = { friendly: true, wait: 3, police, ammo, breaks, later: 0, sky: null, run: null };
     const city = { map: "", code: "", start: 0, since: 0, dice: null, home: null };
-    const data = written({ ...city, ...rules, ...newParts(), players: {} }, live);
-    const map = toQuery(live.settings, { changedOnly: true, maker: OLD });
-    return { head: { ...data.head, map, code }, world: data.world };
+    const head = { ...city, ...rules, ...newParts(), players: {} };
+    const data = world.toSave(head, live) as unknown as { head: Head; world: SavedWorld };
+    const map = toQuery(live.settings, { changedOnly: true, maker });
+    return { head: { ...data.head, map }, world: data.world };
   };
-  const written = (head: Head, live: LiveCity) =>
-    world.toSave(head, live) as unknown as { head: Head; world: SavedWorld };
   const load = (save: object) => ({ t: "load", world: { seed: 1, save } });
 
-  test("opens from its file, with everything where it was, and stays an old city", async () => {
+  test("of this release opens from its file, with everything where it was", async () => {
     const live = new LiveCity(city, settings, 100);
     const lamp = must(live.town.stands.kerbsNear(live.home.x, live.home.y)[0]);
     live.town.stands.take(lamp.key, lamp.x, lamp.y);
     const save = saveOf(live);
+    expect(readyCity(city.code)).toBeNull();
     await keepLevel(city.code, file);
-    await oldCityOf(load(save));
-    const config = tidyConfig({ map: "One island" });
+    await keptCityOf(load(save));
+    // It is there, so nobody makes it once more.
+    const ready = must(readyCity(city.code));
     const again = world.create({ config, seed: 1, save: save as never });
+    expect(again.city.islands[0]?.buildings).toBe(ready.islands[0]?.buildings);
     expect(again.city.code).toBe(city.code);
     expect(again.town.stands.taken.has(lamp.key)).toBe(true);
-    // The next save says the same, so it opens in the version after this one too.
-    const next = written(save.head, again);
-    expect(fromQuery(next.head.map).maker).toEqual(OLD);
-    expect(next.head.code).toBe(city.code);
   });
 
-  test("without its file it says why it does not open", async () => {
-    const other = saveOf(new LiveCity(city, settings, 100), "QQQQQQ");
-    await oldCityOf(load(other));
-    const config = tidyConfig({ map: "One island" });
-    const make = () => world.create({ config, seed: 1, save: other as never });
-    // Only the text of a GameError reaches the owner's screen.
-    expect(make).toThrow(GameError);
-    expect(make).toThrow(/older version/);
+  test("of this release is made when its file is not here", async () => {
+    const small = { ...settings, seed: "not kept" };
+    const save = saveOf(new LiveCity(makeCity(small), small, 100));
+    await keptCityOf(load(save));
+    expect(readyCity(save.head.code)).toBeNull();
+    const again = world.create({ config, seed: 1, save: save as never });
+    expect(again.city.code).toBe(save.head.code);
   });
 
-  test("nothing waits for a new round or a save of this version", () => {
-    expect(oldCityOf({ t: "start" })).toBeNull();
-    expect(oldCityOf({ t: "load", world: { seed: 1, save: null } })).toBeNull();
-    const map = toQuery(settings);
-    expect(oldCityOf(load({ head: { map, code: city.code }, world: {} }))).toBeNull();
+  test("of another release, or one that is still to be made, does not wait for a file", () => {
+    expect(keptCityOf({ t: "start" })).toBeNull();
+    expect(keptCityOf({ t: "load", world: { seed: 1, save: null } })).toBeNull();
+    const live = new LiveCity(city, settings, 100);
+    expect(keptCityOf(load(saveOf(live, OLD)))).toBeNull();
+    const { head, world: own } = saveOf(live);
+    expect(keptCityOf(load({ head: { ...head, code: "" }, world: own }))).toBeNull();
   });
 
   test("a friend who does not have it gets it from the owner, whole", async () => {
