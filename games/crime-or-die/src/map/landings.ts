@@ -222,10 +222,13 @@ class Water {
   /** Metres over water from there to everywhere. It is the same from every spot in one square. */
   from(x: number, y: number): Field {
     const first = this.at(x, y);
-    const field = this.lately.get(first) ?? this.fieldOf(first);
-    this.lately.set(first, field);
+    const old = this.lately.get(first);
+    if (old) return old;
+    const most = Math.min(LATELY, Math.floor(SQUARES / this.shut.length));
     const [oldest] = this.lately.keys();
-    if (this.lately.size > LATELY && oldest !== undefined) this.lately.delete(oldest);
+    if (this.lately.size >= most && oldest !== undefined) this.lately.delete(oldest);
+    const field = this.fieldOf(first);
+    this.lately.set(first, field);
     return field;
   }
   private fieldOf(first: number): Field {
@@ -265,6 +268,8 @@ class Water {
             (rows[at] as number[]).push(to);
           }
         }
+        // Nothing comes back to it.
+        if (row) row.length = 0;
       }
     };
     return {
@@ -284,8 +289,11 @@ class Water {
     };
   }
 }
-/** How many of those it keeps. The same landing is tried with one after another on the other side. */
-const LATELY = 8;
+/**
+ * How many of those it keeps, and how many squares they may have together: 32 MB. The same landing is tried with one after another on the
+ * other side, so a few is enough. With hundreds of islands the sea is so big that it only keeps the last one.
+ */
+const [LATELY, SQUARES] = [8, 4_000_000] as const;
 interface Field {
   to: (x: number, y: number) => number;
   /** From there back to where it began, square by square. */

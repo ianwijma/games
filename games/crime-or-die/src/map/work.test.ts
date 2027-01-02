@@ -12,6 +12,9 @@
  * code that has never run before.** After a while V8 makes one function of two, and then it no longer counts the small one. So the map maker
  * is made into one program first, in memory, as the site does it, and every world loads that anew.
  *
+ * **What it does not see:** work inside of something that the browser brings itself. `fill`, `sort` or `slice` is one step, however long the
+ * list is. And only one test in a process can count like this, because V8 has one count for all who ask.
+ *
  * **The numbers in `work.json` were made with the Node that stands in there.** Node 24 and 26 differ by less than a thousandth of a percent.
  * Does this go red because Node went up, and not because of the map? Store them again with the new one, in that same pull request.
  */
