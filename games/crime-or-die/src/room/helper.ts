@@ -65,7 +65,10 @@ export class Helper {
     };
   }
 
-  /** The city is there, and somebody plays in it. A phone needs the memory for that, so there it goes as soon as it has nothing to do. */
+  /**
+   * The city is there, and somebody plays in it. A phone needs the memory for that, so there it goes as soon as it has nothing to do. The next
+   * job gets another one, that stays until somebody says this again. Is there work for it while they play, then this is the place to let it stay.
+   */
   plays() {
     if (!matchMedia("(pointer: coarse)").matches) return;
     this.goes = true;
