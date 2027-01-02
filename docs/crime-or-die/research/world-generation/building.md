@@ -81,4 +81,5 @@ which one and what you tried.
 - **6:** the contract of a land, and drawing from the camera: `draw/view.ts` and its neighbours. `FAR` in `room/wire/checks.ts` and
   `room/saved.ts`. **The drawing part comes first,** in a pull request of its own, because 5 waits for it.
 - **7 and what comes after it:** what they make themselves, in a folder for lands. The city maker stays as it is.
-- **The test of 12:** nothing. It is a try-out in a branch, and it is never merged.
+- **The test of 12:** done, and the answer is yes. It stays in the branch `t3/world-gen-12-field-test`, and is never merged. Parts 1 and 2 of 12
+  come into `map/` after 1.

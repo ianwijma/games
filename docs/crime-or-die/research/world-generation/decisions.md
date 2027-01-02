@@ -25,3 +25,10 @@ All rows are from 2027-01-02, unless a row says another day.
     the game is still in development. Written into: [building.md](building.md) and [the card of M1](plan/steps.js).
 11. **The version in the link decides what an older link does not know** (M1). So a new setting, such as one for the jungle, does not have to
     be in every link. Written into: [building.md](building.md).
+12. **A place in a save or a message may be 20,000 km from home** (number 6, storage). It was 100 km. Only the limit of the check changes, and
+    every save of today reads the same. Written into: [the card of 6](plan/steps.js).
+13. **A town in the middle of a land ends at a ring road** (number 12). Blocks that run out into the field were tried too, and are not
+    built. Written into: [the card of 12](plan/steps.js).
+14. **Such a town gets what lies near it, and it can have all three: an airport, a river and a railway** (number 12). So a river or a railway of
+    the land runs through the town, also in its first version. There is no harbour and no beach without a sea. Written into:
+    [the card of 12](plan/steps.js).

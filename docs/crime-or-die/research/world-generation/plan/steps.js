@@ -206,7 +206,7 @@
           done: "A world of 36 lands opens as quickly as one of two.",
           mind: "Making it is the small part. Filling it is the real work: gangs, shops, and something to do on the way.",
           build:
-            "The atlas and the plan of the try-out, <code>page/world.js</code>, are the model: squares in squares from 524 km down to 16. They become 16.8 km times 2, 4, 8 and so on, because the middles of 6 lie on a grid of 840 m. And 176 by 176 spots for each land. Rain gives the rivers and lakes.",
+            "The atlas and the plan of the try-out, <code>page/world.js</code>, are the model: squares in squares from 524 km down to 16. They become 16.8 km times 2, 4, 8 and so on, because the middles of 6 lie on a grid of 840 m. And 176 by 176 spots for each land. Rain gives the rivers and lakes. For 12, the plan gives every town its size, level ground at its edge, and its gates: for roads at least 45 degrees apart, and for a river or a railway that comes by.",
         },
         {
           ...{
@@ -220,11 +220,12 @@
             "The plan of the land says where a town lies, how big it is, and where the roads come in.",
             "Our own city maker builds it when you are 5 km away. In the fastest car you then need almost 2 minutes, and it needs less than one second.",
             "From further away you only see blocks.",
+            "A ring road runs all around the town. And it gets what lies near: a river or a railway of the land runs through it.",
           ],
           done: "Nobody ever waits at the edge of a town, also not in the fastest car.",
-          mind: "The biggest unknown of all twelve. Our city maker always puts a coast around a city. It has to learn to end at a field. A small test of only that comes first.",
+          mind: "This was the biggest unknown, and the test says yes: 15 of 15 towns ended well at a field. The land has to give a town level ground, and main roads that come in at least 45 degrees apart.",
           build:
-            "In a kept helper, five seeds for each size. 3 km: 0.10 s. 5.5 km: 0.24. 10 km: 0.74, and the slowest 1.16. The edge of the town takes the place of the coast in <code>map/islands.ts</code> and <code>map/plan.ts</code>, and the main roads end at fixed gates.",
+            "The try-out is in the branch <code>t3/world-gen-12-field-test</code>, never merged: <code>games/crime-or-die/try-field/README.md</code> has every place that counts on a coast, what breaks, and the work in seven parts. About 150 lines in 16 files. With a ring road, the mean of five seeds: 3 km in 0.07 s, 5.5 km in 0.21, 10 km in 0.81, and the slowest 0.95. The gates lie 0.35 to 0.55 of the size of the town from its middle. The river and the railway need a gate of their own, and both are in the first version. Parts 1 and 2 can begin as soon as number 1 is merged.",
         },
       ],
     },
