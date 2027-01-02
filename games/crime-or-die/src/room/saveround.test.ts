@@ -11,10 +11,11 @@ import { NOTHING_WANTED } from "../features/dealers/rules-wanted";
 import { NO_JOBS } from "../features/jobs/types";
 import { packLevel } from "../level/index";
 import { testCity } from "../level/testcity";
-import { fromQuery, MAKER, type Maker, toQuery } from "../map/link";
+import { fromQuery, MAKER, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
+import { homesOf } from "../play/homes";
 import { MODELS } from "../play/models";
 import type { Run } from "../play/run";
 import { seedOf } from "./cities";
@@ -358,14 +359,14 @@ describe("in a room again", () => {
 });
 
 describe("a world of another release", () => {
-  const THEIRS = { generator: 19, release: "0.1.0" };
   const OTHER = "?generator=19&release=0.1.0&seed=h&island-count=2";
   const now = { players: { ann: { name: "Ann", money: 9, top: null, hair: null, legs: null } } };
   /** What becomes of a save with this in it. */
   function becomes(more: Bag, mode: "recover" | "continue") {
     const own = open({ ...LEAST, map: OTHER, later: 2, sky: "storm", ...more });
     const { state } = must(world.rejoin)(own, { start: 55, ...now } as never, { mode } as never);
-    return { head: state.head, inner: state.world as unknown as Record<string, unknown> };
+    const inner = state.world as unknown as Record<string, unknown>;
+    return { head: state.head, inner, was: own.head };
   }
   const garage = [{ name: "packhorse", colour: [1, 2, 3], stands: "out" }, null, null];
   const run = {
@@ -375,8 +376,11 @@ describe("a world of another release", () => {
 
   test("is one of this release from then on, with the same settings", () => {
     for (const mode of ["recover", "continue"] as const) {
-      const { head, inner } = becomes({ run, garage }, mode);
-      expect([inner.fresh, inner.moved, inner.again], mode).toEqual([THEIRS, false, false]);
+      const { head, inner, was } = becomes({ run, garage }, mode);
+      expect([inner.moved, inner.again], mode).toEqual([false, false]);
+      // The save as it was comes along: see below.
+      expect(inner.fresh, mode).toBe(was);
+      expect(was.map, mode).toBe(OTHER);
       // So every page can say it, also without a lobby before it.
       expect(head.madeIn, mode).toBe("0.1.0");
       const { maker, settings } = fromQuery(head.map);
@@ -405,55 +409,78 @@ describe("a world of another release", () => {
     expect(head).not.toHaveProperty("madeIn");
   });
 
-  test("at night what they bought just now can still go back for its money", () => {
-    const bought = { name: "packhorse", colour: [1, 2, 3], stands: "in", paid: 3000 };
-    const wreck = { name: "mulligan", colour: [1, 2, 3], stands: "wreck" };
-    const night = { ...run, phase: "night", until: 0 };
-    const { head } = becomes({ run: night, garage: [bought, wreck, null] }, "continue");
-    expect(head.garage).toEqual([bought, wreck, null]);
-  });
-
-  test("saved before its first tick it is still one of that release, so nothing of the move is lost", () => {
+  /** The whole road, with a real but small city: what was saved there, opened here, before its first tick. */
+  const SMALL =
+    "?generator=19&release=0.1.0&seed=h&island-count=1&hub-size=1&islet-count=0&boat-islands=none&nature-island=no&prison-island=no";
+  function opensHere({ head, world: own }: { head: unknown; world: unknown }) {
+    const saved = open(structuredClone(head), structuredClone(own));
+    const { state } = must(world.rejoin)(saved, saved.head, { mode: "recover" } as never);
     const day = new TestDay({ mode: "quota" }, twoHomes());
-    day.live.fresh = THEIRS;
-    day.head.madeIn = "0.1.0";
-    Object.assign(day.run, { phase: "day", until: day.live.time + 900 });
-    const before = day.saved().head;
-    expect(fromQuery(String(before.map)).maker).toEqual(THEIRS);
-    expect(before).not.toHaveProperty("madeIn");
-    day.goes();
-    expect(day.live.fresh).toBeNull();
-    expect(fromQuery(day.head.map).maker).toEqual(MAKER);
-    expect(fromQuery(String(day.saved().head.map)).maker).toEqual(MAKER);
-  });
+    const live = world.create({ config: game.defaultConfig, seed: 1, save: state.world });
+    live.hides = () => null;
+    live.aims.list = (_v, nr) => ({ nr, hits: [DULL] });
+    return Object.assign(day, { live, head: state.head });
+  }
+  const PACKHORSE = { name: "packhorse", colour: [1, 2, 3] };
+  test.each([
+    ["day", { ...PACKHORSE, stands: "out" }, { ...PACKHORSE, stands: "out" }],
+    // What was bought just now can still go back.
+    [
+      "night",
+      { ...PACKHORSE, stands: "in", paid: 3000 },
+      { ...PACKHORSE, stands: "in", paid: 3000 },
+    ],
+    [
+      "wait",
+      { ...PACKHORSE, stands: "in", paid: 3000 },
+      { ...PACKHORSE, stands: "in", paid: 3000 },
+    ],
+    // A day that was not enough ends without an evening, so their car was still out.
+    ["over", { ...PACKHORSE, stands: "out" }, { ...PACKHORSE, stands: "in" }],
+  ])("nothing of theirs gets lost on the way: %s", (phase, before, after) => {
+    const there = new TestDay({ mode: "quota" }, twoHomes());
+    there.arrives();
+    there.goes(2);
+    there.guest("bo").money = 321;
+    Object.assign(there.head, { garage: [before, null, null] });
+    const { time } = there.live;
+    const until = phase === "day" ? time + 900 : 0;
+    Object.assign(there.run, { phase, day: 4, total: 900, place: 7, since: time - 60, until });
+    const { head, world: own } = there.saved();
+    const first = { head: { ...head, map: SMALL, code: "ABCDEF" }, world: own };
 
-  test("when the new city has fewer safehouses the day goes on at the first one, for everybody", () => {
-    const day = new TestDay({ mode: "quota" }, twoHomes());
-    Object.assign(day.run, { phase: "day", place: 7, until: day.live.time + 900 });
-    day.live.begins(7);
-    day.goes();
-    expect([day.live.place, day.run.place]).toEqual([0, 0]);
-    const [first] = HOMES;
-    expect(Math.hypot(day.live.home.x - first.x, day.live.home.y - first.y)).toBeLessThan(15);
-  });
+    // Saved before its first tick it is what it was, for a page of that release too.
+    const here = opensHere(first);
+    here.says.clear();
+    const early = here.saved() as { head: Bag; world: Bag };
+    expect([early.head.map, early.head.code, early.head.run]).toEqual([
+      ...[SMALL, "ABCDEF", { ...(head.run as Bag), picks: {} }],
+    ]);
+    expect((early.head.garage as Bag[])[0]).toEqual(before);
+    expect(early.world.cars).toEqual(own.cars);
+    const late = opensHere(early);
+    late.says.clear();
 
-  test("in the middle of a day the cars of the team stand outside again, and only once", () => {
-    const day = new TestDay({ mode: "quota" }, twoHomes());
-    day.live.fresh = THEIRS;
-    Object.assign(day.run, { phase: "day", until: day.live.time + 900 });
-    day.head.garage = [{ name: "packhorse", colour: [1, 2, 3], stands: "in" }, null, null];
-    day.goes();
-    expect(day.head.garage[0]?.stands).toBe("out");
-    const car = must(day.live.ownCar(0));
-    day.goes(3);
-    expect(day.live.ownCar(0)).toBe(car);
-    // At night they stay in the garage.
-    const night = new TestDay({ mode: "quota" }, twoHomes());
-    night.live.fresh = THEIRS;
-    Object.assign(night.run, { phase: "night" });
-    night.head.garage = [{ name: "packhorse", colour: [1, 2, 3], stands: "in" }, null, null];
-    night.goes();
-    expect(night.head.garage[0]?.stands).toBe("in");
+    for (const day of [here, late]) {
+      day.goes();
+      expect([day.head.madeIn, day.live.fresh]).toEqual(["0.1.0", null]);
+      expect(day.head.garage[0]).toMatchObject(after);
+      // A safehouse that is there, also for the next day when nobody picks one.
+      expect(homesOf(day.live.city)[day.run.place]).toBeDefined();
+      expect(Boolean(day.live.ownCar(0))).toBe(phase === "day");
+      const again = day.saved() as { head: Bag; world: Bag };
+      expect(fromQuery(String(again.head.map)).maker).toEqual(MAKER);
+      expect(again.head).not.toHaveProperty("madeIn");
+      // And from there it goes on as any world of this release.
+      const next = opensHere(again);
+      next.says.clear();
+      next.goes(3);
+      expect(next.head).not.toHaveProperty("madeIn");
+      expect(next.head.garage[0]).toMatchObject(after);
+      expect(Boolean(next.live.ownCar(0))).toBe(phase === "day");
+      expect(next.run).toMatchObject({ phase, day: 4, total: 900, place: day.run.place });
+      expect(next.guest("bo").money).toBe(321);
+    }
   });
 
   test("says in the lobby where it comes from", () => {
@@ -483,7 +510,7 @@ describe("the city of a save", () => {
   });
   /** What `rejoin` made of the save of a round in it goes to the worker, and that makes the city. */
   function loads(
-    more: { again?: boolean; moved?: boolean; fresh?: Maker } = {},
+    more: { again?: boolean; moved?: boolean; fresh?: Head } = {},
     run: Partial<Run> | null = null,
   ) {
     const day = new TestDay(run ? { mode: "quota" } : {}, twoHomes());
@@ -539,9 +566,9 @@ describe("the city of a save", () => {
   });
 
   test("of another release: everybody with their things at the beginning, and the clock goes on", () => {
-    const fresh = { generator: 19, release: "0.1.0" };
+    const fresh = new TestDay().head;
     const { day, live } = loads({ fresh }, { phase: "day", place: 1 });
-    expect([live.time, live.place, live.fresh]).toEqual([day.live.time, 1, fresh]);
+    expect([live.time, live.place, live.fresh?.head]).toEqual([day.live.time, 1, fresh]);
     // Nothing of what was gone, and nobody where they stood.
     expect([live.log, live.town.loose]).toEqual([[], []]);
     const bo = live.join("bo");

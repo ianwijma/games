@@ -344,9 +344,10 @@ export function Board(props: Props) {
             {BESIDE.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
           </>
         )}
-        {NEWS.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
+        {!other && NEWS.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
       </div>
-      {OVER.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
+      {/* With another release there is nothing to choose or to read here: only why, and the way out. */}
+      {!other && OVER.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
       {(busy || !inside) && !problem && !other && !asleep && (
         <div className="cod-room-wait" role="status">
           <strong>{busy?.text || "Going into the city"}</strong>

@@ -5,7 +5,7 @@
 import { createRandom, type SaveContext } from "@games/game";
 import { defineRealtimeGame, type TickInput, type WorldSave } from "@games/realtime";
 import { makeCity } from "../map/generate";
-import { fromQuery, isNewer, isOurs, type Maker, makerName, renewed, toQuery } from "../map/link";
+import { fromQuery, isNewer, isOurs, makerName, renewed, toQuery } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES, LATE } from "../people/arms";
@@ -147,20 +147,19 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
 
 /**
  * A save on its way to the city. `again`: another round of who roams free, so everybody comes in again. `moved`: and in
- * another city, so only the players come along. `fresh`: another release made its city, this one. So nothing of its streets comes along
- * either, but the day and the clock go on.
+ * another city, so only the players come along. `fresh`: another release made its city. So nothing of its streets comes along either, but
+ * the day and the clock go on. It is the head as it was in the save.
  */
 interface Loaded {
   head: Head;
   world: SavedWorld;
   again?: boolean;
   moved?: boolean;
-  fresh?: Maker | null;
+  fresh?: Head | null;
 }
 
 /** The map of a city, for every other device. */
-const linkOf = ({ settings, fresh }: LiveCity) =>
-  toQuery(settings, { changedOnly: true, ...(fresh && { maker: fresh }) });
+const linkOf = ({ settings }: LiveCity) => toQuery(settings, { changedOnly: true });
 
 /** What only the owner's device has, next to the city: whether it began, and where everybody is. */
 interface Own {
@@ -392,8 +391,8 @@ export const game = defineRealtimeGame<
       if (dice?.seed === "") {
         head.dice = { ...dice, seed: String(city.settings.seed).slice(0, LONGEST_SEED) };
       }
-      // The safehouse of this day can be another one now: see `begins`.
-      if (head.run?.phase === "day" && city.place >= 0) head.run.place = city.place;
+      // Another city can have fewer safehouses. Also at night: when nobody says where the next day begins, it is there again.
+      if (head.run && !homesOf(city.city)[head.run.place]) head.run.place = 0;
       roundOpens(head, city);
       // In the middle of a day the cars of the team stand before the door again, as in the morning.
       if (city.fresh && isDay(head.run)) dayBreaks(head, ctx);
@@ -492,7 +491,7 @@ export const game = defineRealtimeGame<
       const { run } = saved.head;
       if (run?.phase === "day") city.begins(run.place);
       if (again || fresh) city.arrive(world.kept);
-      city.fresh = fresh ?? null;
+      if (fresh) city.fresh = { head: fresh, world };
       return city;
     },
     near: (city, _head, id) => city.message(id),
@@ -533,12 +532,15 @@ export const game = defineRealtimeGame<
       if (v) v.sent = -1;
     },
     toSave(head, city) {
-      // Also before the first tick, when the head does not know the map yet.
-      const own = { ...head, map: linkOf(city), code: city.city.code };
-      // What is not there goes into no save.
-      return JSON.parse(
-        JSON.stringify({ head: { ...own, madeIn: undefined }, world: city.save() }),
-      );
+      const { later, sky } = head;
+      // Before the first tick in another release it is still the save that they came with, without what a cheat did when this one has none.
+      if (city.fresh) {
+        const was = { head: { ...city.fresh.head, later, sky }, world: city.fresh.world };
+        return JSON.parse(JSON.stringify(was));
+      }
+      // Also before the first tick, when the head does not know the map yet. What is undefined goes into no save.
+      const own = { ...head, map: linkOf(city), code: city.city.code, madeIn: undefined };
+      return JSON.parse(JSON.stringify({ head: own, world: city.save() }));
     },
     fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
       if (!isBag(data)) throw new Error("no save");
@@ -589,7 +591,7 @@ export const game = defineRealtimeGame<
       }
       // Another release makes another city of the same settings, so nothing in the save would be where it was. It takes what that link says:
       // what its map maker did not have yet stays away.
-      const fresh = moved || isOurs(link.maker) ? null : link.maker;
+      const fresh = moved || isOurs(link.maker) ? null : saved.head;
       if (fresh) {
         Object.assign(head, { map: toQuery(link.settings, { changedOnly: true }), code: "" });
         Object.assign(head, travelled(head));

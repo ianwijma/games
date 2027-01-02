@@ -385,6 +385,24 @@ describe("while the city is made", () => {
       "The city can be different nowThis world was made in version 0.8.0 or older, and this is version dev",
     );
   });
+  test("not while they say where the day begins: that lies over it, and the line goes by itself", async () => {
+    const line = () => box.querySelector(".cod-room-older");
+    const waits = { madeIn: "0.8.0 or older", run: runOf({ phase: "wait", until: 0 }) };
+    await shows(headOf(waits));
+    expect(parts().over).not.toEqual([]);
+    expect(line()).toBeNull();
+    draws(headOf({ ...waits, run: runOf({ phase: "day" }) }));
+    expect(line()).not.toBeNull();
+  });
+  test("and who says where the day begins goes out of that when the owner has another version", async () => {
+    const run = runOf({ phase: "wait", until: 0 });
+    await shows(headOf({ run }));
+    const maker = { generator: 19, release: "0.10.0" };
+    draws(headOf({ run, map: toQuery({ ...defaults(), ...PLAIN }, { maker }) }));
+    const why =
+      "The owner plays version 0.10.0, and this page is version dev. Reload, or ask the owner to.";
+    expect(parts()).toEqual({ map: [], over: [`div.cod-room-wait “${why}”`] });
+  });
 });
 
 describe("the worker that made the city", () => {

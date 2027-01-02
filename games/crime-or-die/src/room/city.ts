@@ -13,7 +13,6 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { WantedCar } from "../features/dealers/types";
 import type { JobId } from "../features/jobs/types";
 import type { House } from "../map/finder";
-import type { Maker } from "../map/link";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { numberOf, type Settings, ZONES } from "../map/settings";
@@ -47,6 +46,7 @@ import { Around } from "./around";
 import { CITY_PARTS } from "./cityparts";
 import { hourAt, TICK, weatherIn } from "./clock";
 import { handle } from "./handlers";
+import type { Head } from "./head";
 import { OpenTown } from "./opentown";
 import { gathers } from "./parts";
 import { PANES, REACH } from "./reach";
@@ -114,10 +114,10 @@ export class LiveCity {
   home: Spot;
   place = -1;
   /**
-   * A world of another release goes on here: everybody and their things came along, and nothing of its streets. What made its city then, until
-   * the first tick is over: a save from before that still has to be one of that release, or the rest of the move would never happen.
+   * A world of another release goes on here: everybody and their things came along, and nothing of its streets. This is its save as it was,
+   * until the first tick is over. Nothing happened before that, so a save of that moment is this one: half a move would fit nowhere.
    */
-  fresh: Maker | null = null;
+  fresh: { head: Head; world: SavedWorld } | null = null;
   /**
    * Who roams free says at which safehouse they come in (row 306). Not after a reload of the owner's page: `back` are
    * those who were here already.
