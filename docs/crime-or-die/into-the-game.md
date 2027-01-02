@@ -9,7 +9,7 @@ built, how they work. The chunk is one of those in [map-generator.md](map-genera
 | --- | ------------- | --------------------------------------------------------------------------------------------------------------- | ---------------- |
 | 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built            |
 | 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | Built            |
-| 4C  | Keep the city | Loose cars come back from a save, and an old city still opens after the map maker changed                       | Built            |
+| 4C  | Keep the city | Loose cars come back from a save, and an old world still opens after a new release, in the city of that one     | Built            |
 | 4D  | Phone speed   | Made faster where it hurts, measured in a slowed-down browser. Then measured again on real phones               | Two rounds built |
 
 After this chunk come the rules of the [design](README.md): the day, banking and the quota, police,
@@ -256,25 +256,33 @@ the same for every city in `setUp`, what belongs to a city in `build`.
 
 ## An old city in a new version
 
-A save holds settings, not a map: it is at most 48 KB, and a city is 2.6 MB. A newer map maker makes another
-city from the same settings. So the city itself is kept too, as a [level file](#level-file).
+A save holds settings, not a map: it is at most 48 KB, and a city is 2.6 MB. A newer map maker can make another
+city from the same settings. So **every release is another city**, also when nothing changed (the owner,
+2027-01-02). Nothing is compared, and there is no list of releases.
 
-| When                           | What happens                                                                                 |
-| ------------------------------ | -------------------------------------------------------------------------------------------- |
-| 12 seconds after you came in   | Your device keeps the city, worked out next to the page. The last 8 cities stay              |
-| You go on with an old save     | The owner's device opens the kept city. Same streets, same place, same money                 |
-| A friend was in that city too  | Their device has it as well, and opens its own                                               |
-| A friend was never there       | The owner's device sends it, once. That took 113 seconds in a test, with a bar that shows it |
-| The city is not on this device | The save does not open, and the owner's screen says why                                      |
+| When                                         | What happens                                                                                    |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| You go on with a world of this release       | Same streets, same place, same money. Is the city still on the device, then it opens from there |
+| You go on with a world of another release    | It opens in the city of this release. The lobby says so first, with both versions               |
+| A world of a newer release, on an older page | It does not open, and the screen says why                                                       |
+| A world from before map maker 11             | The same                                                                                        |
+| Somebody with a page of before 0.9.0 joins   | They are refused at the door: the `version` of the game went from 1 to 2, once, for that        |
 
-- Cities of map maker 11 and later are kept. Saves from before that do not open.
-- The browser may throw away what a site keeps, for example when a phone is full.
-- The file goes in pieces of 5.4 KB over the same line as the game, as fast as the core lets a `world` send.
+What comes along to the city of another release: money, guns, upgrades, the garage, the bank, the day and its
+clock. What does not: where everybody was, the cars in the street, what was broken and which cars were wanted.
+Everybody begins at the safehouse of that day, and the cars of the team stand outside.
+
+- **The name of a release** is in the map link, in a level file and in a preset file: `release=0.9.0`, or
+  `0.8.0-pr-123` in a preview. Beside it stands a number that stays 19. Up to 0.8.0 there was only that number.
+- **Which release is newer** is in `isNewer` of `map/link.ts`. A preview comes after the release in its name.
+- **Keeping cities.** 12 seconds after you came in your device keeps the city, worked out next to the page. The
+  last 8 stay. That is only to open them faster. The browser may throw them away, and then they are made again.
 
 ## Not there yet
 
 - After the owner reloads, people who still sat in a car that was hit are gone.
-- A save file opens on another device only while the map maker is still the same. The city is not in the file.
+- A save file does not have the city in it. On another device of the same release that is made again, and it is the
+  same one.
 - A map made from a level file cannot be picked in the lobby.
 - A save remembers the last 50,000 small things that are gone. What went before those is back after a load.
 
