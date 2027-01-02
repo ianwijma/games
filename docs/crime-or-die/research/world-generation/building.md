@@ -77,7 +77,8 @@ which one and what you tried.
   `traffic/works.ts`.
 - **2:** `room/cityworker.ts`, and who starts it: `room/Board.tsx`, `room/worldmap.tsx` and `maker/studio.tsx`.
 - **3, and then 4:** `room/levels.ts`, and how `room/game.ts` gets its city. After 2.
-- **5:** `draw/viewbuild.ts`, `map/quays.ts`, and `traffic/` after 1. It begins when the drawing part of 6 is merged.
+- **5:** `draw/viewbuild.ts`, `map/quays.ts`, and `traffic/` after 1. It begins with `traffic/`, the quays and the slow lists.
+  `draw/view.ts`, `viewstate.ts`, `frame.ts` and `gl.ts` are with 6 until all of 6 is merged, because so much waits for that one.
 - **6:** the contract of a land, and drawing from the camera: `draw/view.ts` and its neighbours. `FAR` in `room/wire/checks.ts` and
   `room/saved.ts`. **The drawing part comes first,** in a pull request of its own, because 5 waits for it.
 - **7 and what comes after it:** what they make themselves, in a folder for lands. The city maker stays as it is.
