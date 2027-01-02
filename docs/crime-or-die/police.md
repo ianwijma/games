@@ -235,6 +235,17 @@ Only at heat 1 and 2 (row 347).
 
 - Officers, detectives, sergeants and the special unit who see it leave their work and come after you. Everybody else only
   looks up. They are slower than you when you run, and faster when you walk.
+- **After a shot** everybody who sees it within 36 metres, or hears it within 16, does what fits them (row 598). The others go on:
+
+  | Who                   | What they do                                                |
+  | --------------------- | ----------------------------------------------------------- |
+  | Officers, as above    | They come after you, within half a second                   |
+  | Who sits at a desk    | They duck, and stay small                                   |
+  | Others who work there | They run to where you do not see them, and stay small there |
+  | Prisoners             | They make themselves small where they are                   |
+  | Visitors              | They run outside. Away from you when you are in between     |
+
+  About 20 seconds after the last shot they go back to work.
 - They catch you like on the street, but there is no drive: you are at the station already.
 - Whoever gets out has two officers after them who come out by the same door.
 - With heat from outside they come after you as well. Whoever does nothing and has no heat can walk around.

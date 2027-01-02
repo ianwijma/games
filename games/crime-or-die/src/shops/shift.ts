@@ -1,6 +1,7 @@
 /**
  * People at work in a public building: they follow their round by the clock, wait for whoever is in their way, and catch
- * up afterwards. A blow or a bang only keeps them for a moment. Who does not work there runs. No screen.
+ * up afterwards. A blow only keeps them for a moment, and from a bang who is no officer takes cover. Who does not work there
+ * runs. No screen.
  */
 import { LOUD, type Scare } from "./comings";
 import { isDue, LIES, type Moment, PACE, type Pose } from "./duty";

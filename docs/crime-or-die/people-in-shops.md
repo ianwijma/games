@@ -60,6 +60,7 @@ Where they run to:
 | Who works there            | To the back room. Behind the counter when there is none, as in a mall       | Outside   |
 | Visitors of a hospital     | Out of the door, or as far away as they can                                 | Outside   |
 | Who works in a hospital    | As far away as they can, and back to work after 18 seconds                  | Outside   |
+| In a police station        | See [in a station](police.md#in-a-station-row-322)                          | The same  |
 | Patients, guards, officers | They stay                                                                   | They stay |
 
 - **"In between"** means: closer to the door than they are, or right on their way to it. With several doors they take one that
