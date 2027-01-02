@@ -1,0 +1,23 @@
+{
+  "3 km": {
+    "shore": "XNB3Q2",
+    "bridges": "XB4TZB",
+    "terrain": "Z5WTHS",
+    "ground": "K2M5PQ",
+    "built": "GHLQ3F"
+  },
+  "5.5 km": {
+    "shore": "X2Z2MP",
+    "bridges": "XB4TZB",
+    "terrain": "KCE9UQ",
+    "ground": "ZCZKX7",
+    "built": "YH8SAM"
+  },
+  "10 km": {
+    "shore": "WC98R6",
+    "bridges": "XB4TZB",
+    "terrain": "33KXAH",
+    "ground": "S39HE6",
+    "built": "KCYAZD"
+  }
+}

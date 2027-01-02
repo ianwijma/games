@@ -49,6 +49,9 @@ function roomOn(settings: Settings, plan: Plan): (x: number, y: number) => numbe
   const more = Math.min(numberOf(settings, "big-block-size") * 0.4, plan.mean * 0.16);
   const fade = clamp(plan.mean * 0.17, 90, 400);
   const { airport, far } = plan;
+  // Metres of level ground inside the coast road. A land counts on height 0 at the edge of a town in the middle of it, so there it is more:
+  // heights lie on a grid, and with less a hill beside the road is a few centimetres high at that edge.
+  const level = plan.gates ? 90 : 45;
   // The ferry quarter of the rich island: the casino, the hotel and the shops there need a floor.
   const inwards = far ? edge(far.dock) - 90 : 0;
   const quarter: [number, number] | null = far?.parts.includes("mansions")
@@ -65,7 +68,7 @@ function roomOn(settings: Settings, plan: Plan): (x: number, y: number) => numbe
     const angle = atan2(dy, dx);
     const coast = edge(angle);
     const core = Math.max(cbd * coast, plan.roads.loop, 160) + more;
-    let room = rise(coast - r, 45, 45 + fade) * rise(r, core, core + fade);
+    let room = rise(coast - r, level, level + fade) * rise(r, core, core + fade);
     for (const t of plan.towns) {
       const [ex, ey] = [x - t.x, y - t.y];
       const flat = t.r * 0.7 + more;

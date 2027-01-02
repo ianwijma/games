@@ -5,6 +5,7 @@
 import { AIR_PLANS, type AirPlanName } from "./airplans";
 import type { AirPlan, Spot } from "./airplans/kinds";
 import { bendy, type Point, polyOf } from "./extras";
+import { AIRPORT_ROOM } from "./fieldedge";
 import { atan2, clamp, cos, type Rng, sin, TAU, turn } from "./num";
 import type { Site } from "./onplan";
 import { edgeOf, type Plan, radiusAt, type Warp } from "./plan";
@@ -125,6 +126,8 @@ export function siteFor(
   const sixteenth = Math.sqrt(Math.sqrt(Math.sqrt(Math.sqrt(size))));
   const wanted = (480 * Math.sqrt(size) * sixteenth * numberOf(settings, "airport-size")) / 100;
   for (const name of choices(settings, size, second, rng)) {
+    // No sea, so no runway in it.
+    if (plan.gates && name === "sea") continue;
     const [large, small] = [AIR_PLANS[name], AIR_PLANS["short-strip"]];
     for (const part of [1, 0.88, 0.76]) {
       const long = wanted * part;
@@ -231,13 +234,14 @@ function placeFor(
     ) {
       continue;
     }
-    // No bridge lands here, and no river runs through.
+    // No bridge lands here, no road of the land comes in, and no river runs through.
     const ground = groundOf(site);
+    const room = plan.gates ? AIRPORT_ROOM : 90;
     if (
       plan.anchors.some(({ angle }) => {
         const q = edge(angle);
         const [u, v] = toFlat(site, plan.x + cos(angle) * q, plan.y + sin(angle) * q);
-        return near(ground, u, v, 90) || (strip && Math.abs(u) < half + 130 && v < 300);
+        return near(ground, u, v, room) || (strip && Math.abs(u) < half + 130 && v < 300);
       })
     ) {
       continue;
