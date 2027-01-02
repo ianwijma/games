@@ -165,6 +165,7 @@ describe("a picture", () => {
     // A card that cannot make one of them says so to who waits for it.
     Object.assign(gl, { getProgramParameter: (_: unknown, what: unknown) => what === "done" });
     view.revive();
+    expect([isDrawn(), isDrawn()]).toEqual([false, false]);
     await expect(view.canDraw()).rejects.toThrow(/^Shader: /);
     view.clear();
   });

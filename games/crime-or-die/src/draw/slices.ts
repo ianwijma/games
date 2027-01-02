@@ -33,12 +33,11 @@ export class Slices {
     const { waiting } = this;
     try {
       for (let now = waiting[0]; now; now = waiting[0]) {
+        const { done } = now.next();
+        // The work or its `then` can have stopped everything, and begun with something else.
+        if (this.waiting !== waiting) return;
         // It leaves the list only after its `then`: what that adds comes behind all the others.
-        if (now.next().done) {
-          // That can have stopped everything, and begun with something else.
-          if (this.waiting !== waiting) return;
-          waiting.shift();
-        }
+        if (done) waiting.shift();
         if (waiting.length > 0 && performance.now() >= until) return this.later();
       }
     } catch (error) {

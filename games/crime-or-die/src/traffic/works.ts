@@ -212,8 +212,8 @@ export class Works {
       }
     }
     yield* this.quays(gantries);
-    // Only now: who is made in between works it out again, and never finds half of it.
-    known.set(city, this);
+    // Only now: who is made in between works it out again, and never finds half of it. Then that one stays, and nobody holds it twice.
+    if (!known.has(city)) known.set(city, this);
   }
   private readonly later = new Map<string, (() => void)[]>();
 

@@ -23,7 +23,7 @@ export function* readiesAt(town: Mirror, x: number, y: number): Generator<void> 
   yield* town.systems.dealers.finds();
   yield;
   for (const asks of FIRST) yield void asks(town, x, y);
-  // The houses, and the shops that are open and that somebody sees into.
+  // The houses, and what is in their shops: through a door close by somebody sees all of that.
   for (const h of flow.finder.housesIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
     stands.wallsOf(h);
     yield;

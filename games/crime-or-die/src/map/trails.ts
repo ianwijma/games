@@ -307,11 +307,12 @@ export function* trailsInBites(
   island: Isle,
 ): Generator<void, Trails> {
   // The streets of an island are never made again, also when somebody copies the island.
-  let own = known.get(island.streets);
-  if (!own) {
-    own = yield* trailsOf(island, city.widths, city.pavement);
-    known.set(island.streets, own);
-  }
+  const old = known.get(island.streets);
+  if (old) return old;
+  const made = yield* trailsOf(island, city.widths, city.pavement);
+  // Somebody else can have asked for them in between.
+  const own = known.get(island.streets) ?? made;
+  known.set(island.streets, own);
   return own;
 }
 
