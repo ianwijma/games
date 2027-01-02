@@ -52,6 +52,9 @@ press anything for the others.
 - **Two kinds of forest:** high trees with room between them, and dense forest along the river and in patches. There nobody does more than
   2 m/s: `LIES` in `play/ground.ts`, one number.
 - **Trunks stop people, cars and bullets.** They go in the same list as the trees of the city: `kerbsNear` in `play/nearby.ts`. Bushes do not.
+- **No tree of a land burns or goes away:** `stays` in `play/kerb.ts`. It would stop nobody any more and still be in the picture, because a
+  piece does not know what is gone. Who changes that gives a tree a key out of its cell in the grid. Now the key has its number in the
+  square, and that is another one as soon as something else grows there.
 - **The leaves open up 8 metres around everybody on the screen,** at most 8 people. A bush does not: it hides you from others, and only you see
   yourself in it. The opening is cut pixel by pixel in `draw/shaders/leaf.ts`.
 - **A crown is some heaps of leaves at different heights,** 16 bytes each. That is why it leans when you walk, and why it is cheap.

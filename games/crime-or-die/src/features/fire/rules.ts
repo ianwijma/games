@@ -46,7 +46,8 @@ export class Fires {
   /** A tree or a wreck begins to burn. */
   kindle(tree: Kerb | null, car: Loose | null) {
     const at = tree ?? car;
-    if (!at || this.all.some((f) => f.tree === at || f.car === at)) return;
+    // The jungle is too wet to burn.
+    if (!at || tree?.stays || this.all.some((f) => f.tree === at || f.car === at)) return;
     const own = tree
       ? { high: 4.4, size: 2.6, left: 45, water: 4 }
       : { high: 0.8, size: 1.4, left: 150, water: 3 };

@@ -90,4 +90,46 @@ describe("the leaves of a jungle", () => {
     expect(solids).toBeGreaterThan(0);
     expect(leaves).toBeGreaterThan(solids);
   });
+
+  test("leave the pictures of the city's small things where those look for them", () => {
+    const { city } = studio.view;
+    if (!city) throw new Error("There is no city");
+    // No world has this: the same jungle right on top of the city, so both are in one picture.
+    const over = { ...jungle.land, key: "over the city", middle: { x: 0, y: 0 } };
+    const { all } = landsOf(city);
+    landsOf(city).join(over, jungleMaker);
+    try {
+      studio.forgets();
+      studio.over(0, 0, 90, STILL);
+      studio.run(0.5);
+      const text = told(studio.shoot());
+      const [leaves] = text.match(/uLeaves=[^;]*;/) ?? [];
+      const sheets = [...text.matchAll(/uSheet=([^;]*);/g)].map(([, is]) => is);
+      expect(leaves).toContain("512 x 256");
+      expect(text).toContain("SPRITE, no blend");
+      expect(sheets.length).toBeGreaterThan(0);
+      for (const sheet of sheets) expect(sheet).toContain("drawn");
+    } finally {
+      all.splice(
+        all.findIndex((k) => k.land.key === over.key),
+        1,
+      );
+    }
+  });
+
+  test("come back after the graphics card was lost", () => {
+    studio.forgets();
+    const at = spot("jungle", 30, 40);
+    const look = () => {
+      studio.forgets();
+      studio.over(at.x, at.y, 60, STILL);
+      studio.run(0.2);
+      return told(studio.shoot());
+    };
+    const before = look();
+    studio.card.lose();
+    studio.view.revive();
+    expect(studio.view.kit.leaf).toBe(null);
+    expect(look()).toBe(before);
+  });
 });

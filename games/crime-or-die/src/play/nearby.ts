@@ -463,6 +463,7 @@ export class Stands {
   /** Takes away what stands on a straight way for a car: so many metres behind a spot, and before it. */
   clearWay(at: { x: number; y: number; dx: number; dy: number }, behind: number, before: number) {
     for (const k of this.kerbsNear(at.x, at.y)) {
+      if (k.stays) continue;
       const [ex, ey] = [k.x - at.x, k.y - at.y];
       const a = ex * at.dx + ey * at.dy;
       const b = Math.abs(ey * at.dx - ex * at.dy);
@@ -622,7 +623,7 @@ export class Stands {
     const land = landsOf(this.city).at(x, y);
     for (const { key, x: tx, y: ty, round } of land?.trunksNear(x, y, CLOSE) ?? []) {
       const at = { key, x: tx, y: ty, dx: 1, dy: 0, dice: 0, h: 0, round };
-      out.push({ ...at, zone: "countryside", what: "tree" });
+      out.push({ ...at, zone: "countryside", what: "tree", stays: true });
     }
     return out.filter((k) => !this.taken.has(k.key) && Math.hypot(k.x - x, k.y - y) < CLOSE);
   }

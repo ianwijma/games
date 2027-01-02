@@ -4,7 +4,7 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
-import { jungleBy, jungleMaker } from "../map/jungle/jungle";
+import { JUNGLE, jungleBy, jungleMaker } from "../map/jungle/jungle";
 import { type KnownLand, landsOf, type Trunk } from "../map/lands";
 import { withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
@@ -117,13 +117,49 @@ describe("in a car", () => {
   });
 });
 
+describe("a tree of the jungle", () => {
+  const byGiant = () => {
+    const giant = trunks.find(({ round }) => round > 1.8);
+    if (!giant) throw new Error("There is no giant");
+    const there = arrives(giant.x - giant.round - 2, giant.y);
+    there.run(0.1, 0, 0);
+    const kerb = there.world.near.kerbs.find((k) => k.key === giant.key);
+    if (!kerb) throw new Error("It is not near");
+    return { ...there, giant, kerb };
+  };
+  test("does not burn, because it would stay in the picture when it is gone", () => {
+    const { town, kerb, run } = byGiant();
+    town.systems.fire.light(kerb);
+    expect(town.systems.fire.all).toEqual([]);
+    // The same tree, if it were one of the city.
+    town.systems.fire.light({ ...kerb, stays: false });
+    expect(town.systems.fire.all.length).toBe(1);
+    run(0.1, 0, 0);
+  });
+  test("stands there after a way for a car was cleared through it", () => {
+    const { town, giant, run, hero } = byGiant();
+    town.stands.clearWay({ x: giant.x, y: giant.y, dx: 1, dy: 0 }, 10, 10);
+    // Of the city a lot is gone from the beginning, such as what stands in the way of a garage.
+    expect([...town.stands.taken].filter((key) => key.startsWith(JUNGLE))).toEqual([]);
+    run(2, 0);
+    expect(Math.hypot(hero.x - giant.x, hero.y - giant.y)).toBeGreaterThan(giant.round);
+  });
+});
+
 describe("the city", () => {
-  test("has the same things round every spot with a jungle in its world", () => {
+  test("has its own things round every spot, and asks for no trunk, with a jungle in its world", () => {
     const [one, other] = [city, alone].map((of) => arrives(0, 0, of).world.town.stands);
+    const asked = vi.spyOn(jungle, "trunksNear");
     for (let x = -1200; x <= 1200; x += 400) {
       for (let y = -1200; y <= 1200; y += 400) {
         expect(one?.kerbsNear(x, y)).toEqual(other?.kerbsNear(x, y));
       }
     }
+    expect(asked).not.toHaveBeenCalled();
+    // And there it does.
+    const { middle } = jungle.land;
+    expect(one?.kerbsNear(middle.x, middle.y).length).toBeGreaterThan(5);
+    expect(asked).toHaveBeenCalled();
+    asked.mockRestore();
   });
 });
