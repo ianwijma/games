@@ -460,7 +460,7 @@ Each of them is compared with release 0.7.0, from before the refactor. They are 
 
 | #   | State | Feedback                                                                                                                                                                                                       |
 | --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 362 | open  | P193, a bug. A car that drives on the train tracks looks upside down, and it is not. Was there in 0.7.0 too. Issue #707                                                                                        |
+| 362 | done  | P193, a bug. A car that drives on the train tracks looks upside down, and it is not. Was there in 0.7.0 too. Issue #707                                                                                        |
 | 363 | open  | P194. Driving into the side of a train throws your car away and sets it on fire at once, as if it hit you with its nose. Was there in 0.7.0 too. Issue #708                                                    |
 | 364 | open  | P195. You lose the police at once when you are out of range. There should be a cooldown. It was made like that (row 58), also in 0.7.0. Issue #709 has three ideas                                             |
 | 365 | open  | P196. Shoot in a police station and everybody looks at you, also at the other end of the building, and then they go on with what they did. Was there in 0.7.0 too, and in a hospital. Issue #710               |
