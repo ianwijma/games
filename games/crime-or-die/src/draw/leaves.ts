@@ -104,7 +104,7 @@ const LOOKS: Record<PlantName, (heap: Heap, dice: number, wide: number, high: nu
   giant: (heap, dice, wide, high) =>
     crown(heap, dice, { wide, high, ...HUGE }, ["broad", "small", "broad"], oneOf(GREENS, dice)),
   bloom: (heap, dice, wide, high) =>
-    crown(heap, dice, { wide, high, ...HUGE }, ["small", "loose", "small"], oneOf(PETALS, dice)),
+    crown(heap, dice, { wide, high, ...HUGE }, ["small"], oneOf(PETALS, dice)),
   tree: (heap, dice, wide, high) =>
     crown(
       heap,

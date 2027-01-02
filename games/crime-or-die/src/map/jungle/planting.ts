@@ -103,7 +103,11 @@ export function trees(land: Land, plan: JunglePlan, at: Square, plant: Plant) {
     const kind = treeOn(spot, die(2), die(3));
     if (kind === null || spot.river < 4) return;
     // Nothing stands between the roots of a giant.
-    if (giants.some((g) => (g.x - x) ** 2 + (g.y - y) ** 2 < (g.trunk * 2.3 + 1.5) ** 2)) return;
+    const isBetween = (g: Giant) => {
+      const [dx, dy, room] = [g.x - x, g.y - y, g.trunk * 2.3 + 1.5];
+      return dx * dx + dy * dy < room * room;
+    };
+    if (giants.some(isBetween)) return;
     plant(kind, x, y, die(4));
   });
 }

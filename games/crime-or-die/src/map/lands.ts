@@ -66,7 +66,8 @@ export class KnownLand {
     for (let i = cell(px - far); i <= cell(px + far); i++) {
       for (let j = cell(py - far); j <= cell(py + far); j++) {
         for (const t of this.trunksIn(i, j)) {
-          if ((t.x - x) ** 2 + (t.y - y) ** 2 < far * far) out.push(t);
+          const [dx, dy] = [t.x - x, t.y - y];
+          if (dx * dx + dy * dy < far * far) out.push(t);
         }
       }
     }
