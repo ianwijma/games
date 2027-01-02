@@ -5,7 +5,7 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { listsFor } from "../draw/landhelp";
+import { type LandMade, listsFor } from "../draw/landhelp";
 import type { Given } from "../draw/lister";
 import { type Level, packLevel } from "../level/index";
 import { Assembly, makeCity, stepsOf } from "../map/generate";
@@ -17,7 +17,7 @@ import { defaults, type Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { PLAIN } from "../play/testspot";
 import type { Answer, FromWorker, Job, ToWorker } from "./cityworker";
-import { Helper, PATIENCE, STAYS } from "./helper";
+import { Helper, LandHelper, PATIENCE, SILENT, STAYS } from "./helper";
 import * as levels from "./levels";
 import { cityWorker } from "./testcityworker";
 
@@ -200,6 +200,133 @@ describe("who asks", () => {
     last().says({ n: last().n, over: true });
     vi.advanceTimersByTime(STAYS);
     expect(last().gone).toBe(true);
+  });
+  describe("about a land beside the city", () => {
+    const LAND = { key: "moon", seed: 1, middle: { x: 0, y: 0 }, reach: 100 };
+    const piece = (i: number) => ({ land: LAND, of: { level: 0, i, j: 0 } });
+    const made = { lists: {} } as Extract<LandMade, { lists: unknown }>;
+    const jobIn = (w: Told) => w.told.flatMap((m) => ("job" in m ? [m.job] : [])).at(-1);
+    const answers = (w = last()) => {
+      const { n } = w;
+      w.says({ n, says: made });
+      w.says({ n, over: true });
+    };
+    let lands: LandHelper;
+    beforeEach(() => {
+      lands = new LandHelper();
+    });
+
+    test("never waits for a city: that has another worker", () => {
+      const hears = vi.fn();
+      helper.ask(jobOf("a"), vi.fn());
+      lands.ask(piece(1), hears, vi.fn());
+      expect(workers.map(jobIn)).toEqual([jobOf("a"), piece(1)]);
+      answers();
+      expect(hears.mock.calls).toEqual([[made]]);
+    });
+    test("its worker stays as long as somebody is close to a land, and on a phone not a moment longer", () => {
+      for (phone of [false, true]) {
+        workers.length = 0;
+        for (const i of [1, 2]) {
+          lands.ask(piece(i), vi.fn(), vi.fn());
+          answers();
+          // They stand still there, and nothing new is asked.
+          vi.advanceTimersByTime(STAYS * 3 + SILENT);
+          expect(workers.map((w) => w.gone)).toEqual([false]);
+        }
+        lands.rests();
+        expect(last().gone).toBe(phone);
+        vi.advanceTimersByTime(STAYS);
+        expect(last().gone).toBe(true);
+      }
+    });
+    test("it breaks: another worker gets the same piece, and the one that waited behind it", () => {
+      const [one, two, fails] = [vi.fn(), vi.fn(), vi.fn()];
+      lands.ask(piece(1), one, fails);
+      lands.ask(piece(2), two, fails);
+      last().onerror?.({ message: "no memory" });
+      expect([workers.length, workers[0]?.gone]).toEqual([2, true]);
+      const asked = [jobIn(last())];
+      answers();
+      asked.push(jobIn(last()));
+      answers();
+      expect(asked).toEqual(expect.arrayContaining([piece(1), piece(2)]));
+      expect([one, two, fails].map((f) => f.mock.calls.length)).toEqual([1, 1, 0]);
+      expect(workers).toHaveLength(2);
+    });
+    test("it hangs: the same, and what the first one still says is not heard", () => {
+      const [hears, fails] = [vi.fn(), vi.fn()];
+      lands.ask(piece(1), hears, fails);
+      vi.advanceTimersByTime(SILENT - 1);
+      expect(last().told).toHaveLength(1);
+      vi.advanceTimersByTime(1 + PATIENCE);
+      expect([workers.length, workers[0]?.gone, jobIn(last())]).toEqual([2, true, piece(1)]);
+      answers(workers[0]);
+      expect(hears).not.toHaveBeenCalled();
+      answers();
+      vi.advanceTimersByTime(SILENT * 2);
+      expect([hears, fails].map((f) => f.mock.calls.length)).toEqual([1, 0]);
+    });
+    test("twice is enough: then the page hears it, once, and nothing stays behind", () => {
+      const fails = vi.fn();
+      lands.ask(piece(1), vi.fn(), fails);
+      last().says({ n: last().n, over: true, error: "first" });
+      expect(fails).not.toHaveBeenCalled();
+      last().says({ n: last().n, over: true, error: "second" });
+      vi.advanceTimersByTime(SILENT * 2);
+      expect(fails.mock.calls).toEqual([["second"]]);
+      expect(workers.map((w) => w.gone)).toEqual([true, true]);
+      // The browser starts none at all.
+      vi.stubGlobal(
+        "Worker",
+        class {
+          constructor() {
+            throw new Error("not here");
+          }
+        },
+      );
+      lands.ask(piece(1), vi.fn(), fails)();
+      expect(fails.mock.calls).toEqual([["second"], ["not here"]]);
+    });
+    test("after that the last worker does what was asked already, and goes", () => {
+      const [hears, fails] = [vi.fn(), vi.fn()];
+      lands.ask(piece(1), vi.fn(), fails);
+      last().says({ n: last().n, over: true, error: "first" });
+      lands.ask(piece(2), hears, vi.fn());
+      last().says({ n: last().n, over: true, error: "second" });
+      expect([fails.mock.calls.length, jobIn(last())]).toEqual([1, piece(2)]);
+      answers();
+      expect(hears).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(STAYS);
+      expect(workers.map((w) => w.gone)).toEqual([true, true, true]);
+    });
+    test("the browser starts a worker only the second time: that one can be dropped too", () => {
+      let starts = 0;
+      vi.stubGlobal(
+        "Worker",
+        class extends Told {
+          constructor() {
+            if (++starts === 1) throw new Error("not yet");
+            super();
+          }
+        },
+      );
+      const drop = lands.ask(piece(1), vi.fn(), vi.fn());
+      drop();
+      expect([starts, last().told.at(-1)]).toEqual([2, { drop: last().n }]);
+    });
+    test("what nobody needs is not asked again: before its turn, while it is busy, and the second time", () => {
+      const [hears, fails] = [vi.fn(), vi.fn()];
+      const first = lands.ask(piece(1), hears, fails);
+      lands.ask(piece(2), hears, fails)();
+      last().says({ n: last().n, over: true, error: "why" });
+      expect(jobIn(last())).toEqual(piece(1));
+      first();
+      answers();
+      vi.advanceTimersByTime((SILENT + PATIENCE) * 3);
+      expect(workers.flatMap((w) => w.told.filter((m) => "job" in m))).toHaveLength(2);
+      expect([hears, fails].map((f) => f.mock.calls.length)).toEqual([0, 0]);
+    });
   });
   test("somebody plays: on a phone it goes when it is done, and elsewhere it stays", () => {
     helper.stay();

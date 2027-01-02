@@ -23,8 +23,11 @@ type PolySet = Island["blocks"];
 
 /** Pixels along one side of a square, and metres along it from the closest by. Every next level is twice as wide. */
 const [PIXELS, CLOSEST, LEVELS] = [256, 128, 8];
-/** So many squares stay. A whole screen of the big map needs about twenty. */
-const KEEP = 64;
+/**
+ * So many squares stay, and every one that was used in the last pictures. A whole screen of the big map takes twenty to sixty on a phone, and
+ * more on a big screen. The small map uses the same ones, so they both count.
+ */
+const [KEEP, RECENT] = [64, 30];
 /** From so many pixels for a metre on, buildings are worth drawing. */
 const BUILT = 0.9;
 
@@ -106,7 +109,9 @@ const near = ({ x0, y0, side }: Part, x: number, y: number, more: number) =>
   x > x0 - more && x < x0 + side + more && y > y0 - more && y < y0 + side + more;
 
 export class Squares {
-  private readonly kept = new Map<string, HTMLCanvasElement>();
+  /** The one that was used last is at the end. `used`: in which picture that was. */
+  private readonly kept = new Map<string, { square: HTMLCanvasElement; used: number }>();
+  private pictures = 0;
   private readonly boxes = new Map<PolySet, Float32Array>();
   constructor(readonly city: City) {}
 
@@ -121,6 +126,7 @@ export class Squares {
     top: number,
     k: number,
   ): boolean {
+    this.pictures++;
     c.fillStyle = INK.sea;
     c.fillRect(0, 0, wide, high);
     // The first level that is sharp enough. A bit less than that nobody sees.
@@ -138,7 +144,7 @@ export class Squares {
           Math.round(((j + 1) * side - top) * k),
         ];
         const key = `${level} ${i} ${j}`;
-        let square = this.kept.get(key);
+        let square = this.find(key);
         if (!square && !made) {
           made = true;
           square = this.make({ x0: i * side, y0: j * side, side, sharp: PIXELS / side });
@@ -161,17 +167,29 @@ export class Squares {
     for (let i = Math.floor(left / side); i * side < left + wide; i++) {
       for (let j = Math.floor(top / side); j * side < top + high; j++) {
         const key = `${up} ${i} ${j}`;
-        if (this.kept.has(key)) continue;
+        if (this.find(key)) continue;
         this.keep(key, this.make({ x0: i * side, y0: j * side, side, sharp: PIXELS / side }));
         return true;
       }
     }
     return false;
   }
+  /** That square, when it is there. It is used now, so it goes behind all others. */
+  private find(key: string): HTMLCanvasElement | null {
+    const own = this.kept.get(key);
+    if (!own) return null;
+    this.kept.delete(key);
+    this.kept.set(key, own);
+    own.used = this.pictures;
+    return own.square;
+  }
   private keep(key: string, square: HTMLCanvasElement) {
-    this.kept.set(key, square);
-    const [oldest] = this.kept.keys();
-    if (this.kept.size > KEEP && oldest !== undefined) this.kept.delete(oldest);
+    this.kept.set(key, { square, used: this.pictures });
+    for (const [oldest, { used }] of this.kept) {
+      // One that is on a screen never goes for another: then that one is missing in the next picture, and the map would never be done.
+      if (this.kept.size <= KEEP || used > this.pictures - RECENT) break;
+      this.kept.delete(oldest);
+    }
   }
   /** Until a square is there: the same spot out of one from further away. */
   private blurred(
@@ -187,7 +205,7 @@ export class Squares {
     for (let up = 1; level + up < LEVELS; up++) {
       const times = 2 ** up;
       const [a, b] = [Math.floor(i / times), Math.floor(j / times)];
-      const square = this.kept.get(`${level + up} ${a} ${b}`);
+      const square = this.find(`${level + up} ${a} ${b}`);
       if (!square) continue;
       const size = PIXELS / times;
       const [sx, sy] = [(i - a * times) * size, (j - b * times) * size];

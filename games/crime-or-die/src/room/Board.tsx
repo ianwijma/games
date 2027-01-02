@@ -38,7 +38,7 @@ import type { Answer } from "./cityworker";
 import { mapAtStart } from "./config";
 import { floats, Gains } from "./gains";
 import type { Action } from "./head";
-import { helper } from "./helper";
+import { helper, landHelper } from "./helper";
 import { useJobCall } from "./jobcall";
 import { cityName, isOld } from "./levels";
 import { useUnread } from "./news";
@@ -118,7 +118,7 @@ export function Board(props: Props) {
     }
     own.view.canDraw().catch(fails);
     own.flashes = keptFlashes() ?? own.flashes;
-    own.view.shores.help = helper.lands;
+    own.view.shores.help = landHelper;
     setPage(own);
     // The browser can take the graphics memory back at any moment. The city is still here, so the game goes
     // on. If that fails: the room is still there after a reload, and so is this player.
