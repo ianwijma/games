@@ -282,10 +282,10 @@ test("a train takes a car along, and glass flies when that is hard", () => {
   const car = make("merrow", 0.6);
   expect(town.rammed(car)).toBe(0);
   const grinds = vi.spyOn(town, "grinds").mockImplementation(() => {});
-  /** One that is there now. `long`: and a moment ago too, so this is its side. */
+  /** Its front is two metres past the car. `isLong`: there is more of it, so this is its side. */
   let [v, isLong] = [0, false];
-  const over = vi.fn((_x: number, _y: number, time: number) =>
-    time === flow.time || isLong
+  const over = vi.fn((x: number, y: number, _time: number) =>
+    isLong || (x - car.x) * 0.6 + (y - car.y) * 0.8 < 2
       ? { x: car.x - 3, y: car.y, vx: v * 0.6, vy: v * 0.8, high: 0 }
       : null,
   );

@@ -15,10 +15,10 @@ const [STANDS, BLOW] = [1.5, 2.5];
 /** Damage for every metre per second, how much faster than the train a car flies off, and how fast aside. */
 const [HARM, FASTER, ASIDE] = [3.1, 1.08, 4.5];
 /**
- * Metres of a train that are its nose, counted from who meets it, and the most seconds to look back. Who was still beside the train when it
- * was so many metres of their own way ago meets its side. Before its nose there was no train beside them yet.
+ * Metres of a train that are its nose, or its back: as far as somebody can be in it when they are found there, one step after they met. And
+ * how far its round front comes before its side.
  */
-const [NOSE, BACK_THEN] = [2.6, 1];
+const [NOSE, ROUND] = [2.6, 1.75];
 /**
  * Along its side. Damage for every metre that it slides past them. Metres per second that it pulls them along in a second, how much of that
  * turns them, and how fast they turn at most. Which part of how fast they came they go back with, and how fast at least.
@@ -61,6 +61,22 @@ function scrapes(train: Passes, car: Loose, x: number, y: number): number {
 }
 
 /**
+ * Whether a car that touches a train there touches its side. Its nose comes at who is slower than the train, and who is faster comes at its
+ * back, or cuts across its nose. So there has to be more of the train on that side of them.
+ */
+function isSide(trains: Trains, train: Passes, car: Loose, x: number, y: number, time: number) {
+  const v = Math.hypot(train.vx, train.vy);
+  const [ux, uy] = [train.vx / v, train.vy / v];
+  const isSlower = car.vx * ux + car.vy * uy <= v;
+  // Asked on the middle of its track, because its edge is not quite straight.
+  const along = (x - train.x) * ux + (y - train.y) * uy;
+  return (isSlower ? [NOSE] : [-NOSE, ROUND]).every((far) => {
+    const [mx, my] = [train.x + ux * (along + far), train.y + uy * (along + far)];
+    return trainAt(trains, mx, my, car.h, time) !== null;
+  });
+}
+
+/**
  * A train runs into a car, and takes it along, or the car drives into its side. How hard that is, in metres per second. 0: no train touches
  * it, or it only scrapes.
  */
@@ -76,17 +92,6 @@ export function takesAlong(trains: Trains, car: Loose, time: number): number {
   }
   if (!train) return 0;
   const { vx, vy } = train;
-  if (!isStanding(train)) {
-    // As the train sees it: where were they a moment ago, when the two had moved `NOSE` metres less past each other?
-    const v2 = vx * vx + vy * vy;
-    const slips = Math.abs((vx - car.vx) * vx + (vy - car.vy) * vy) / Math.sqrt(v2);
-    const ago = Math.min(BACK_THEN, NOSE / Math.max(slips, 0.1));
-    const [ox, oy] = [x - car.vx * ago, y - car.vy * ago];
-    // Asked on the middle of its track, because its edge is not quite straight.
-    const along = ((ox - train.x) * vx + (oy - train.y) * vy) / v2;
-    const [mx, my] = [train.x + vx * along, train.y + vy * along];
-    if (trainAt(trains, mx, my, car.h, time - ago)) return scrapes(train, car, x, y);
-  }
   if (isStanding(train)) {
     // Back to where it came from.
     const v = speedOf(car);
@@ -94,6 +99,7 @@ export function takesAlong(trains: Trains, car: Loose, time: number): number {
     [car.vx, car.vy] = [-car.vx * 0.25, -car.vy * 0.25];
     return v > BLOW ? v : 0;
   }
+  if (isSide(trains, train, car, x, y, time)) return scrapes(train, car, x, y);
   const hard = Math.hypot(vx - car.vx, vy - car.vy);
   // It is on its way already.
   if (hard < BLOW) return 0;

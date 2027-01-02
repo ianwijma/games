@@ -422,7 +422,7 @@ describe("before a train", () => {
     }
   });
 
-  test("what is its nose and what its side follows from how they came in, however slow it goes (feedback 363)", () => {
+  test("what is its nose and what its side is the same however fast they go, and wherever they come from (feedback 363)", () => {
     /** A straight train of eighty metres that goes to the right, so fast. Its front is at 0 when the clock is. */
     const straight = (v: number) => ({
       over: (x: number, y: number, now: number) => {
@@ -462,8 +462,22 @@ describe("before a train", () => {
             }
           }
         }
-        // It catches up with who drives the same way.
-        if (v > 10) expect(meets(v, [20, 0], [v - 8, 0], late)?.isNose, `from behind, ${what}`).toBe(true);
+        // It catches up with who drives the same way, and who drives into the back of it is no better off.
+        if (v > 10) {
+          expect(meets(v, [20, 0], [v - 8, 0], late)?.isNose, `from behind, ${what}`).toBe(true);
+        }
+        expect(meets(v, [-100, 0], [v + 9, 0], late)?.isNose, `into its back, ${what}`).toBe(true);
+        // Faster than the train, and then across right in front of it: the round of its nose clips them, half a metre ahead of its side.
+        const [far, aside] = [18, 8];
+        const dir = Math.atan2(-aside, v + far);
+        const until = (9 + Math.sin(dir) * 1.848 - 1.68) / aside;
+        const across = meets(
+          v,
+          [0.5 - Math.cos(dir) * 1.848 - far * until, 9],
+          [v + far, -aside],
+          late,
+        );
+        expect(across?.isNose, `across its nose, ${what}`).toBe(true);
         // Into its side, straight on and at a slant, halfway along it.
         for (const own of [5, 12]) {
           for (const slant of [0, 0.7, -0.7]) {
@@ -474,6 +488,28 @@ describe("before a train", () => {
           }
         }
       }
+    }
+  });
+
+  test("its side is its side in a curve too, also for who drives along with it (feedback 363)", () => {
+    /** One of eighty metres on a round track of 200 metres, at 37 metres per second. Its front is at (200, 0) when the clock is at 0. */
+    const [wide, v] = [200, 37];
+    const round = {
+      over: (x: number, y: number, now: number) => {
+        const behind = v * now - Math.atan2(y, x) * wide;
+        if (Math.abs(Math.hypot(x, y) - wide) > 1.75 || behind < 0 || behind > 80) return null;
+        const [ux, uy] = [x / Math.hypot(x, y), y / Math.hypot(x, y)];
+        return { x: ux * wide, y: uy * wide, vx: -uy * v, vy: ux * v, high: -5 };
+      },
+    };
+    for (const along of [v, v - 2, v + 2, 12, 0]) {
+      const car = {
+        // On the outside of the curve, halfway along it, and into it at eight metres per second.
+        ...{ x: wide + 1.7, y: 0, h: -5, dir: Math.PI / 2, vx: -8, vy: along, vh: 0, spin: 0 },
+        ...{ long: 4.4, wide: 1.9, mass: 1300, damage: 0 },
+      } as unknown as Loose;
+      expect(takesAlong(round as never, car, 40 / v), `${along}`).toBeCloseTo(8, 6);
+      expect(car.damage, `${along}`).toBeLessThan(20);
     }
   });
 
