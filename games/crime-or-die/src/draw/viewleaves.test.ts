@@ -106,8 +106,8 @@ describe("the leaves of a jungle", () => {
       const bind = vi.spyOn(gl, "bindBuffer");
       studio.shoot();
       const many = sub.mock.invocationCallOrder.filter((when) => {
-        const before = bind.mock.invocationCallOrder.findLastIndex((b) => b < when);
-        return buffers.has(bind.mock.calls[before]?.[1] as WebGLBuffer);
+        const before = bind.mock.invocationCallOrder.filter((b) => b < when).length;
+        return buffers.has(bind.mock.calls[before - 1]?.[1] as WebGLBuffer);
       }).length;
       sub.mockRestore();
       bind.mockRestore();

@@ -13,6 +13,7 @@ import { NEAR } from "./pathnews";
 import { Page } from "./testroom";
 import { openSea, pose } from "./testsea";
 import { NEUTRAL, type Report } from "./wire";
+import { isReport } from "./wire/report";
 
 /** What the runtime takes for one player at a time, and the most that one message may be: `AREA_WINDOW_BYTES` and `AREA_PIECE_BYTES`. */
 const [BUDGET, MOST] = [16_384, 8_192];
@@ -149,6 +150,14 @@ describe("what a page cuts itself", () => {
     expect(b.mirror.paths.isCut(x, y)).toBe(true);
     // Who heard it from the owner's device does not say it again.
     expect(b.mirror.reports).toEqual([]);
+  });
+
+  test("never says that it is wider than the owner's device believes, or all they say after it would be refused too", () => {
+    const { a } = onWild();
+    a.mirror.paths.cut(middle.x, middle.y, 40);
+    expect(a.mirror.reports).toEqual([["path", middle.x, middle.y, 12]]);
+    expect(a.mirror.reports.every(isReport)).toBe(true);
+    expect(a.mirror.paths.isCut(middle.x + 9, middle.y)).toBe(false);
   });
 });
 
