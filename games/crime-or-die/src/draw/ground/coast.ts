@@ -14,7 +14,7 @@ const minus = (a: [number, number], b: [number, number]): [number, number] => [
 ];
 
 /**
- * Per kind of shore, in the order of `SHORE`: the ground behind the sand and rock, what covers the
+ * Per kind of shore, in the order of `SHORE` with `FIELD_EDGE` behind it: the ground behind the sand and rock, what covers the
  * drop to the water, how far out the water stays shallow, and how clearly you see that.
  */
 export const SHORE_LOOK: {
@@ -31,6 +31,8 @@ export const SHORE_LOOK: {
   { back: SURFACE.grass, face: SURFACE.cliff, shallow: 28, clear: 170, foam: 8 },
   { back: SURFACE.grass, face: SURFACE.rock, shallow: 30, clear: 160, foam: 5 },
   { back: SURFACE.reeds, face: SURFACE.mud, shallow: 70, clear: 200, foam: 0 },
+  // `FIELD_EDGE`: no water here. What lies behind this line is for the land to draw.
+  { back: SURFACE.grass, face: SURFACE.grass, shallow: 0, clear: 0, foam: 0 },
 ];
 
 /** The island before anything is built: the water's edge and one big slab of asphalt. */

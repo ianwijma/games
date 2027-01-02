@@ -5,6 +5,7 @@ import { MAKER } from "../map/link";
 import { PRESETS } from "../map/presets";
 import { type Harbours, harboursOf, withQuays } from "../map/quays";
 import { defaults, type Settings, ZONES } from "../map/settings";
+import { FIELD_EDGE } from "../map/towngate";
 import type { City, Island } from "../map/types";
 import { LevelError, type Trouble } from "./error";
 import { type Level, levelFile, openLevel, packLevel, START } from "./level";
@@ -121,6 +122,18 @@ describe("a level file", () => {
     const city = testCity();
     (city.islands[0] as Island).spots[0] = 99;
     await expect(packLevel(city, { name: "Changed", settings: {} })).rejects.toThrow(LevelError);
+  });
+
+  test("a town in the middle of a land cannot be saved, and says so", async () => {
+    const city = testCity();
+    const island = city.islands[0] as Island;
+    island.gates = [{ kind: "road", x: 0, y: 900, road: 1 }];
+    const about = { name: "Inland", settings: {} };
+    await expect(packLevel(city, about)).rejects.toThrow("A town in the middle of a land");
+    // Without that the edge alone is enough to stop it: no file has a name for that number.
+    delete island.gates;
+    island.shoreKind.fill(FIELD_EDGE);
+    await expect(packLevel(city, about)).rejects.toThrow(LevelError);
   });
 
   test.each([

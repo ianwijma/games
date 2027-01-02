@@ -3,10 +3,11 @@
  * lanes in both directions. A junction knows every way over it. Both are worked out when somebody comes
  * near, so a very big map costs nothing extra.
  */
+import { finish } from "../map/bites";
 import { Ways } from "../map/network";
 import { onMap } from "../map/stations";
 import { heightAt } from "../map/terrain";
-import { DIRT_ROAD, TRAIL_HALF, trailsIn } from "../map/trails";
+import { DIRT_ROAD, TRAIL_HALF, trailsIn, trailsInBites } from "../map/trails";
 import { type City, LEG_STRIDE, type Network, ROAD, type Station } from "../map/types";
 import { type Below, feetOf, layHighway } from "./highways";
 import type { Arm, Junction, Lane, Stretch, Turn } from "./lanes";
@@ -38,6 +39,8 @@ const TRAMS = 3.25;
 /** The zebra lies between the corner and where you stop. */
 const ZEBRA = 5.4;
 const CELL = 80;
+/** So many pieces of road in one bite. */
+const BITE = 400;
 
 /** Things sorted into squares, to find the ones near a spot. */
 class Near<T> {
@@ -170,14 +173,35 @@ export class Roads {
   /** Where trams run on the street, in points a few metres apart. */
   private readonly rails = new Near<{ x: number; y: number; dx: number; dy: number }>();
 
-  constructor(readonly city: City) {
+  /** `lays`: false is only for `inBites`, which puts the roads down itself. */
+  constructor(
+    readonly city: City,
+    lays = true,
+  ) {
+    if (lays) finish(this.lays());
+  }
+  /** The same as `new Roads`, a bit at a time. */
+  static *inBites(city: City): Generator<void, Roads> {
+    const own = new Roads(city, false);
+    yield* own.lays();
+    return own;
+  }
+
+  private *lays(): Generator<void> {
+    const { city } = this;
+    // The network needs these. They are remembered, and each island takes a while.
+    for (const island of city.islands) yield* trailsInBites(city, island);
     const { net, halves } = wholeNetwork(city);
-    this.link(new Ways(net), halves);
+    yield;
+    const ways = new Ways(net);
+    yield;
+    yield* this.link(ways, halves);
     for (const p of postsOf(city)) {
       const r = p.long + p.wide;
       this.posts.add(p.x - r, p.y - r, p.x + r, p.y + r, p);
     }
     for (const { transit } of city.islands) {
+      yield;
       for (const { system, path } of transit.lines) {
         if (system !== "tram") continue;
         for (let i = 0; i + 3 < path.length; i += 2) {
@@ -205,7 +229,12 @@ export class Roads {
         }
       }
     }
-    for (const { viaducts } of city.islands) for (const v of viaducts) layHighway(v, this.below());
+    for (const { viaducts } of city.islands) {
+      for (const v of viaducts) {
+        yield;
+        layHighway(v, this.below());
+      }
+    }
   }
 
   /** What a highway on legs needs from the roads below it. */
@@ -260,7 +289,7 @@ export class Roads {
   private readonly ups = new Map<number, Lane[][]>();
 
   /** Cuts the network at its junctions. Roads that end nowhere are left out: nobody turns round there. */
-  private link(ways: Ways, halves: Float32Array) {
+  private *link(ways: Ways, halves: Float32Array): Generator<void> {
     const pieces = halves.length;
     const open = new Uint8Array(pieces).fill(1);
     const degree = new Int32Array(ways.count);
@@ -287,6 +316,7 @@ export class Roads {
     const raw: Raw[] = [];
     const seen = new Uint8Array(pieces);
     for (let k = 0; k < ways.count; k++) {
+      if (k % BITE === 0) yield;
       if ((degree[k] as number) < 3) continue;
       for (const start of ways.of(k)) {
         if (open[start] === 0 || seen[start] === 1) continue;
@@ -336,7 +366,8 @@ export class Roads {
       if (!members[id]?.includes(k)) members[id]?.push(k);
       return id;
     };
-    for (const r of raw) {
+    for (const [n, r] of raw.entries()) {
+      if (n % BITE === 0) yield;
       const ends: [number, number] = [idOf(r.a), idOf(r.b)];
       // A short piece within one junction is no road of its own.
       if (ends[0] === ends[1] && r.long < 90) continue;
@@ -352,6 +383,7 @@ export class Roads {
       this.spots.push({ x, y, arms: [] });
     }
     for (const s of this.stretches) {
+      if (s.id % BITE === 0) yield;
       this.spots[s.ends[0]]?.arms.push([s, 0]);
       this.spots[s.ends[1]]?.arms.push([s, 1]);
       const { x, y } = s.line;

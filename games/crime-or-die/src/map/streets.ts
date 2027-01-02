@@ -180,8 +180,10 @@ function zoneOf(
   give(5, share(5), port);
   give(6, share(6), (c) => turn(c.angle, plan.leisure) * 0.6 + (1 - c.far) * 1.8);
   // The land begins where the city stops: as far from the centre as can be, and rather in the hills.
-  // What lies round the towns is a part of it.
-  hand(free, 7, (total * share(7)) / 100 - belt, (c) => hills(c) * 0.5 + (1 - c.off / most) * 1.4);
+  // What lies round the towns is a part of it. Without a sea it lies all round, so there it is the way to the edge that counts.
+  hand(free, 7, (total * share(7)) / 100 - belt, (c) =>
+    plan.gates ? 1 - c.far : hills(c) * 0.5 + (1 - c.off / most) * 1.4,
+  );
   give(
     PARKS,
     share(PARKS) * 0.5,

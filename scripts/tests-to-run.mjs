@@ -62,6 +62,7 @@ const LOOKS = {
   "src/scenes/pictures/serve.mjs": [],
   "src/scenes/pictures/shoot.mjs": [],
   // They read with `new URL("…", import.meta.url)` only, and that is followed.
+  "cli/page.test.ts": [],
   "cli/split.test.ts": [],
   "src/casino/cans.test.ts": [],
   "src/casino/claw.test.ts": [],

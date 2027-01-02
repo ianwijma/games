@@ -1,5 +1,6 @@
 /** Step 1: the name of an island, its coast and its sides. */
 import { layShoreline, RAYS, type Sides } from "./coast";
+import { asideFor, gatesIn, layFieldEdge, runThrough, towards } from "./fieldedge";
 import { atan2, clamp, cos, Rng, ringNoise, sin, TAU, turn } from "./num";
 import type { RoadPlan } from "./onplan";
 import { type Plan, rayAt } from "./plan";
@@ -47,7 +48,9 @@ export function shape(
   const lobes = Math.round(numberOf(settings, "coast-lobes"));
   const lobeSize = tame("coast-lobe-size", 13);
   const rough = tame("coast-roughness", 6);
-  const bay = tame("harbour-depth", 18);
+  /** Of a town in the middle of a land. Only the first island is one, and then it is the only one. */
+  const gates = index === 0 ? gatesIn(settings) : null;
+  const bay = gates ? 0 : tame("harbour-depth", 18);
   const bayWidth = (numberOf(settings, "harbour-width") / 360) * TAU;
   const anywhere = rng.range(0, TAU);
   const bayAt = dock ?? sideOf(settings, "harbour-side") ?? anywhere;
@@ -90,14 +93,19 @@ export function shape(
   }
   const scale = size / Math.max(x1 - x0, y1 - y0);
   for (let i = 0; i < RAYS; i++) radius[i] = (radius[i] as number) * scale;
+  /** Where the gates lie, seen from a spot in the town. */
+  const aims = (x: number, y: number) => gates?.map((g) => towards(g, x, y)) ?? [];
+  runThrough(radius, aims(0, 0));
   // Everything on an island is laid out from its city centre: roads, rivers and areas. So when that lies
   // somewhere else, the coast is measured again from there, and all of it follows.
   const place = theme < 0 ? cityPlace(settings, bayAt, new Rng(seed, 17, index)) : null;
   let working = bayAt;
+  let [cx, cy] = [0, 0];
   if (place !== null) {
     const away = numberOf(settings, "downtown-away") / 100;
-    const far = rayAt(radius, place) * away;
-    const [cx, cy] = [cos(place) * far, sin(place) * far];
+    const wanted = rayAt(radius, place) * away;
+    const far = gates ? asideFor(gates, place, wanted) : wanted;
+    [cx, cy] = [cos(place) * far, sin(place) * far];
     const bay = rayAt(radius, bayAt);
     working = atan2(sin(bayAt) * bay - cy, cos(bayAt) * bay - cx);
     radius.set(seenFrom(radius, cx, cy));
@@ -115,10 +123,14 @@ export function shape(
     hills: working + side * rng.range(1.3, 1.9),
     ...(dock !== undefined && { dock: true }),
   };
-  const coast = layShoreline(settings, seed, index, radius, mean, sides, theme);
+  const coast = gates
+    ? layFieldEdge(radius, mean, aims(cx, cy))
+    : layShoreline(settings, seed, index, radius, mean, sides, theme);
   const roads: RoadPlan = { kind: "none", shapes: [], whole: emptyPoly(), loop: 0 };
   const later = { anchors: [], roads, routes: [], airport: null, hill: null, towns: [] };
-  return { ...sides, index, name: "", x: 0, y: 0, coast, theme, mean, ...later };
+  const plan = { ...sides, index, name: "", x: 0, y: 0, coast, theme, mean, ...later };
+  // Everywhere else 0, 0 is the city centre. Here it stays the middle of the town, because the land counts from there.
+  return gates ? { ...plan, x: cx, y: cy, gates } : plan;
 }
 
 /**

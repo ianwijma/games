@@ -42,7 +42,7 @@ import { frontKey, piecesOf } from "../shops/pieces";
 import { unitsOf } from "../shops/units";
 import { warehouseFloor, warehouseOf, warehouseRoom } from "../shops/warehouse";
 import { type AlleyItem, alleysOf } from "../traffic/alleys";
-import { type Fence, fencesOf } from "../traffic/fences";
+import { type Fence, fencesInBites, fencesOf } from "../traffic/fences";
 import { drawAlleyItem } from "./alleys";
 import { drawFlotsam } from "./beaches";
 import { type Bed, bedsOf, drawBed } from "./beds";
@@ -257,9 +257,13 @@ export interface PatchEntry {
 }
 export type PatchIndex = Map<string, PatchEntry>;
 
-export function indexPatches(city: City): PatchIndex {
+/** So many things on the map in one bite. */
+const BITE = 500;
+export const indexPatches = (city: City): PatchIndex => finish(patchesInBites(city));
+/** The same, a bit at a time. */
+export function* patchesInBites(city: City): Generator<void, PatchIndex> {
   const index: PatchIndex = new Map();
-  city.islands.forEach((island, n) => {
+  for (const [n, island] of city.islands.entries()) {
     const entry = (x: number, y: number) => {
       const key = `${Math.floor(x / THING_PATCH)},${Math.floor(y / THING_PATCH)}`;
       let patch = index.get(key);
@@ -283,6 +287,7 @@ export function indexPatches(city: City): PatchIndex {
     for (const what of ["blocks", "lots"] as const) {
       const set = island[what];
       for (let i = 0; i < set.kind.length; i++) {
+        if (i % BITE === 0) yield;
         const p = set.start[i] as number;
         const { patch, part } = entry(set.xy[p * 2] as number, set.xy[p * 2 + 1] as number);
         part[what].push(i);
@@ -298,6 +303,7 @@ export function indexPatches(city: City): PatchIndex {
       ),
     );
     for (let b = 0; b < island.buildingKind.length; b++) {
+      if (b % BITE === 0) yield;
       const design = DESIGNS[island.buildingKind[b] as number];
       const { name = "" } = design ?? {};
       const other =
@@ -310,6 +316,7 @@ export function indexPatches(city: City): PatchIndex {
       reach(patch, x, y);
     }
     for (let s = 0; s < island.spotKind.length; s++) {
+      if (s % BITE === 0) yield;
       const [x, y] = [
         island.spots[s * SPOT_STRIDE] as number,
         island.spots[s * SPOT_STRIDE + 1] as number,
@@ -318,7 +325,7 @@ export function indexPatches(city: City): PatchIndex {
       part.spots.push(s);
       reach(patch, x, y);
     }
-  });
+  }
   /** The patch where something with these points begins, made big enough for all of them. */
   const patchOf = (xs: readonly number[], ys: readonly number[], own?: string): PatchEntry => {
     const [x, y] = [xs[0] as number, ys[0] as number];
@@ -332,7 +339,9 @@ export function indexPatches(city: City): PatchIndex {
     [patch.x1, patch.y1] = [Math.max(patch.x1, ...xs), Math.max(patch.y1, ...ys)];
     return patch;
   };
-  for (const f of fencesOf(city).all) {
+  const fences = yield* fencesInBites(city);
+  for (const [n, f] of fences.all.entries()) {
+    if (n % BITE === 0) yield;
     const patch = patchOf([f.x, f.x + f.dx * f.long], [f.y, f.y + f.dy * f.long]);
     patch.fences ??= [];
     patch.fences.push(f);
@@ -342,18 +351,22 @@ export function indexPatches(city: City): PatchIndex {
     patch.beds ??= [];
     patch.beds.push(b);
   }
+  yield;
   for (const bay of baysOf(city)) {
+    yield;
     for (const f of flotsamOf(city, bay)) {
       const patch = patchOf([f.x], [f.y]);
       patch.flotsam ??= [];
       patch.flotsam.push(f);
     }
   }
+  yield;
   for (const m of mooringsOf(city)) {
     const patch = patchOf([m.x], [m.y]);
     patch.moorings ??= [];
     patch.moorings.push(m);
   }
+  yield;
   // Only where the alleys are. What is in them is worked out with the patch.
   for (const s of alleysOf(city).strips) {
     for (let i = Math.floor(s.x0 / THING_PATCH); i <= Math.floor(s.x1 / THING_PATCH); i++) {

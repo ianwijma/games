@@ -5,23 +5,32 @@
  * **Another kind of work:** what it is asked in `Job`, what it says in `Answer`, and a line in `does`. Long work asks `goesOn` after every
  * piece, or nobody can stop it.
  */
+import { type Given, Lister, memoryIn } from "../draw/lister";
 import { checkStart, type Level, LevelError, openLevel, START } from "../level/index";
-import { generate } from "../map/generate";
+import { generate, stepsOf } from "../map/generate";
 import type { Settings } from "../map/settings";
 import type { Step } from "../map/types";
 import { keepCity } from "./levels";
 
-type Make = { make: Settings };
+/**
+ * `with`: what the page gets along with the city, so it does not have to make that itself. "lists" is all that `CityView.adds` takes, for who
+ * draws it. "harbours" is only what `withQuays` takes.
+ */
+type Make = { make: Settings; with?: "lists" | "harbours" };
 type Open = { open: Blob };
+/** First the level, and then what goes along with each step that `stepsOf` makes of its city. */
+type OpenToDraw = { open: Blob; with: "lists" };
 /** Makes the city with this map code once more, and keeps its file: see `room/levels.ts`. */
 type Keep = { keep: Settings; code: string };
-export type Job = Make | Open | Keep;
-/** What it says to a job. To `make` once for every step, to the others once. */
+export type Job = Make | Open | OpenToDraw | Keep;
+/** What it says to a job. To `make` once for every step. `ms`: how long making or opening it took, without what goes along. */
 export type Answer<J extends Job = Job> = J extends Make
-  ? { step: Step; ms: number }
-  : J extends Open
-    ? { level: Level; ms: number }
-    : { kept: boolean };
+  ? { step: Step; ms: number; given?: Given }
+  : J extends OpenToDraw
+    ? { level: Level; ms: number } | { given: Given }
+    : J extends Open
+      ? { level: Level; ms: number }
+      : { kept: boolean };
 
 /** One job at a time, each with a number of its own. `drop`: nobody waits for that one any more. */
 export type ToWorker = { n: number; job: Job } | { drop: number };
@@ -52,31 +61,58 @@ function buffersIn(value: unknown, out: ArrayBuffer[] = []): ArrayBuffer[] {
   return out;
 }
 
-async function make(settings: Settings, { says, goesOn, ms }: Turn) {
+async function make({ make: settings, with: more }: Make, { says, goesOn, ms }: Turn) {
+  if (!more) {
+    for (const step of generate(settings)) {
+      // The biggest part of a map goes over without a copy, or a phone runs out of memory.
+      says({ step, ms: ms() }, step.type === "built" ? buffersIn(step.built) : []);
+      if (!(await goesOn())) return;
+    }
+    return;
+  }
+  // What goes along with the last part follows from the whole city. So here that stays until the end, and the page gets a copy.
+  const lister = new Lister(more === "lists");
+  let extra = 0;
   for (const step of generate(settings)) {
-    // The biggest part of a map goes over without a copy, or a phone runs out of memory.
-    says({ step, ms: ms() }, step.type === "built" ? buffersIn(step.built) : []);
+    const made = ms();
+    if (!(await goesOn())) return;
+    const given = lister.add(step);
+    says({ step, ms: made - extra, given }, memoryIn(given));
+    extra += ms() - made;
     if (!(await goesOn())) return;
   }
 }
 
-async function open(file: Blob, { says, goesOn, ms }: Turn) {
+/** What goes along with every step of a city that the page has already. */
+async function lists(city: Level["city"], { says, goesOn }: Turn) {
+  const lister = new Lister();
+  for (const step of stepsOf(city)) {
+    if (!(await goesOn())) return;
+    const given = lister.add(step);
+    says({ given }, memoryIn(given));
+  }
+}
+
+async function open(file: Blob, toDraw: boolean, turn: Turn) {
+  const { says, goesOn, ms } = turn;
+  let level: Level;
   try {
     // Someone can pick a film of a few gigabytes. The first bytes already say that it is no level.
     checkStart(new Uint8Array(await file.slice(0, START).arrayBuffer()));
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!(await goesOn())) return;
-    const level = await openLevel(bytes);
-    says({ level, ms: ms() }, buffersIn(level.city));
+    level = await openLevel(bytes);
   } catch (error) {
     // Whatever else goes wrong with a file is about reading it, and the browser says that its own way.
     throw error instanceof LevelError ? error : new Error("This file could not be read.");
   }
+  says({ level, ms: ms() }, toDraw ? [] : buffersIn(level.city));
+  if (toDraw) await lists(level.city, turn);
 }
 
 async function does(job: Job, turn: Turn) {
-  if ("make" in job) await make(job.make, turn);
-  else if ("open" in job) await open(job.open, turn);
+  if ("make" in job) await make(job, turn);
+  else if ("open" in job) await open(job.open, "with" in job, turn);
   else turn.says({ kept: await keepCity(job.keep, job.code, turn.goesOn) });
 }
 

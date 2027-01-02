@@ -1,5 +1,6 @@
 /** What drives on the lines: trams, elevated trains, the metro and buses, each with its timetable. */
 import type { Rgb as Colour } from "../drive/vehicles";
+import { finish } from "../map/bites";
 import { boardOf, titleOf } from "../map/board";
 import { floorOfLine, isSeen } from "../map/floors";
 import type { Run, Sails, Timetable } from "../map/journey";
@@ -117,11 +118,16 @@ export class Rides implements Timetable, Vehicles {
 
   /** Adds the lines of the next island. Without the bridges no bus goes over them. */
   add(t: Transit, terrain: Terrain, bridges: readonly Bridge[] = []) {
+    finish(this.adds(t, terrain, bridges));
+  }
+  /** The same, line by line. */
+  *adds(t: Transit, terrain: Terrain, bridges: readonly Bridge[] = []): Generator<void> {
     const island = this.islands++;
     this.names[island] = t.stops.map((s) => s.name);
-    t.lines.forEach((line, index) => {
+    for (const [index, line] of t.lines.entries()) {
+      yield;
       const plan = planOf(t, line);
-      if (!plan) return;
+      if (!plan) continue;
       const { system } = line;
       const { own: time } = plan;
       const names = boardOf(t, line.stops[0] as number).lines.find((l) => l.line === index)?.stops;
@@ -147,7 +153,7 @@ export class Rides implements Timetable, Vehicles {
         const half = this.halfAt(this.services, service);
         if (half) this.join(half, service, t.every[system]);
       }
-    });
+    }
   }
 
   /** Another line of the same kind that ends at the same spot at sea, and has no other half yet. */

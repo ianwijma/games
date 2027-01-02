@@ -3,9 +3,11 @@
  * is the same in one that made others before, and that a dropped job stops. With the pages that use it: `maker/making.test.tsx`.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { packLevel } from "../level/index";
-import { Assembly, makeCity } from "../map/generate";
+import type { Given } from "../draw/lister";
+import { type Level, packLevel } from "../level/index";
+import { Assembly, makeCity, stepsOf } from "../map/generate";
 import { PRESETS } from "../map/presets";
+import { harboursOf, withQuays } from "../map/quays";
 import { defaults, type Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { PLAIN } from "../play/testspot";
@@ -256,6 +258,53 @@ describe("the worker", () => {
     }
     expect(made.map((city) => city?.code)).toEqual(all.map((s) => makeCity(s).code));
     expect(made[4]).toEqual(made[0]);
+  });
+  test("who draws it gets the lists and the harbours along, with the same city", async () => {
+    const own = withQuays(makeCity(SMALL));
+    await serves({ data: { n: 1, job: { make: SMALL, with: "lists" } } });
+    const all = said.flatMap((m) =>
+      "says" in m ? [m.says as Answer<{ make: Settings; with: "lists" }>] : [],
+    );
+    expect(cityIn(said)).toEqual(makeCity(SMALL));
+    expect(all.every(({ given }) => given?.lists)).toBe(true);
+    const harbours = all.map(({ given }) => given?.harbours);
+    expect(harbours.slice(0, -1).every((h) => h === undefined)).toBe(true);
+    expect(harbours.at(-1)).toEqual(harboursOf(own));
+    said = [];
+    await serves({ data: { n: 2, job: { make: SMALL, with: "harbours" } } });
+    expect(withQuays(cityIn(said) as City, lastGiven().harbours)).toEqual(own);
+    expect(lastGiven().lists).toBeUndefined();
+  });
+  /** What came along with the last part. */
+  const lastGiven = (): Given => {
+    const all = said.flatMap((m) => ("says" in m ? [m.says as { given?: Given }] : []));
+    return all.at(-1)?.given ?? {};
+  };
+  test("a level from a file, for who draws it: first the city, and then what goes along with each part of it", async () => {
+    const whole = makeCity(SMALL);
+    const level = await packLevel(whole, { name: "Small", settings: SMALL });
+    const open = new Blob([level as BlobPart]);
+    await serves({ data: { n: 1, job: { open, with: "lists" } } });
+    expect(said.at(-1)).toEqual({ n: 1, over: true });
+    const [first, ...rest] = said.flatMap((m) => ("says" in m ? [m.says] : []));
+    const { city } = (first as { level: Level }).level;
+    expect(city).toEqual(whole);
+    expect(rest).toHaveLength([...stepsOf(city)].length);
+    expect(rest.every((m) => (m as { given: Given }).given.lists)).toBe(true);
+    // The page has to do nothing for its harbours, and they are those of this city.
+    expect(lastGiven().harbours?.code).toBe(city.code);
+    expect(withQuays(city, lastGiven().harbours)).toEqual(withQuays(whole));
+  });
+  test("who drops it while the lists are made is not sent all of them", async () => {
+    hears = (m) => {
+      if (m.n === 1 && said.length === 2) sends({ drop: 1 });
+    };
+    const level = await packLevel(makeCity(SMALL), { name: "Small", settings: SMALL });
+    await serves({
+      data: { n: 1, job: { open: new Blob([level as BlobPart]), with: "lists" } },
+    });
+    expect(said.at(-1)).toEqual({ n: 1, over: true });
+    expect(said.length).toBeLessThan(5);
   });
   /** A message to a real worker: it comes in when nothing runs there, and not before. */
   const sends = (data: ToWorker) => {

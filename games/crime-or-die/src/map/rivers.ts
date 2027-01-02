@@ -219,7 +219,8 @@ export function routesFor(
   widths: Widths,
   rails?: { route: Route; taken: (x: number, y: number) => boolean },
 ): Route[] {
-  if (plan.theme >= 0) return [];
+  // All of them run to the sea. In the middle of a land they need a gate of their own, and there is none for them yet.
+  if (plan.theme >= 0 || plan.gates) return [];
   const rng = new Rng(seed, 60, plan.index);
   const deal = new Rng(seed, 59);
   const [turnA, turnB] = [deal.int(3), deal.int(3)];
