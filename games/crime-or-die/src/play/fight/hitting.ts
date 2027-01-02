@@ -197,7 +197,7 @@ export function beaten(fight: Fight, much: number, vx: number, vy: number, how: 
     me.hurt(much, how);
     return;
   }
-  if (much >= FLOORS) {
+  if (much >= FLOORS && !me.vitals.steady) {
     me.throws(how);
     // Nobody flies through the wall of a shop.
     if (!me.inside) me.knock(vx, vy);

@@ -12,6 +12,7 @@ const HATS = new Set<Look["head"]>([
   "party",
   "chef",
   "sunhat",
+  "boiler",
 ]);
 const dark = (c: readonly number[], by: number): Colour => [
   (c[0] as number) * by,

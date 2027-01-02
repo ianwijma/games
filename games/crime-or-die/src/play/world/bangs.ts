@@ -107,7 +107,7 @@ export function blasted(
   if (!own && h !== undefined && me.town.floors.keepsApart({ x, y, h }, self)) return;
   const push = 18 - (far / reach) * 10;
   // Nobody flies through the wall of a shop.
-  if (me.inside) hero.down = Math.max(hero.down, 1.4);
+  if (me.inside) hero.down = me.vitals.steady ? hero.down : Math.max(hero.down, 1.4);
   else me.knock((dx / far) * push, (dy / far) * push);
   me.mess.ignite(hero, 5);
   me.harm.throws("blast");

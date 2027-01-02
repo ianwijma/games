@@ -1,12 +1,15 @@
 /** A head from above: hair, a hat, a helmet. */
 import type { Look } from "../../people/look";
 import { type Colour, PATTERN, type Solids } from "../solids";
+import { dome } from "./boiler";
 import { BLACK, dark, FBI_YELLOW, WHITE } from "./parts";
 import type { Pose } from "./pose";
 
 export function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {
   const [skin, hair] = [l.skin as Colour, l.hair as Colour];
   const r = 0.21;
+  // Nothing of their own head shows.
+  if (l.head === "boiler") return dome(o, a, l.thing as Colour);
   o.box([a - r, a + r], [-r + 0.02, r - 0.02], [1.42, 1.76], skin);
   if (p.plain) {
     o.box([a - r, a + r], [-r, r], [1.7, 1.86], l.head === "bald" ? skin : hair);

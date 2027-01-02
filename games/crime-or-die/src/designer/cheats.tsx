@@ -29,13 +29,14 @@ const PICKS = [
   },
 ] as const;
 
-/** What never runs out as long as it is on (feedback 242). */
-const ENDLESS: readonly {
+interface Lasting {
   name: string;
   about: string;
   is: (w: World) => boolean;
   set: (w: World, on: boolean) => void;
-}[] = [
+}
+/** All that makes somebody invincible. Each has a switch of its own too. */
+const ARMOUR_OF_IRON: readonly Lasting[] = [
   {
     ...{ name: "Endless bullets", about: "Every gun you have, and what you throw" },
     is: ({ fight }) => fight.endless,
@@ -57,6 +58,24 @@ const ENDLESS: readonly {
       if (on) vitals.protect();
     },
   },
+  {
+    ...{ name: "Never knocked over", about: "No explosion, car, blow or fall gets you down" },
+    is: ({ vitals }) => vitals.steady,
+    set: ({ vitals }, on) => {
+      vitals.steady = on;
+    },
+  },
+];
+/** What stays on until they turn it off (feedback 242). */
+export const ENDLESS: readonly Lasting[] = [
+  {
+    ...{ name: "Boilerman", about: "Invincible, in a suit of steel: the next four in one" },
+    is: (w) => ARMOUR_OF_IRON.every((e) => e.is(w)),
+    set: (w, on) => {
+      for (const e of ARMOUR_OF_IRON) e.set(w, on);
+    },
+  },
+  ...ARMOUR_OF_IRON,
   {
     ...{ name: "Nitro everything", about: "Hold the button in any car or boat, also the big ship" },
     is: ({ wild }) => wild,

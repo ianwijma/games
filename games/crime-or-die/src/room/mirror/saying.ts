@@ -5,6 +5,7 @@
  */
 import { tiltOf } from "../../drive/heft";
 import { heightAt } from "../../map/terrain";
+import { inBoiler } from "../../play/boiler";
 import { type Controls, NEUTRAL, type Pose, packControls, soundOfCar } from "../wire";
 import type { SayingPage } from "./piece";
 import { poseOf } from "./pose";
@@ -31,6 +32,7 @@ export function controls(page: SayingPage, see: [number, number]): Controls {
     burns: page.mess.burns(hero),
     sprays: me.jet !== null,
     helmet: me.helmet,
+    ...(inBoiler(me) ? { boiler: true as const } : {}),
     health: me.vitals.health,
     armour: me.vitals.armour,
     left: me.vitals.left,

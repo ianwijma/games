@@ -396,7 +396,7 @@ export class RoomPage {
       if (m.shown.health - health >= 3) this.world.mess.flinch(m.shown);
       const leans = car > 0 && now - m.since < LEANS;
       const vitals = { state, burns, shop, v, car, cash, flashy, helmet, health, left, arm };
-      const now_ = { ...vitals, ...soundsOf(b.sound) };
+      const now_ = { ...vitals, boiler: b.boiler === true, ...soundsOf(b.sound) };
       others.push(Object.assign(m.shown, own, high, now_, { blow, leans, steps: m.steps }));
     }
     this.view.others = others;

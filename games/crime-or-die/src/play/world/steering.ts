@@ -98,7 +98,7 @@ function mows(me: World, car: Loose) {
 /** Too hard a blow throws them over the bonnet. Off a bike it takes a bit less, and a wild slide does it. */
 export function holdOn(me: World, car: Loose, vx: number, vy: number) {
   const { hero, hardest } = me;
-  if (hero.car !== car || isTank(car)) return;
+  if (hero.car !== car || isTank(car) || me.vitals.steady) return;
   const wheels = car.vehicle.family === "bike";
   const bike = wheels || isSki(car.vehicle);
   const slip = Math.abs(vy * Math.cos(car.dir) - vx * Math.sin(car.dir));
