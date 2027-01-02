@@ -2,6 +2,7 @@
 import { cutOut, middleOf, onMap } from "./airport";
 import { pickStation } from "./busstation";
 import { layDistricts } from "./districts";
+import { zoneLabel } from "./inland";
 import type { Layout } from "./islands";
 import { makeNetwork } from "./network";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
@@ -23,7 +24,16 @@ import {
 } from "./poly";
 import { halfWay, railsIn } from "./railway";
 import { cutAlong, toWater } from "./rivers";
-import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
+import {
+  AIRPORT,
+  numberOf,
+  PARKS,
+  type Settings,
+  SUBURBS,
+  ZONE_LABELS,
+  ZONES,
+  type ZoneName,
+} from "./settings";
 import { THEMES } from "./themes";
 import { BELT } from "./towns";
 import { layTransit } from "./transit";
@@ -454,7 +464,8 @@ export function layStreets(
   const [nx, ny] = warp(plan.x, plan.y - edge(TAU * 0.75) * 1.0);
   const labels: Label[] = [{ text: plan.name, x: nx, y: ny, big: true }];
   for (const { name, zone, theme, x, y } of districts) {
-    const about = THEMES[theme]?.name ?? ZONE_LABELS[ZONES[zone] as (typeof ZONES)[number]];
+    const about =
+      THEMES[theme]?.name ?? zoneLabel(ZONES[zone] as ZoneName, plan.gates !== undefined);
     labels.push({ text: name, sub: about, x, y, big: false });
   }
   for (const t of plan.towns) {

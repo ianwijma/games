@@ -112,18 +112,21 @@ export class Finder {
   zoneAt(x: number, y: number): ZoneName | null {
     return this.closest(x, y)?.zone ?? null;
   }
-  /** The part of an island with its own name at a spot, or on a road the one beside it. `far`: also from a pier or a beach. */
+  /**
+   * The part of an island with its own name at a spot, or on a road the one beside it. `far`: also from a pier or a beach. `inland`: it lies
+   * in a town in the middle of a land, for `zoneLabel`.
+   */
   areaAt(
     x: number,
     y: number,
     far = false,
-  ): { name: string; zone: ZoneName; island: string } | null {
+  ): { name: string; zone: ZoneName; island: string; inland?: true } | null {
     const at = this.closest(x, y) ?? (far ? this.closest(x, y, WIDER) : null);
     const island = this.city.islands[at?.island ?? -1];
     const district = island?.districts[island.blockDistrict[at?.block ?? -1] ?? -1];
-    return at && island && district
-      ? { name: district.name, zone: at.zone, island: island.name }
-      : null;
+    if (!at || !island || !district) return null;
+    const area = { name: district.name, zone: at.zone, island: island.name };
+    return island.gates ? { ...area, inland: true } : area;
   }
   /** The block at a spot, or on a road one beside it. */
   private closest(x: number, y: number, rings = BESIDE): BlockAt | null {

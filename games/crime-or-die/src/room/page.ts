@@ -5,7 +5,9 @@
 import { copyOf } from "@games/react";
 import type { RealtimeFrame } from "@games/realtime";
 import { CityView } from "../draw/index";
+import type { Given } from "../draw/lister";
 import type { Other } from "../draw/other";
+import { Slices } from "../draw/slices";
 import type { Colour } from "../draw/solids";
 import { speedOf } from "../drive/car";
 import { parkedIn } from "../drive/parked";
@@ -16,10 +18,12 @@ import type { City, Step } from "../map/types";
 import { armOf, isThrown } from "../people/arms";
 import { homesOf } from "../play/homes";
 import type { Stats } from "../play/lives";
+import { readiesTown } from "../play/ready";
 import { mix, mixTurn, type Sample, Track } from "../play/track";
 import { World } from "../play/world";
 import { densOf } from "../shops/den";
 import type { Unit } from "../shops/unit";
+import { readiesAt } from "./arrival";
 import { besideHome } from "./city";
 import { hourAt, TICK } from "./clock";
 import type { Gone, Head } from "./head";
@@ -84,6 +88,8 @@ export class RoomPage {
   /** The last list of what is gone, and the one of the city before this. */
   private known: Gone["list"] | null = null;
   private past: Gone["list"] | null = null;
+  /** The parts of the city that came in, and are not in the view yet. */
+  private readonly comes = new Slices();
   /** Which player this is. */
   me: string | null = null;
   /** Hears everything that happens, for whoever it is, right before the town on this page does. For what the screen says about it. */
@@ -113,12 +119,23 @@ export class RoomPage {
     this.view.flashes = on;
     this.view.look.lightning = on && this.settings.lightning === true;
   }
-  /** One part of the map is made. True when the city is whole. */
-  add(step: Step): boolean {
-    this.view.add(step);
-    if (step.type !== "done") return false;
+  /**
+   * One part of the map is made, with what the helper sent along. It goes in a bit at a time, so the page stays smooth, and behind the parts
+   * before it. `then` comes once it is there, and hears whether the city is whole now.
+   */
+  add(step: Step, given: Given | undefined, then: (whole: boolean) => void) {
+    this.comes.add(this.takes(step, given), () => then(step.type === "done"));
+  }
+  private *takes(step: Step, given?: Given): Generator<void> {
+    yield* this.view.adds(step, given);
+    if (step.type !== "done") return;
+    const { flow } = this.view;
+    if (flow) yield* readiesTown(flow, parkedIn, diceOf);
     this.whole();
-    return true;
+  }
+  /** What is still on its way into this page is not waited for any more. */
+  drop() {
+    this.comes.stop();
   }
   /** A whole city at once, out of a file. */
   open(city: City) {
@@ -166,8 +183,10 @@ export class RoomPage {
       if (typeof n.d !== "string" || old(n.tick)) continue;
       try {
         const near = readNear(n.d);
-        if (!this.world)
+        if (!this.world) {
+          if (!this.isReadyAt(mirror, near.x, near.y)) continue;
           this.enter(near.x, near.y, f.game?.seats.indexOf(this.me ?? "") ?? 0, head);
+        }
         this.asks = near.asks;
         mirror.hear(at(n.tick), near);
       } catch {
@@ -248,6 +267,28 @@ export class RoomPage {
     this.known = gone.list;
     if (gone.list !== this.past) this.mirror?.missed(gone);
   }
+
+  /**
+   * Whether this town has what the first picture there asks for. It is worked out when they are about to come in, a bit at a time, and until
+   * then they are not there: what the owner's device says about their spot comes again in a moment.
+   */
+  private isReadyAt(mirror: Mirror, x: number, y: number): boolean {
+    if (this.readied?.mirror !== mirror) {
+      const own = { mirror, done: false };
+      this.readied = own;
+      const work = function* () {
+        try {
+          yield* readiesAt(mirror, x, y);
+        } finally {
+          // Also when something goes wrong in there: then they come in, and it is worked out when somebody asks for it.
+          own.done = true;
+        }
+      };
+      this.comes.add(work());
+    }
+    return this.readied.done;
+  }
+  private readied: { mirror: Mirror; done: boolean } | null = null;
 
   /** The player is in the city, where the owner's device has them. */
   private enter(x: number, y: number, seat: number, head: Head) {
@@ -412,6 +453,7 @@ export class RoomPage {
 
   /** The screen goes away: gives the graphics memory back. */
   dispose() {
+    this.drop();
     this.view.clear();
     this.mirror = null;
     this.world = null;

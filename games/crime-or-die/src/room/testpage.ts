@@ -2,6 +2,7 @@
  * The page of a player for tests: the real one, `page.ts`, but for the drawing, because that needs a graphics card. It gets the head of a
  * round and what came in, as from the runtime.
  */
+import { Slices } from "../draw/slices";
 import { defaults } from "../map/settings";
 import { game } from "./game";
 import type { Head } from "./head";
@@ -31,7 +32,7 @@ export function opens(inside = true) {
     ...{ view, mirror: own.mirror, world: own.world, tempo: new Tempo(), mates: new Map() },
     ...{ nr: 1, day: null, asks: false, said: false, lastTick: -1, later: 0, me: "ann" },
     ...{ settings: { ...defaults(), weather: "fog" }, known: null, past: null },
-    ...{ onNews: null, drawn: Number.NaN },
+    ...{ onNews: null, drawn: Number.NaN, comes: new Slices(), readied: null },
   });
   const head: Head = game.setup({
     players: [

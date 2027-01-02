@@ -2,16 +2,27 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { openLevel, packLevel } from "../level/index";
+import { packLevel } from "../level/index";
 import { generate, makeCity } from "../map/generate";
-import { GENERATOR_VERSION, MAKER, type Maker, toQuery } from "../map/link";
-import { defaults } from "../map/settings";
+import { fromQuery, GENERATOR_VERSION, MAKER, toQuery } from "../map/link";
+import { defaults, MAP_SETTINGS, type Settings } from "../map/settings";
 import { LiveCity } from "./city";
-import { tidyConfig } from "./config";
+import { newSettings, tidyConfig } from "./config";
 import { game } from "./game";
 import type { Head } from "./head";
 import { keptCityOf, PATIENCE } from "./keptcity";
-import { isOld, keepCity, keepLevel, keptLevel, MOST_LEVELS, opens, readyCity } from "./levels";
+import {
+  isOld,
+  keepCity,
+  keepLevel,
+  keptCity,
+  keptLevel,
+  MOST_LEVELS,
+  madeBy,
+  opens,
+  putReady,
+  takeReady,
+} from "./levels";
 import { newParts } from "./roundparts";
 import type { SavedWorld } from "./saved";
 import { type Scope, waits } from "./waits";
@@ -23,7 +34,7 @@ function must<T>(v: T | null | undefined): T {
   if (v === null || v === undefined) throw new Error("missing");
   return v;
 }
-const settings = { ...defaults(), "island-count": 1, seed: "old" };
+const settings: Settings = { ...defaults(), "island-count": 1, seed: "old" };
 const city = makeCity(settings);
 let file: Bytes;
 beforeAll(async () => {
@@ -36,9 +47,35 @@ beforeEach(() => {
   storage(new IDBFactory());
 });
 const small = (n: number) => Uint8Array.from([n, n, n]) as Bytes;
+/** The name of the code, as in a release. Here it has none. */
+const BUILD = "0.9.0";
+const goesOn = async () => true;
 const OLD = { generator: 18, release: null };
 
 describe("the cities a device keeps", () => {
+  test("those of before, under their map code, are thrown away once", async () => {
+    const opens = (version: number, make?: (db: IDBDatabase) => void) =>
+      new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("crime-or-die:levels", version);
+        request.onupgradeneeded = () => make?.(request.result);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const old = await opens(1, (db) => {
+      const store = db.createObjectStore("levels", { keyPath: "code" });
+      store.createIndex("used", "used");
+      store.put({ code: city.code, bytes: small(1), used: 5 });
+    });
+    old.close();
+    expect(await keepLevel("new", small(7))).toBe(true);
+    expect([...must(await keptLevel("new"))]).toEqual([7, 7, 7]);
+    const now = await opens(2);
+    expect([...now.objectStoreNames]).toEqual(["made"]);
+    now.close();
+    // A page of before that is still open somewhere cannot use it any more. It does without, as in a private window.
+    await expect(opens(1)).rejects.toThrow();
+  });
+
   test("one comes back as it was, and what is not there is not there", async () => {
     expect(await keptLevel("ABCDEF")).toBeNull();
     expect(await keepLevel("ABCDEF", small(7))).toBe(true);
@@ -66,16 +103,57 @@ describe("the cities a device keeps", () => {
   });
 
   test("a city is kept as a file that opens as exactly that city", async () => {
-    expect(await keepCity(settings, city.code)).toBe(true);
-    const level = await openLevel(must(await keptLevel(city.code)));
-    expect(level.city.code).toBe(city.code);
     // The settings make another city than they play in: that is of no use.
-    expect(await keepCity(settings, "ZZZZZZ")).toBe(false);
-    expect(await keptLevel("ZZZZZZ")).toBeNull();
+    expect(await keepCity(settings, "ZZZZZZ", goesOn, BUILD)).toBe(false);
+    expect(await keptCity(settings, BUILD)).toBeNull();
+    expect(await keepCity(settings, city.code, goesOn, BUILD)).toBe(true);
+    expect(must(await keptCity(settings, BUILD)).city).toEqual(city);
   });
+
+  test("it is found by how it was made, and never by anything else", async () => {
+    await keepLevel(madeBy(settings, BUILD), file);
+    const finds = async (own: Settings, build: string | null = BUILD) =>
+      (await keptCity(own, build))?.code ?? null;
+    expect(await finds(settings)).toBe(city.code);
+    // The same city, seen in another way, and out of the link of a save.
+    expect(await finds({ ...settings, weather: "rain", "day-length": 7 })).toBe(city.code);
+    expect(await finds(fromQuery(toQuery(settings, { changedOnly: true })).settings)).toBe(
+      city.code,
+    );
+    expect(await finds({ seed: "old", "island-count": 1 })).toBe(city.code);
+    // Every setting of the map counts.
+    for (const { name } of MAP_SETTINGS) {
+      const v = settings[name];
+      const other = typeof v === "number" ? v + 1 : typeof v === "boolean" ? !v : `${v}x`;
+      expect(await finds({ ...settings, [name]: other }), name).toBeNull();
+    }
+    // Another release, another push to the same preview, and a build that has no name.
+    for (const build of ["0.9.1", "0.9.0-pr-12-abcdef1", "", null]) {
+      expect(await finds(settings, build), String(build)).toBeNull();
+    }
+  });
+
+  test("without a name for this code nothing is kept", async () => {
+    let asked = 0;
+    const counts = async () => ++asked > 0;
+    expect(await keepCity(settings, city.code, counts, null)).toBe(false);
+    expect(asked).toBe(0);
+  });
+
+  test("a broken file is thrown away, and a whole one can come in its place", async () => {
+    const made = madeBy(settings, BUILD);
+    for (const broken of [small(3), file.slice(0, file.length / 2), new Uint8Array() as Bytes]) {
+      await keepLevel(made, broken);
+      expect(await keptCity(settings, BUILD)).toBeNull();
+      expect(await keptLevel(made)).toBeNull();
+    }
+    await keepLevel(made, file);
+    expect(must(await keptCity(settings, BUILD)).code).toBe(city.code);
+  });
+
   test("whenever they leave, nothing is kept after that", async () => {
     let asked = 0;
-    expect(await keepCity(settings, city.code, async () => ++asked > 0)).toBe(true);
+    expect(await keepCity(settings, city.code, async () => ++asked > 0, BUILD)).toBe(true);
     const times = asked;
     // After every step of the map, and once more when the file is packed.
     expect(times).toBe([...generate(settings)].length + 1);
@@ -83,9 +161,9 @@ describe("the cities a device keeps", () => {
     for (const last of [1, times]) {
       storage(new IDBFactory());
       asked = 0;
-      expect(await keepCity(settings, city.code, async () => ++asked < last)).toBe(false);
+      expect(await keepCity(settings, city.code, async () => ++asked < last, BUILD)).toBe(false);
       expect(asked).toBe(last);
-      expect(await keptLevel(city.code)).toBeNull();
+      expect(await keptLevel(madeBy(settings, BUILD))).toBeNull();
     }
   });
 });
@@ -152,42 +230,67 @@ describe("a worker that waits for a file", () => {
 describe("a saved world", () => {
   const world = must(game.world);
   const config = tidyConfig({ map: "One island" });
-  const saveOf = (live: LiveCity, maker?: Maker) => {
+  const saveOf = (live: LiveCity) => {
     const [police, ammo, breaks] = ["normal", "normal", "walls"] as const;
     const rules = { friendly: true, wait: 3, police, ammo, breaks, later: 0, sky: null, run: null };
     const city = { map: "", code: "", start: 0, since: 0, dice: null, home: null };
     const head = { ...city, ...rules, ...newParts(), players: {} };
     const data = world.toSave(head, live) as unknown as { head: Head; world: SavedWorld };
-    const map = toQuery(live.settings, { changedOnly: true, maker });
+    const map = toQuery(live.settings, { changedOnly: true });
     return { head: { ...data.head, map }, world: data.world };
   };
   const load = (save: object) => ({ t: "load", world: { seed: 1, save } });
 
-  test("of this release opens from its file, with everything where it was", async () => {
+  /** Waits for the file, and says whether it was there. The city stays ready for the world. */
+  const opened = async (message: object, own: Settings) => {
+    await keptCityOf(message, BUILD);
+    const found = takeReady(own);
+    if (found) putReady(own, found);
+    return found;
+  };
+
+  test("opens from its file, with everything where it was", async () => {
     const live = new LiveCity(city, settings, 100);
     const lamp = must(live.town.stands.kerbsNear(live.home.x, live.home.y)[0]);
     live.town.stands.take(lamp.key, lamp.x, lamp.y);
     const save = saveOf(live);
-    expect(readyCity(city.code)).toBeNull();
-    await keepLevel(city.code, file);
-    // In a preview, and here, another push can make another city under the same name. So there nobody opens the file.
+    await keepLevel(madeBy(settings, BUILD), file);
+    // Here the code has no name, so nobody looks.
     expect(keptCityOf(load(save))).toBeNull();
-    await keptCityOf(load(save), true);
-    // It is there, so nobody makes it once more.
-    const ready = must(readyCity(city.code));
+    const ready = must(await opened(load(save), settings));
     const again = world.create({ config, seed: 1, save: save as never });
+    // It is there, so nobody makes it once more.
     expect(again.city.islands[0]?.buildings).toBe(ready.islands[0]?.buildings);
     expect(again.city.code).toBe(city.code);
     expect(again.town.stands.taken.has(lamp.key)).toBe(true);
+    // The world has it now, and nobody else holds it.
+    expect(takeReady(settings)).toBeNull();
   });
 
-  test("of this release is made when its file is not here", async () => {
+  test("is made when its file is not here", async () => {
     const small = { ...settings, seed: "not kept" };
     const save = saveOf(new LiveCity(makeCity(small), small, 100));
-    await keptCityOf(load(save), true);
-    expect(readyCity(save.head.code)).toBeNull();
+    expect(await opened(load(save), small)).toBeNull();
     const again = world.create({ config, seed: 1, save: save as never });
     expect(again.city.code).toBe(save.head.code);
+  });
+
+  test("a new one opens from the file of the same city, whichever way it begins", async () => {
+    // The city of a tiny map under the name of theirs. So it shows whether `create` took what was opened, and asked for the same settings.
+    for (const seed of ["old", ""]) {
+      const own = tidyConfig({ map: "One island", mode: "quota", seed });
+      const theirs = newSettings(own, 41);
+      await keepLevel(madeBy(theirs, BUILD), file);
+      for (const message of [
+        { t: "start", config: own, seed: 41 },
+        { t: "load", config: own, world: { seed: 41, save: null } },
+      ]) {
+        const ready = must(await opened(message, theirs));
+        const live = world.create({ config: own, seed: 41, save: null });
+        expect(live.city.islands[0]?.buildings).toBe(ready.islands[0]?.buildings);
+        expect(live.settings).toEqual(theirs);
+      }
+    }
   });
 
   test("waits no longer than it takes to make the city, when the storage never answers", async () => {
@@ -197,7 +300,7 @@ describe("a saved world", () => {
       // As a browser that waits for another tab, and says nothing.
       storage({ open: () => ({}) } as unknown as IDBFactory);
       let goesOn = false;
-      const waited = must(keptCityOf(load(save), true)).then(() => {
+      const waited = must(keptCityOf(load(save), BUILD)).then(() => {
         goesOn = true;
       });
       await vi.advanceTimersByTimeAsync(PATIENCE - 1);
@@ -210,12 +313,10 @@ describe("a saved world", () => {
     }
   });
 
-  test("of another release, or one that is still to be made, does not wait for a file", () => {
-    expect(keptCityOf({ t: "start" }, true)).toBeNull();
-    expect(keptCityOf({ t: "load", world: { seed: 1, save: null } }, true)).toBeNull();
-    const live = new LiveCity(city, settings, 100);
-    expect(keptCityOf(load(saveOf(live, OLD)), true)).toBeNull();
-    const { head, world: own } = saveOf(live);
-    expect(keptCityOf(load({ head: { ...head, code: "" }, world: own }), true)).toBeNull();
+  test("no other message waits for a file", () => {
+    const odd = [{ head: {} }, { head: { map: 3 } }, {}, 7].map((save) => load(save as object));
+    for (const m of [null, "load", { t: "controls" }, { t: "load", sim: 2 }, ...odd]) {
+      expect(keptCityOf(m, BUILD), JSON.stringify(m)).toBeNull();
+    }
   });
 });

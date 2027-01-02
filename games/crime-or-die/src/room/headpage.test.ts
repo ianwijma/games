@@ -481,7 +481,7 @@ describe("another city", () => {
     expect([view.look.lightning, page.flashes, view.flashes]).toEqual([false, false, false]);
   });
 
-  test("they come in where the owner's device has them, with the first message about it", () => {
+  test("they come in where the owner's device has them, once this page knows who is there", async () => {
     const { page, mirror, head, hears } = opens(false);
     const enters = vi.fn();
     Object.assign(page, { enter: enters, me: "bo" });
@@ -490,9 +490,40 @@ describe("another city", () => {
     hears({ run: runOf(), home: { x: 1, y: 1 } });
     hears({ run: runOf({ day: 3, phase: "night" }) });
     expect(enters).not.toHaveBeenCalled();
-    hears({}, { near: [{ d: packNear(quiet({ x: 3, y: 4 })).text, tick: 5 }] as never });
+    // That takes a few slices, and the page goes on meanwhile. What came in until then comes again.
+    const all = vi.spyOn(mirror.systems.dealers, "finds").mockImplementation(function* () {
+      const until = performance.now() + 30;
+      while (performance.now() < until) yield;
+      return [];
+    });
+    const says = (x: number, tick: number) =>
+      hears({}, { near: [{ d: packNear(quiet({ x, y: 4 })).text, tick }] as never });
+    says(2, 5);
+    says(2, 6);
+    expect(enters).not.toHaveBeenCalled();
+    expect(hear).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      says(3, 7);
+      expect(enters).toHaveBeenCalled();
+    });
     expect(enters.mock.calls).toEqual([[3, 4, 1, head]]);
     expect(hear).toHaveBeenCalledTimes(1);
+    expect(all).toHaveBeenCalledTimes(1);
+  });
+
+  test("they come in too when something goes wrong in what is worked out before that", () => {
+    const { page, mirror, hears } = opens(false);
+    const enters = vi.fn();
+    Object.assign(page, { enter: enters, me: "bo" });
+    vi.spyOn(mirror, "hear").mockImplementation(() => {});
+    vi.spyOn(mirror.systems.dealers, "finds").mockImplementation(() => {
+      throw new Error("no pier");
+    });
+    vi.spyOn(mirror.flow.rounds, "workAt").mockImplementation(function* () {});
+    for (const tick of [5, 6]) {
+      hears({}, { near: [{ d: packNear(quiet({ x: 3, y: 4 })).text, tick }] as never });
+    }
+    expect(enters).toHaveBeenCalledTimes(1);
   });
 });
 

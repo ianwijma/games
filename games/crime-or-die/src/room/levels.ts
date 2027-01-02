@@ -2,27 +2,38 @@
  * Finished maps that this device keeps: to open one is a lot quicker than to make it again. Every device keeps the level file of a city
  * it plays in. Works on a page and in a worker, and never throws: without storage there is simply nothing kept.
  *
- * Only for a world of this release. Another release is another city (`docs/crime-or-die/into-the-game.md`), also when nothing changed.
+ * **Each is filed under how it was made:** the exact code of the game, and the settings of the map. So who is about to make a city asks for
+ * it here first, and one of another release, or of another push to a preview, is not found. On your own machine the code has no name, and
+ * nothing is kept. Every release is another city (`docs/crime-or-die/into-the-game.md`), also when nothing changed.
  */
-import { openLevel, packLevel } from "../level/index";
+import { type Level, openLevel, packLevel } from "../level/index";
+import { mapPart } from "../level/mapparts";
 import { Assembly, generate } from "../map/generate";
-import { fromQuery, GENERATOR_VERSION, isOurs } from "../map/link";
+import { fromQuery, GENERATOR_VERSION, isOurs, toQuery } from "../map/link";
+import { BUILD } from "../map/release";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 
-const [DATABASE, STORE] = ["crime-or-die:levels", "levels"];
-/** How many cities are kept. One is about 2.6 MB, the biggest 6.5. The one that was used longest ago goes. */
+/** Version 1 had them under their map code, and nobody knows that before the city is made. Its files are of old releases, so they went. */
+const [DATABASE, VERSION, STORE] = ["crime-or-die:levels", 2, "made"];
+/** How many cities are kept. Dusk City is 2.9 MB, and one of 12 islands 8.9. The one that was used longest ago goes. */
 export const MOST_LEVELS = 8;
-/** The first version of the map maker whose cities were kept. */
+/** The first version of the map maker whose worlds can open. */
 const FIRST_KEPT = 11;
 
 type Bytes = Uint8Array<ArrayBuffer>;
 interface Row {
-  code: string;
+  /** How it was made: see `madeBy`. */
+  made: string;
   bytes: Bytes;
   /** When it was opened or made last. */
   used: number;
 }
+
+/** Two settings that make the same city have the same name. How you look at it is not in there. */
+const nameOf = (settings: Settings): string => toQuery(mapPart(settings), { changedOnly: true });
+/** What the file of a city is filed under. */
+export const madeBy = (settings: Settings, build: string): string => `${build} ${nameOf(settings)}`;
 
 const done = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -36,9 +47,12 @@ async function inStore<T>(
 ): Promise<T | null> {
   let database: IDBDatabase | null = null;
   try {
-    const request = indexedDB.open(DATABASE, 1);
-    request.onupgradeneeded = () =>
-      request.result.createObjectStore(STORE, { keyPath: "code" }).createIndex("used", "used");
+    const request = indexedDB.open(DATABASE, VERSION);
+    request.onupgradeneeded = () => {
+      const { result } = request;
+      for (const old of Array.from(result.objectStoreNames)) result.deleteObjectStore(old);
+      result.createObjectStore(STORE, { keyPath: "made" }).createIndex("used", "used");
+    };
     database = await done(request);
     const step = database.transaction(STORE, mode);
     const whole = new Promise<void>((resolve, reject) => {
@@ -56,25 +70,42 @@ async function inStore<T>(
   }
 }
 
-/** The file of a city, by its map code. */
-export function keptLevel(code: string): Promise<Bytes | null> {
+/** The file that is filed under this. */
+export function keptLevel(made: string): Promise<Bytes | null> {
   return inStore("readwrite", async (store) => {
-    const row = (await done(store.get(code))) as Row | undefined;
+    const row = (await done(store.get(made))) as Row | undefined;
     if (!row) return null;
     store.put({ ...row, used: Date.now() });
     return row.bytes;
   });
 }
 /** False when the browser did not keep it. */
-export async function keepLevel(code: string, bytes: Bytes): Promise<boolean> {
+export async function keepLevel(made: string, bytes: Bytes): Promise<boolean> {
   const kept = await inStore("readwrite", async (store) => {
-    await done(store.put({ code, bytes, used: Date.now() } satisfies Row));
-    // Only the codes, the oldest first. All the files together are a lot of memory for a phone.
-    const codes = await done(store.index("used").getAllKeys());
-    for (const old of codes.slice(0, Math.max(0, codes.length - MOST_LEVELS))) store.delete(old);
+    await done(store.put({ made, bytes, used: Date.now() } satisfies Row));
+    // Only the names, the oldest first. All the files together are a lot of memory for a phone.
+    const names = await done(store.index("used").getAllKeys());
+    for (const old of names.slice(0, Math.max(0, names.length - MOST_LEVELS))) store.delete(old);
     return true;
   });
   return kept === true;
+}
+/**
+ * The city that this game would make of these settings, when its file is here. Null: make it. `build` is the exact code of the game, null on
+ * your own machine: see `map/release.ts`.
+ */
+export async function keptCity(settings: Settings, build = BUILD): Promise<Level | null> {
+  if (build === null) return null;
+  const made = madeBy(settings, build);
+  const bytes = await keptLevel(made);
+  if (!bytes) return null;
+  try {
+    return await openLevel(bytes);
+  } catch {
+    // Broken. Away with it, or it would stand in the way of a whole one.
+    await inStore("readwrite", (store) => done(store.delete(made)));
+    return null;
+  }
 }
 /**
  * Makes this city once more and keeps it, when it is not there yet. Takes a while: for a worker. After every step it asks whether it `goesOn`:
@@ -84,8 +115,11 @@ export async function keepCity(
   settings: Settings,
   code: string,
   goesOn = async () => true,
+  build = BUILD,
 ): Promise<boolean> {
-  if ((await keptLevel(code)) !== null) return true;
+  if (build === null) return false;
+  const made = madeBy(settings, build);
+  if ((await keptLevel(made)) !== null) return true;
   const parts = new Assembly();
   let city: City | null = null;
   for (const step of generate(settings)) {
@@ -96,7 +130,7 @@ export async function keepCity(
   if (city?.code !== code) return false;
   const bytes = await packLevel(city, { name: "Crime or Die", settings });
   if (!(await goesOn())) return false;
-  return keepLevel(code, bytes as Bytes);
+  return keepLevel(made, bytes as Bytes);
 }
 
 /** Whether another release made the city of this link. Then the same settings are another city now. */
@@ -105,12 +139,16 @@ export const isOld = (map: string): boolean => !isOurs(fromQuery(map).maker);
 export const opens = (version: number): boolean =>
   version >= FIRST_KEPT && version <= GENERATOR_VERSION;
 
-/** Cities that were opened for a world that is about to begin, by their map code. So it can never be another one than that of the save. */
-const ready = new Map<string, City>();
-/** From here on `readyCity` has it. */
-export async function makeReady(bytes: Bytes) {
-  const { code, city } = await openLevel(bytes);
-  ready.set(code, city);
+/** The city of a world that is about to begin, and of which settings it is. */
+let ready: { name: string; city: City } | null = null;
+/** Somebody has this city already, so `takeReady` gives it to the world that needs it. */
+export function putReady(settings: Settings, city: City) {
+  ready = { name: nameOf(settings), city };
 }
-/** Null: it was not kept, so it has to be made. */
-export const readyCity = (code: string): City | null => ready.get(code) ?? null;
+/** Only once, so it is not held for longer than that world. Null: it has to be made. */
+export function takeReady(settings: Settings): City | null {
+  if (ready?.name !== nameOf(settings)) return null;
+  const { city } = ready;
+  ready = null;
+  return city;
+}

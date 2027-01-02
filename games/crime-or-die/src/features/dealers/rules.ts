@@ -6,16 +6,17 @@
  */
 import { STEP } from "../../drive/car";
 import { isBoat, type Vehicle } from "../../drive/vehicles";
+import { finish } from "../../map/bites";
 import { holds, polyAt } from "../../map/poly";
 import { PATH, SPOT, SPOT_STRIDE } from "../../map/types";
-import { chopsOf, type Front } from "../../play/chops";
+import { chopsInBites, type Front } from "../../play/chops";
 import { placeOf } from "../../play/garage";
 import type { Loose } from "../../play/loose";
 import { CUBE, type Dealer, MAT, type Pad } from "../../play/pads";
 import type { Town } from "../../play/town";
 import { raised } from "../../play/upgrades";
 import type { Machine } from "../../traffic/atwork";
-import { docksIn, ON_WATER } from "./rules-docks";
+import { findsDocks, ON_WATER } from "./rules-docks";
 import { NOTHING_WANTED, paysFor, sellsOne, wishFor } from "./rules-wanted";
 import type { Wanted } from "./types";
 
@@ -147,6 +148,10 @@ export class Dealers {
 
   /** Where they all are. Worked out when somebody asks for the first time. */
   get all(): readonly Pad[] {
+    return this.pads ?? finish(this.finds());
+  }
+  /** The same, a bit at a time, for a page that has a moment before somebody asks. */
+  *finds(): Generator<void, readonly Pad[]> {
     if (this.pads) return this.pads;
     const { works, city } = this.town.flow;
     const out: Pad[] = [];
@@ -183,6 +188,7 @@ export class Dealers {
       ships.push(out[out.length - 1] as Pad);
     }
     for (const island of city.islands) {
+      yield;
       const { spots, spotKind } = island;
       const own: Pad[] = [];
       for (let s = 0; s < spotKind.length && own.length < MOST * 2; s++) {
@@ -208,17 +214,18 @@ export class Dealers {
       Object.assign(sheds[sheds.length - 1] ?? {}, { what: "press", name, slogan });
     }
     const harbour = [...out];
-    for (const { front, x, y, dx, dy, wall } of chopsOf(city, works)) {
+    for (const { front, x, y, dx, dy, wall } of yield* chopsInBites(city, works)) {
       if (harbour.some((p) => Math.hypot(p.x - x, p.y - y) < 40)) continue;
       const [name, slogan] = CHOPS[front];
       out.push({ what: "chop", name, slogan, x, y, dx, dy, crane: null, front, wall });
     }
-    for (const { x, y, dx, dy, foot } of docksIn(this.town)) {
+    for (const { x, y, dx, dy, foot } of yield* findsDocks(this.town)) {
       const [name, slogan] = NAMES.dock;
       out.push({ what: "dock", name, slogan, x, y, dx, dy, crane: null, foot });
     }
-    this.pads = out;
-    return out;
+    // Somebody can have asked in between. A deal is about one of those, so they stay the same ones.
+    this.pads ??= out;
+    return this.pads;
   }
   /** What happens on this mat now. */
   on(pad: Pad): Deal | null {

@@ -110,7 +110,7 @@ describe("presets", () => {
     await page.picks(picker, new File([file.content], file.name));
     await page.waits(0);
     expect(title()).toBe("Town 2");
-    expect(await page.asked()).toEqual({ make: expect.objectContaining({ seed: "h" }) });
+    expect(await page.asked()).toMatchObject({ make: { seed: "h" } });
     await page.picks(picker, new File(["{}"], "odd.json"));
     await page.waits(0);
     expect(message()).toBe("odd.json is not a Crime or Die preset.");
@@ -202,7 +202,8 @@ describe("levels", () => {
     expect(page.find("progress")).toBeNull();
     expect(page.button("Play").disabled).toBe(false);
   });
-  test("a level of a very big map asks first", async () => {
+  /** A level of a very big map: the page asks, and the helper made what one piece of it is drawn with. */
+  async function asks() {
     await opens();
     const file = await saved("Big");
     page.phone = true;
@@ -214,12 +215,30 @@ describe("levels", () => {
       if ("says" in data && "level" in data.says) data.says.level.settings["hub-size"] = 30;
       real?.(e);
     };
-    await page.worker.hands();
+    await page.worker.hands(2);
     expect(page.text(".cod-popup h2")).toBe("A very big map");
     expect(page.find("progress")).toBeNull();
-    await page.presses("Open it anyway");
+  }
+  test("a level of a very big map, and the helper breaks while they think: nobody asks any more", async () => {
+    await asks();
+    await page.worker.breaks("no memory");
+    expect(page.find(".cod-popup")).toBeNull();
+    expect(message()).toContain("no memory");
+    expect(page.find("progress")).toBeNull();
+    expect(page.button("Play").disabled).toBe(false);
+  });
+  test.each([
+    ["Open it anyway", "Level: Big"],
+    ["Cancel", SMALL.seed],
+  ])("a level of a very big map asks first, and they say %s", async (says, name) => {
+    await asks();
+    await page.presses(says);
+    // After a no the helper makes nothing more for it.
+    expect(page.worker.dropped).toBe(says === "Cancel");
+    await page.worker.hands();
     await page.waits(100);
-    expect(title()).toBe("Level: Big");
+    expect(page.find(".cod-popup")).toBeNull();
+    expect(title()).toBe(name);
   });
   test("there is no map yet to save", async () => {
     await page.opens(<Designer />, linkOf());
@@ -579,7 +598,7 @@ describe("over a lobby", () => {
     expect(title()).toBe(one.name);
     await page.types(PRESET, other.name);
     const first = page.worker.job;
-    expect(await page.asked()).toEqual({ make: expect.objectContaining({ seed: "h" }) });
+    expect(await page.asked()).toMatchObject({ make: { seed: "h" } });
     expect(page.worker.job).not.toEqual(first);
     expect(title()).toBe(other.name);
   });

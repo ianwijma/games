@@ -29,7 +29,7 @@ const LIVE = ".cod-head .cod-check input";
 describe("a link opens", () => {
   test("part by part, and only then there is something to do", async () => {
     await opens();
-    expect(page.worker.job).toEqual({ make: fromQuery(linkOf()).settings });
+    expect(page.worker.job).toEqual({ make: fromQuery(linkOf()).settings, with: "lists" });
     expect(status()).toBe("Drawing the coast");
     const camera = { ...page.view.camera };
     await page.worker.hands(1);
@@ -104,7 +104,7 @@ describe("another map", () => {
     expect(page.button("Regenerate", ".cod-file").dataset.dirty).toBeUndefined();
 
     await page.goesBack(before);
-    expect(page.worker.job).toEqual({ make: expect.objectContaining({ seed: SMALL.seed }) });
+    expect(page.worker.job).toMatchObject({ make: { seed: SMALL.seed } });
     expect(page.news()).toEqual(["job for worker 1"]);
     await page.made();
     // Back is no new address, or Forward would be gone.
@@ -164,7 +164,7 @@ describe("another map", () => {
     await page.waits(1000);
     await page.ticks(LIVE);
     page.news();
-    vi.spyOn(page.view, "add");
+    vi.spyOn(page.view, "adds");
     for (let n = 1; n <= 10; n++) {
       await page.types(SEED, `slide ${n}`);
       await page.waits(170);
@@ -172,7 +172,7 @@ describe("another map", () => {
       await page.worker.hands(1);
     }
     await page.made();
-    const last = vi.mocked(page.view.add).mock.calls.filter(([step]) => step.type === "done");
+    const last = vi.mocked(page.view.adds).mock.calls.filter(([step]) => step.type === "done");
     expect(last).toHaveLength(1);
     expect(page.view.city?.code).toBe(makeCity({ ...SMALL, seed: "slide 10" }).code);
     expect(page.text(".cod-status")).toContain(` · ${page.view.city?.code}`);
@@ -206,7 +206,7 @@ describe("another map", () => {
     expect(page.news()).toEqual([]);
     await page.waits(20);
     expect(page.news()).toEqual(["job for worker 1"]);
-    expect(page.worker.job).toEqual({ make: expect.objectContaining({ seed: "ab" }) });
+    expect(page.worker.job).toMatchObject({ make: { seed: "ab" } });
   });
   test("a very big one on a phone is never made by itself: that waits for Regenerate", async () => {
     page.phone = true;
@@ -252,7 +252,7 @@ describe("another map", () => {
     await page.presses("Regenerate", ".cod-file");
     await page.presses("Make it anyway");
     expect(page.find(".cod-popup")).toBeNull();
-    expect(page.worker.job).toEqual({ make: expect.objectContaining({ "hub-size": 30 }) });
+    expect(page.worker.job).toMatchObject({ make: { "hub-size": 30 } });
   });
 });
 

@@ -2,6 +2,7 @@
  * Step 5b: big blocks of one zone that lie together become a district, with a name, a theme and one
  * landmark. A theme comes up twice on an island at most, and never next to itself.
  */
+import { dryWords, needsSea } from "./inland";
 import { Rng } from "./num";
 import type { Plan } from "./plan";
 import { area, centroid, type Poly } from "./poly";
@@ -181,6 +182,7 @@ export function layDistricts(
       // One racecourse is enough for an island.
       if (beside.has(k) || (used[k] as number) >= (t.big ? 1 : 2)) return 0;
       if (t.big && (room < 330 || steep)) return 0;
+      if (plan.gates && needsSea(t)) return 0;
       return (t.zones[zone] ?? 0) / (1 + 5 * (used[k] as number));
     });
     let left = pick * weights.reduce((a, b) => a + b, 0);
@@ -205,9 +207,10 @@ export function layDistricts(
   quarters.forEach((q, k) => {
     const number = plan.index + k * islands;
     const trait = TRAITS[(start + number * STRIDE) % TRAITS.length] as string;
-    const words = (THEMES[q.theme]?.words ?? plain[q.zone] ?? "Side Cross Corner End Hill").split(
+    const all = (THEMES[q.theme]?.words ?? plain[q.zone] ?? "Side Cross Corner End Hill").split(
       " ",
     );
+    const words = plan.gates ? dryWords(all) : all;
     const round = Math.floor(number / TRAITS.length);
     const again = round === 0 ? "" : `${AGAIN[(round - 1) % AGAIN.length]} `;
     q.name = `${again}${trait} ${words[rng.int(words.length)]}`;

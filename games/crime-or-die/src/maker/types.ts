@@ -22,6 +22,8 @@ export interface Heavy {
   warning: string;
   button: string;
   go: () => void;
+  /** When the question is gone, also after a yes: lets go of what waited for the answer. */
+  no?: () => void;
 }
 /** The presets as the page shows them. */
 export interface Chosen {

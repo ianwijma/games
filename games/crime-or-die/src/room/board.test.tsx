@@ -31,7 +31,7 @@ import { WAITS } from "./acts/rules";
 import { Board } from "./Board";
 import type { FromWorker, ToWorker } from "./cityworker";
 import type { Head } from "./head";
-import { STAYS } from "./helper";
+import { helper, STAYS } from "./helper";
 import { isOld } from "./levels";
 import { COLOURS, RoomPage } from "./page";
 import { newRun, noTally } from "./run";
@@ -146,9 +146,9 @@ beforeAll(() => {
     Object.assign(this, { view: Object.assign(built, { look, trafficOf }) });
     (this as unknown as Inside).whole();
   });
-  vi.spyOn(RoomPage.prototype, "add").mockImplementation(function (this: RoomPage) {
+  vi.spyOn(RoomPage.prototype, "add").mockImplementation(function (this: RoomPage, _, __, then) {
     this.open(city);
-    return true;
+    then(true);
   });
   vi.spyOn(RoomPage.prototype, "dispose").mockImplementation(function (this: RoomPage) {
     this.view.stopPlay();
@@ -406,6 +406,10 @@ describe("while the city is made", () => {
 });
 
 describe("the worker that made the city", () => {
+  test("makes the lands beside it too, for this picture", async () => {
+    await shows(headOf());
+    expect(page.view.shores.help).toBe(helper.lands);
+  });
   test("stays while they play, and keeps the city a while after they came in", async () => {
     worked.length = 0;
     await shows(headOf());

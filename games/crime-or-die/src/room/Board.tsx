@@ -106,20 +106,25 @@ export function Board(props: Props) {
     const el = canvas.current;
     if (!el) return;
     let own: RoomPage;
+    const fails = (error: unknown) =>
+      setProblem(error instanceof Error ? error.message : String(error));
     try {
       own = new RoomPage(el);
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error));
+      fails(error);
       return;
     }
+    own.view.canDraw().catch(fails);
     own.flashes = keptFlashes() ?? own.flashes;
+    own.view.shores.help = helper.lands;
     setPage(own);
     // The browser can take the graphics memory back at any moment. The city is still here, so the game goes
     // on. If that fails: the room is still there after a reload, and so is this player.
     const lost = (e: Event) => e.preventDefault();
-    const restored = () => {
+    const restored = async () => {
       try {
         own.view.revive();
+        await own.view.canDraw();
       } catch {
         window.location.reload();
       }
@@ -151,8 +156,8 @@ export function Board(props: Props) {
     setBusy({ text: "Building the city", part: 0 });
     // Nobody walks around in it yet. That counts again when it is the next city, after a night with Random.
     setInside(false);
-    const takes = ({ step }: Answer<{ make: Settings }>) => {
-      if (page.add(step)) {
+    const isThere = (whole: boolean) => {
+      if (whole) {
         setBusy(null);
         helper.plays();
         return;
@@ -160,9 +165,16 @@ export function Board(props: Props) {
       done++;
       setBusy({ text: "Building the city", part: Math.min(1, done / total) });
     };
-    return helper.ask({ make: settings }, takes, (why) =>
-      setProblem(`This device could not make the city: ${why || "it is too big"}.`),
-    );
+    const takes = ({ step, given }: Answer<{ make: Settings }>) => page.add(step, given, isThere);
+    const drop = helper.ask({ make: settings, with: "lists" }, takes, (why) => {
+      // The parts that are still on their way in are of a city that never comes.
+      page.drop();
+      setProblem(`This device could not make the city: ${why || "it is too big"}.`);
+    });
+    return () => {
+      drop();
+      page.drop();
+    };
   }, [page, map]);
   // It may have to make the next city too, after a night with Random.
   useEffect(() => helper.stay(), []);
