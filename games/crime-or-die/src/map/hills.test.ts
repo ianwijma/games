@@ -1,5 +1,6 @@
 /** The hills: where the map stays flat, how high and how steep it gets. */
 import { afterAll, describe, expect, test, vi } from "vitest";
+import { atField } from "./fieldedge";
 import { makeCity } from "./generate";
 import { layIslands, makeWarp } from "./islands";
 import { polyAt } from "./lots";
@@ -7,6 +8,7 @@ import { type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
 import { heightAt, makeTerrain, mostBent } from "./terrain";
 import { withSettings } from "./testing/testmap";
+import { evenGates } from "./testing/testtown";
 import { type City, type Island, SPOT, SPOT_STRIDE } from "./types";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
@@ -128,8 +130,10 @@ describe("hills", () => {
     // One island with hills up to its edge, bent by nothing but the whole map. With half of the bound 6 of these 8 lose a bit of a hill.
     const plain = { "island-count": 1, "islet-count": 0, airports: 0, railway: false };
     const edge = { "hill-road-bend": 0, "road-bend": 180, "road-bend-length": 600 };
-    for (let seed = 1; seed <= 8; seed++) {
-      const settings = withSettings({ ...plain, ...edge, hilliness: "hilly" });
+    for (let seed = 1; seed <= 12; seed++) {
+      // The last four lie in the middle of a land, where the map goes back to straight at every gate.
+      const land = seed > 8 ? atField(evenGates(seed, 5.5)) : {};
+      const settings = withSettings({ ...plain, ...edge, hilliness: "hilly", ...land });
       const seeds = { coast: seed, roads: seed, hills: seed };
       const bent = makeWarp(settings, seed);
       const { plans, warp } = layIslands(settings, seeds, bent, [0, 24, 28, 18, 11]);
