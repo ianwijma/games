@@ -16,7 +16,8 @@ export function spots(file: File) {
   if (shop === 0) file.inside = null;
   const car = carOf(hero);
   const [vx, vy] = car ? [car.vx, car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
-  Object.assign(file, { seen: true, hidden: 0, circle: null, car, looks: file.looks || !car });
+  Object.assign(file, { seen: true, hidden: 0, slips: 0, circle: null, car });
+  file.looks ||= !car;
   file.last = { x: hero.x, y: hero.y, h: hero.h, vx, vy };
   const end = file.crumbs[file.crumbs.length - 1];
   if (end && between(end, hero) < PIECE) return;

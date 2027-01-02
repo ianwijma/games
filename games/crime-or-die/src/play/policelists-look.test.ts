@@ -355,7 +355,7 @@ describe("what they forget", () => {
     const car = name ? seat(name) : null;
     police.accuse(me, 1);
     tick(TICK);
-    police.fileOf(me).circle = { x: HERE.x + 500, y: HERE.y, r: 10 };
+    police.fileOf(me).slips = 1;
     tick(2);
     expect(me.law).toMatchObject({ heat: 0, circle: null });
     return { ...own, car: car as Loose };
