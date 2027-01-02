@@ -1,4 +1,5 @@
 /** The few WebGL 2 calls the map drawer needs. */
+import { HOME, type Middle } from "../map/middle";
 
 export interface Program {
   handle: WebGLProgram;
@@ -40,6 +41,12 @@ export function makeProgram(gl: WebGL2RenderingContext, vertex: string, fragment
   return { handle, at };
 }
 
+/**
+ * Tells a shader where something is: before it draws the next thing, and again each time that what it draws counts from somewhere else.
+ * `name`: what the shader calls it. What is told later under the same name takes the place of it. `Frame` has the one that everybody uses.
+ */
+export type TellSpot = (name: string, tell: (from: Middle) => void) => void;
+
 /** One attribute: its place in the shader, how many numbers, and whether they are bytes. */
 export interface Field {
   place: number;
@@ -74,6 +81,8 @@ export interface Mesh {
   buffer: WebGLBuffer;
   /** Triangles: the number of points. Copies: the number of copies. */
   count: number;
+  /** From where the places in it count. `Frame` tells the shaders. */
+  from: Middle;
 }
 
 export interface Shape {
@@ -94,6 +103,7 @@ export function makeMesh(
   data: ArrayBuffer | ArrayBufferView<ArrayBuffer>,
   fields: Field[],
   shape?: Shape,
+  from = HOME,
 ): Mesh {
   const array = gl.createVertexArray();
   gl.bindVertexArray(array);
@@ -106,7 +116,7 @@ export function makeMesh(
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   describe(gl, fields, shape !== undefined);
   gl.bindVertexArray(null);
-  return { array, buffer, count: data.byteLength / strideOf(fields) };
+  return { array, buffer, count: data.byteLength / strideOf(fields), from };
 }
 
 export function dropMesh(gl: WebGL2RenderingContext, mesh: Mesh) {
@@ -214,6 +224,8 @@ export class Packer {
   private floats = new Float32Array(this.buffer);
   private bytes = new Uint8Array(this.buffer);
   private length = 0;
+  /** From where the places that `at` writes count. Set it before the first one. */
+  from = HOME;
   private room(extra: number) {
     if (this.length + extra <= this.buffer.byteLength) return;
     const bigger = new ArrayBuffer(Math.max(this.buffer.byteLength * 2, this.length + extra));
@@ -227,6 +239,14 @@ export class Packer {
     let at = this.length / 4;
     for (const v of values) this.floats[at++] = v;
     this.length += values.length * 4;
+  }
+  /** A place in the world. What moves may be far from home, so it goes in with this and not with `f`. */
+  at(x: number, y: number) {
+    this.room(8);
+    const at = this.length / 4;
+    this.floats[at] = x - this.from.x;
+    this.floats[at + 1] = y - this.from.y;
+    this.length += 8;
   }
   /** Always four at once, so the numbers after them stay aligned. */
   b(a: number, b: number, c: number, d: number) {

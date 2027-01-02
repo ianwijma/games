@@ -556,12 +556,20 @@ export function holds(p: Poly, x: number, y: number): boolean {
 }
 
 /**
- * Gives exactly the answers of `holds`, for a shape that is asked about very often. It sorts the sides by
- * height first, so of a coast with a thousand sides it looks at a few.
+ * Gives exactly the answers of `holds`, for a shape that is asked about more than once. It sorts the sides by
+ * height first, so of a coast with a thousand sides it looks at a few. That sorting waits for the first question, so a
+ * shape that nobody asks about costs nothing. The shape may not change after it.
  */
 export function holder(p: Poly): (x: number, y: number) => boolean {
+  if (p.x.length < 24) return (x, y) => holds(p, x, y);
+  let own: ((x: number, y: number) => boolean) | null = null;
+  return (x, y) => {
+    own ??= byHeight(p);
+    return own(x, y);
+  };
+}
+function byHeight(p: Poly): (x: number, y: number) => boolean {
   const n = p.x.length;
-  if (n < 24) return (x, y) => holds(p, x, y);
   let [low, high] = [Infinity, -Infinity];
   for (const y of p.y) [low, high] = [Math.min(low, y), Math.max(high, y)];
   const count = Math.min(512, n >> 1);

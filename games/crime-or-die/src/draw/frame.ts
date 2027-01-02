@@ -7,16 +7,21 @@
  *
  * **No pass may put something else in `camera`, `look`, `lens`, `sky` or the `terrain` of the view.** A frame has worked out from those what
  * is on the screen, and `begin` asks the view for them each time. So after that the two would not be about the same picture.
+ *
+ * **The card never hears where something is in the world.** It has 32 bits, and far from home that shakes. Each list counts from a middle
+ * close to it (`Mesh.from`, and why: `map/middle.ts`), and the shaders have to know all places from there. So a place goes through `spot`,
+ * and never straight to the card. `triangles` and `copies` see to the rest.
  */
 import type { House } from "../map/finder";
 import { floorOf } from "../map/floors";
+import { GRAIN, type Middle, middleNear } from "../map/middle";
 import { numberOf } from "../map/settings";
 import { heightAt } from "../map/terrain";
 import type { Sea } from "../play/sea";
 import { type Flare, flaresOf, MOST_FLARES } from "./blast";
 import { firelight } from "./burning";
 import { RIDES } from "./enliven";
-import type { Bounds, Mesh, Program } from "./gl";
+import type { Bounds, Mesh, Program, TellSpot } from "./gl";
 import { oilLight } from "./oillight";
 import { eyeOf, seer, under } from "./viewcamera";
 import type { Layer, Patch, Things, Viewed } from "./viewstate";
@@ -40,7 +45,22 @@ interface Tells {
   veiled: boolean;
 }
 
+/** The places that some shaders know, by the name that they have in there. */
+interface Spots {
+  /** From where those count that they were told. Null: they were told nothing yet in this picture. */
+  from: Middle | null;
+  readonly all: Map<string, (from: Middle) => void>;
+  /** What is new since something was drawn with them. That they still have to hear. */
+  readonly news: Map<string, (from: Middle) => void>;
+}
+const noSpots = (): Spots => ({ from: null, all: new Map(), news: new Map() });
+
 export class Frame {
+  /** From where all lists count that are made again for this picture: what moves, the sea and the wakes. It is close to the camera. */
+  readonly middle: Middle;
+  private readonly told = new Map<Program, Spots>();
+  /** Those of the shaders that are on now. */
+  private spots = noSpots();
   /** How high the camera hangs. */
   readonly eye: number;
   /** All the land that can be seen. On a hill that is more than when it was flat. */
@@ -90,6 +110,7 @@ export class Frame {
     { from, part }: { from: number; part: number },
   ) {
     const { camera, look, lens, play } = me;
+    this.middle = middleNear(camera.x, camera.y);
     const wide = lens.width / lens.height;
     const halfH = camera.height / 2;
     const halfW = halfH * wide;
@@ -165,25 +186,53 @@ export class Frame {
     return numberOf(this.me.look, name) / 100;
   }
 
+  /**
+   * Tells the shaders that are on where something is. **Every place goes through this,** also one that a pass tells by itself. They hear it
+   * right before something is drawn: not earlier is it known from where that counts.
+   */
+  readonly spot: TellSpot = (name, tell) => {
+    this.spots.news.set(name, tell);
+  };
+  /** What is drawn now counts from there, so the shaders that are on hear what they do not know yet, or not from there. */
+  private countsFrom(from: Middle) {
+    const { spots } = this;
+    const { all, news } = spots;
+    const same = spots.from !== null && from.x === spots.from.x && from.y === spots.from.y;
+    for (const [name, tell] of news) {
+      all.set(name, tell);
+      if (same) tell(from);
+    }
+    news.clear();
+    if (same) return;
+    spots.from = from;
+    for (const tell of all.values()) tell(from);
+  }
+
   /** Has the card draw with these shaders from here on, and tells them all that is the same for everything in this part of the picture. */
   begin(p: Program): Program {
-    const { me, eye, halfW, halfH, mpp, bright, zones, dim, seer } = this;
+    const { me, eye, halfW, halfH, mpp, bright, zones, dim, spot } = this;
     const { ground, tint, dark, flares, veiled } = this.tells;
     const { gl, camera, lens, sky } = me;
     const { terrain } = me.known;
     // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
     gl.useProgram(p.handle);
-    gl.uniform3f(p.at("uEye"), camera.x, camera.y, eye);
+    // What a pass told these shaders before, such as the waves, they still know.
+    this.spots = this.told.get(p) ?? noSpots();
+    this.told.set(p, this.spots);
+    spot("uEye", (m) => gl.uniform3f(p.at("uEye"), camera.x - m.x, camera.y - m.y, eye));
+    spot("uFrom", (m) => gl.uniform2f(p.at("uFrom"), m.x / GRAIN, m.y / GRAIN));
     gl.uniform2f(p.at("uZoom"), eye / halfW, eye / halfH);
     gl.uniform1i(p.at("uLand"), 2);
-    gl.uniform4f(p.at("uLandBox"), terrain.x, terrain.y, terrain.cell, terrain.wide > 0 ? 1 : 0);
+    const { x: landX, y: landY, cell } = terrain;
+    const hilly = terrain.wide > 0 ? 1 : 0;
+    spot("uLandBox", (m) => gl.uniform4f(p.at("uLandBox"), landX - m.x, landY - m.y, cell, hilly));
     gl.uniform1f(p.at("uGround"), ground);
     gl.uniform1f(p.at("uTall"), this.share("building-height"));
     gl.uniform3f(p.at("uTint"), tint[0] * bright, tint[1] * bright, tint[2] * bright);
     gl.uniform1f(p.at("uDark"), dark);
     gl.uniform1f(p.at("uMpp"), mpp);
     gl.uniform1f(p.at("uZones"), zones);
-    sky.tell(gl, p, lens.width, lens.height);
+    sky.tell(gl, p, lens.width, lens.height, spot);
     gl.uniform1i(p.at("uFlares"), flares.length);
     flares.forEach((f, i) => {
       const z = heightAt(terrain, f.x, f.y) + f.z - ground;
@@ -197,14 +246,20 @@ export class Frame {
     const gone = shop ? me.indoors.gone : 1;
     if (shop || garage) {
       const h = (shop?.unit.house ?? garage?.house) as House;
-      gl.uniform4f(p.at("uHole"), h.x, h.y, h.ux, h.uy);
+      spot("uHole", (m) => gl.uniform4f(p.at("uHole"), h.x - m.x, h.y - m.y, h.ux, h.uy));
       gl.uniform3f(p.at("uHoleSize"), h.width / 2, h.depth / 2, gone);
     } else gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
-    // What hangs over who plays: from this close by it turns see-through.
-    if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
-    else gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+    this.seesThrough(p);
     gl.uniform1f(p.at("uVeiled"), veiled ? 1 : 0);
     return p;
+  }
+  /** What hangs over who plays turns see-through from so close by. `null`: for what is drawn now, nothing does. */
+  seesThrough(p: Program, who = this.seer) {
+    const { gl } = this.me;
+    this.spot("uSeer", (m) => {
+      if (who) gl.uniform4f(p.at("uSeer"), who.x - m.x, who.y - m.y, who.z, who.reach);
+      else gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+    });
   }
 
   /** Whether any of it is on the screen, and whether the street is there too. */
@@ -219,6 +274,7 @@ export class Frame {
   triangles(mesh: Mesh, first = 0, count = mesh.count) {
     if (count === 0) return;
     const { gl, stats } = this.me;
+    this.countsFrom(mesh.from);
     gl.bindVertexArray(mesh.array);
     gl.drawArrays(gl.TRIANGLES, first, count);
     stats.calls++;
@@ -228,6 +284,7 @@ export class Frame {
   copies(mesh: Mesh, points: number, count = mesh.count) {
     if (count === 0) return;
     const { gl, stats } = this.me;
+    this.countsFrom(mesh.from);
     gl.bindVertexArray(mesh.array);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, points, count);
     stats.calls++;

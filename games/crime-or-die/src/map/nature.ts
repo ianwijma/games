@@ -6,7 +6,7 @@
  */
 import { blob, type Extras, type Point, smooth } from "./extras";
 import { cos, type Rng, sin, TAU } from "./num";
-import { area, type Box, holds, inset, type Poly, spanAt, tightBox } from "./poly";
+import { area, type Box, holder, inset, type Poly, spanAt, tightBox } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { PARK, PATH, ROAD, SPOT, type SpotName } from "./types";
 
@@ -183,14 +183,71 @@ export function settle(lands: readonly Land[], step: Map<number, number>) {
 
 const HECTARE = 10_000;
 
+/** Metres of a square of `Kept`. */
+const CELL = 32;
+/** A piece of a line with room on both sides of it, or a round: then both ends are its middle. */
+interface Bare {
+  a: Point;
+  b: Point;
+  room: number;
+  isRound: boolean;
+}
+/**
+ * Where no plant comes: along paths, and in rounds such as water, a clearing or a camp. On a grid, so a plant only looks at what lies
+ * close to it. On a big island that is a few pieces of path, and not the thousands that there are.
+ */
+class Kept {
+  private readonly cells = new Map<number, Bare[]>();
+  private static key(i: number, j: number) {
+    return i * 1_000_003 + j;
+  }
+  private add(own: Bare) {
+    const { a, b } = own;
+    // A hair more than its room, so what is rounded off never puts it in one square too few.
+    const room = own.room + 0.001;
+    const [i0, i1] = [Math.min(a[0], b[0]) - room, Math.max(a[0], b[0]) + room];
+    const [j0, j1] = [Math.min(a[1], b[1]) - room, Math.max(a[1], b[1]) + room];
+    for (let i = Math.floor(i0 / CELL); i <= Math.floor(i1 / CELL); i++) {
+      for (let j = Math.floor(j0 / CELL); j <= Math.floor(j1 / CELL); j++) {
+        const key = Kept.key(i, j);
+        const list = this.cells.get(key);
+        if (list) list.push(own);
+        else this.cells.set(key, [own]);
+      }
+    }
+  }
+  round(x: number, y: number, r: number) {
+    this.add({ a: [x, y], b: [x, y], room: r, isRound: true });
+  }
+  line(points: readonly Point[], half: number) {
+    for (let i = 0; i + 1 < points.length; i++) {
+      this.add({ a: points[i] as Point, b: points[i + 1] as Point, room: half, isRound: false });
+    }
+  }
+  /** Whether nothing of it lies within `r` metres. */
+  open(x: number, y: number, r: number): boolean {
+    const [i1, j1] = [Math.floor((x + r) / CELL), Math.floor((y + r) / CELL)];
+    for (let i = Math.floor((x - r) / CELL); i <= i1; i++) {
+      for (let j = Math.floor((y - r) / CELL); j <= j1; j++) {
+        for (const { a, b, room, isRound } of this.cells.get(Kept.key(i, j)) ?? []) {
+          if (isRound ? near(a[0] - x, a[1] - y, room + r) : offLine(x, y, a, b) < room + r) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+}
+
 /** One block of wild land, in its own directions: `u` along its long side, `v` across. */
 class Wild {
   readonly box: Box;
   readonly inner: Poly;
   readonly hectares: number;
-  /** Rounds where no plant comes: water, a clearing, a camp. */
-  private readonly free: { x: number; y: number; r: number }[] = [];
-  private readonly lines: { points: Point[]; half: number }[] = [];
+  private readonly kept = new Kept();
+  /** Whether it lies on the block, and not too close to its edge. Every single plant asks. */
+  readonly isOn: (x: number, y: number) => boolean;
   constructor(
     readonly out: Extras,
     readonly land: Poly,
@@ -198,6 +255,7 @@ class Wild {
   ) {
     this.box = tightBox(land);
     this.inner = inset(land, (tag) => (tag === ROAD.highway ? 9 : 5));
+    this.isOn = holder(this.inner);
     this.hectares = this.inner.x.length < 3 ? 0 : area(this.inner) / HECTARE;
   }
   at(u: number, v: number): Point {
@@ -205,11 +263,11 @@ class Wild {
     return [u * ux - v * uy, u * uy + v * ux];
   }
   has(x: number, y: number, r = 0): boolean {
-    if (!holds(this.inner, x, y)) return false;
+    if (!this.isOn(x, y)) return false;
     if (r === 0) return true;
     return [0, 1, 2, 3, 4, 5].every((k) => {
       const a = (k / 6) * TAU;
-      return holds(this.inner, x + cos(a) * r, y + sin(a) * r);
+      return this.isOn(x + cos(a) * r, y + sin(a) * r);
     });
   }
   /** A spot with this much room round it, away from what is there. Null when there is none. */
@@ -222,16 +280,10 @@ class Wild {
     return null;
   }
   open(x: number, y: number, r: number): boolean {
-    if (this.free.some((f) => near(f.x - x, f.y - y, f.r + r))) return false;
-    return this.lines.every(({ points, half }) => {
-      for (let i = 0; i + 1 < points.length; i++) {
-        if (offLine(x, y, points[i] as Point, points[i + 1] as Point) < half + r) return false;
-      }
-      return true;
-    });
+    return this.kept.open(x, y, r);
   }
   keep(x: number, y: number, r: number) {
-    this.free.push({ x, y, r });
+    this.kept.round(x, y, r);
   }
   /** Ground of another kind, without straight sides. */
   patch(x: number, y: number, r: number, kind: number) {
@@ -251,7 +303,7 @@ class Wild {
     let best: Point[] = [];
     let now: Point[] = [];
     for (const p of smooth(raw, false, 2)) {
-      if (holds(this.inner, p[0], p[1])) now.push(p);
+      if (this.isOn(p[0], p[1])) now.push(p);
       else now = [];
       if (now.length > best.length) best = now;
     }
@@ -260,14 +312,14 @@ class Wild {
   stroke(points: Point[], wide: number, kind: number, room = 1.5) {
     if (points.length < 2) return;
     this.out.stroke(points, false, wide / 2, kind);
-    this.lines.push({ points, half: wide / 2 + room });
+    this.kept.line(points, wide / 2 + room);
   }
   /** Keeps so many metres on both sides of a line free. */
   avoid(points: Point[], half: number) {
-    if (points.length > 1) this.lines.push({ points, half });
+    this.kept.line(points, half);
   }
   put(name: SpotName, x: number, y: number, angle = this.rng.range(0, TAU)) {
-    if (holds(this.inner, x, y)) this.out.spot(SPOT[name], x, y, cos(angle), sin(angle));
+    if (this.isOn(x, y)) this.out.spot(SPOT[name], x, y, cos(angle), sin(angle));
   }
   /** So many of them per hectare, loose over the block. `where`: only there. */
   sow(name: SpotName, perHectare: number, room: number, where?: (x: number, y: number) => boolean) {
@@ -278,7 +330,7 @@ class Wild {
     for (let k = 0; k < count; k++) {
       const [x, y] = this.at(rng.range(u0, u1), rng.range(v0, v1));
       const angle = rng.range(0, TAU);
-      if (!holds(this.inner, x, y) || !this.open(x, y, room) || (where && !where(x, y))) continue;
+      if (!this.isOn(x, y) || !this.open(x, y, room) || (where && !where(x, y))) continue;
       this.out.spot(SPOT[name], x, y, cos(angle), sin(angle));
     }
   }
@@ -500,7 +552,7 @@ const LAYOUTS: Record<Nature, (w: Wild) => void> = {
         const [p, q] = [cos(a) * long, sin(a) * wide * (1 - 0.55 * cos(a))];
         return [x + p * ux - q * uy, y + p * uy + q * ux];
       });
-      if (!drop.every(([px, py]) => holds(w.inner, px, py))) continue;
+      if (!drop.every(([px, py]) => w.isOn(px, py))) continue;
       w.out.path(smooth(drop, true, 1), PATH.clearing);
       for (let i = 0; i < 5; i++) {
         const p = rng.range(-0.7, 0.6) * long;

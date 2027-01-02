@@ -2,6 +2,7 @@
 import { GRID, MOST_SWELLS } from "../../play/sea";
 import { FRINGE, PATCHES } from "../fringes";
 import { ROW_WAYS } from "../ground";
+import { steps } from "../skyshaders";
 import { SURFACE_COLOURS } from "../surfaces";
 import { COMMON, LIGHT, S } from "./shared";
 
@@ -50,8 +51,9 @@ void main() {
           + (hash(mid, 2) - 0.5) * seen(1.5) * 0.12
           + (hash(wide, 3) - 0.5) * seen(11.0) * 0.12;
   if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.river}) {
-    ivec2 wave = ivec2(floor(vPos / vec2(7.0, 2.0)));
-    n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)), 5) - 0.5) * 0.10;
+    // The sea runs on from one land to the next, so its dice count on from home.
+    ivec2 wave = ivec2(floor(vPos / vec2(7.0, 2.0))) + ${steps(7, 2)};
+    n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)) + ${steps(60)}, 5) - 0.5) * 0.10;
     if (uWaves > 0.0) {
       // The same waves as the boats sail on. One side of each catches the light, in steps, as everything here.
       vec2 slope = vec2(0.0);
@@ -63,18 +65,20 @@ void main() {
         high += w.w * sin(at);
         slope += w.w * w.xy * cos(at);
       }
-      float open = texture(uShelter, (vPos / ${GRID.toFixed(1)} + 0.5) / 64.0).r * uWaves;
+      // That picture repeats every 64 cells, and its first cell is that of the city.
+      vec2 on = vec2(${steps(GRID)} & 63) / 64.0;
+      float open = texture(uShelter, (vPos / ${GRID.toFixed(1)} + 0.5) / 64.0 + on).r * uWaves;
       high *= open;
       slope *= open;
       float lit = clamp(dot(slope, vec2(0.62, 0.78)) * 2.1 + high * 0.45, -0.42, 0.6);
       n += floor(lit * 12.0 + 0.5) / 12.0;
       // White tops where one gets steep.
       float steep = length(slope) - 0.12;
-      if (steep > 0.0 && high > 0.06 && hash(ivec2(floor(vPos * vec2(1.0, 2.0))), 68) < steep * 7.0) c = mix(c, vec3(0.55, 0.66, 0.8), 0.75);
+      if (steep > 0.0 && high > 0.06 && hash(ivec2(floor(vPos * vec2(1.0, 2.0))) + ${steps(1, 0.5)}, 68) < steep * 7.0) c = mix(c, vec3(0.55, 0.66, 0.8), 0.75);
     }
   } else if (s == ${S.wash}) {
     // White water that falls apart in flecks.
-    float fleck = hash(ivec2(floor(vPos / 0.5)), 69) * 0.6 + hash(ivec2(floor(vPos / vec2(1.5, 1.0))), 70) * 0.4;
+    float fleck = hash(ivec2(floor(vPos / 0.5)) + ${steps(0.5)}, 69) * 0.6 + hash(ivec2(floor(vPos / vec2(1.5, 1.0))) + ${steps(1.5, 1)}, 70) * 0.4;
     alpha = mix(vAlpha * 0.6, fleck < vAlpha * 1.05 ? 0.4 + 0.5 * vAlpha : 0.0, seen(0.5));
   } else if (s == ${S.crest} || s == ${S.trough}) {
     n = 0.0;

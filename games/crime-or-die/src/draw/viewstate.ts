@@ -80,7 +80,7 @@ export interface Viewed {
   /** The moment of the last step of whoever plays. */
   played: number;
   readonly stats: Stats;
-  refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number): void;
+  refill(mesh: Mesh, list: Packer, stride: number): void;
 }
 
 export interface Layer {

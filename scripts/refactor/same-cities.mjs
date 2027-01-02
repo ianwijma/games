@@ -10,6 +10,7 @@
 //   --dice   How many cities with settings by dice, on top of all presets and a few by hand.
 //   --only   Only the cities whose name begins with this, to try something: "Dusk City", "dice 7".
 //   --time   So many turns of each side, each in a process of its own, and how long a city takes. It compares nothing.
+//            The default city, or with `--only` the first one with that name.
 //
 // The code of a city does not eat everything: not the kind of a shore, the labels, the exits of a station or the harbours of `quays.ts`.
 // **This takes every field there is:** of the finished city, and of the whole city that `withQuays` gives back. Lists of numbers by their
@@ -141,6 +142,15 @@ function* allCities(program) {
   yield ["without islands that have no bridge", { ...defaults(), ...without }];
   yield ["of generator 12", fromQuery("?generator=12").settings];
   yield ["with highways on legs", { ...defaults(), ...RAISED }];
+  // Bigger than the sliders go, and a link can still ask for it. What only looks nearby can miss something there, and nowhere else.
+  for (const km of [4, 8, 12]) {
+    yield [`wild island of ${km} km`, { ...defaults(), "nature-island-size": km }];
+  }
+  yield ["main island of 12 km", { ...defaults(), "hub-size": 12, airports: 3 }];
+  // So close together that the hills of more than two islands reach the same spot, and the map bends a lot.
+  const close = { "island-count": 24, "water-between": 60, hilliness: "hilly" };
+  const bends = { "hill-road-bend": 180, "road-bend": 200 };
+  yield ["24 islands close together", { ...defaults(), ...close, ...bends }];
   for (let k = 1; k <= Number(values.dice); k++) yield [`dice ${k}`, rolled(k, program)];
 }
 
@@ -408,29 +418,41 @@ async function misses(names) {
 /** Whatever else runs on the machine only makes it slower, so the quickest turn is the truest. */
 const quickest = (all) => Math.min(...all);
 async function clocks(root) {
-  const { makeCity, withQuays, defaults } = await programOf(root);
+  const program = await programOf(root);
+  const { makeCity, withQuays, defaults } = program;
+  const settings = values.only ? citiesOf(program).next().value?.[1] : defaults();
+  if (!settings) throw new Error(`No city begins with ${values.only}`);
   const [city, quays] = [[], []];
+  let [first, spent] = [0, 0];
   for (let k = 0; k < 8; k++) {
     const start = performance.now();
-    const made = makeCity(defaults());
+    const made = makeCity(settings);
     const half = performance.now();
     withQuays(made);
-    // The first three are to get warm.
-    if (k < 3) continue;
+    const end = performance.now();
+    if (k === 0) first = end - start;
+    spent += end - start;
+    // The first three are to get warm. With a slow city there is only time for one of those, and for one that counts.
+    const isSlow = spent > 20_000;
+    if (k === 0 || (k < 3 && !isSlow)) continue;
     city.push(half - start);
-    quays.push(performance.now() - half);
+    quays.push(end - half);
+    if (isSlow) break;
   }
-  console.log(JSON.stringify({ city: quickest(city), quays: quickest(quays) }));
+  console.log(JSON.stringify({ first, city: quickest(city), quays: quickest(quays) }));
 }
 async function times(base, turns) {
   const all = { old: [], now: [] };
   const roots = { old: resolve(base), now: ROOT };
   for (let k = 0; k < turns; k++) {
     for (const side of k % 2 === 0 ? ["old", "now"] : ["now", "old"]) {
-      for await (const line of linesOf("--clock", roots[side])) all[side].push(line);
+      const which = ["--dice", values.dice, "--only", values.only];
+      const lines = linesOf("--clock", roots[side], ...which);
+      for await (const line of lines) all[side].push(line);
     }
   }
-  for (const what of ["city", "quays"]) {
+  // `first` is both together, in a process that has made none before: what somebody waits for who opens the page.
+  for (const what of ["first", "city", "quays"]) {
     const of = (side) => all[side].map((one) => one[what]);
     const [old, now] = [quickest(of("old")), quickest(of("now"))];
     const part = (a, b) => `${(((b - a) / a) * 100).toFixed(1)}%`;

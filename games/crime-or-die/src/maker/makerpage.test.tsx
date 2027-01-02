@@ -110,7 +110,7 @@ describe("presets", () => {
     await page.picks(picker, new File([file.content], file.name));
     await page.waits(0);
     expect(title()).toBe("Town 2");
-    expect(page.worker.job).toEqual({ make: expect.objectContaining({ seed: "h" }) });
+    expect(await page.asked()).toEqual({ make: expect.objectContaining({ seed: "h" }) });
     await page.picks(picker, new File(["{}"], "odd.json"));
     await page.waits(0);
     expect(message()).toBe("odd.json is not a Crime or Die preset.");
@@ -123,7 +123,7 @@ describe("presets", () => {
     await page.ticks(".cod-left .cod-lock");
     expect(page.the(".cod-left .cod-lock").getAttribute("aria-pressed")).toBe("true");
     await page.presses("Surprise me");
-    const { make } = page.worker.job as { make: Settings };
+    const { make } = (await page.asked()) as { make: Settings };
     expect(make.seed).not.toBe(presetSettings(first).seed);
     expect(locked?.textContent).toBeTruthy();
     expect(title()).toBe(make.seed);
@@ -131,7 +131,7 @@ describe("presets", () => {
   test("New seed only changes that", async () => {
     await opens();
     await page.presses("New seed");
-    const { make } = page.worker.job as { make: Settings };
+    const { make } = (await page.asked()) as { make: Settings };
     expect(make.seed).not.toBe(SMALL.seed);
     expect(sameMap({ ...make, seed: "h" }, address().settings)).toBe(true);
   });
@@ -171,7 +171,7 @@ describe("levels", () => {
 
     await page.picks(picker(), file);
     expect(page.text(".cod-status")).toBe("Opening the level");
-    expect(page.news()).toEqual(["worker 3"]);
+    expect(page.news()).toEqual(["job for worker 1"]);
     await page.worker.hands();
     await page.waits(100);
     page.picture();
@@ -182,7 +182,7 @@ describe("levels", () => {
     expect(page.text(".cod-status")).toContain(" opened in ");
     expect(title()).toBe("Level: Old town");
     expect(page.text(".cod-left .cod-note")).toContain("A level does not follow its settings.");
-    expect(page.news()).toEqual(["no worker 3", "new address", "timer score"]);
+    expect(page.news()).toEqual(["new address", "timer score"]);
     // Its settings came along, so nothing waits for Regenerate.
     expect(page.the<HTMLInputElement>(SEED).value).toBe("h");
     expect(page.button("Regenerate", ".cod-file")).toBeTruthy();
@@ -192,7 +192,7 @@ describe("levels", () => {
 
     // An address holds settings, never a level. So the same settings make a map.
     await page.goesBack(location.search);
-    expect(page.news()).toEqual(["worker 4"]);
+    expect(page.news()).toEqual(["job for worker 1"]);
   });
   test("what is no level: why, and the map stays", async () => {
     await opens();
@@ -211,7 +211,7 @@ describe("levels", () => {
     // The same file, as if its map were huge.
     page.worker.onmessage = (e) => {
       const { data } = e;
-      if ("level" in data) data.level.settings["hub-size"] = 30;
+      if ("says" in data && "level" in data.says) data.says.level.settings["hub-size"] = 30;
       real?.(e);
     };
     await page.worker.hands();
@@ -578,8 +578,9 @@ describe("over a lobby", () => {
     await page.opens(<MapMaker {...{ settings }} lobby={{ ...lobby(), preset: one.name }} />, "");
     expect(title()).toBe(one.name);
     await page.types(PRESET, other.name);
-    expect(page.workers).toHaveLength(2);
-    expect(page.worker.job).toEqual({ make: expect.objectContaining({ seed: "h" }) });
+    const first = page.worker.job;
+    expect(await page.asked()).toEqual({ make: expect.objectContaining({ seed: "h" }) });
+    expect(page.worker.job).not.toEqual(first);
     expect(title()).toBe(other.name);
   });
 });
