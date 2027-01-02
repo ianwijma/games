@@ -66,6 +66,9 @@ them and asks the owner, so two threads never clash there.
    the diff. Fix what is right, and say why when something is not. Three rounds at most.
 10. CI is green and the review agrees: tell the lead. Give the link, the head SHA, the numbers, and what the reviewer said. **The lead
     merges.**
+    **Look in the log of "the same as its base" too,** when your branch has no `refactor` in its name: a difference is only a warning there, and
+    after the merge it turns "The long evening" red on develop. A new field that is empty: let the fingerprint leave it out as long as it is
+    empty, in `src/scenes/shape.ts`, with the reason.
 11. Not finished yet? Take the next part, from the newest `develop`.
 12. Finished: write down what the next task has to know, in the page of the game where somebody would look for it. Then send the lead one
     short report: what is there now, before and after in numbers, questions with your answers, and bugs you found as GitHub issues.
