@@ -79,7 +79,7 @@ const CALM = 300;
 /** How much room an airport leaves to a gate. Near both of them the map is not bent, but each in its own way. */
 export const AIRPORT_ROOM = CALM + 30;
 
-/** The same bends, but every gate stays exactly where the land wants it. No spot moves further than it did. */
+/** The same bends, but every gate stays exactly where the land wants it. No spot moves further than it did, so `mostBent` still holds. */
 export function heldAt(warp: Warp, gates: readonly TownGate[]): Warp {
   if (gates.length === 0) return warp;
   return (x, y) => {

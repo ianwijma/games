@@ -9,8 +9,8 @@ import { withQuays } from "./quays";
 import { AIRPORT, ALL_SETTINGS, defaults, type Settings } from "./settings";
 import { outline } from "./taken";
 import { heightAt } from "./terrain";
-import { pinsIn } from "./testpins";
 import { awkwardGates, evenGates, townSettings } from "./testing/testtown";
+import { pinsIn } from "./testpins";
 import type { TownGate } from "./towngate";
 import { type City, FIELD_EDGE, type Island, PATH, ROAD, SHORE, SPOT_STRIDE } from "./types";
 

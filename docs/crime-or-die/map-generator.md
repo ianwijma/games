@@ -123,6 +123,31 @@ loose word, in quotes.
 | Trips        | `map/journey.ts` finds the quickest way from A to B: walk, get on, change, get off, with the time you have for every change (row 193). It asks a `Timetable` when everything leaves: on the page that is `traffic/rides.ts`, the game brings its own. Made for the transit app on the phone in the game (row 182). The button "Trip" tries it.                                                                                                     |
 | Score        | `score/` holds the rules of [map.md](map.md) section 11. Each gives a number, what it should be, and the spots where it goes wrong. The page goes past those spots.                                                                                                                                                                                                                                                                                |
 
+### A town in the middle of a land
+
+Part of [the world generation plan](research/world-generation/building.md), number 12. **Nobody gets one in the game yet.** Every city of today ends
+at the sea. This one ends at a line where the land goes on, with a ring road just inside of it, and main roads that come out at its gates.
+
+`atField(gates)` in `map/fieldedge.ts` gives what it needs in its settings. That is no setting itself, so no panel, link, preset or save knows it.
+
+| The land                            | The town                                                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Says where the gates are            | Ends there, less than half a metre off. All is counted from the middle of the town, not from its centre  |
+| Keeps to `GATE_RULES`               | Has a main road at every gate. Closer together than 45 degrees some lose it. The map maker does not check |
+| Lies level at the edge: height 0    | Is level there too, also with hills all over it                                                          |
+| Answers for all outside of the line | Has nothing there. `Coast.shore` is that line, and every point of it is of the kind `FIELD_EDGE`          |
+
+- **Not done yet:** outside the line the game still says and draws sea, with boats. Traffic does not use the last 46 m from the ring road to a
+  gate: that is only asphalt (`layGateRoads`). A bridge joins two road networks already, so look there first.
+- **It cannot be a level file.** `packLevel` says so. A land makes the same town again from its seed.
+- **An airport** lies at the edge as along a coast, 330 m from every gate, and never with its runway in the sea. Behind it the ring road has no
+  traffic, as the coast road of today.
+- **A river and a railway are off,** because today both end at the sea. Each becomes a gate of its own kind in `map/towngate.ts`. The edge runs
+  through every gate already, and the map is not bent around it.
+  - A river needs two gates, where it comes in and goes out, with its width, its depth and the road on its banks. `routesFor` has to draw from
+    gate to gate instead of to the sea, and the ring road crosses it twice: `cutAlong` makes such bridges for other roads.
+  - A railway needs two gates with their depth. `planRailway` only joins two islands now, and `railsIn` ends halfway over the sea.
+
 ### Keep it quick: look nearby, not everywhere
 
 A wild island of 12 km once took 82 seconds, because every plant measured its distance to every path. It takes 1.2 now, and the map is the
