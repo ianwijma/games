@@ -159,7 +159,7 @@ describe("a save with everything in it", () => {
       settings: { seed: "pin-2026", "island-count": 2, railway: false, "prison-island": false },
     });
     expect(live.city.code).not.toBe(city.code);
-    expect([live.time, live.fresh]).toEqual([13456.5, true]);
+    expect([live.time, live.fresh]).toEqual([13456.5, { generator: 12, release: null }]);
     // The day goes on, with what is in the bank and what was bought.
     const { phase, day, since, until, quota, banked, total, wallet, ups } = must(before.run);
     expect(head.run).toMatchObject({

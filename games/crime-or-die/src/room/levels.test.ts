@@ -10,7 +10,7 @@ import { LiveCity } from "./city";
 import { tidyConfig } from "./config";
 import { game } from "./game";
 import type { Head } from "./head";
-import { keptCityOf } from "./keptcity";
+import { keptCityOf, PATIENCE } from "./keptcity";
 import { isOld, keepCity, keepLevel, keptLevel, MOST_LEVELS, opens, readyCity } from "./levels";
 import { newParts } from "./roundparts";
 import type { SavedWorld } from "./saved";
@@ -186,6 +186,26 @@ describe("a saved world", () => {
     expect(readyCity(save.head.code)).toBeNull();
     const again = world.create({ config, seed: 1, save: save as never });
     expect(again.city.code).toBe(save.head.code);
+  });
+
+  test("waits no longer than it takes to make the city, when the storage never answers", async () => {
+    const save = saveOf(new LiveCity(city, settings, 100));
+    vi.useFakeTimers();
+    try {
+      // As a browser that waits for another tab, and says nothing.
+      storage({ open: () => ({}) } as unknown as IDBFactory);
+      let goesOn = false;
+      const waited = must(keptCityOf(load(save))).then(() => {
+        goesOn = true;
+      });
+      await vi.advanceTimersByTimeAsync(PATIENCE - 1);
+      expect(goesOn).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await waited;
+      expect(goesOn).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("of another release, or one that is still to be made, does not wait for a file", () => {

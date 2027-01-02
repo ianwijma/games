@@ -119,6 +119,9 @@ test("which release is newer than which", () => {
     ["0.9.0-rc.0", "0.8.0-pr-123"],
     ["0.9.0", "0.9.0-rc.0"],
     ["0.9.0", "0.8.0-dev"],
+    ["0.9.0-rc.1", "0.9.0-rc.0"],
+    ["0.9.0-rc.10", "0.9.0-rc.9"],
+    ["0.9.0-rc.0", "0.9.0-beta.3"],
   ] as const;
   const newer = (release: string | null, own: string) => isNewer({ generator: 19, release }, own);
   for (const [one, other] of pairs) {
@@ -129,7 +132,7 @@ test("which release is newer than which", () => {
     ["0.9.0", "0.9.0"],
     ["0.8.0-pr-123", "0.8.0-pr-7"],
     ["0.8.0-pr-123", "0.8.0-dev"],
-    ["0.9.0-rc.1", "0.9.0-rc.0"],
+    ["0.9.0-rc.1", "0.9.0-rc.1"],
     ["odd", "0.9.0"],
   ] as const;
   for (const [one, other] of same) {

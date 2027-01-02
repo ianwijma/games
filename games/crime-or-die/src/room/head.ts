@@ -43,6 +43,8 @@ export interface Head extends Mood, Whereabouts, HeadParts {
   breaks: Breaks;
   /** The days and the quota. Null: they roam free. A saved game keeps its mode (row 290). */
   run: Run | null;
+  /** The release this world came from, when that was another one: the screen says so once. Not in a save. */
+  madeIn?: string;
   players: Record<string, PlayerLook & { money: number }>;
 }
 /**

@@ -199,7 +199,8 @@ export function Board(props: Props) {
   }, [page, me]);
 
   useEffect(() => {
-    if (!page || busy) return;
+    // In the city of another release nobody plays on: nothing stands where the owner's device has it.
+    if (!page || busy || other) return;
     let next = 0;
     const loop = () => {
       next = requestAnimationFrame(loop);
@@ -224,7 +225,7 @@ export function Board(props: Props) {
       cancelAnimationFrame(next);
       handle.setControls(NEUTRAL);
     };
-  }, [page, busy, handle]);
+  }, [page, busy, handle, other]);
 
   const begin = useCallback(() => page?.world ?? null, [page]);
   const [flashes, setFlashes] = useState<boolean | null>(null);
@@ -337,7 +338,7 @@ export function Board(props: Props) {
           )}
         </div>
         <Gains box={gains} />
-        {page && inside && !busy && !covered && (
+        {page && inside && !busy && !other && !covered && (
           <>
             <Play view={page.view} apps={apps} quit={quitOf(props)} begin={begin} day={day} />
             {BESIDE.map(({ id, Show }) => Show && <Show key={id} {...now} />)}

@@ -5,7 +5,7 @@
 import { createRandom, type SaveContext } from "@games/game";
 import { defineRealtimeGame, type TickInput, type WorldSave } from "@games/realtime";
 import { makeCity } from "../map/generate";
-import { fromQuery, isNewer, isOurs, makerName, renewed, toQuery } from "../map/link";
+import { fromQuery, isNewer, isOurs, type Maker, makerName, renewed, toQuery } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES, LATE } from "../people/arms";
@@ -138,8 +138,7 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
     if (next) city.seed = seedOf(next);
     const random = next !== null;
     const rules = { friendly, police, ammo, breaks, difficulty, growth, minutes };
-    // Who roams free with Random goes to another city at every Start anyway.
-    const madeIn = isOurs(link.maker) || (random && !run) ? "" : makerName(link.maker);
+    const madeIn = isOurs(link.maker) ? "" : makerName(link.maker);
     return { name, mode, ...rules, ...city, random, madeIn };
   } catch {
     return undefined;
@@ -148,19 +147,20 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
 
 /**
  * A save on its way to the city. `again`: another round of who roams free, so everybody comes in again. `moved`: and in
- * another city, so only the players come along. `fresh`: another release made its city. So nothing of its streets comes along either,
- * but the day and the clock go on.
+ * another city, so only the players come along. `fresh`: another release made its city, this one. So nothing of its streets comes along
+ * either, but the day and the clock go on.
  */
 interface Loaded {
   head: Head;
   world: SavedWorld;
   again?: boolean;
   moved?: boolean;
-  fresh?: boolean;
+  fresh?: Maker | null;
 }
 
 /** The map of a city, for every other device. */
-const linkOf = ({ settings }: LiveCity) => toQuery(settings, { changedOnly: true });
+const linkOf = ({ settings, fresh }: LiveCity) =>
+  toQuery(settings, { changedOnly: true, ...(fresh && { maker: fresh }) });
 
 /** What only the owner's device has, next to the city: whether it began, and where everybody is. */
 interface Own {
@@ -392,9 +392,12 @@ export const game = defineRealtimeGame<
       if (dice?.seed === "") {
         head.dice = { ...dice, seed: String(city.settings.seed).slice(0, LONGEST_SEED) };
       }
+      // The safehouse of this day can be another one now: see `begins`.
+      if (head.run?.phase === "day" && city.place >= 0) head.run.place = city.place;
       roundOpens(head, city);
       // In the middle of a day the cars of the team stand before the door again, as in the morning.
       if (city.fresh && isDay(head.run)) dayBreaks(head, ctx);
+      city.fresh = null;
       if (head.run) city.pocket = 0;
       // With one place to begin at there is nothing to say.
       else city.asks = homesOf(city.city).length > 1;
@@ -489,7 +492,7 @@ export const game = defineRealtimeGame<
       const { run } = saved.head;
       if (run?.phase === "day") city.begins(run.place);
       if (again || fresh) city.arrive(world.kept);
-      city.fresh = fresh === true;
+      city.fresh = fresh ?? null;
       return city;
     },
     near: (city, _head, id) => city.message(id),
@@ -532,13 +535,17 @@ export const game = defineRealtimeGame<
     toSave(head, city) {
       // Also before the first tick, when the head does not know the map yet.
       const own = { ...head, map: linkOf(city), code: city.city.code };
-      return JSON.parse(JSON.stringify({ head: own, world: city.save() }));
+      // What is not there goes into no save.
+      return JSON.parse(
+        JSON.stringify({ head: { ...own, madeIn: undefined }, world: city.save() }),
+      );
     },
     fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
       if (!isBag(data)) throw new Error("no save");
       const [head, world] = [readHead(data.head), readWorld(data.world)];
-      // The number of the map maker stays the same, so that one does not say it any more: see `supportsGenerator`.
-      if (isNewer(fromQuery(head.map).maker)) throw new Error("of a newer release");
+      // The envelope has the number too, but not always. And from 19 on the number does not say which release it was.
+      const { maker } = fromQuery(head.map);
+      if (!opens(maker.generator) || isNewer(maker)) throw new Error("no such map maker");
       return { head, world: { head, world } as unknown as Json };
     },
     meta({ players, run }) {
@@ -572,16 +579,17 @@ export const game = defineRealtimeGame<
       const again = run === null && mode === "continue";
       const moved = again && dice !== null;
       const head: Head = { ...saved.head, run, ...reseated(saved.head, seats), players };
+      const link = fromQuery(head.map);
+      if (!isOurs(link.maker)) head.madeIn = makerName(link.maker);
       if (moved) {
         head.dice = { ...dice, nr: dice.nr + 1 };
-        const settings = { ...renewed(fromQuery(head.map)), seed: seedOf(head.dice) };
+        const settings = { ...renewed(link), seed: seedOf(head.dice) };
         Object.assign(head, { map: toQuery(settings, { changedOnly: true }), code: "" });
         Object.assign(head, { start: current.start, later: 0, sky: null, ...travelled(head) });
       }
       // Another release makes another city of the same settings, so nothing in the save would be where it was. It takes what that link says:
       // what its map maker did not have yet stays away.
-      const link = fromQuery(head.map);
-      const fresh = !moved && !isOurs(link.maker);
+      const fresh = moved || isOurs(link.maker) ? null : link.maker;
       if (fresh) {
         Object.assign(head, { map: toQuery(link.settings, { changedOnly: true }), code: "" });
         Object.assign(head, travelled(head));

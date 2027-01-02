@@ -79,6 +79,13 @@
   translate: -50% 0;
   animation: cod-enter 3.4s ease-out both;
 }
+/* More to read, so it stays longer. In the middle, because the line of a new day comes up at the top at the same moment. */
+.cod-room-older {
+  top: 34%;
+  gap: 2px;
+  text-align: center;
+  animation-duration: 9s;
+}
 /* The phone is out. Then it comes up below it, not over what they read. */
 .cod-map:has(.cod-phone-back) .cod-room-rule {
   top: auto;

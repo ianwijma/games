@@ -42,8 +42,11 @@ export interface RoundPart<K extends keyof HeadParts = keyof HeadParts, Memory =
   hears(own: HeadParts[K], news: NewsOf<K>): HeadParts[K];
   /** A save in another room, where people sit on other seats: from the old one to the new one. Who is not there has none. */
   reseats?(own: HeadParts[K], seats: ReadonlyMap<string, string>): HeadParts[K];
-  /** Another Start of who roams free, in another city: what goes along. Without this all of it does, as it is. */
-  travels?(own: HeadParts[K]): HeadParts[K];
+  /**
+   * They go on in another city: what goes along. At another Start of who roams free with Random, or at any moment of a round when this is a
+   * world of another release. Without this all of it does, as it is.
+   */
+  travels?(own: HeadParts[K], head: Head): HeadParts[K];
 
   /**
    * What a town has to know of it: that on the owner's device before every step, and that of every page with everything that comes in. So it

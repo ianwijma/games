@@ -265,14 +265,16 @@ city from the same settings. So **every release is another city**, also when not
 | When                                         | What happens                                                                                    |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | You go on with a world of this release       | Same streets, same place, same money. Is the city still on the device, then it opens from there |
-| You go on with a world of another release    | It opens in the city of this release. The lobby says so first, with both versions               |
+| You go on with a world of another release    | It opens in the city of this release. The lobby says so first, and the city once more           |
 | A world of a newer release, on an older page | It does not open, and the screen says why                                                       |
 | A world from before map maker 11             | The same                                                                                        |
 | Somebody with a page of before 0.9.0 joins   | They are refused at the door: the `version` of the game went from 1 to 2, once, for that        |
+| Two later releases in one room               | The page that is not of the owner's release stops, and says to reload                           |
 
 What comes along to the city of another release: money, guns, upgrades, the garage, the bank, the day and its
-clock. What does not: where everybody was, the cars in the street, what was broken and which cars were wanted.
-Everybody begins at the safehouse of that day, and the cars of the team stand outside.
+clock. What does not: where everybody was, the cars in the street, what was broken, which cars were wanted and
+what was on the hit lists. Everybody begins at the safehouse of that day, or at the first one when the new city
+has fewer. By day the cars of the team stand outside.
 
 - **The name of a release** is in the map link, in a level file and in a preset file: `release=0.9.0`, or
   `0.8.0-pr-123` in a preview. Beside it stands a number that stays 19. Up to 0.8.0 there was only that number.

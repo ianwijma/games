@@ -13,6 +13,7 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { WantedCar } from "../features/dealers/types";
 import type { JobId } from "../features/jobs/types";
 import type { House } from "../map/finder";
+import type { Maker } from "../map/link";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { numberOf, type Settings, ZONES } from "../map/settings";
@@ -112,8 +113,11 @@ export class LiveCity {
   /** Where everybody begins, and which safehouse that is. Below zero: none was picked yet. */
   home: Spot;
   place = -1;
-  /** A world of another release goes on here: everybody and their things came along, and nothing of its streets. */
-  fresh = false;
+  /**
+   * A world of another release goes on here: everybody and their things came along, and nothing of its streets. What made its city then, until
+   * the first tick is over: a save from before that still has to be one of that release, or the rest of the move would never happen.
+   */
+  fresh: Maker | null = null;
   /**
    * Who roams free says at which safehouse they come in (row 306). Not after a reload of the owner's page: `back` are
    * those who were here already.
@@ -176,9 +180,9 @@ export class LiveCity {
       this.gone.set(id, { ...kept, ...at, ...well });
     });
   }
-  /** After a load: the safehouse this day began at. */
+  /** After a load: the safehouse this day began at. In another city there can be fewer of them, and then it is the first. */
   begins(place: number) {
-    this.place = place;
+    this.place = homesOf(this.city)[place] ? place : 0;
     this.home = this.start();
   }
   /** A city without anything that happened in it, and everybody at the beginning. `isSame`: it is the one of yesterday. */

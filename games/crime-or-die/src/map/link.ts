@@ -38,18 +38,25 @@ export const readRelease = (raw: unknown): string | null =>
 export const isOurs = ({ generator, release }: Maker): boolean =>
   generator === GENERATOR_VERSION && release === RELEASE;
 
-/** The numbers of a release, and then: 0 for a candidate that came before it, 1 for itself, 2 for a preview that came after it. */
-function rank(release: string): number[] | null {
+/**
+ * The numbers of a release, and then: 0 for a candidate that came before it, 1 for itself, 2 for a preview that came after it. Of a
+ * candidate also which one: `beta` comes before `rc`, and `rc.0` before `rc.1`.
+ */
+function rank(release: string): (number | string)[] | null {
   const [, a, b, c, rest = ""] = /^(\d+)\.(\d+)\.(\d+)(.*)$/.exec(release) ?? [];
   if (!a) return null;
-  return [Number(a), Number(b), Number(c), rest === "" ? 1 : /^-(pr|sha|dev)/.test(rest) ? 2 : 0];
+  const numbers = [a, b, c].map(Number);
+  if (rest === "") return [...numbers, 1, "", 0];
+  if (/^-(pr|sha|dev)/.test(rest)) return [...numbers, 2, "", 0];
+  const [, kind = "", nr = "0"] = /^-([a-z-]*)\.?(\d*)/i.exec(rest) ?? [];
+  return [...numbers, 0, kind, Number(nr)];
 }
 /** Whether this release came out after that one. Two previews of the same release: nobody can say, so no. */
 function isAfter(release: string, other: string): boolean {
   const [own, last] = [rank(release), rank(other)];
   if (!own || !last) return false;
   const at = own.findIndex((n, i) => n !== last[i]);
-  return at >= 0 && (own[at] as number) > (last[at] as number);
+  return at >= 0 && (own[at] ?? 0) > (last[at] ?? 0);
 }
 /** Whether this map maker has what came in then. When nobody can say, it has not. */
 export const knows = (maker: Maker, since: Since): boolean =>

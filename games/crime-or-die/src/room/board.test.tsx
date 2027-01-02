@@ -222,6 +222,8 @@ interface Also extends Partial<Props> {
   seats?: string[];
 }
 const acts = vi.fn(async (_: unknown) => ({ ok: true }));
+/** What the page says of its player, every picture. */
+const says = vi.fn();
 let now: { head: Head; also: Also };
 function draws(head: Head, { feedback = false, seats = ["ann", "bo"], ...also }: Also = {}) {
   now = { head, also: { feedback, seats, ...also } };
@@ -229,7 +231,7 @@ function draws(head: Head, { feedback = false, seats = ["ann", "bo"], ...also }:
     handle: {
       act: acts,
       ...{
-        setControls() {},
+        setControls: says,
         frame: () => ({ game: { game: now.head }, events: [], near: [], now: 0 }),
       },
     },
@@ -357,7 +359,31 @@ describe("while the city is made", () => {
     draws(headOf({ map: toQuery({ ...defaults(), ...PLAIN }) }));
     await act(async () => {});
     expect(worked).toEqual(["make"]);
-    expect(parts().over.join()).not.toContain("another version");
+    expect(parts().over.join()).not.toContain("The owner plays");
+  });
+  test("the owner goes on in another version while they play: this page stops, and says nothing more", async () => {
+    await shows(headOf());
+    expect(parts().map).toContain(PLAY);
+    const map = toQuery(
+      { ...defaults(), ...PLAIN },
+      { maker: { generator: 19, release: "0.10.0" } },
+    );
+    draws(headOf({ map }));
+    expect(parts().map).not.toContain(PLAY);
+    expect(parts().over.join()).toContain("The owner plays version 0.10.0");
+    // The last thing it said is that it is nowhere, and after that no picture comes any more.
+    expect(says).toHaveBeenLastCalledWith(NEUTRAL);
+    says.mockClear();
+    picture();
+    wait(1000);
+    expect(says).not.toHaveBeenCalled();
+  });
+  test("a world of another version: everybody reads it once they are in the city", async () => {
+    await shows(headOf({ madeIn: "0.8.0 or older" }));
+    const line = box.querySelector(".cod-room-older")?.textContent;
+    expect(line).toBe(
+      "The city can be different nowThis world was made in version 0.8.0 or older, and this is version dev",
+    );
   });
 });
 
