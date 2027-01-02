@@ -73,6 +73,8 @@ which one and what you tried.
 
 What a finished task leaves for the next ones.
 
+- **From 1, for 5, 7 and 12:** `map/work.test.ts` counts the work of the map maker in steps, and goes red when a file does over a quarter
+  more. Worth it? Then store the numbers again, and say so in the pull request. The top of that file says how.
 - **From 2, for all:** `helper.ask(job, hears, fails)` in `room/helper.ts` gives back what drops the job. Another kind of work is a type in
   `Job`, one in `Answer` and a line in `does`, in `room/cityworker.ts`. Long work asks `goesOn` after every piece.
 - **From 2, for 3:** two small points about keeping a city are in the text of PR 751.
