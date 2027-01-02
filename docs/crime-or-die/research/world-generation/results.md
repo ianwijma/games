@@ -77,6 +77,8 @@ A main road ends at most 1.5 m from where the land wants it, 4.2 m on the roughe
 
 ## Not finished yet
 
+- **9:** two made-up walks of 20 km, cut 3 m wide, in letters. All of it: 528,000 and 498,000 as the list of today, and 15,600 and 16,800 now.
+  Who joins gets 1,200 and 4,100 in the middle of 100 spots, 7,300 at most, in one message where it took over 60.
 - **4:** from Start until somebody is in the city, owner and guest, real relay, software drawing, both on `ubuntu-devbox`, the middle of three in
   turns. Old town: 4.0 and 4.0 s before, 2.6 and 2.6 now. Dusk City: 8.1 and 7.5, now 4.5 and 5.1. 12 islands: 8.9 and 8.7, now 5.0 and 5.6.
 
