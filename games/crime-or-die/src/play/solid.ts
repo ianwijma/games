@@ -63,7 +63,8 @@ export function solidsNear(
       put(boxOfKerb(k, vehicle), CAR, k.h + BELOW, k.h + vehicle.high);
     } else if (k.round) {
       const size = { long: k.round * 1.8, wide: k.round * 1.8 };
-      put({ x: k.x, y: k.y, ...BLANK, ...size }, THING, k.h, k.h + (k.what === "tree" ? 5 : 1.1));
+      const high = k.what === "tree" ? (k.high ?? 5) : 1.1;
+      put({ x: k.x, y: k.y, ...BLANK, ...size }, THING, k.h, k.h + high);
     }
   }
   for (const c of town.loose) {
