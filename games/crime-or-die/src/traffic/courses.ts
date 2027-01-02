@@ -12,6 +12,38 @@ export type Spot = [x: number, y: number];
 /** Metres of a square in which sides are looked up. */
 const CELL = 64;
 const cellOf = (i: number, j: number) => (i + 5e4) * 1e5 + j + 5e4;
+/** The square of such a number. */
+const squareOf = (cell: number): Spot => [floor(cell / 1e5) - 5e4, (cell % 1e5) - 5e4];
+
+/**
+ * One number for every square that somebody asked for, in pages of 32 by 32. A search asks for squares beside each other, so nearly always for
+ * one of the same page as before: that is a lot quicker than a map with a key for every square.
+ */
+class Sheet {
+  private readonly pages = new Map<number, Float64Array>();
+  /** The one that was asked for last. */
+  private page: Float64Array = new Float64Array(0);
+  private key = -1;
+  /** `empty`: what stands in every square at first. */
+  constructor(private readonly empty: number) {}
+  get(i: number, j: number): number {
+    return this.turn(i, j)[((i & 31) << 5) | (j & 31)] as number;
+  }
+  set(i: number, j: number, v: number) {
+    this.turn(i, j)[((i & 31) << 5) | (j & 31)] = v;
+  }
+  private turn(i: number, j: number): Float64Array {
+    const key = cellOf(i >> 5, j >> 5);
+    if (key === this.key) return this.page;
+    let page = this.pages.get(key);
+    if (!page) {
+      page = new Float64Array(1024).fill(this.empty);
+      this.pages.set(key, page);
+    }
+    [this.key, this.page] = [key, page];
+    return page;
+  }
+}
 
 /** Everything that a boat has to keep away from. */
 export class Shoals {
@@ -59,8 +91,14 @@ export class Shoals {
   }
   /** Whether the middle of a boat can be there. `more`: so many metres further from everything than it has to be. */
   free(x: number, y: number, more = 0): boolean {
-    const cell = cellOf(floor(x / CELL), floor(y / CELL));
-    const list = this.lines.get(cell);
+    if (!this.isOff(x, y, more)) return false;
+    const inside = this.blocks.get(cellOf(floor(x / CELL), floor(y / CELL)));
+    if (inside?.some((poly) => holds(poly, x, y))) return false;
+    return !this.land(x, y) && this.ours(x, y);
+  }
+  /** Only whether it is far enough from every line. */
+  private isOff(x: number, y: number, more: number): boolean {
+    const list = this.lines.get(cellOf(floor(x / CELL), floor(y / CELL)));
     if (list) {
       for (let k = 0; k < list.length; k += 5) {
         const [ax, ay] = [list[k] as number, list[k + 1] as number];
@@ -72,18 +110,17 @@ export class Shoals {
         if (px * px + py * py < room * room) return false;
       }
     }
-    if (this.blocks.get(cell)?.some((poly) => holds(poly, x, y))) return false;
-    return !this.land(x, y) && this.ours(x, y);
+    return true;
   }
-  private readonly costs = new Map<number, number>();
+  private readonly costs = new Sheet(-1);
   /** What it costs to sail over a square of `SQUARE` metres: more beside something. Zero: nobody can. */
   cost(i: number, j: number): number {
-    const key = cellOf(i, j);
-    let c = this.costs.get(key);
-    if (c === undefined) {
+    let c = this.costs.get(i, j);
+    if (c < 0) {
       const [x, y] = [i * SQUARE, j * SQUARE];
-      c = !this.free(x, y) ? 0 : this.free(x, y, WIDE) ? 1 : DEARER;
-      this.costs.set(key, c);
+      // It is free, so with more room only the lines can say something else.
+      c = !this.free(x, y) ? 0 : this.isOff(x, y, WIDE) ? 1 : DEARER;
+      this.costs.set(i, j, c);
     }
     return c;
   }
@@ -141,8 +178,10 @@ export function* detour(
     const [a, b] = [abs(i - gi), abs(j - gj)];
     return max(a, b) + (Math.SQRT2 - 1) * min(a, b);
   };
-  const best = new Map<number, number>([[cellOf(si, sj), 0]]);
-  const back = new Map<number, readonly [number, number]>();
+  const best = new Sheet(Infinity);
+  best.set(si, sj, 0);
+  /** Of every square the one before it, as `cellOf`. */
+  const back = new Sheet(-1);
   const lists: [number, number, number][][] = [];
   const add = (i: number, j: number, so: number) => {
     const n = floor(so + rest(i, j));
@@ -156,27 +195,28 @@ export function* detour(
     const list = lists[n];
     for (let one = list?.pop(); one; one = list?.pop()) {
       const [i, j, so] = one;
-      if (so > (best.get(cellOf(i, j)) ?? Infinity)) continue;
+      if (so > best.get(i, j)) continue;
       if (i === gi && j === gj) {
         const cells: Spot[] = [];
-        for (let c: readonly [number, number] | undefined = back.get(cellOf(i, j)); c; ) {
-          if (c[0] === si && c[1] === sj) break;
-          cells.push([c[0] * SQUARE, c[1] * SQUARE]);
-          c = back.get(cellOf(...c));
+        for (let c = back.get(i, j); c >= 0; ) {
+          const [p, q] = squareOf(c);
+          if (p === si && q === sj) break;
+          cells.push([p * SQUARE, q * SQUARE]);
+          c = back.get(p, q);
         }
         return tight(shoals, [from, ...cells.reverse(), to]);
       }
       if (++looked > MOST) return null;
       if (looked % BITE === 0) yield;
+      const here = cellOf(i, j);
       for (const [a, b, long] of STEPS) {
         const [p, q] = [i + a, j + b];
         const c = cost(p, q);
         if (c === 0) continue;
         const next = so + long * c;
-        const key = cellOf(p, q);
-        if (next >= (best.get(key) ?? Infinity) - 1e-9) continue;
-        best.set(key, next);
-        back.set(key, [i, j]);
+        if (next >= best.get(p, q) - 1e-9) continue;
+        best.set(p, q, next);
+        back.set(p, q, here);
         add(p, q, next);
       }
     }
