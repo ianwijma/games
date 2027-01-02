@@ -3,7 +3,17 @@ import { describe, expect, test } from "vitest";
 import { mapPart, sameMap } from "../level/mapparts";
 import { fromQuery, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
-import { type Config, CUSTOM, chosenFor, MAPS, settingsOf, tidyConfig } from "./config";
+import {
+  type Config,
+  CUSTOM,
+  chosenFor,
+  MAPS,
+  mapAtStart,
+  newSettings,
+  settingsOf,
+  tidyConfig,
+} from "./config";
+import { cityName } from "./levels";
 
 const config = (more: Partial<Config> = {}): Config => tidyConfig({ seed: "dusk-4821", ...more });
 const settings = (c: Config) => settingsOf(c, () => 7);
@@ -32,6 +42,34 @@ describe("the map of a world", () => {
     const again = config(chosenFor(saved(made)));
     expect(again.map).toBe(CUSTOM);
     expect(sameMap(mapPart(settings(again)), mapPart(settings(made)))).toBe(true);
+  });
+
+  test("a page knows at Start which city comes: the one that the owner's device makes", () => {
+    for (const { name } of MAPS) {
+      for (const mode of ["roam", "quota"] as const) {
+        const made = config({ map: name, mode, minutes: 5 });
+        // What that device sends once it has the city: `linkOf` in `game.ts`.
+        const sent = toQuery(newSettings(made, 41), { changedOnly: true });
+        expect(mapAtStart(made), name).toBe(sent);
+        // And it is the city that the lobby showed, so its file is that of this one.
+        const lobby = mapPart(settings(made));
+        expect(cityName(fromQuery(sent).settings), name).toBe(cityName(lobby));
+      }
+    }
+    // A map of your own too.
+    const own = config({ map: CUSTOM, custom: toQuery({ ...defaults(), "hub-size": 3 }) });
+    expect(mapAtStart(own)).toBe(toQuery(newSettings(own, 41), { changedOnly: true }));
+    // Without a seed only the owner's device knows it, and a page without a config waits for that too.
+    expect(mapAtStart({ map: "Old town", seed: "" })).toBeNull();
+    expect(mapAtStart(null)).toBeNull();
+  });
+
+  test("of a saved world only when the lobby shows the very city that it opens in", () => {
+    const goesOn = "Quota, day 4";
+    expect(mapAtStart(config({ goesOn }))).toBe(mapAtStart(config()));
+    expect(mapAtStart(config({ random: true }))).not.toBeNull();
+    expect(mapAtStart(config({ goesOn, random: true }))).toBeNull();
+    expect(mapAtStart(config({ goesOn, madeIn: "0.8.0 or older" }))).toBeNull();
   });
 
   test("the seed is the one of the world, not one inside a link", () => {
