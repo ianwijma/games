@@ -5,7 +5,7 @@ import { endOf, farPlans } from "./farislands";
 import { planRoads } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
 import type { Route } from "./onplan";
-import { type Anchor, cityRadiusAt, type Plan, radiusAt, type Warp } from "./plan";
+import { type Anchor, bendOf, cityRadiusAt, type Plan, radiusAt, type Warp } from "./plan";
 import { isAt, overSea, planRailway } from "./railway";
 import { routesFor } from "./rivers";
 import { numberOf, type Settings } from "./settings";
@@ -237,8 +237,7 @@ function link(a: Plan, b: Plan, count: number, sure: boolean, all: Plan[], out: 
 
 export function makeWarp(settings: Settings, seed: number): Warp {
   const cell = numberOf(settings, "road-bend-length");
-  // More than this and the map would fold over itself.
-  const size = Math.min(numberOf(settings, "road-bend"), cell * 0.3);
+  const size = bendOf(settings);
   if (size === 0) return (x, y) => [x, y];
   return (x, y) => [x + noise(seed, 31, x, y, cell) * size, y + noise(seed, 32, x, y, cell) * size];
 }

@@ -266,7 +266,8 @@ const WITHOUT: Fields = [
   [Stands, "city dens fences garages heaps look moored slats totals"],
   [Flow, "decks finder highways hollows roads services spot"],
   [Floors, "decks garages highways hollows"],
-  [Ground, "flow piers rivers shores world"],
+  // `lands`: the lands beside the city. What somebody does there is with who does it, as in the city.
+  [Ground, "flow lands piers rivers shores world"],
   [Ferries, "lines"],
   [Travels, "stations vehicles"],
   [Concourse, "trains walk"],
@@ -281,7 +282,8 @@ const WITHOUT: Fields = [
   [Jobs, "asking"],
   [Stands, "blocks kerbs rooms shown sorted spots units walls watched wounds"],
   [Nearby, "carts doors houses kerbs panels rails stands walls"],
-  [Ground, "known pieces"],
+  // `boxed`: how many of `lands` are in the box `world`. It catches up before anybody reads that box.
+  [Ground, "boxed known pieces"],
   [Flow, "chores lines soon ways zones"],
   [People, "rings"],
   [Works, "grounds lands spots"],

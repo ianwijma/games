@@ -11,7 +11,7 @@ import { isWild } from "./farislands";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import type { Site } from "./onplan";
 import { layFunfairPier, layMarina, layPier } from "./piers";
-import { holds } from "./poly";
+import { holder } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { type Land, outline, riversTaken, roadsTaken, type Taken } from "./taken";
 import {
@@ -86,6 +86,7 @@ export function dressShore(
   const taken = roadsTaken(bridges, coast, waters);
   if (airport) clearSea(airport, taken);
   const town = outline(coast.city);
+  const isTown = holder(town);
   /** Nobody lives here: no lamps, no kiosks, no road for a car park. Of the beaches only the sand is left, with driftwood on it. */
   const wild = isWild(coast.far);
   /** Without a road there are no lamps and no places for cars. */
@@ -96,7 +97,7 @@ export function dressShore(
   const put = (name: SpotName, p: Point, dx: number, dy: number, r: number): boolean => {
     if (!taken.free(p[0], p[1], r) || (name === "boat" && life === 0)) return false;
     // Two steps along a sharp bend can end up on the other side of the road.
-    if (r > 1 && name !== "boat" && holds(town, p[0], p[1])) return false;
+    if (r > 1 && name !== "boat" && isTown(p[0], p[1])) return false;
     if (r > 1.5) taken.add(p[0], p[1], r);
     out.spot(SPOT[name], p[0], p[1], dx, dy);
     return true;
@@ -336,7 +337,7 @@ export function dressShore(
     for (const s of [-1, 1]) {
       const [x, y] = [middle[0] + ux * s * long * 0.5, middle[1] + uy * s * long * 0.5];
       if (!onStrip(p.i, x, y, 9)) return;
-      if (holds(town, x - p.ox * 10, y - p.oy * 10)) return;
+      if (isTown(x - p.ox * 10, y - p.oy * 10)) return;
     }
     const box = (l: number, w: number): Point[] =>
       (
@@ -633,7 +634,7 @@ export function dressShore(
 }
 
 function lampsOnBridges(out: Extras, coast: Coast, bridges: Bridge[], mouths: Taken, rng: Rng) {
-  const town = outline(coast.city);
+  const isTown = holder(outline(coast.city));
   for (const { line, from, to, kind } of bridges) {
     if (from !== coast.index && to !== coast.index) continue;
     // Each island lights its own half. A bridge can come in along the coast road, where the side
@@ -659,13 +660,13 @@ function lampsOnBridges(out: Extras, coast: Coast, bridges: Bridge[], mouths: Ta
           const off = (half + rng.range(3, 7)) * s;
           const at = d + rng.range(0, 4);
           const [x, y] = [ax + ux * at - uy * off, ay + uy * at + ux * off];
-          if (!holds(town, x, y) && mouths.free(x, y, 0)) out.spot(SPOT.rock, x, y, ux, uy);
+          if (!isTown(x, y) && mouths.free(x, y, 0)) out.spot(SPOT.rock, x, y, ux, uy);
         }
       }
       for (; next < len; next += 28) {
         const off = (half + 0.6) * side;
         const [x, y] = [ax + ux * next - uy * off, ay + uy * next + ux * off];
-        if (own(i / 3) && !holds(town, x, y)) out.spot(SPOT.lamp, x, y, ux * side, uy * side);
+        if (own(i / 3) && !isTown(x, y)) out.spot(SPOT.lamp, x, y, ux * side, uy * side);
         side = -side;
       }
       next -= len;

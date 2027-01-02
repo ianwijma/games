@@ -23,7 +23,7 @@ import type { Other } from "../draw/other";
 import { rowOf, sees } from "../draw/others";
 import type { JobId, Wants } from "../features/jobs/types";
 import { fromQuery } from "../map/link";
-import { heightAt } from "../map/terrain";
+import type { Settings } from "../map/settings";
 import { dayNow } from "../play/run";
 import { mixer } from "../sound/mixer";
 import type { Props } from "./apppart";
@@ -33,9 +33,10 @@ import { useBuzz } from "./buzz";
 // What a message on the phone looks like: that of the day and that of a job.
 import "./buzz.css";
 import { tomorrow } from "./cities";
-import type { FromWorker, Job } from "./cityworker";
+import type { Answer } from "./cityworker";
 import { floats, Gains } from "./gains";
 import type { Action } from "./head";
+import { helper } from "./helper";
 import { useJobCall } from "./jobcall";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { useUnread } from "./news";
@@ -56,7 +57,6 @@ declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
 
 /** How long after somebody came in their device makes a file of the city. Then the loading is long over. */
 const KEEP_AFTER_MS = 12_000;
-const newWorker = () => new Worker(new URL("./cityworker.ts", import.meta.url), { type: "module" });
 
 /** Where this browser keeps whether it shows flashes. Without it: what the device says about movement. */
 const FLASHES = "crime-or-die:flashes";
@@ -155,30 +155,24 @@ export function Board(props: Props) {
     const total = Number(settings["island-count"]) * 2 + 1;
     let done = 0;
     let over = false;
-    const w = newWorker();
-    const fail = (why: string) => {
-      w.terminate();
-      setProblem(`This device could not make the city: ${why}.`);
-    };
-    w.onerror = (e) => fail(e.message || "it is too big");
-    w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-      if ("error" in data) return fail(data.error);
-      if ("level" in data) {
-        page.open(data.level.city);
-        setBusy(null);
-        w.terminate();
-      }
-      if (!("step" in data)) return;
-      const whole = page.add(data.step);
-      done++;
-      setBusy(whole ? null : { text: "Building the city", part: Math.min(1, done / total) });
-      if (whole) w.terminate();
+    let drop = () => {};
+    const fail = (why: string) =>
+      setProblem(`This device could not make the city: ${why || "it is too big"}.`);
+    const isThere = () => {
+      setBusy(null);
+      helper.plays();
     };
     setBusy({ text: "Building the city", part: 0 });
     // Nobody walks around in it yet. That counts again when it is the next city, after a night with Random.
     setInside(false);
-    if (!isOld(map)) w.postMessage({ make: settings } satisfies Job);
-    else {
+    if (!isOld(map)) {
+      const takes = ({ step }: Answer<{ make: Settings }>) => {
+        if (page.add(step)) return isThere();
+        done++;
+        setBusy({ text: "Building the city", part: Math.min(1, done / total) });
+      };
+      drop = helper.ask({ make: settings }, takes, fail);
+    } else {
       const file = async () => {
         const own = await keptLevel(code);
         if (own) return own;
@@ -202,28 +196,32 @@ export function Board(props: Props) {
         return null;
       };
       file().then((bytes) => {
-        if (!over && bytes) w.postMessage({ open: new Blob([bytes]) } satisfies Job);
+        if (over || !bytes) return;
+        const opens = ({ level }: Answer<{ open: Blob }>) => {
+          page.open(level.city);
+          isThere();
+        };
+        drop = helper.ask({ open: new Blob([bytes]) }, opens, fail);
       });
     }
     return () => {
       over = true;
-      w.terminate();
+      drop();
     };
   }, [page, map, code]);
+  // It may have to make the next city too, after a night with Random.
+  useEffect(() => helper.stay(), []);
 
   // A while after they came in, this device keeps the city, so it still opens when the map maker changed.
   useEffect(() => {
     if (!inside || !map || !code || isOld(map)) return;
-    let w: Worker | null = null;
+    let drop = () => {};
     const later = setTimeout(() => {
-      w = newWorker();
-      w.onmessage = () => w?.terminate();
-      w.onerror = () => w?.terminate();
-      w.postMessage({ keep: fromQuery(map).settings, code } satisfies Job);
+      drop = helper.ask({ keep: fromQuery(map).settings, code }, () => helper.plays());
     }, KEEP_AFTER_MS);
     return () => {
       clearTimeout(later);
-      w?.terminate();
+      drop();
     };
   }, [inside, map, code]);
 
@@ -438,11 +436,10 @@ function label(page: RoomPage, box: HTMLDivElement | null) {
       continue;
     }
     // A name stands above the ground, so it leans outward like everything that is high.
-    const { terrain } = view.city;
     const { x: hx, y: hy } = world.hero;
     const up = o.state === "ride" || o.state === "station" ? o.h : 0;
-    const eye = world.travels?.level?.high ?? heightAt(terrain, hx, hy);
-    const lift = heightAt(terrain, o.x, o.y) + up - eye;
+    const eye = world.travels?.level?.high ?? view.high(hx, hy);
+    const lift = view.high(o.x, o.y) + up - eye;
     // Names in the same tram or car stand above each other.
     const row = rowOf(view.others, o, world);
     const [x0, y0] = view.toScreen(o.x, o.y - lift * 0.2);

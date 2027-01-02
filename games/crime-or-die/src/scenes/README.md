@@ -175,7 +175,7 @@ fingerprint has to be the same.
 | The town      | Marinas, and who has a job to give today                                                          |
 | What stands   | Walls, things and shops by block, furnished rooms, what is broken in a shop that is open          |
 | Each player   | What stands round them (`Nearby`). The spot where they last looked is in it, and that decides it  |
-| The ground    | Where it is wet, by the metre. The holes in the piers are in it                                   |
+| The ground    | Where it is wet, by the metre, and how many other lands it counted. Holes in piers are in it      |
 | The sea       | `Sea.shelter`: the shores by square, and how much of a wave is left at 20,000 spots               |
 | Shops         | In `Inside`: the pieces, what is left of them and what burned                                     |
 | Police, hoses | Shops as floors to walk on, safehouses, police stations, the ends of bridges                      |

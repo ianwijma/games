@@ -19,7 +19,9 @@ import { Card, plainCanvas } from "../draw/testcard";
 import { toQuery } from "../map/link";
 import { defaults, type Settings } from "../map/settings";
 import { PLAIN } from "../play/testspot";
-import type { FromWorker, Job } from "../room/cityworker";
+import type { Answer, FromWorker, Job, ToWorker } from "../room/cityworker";
+import { STAYS } from "../room/helper";
+import { cityWorker } from "../room/testcityworker";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -44,26 +46,23 @@ const TIMERS: Record<number, string> = {
   7000: "message",
 };
 
-/** What the real worker answers to a job. The same job is only done once. */
-const known = new Map<string, FromWorker[]>();
-let serves: ((e: { data: Job }) => Promise<void>) | null = null;
-async function answersTo(job: Job): Promise<FromWorker[]> {
+/** What the real worker says to a job, without the number of the job: a piece of it, or that it is over. */
+type Said = { says: Answer } | { over: true; error?: string };
+/** The same job is only done once. */
+const known = new Map<string, Said[]>();
+async function answersTo(job: Job): Promise<Said[]> {
   const name = "open" in job ? null : JSON.stringify(job);
   const old = name && known.get(name);
   if (old) return old;
-  const scope = globalThis as unknown as { onmessage: typeof serves };
-  if (!serves) {
-    await import("../room/cityworker");
-    [serves, scope.onmessage] = [scope.onmessage, null];
-  }
-  const said: FromWorker[] = [];
+  const serves = await cityWorker();
+  const said: Said[] = [];
   const posts = vi
     .spyOn(globalThis, "postMessage")
     // With what it gives away: whoever uses that after this has nothing any more.
-    .mockImplementation(((m: FromWorker, give?: ArrayBuffer[]) => {
-      said.push(structuredClone(m, { transfer: give ?? [] }));
+    .mockImplementation((({ n: _, ...m }: FromWorker, give?: ArrayBuffer[]) => {
+      said.push(structuredClone(m, { transfer: give ?? [] }) as Said);
     }) as never);
-  await serves?.({ data: job });
+  await serves({ data: { n: 1, job } });
   posts.mockRestore();
   if (name) known.set(name, said);
   return said;
@@ -258,6 +257,10 @@ export class TestPage {
     const { root } = this;
     await act(async () => root.render(what));
   }
+  /** The same page, with something else in it. */
+  async changes(what: ReactNode) {
+    await act(async () => this.root?.render(what));
+  }
   /** They leave the page. */
   leaves() {
     act(() => this.root?.unmount());
@@ -266,6 +269,9 @@ export class TestPage {
   }
   close() {
     if (this.root) this.leaves();
+    // The helper outlives the page for a moment, and the next test begins without one. The first wait is for a job that does not stop.
+    vi.advanceTimersByTime(STAYS);
+    vi.advanceTimersByTime(STAYS);
     for (const back of this.undo.reverse()) back();
     vi.mocked(performance.now).mockRestore();
     vi.useRealTimers();
@@ -309,8 +315,14 @@ export class TestPage {
     if (!last) throw new Error("No worker was started");
     return last;
   }
+  /** What the page asked for last. Is the job before it dropped and still busy, then that one stops first. */
+  async asked(): Promise<Job | null> {
+    if (this.worker.dropped) await this.worker.hands();
+    return this.worker.job;
+  }
   /** The whole map comes in, and a picture of it. */
   async made() {
+    await this.asked();
     await this.worker.hands();
     this.picture();
   }
@@ -388,8 +400,12 @@ const BUBBLES = { bubbles: true, cancelable: true };
 export class TestWorker {
   onmessage: ((e: MessageEvent<FromWorker>) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
+  /** What it was asked last, and the number of that. */
   job: Job | null = null;
-  private waiting: FromWorker[] | null = null;
+  private n = 0;
+  private waiting: Said[] | null = null;
+  /** The page wants nothing more of this job, and it did not stop yet. */
+  dropped = false;
   private gone = false;
   private silent = false;
   private readonly number: number;
@@ -402,16 +418,25 @@ export class TestWorker {
     this.number = page.workers.push(this);
     page.told.push(`worker ${this.number}`);
   }
-  postMessage(job: Job) {
+  postMessage(message: ToWorker) {
+    const { told } = this.page;
+    if ("drop" in message) {
+      told.push("drops the job");
+      this.dropped = true;
+      return;
+    }
+    const { n, job } = message;
+    told.push(`job for worker ${this.number}`);
     this.job = "open" in job ? job : structuredClone(job);
+    [this.n, this.waiting, this.dropped] = [n, null, false];
   }
   terminate() {
     if (!this.gone) this.page.told.push(`no worker ${this.number}`);
     this.gone = true;
   }
   /**
-   * Hands over so many pieces of what it made, or all that is left. One that was stopped hands over one piece more: that was on its way
-   * already. Who asks a stopped one again gets nothing.
+   * Hands over so many pieces of what it made, or all that is left. With the last piece goes that the job is over. One whose job was dropped
+   * hands over one piece more, that was on its way already, and stops then. So does one that is gone, but that one says nothing after it.
    */
   async hands(many = Infinity) {
     if (!this.job) throw new Error("This worker has nothing to do");
@@ -419,12 +444,17 @@ export class TestWorker {
     for (let n = 0; n < many && !this.silent; n++) {
       const data = this.waiting.shift();
       if (!data) return;
+      const { dropped } = this;
       this.silent = this.gone;
       await this.says(structuredClone(data));
+      if (this.silent) return;
+      if (dropped && "says" in data) return this.says({ over: true });
+      if (this.waiting.length === 1) await this.says(this.waiting.pop() as Said);
     }
   }
   /** This comes in on the page. Nobody waits for what the page does with it, as in a browser. */
-  async says(data: FromWorker) {
+  async says(said: Said) {
+    const data = { n: this.n, ...said };
     await act(async () => void this.onmessage?.({ data } as MessageEvent));
   }
   /** It breaks, as when there is no memory left. */

@@ -12,7 +12,7 @@ import { SMALL } from "./mansiondesigns";
 import { layMansion, type Neighbour } from "./mansions";
 import { Rng, TAU } from "./num";
 import { cityRadiusAt, type Plan, type Warp } from "./plan";
-import { centroid, holds, type Poly, PolyList } from "./poly";
+import { centroid, holder, type Poly, PolyList } from "./poly";
 import { layClub, layQuarter, layRichPark } from "./richplaces";
 import { PARKS, type Settings, ULTRA } from "./settings";
 import { dressShore } from "./shore";
@@ -249,7 +249,8 @@ export function layRich(
     const halfOf = (road: number) => (widths[road] ?? 11) / 2;
     const roads = shape.lines.map(({ points, road }) => ({ points, half: halfOf(road) }));
     const isFree = (x: number, y: number, own: number) =>
-      roads.every(({ points, half }, k) => k === own || offLine(x, y, points) > half + 1.5);
+      roads.every(({ points, half }, k) => k === own || !isNear(x, y, points, half + 1.5));
+    const lands = shape.blocks.map(holder);
     shape.lines.forEach(({ points, road, closed }, k) => {
       const name = road === ROAD.avenue ? "palm" : (names[k % names.length] as (typeof names)[0]);
       const step = road === ROAD.avenue ? 9 : 17;
@@ -263,7 +264,7 @@ export function layRich(
           const [ux, uy] = [(bx - ax) / long, (by - ay) / long];
           for (const s of [-1, 1]) {
             const [x, y] = [ax + ux * next - uy * off * s, ay + uy * next + ux * off * s];
-            const isLand = shape.blocks.some((b) => holds(b, x, y));
+            const isLand = lands.some((isOn) => isOn(x, y));
             if (isLand && isFree(x, y, k)) out.spot(SPOT[name], x, y);
           }
         }
@@ -273,14 +274,25 @@ export function layRich(
   }
 }
 
-function offLine(x: number, y: number, points: readonly Point[]): number {
-  let least = Infinity;
+/** Whether a spot lies no more than so many metres from a line. */
+function isNear(x: number, y: number, points: readonly Point[], room: number): boolean {
+  // Most pieces are far away, and that is seen at once. A hair more, so what is rounded off changes nothing.
+  const reach = room + 0.001;
   for (let k = 1; k < points.length; k++) {
-    const [[ax, ay], [bx, by]] = [points[k - 1] as Point, points[k] as Point];
-    const [ex, ey] = [bx - ax, by - ay];
+    const a = points[k - 1] as Point;
+    const b = points[k] as Point;
+    const ax = a[0];
+    const ay = a[1];
+    const bx = b[0];
+    const by = b[1];
+    if (Math.min(ax, bx) - x > reach || x - Math.max(ax, bx) > reach) continue;
+    if (Math.min(ay, by) - y > reach || y - Math.max(ay, by) > reach) continue;
+    const ex = bx - ax;
+    const ey = by - ay;
     const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)));
-    const [dx, dy] = [ax + ex * t - x, ay + ey * t - y];
-    least = Math.min(least, dx * dx + dy * dy);
+    const dx = ax + ex * t - x;
+    const dy = ay + ey * t - y;
+    if (Math.sqrt(dx * dx + dy * dy) <= room) return true;
   }
-  return Math.sqrt(least);
+  return false;
 }

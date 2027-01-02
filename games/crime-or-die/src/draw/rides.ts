@@ -1,8 +1,9 @@
 /** Draws what drives on the lines. Where all of it is comes from `traffic/rides.ts`. */
+import type { Middle } from "../map/middle";
 import { CARS, Rides } from "../traffic/rides";
 import type { Leg } from "../traffic/routes";
 import type { Service } from "../traffic/service";
-import type { Bounds } from "./gl";
+import type { Bounds, Packer } from "./gl";
 import { DARK } from "./palette";
 import { coach, SUNK } from "./railway";
 import { PATTERN, Solids } from "./solids";
@@ -13,8 +14,14 @@ export class DrawnRides extends Rides {
   /** Trains down in the cutting of the railway. */
   private readonly low = new Solids();
 
+  /** From where both lists count from now on. */
+  countsFrom(middle: Middle) {
+    this.out.countsFrom(middle);
+    this.low.countsFrom(middle);
+  }
+
   /** Every tram, train and bus on the screen, of the floors you ask for. `now` in seconds. */
-  at(now: number, view: Bounds, wanted: (floor: number) => boolean): Uint8Array<ArrayBuffer> {
+  at(now: number, view: Bounds, wanted: (floor: number) => boolean): Packer {
     this.out.out.clear();
     this.low.out.clear();
     for (const s of this.services) {
@@ -29,11 +36,11 @@ export class DrawnRides extends Rides {
         this.draw(s, leg, at);
       }
     }
-    return this.out.out.done();
+    return this.out.out;
   }
   /** What of that lies below the street, in the cutting of the railway. */
-  below(): Uint8Array<ArrayBuffer> {
-    return this.low.out.done();
+  below(): Packer {
+    return this.low.out;
   }
 
   private draw(s: Service, leg: Leg, at: number) {

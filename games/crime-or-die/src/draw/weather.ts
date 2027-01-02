@@ -1,4 +1,5 @@
 /** The sky of one picture: the clock, the light and the weather, and what the shaders have to know of it. */
+import type { Middle } from "../map/middle";
 import { hash, hashText } from "../map/num";
 import { numberOf, type Settings } from "../map/settings";
 import { type Light, lightAt, type Rgb } from "../sky/day";
@@ -146,11 +147,16 @@ export class Sky {
     gl.uniform1f(p.at("uCover"), 1);
     gl.uniform1f(p.at("uTime"), this.seconds % 1000);
     gl.uniform4f(p.at("uFog"), fog.least, indoors ? 0 : fog.most, fog.from, fog.to);
-    gl.uniform4f(p.at("uFogMore"), fog.top, spot.x, spot.y, this.drifted);
     gl.uniform3f(p.at("uFogColour"), ...this.haze);
     const [bx, by] = spot.beam ?? [1, 0];
     gl.uniform4f(p.at("uBeam"), bx, by, 42, spot.beam ? 1 : 0);
     gl.uniform2f(p.at("uWall"), ...this.wall());
+  }
+
+  /** And how high the fog reaches, and where the clear spot in it is. `x` and `y`: from where the shader counts. */
+  clears(gl: WebGL2RenderingContext, p: Program, x: number, y: number) {
+    const { fog, spot } = this;
+    gl.uniform4f(p.at("uFogMore"), fog.top, spot.x - x, spot.y - y, this.drifted);
   }
 
   /** Walls that look at the sun are lighter, more so when it is out. */
@@ -195,6 +201,8 @@ export class Sky {
     height: number,
     /** The shop somebody is in: there it stays dry. */
     dry: { x: number; y: number; ux: number; uy: number; wide: number; deep: number } | null,
+    /** From where the shader counts. */
+    from: Middle,
   ): number {
     const count = this.drops(eye);
     if (count < 1) return 0;
@@ -205,9 +213,9 @@ export class Sky {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     const halfH = eye.height / 2;
-    if (dry) gl.uniform4f(p.at("uRoom"), dry.x, dry.y, dry.ux, dry.uy);
+    if (dry) gl.uniform4f(p.at("uRoom"), dry.x - from.x, dry.y - from.y, dry.ux, dry.uy);
     gl.uniform2f(p.at("uRoomSize"), dry?.wide ?? 0, dry?.deep ?? 0);
-    gl.uniform3f(p.at("uEye"), eye.x, eye.y, eye.up);
+    gl.uniform3f(p.at("uEye"), eye.x - from.x, eye.y - from.y, eye.up);
     gl.uniform2f(p.at("uZoom"), eye.up / (halfH * eye.wide), eye.up / halfH);
     gl.uniform2f(p.at("uBox"), ...this.box(eye));
     gl.uniform2f(p.at("uScroll"), this.scroll.x, this.scroll.y);

@@ -1,5 +1,5 @@
 /** Remembers what stands where, on a grid, so ten thousand towels stay fast. */
-import { holds, type Poly } from "./poly";
+import { holder, type Poly } from "./poly";
 import { Stream } from "./stream";
 import type { Bridge, Coast, Water } from "./types";
 
@@ -12,7 +12,12 @@ export const outline = (points: Float32Array): Poly => ({
 
 /** The land of a few islands, to keep ships and piers off it. */
 export class Land {
-  private readonly all: { p: Poly; x: number; y: number; r: number }[];
+  private readonly all: {
+    isOn: (x: number, y: number) => boolean;
+    x: number;
+    y: number;
+    r: number;
+  }[];
   constructor(coasts: Coast[], own: number) {
     // Only what lies close enough to matter.
     const me = coasts[own] as Coast;
@@ -30,13 +35,13 @@ export class Land {
         const [dx, dy] = [s.x - me.x, s.y - me.y];
         return Math.sqrt(dx * dx + dy * dy) < s.r + mine.r + 1200;
       })
-      .map(({ shore, x, y, r }) => ({ p: outline(shore), x, y, r }));
+      .map(({ shore, x, y, r }) => ({ isOn: holder(outline(shore)), x, y, r }));
   }
   /** Is there land here, of this island or of another one? */
   at(x: number, y: number): boolean {
     return this.all.some((s) => {
       const [dx, dy] = [x - s.x, y - s.y];
-      return dx * dx + dy * dy < s.r * s.r && holds(s.p, x, y);
+      return dx * dx + dy * dy < s.r * s.r && s.isOn(x, y);
     });
   }
 }

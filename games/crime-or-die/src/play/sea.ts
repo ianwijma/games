@@ -6,6 +6,8 @@
 import { afloat, bobs, type Float, type Hull, hullOf, type Wind, wakeOf } from "../drive/boat";
 import { type Car, STEP } from "../drive/car";
 import { ON_ROUND, vehicleOf } from "../drive/vehicles";
+import { type KnownLand, type Lands, landsOf } from "../map/lands";
+import { squareKey } from "../map/num";
 import type { City } from "../map/types";
 import type { Weather } from "../sky/weather";
 import { CRAFT, type Sailing } from "../traffic/ferries";
@@ -91,7 +93,13 @@ export class Shelter {
   private readonly cells = new Map<number, number[]>();
   private readonly shores: { shore: ArrayLike<number>; box: [number, number, number, number] }[] =
     [];
-  constructor(city: Pick<City, "islands">) {
+  /** The other lands, and the same for each of them from the moment that somebody sails there. That one counts from their middle. */
+  private readonly lands: Lands;
+  private readonly many: number;
+  private readonly there = new Map<KnownLand, Shelter>();
+  constructor(city: { readonly islands: readonly { readonly shore: ArrayLike<number> }[] }) {
+    this.lands = landsOf(city);
+    this.many = this.lands.all.length;
     for (const { shore } of city.islands) {
       const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
       for (let i = 0; i < shore.length; i += 2) {
@@ -105,11 +113,15 @@ export class Shelter {
       this.shores.push({ shore, box });
     }
   }
+  /** Another land came after this was made, so what it remembers of the sea there is not true any more. */
+  get isOld(): boolean {
+    return this.many !== this.lands.all.length;
+  }
   private file([ax = 0, ay = 0, bx = 0, by = 0]: number[]) {
     const cell = (v: number) => floor(v / CELL);
     for (let i = cell(min(ax, bx) - FULL); i <= cell(max(ax, bx) + FULL); i++) {
       for (let j = cell(min(ay, by) - FULL); j <= cell(max(ay, by) + FULL); j++) {
-        const key = i * 100003 + j;
+        const key = squareKey(i, j);
         const list = this.cells.get(key) ?? [];
         if (list.length === 0) this.cells.set(key, list);
         list.push(ax, ay, bx, by);
@@ -130,8 +142,17 @@ export class Shelter {
     });
   }
   private exactly(x: number, y: number): number {
+    const known = this.lands.at(x, y);
+    if (known) {
+      const { middle } = known.land;
+      const own =
+        this.there.get(known) ??
+        new Shelter({ islands: known.plan.shores.map((shore) => ({ shore })) });
+      this.there.set(known, own);
+      return own.exactly(x - middle.x, y - middle.y);
+    }
     if (this.inland(x, y)) return LEFT;
-    const near = this.cells.get(floor(x / CELL) * 100003 + floor(y / CELL));
+    const near = this.cells.get(squareKey(floor(x / CELL), floor(y / CELL)));
     if (!near) return 1;
     let least = FULL * FULL;
     for (let k = 0; k < near.length; k += 4) {
@@ -148,7 +169,7 @@ export class Shelter {
   private readonly known = new Map<number, number>();
   /** The same on a grid, so the picture and the boats agree. From `LEFT` at the shore to 1. */
   corner(i: number, j: number): number {
-    const key = i * 1000003 + j;
+    const key = squareKey(i, j);
     const old = this.known.get(key);
     if (old !== undefined) return old;
     if (this.known.size > 2e4) this.known.clear();
@@ -227,7 +248,7 @@ export class Sea {
   private made: Shelter | null = null;
   /** Made when the first boat asks. */
   get shelter(): Shelter {
-    this.made ??= new Shelter(this.city);
+    if (!this.made || this.made.isOld) this.made = new Shelter(this.city);
     return this.made;
   }
   readonly crests: Crest[] = [];

@@ -1,6 +1,9 @@
 /** What lies under a spot of the city: road, grass, sand or water, and which way the street runs there. */
 import type { Car } from "../drive/car";
 import { inDunes } from "../map/beaches";
+import type { Soil } from "../map/land";
+import { type KnownLand, type Lands, landsOf } from "../map/lands";
+import { squareKey } from "../map/num";
 import { holds, type Poly } from "../map/poly";
 import type { ZoneName } from "../map/settings";
 import { Stream } from "../map/stream";
@@ -25,6 +28,8 @@ const GREEN: Under = { grip: 0.6, drag: 1.6, water: false };
 /** A beach, and the loose sand of the dunes behind it. */
 const SAND: Under = { grip: 0.55, drag: 2.5, water: false };
 const DUNE: Under = { grip: 0.5, drag: 3.6, water: false };
+/** On the other lands. Nobody can stand in shallow water, as at the coast of the city. */
+const LIES: Readonly<Record<Soil, Under>> = { shallow: SEA, sand: SAND, grass: GREEN, rock: DIRT };
 
 /** Round the points of a list with so many numbers per point. */
 function boundsOf(xy: ArrayLike<number>, stride: number): Bounds {
@@ -76,8 +81,10 @@ export class Ground {
   private readonly piers: Piers;
   private readonly shores: { poly: Poly; box: Bounds }[];
   private readonly rivers: Bed[];
-  /** The box round all islands. */
-  private readonly world: Bounds;
+  /** The box round all islands, and with so many other lands in it. */
+  private world: Bounds;
+  private boxed = 0;
+  private readonly lands: Lands;
   /** Whether the deck of a ship carries somebody there, who is as high as that. */
   carries: (x: number, y: number, h: number) => boolean = () => false;
   /** Whether a part of a pier floats there, also for who climbs on it out of the water. */
@@ -85,6 +92,7 @@ export class Ground {
 
   constructor(private readonly flow: Flow) {
     const { city }: { city: City } = flow;
+    this.lands = landsOf(city);
     this.piers = new Piers(city);
     this.shores = city.islands.map(({ shore }) => {
       const poly: Poly = { x: [], y: [], tag: [] };
@@ -115,6 +123,9 @@ export class Ground {
   /** The same, without what floats there. */
   private lies(x: number, y: number, below: boolean, h: number): Under {
     if (h > 0.1 && (this.flow.highways.carries(x, y, h) || this.carries(x, y, h))) return ROAD;
+    // On another land nothing of the city can be, so it is not asked.
+    const other = this.lands.at(x, y);
+    if (other) return LIES[other.soil(x, y) ?? "shallow"];
     const block = this.flow.finder.blockAt(x, y);
     if (block) {
       const soft = block.zone === "parks" || block.zone === "countryside";
@@ -169,8 +180,9 @@ export class Ground {
   private readonly known = new Map<number, boolean>();
   /** Water where a boat fits: under a bridge as well. By the metre, because a hull asks for many spots in every step. */
   wet = (x: number, y: number): boolean => {
+    this.meets();
     const [i, j] = [Math.floor(x), Math.floor(y)];
-    const key = (i + 5e4) * 1e5 + j + 5e4;
+    const key = squareKey(i, j);
     const old = this.known.get(key);
     if (old !== undefined) return old;
     if (this.known.size > 4e4) this.known.clear();
@@ -178,11 +190,24 @@ export class Ground {
     this.known.set(key, water);
     return water;
   };
-  /** Metres that a spot lies outside the box round all islands. */
+  /** Metres that a spot lies outside the box round all islands and every other land. */
   out(x: number, y: number): { x: number; y: number } {
+    this.meets();
     const [x0, y0, x1, y1] = this.world;
     const past = (v: number, lo: number, hi: number) => (v < lo ? v - lo : v > hi ? v - hi : 0);
     return { x: past(x, x0, x1), y: past(y, y0, y1) };
+  }
+
+  /** A land can come later than the city. Then the world is bigger, and what was open sea there is not any more. */
+  private meets() {
+    const { all } = this.lands;
+    if (this.boxed === all.length) return;
+    for (; this.boxed < all.length; this.boxed++) {
+      const { middle, reach } = (all[this.boxed] as KnownLand).land;
+      const own = [middle.x - reach, middle.y - reach, middle.x + reach, middle.y + reach];
+      this.world = boundsOf([...this.world, ...own], 2);
+    }
+    this.forget();
   }
 
   /** `below`: the edge of a bridge is no road for who is in the water beside it. */

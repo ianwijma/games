@@ -12,45 +12,56 @@ import { Assembly } from "../map/generate";
 import { withQuays } from "../map/quays";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
-import type { FromWorker, Job } from "./cityworker";
 import { CUSTOM, chosenFor, settingsOf } from "./config";
+import { helper } from "./helper";
 import type { FromLobby } from "./lobbymaker";
 import type { LobbyPart } from "./Settings";
 
 /** Wait until the typing in a setting stops for so long, ms. */
 const PAUSE = 350;
 
-const worker = () => new Worker(new URL("./cityworker.ts", import.meta.url), { type: "module" });
 const onPhone = () => matchMedia("(pointer: coarse)").matches;
 
-/** The city of these settings, once it is made. Another one takes its place, and what was being made stops. */
-function useCity(settings: Settings | null): { city: City | null; busy: boolean; failed: boolean } {
+/**
+ * The city of these settings, once it is made. Another one takes its place, and what was being made stops. While it `waits` nothing is made:
+ * the map maker lies over the lobby then, and needs the helper itself.
+ */
+function useCity(
+  settings: Settings | null,
+  waits: boolean,
+): { city: City | null; busy: boolean; failed: boolean } {
   const [city, setCity] = useState<City | null>(null);
   const [state, setState] = useState<"busy" | "done" | "failed">("busy");
+  /** The settings that were tried last, once it is known how that went. */
+  const tried = useRef<Settings | null>(null);
+  useEffect(() => helper.stay(), []);
   useEffect(() => {
-    if (!settings) return;
+    if (!settings || waits || tried.current === settings) return;
+    tried.current = null;
     setState("busy");
-    let own: Worker | null = null;
+    let drop = () => {};
     const timer = setTimeout(() => {
       const parts = new Assembly();
-      own = worker();
-      own.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-        if ("error" in data) return setState("failed");
-        if (!("step" in data)) return;
-        const whole = parts.add(data.step);
-        if (!whole) return;
-        setCity(withQuays(whole));
-        setState("done");
-        own?.terminate();
-      };
-      own.onerror = () => setState("failed");
-      own.postMessage({ make: settings } satisfies Job);
+      drop = helper.ask(
+        { make: settings },
+        ({ step }) => {
+          const whole = parts.add(step);
+          if (!whole) return;
+          tried.current = settings;
+          setCity(withQuays(whole));
+          setState("done");
+        },
+        () => {
+          tried.current = settings;
+          setState("failed");
+        },
+      );
     }, PAUSE);
     return () => {
       clearTimeout(timer);
-      own?.terminate();
+      drop();
     };
-  }, [settings]);
+  }, [settings, waits]);
   return { city, busy: state === "busy", failed: state === "failed" };
 }
 
@@ -92,7 +103,10 @@ export function WorldMap({ config, onChange, disabled, roomMeta }: LobbyPart) {
   useEffect(() => setPhone(onPhone()), []);
   /** Too much for this device, only to look at. */
   const heavy = warningFor(settings, phone) !== null;
-  const { city, busy, failed } = useCity(heavy || seed === "" ? null : settings);
+  const [open, setOpen] = useState(false);
+  // A saved world keeps its city, and only the owner makes one.
+  const mine = !disabled && config.goesOn === "";
+  const { city, busy, failed } = useCity(heavy || seed === "" ? null : settings, open && mine);
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -131,9 +145,6 @@ export function WorldMap({ config, onChange, disabled, roomMeta }: LobbyPart) {
       : busy
         ? "Making the map…"
         : null;
-  const [open, setOpen] = useState(false);
-  // A saved world keeps its city, and only the owner makes one.
-  const mine = !disabled && config.goesOn === "";
   return (
     <>
       <figure className="cod-lobby-map" data-old={busy || heavy || failed || undefined}>

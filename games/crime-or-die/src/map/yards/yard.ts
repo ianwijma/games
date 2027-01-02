@@ -1,7 +1,7 @@
 /** One lot, and how things are put on it: for what stands round a building, and for a lot without one. */
 import { band, type Extras, type Point } from "../extras";
 import { clamp, type Rng } from "../num";
-import { type Box, extent, holds, type Poly } from "../poly";
+import { type Box, extent, holder, type Poly } from "../poly";
 import { ROAD, SPOT, type SpotName } from "../types";
 
 /** A building in the lot's own directions: `u` along the street, `v` away from it. */
@@ -18,6 +18,7 @@ export type Area = [u0: number, u1: number, v0: number, v1: number];
 export class Yard {
   readonly e: Box;
   private readonly taken: { u: number; v: number; r: number }[] = [];
+  private readonly isLot: (x: number, y: number) => boolean;
   constructor(
     readonly out: Extras,
     readonly lot: Poly,
@@ -27,6 +28,7 @@ export class Yard {
     readonly rng: Rng,
   ) {
     this.e = extent(lot, ux, uy);
+    this.isLot = holder(lot);
   }
 
   /** The street side is a highway: no way in there. */
@@ -64,12 +66,10 @@ export class Yard {
   }
   /** On the lot, with this much room to its edge? */
   inside(u: number, v: number, r: number): boolean {
-    return (
-      holds(this.lot, ...this.at(u - r, v)) &&
-      holds(this.lot, ...this.at(u + r, v)) &&
-      holds(this.lot, ...this.at(u, v - r)) &&
-      holds(this.lot, ...this.at(u, v + r))
-    );
+    return this.isOn(u - r, v) && this.isOn(u + r, v) && this.isOn(u, v - r) && this.isOn(u, v + r);
+  }
+  private isOn(u: number, v: number): boolean {
+    return this.isLot(u * this.ux - v * this.uy, u * this.uy + v * this.ux);
   }
   keep(u: number, v: number, r: number) {
     this.taken.push({ u, v, r });
@@ -80,7 +80,7 @@ export class Yard {
    * street, 1 away from it.
    */
   put(name: SpotName, u: number, v: number, turn = 0) {
-    if (!holds(this.lot, ...this.at(u, v))) return;
+    if (!this.isOn(u, v)) return;
     const [dx, dy] = turn % 2 === 0 ? [this.ux, this.uy] : [-this.uy, this.ux];
     const s = turn > 1 ? -1 : 1;
     this.out.spot(SPOT[name], ...this.at(u, v), dx * s, dy * s);

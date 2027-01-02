@@ -1,6 +1,7 @@
 /** Everything alive on the streets as boxes for the graphics card: cars, people and traffic lights. */
 
 import { HITCH } from "../drive/vehicles";
+import type { Middle } from "../map/middle";
 import { heightAt } from "../map/terrain";
 import { type City, SPOT, SPOT_STRIDE, type Terrain } from "../map/types";
 import { toolOf } from "../people/temper";
@@ -102,7 +103,7 @@ export class Life implements Layers {
   /** What to cut out of the houses, where there is a hole in one. */
   bites: Bite[] = [];
   /** Whoever is in a shop. That has light and a floor of its own, `level` metres high. */
-  readonly inner = new Solids((x, y) => (this.below ? heightAt(this.terrain, x, y) : this.level));
+  readonly inner = new Solids((x, y) => (this.below ? this.high(x, y) : this.level));
   level = 0;
   /** This is a picture of the metro: everything in it counts from the street, as it does up there. */
   below = false;
@@ -129,11 +130,15 @@ export class Life implements Layers {
   mess: Mess | null = null;
   /** The waves that boats lie on, where somebody plays. Then their wakes are drawn on the water itself. */
   sea: Sea | null = null;
-  constructor(private readonly terrain: Terrain) {
-    this.solids = new Solids((x, y) => heightAt(terrain, x, y));
-    this.low = new Solids((x, y) => heightAt(terrain, x, y));
-    this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
-    this.above = new Solids((x, y) => heightAt(terrain, x, y));
+  /** `high`: how high the ground is, for who can be on another land too. */
+  constructor(
+    terrain: Terrain,
+    private readonly high = (x: number, y: number): number => heightAt(terrain, x, y),
+  ) {
+    this.solids = new Solids(high);
+    this.low = new Solids(high);
+    this.ghost = new Solids(high);
+    this.above = new Solids(high);
   }
   /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
   shop: Pick<Inside, "covers" | "open" | "unit"> | null = null;
@@ -205,12 +210,17 @@ export class Life implements Layers {
     return { at, box };
   }
 
+  private all(): Solids[] {
+    return [this.solids, this.low, this.ghost, this.above, this.inner, this.unseen];
+  }
+  /** From where all lists of this picture count. Say it before something is built in here. */
+  countsFrom(middle: Middle) {
+    for (const s of this.all()) s.countsFrom(middle);
+    this.glows.from = middle;
+  }
   /** Begins a new picture. */
   clear() {
-    for (const s of [
-      ...[this.solids, this.low, this.ghost, this.above],
-      ...[this.inner, this.unseen],
-    ]) {
+    for (const s of this.all()) {
       s.out.clear();
       s.tips.clear();
     }
@@ -378,7 +388,8 @@ export class Life implements Layers {
     [r, g, b, much]: [number, number, number, number],
     h = 0,
   ) {
-    this.glows.f(x, y, 1, 0, wide, wide, h);
+    this.glows.at(x, y);
+    this.glows.f(1, 0, wide, wide, h);
     this.glows.b(r, g, b, much);
   }
 
@@ -389,10 +400,12 @@ export class Life implements Layers {
     const a = long / 2 + 8;
     if (dark > 0.05) {
       // A depth below zero makes it a beam that gets wider.
-      g.f(x + dx * a, y + dy * a, dx, dy, 17, -9, h);
+      g.at(x + dx * a, y + dy * a);
+      g.f(dx, dy, 17, -9, h);
       g.b(255, 232, 180, 190 * dark);
     }
-    g.f(x - dx * (long / 2 + 0.8), y - dy * (long / 2 + 0.8), dx, dy, 3.4, 3.4, h);
+    g.at(x - dx * (long / 2 + 0.8), y - dy * (long / 2 + 0.8));
+    g.f(dx, dy, 3.4, 3.4, h);
     g.b(255, 40, 30, (braking ? 170 : 60) * (braking ? 0.3 + 0.7 * dark : dark));
   }
 
@@ -428,7 +441,8 @@ export class Life implements Layers {
           });
         }
         const [r, g, b] = LIGHTS[light];
-        this.glows.f(x + dy * reach, y - dx * reach, 1, 0, 6, 6, 0);
+        this.glows.at(x + dy * reach, y - dx * reach);
+        this.glows.f(1, 0, 6, 6, 0);
         this.glows.b(r, g, b, 25 + 65 * this.dark);
       }
     }

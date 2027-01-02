@@ -219,7 +219,7 @@ describe("a room", () => {
     rides.live = a.flow;
     const { x: hx, y: hy } = a.me.hero;
     const view = { x0: hx - 60, y0: hy - 40, x1: hx + 60, y1: hy + 40 };
-    const drawn = () => rides.at(a.me.time, view, (floor) => floor === 0).length;
+    const drawn = () => rides.at(a.me.time, view, (floor) => floor === 0).size;
     expect(a.flow.riders.size).toBeGreaterThan(0);
     // This page hears nothing of them, so they are not here, whatever the timetable says.
     a.flow.riders.clear();

@@ -1,6 +1,9 @@
 /**
- * Makes the city in the background, or opens one from a file, so the page stays smooth. For a room, for the small map in the lobby and for
- * the map maker. Who starts it does that by its path: `workers.test.ts` says whether that is right.
+ * What the helper does in the background, so the page stays smooth: it makes a city, opens one from a file, or keeps one. For a room, for the
+ * small map in the lobby and for the map maker. Who wants something asks `helper.ts`, that starts this and says which job is next.
+ *
+ * **Another kind of work:** what it is asked in `Job`, what it says in `Answer`, and a line in `does`. Long work asks `goesOn` after every
+ * piece, or nobody can stop it.
  */
 import { checkStart, type Level, LevelError, openLevel, START } from "../level/index";
 import { generate } from "../map/generate";
@@ -8,19 +11,37 @@ import type { Settings } from "../map/settings";
 import type { Step } from "../map/types";
 import { keepCity } from "./levels";
 
-/** `keep`: makes the city with this map code once more, and keeps its file: see `room/levels.ts`. */
-export type Job = { make: Settings } | { open: Blob } | { keep: Settings; code: string };
-export type FromWorker =
-  | { step: Step; ms: number }
-  | { level: Level; ms: number }
-  | { kept: boolean }
-  | { error: string };
+type Make = { make: Settings };
+type Open = { open: Blob };
+/** Makes the city with this map code once more, and keeps its file: see `room/levels.ts`. */
+type Keep = { keep: Settings; code: string };
+export type Job = Make | Open | Keep;
+/** What it says to a job. To `make` once for every step, to the others once. */
+export type Answer<J extends Job = Job> = J extends Make
+  ? { step: Step; ms: number }
+  : J extends Open
+    ? { level: Level; ms: number }
+    : { kept: boolean };
+
+/** One job at a time, each with a number of its own. `drop`: nobody waits for that one any more. */
+export type ToWorker = { n: number; job: Job } | { drop: number };
+/** `over`: that job is done or dropped, and the next one may come. With `error` it went wrong. */
+export type FromWorker = { n: number; says: Answer } | { n: number; over: true; error?: string };
 
 /** Only what this file uses; the DOM types describe a page, not a worker. */
 const scope = self as unknown as {
-  onmessage: ((e: MessageEvent<Job>) => void) | null;
+  onmessage: ((e: MessageEvent<ToWorker>) => void) | null;
   postMessage: (m: FromWorker, give?: ArrayBuffer[]) => void;
 };
+
+/** What a job has to do its work with. */
+interface Turn {
+  says: (answer: Answer, give?: ArrayBuffer[]) => void;
+  /** Lets in what the page said meanwhile. False: nobody waits for this any more. */
+  goesOn: () => Promise<boolean>;
+  /** How long it is busy with this, ms. */
+  ms: () => number;
+}
 
 /** The memory behind every list of numbers in here. */
 function buffersIn(value: unknown, out: ArrayBuffer[] = []): ArrayBuffer[] {
@@ -31,31 +52,68 @@ function buffersIn(value: unknown, out: ArrayBuffer[] = []): ArrayBuffer[] {
   return out;
 }
 
-function make(settings: Settings, start: number) {
+async function make(settings: Settings, { says, goesOn, ms }: Turn) {
   for (const step of generate(settings)) {
-    const message = { step, ms: performance.now() - start };
     // The biggest part of a map goes over without a copy, or a phone runs out of memory.
-    scope.postMessage(message, step.type === "built" ? buffersIn(step.built) : []);
+    says({ step, ms: ms() }, step.type === "built" ? buffersIn(step.built) : []);
+    if (!(await goesOn())) return;
   }
 }
 
-async function open(file: Blob, start: number) {
-  // Someone can pick a film of a few gigabytes. The first bytes already say that it is no level.
-  checkStart(new Uint8Array(await file.slice(0, START).arrayBuffer()));
-  const level = await openLevel(new Uint8Array(await file.arrayBuffer()));
-  scope.postMessage({ level, ms: performance.now() - start }, buffersIn(level.city));
-}
-
-scope.onmessage = async ({ data }) => {
-  const start = performance.now();
+async function open(file: Blob, { says, goesOn, ms }: Turn) {
   try {
-    if ("make" in data) make(data.make, start);
-    else if ("keep" in data) scope.postMessage({ kept: await keepCity(data.keep, data.code) });
-    else await open(data.open, start);
+    // Someone can pick a film of a few gigabytes. The first bytes already say that it is no level.
+    checkStart(new Uint8Array(await file.slice(0, START).arrayBuffer()));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!(await goesOn())) return;
+    const level = await openLevel(bytes);
+    says({ level, ms: ms() }, buffersIn(level.city));
   } catch (error) {
     // Whatever else goes wrong with a file is about reading it, and the browser says that its own way.
-    const unread = "open" in data && !(error instanceof LevelError);
+    throw error instanceof LevelError ? error : new Error("This file could not be read.");
+  }
+}
+
+async function does(job: Job, turn: Turn) {
+  if ("make" in job) await make(job.make, turn);
+  else if ("open" in job) await open(job.open, turn);
+  else turn.says({ kept: await keepCity(job.keep, job.code, turn.goesOn) });
+}
+
+/** What the page says comes in only when nothing runs here. Not with a timer: a browser makes every one of those wait for 4 ms. */
+const giveWay = () =>
+  new Promise<void>((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      done();
+    };
+    port2.postMessage(null);
+  });
+
+/** The job that was dropped, when that is the one it is at. */
+let dropped: number | null = null;
+
+scope.onmessage = async ({ data }) => {
+  if ("drop" in data) {
+    dropped = data.drop;
+    return;
+  }
+  dropped = null;
+  const { n, job } = data;
+  const start = performance.now();
+  try {
+    await does(job, {
+      says: (says, give) => scope.postMessage({ n, says }, give),
+      goesOn: async () => {
+        await giveWay();
+        return dropped !== n;
+      },
+      ms: () => performance.now() - start,
+    });
+    scope.postMessage({ n, over: true });
+  } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
-    scope.postMessage({ error: unread ? "This file could not be read." : why });
+    scope.postMessage({ n, over: true, error: why });
   }
 };

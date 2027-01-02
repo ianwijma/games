@@ -5,11 +5,11 @@
 import type { Float } from "../drive/boat";
 import { speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
-import { hash, unit } from "../map/num";
+import { hash, squareKey, unit } from "../map/num";
 import type { Loose } from "../play/loose";
 import { type Crest, fades, GRID, LASTS, MOST_SWELLS, type Sea, SWELLS } from "../play/sea";
 import type { Town } from "../play/town";
-import type { Bounds, Packer, Program } from "./gl";
+import type { Bounds, Packer, Program, TellSpot } from "./gl";
 import type { Colour, Solids } from "./solids";
 import { SURFACE } from "./surfaces";
 
@@ -27,6 +27,7 @@ export class Waves {
   /** Which cell lies at every place of it now. */
   private readonly whose = new Float64Array(SIDE * SIDE).fill(Number.NaN);
   private of: Sea | null = null;
+  private by: Sea["shelter"] | null = null;
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
@@ -43,21 +44,21 @@ export class Waves {
 
   /** Where the land keeps them away, for what is on the screen. */
   private fill(sea: Sea, view: Bounds) {
-    if (this.of !== sea) {
-      this.whose.fill(Number.NaN);
-      this.data.fill(0);
-      this.of = sea;
-    }
+    const { shelter } = sea;
+    // Another land joined: all of it is asked again. Until then the old answer stays, or the sea would be flat for a moment.
+    if (this.by !== shelter) this.whose.fill(Number.NaN);
+    if (this.of !== sea) this.data.fill(0);
+    [this.of, this.by] = [sea, shelter];
     const [i0, j0] = [Math.floor(view.x0 / GRID) - 1, Math.floor(view.y0 / GRID) - 1];
     const [i1, j1] = [Math.ceil(view.x1 / GRID) + 1, Math.ceil(view.y1 / GRID) + 1];
     let left = AT_ONCE;
     for (let j = j0; j <= Math.min(j1, j0 + SIDE - 1) && left > 0; j++) {
       for (let i = i0; i <= Math.min(i1, i0 + SIDE - 1) && left > 0; i++) {
         const at = (((j % SIDE) + SIDE) % SIDE) * SIDE + (((i % SIDE) + SIDE) % SIDE);
-        const key = i * 1000003 + j;
+        const key = squareKey(i, j);
         if (this.whose[at] === key) continue;
         this.whose[at] = key;
-        this.data[at] = Math.round(sea.shelter.corner(i, j) * 255);
+        this.data[at] = Math.round(shelter.corner(i, j) * 255);
         left--;
       }
     }
@@ -67,7 +68,7 @@ export class Waves {
   }
 
   /** Hands them to the shader. `sea`: null when nobody plays, and then the water lies flat. */
-  tell(p: Program, sea: Sea | null, view: Bounds, height: number) {
+  tell(p: Program, sea: Sea | null, view: Bounds, height: number, spot: TellSpot) {
     const { gl } = this;
     const much = sea ? Math.min(1, Math.max(0, (TOO_HIGH - height) / 160)) : 0;
     gl.uniform1f(p.at("uWaves"), much);
@@ -81,9 +82,12 @@ export class Waves {
     for (let k = 0; k < MOST_SWELLS; k++) {
       const n = sea.awake[k];
       const w = n === undefined ? undefined : SWELLS[n];
-      const from = w ? (w.at - w.om * sea.now) % TAU : 0;
       const high = n === undefined ? 0 : (sea.heights[n] ?? 0);
-      gl.uniform4f(p.at(`uSwell[${k}]`), w?.kx ?? 0, w?.ky ?? 0, from, high);
+      spot(`uSwell[${k}]`, (m) => {
+        // Where this wave is at the middle that the shader counts from.
+        const from = w ? (w.at - w.om * sea.now + w.kx * m.x + w.ky * m.y) % TAU : 0;
+        gl.uniform4f(p.at(`uSwell[${k}]`), w?.kx ?? 0, w?.ky ?? 0, from, high);
+      });
     }
   }
 }
@@ -95,16 +99,16 @@ const LINES = [
   [-1, 0.2, SURFACE.crest, 0.45],
 ] as const;
 
-/** Every wake on the screen, as triangles that lie flat on the water. `wet`: there is water, and no bridge over it. */
+/** Every wake on the screen goes into `out`, as triangles that lie flat on the water. `wet`: there is water, and no bridge over it. */
 export function wakesOf(
   out: Packer,
   { crests, tips, now }: Pick<Sea, "crests" | "tips" | "now">,
   view: Bounds,
   wet: (x: number, y: number) => boolean,
-): Uint8Array<ArrayBuffer> {
+) {
   out.clear();
   const point = (x: number, y: number, surface: number, alpha: number) => {
-    out.f(x, y);
+    out.at(x, y);
     out.b(surface, NO_ZONE, Math.round(Math.min(1, Math.max(0, alpha)) * 255), 0);
   };
   /** A strip from one spot of a wake to the next: so many metres to the side of both. */
@@ -156,7 +160,6 @@ export function wakesOf(
   };
   for (const c of crests) draws(c);
   for (const c of tips) draws(c);
-  return out.done();
 }
 
 /** Metres above the water that a boat turns round, when it leans. */

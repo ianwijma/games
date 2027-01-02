@@ -2,7 +2,7 @@
 import type { Raise } from "../airport";
 import { circle, type Extras, type Point, rounded } from "../extras";
 import { cos, type Rng, sin, TAU } from "../num";
-import { type Box, extent, holds, inset, type Poly, tightBox } from "../poly";
+import { type Box, extent, holder, inset, type Poly, tightBox } from "../poly";
 import { edgePoint, type RingLook, ringFence } from "../ringfence";
 import { PARKING, PATH, SPORT, SPOT, type SpotName } from "../types";
 
@@ -14,6 +14,7 @@ export class Plot {
   /** Half of the biggest rectangle round the middle. */
   half: number;
   side: number;
+  private readonly isLand: (x: number, y: number) => boolean;
   constructor(
     readonly out: Extras,
     readonly land: Poly,
@@ -21,6 +22,7 @@ export class Plot {
     readonly rng: Rng,
   ) {
     this.box = tightBox(land);
+    this.isLand = holder(land);
     const { ux, uy } = this.box;
     const e = extent(land, ux, uy);
     // The spot with the most room round it, on a coarse grid.
@@ -55,7 +57,7 @@ export class Plot {
     for (const s of [-1, 0, 1]) {
       for (const t of [-1, 0, 1]) {
         const [p, q] = [u + s * half, v + t * side];
-        if (!holds(this.land, p * ux - q * uy, p * uy + q * ux)) return false;
+        if (!this.isLand(p * ux - q * uy, p * uy + q * ux)) return false;
       }
     }
     return true;
@@ -83,8 +85,7 @@ export class Plot {
   }
   has(a: number, b: number, r = 1): boolean {
     return [-1, 1].every(
-      (s) =>
-        holds(this.land, ...this.at(a + s * r, b)) && holds(this.land, ...this.at(a, b + s * r)),
+      (s) => this.isLand(...this.at(a + s * r, b)) && this.isLand(...this.at(a, b + s * r)),
     );
   }
   /** `turn` in quarters: 0 looks along `a`, 1 along `b`. */
@@ -133,7 +134,7 @@ export class Plot {
       [-0.5, 0, 0.5].every((q) => {
         const [u, v] = [p * wide, q * deep];
         const [x, y] = [a + u * c - v * s, b + u * s + v * c];
-        return holds(this.land, ...this.at(x, y)) && this.clear(x, y, 0);
+        return this.isLand(...this.at(x, y)) && this.clear(x, y, 0);
       }),
     );
     if (!free) return false;

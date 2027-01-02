@@ -5,6 +5,7 @@
  * In here is only what is always there: the hour, the traffic and its people. What somebody who plays brings along is a drawer, with a
  * line in `drawers.ts`.
  */
+import type { Middle } from "../map/middle";
 import { numberOf } from "../map/settings";
 import type { Inside } from "../shops/inside";
 import { setBreeze } from "./breeze";
@@ -18,8 +19,8 @@ import type { Viewed } from "./viewstate";
 /** From higher than this, in metres of map on the screen, trams, buses and all that lives in the streets are left out. */
 export const RIDES = 1600;
 
-/** Lets the streets live up to this moment, and hands them to the graphics card. */
-export function enliven(me: Viewed, view: Bounds, floor: number): boolean {
+/** Lets the streets live up to this moment, and hands them to the graphics card. `from`: where those lists count from. */
+export function enliven(me: Viewed, view: Bounds, floor: number, from: Middle): boolean {
   const { flow, camera, look } = me;
   const { alive } = me.live;
   if (!flow || !alive || camera.height > RIDES) return false;
@@ -55,6 +56,7 @@ export function enliven(me: Viewed, view: Bounds, floor: number): boolean {
   park(me, me.play);
   // At the moment of the last step, as whoever stands on it.
   alive.sails = me.play?.town.systems.ships.clock ?? null;
+  alive.countsFrom(from);
   alive.fill(flow, me.moment, view, camera.height, people);
   const { play, indoors } = me;
   if (play || indoors.peeked) {
@@ -68,17 +70,17 @@ export function enliven(me: Viewed, view: Bounds, floor: number): boolean {
     } else drawPeek(looking);
     // While nobody plays or looks into a shop the houses keep the holes they had.
     me.live.bites = alive.bites;
-    me.refill(me.live.inner, alive.inner.out.done(), SOLID_BYTES);
-    me.refill(me.live.tipped.inner, alive.inner.tips.done(), TILTED_BYTES);
+    me.refill(me.live.inner, alive.inner.out, SOLID_BYTES);
+    me.refill(me.live.tipped.inner, alive.inner.tips, TILTED_BYTES);
   }
-  me.refill(me.live.tipped.low, alive.low.tips.done(), TILTED_BYTES);
-  me.refill(me.live.tipped.living, alive.solids.tips.done(), TILTED_BYTES);
+  me.refill(me.live.tipped.low, alive.low.tips, TILTED_BYTES);
+  me.refill(me.live.tipped.living, alive.solids.tips, TILTED_BYTES);
   // Down in a quarry or a storm drain there is life without a player too.
-  me.refill(me.live.low, alive.low.out.done(), SOLID_BYTES);
-  me.refill(me.live.ghost, alive.ghost.out.done(), SOLID_BYTES);
-  me.refill(me.live.above, alive.above.out.done(), SOLID_BYTES);
-  me.refill(me.live.living, alive.solids.out.done(), SOLID_BYTES);
-  me.refill(me.live.beams, alive.glows.done(), GLOW_BYTES);
+  me.refill(me.live.low, alive.low.out, SOLID_BYTES);
+  me.refill(me.live.ghost, alive.ghost.out, SOLID_BYTES);
+  me.refill(me.live.above, alive.above.out, SOLID_BYTES);
+  me.refill(me.live.living, alive.solids.out, SOLID_BYTES);
+  me.refill(me.live.beams, alive.glows, GLOW_BYTES);
   me.stats.alive = flow.bodies.length + flow.people.walkers.length;
   me.stats.living = performance.now() - start;
   return true;

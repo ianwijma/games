@@ -9,11 +9,13 @@
  * - **The car park they are in is still that of the picture before.** `enliven` puts the new one in `indoors`, and that comes after all
  *   this. So `begin` tells the ground the old one, and the houses the new one. It always did. Do not put it in the `Frame` to "repair" that.
  */
+import type { Middle } from "../map/middle";
 import { numberOf } from "../map/settings";
 import { RIDES } from "./enliven";
 import type { Frame, Pass } from "./frame";
 import type { Bounds } from "./gl";
 import { holeMesh, holesIn } from "./pierholes";
+import { findLands } from "./viewlands";
 import type { Viewed } from "./viewstate";
 import { wakesOf } from "./water";
 
@@ -23,12 +25,12 @@ const isFar = ({ camera, look }: Viewed, f: Frame): boolean =>
 
 const sea: Pass = (me, f) => {
   const { view, water } = f;
-  me.drawn.waves.tell(f.begin(me.kit.programs.ground), water, view, me.camera.height);
-  fillSea(me, view);
+  me.drawn.waves.tell(f.begin(me.kit.programs.ground), water, view, me.camera.height, f.spot);
+  fillSea(me, view, f.middle);
   f.triangles(me.drawn.sea);
 };
 /** It is as big as the screen. */
-function fillSea(me: Viewed, view: Bounds) {
+function fillSea(me: Viewed, view: Bounds, from: Middle) {
   const data = new ArrayBuffer(6 * 12);
   const f = new Float32Array(data);
   const b = new Uint8Array(data);
@@ -41,10 +43,11 @@ function fillSea(me: Viewed, view: Bounds) {
     [view.x0, view.y1],
   ];
   points.forEach(([x, y], i) => {
-    f[i * 3] = x as number;
-    f[i * 3 + 1] = y as number;
+    f[i * 3] = (x as number) - from.x;
+    f[i * 3 + 1] = (y as number) - from.y;
     b.set([0, 255, 255, 0], i * 12 + 8);
   });
+  me.drawn.sea.from = from;
   me.gl.bindBuffer(me.gl.ARRAY_BUFFER, me.drawn.sea.buffer);
   me.gl.bufferSubData(me.gl.ARRAY_BUFFER, 0, data);
 }
@@ -54,6 +57,11 @@ const banks: Pass = (me, f) => {
   if (me.laid.bridges && f.faint > 0) f.layer([me.laid.bridges.banks]);
 };
 const coasts: Pass = (me, f) => f.layer(me.laid.coasts);
+/** The lands beside the city. None of them comes near it, so it does not matter what of the two is first. */
+const lands: Pass = (me, f) => {
+  findLands(me, f.view, f.mpp);
+  f.layer(me.shores.seen.map((p) => p.ground));
+};
 /** Dunes and rough grass behind some of the beaches. */
 const bays: Pass = (me, f) => f.layer(me.laid.bays);
 /** What is below the deck of a pier: under everything that lies higher, or you see one pier through another one. */
@@ -101,10 +109,11 @@ const torn: Pass = (me, f) => {
   const holes = planks ? holesIn(planks, view) : [];
   if (play && planks && holes.length > 0) {
     const { ground: under } = play.town;
-    const { data, water: open } = holeMesh(me.drawn.wakePack, holes, planks, (x, y) =>
-      under.isRiver(x, y),
-    );
-    me.refill(me.drawn.torn, data, 12);
+    const { wakePack } = me.drawn;
+    // From where the decks count that are round them, or the grain of the wood would not go on.
+    wakePack.from = me.laid.paths[0]?.mesh.from ?? f.middle;
+    const open = holeMesh(wakePack, holes, planks, (x, y) => under.isRiver(x, y));
+    me.refill(me.drawn.torn, wakePack, 12);
     f.begin(me.kit.programs.ground);
     f.triangles(me.drawn.torn, 0, open);
     // On top of that the shallow water along the coast, only where the holes are: their depth says where that is.
@@ -139,7 +148,10 @@ const wakes: Pass = (me, f) => {
     const bridged = (decks?.near(camera.x, camera.y, camera.height * 1.2).length ?? 0) > 0;
     const wet = (x: number, y: number) =>
       under.wet(x, y) && !(bridged && decks?.over(x, y) !== null);
-    me.refill(me.drawn.washes, wakesOf(me.drawn.wakePack, water, view, wet), 12);
+    const { wakePack } = me.drawn;
+    wakePack.from = f.middle;
+    wakesOf(wakePack, water, view, wet);
+    me.refill(me.drawn.washes, wakePack, 12);
     f.begin(me.kit.programs.ground);
     f.triangles(me.drawn.washes);
   }
@@ -159,6 +171,7 @@ export const GROUND: readonly Pass[] = [
   sea,
   banks,
   coasts,
+  lands,
   bays,
   piers,
   hills,

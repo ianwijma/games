@@ -174,59 +174,114 @@ function bareness(holes: readonly Hole[], spots: readonly Point[]): number {
   return sum;
 }
 
+/** The spots of a hole in flat lists, and a circle round them: two that lie far apart need no closer look. */
+interface Packed {
+  x: Float64Array;
+  y: Float64Array;
+  isEnd: Uint8Array;
+  round: Round;
+}
+function packed(line: readonly Point[], step: number): Packed {
+  const dots = dotsOf(line, step);
+  return {
+    x: Float64Array.from(dots, ([x]) => x),
+    y: Float64Array.from(dots, ([, y]) => y),
+    isEnd: Uint8Array.from(dots, ([, , isEnd]) => (isEnd ? 1 : 0)),
+    round: roundOf(dots),
+  };
+}
+/** How many metres two holes lie too close to each other, at the worst spot. It is asked ten thousands of times. */
+function tooNear(a: Packed, b: Packed, apart: number): number {
+  let least = 0;
+  const { x: bx, y: by, isEnd: be } = b;
+  for (let i = 0; i < a.x.length; i++) {
+    const x = a.x[i] as number;
+    const y = a.y[i] as number;
+    const isEnd = a.isEnd[i] === 1;
+    const plain = apart * (isEnd ? 0.82 : 1);
+    const atEnd = apart * (isEnd ? 0.67 : 0.82);
+    for (let k = 0; k < bx.length; k++) {
+      const dx = x - (bx[k] as number);
+      const dy = y - (by[k] as number);
+      const room = be[k] === 1 ? atEnd : plain;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < room * room) least = Math.max(least, room - Math.sqrt(d2));
+    }
+  }
+  return least;
+}
+
 /** Knows how well every hole of a list lies, and keeps up when one of them moves. */
 class Judge {
-  private readonly dots: Dots[];
-  /** A circle round every hole: two that lie far apart need no closer look. */
-  private readonly rounds: Round[];
+  private readonly dots: Packed[];
   private readonly step: number;
+  /** What `wrong` said of each hole since the last one moved. -1: nobody asked yet. */
+  private readonly known: Float64Array;
   worst = 0;
   constructor(
     private readonly holes: Hole[],
     private readonly need: Need,
   ) {
     this.step = 19 * need.scale;
-    this.dots = holes.map((h) => dotsOf(h.line, this.step));
-    this.rounds = this.dots.map(roundOf);
+    this.dots = holes.map((h) => packed(h.line, this.step));
+    this.known = new Float64Array(holes.length).fill(-1);
   }
 
-  move(k: number, hole: Hole) {
+  /** What is wrong with a hole as it lies now. */
+  now(k: number): number {
+    const old = this.known[k] as number;
+    if (old >= 0) return old;
+    const sum = this.wrong(k);
+    this.known[k] = sum;
+    return sum;
+  }
+
+  /** Moves a hole when less than `limit` is wrong with it there. */
+  move(k: number, hole: Hole, limit: number) {
+    const own = packed(hole.line, this.step);
+    const sum = this.wrong(k, hole, own, limit);
+    if (!(sum < limit)) return;
     this.holes[k] = hole;
-    const own = dotsOf(hole.line, this.step);
     this.dots[k] = own;
-    this.rounds[k] = roundOf(own);
+    this.known.fill(-1);
+    this.known[k] = sum;
   }
 
-  /** All that is wrong with one hole, in metres too short, squared. */
-  wrong(k: number, { par, line }: Hole = this.holes[k] as Hole): number {
+  /**
+   * All that is wrong with one hole, in metres too short, squared. It stops as soon as that is `limit` or more, because nothing makes it
+   * less again. Then `worst` has not seen all of it.
+   */
+  wrong(
+    k: number,
+    { par, line }: Hole = this.holes[k] as Hole,
+    own: Packed = this.dots[k] as Packed,
+    limit = Infinity,
+  ): number {
     const { holes, need } = this;
     const { scale, apart, edge, from, inland } = need;
     let sum = 0;
     const add = (short: number, weight = 1) => {
       if (short > 0) sum += short * short * weight;
     };
-    const own = dotsOf(line, this.step);
-    const [cx, cy, cr] = roundOf(own);
+    const [cx, cy, cr] = own.round;
     for (let o = 0; o < holes.length; o++) {
       if (o === k) continue;
-      const [ox, oy, or] = this.rounds[o] as Round;
+      const other = this.dots[o] as Packed;
+      const [ox, oy, or] = other.round;
       const reach = cr + or + apart;
       if ((cx - ox) * (cx - ox) + (cy - oy) * (cy - oy) > reach * reach) continue;
-      let least = 0;
-      for (const [x, y, isEnd] of own) {
-        for (const [px, py, isOther] of this.dots[o] as Dots) {
-          const [dx, dy] = [x - px, y - py];
-          const room = apart * (isEnd ? (isOther ? 0.67 : 0.82) : isOther ? 0.82 : 1);
-          const d2 = dx * dx + dy * dy;
-          if (d2 < room * room) least = Math.max(least, room - Math.sqrt(d2));
-        }
-      }
+      const least = tooNear(own, other, apart);
       add(least);
+      if (sum >= limit) return sum;
       this.worst = Math.max(this.worst, least);
     }
     let out = 0;
-    for (const [x, y, isEnd] of own) out = Math.max(out, edge * (isEnd ? 0.75 : 1) - inland(x, y));
+    for (let i = 0; i < own.x.length; i++) {
+      const room = edge * (own.isEnd[i] === 1 ? 0.75 : 1);
+      out = Math.max(out, room - inland(own.x[i] as number, own.y[i] as number));
+    }
     add(out, 2);
+    if (sum >= limit) return sum;
     this.worst = Math.max(this.worst, out);
     const long = lengthOf(line);
     add(LONG[par][0] * scale - long);
@@ -264,7 +319,7 @@ function push(holes: Hole[], need: Need, tries: number, rng: Rng): number {
   for (let t = 0; t < tries; t++) {
     const k = rng.int(holes.length);
     const { par, line } = holes[k] as Hole;
-    const old = judge.wrong(k);
+    const old = judge.now(k);
     if (old === 0) continue;
     const reach = (rng.next() < 0.3 ? 26 : 9) * need.scale;
     const [dx, dy] = [rng.range(-reach, reach), rng.range(-reach, reach)];
@@ -275,7 +330,7 @@ function push(holes: Hole[], need: Need, tries: number, rng: Rng): number {
     };
     // Early on it may also get a bit worse, or it stays stuck behind the first thing in its way.
     const heat = t < tries * 0.5 ? 160 * (1 - t / (tries * 0.5)) : 0;
-    if (judge.wrong(k, moved) < old + heat * rng.next()) judge.move(k, moved);
+    judge.move(k, moved, old + heat * rng.next());
   }
   judge.worst = 0;
   for (let k = 0; k < holes.length; k++) judge.wrong(k);

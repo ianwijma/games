@@ -18,7 +18,8 @@ import { PRESETS, type Preset } from "../map/presets";
 import { MAP_SETTINGS, type Settings, type Value } from "../map/settings";
 import { LOOK_SETTINGS } from "../map/settings/look";
 import { BUILDING_STRIDE, type City, type Label, type Step } from "../map/types";
-import type { FromWorker, Job } from "../room/cityworker";
+import type { Answer, Job } from "../room/cityworker";
+import { helper } from "../room/helper";
 import type { FromLobby } from "../room/lobbymaker";
 import type { Check, Score } from "../score/common";
 import { scoreMap } from "../score/score";
@@ -130,7 +131,8 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   const names = useRef<HTMLDivElement>(null);
   const signs = useRef<HTMLCanvasElement>(null);
   const view = useRef<CityView | null>(null);
-  const worker = useRef<Worker | null>(null);
+  /** Drops what the helper does for this page. Another one for every job, so it also says which job that is. */
+  const drop = useRef(() => {});
   const city = useRef<City | null>(null);
   const test = useRef<TestFlight | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -252,21 +254,23 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     [linkFor, saveSoon, letGo, alone],
   );
 
-  /** Starts a worker, in the place of the one that was busy. */
-  const work = useCallback((job: Job, text: string, fail: (why: string) => void) => {
-    worker.current?.terminate();
-    const w = new Worker(new URL("../room/cityworker.ts", import.meta.url), { type: "module" });
-    worker.current = w;
-    setBusy({ text, part: 0 });
-    const stop = (why: string) => {
-      w.terminate();
-      setBusy(null);
-      fail(why);
-    };
-    w.onerror = (e) => stop(e.message || "it is too big for this device");
-    w.postMessage(job);
-    return { w, stop };
-  }, []);
+  /** Asks the helper, in the place of what this page asked before. */
+  const work = useCallback(
+    <J extends Job>(
+      job: J,
+      text: string,
+      hears: (answer: Answer<J>) => void,
+      fail: (why: string) => void,
+    ) => {
+      drop.current();
+      setBusy({ text, part: 0 });
+      drop.current = helper.ask(job, hears, (why) => {
+        setBusy(null);
+        fail(why || "it is too big for this device");
+      });
+    },
+    [],
+  );
 
   const make = useCallback(
     (settings: Settings, history: "push" | "keep", fit: boolean) => {
@@ -274,16 +278,12 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       if (!v) return;
       const islands = Number(settings["island-count"]);
       const take = receiver(settings, { history, fit, islands, level: null });
-      const { w, stop } = work({ make: settings }, "Drawing the coast", (why) =>
-        setMessage(`The map could not be made: ${why}. Try fewer or smaller islands.`),
+      work(
+        { make: settings },
+        "Drawing the coast",
+        ({ step, ms }) => take(v, step, ms),
+        (why) => setMessage(`The map could not be made: ${why}. Try fewer or smaller islands.`),
       );
-      w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-        if (worker.current !== w) return;
-        if ("error" in data) return stop(data.error);
-        if (!("step" in data)) return;
-        take(v, data.step, data.ms);
-        if (data.step.type === "done") w.terminate();
-      };
     },
     [receiver, work],
   );
@@ -299,6 +299,11 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   );
 
   // --- The effects, in their order ---
+
+  useEffect(() => helper.stay(), []);
+  useEffect(() => {
+    if (playing) helper.plays();
+  }, [playing]);
 
   // The canvas, the first map and the drawing loop. Runs once.
   useEffect(() => {
@@ -342,7 +347,7 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       stop();
       el.removeEventListener("webglcontextlost", lost);
       el.removeEventListener("webglcontextrestored", restored);
-      worker.current?.terminate();
+      drop.current();
       clearTimeout(saveTimer.current);
       v.clear();
       view.current = null;
@@ -604,7 +609,11 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   });
 
   /** Its settings come along in the panel, but the map does not follow them. */
-  const showLevel = async (w: Worker, { city: whole, code: _, ...about }: Level, ms: number) => {
+  const showLevel = async (
+    asked: () => void,
+    { city: whole, code: _, ...about }: Level,
+    ms: number,
+  ) => {
     const settings = { ...latest.current, ...mapPart(about.settings) };
     setValues(settings);
     latest.current = settings;
@@ -617,7 +626,7 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     const take = receiver(settings, { history: "push", fit: true, islands, level: about });
     for (const step of stepsOf(whole)) {
       // Another map was asked for, or the page is closing.
-      if (worker.current !== w || !view.current) return;
+      if (drop.current !== asked || !view.current) return;
       take(view.current, step, ms);
       // Room for a picture in between.
       await new Promise((next) => setTimeout(next, 0));
@@ -625,20 +634,16 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   };
   /** The map that is there stays, until the file turns out to be a level. */
   const openLevel = (file: File) => {
-    const { w, stop } = work({ open: file }, "Opening the level", (why) =>
-      setMessage(`${file.name}: ${why}`),
-    );
-    w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-      if (worker.current !== w) return;
-      if ("error" in data) return stop(data.error);
-      w.terminate();
-      if (!("level" in data)) return;
-      const go = () => showLevel(w, data.level, data.ms);
-      const warning = warningFor(data.level.settings, isPhone());
+    const opened = ({ level, ms }: Answer<{ open: Blob }>) => {
+      // This very job. When they say yes the page can have asked for another map already.
+      const asked = drop.current;
+      const go = () => showLevel(asked, level, ms);
+      const warning = warningFor(level.settings, isPhone());
       if (!warning) return go();
       setBusy(null);
       setHeavy({ warning, button: "Open it anyway", go });
     };
+    work({ open: file }, "Opening the level", opened, (why) => setMessage(`${file.name}: ${why}`));
     setPanel(null);
   };
   const saveLevel = async (name: string) => {
@@ -651,8 +656,8 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     setMessage(await saveAsLevel(whole, made, level, name));
   };
   const stopMaking = () => {
-    worker.current?.terminate();
-    worker.current = null;
+    drop.current();
+    drop.current = () => {};
     setBusy(null);
     setMessage("Stopped.");
   };

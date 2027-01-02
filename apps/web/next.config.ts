@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { version } from "../../package.json";
+import { releaseName } from "./src/release";
 
 // Cheat and debug tools (`@games/react` test tools) are built under `next dev` and in PR previews,
 // never in a release. Baked in as a constant so a release build drops their code;
@@ -7,9 +9,16 @@ const testTools =
   process.env.NODE_ENV !== "production" ||
   (process.env.NEXT_PUBLIC_SITE_VERSION ?? "").startsWith("pr-");
 
+// The names that Crime or Die reads in `src/map/release.ts`.
+const { release, build } = releaseName(process.env.NEXT_PUBLIC_SITE_VERSION, version);
+
 const config: NextConfig = {
   output: "export",
-  env: { NEXT_PUBLIC_TEST_TOOLS: testTools ? "1" : "" },
+  env: {
+    NEXT_PUBLIC_TEST_TOOLS: testTools ? "1" : "",
+    NEXT_PUBLIC_RELEASE: release,
+    NEXT_PUBLIC_BUILD: build,
+  },
   // Files named `page.dev.tsx` are routes only in `next dev` (the Boxed In renderer demo at
   // /dev/boxed-in); a production build does not see them, so the static export has no /dev.
   // `page.preview.tsx` (the Crime or Die map generator) is also a route in PR previews, never in a

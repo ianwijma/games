@@ -1,6 +1,6 @@
 /** Where there is room to build out into the sea. */
 import type { Point } from "../extras";
-import { holds, type Poly, polyAt } from "../poly";
+import { holder, polyAt } from "../poly";
 import { pieceOf } from "../shore";
 import { Land, outline, roadsTaken, type Taken } from "../taken";
 import { type City, type Island, isShorePath, SHORE, SPOT, SPOT_STRIDE } from "../types";
@@ -49,8 +49,9 @@ export const lengthOf = (ax: number, ay: number, bx: number, by: number): number
 
 /** What one island looks like for who wants to build there. */
 export class Coastline {
-  readonly town: Poly;
   readonly island: Island;
+  /** Whether a spot lies inside the coast road. */
+  private readonly inTown: (x: number, y: number) => boolean;
   private readonly land: Land;
   private readonly taken: Taken;
   constructor(
@@ -59,7 +60,7 @@ export class Coastline {
   ) {
     const island = city.islands[n] as Island;
     this.island = island;
-    this.town = outline(island.city);
+    this.inTown = holder(outline(island.city));
     this.land = new Land(city.islands, n);
     this.taken = roadsTaken(city.bridges, island, island.waters);
     // What people built in the water already.
@@ -103,7 +104,7 @@ export class Coastline {
   /** Metres that the road and the water lie behind the front, at `s` along it. Null: they are not where they should be. */
   behind(f: Frame, s: number, strip: number = STRIP): { water: number; road: number } | null {
     const isLand = (d: number) => this.land.at(...spotIn(f, s, d));
-    const isTown = (d: number) => holds(this.town, ...spotIn(f, s, d));
+    const isTown = (d: number) => this.inTown(...spotIn(f, s, d));
     let water = 0;
     while (water < BENDS && !isLand(-water)) water += 1.5;
     if (water >= BENDS) return null;

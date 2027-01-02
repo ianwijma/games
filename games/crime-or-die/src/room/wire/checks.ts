@@ -6,8 +6,11 @@ import { type Gear, NONE } from "../../people/arms";
 type Bag = Record<string, unknown>;
 export const isBag = (v: unknown): v is Bag =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-/** Kilometres from the middle of the map that anything can be, and the fastest anything goes. */
-export const [FAR, FAST] = [100_000, 200];
+/**
+ * Metres from the middle of the map that anything can be, on the wire and in a save, and the fastest anything goes. A place goes over the
+ * wire in centimetres, in 32 bits: that ends at 21,474 km.
+ */
+export const [FAR, FAST] = [20_000_000, 200];
 export const num = (v: unknown, most: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= most;
 export const word = (v: unknown, most = 64): v is string =>

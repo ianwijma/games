@@ -8,6 +8,7 @@ import { parkedIn } from "../drive/parked";
 import { floorOf, type Storeys, storeysAt } from "../map/floors";
 import { Assembly, stepsOf } from "../map/generate";
 import type { Timetable } from "../map/journey";
+import { landsOf } from "../map/lands";
 import { withQuays } from "../map/quays";
 import { defaults, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
@@ -26,7 +27,7 @@ import type { RideId, Rides } from "../traffic/rides";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
 import { RIDES } from "./enliven";
 import { frameOf } from "./frame";
-import { type Bounds, dropMesh, type Mesh } from "./gl";
+import { type Bounds, dropMesh, type Mesh, type Packer } from "./gl";
 import { Life as LifeSolids } from "./life";
 import { indexPatches } from "./meshes";
 import type { Other } from "./other";
@@ -35,6 +36,7 @@ import { DrawnRides } from "./rides";
 import { Solids } from "./solids";
 import { boundsOf, build, layers, setUp } from "./viewbuild";
 import { changeFloor, eyeOf, resize, runPlay } from "./viewcamera";
+import { dropLands } from "./viewlands";
 import { dropThings } from "./viewpatches";
 import { enter, leaveShop, park } from "./viewrooms";
 import {
@@ -47,6 +49,7 @@ import {
   Lens,
   Live,
   Patches,
+  Shores,
   type Stats,
   type Viewed,
 } from "./viewstate";
@@ -78,6 +81,7 @@ export class CityView implements Viewed {
   readonly lens = new Lens();
   readonly live = new Live();
   readonly drawn = new Drawn();
+  readonly shores = new Shores();
   /** The clock, the light and the weather. */
   readonly sky = new Sky();
   readonly rides = new DrawnRides();
@@ -88,9 +92,7 @@ export class CityView implements Viewed {
   /** Cars, people and traffic lights near the camera. There once the city is complete. */
   flow: Flow | null = null;
   /** What moves by itself and does not live, for one picture: cranes, barriers, animals and planes. */
-  readonly moving = new Solids((x, y) =>
-    this.known.terrain ? heightAt(this.known.terrain, x, y) : 0,
-  );
+  readonly moving = new Solids((x, y) => this.high(x, y));
   /** The city, once it is complete. */
   city: City | null = null;
   /**
@@ -123,6 +125,7 @@ export class CityView implements Viewed {
       this.patches.stale,
       this.indoors.rooms,
       this.indoors.parkParts,
+      this.shores.lands,
     ])
       kept.clear();
     [this.laid.bridges, this.indoors.parking, this.laid.dug, this.patches.half, this.indoors.rest] =
@@ -142,12 +145,20 @@ export class CityView implements Viewed {
     return setUp(this);
   }
 
-  /** Gives a mesh that changes every frame what it has to draw now. */
-  refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number) {
+  /** Gives a mesh that changes every frame what it has to draw now, and from where that counts. */
+  refill(mesh: Mesh, list: Packer, stride: number) {
     const { gl } = this;
+    const data = list.done();
     mesh.count = data.byteLength / stride;
+    mesh.from = list.from;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+  }
+
+  /** How high the ground is, in the city and on every other land. */
+  high(x: number, y: number): number {
+    const own = heightAt(this.known.terrain, x, y);
+    return own === 0 ? (this.shores.world?.high(x, y) ?? 0) : own;
   }
 
   /** Forgets the city, for a new one. */
@@ -159,8 +170,9 @@ export class CityView implements Viewed {
     }
     for (const l of Object.values(this.laid.bridges ?? {}).flat()) dropMesh(gl, l.mesh);
     dropThings(this);
+    dropLands(this);
     this.laid.bridges = null;
-    this.city = null;
+    [this.city, this.shores.world] = [null, null];
     this.known.parts = new Assembly();
     this.known.steps = [];
     this.known.totals = null;
@@ -182,6 +194,7 @@ export class CityView implements Viewed {
     if (step.type === "coast") this.clear();
     const whole = this.known.parts.add(step);
     this.city = whole && withQuays(whole);
+    this.shores.world = this.city && landsOf(this.city);
     this.known.steps.push(step);
     switch (step.type) {
       case "coast": {
@@ -218,7 +231,7 @@ export class CityView implements Viewed {
         this.flow.enough = () => performance.now() > this.live.until;
         this.rides.live = this.flow;
         this.rides.sails = this.flow.ferries.sails;
-        this.live.alive = new LifeSolids(city.terrain);
+        this.live.alive = new LifeSolids(city.terrain, (x, y) => this.high(x, y));
       }
     }
     build(this, step);

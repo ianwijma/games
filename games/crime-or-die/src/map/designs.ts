@@ -33,8 +33,26 @@ export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
 /** The first design of each zone, for a map without variety. */
 const FIRST = ZONES.map((zone) => DESIGNS.findIndex((d) => (d.zones[zone] ?? 0) > 0));
 
-/** Per theme: how often each design comes up when a building is one of the theme's own. */
+/** Per zone the designs that can come up there: those without a car park in front, and those with one. Most are for somewhere else. */
+const IN_ZONE = ZONES.map((zone) => {
+  const own = [...DESIGNS.keys()].filter((i) => ((DESIGNS[i] as Design).zones[zone] ?? 0) !== 0);
+  const isMall = (i: number) => (DESIGNS[i] as Design).park !== undefined;
+  return { streets: own.filter((i) => !isMall(i)), malls: own.filter(isMall) };
+});
+/** Per theme: how often each design comes up when a building is one of the theme's own, and which ones those are. */
 const THEMED = THEMES.map((t) => DESIGNS.map((d) => t.designs[d.name] ?? 0));
+const IN_THEME = THEMED.map((all) => [...all.keys()].filter((i) => all[i] !== 0));
+
+/** One of these by dice, each as often as its weight says. -1: none of them has any. */
+function pick(some: readonly number[], weightOf: (i: number) => number, rng: Rng): number {
+  const weights = some.map(weightOf);
+  let roll = rng.next() * weights.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < weights.length; k++) {
+    roll -= weights[k] as number;
+    if (roll < 0) return some[k] as number;
+  }
+  return -1;
+}
 
 /** One of the designs a theme is known for, or -1 when none fits here. */
 export function pickThemed(
@@ -44,18 +62,14 @@ export function pickThemed(
   last: [number, number],
   rng: Rng,
 ): number {
-  const weights = (THEMED[theme] as number[]).map((w, i) => {
+  const own = THEMED[theme] as number[];
+  const weightOf = (i: number) => {
     const room = (DESIGNS[i] as Design).room;
     if (room && (width < room[0] || depth < room[1])) return 0;
     if (last[0] === i && last[1] === i) return 0;
-    return w * (last[0] === i ? 0.5 : 1);
-  });
-  let roll = rng.next() * weights.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < weights.length; i++) {
-    roll -= weights[i] as number;
-    if (roll < 0) return i;
-  }
-  return -1;
+    return (own[i] as number) * (last[0] === i ? 0.5 : 1);
+  };
+  return pick(IN_THEME[theme] as number[], weightOf, rng);
 }
 
 /**
@@ -74,17 +88,14 @@ export function pickDesign(
 ): number {
   const name = ZONES[zone] as ZoneName;
   if (rng.next() >= variety) return FIRST[zone] as number;
-  const weights = DESIGNS.map((d, i) => {
-    if ((d.park !== undefined) !== mall) return 0;
+  const weightOf = (i: number) => {
+    const d = DESIGNS[i] as Design;
     if (d.room && (width < d.room[0] || depth < d.room[1])) return 0;
     if (d.widest && width > d.widest) return 0;
     if (last[0] === i && last[1] === i) return 0;
     return (d.zones[name] ?? 0) * (last[0] === i ? 0.4 : 1);
-  });
-  let roll = rng.next() * weights.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < weights.length; i++) {
-    roll -= weights[i] as number;
-    if (roll < 0) return i;
-  }
-  return FIRST[zone] as number;
+  };
+  const { streets, malls } = IN_ZONE[zone] as (typeof IN_ZONE)[number];
+  const own = pick(mall ? malls : streets, weightOf, rng);
+  return own < 0 ? (FIRST[zone] as number) : own;
 }

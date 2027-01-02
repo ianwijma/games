@@ -3,6 +3,7 @@ import { RAYS, type Shoreline, type Sides } from "./coast";
 import type { FarPart } from "./farparts";
 import { TAU } from "./num";
 import type { Hill, RoadPlan, Route, Site, Town } from "./onplan";
+import { numberOf, type Settings } from "./settings";
 
 /** A road from the centre to the coast at this angle, because a bridge lands there. */
 export interface Anchor {
@@ -48,10 +49,14 @@ export const cityRadiusAt = (plan: Plan, angle: number): number => rayAt(plan.co
 
 /** Bends the whole map a little, the same way everywhere, so long straight lines become curves. */
 export type Warp = (x: number, y: number) => [number, number];
+/** The most metres that it moves a spot along x, and along y too. With more the map would fold over itself. */
+export const bendOf = (settings: Settings): number =>
+  Math.min(numberOf(settings, "road-bend"), numberOf(settings, "road-bend-length") * 0.3);
 
 /** Distance from the centre to the coast road. */
 export function edgeOf(plan: Plan): (angle: number) => number {
+  if (plan.theme < 0) return (angle) => cityRadiusAt(plan, angle);
   // The blocks take a point every 30 m or so. On an islet a dent can lie between two of them.
-  const near = plan.theme < 0 ? [0] : [-12, -6, 0, 6, 12].map((m) => m / plan.mean);
-  return (angle) => Math.min(...near.map((a) => cityRadiusAt(plan, angle + a)));
+  const near = [-12, -6, 0, 6, 12].map((m) => m / plan.mean);
+  return (angle) => near.reduce((a, b) => Math.min(a, cityRadiusAt(plan, angle + b)), Infinity);
 }

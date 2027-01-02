@@ -76,7 +76,7 @@ describe("a picture", () => {
 
 describe("the order of a picture", () => {
   const ground = [
-    ...["sea", "banks", "coasts", "bays", "piers", "hills", "blocks", "lots", "paths"],
+    ...["sea", "banks", "coasts", "lands", "bays", "piers", "hills", "blocks", "lots", "paths"],
     ...["marks", "fences", "courts", "roads", "trails", "torn", "wakes", "bridges"],
   ];
   test("is written out here too, so nobody changes it without a word", () => {
@@ -94,7 +94,12 @@ describe("the order of a picture", () => {
     });
     // There is no dirt road close to a broken pier, so of those only the list above says it. Three pairs are in one picture only, so
     // that world has to stay: `marks` and `fences` in `painted`, `roads` and `trails` in `map`, `torn` and `wakes` in `bridge`.
-    expect(apart).toEqual([["trails", "torn"]]);
+    // And no other land ever comes near the city, so there its place in the list makes no difference.
+    expect(apart).toEqual([
+      ["coasts", "lands"],
+      ["lands", "bays"],
+      ["trails", "torn"],
+    ]);
   });
 });
 

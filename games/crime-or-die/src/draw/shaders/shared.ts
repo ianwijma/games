@@ -4,6 +4,9 @@
  *
  * The camera hangs straight above the map at `uEye.z` metres. A point at height z is drawn as if
  * seen from there, so tall buildings lean away from the middle of the screen by themselves.
+ *
+ * **No place in here is a place in the world.** All of them count from the middle of what is drawn, or they shake far from home: see
+ * `map/middle.ts`. Whoever tells a shader a place does that with `spot` of the `Frame`.
  */
 import { SKY } from "../skyshaders";
 import { SURFACE, ZONE_COLOURS } from "../surfaces";

@@ -1,42 +1,12 @@
 /**
  * Puts a city on the graphics card, part by part, as the map maker hands it out. Also what is the same for every city, and the metro
- * once somebody looks at it. It fills `kit` and `laid` of the view, from what is in `known`.
+ * once somebody looks at it. It fills `kit` and `laid` of the view. What is in the lists: `viewlists.ts`.
  */
-import { isOffCourt } from "../map/beaches";
-import type { Ground, Step } from "../map/types";
-import { lineColour } from "../traffic/linecolours";
+import type { Step } from "../map/types";
 import { LOOK_COLUMNS, looksTexture } from "./art";
-import { fieldsOf } from "./bays";
-import { bayMesh } from "./beaches";
-import { bridgesMesh, crossingSolids } from "./bridges";
-import { fringeTiles, mouthTiles } from "./fringes";
-import {
-  type Bounds,
-  boxSide,
-  dropMesh,
-  type Field,
-  makeMesh,
-  makeProgram,
-  makeShape,
-  runsOf,
-  strideOf,
-  type Tile,
-  tileSide,
-} from "./gl";
-import {
-  blockTiles,
-  fenceTiles,
-  hillMesh,
-  laterTiles,
-  lotTiles,
-  markTiles,
-  pathTiles,
-  sideTiles,
-} from "./ground";
-import { coastMesh } from "./ground/coast";
-import { coastRoadMesh, roadTiles } from "./ground/roads";
-import { bigSolids, boxShape, buildingTiles, wholeBoxShape } from "./meshes";
-import { railwaySolids } from "./railway";
+import { dropMesh, type Field, makeMesh, makeProgram, makeShape } from "./gl";
+import { fillSheet } from "./hillsheet";
+import { boxShape, wholeBoxShape } from "./meshes";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
@@ -57,12 +27,7 @@ import { ROAD_FRAGMENT, ROAD_VERTEX } from "./shaders/road";
 import { SOLID_FRAGMENT, SOLID_SHADOW_VERTEX, SOLID_VERTEX } from "./shaders/solid";
 import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
-import { type Solids, solidTiles } from "./solids";
 import { drawSprites } from "./sprites";
-import { trailTiles } from "./trails";
-import { trackMesh, transitGlows, transitSolids } from "./transit";
-import { undergroundSolids, waiting } from "./underground";
-import { viaductSolids } from "./viaducts";
 import {
   BOX_FIELDS,
   BUILDING_FIELDS,
@@ -75,19 +40,35 @@ import {
   SQUARE_FIELDS,
   TILTED_FIELDS,
 } from "./viewfields";
-import type { Layer, Viewed } from "./viewstate";
+import { type BridgePlace, type List, listsOf, metroOf, type Place } from "./viewlists";
+import type { Laid, Layer, Viewed } from "./viewstate";
 import { Waves } from "./water";
 
-export function boundsOf(points: Float32Array, margin: number): Bounds {
-  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  for (let i = 0; i < points.length; i += 2) {
-    b.x0 = Math.min(b.x0, points[i] as number);
-    b.x1 = Math.max(b.x1, points[i] as number);
-    b.y0 = Math.min(b.y0, points[i + 1] as number);
-    b.y1 = Math.max(b.y1, points[i + 1] as number);
-  }
-  return { x0: b.x0 - margin, y0: b.y0 - margin, x1: b.x1 + margin, y1: b.y1 + margin };
-}
+export { boundsOf } from "./viewlists";
+
+/** How the numbers of each list lie, and of what they are copies. Without that they are triangles. */
+const KINDS: Record<Place, { fields: Field[]; shape?: "box" | "square" }> = {
+  ...{ hills: { fields: GROUND_FIELDS }, coasts: { fields: GROUND_FIELDS } },
+  ...{ bays: { fields: GROUND_FIELDS }, blocks: { fields: GROUND_FIELDS } },
+  ...{ lots: { fields: GROUND_FIELDS }, paths: { fields: GROUND_FIELDS } },
+  ...{ piers: { fields: GROUND_FIELDS }, fences: { fields: GROUND_FIELDS } },
+  ...{ marks: { fields: GROUND_FIELDS }, trails: { fields: GROUND_FIELDS } },
+  ...{ banks: { fields: GROUND_FIELDS }, decks: { fields: GROUND_FIELDS } },
+  ...{ roads: { fields: ROAD_FIELDS }, tracks: { fields: ROAD_FIELDS } },
+  ...{ lines: { fields: ROAD_FIELDS }, coastRoads: { fields: ROAD_FIELDS } },
+  crossings: { fields: SOLID_FIELDS, shape: "box" },
+  viaducts: { fields: SOLID_FIELDS, shape: "box" },
+  stops: { fields: SOLID_FIELDS, shape: "box" },
+  sunk: { fields: SOLID_FIELDS, shape: "box" },
+  lids: { fields: SOLID_FIELDS, shape: "box" },
+  solids: { fields: SOLID_FIELDS, shape: "box" },
+  below: { fields: SOLID_FIELDS, shape: "box" },
+  bigs: { fields: SOLID_FIELDS, shape: "box" },
+  buildings: { fields: BUILDING_FIELDS, shape: "box" },
+  fields: { fields: SPORT_FIELDS, shape: "square" },
+  stopGlows: { fields: GLOW_FIELDS, shape: "square" },
+  waiting: { fields: SPRITE_FIELDS, shape: "square" },
+};
 
 /** Everything on the graphics card that is the same for every city. */
 export function setUp(me: Viewed) {
@@ -182,202 +163,49 @@ export function layers(me: Viewed): Layer[][] {
 
 /** Puts a part of the city on the graphics card. */
 export function build(me: Viewed, step: Step) {
-  const { gl } = me;
-  switch (step.type) {
-    case "coast": {
-      for (const c of step.coasts) me.laid.coasts.push(flat(me, coastMesh(c), GROUND_FIELDS));
-      fillLand(me);
-      if (step.terrain.wide > 0) {
-        me.laid.hills.push(flat(me, hillMesh(step.terrain), GROUND_FIELDS));
-      }
-      const { banks, decks, lines, solids } = bridgesMesh(step.bridges, step.widths, step.coasts);
-      me.laid.bridges = {
-        banks: flat(me, banks, GROUND_FIELDS),
-        decks: flat(me, decks, GROUND_FIELDS),
-        lines: flat(me, lines, ROAD_FIELDS),
-        solids: boxes(me, solids, me.bounds),
-        coastRoads: flat(me, coastRoadMesh(step.coasts, step.widths), ROAD_FIELDS),
-      };
-      return;
-    }
-    case "ground": {
-      const bounds = boundsOf(step.ground.blocks.xy, 40);
-      const side = tileSide(Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0));
-      pile(me, me.laid.blocks, blockTiles(step.ground, me.known.terrain, side), GROUND_FIELDS);
-      pile(me, me.laid.roads, roadTiles(step.ground, me.known.widths, side), ROAD_FIELDS);
-      const crossings = crossingSolids(step.ground.crossings, me.known.widths);
-      me.laid.crossings.push(...boxes(me, crossings, bounds));
-      const { transit } = step.ground;
-      layRails(me, step.ground);
-      me.laid.tracks.push(flat(me, trackMesh(transit), ROAD_FIELDS));
-      for (const { floor, big, small } of transitSolids(transit, me.known.terrain)) {
-        for (const l of boxes(me, big, bounds)) me.laid.viaducts.push({ ...l, floor });
-        for (const l of boxes(me, small, bounds)) me.laid.stops.push({ ...l, floor });
-      }
-      const high = viaductSolids(step.ground.viaducts, me.known.terrain);
-      // The deck hides from below the street, like the railway.
-      for (const l of boxes(me, high.solids, bounds)) me.laid.viaducts.push({ ...l, floor: 0 });
-      me.laid.stopGlows.push({
-        mesh: makeMesh(gl, high.glows, GLOW_FIELDS, me.kit.square),
-        bounds,
-      });
-      const light = transitGlows(transit);
-      me.laid.stopGlows.push({
-        mesh: makeMesh(gl, light, GLOW_FIELDS, me.kit.square),
-        bounds,
-      });
-      return;
-    }
-    case "built": {
-      const { built } = step;
-      // Piers and ships lie outside every lot.
-      const wide = boundsOf(built.paths.xy, 150);
-      const side = tileSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));
-      pile(me, me.laid.lots, lotTiles(built, me.known.terrain, side), GROUND_FIELDS);
-      const coast = me.known.steps
-        .flatMap((s) => (s.type === "coast" ? s.coasts : []))
-        .find((c) => c.index === built.index);
-      pile(me, me.laid.lots, fringeTiles(built, coast, side), GROUND_FIELDS);
-      pile(me, me.laid.paths, pathTiles(built, me.known.terrain, side), GROUND_FIELDS);
-      pile(me, me.laid.fences, fenceTiles(built, me.known.terrain, side), GROUND_FIELDS);
-      pile(me, me.laid.marks, markTiles(built, me.known.terrain, side), GROUND_FIELDS);
-      // Only now it is known what lies beside every road.
-      for (const own of me.known.steps) {
-        if (own.type !== "ground" || own.ground.index !== built.index) continue;
-        pile(me, me.laid.paths, mouthTiles(built, own.ground.blocks, side), GROUND_FIELDS);
-        const isle = { ...own.ground, ...built };
-        const dirt = trailTiles(isle, me.known.widths, me.known.pavement, me.known.terrain, side);
-        pile(me, me.laid.trails, dirt, GROUND_FIELDS);
-      }
-      me.laid.fields.push({
-        mesh: makeMesh(gl, fieldsOf(built), SPORT_FIELDS, me.kit.square),
-        bounds: wide,
-      });
-      me.laid.bigs.push(...boxes(me, bigSolids(built, me.known.terrain), wide));
-      const now = performance.now();
-      const small = boxSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));
-      for (const { data, bounds: b } of buildingTiles(step.built, small)) {
-        me.laid.buildings.push({
-          mesh: makeMesh(gl, data, BUILDING_FIELDS, me.kit.box),
-          // Tall ones lean out far past the spot they stand on.
-          bounds: { x0: b.x0 - 200, y0: b.y0 - 200, x1: b.x1 + 200, y1: b.y1 + 200 },
-          // Tiles rise one after the other, so you see the city grow.
-          born: now + (me.laid.buildings.length % 40) * 25,
-        });
-      }
-      return;
-    }
-    case "done": {
-      // What kind of beach it is follows from the whole city, and so does where nobody plays volleyball.
-      const { city } = me;
-      if (!city) return;
-      const land = bayMesh(city);
-      if (land.length > 0) me.laid.bays.push(flat(me, land, GROUND_FIELDS));
-      // The harbours that were added to the finished map.
-      for (const isle of city.islands) {
-        pile(me, me.laid.piers, sideTiles(isle), GROUND_FIELDS);
-        if (!isle.later) continue;
-        pile(me, me.laid.paths, laterTiles(isle, me.known.terrain), GROUND_FIELDS);
-        const big = bigSolids(isle, me.known.terrain, isle.later.spots);
-        me.laid.bigs.push(...boxes(me, big, me.bounds));
-      }
-      const isles = me.known.steps.flatMap((s) => (s.type === "built" ? [s.built] : []));
-      for (const [n, field] of me.laid.fields.entries()) {
-        const isle = isles[n];
-        if (!isle) continue;
-        const lines = fieldsOf(isle, (sport, x, y) => isOffCourt(city, sport, x, y));
-        dropMesh(gl, field.mesh);
-        field.mesh = makeMesh(gl, lines, SPORT_FIELDS, me.kit.square);
-      }
-    }
-  }
+  if (step.type === "coast") fillLand(me);
+  const { terrain, widths, pavement, steps } = me.known;
+  const { bounds, city } = me;
+  lay(me, listsOf(step, { terrain, widths, pavement, steps, bounds, city }));
 }
 
-/** The railway of one island, with its half of the bridge. That lies far outside the blocks. */
-function layRails(me: Viewed, { transit, waters, crossings }: Ground) {
-  const line = transit.lines.find((l) => l.system === "train");
-  if (!line) return;
-  const area = boundsOf(line.path, 60);
-  const { sunk, lids, open, roofs } = railwaySolids(
-    ...([transit, waters, crossings, me.known.widths, me.known.terrain] as const),
-    (l) => lineColour(l, transit.lines),
-  );
-  const list = (s: Solids) => boxes(me, s.out.done(), area);
-  me.laid.sunk.push(...list(sunk));
-  me.laid.lids.push(...list(lids));
-  me.laid.viaducts.push(...list(open).map((l) => ({ ...l, floor: 0 })));
-  me.laid.stops.push(...list(roofs).map((l) => ({ ...l, floor: 3 })));
-}
+type Bridges = NonNullable<Laid["bridges"]>;
+const BRIDGES: readonly string[] = ["banks", "decks", "lines", "solids", "coastRoads"];
+const isOfBridge = (to: Place): to is BridgePlace => BRIDGES.includes(to);
 
-/** Hands the hills to the graphics card: per point the height, and how much light it catches. */
-function fillLand(me: Viewed) {
-  const { gl } = me;
-  const { terrain: t } = me.known;
-  const [w, h] = [Math.max(1, t.wide), Math.max(1, t.high)];
-  const data = new Float32Array(w * h * 2);
-  const up = (i: number, j: number) =>
-    t.up[Math.min(h - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))] ?? 0;
-  for (let j = 0; j < h; j++) {
-    for (let i = 0; i < w; i++) {
-      const east = (up(i + 1, j) - up(i - 1, j)) / (2 * t.cell);
-      const south = (up(i, j + 1) - up(i, j - 1)) / (2 * t.cell);
-      // The sun stands in the north-west: what rises towards the south-east faces it.
-      const light = (east * 0.65 + south * 0.76) * 3.4;
-      data[(j * w + i) * 2] = up(i, j);
-      data[(j * w + i) * 2 + 1] = Math.max(-0.5, Math.min(0.34, light));
+/** Puts these lists on the graphics card, each behind what is in its place already. */
+function lay(me: Viewed, lists: Iterable<List>) {
+  const { gl, kit, laid } = me;
+  const over: Partial<Bridges> = {};
+  let now = Number.NaN;
+  for (const { to, data, bounds, runs, floor, at } of lists) {
+    const { fields, shape } = KINDS[to];
+    const mesh = makeMesh(gl, data, fields, shape && kit[shape]);
+    const layer: Layer = { mesh, bounds, ...(runs && { runs }) };
+    if (to === "solids") over.solids = [...(over.solids ?? []), layer];
+    else if (isOfBridge(to)) over[to] = layer;
+    else if (to === "buildings") {
+      if (Number.isNaN(now)) now = performance.now();
+      // Tiles rise one after the other, so you see the city grow.
+      laid.buildings.push({ mesh, bounds, born: now + (laid.buildings.length % 40) * 25 });
+    } else {
+      const list: Layer[] = laid[to];
+      const old = at === undefined ? undefined : list[at];
+      if (old) {
+        dropMesh(gl, old.mesh);
+        old.mesh = mesh;
+      } else list.push(floor === undefined ? layer : Object.assign(layer, { floor }));
     }
   }
-  gl.bindTexture(gl.TEXTURE_2D, me.kit.landSheet);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, w, h, 0, gl.RG, gl.FLOAT, data);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  // All of these come together, in the first part of a city.
+  if (over.banks) laid.bridges = { ...(over as Bridges), solids: over.solids ?? [] };
 }
 
-/** Puts tiles on the graphics card one by one. */
-function pile(me: Viewed, list: Layer[], tiles: Iterable<Tile>, fields: Field[]) {
-  for (const { data, bounds } of tiles) {
-    list.push({ mesh: makeMesh(me.gl, data, fields), bounds });
-  }
-}
-
-/** One mesh of flat things that keep their order. Only the runs of it that are on the screen are drawn. */
-function flat(me: Viewed, data: Uint8Array<ArrayBuffer>, fields: Field[]): Layer {
-  const runs = runsOf(data, strideOf(fields), fields === GROUND_FIELDS ? 11 : undefined);
-  const bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  for (const { bounds: b } of runs) {
-    [bounds.x0, bounds.y0] = [Math.min(bounds.x0, b.x0), Math.min(bounds.y0, b.y0)];
-    [bounds.x1, bounds.y1] = [Math.max(bounds.x1, b.x1), Math.max(bounds.y1, b.y1)];
-  }
-  return { mesh: makeMesh(me.gl, data, fields), bounds, runs };
-}
-/** What stands on the ground there, in tiles. */
-function boxes(me: Viewed, data: Uint8Array<ArrayBuffer>, area: Bounds): Layer[] {
-  const side = boxSide(Math.max(area.x1 - area.x0, area.y1 - area.y0));
-  return Array.from(solidTiles(data, side), ({ data: own, bounds }) => ({
-    mesh: makeMesh(me.gl, own, SOLID_FIELDS, me.kit.box),
-    bounds,
-  }));
-}
+/** Hands the hills of the city to the graphics card. */
+const fillLand = (me: Viewed) => fillSheet(me.gl, me.kit.landSheet, me.known.terrain);
 
 /** Builds the metro of the islands that have none yet. Only when someone looks at it. */
 export function metro(me: Viewed) {
-  const { gl } = me;
-  for (const t of me.transit.slice(me.laid.dug)) {
-    const bounds = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
-    for (const { floor, data } of undergroundSolids(t)) {
-      me.laid.below.push({
-        mesh: makeMesh(gl, data, SOLID_FIELDS, me.kit.box),
-        bounds,
-        floor,
-      });
-    }
-    for (const { floor, data } of waiting(t, me.known.terrain)) {
-      me.laid.waiting.push({
-        mesh: makeMesh(gl, data, SPRITE_FIELDS, me.kit.square),
-        bounds,
-        floor,
-      });
-    }
-  }
+  for (const t of me.transit.slice(me.laid.dug)) lay(me, metroOf(t, me.known.terrain));
   me.laid.dug = me.transit.length;
 }

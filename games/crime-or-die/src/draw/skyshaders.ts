@@ -1,9 +1,29 @@
 /**
  * Weather in the shaders. `SKY` goes into every shader that colours something: wet and white ground, fog
  * and the strength of the colours. The ideas are in docs/crime-or-die/research/33-weather.md.
+ *
+ * All places in a shader count from the middle of what it draws: see `map/middle.ts`.
  */
+import { GRAIN } from "../map/middle";
+
+/**
+ * A pattern has dice for every cell, and so has the same pattern that counts from another middle, but for other cells. This is how many
+ * cells of `x` by `y` metres there are from `HOME` to the middle, for in a shader: with that added, both throw the same. Only for what
+ * runs on from one land to the next, such as the sea and the fog.
+ */
+export function steps(x: number, y = x): string {
+  const whole = [x, y].map((size) => {
+    const many = GRAIN / size;
+    // Or there would be a seam in the sea.
+    if (Math.abs(many - Math.round(many)) > 1e-9)
+      throw new Error(`${size} m does not fit in GRAIN`);
+    return Math.round(many);
+  });
+  return `ivec2(uFrom) * ivec2(${whole.join(", ")})`;
+}
 
 export const SKY = `
+uniform highp vec2 uFrom;  // from where all places count, in steps of ${GRAIN} metres from the middle of the city
 uniform highp vec3 uEye;
 uniform highp vec2 uZoom;
 uniform vec2 uScreen;   // pixels of the canvas
@@ -21,14 +41,15 @@ float dice3(ivec2 c, int k) {
   h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; h *= 0x27d4eb2du; h ^= h >> 14;
   return float(h >> 8) / 16777216.0;
 }
-// Soft spots, about as big as 1.
-float drift(vec2 p, int k) {
-  ivec2 i = ivec2(floor(p));
+// Soft spots, about as big as 1. With so many cells from home to where p counts from.
+float driftOn(vec2 p, ivec2 cells, int k) {
+  ivec2 i = ivec2(floor(p)) + cells;
   vec2 f = p - floor(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(dice3(i, k), dice3(i + ivec2(1, 0), k), f.x),
              mix(dice3(i + ivec2(0, 1), k), dice3(i + ivec2(1, 1), k), f.x), f.y);
 }
+float drift(vec2 p, int k) { return driftOn(p, ivec2(0), k); }
 float detail(float metres) {
   float mpp = 2.0 * uEye.z / (uZoom.y * uScreen.y);
   return clamp((metres / mpp - 0.6) / 1.4, 0.0, 1.0);
@@ -46,7 +67,7 @@ vec2 spotAt() {
 float ring(vec2 p) {
   if (uWet.z < 0.02) return 0.0;
   vec2 g = p / 1.6;
-  ivec2 cell = ivec2(floor(g));
+  ivec2 cell = ivec2(floor(g)) + ${steps(1.6)};
   float age = uTime * 2.2 + dice3(cell, 61) * 9.0;
   if (dice3(cell + ivec2(int(floor(age)) * 7, 0), 62) > 0.55 * uWet.z) return 0.0;
   float d = abs(length(fract(g) - 0.5) - floor(fract(age) * 3.0) * 0.17);
@@ -85,7 +106,7 @@ float fogAt() {
   float d = length(r);
   float beam = uBeam.w * smoothstep(0.80, 0.95, dot(r / max(d, 0.1), uBeam.xy)) * (1.0 - smoothstep(uBeam.z * 0.6, uBeam.z, d));
   float a = mix(uFog.x, uFog.y, smoothstep(uFog.z, uFog.w, d)) * (1.0 - 0.6 * beam);
-  a *= 0.82 + 0.36 * drift(p / 40.0 - uFogMore.w * vec2(1.0, 0.4), 66);
+  a *= 0.82 + 0.36 * driftOn(p / 40.0 - uFogMore.w * vec2(1.0, 0.4), ${steps(40)}, 66);
   return clamp(a * (1.0 - smoothstep(0.3, 1.0, highAt() / uFogMore.x)), 0.0, 0.92);
 }
 // Light of explosions: from the middle of the screen, how high it hangs, and how far it reaches.

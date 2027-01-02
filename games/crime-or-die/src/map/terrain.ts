@@ -3,9 +3,10 @@
  * part of it. They rise gently and stay away from downtown, the port, rivers, bridges and airports,
  * so all of that lies on flat ground. The heights are kept in one grid for the whole map.
  */
+import { NearLine } from "./nearline";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
 import type { Hill } from "./onplan";
-import { edgeOf, type Plan, type Warp } from "./plan";
+import { bendOf, edgeOf, type Plan, type Warp } from "./plan";
 import { numberOf, type Settings } from "./settings";
 import type { Terrain } from "./types";
 
@@ -53,6 +54,11 @@ function roomOn(settings: Settings, plan: Plan): (x: number, y: number) => numbe
   const quarter: [number, number] | null = far?.parts.includes("mansions")
     ? [plan.x + cos(far.dock) * inwards, plan.y + sin(far.dock) * inwards]
     : null;
+  const waters = plan.routes.map((r) => ({
+    line: r,
+    near: new NearLine(r.x, r.y, r.wet, r.x.length),
+    reach: Math.max(...r.reach) + 45,
+  }));
   return (x, y) => {
     const [dx, dy] = [x - plan.x, y - plan.y];
     const r = Math.sqrt(dx * dx + dy * dy);
@@ -77,14 +83,14 @@ function roomOn(settings: Settings, plan: Plan): (x: number, y: number) => numbe
       const [a, b] = [Math.max(0, u), Math.max(0, v)];
       room *= rise(Math.sqrt(a * a + b * b), 50, 50 + fade);
     }
-    for (const route of plan.routes) {
-      let near = Infinity;
-      for (let i = route.wet; i < route.x.length; i++) {
-        const [ex, ey] = [(route.x[i] as number) - x, (route.y[i] as number) - y];
-        near = Math.min(near, ex * ex + ey * ey);
-      }
-      const reach = Math.max(...route.reach) + 45;
-      room *= rise(Math.sqrt(near), reach, reach + fade * 0.8);
+    for (const { line, near, reach } of waters) {
+      const most = reach + fade * 0.8;
+      // Further away than `most` there is all the room, and a metre more is for what is rounded off.
+      const i = near.closest(x, y, most + 1);
+      if (i < 0) continue;
+      const [ex, ey] = [(line.x[i] as number) - x, (line.y[i] as number) - y];
+      room *= rise(Math.sqrt(ex * ex + ey * ey), reach, most);
+      if (room === 0) return 0;
     }
     return room;
   };
@@ -150,10 +156,44 @@ export function planHill(settings: Settings, plan: Plan, seed: number): Hill | n
   return null;
 }
 
+/** The most metres that one hill moves a spot along x, and along y too. */
+const windOf = (settings: Settings) => (numberOf(settings, "hill-road-bend") / 100) * 46;
+const hillsOf = (plans: readonly Plan[]): Hill[] =>
+  plans.flatMap(({ hill }) => (hill ? [hill] : []));
+
+/**
+ * No spot within `reach` metres of a hill is moved further than this, when the map is bent. Three things do that: `makeWarp` everywhere,
+ * `wind` for every hill that reaches the spot, and `flatten`, that moves all round an airport as far as the airport itself.
+ */
+export function mostBent(
+  settings: Settings,
+  plans: readonly Plan[],
+  hill: Hill,
+  reach: number,
+): number {
+  const hills = hillsOf(plans);
+  const airports = plans.flatMap(({ airport: a }) =>
+    a ? [Math.sqrt((a.wx - a.x) * (a.wx - a.x) + (a.wy - a.y) * (a.wy - a.y))] : [],
+  );
+  // A metre more, for what is rounded off.
+  const most = (count: number) =>
+    Math.max((bendOf(settings) + count * windOf(settings)) * Math.SQRT2, ...airports) + 1;
+  // Only the hills that reach a spot count. Where it comes from can lie as far away as it is moved, so that is added until it is enough.
+  for (let bent = 0; ; ) {
+    const near = hills.filter((h) => {
+      const own = Math.max(h.along, h.deep) + reach + bent;
+      return Math.abs(h.x - hill.x) <= own && Math.abs(h.y - hill.y) <= own;
+    });
+    const more = most(near.length);
+    if (more <= bent) return bent;
+    bent = more;
+  }
+}
+
 /** Roads wind more where it is steep. The rest of the map stays as it was. */
 export function wind(settings: Settings, warp: Warp, plans: Plan[], seed: number): Warp {
-  const hills = plans.flatMap(({ hill }) => (hill ? [hill] : []));
-  const size = (numberOf(settings, "hill-road-bend") / 100) * 46;
+  const hills = hillsOf(plans);
+  const size = windOf(settings);
   if (hills.length === 0 || size === 0) return warp;
   return (x, y) => {
     let [wx, wy] = warp(x, y);
@@ -192,8 +232,11 @@ export function makeTerrain(
   plans: Plan[],
   warp: Warp,
   seed: number,
+  /** Only the test gives another one, to see that what is skipped was nothing. */
+  bentBy = mostBent,
 ): { own: Terrain; whole: Terrain } {
-  const of = (some: Plan[], on: Terrain) => raise(settings, some, warp, seed, on);
+  const of = (some: Plan[], on: Terrain) =>
+    raise(settings, some, warp, seed, on, (hill, reach) => bentBy(settings, plans, hill, reach));
   const isFar = (p: Plan) => p.far !== undefined;
   const own = of(
     plans.filter((p) => !isFar(p)),
@@ -229,7 +272,15 @@ function joined(a: Terrain, b: Terrain): Terrain {
 }
 
 /** Works out the heights of some islands, and where each of them has its highest spot. `on`: the grid to lie on, when there is one. */
-function raise(settings: Settings, plans: Plan[], warp: Warp, seed: number, on: Terrain): Terrain {
+function raise(
+  settings: Settings,
+  plans: Plan[],
+  warp: Warp,
+  seed: number,
+  on: Terrain,
+  /** How far the map is bent at most, within so many metres of a hill. */
+  bentAt: (hill: Hill, reach: number) => number,
+): Terrain {
   const hilly = plans.filter((p) => p.hill);
   if (hilly.length === 0) return FLAT;
   // Only the part of the map with hills on it.
@@ -256,9 +307,17 @@ function raise(settings: Settings, plans: Plan[], warp: Warp, seed: number, on: 
     const from = (v: number, start: number) => Math.max(1, Math.floor((v - reach - start) / cell));
     const to = (v: number, start: number, most: number) =>
       Math.min(most - 2, Math.ceil((v + reach - start) / cell));
+    // The squares round the hill reach `reach` metres from its middle, and one or two squares more, along x and along y.
+    const bent = bentAt(hill, reach + cell * 2);
+    /** How far outside of the hill a spot has to lie, so that it was outside of it before the map was bent. 1 is its edge. */
+    const outside = 1 + bent / Math.min(hill.along, hill.deep);
+    const [c, s] = [cos(hill.angle), sin(hill.angle)];
     for (let j = from(hill.y, y0); j <= to(hill.y, y0, high); j++) {
       for (let i = from(hill.x, x0); i <= to(hill.x, x0, wide); i++) {
         const [wx, wy] = [x0 + i * cell, y0 + j * cell];
+        const [hx, hy] = [wx - hill.x, wy - hill.y];
+        const [inland, along] = [(hx * c + hy * s) / hill.deep, (hy * c - hx * s) / hill.along];
+        if (inland * inland + along * along > outside * outside) continue;
         // Back to the map before it was bent, step by step until it is close enough.
         let [px, py] = [wx, wy];
         for (let k = 0; k < 12; k++) {

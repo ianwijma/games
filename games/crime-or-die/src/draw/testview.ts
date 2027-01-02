@@ -5,6 +5,7 @@
 import { vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
+import { middleNear } from "../map/middle";
 import { hashText } from "../map/num";
 import { defaults, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
@@ -197,10 +198,12 @@ export class Studio {
     view.draw(this.now * 1000);
     const { calls, triangles, things, waiting, alive } = view.stats;
     const { x, y } = view.play?.focus() ?? view.camera;
+    // From where those lists count.
+    const from = middleNear(view.camera.x, view.camera.y);
     const counts = { calls, triangles, things, waiting, alive };
     return {
       calls: [...card.read(), `stats ${JSON.stringify(counts).replaceAll('"', "")}`],
-      boxes: boxesOf(card.drawn, x, y, reach),
+      boxes: boxesOf(card.drawn, x - from.x, y - from.y, reach),
     };
   }
 }

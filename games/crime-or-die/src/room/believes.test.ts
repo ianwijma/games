@@ -13,7 +13,7 @@ const holds = pinsIn(new URL("./believes.json", import.meta.url));
 /** Every number where some check ends today, and all small ones, because a place in a list has to be one of those. */
 const ENDS = [
   ...Array.from({ length: 70 }, (_, i) => i),
-  ...[1.1, 100, 200, 255, 500, 1000, 5000, 9999, 10_000, 65_535, 100_000, 1e6, 1e7, 1e9],
+  ...[1.1, 100, 200, 255, 500, 1000, 5000, 9999, 10_000, 65_535, 100_000, 1e6, 1e7, 2e7, 1e9],
   ...[2 ** 31, 2 ** 32 - 1, 2 ** 32],
 ];
 /** Those and what lies right beside them, on both sides of zero. */

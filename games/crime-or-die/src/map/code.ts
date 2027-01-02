@@ -13,14 +13,39 @@ import {
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** Works the code out part by part, so the map maker can hand out each part as soon as it is ready. */
+const PRIME = 0x01000193;
+
+/**
+ * Works the code out part by part, so the map maker can hand out each part as soon as it is ready. A city has two of them, and most parts go
+ * in both. That is millions of bytes, so `both` goes over them once for the two together.
+ */
 export class Code {
   private h = 0x811c9dc5;
+  private twin: Code | null = null;
+  /** All that `take` gives this one goes in the other one too, as if that got it by itself. Null: there is no other one. */
+  both(twin: Code | null, take: (code: Code) => void) {
+    this.twin = twin;
+    take(this);
+    this.twin = null;
+  }
   private eat(a: Float32Array | Uint32Array | Uint8Array | Int32Array) {
+    const { twin } = this;
     let h = this.h;
     const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
-    for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ (bytes[i] as number), 0x01000193);
+    if (twin) {
+      let t = twin.h;
+      for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i] as number;
+        h = Math.imul(h ^ b, PRIME);
+        t = Math.imul(t ^ b, PRIME);
+      }
+      twin.h = t;
+    } else for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ (bytes[i] as number), PRIME);
     this.h = h;
+  }
+  private mix(a: number, b: number, c: number) {
+    this.h = hash(this.h, a, b, c);
+    if (this.twin) this.twin.h = hash(this.twin.h, a, b, c);
   }
   terrain(t: Terrain) {
     this.eat(t.up);
@@ -35,7 +60,7 @@ export class Code {
     for (const w of g.waters) this.eat(w.line);
     this.eat(Float32Array.from(g.crossings.flatMap((c) => [c.ax, c.ay, c.bx, c.by, c.road])));
     this.eat(Float32Array.from(g.districts.flatMap((d) => [d.zone, d.theme, d.landmark])));
-    this.h = hash(this.h, hashText(g.districts.map((d) => d.name).join()), 3, 3);
+    this.mix(hashText(g.districts.map((d) => d.name).join()), 3, 3);
     this.eat(g.roads.nodes);
     this.eat(g.roads.edges);
     for (const v of g.viaducts) {
@@ -45,7 +70,7 @@ export class Code {
     this.eat(Float32Array.from(g.transit.stops.flatMap((s) => [s.x, s.y, s.dx, s.dy])));
     this.eat(Float32Array.from(g.transit.kerbs.flatMap((s) => [s.x, s.y, s.block])));
     const names = [...g.transit.stops.map((s) => s.name), ...g.transit.kerbs.map((k) => k.leads)];
-    this.h = hash(this.h, hashText(names.join()), 4, 4);
+    this.mix(hashText(names.join()), 4, 4);
     for (const l of g.transit.lines) {
       this.eat(l.rails);
       for (const end of l.ends) {
@@ -54,7 +79,7 @@ export class Code {
       }
     }
     for (const s of g.transit.stations) {
-      this.h = hash(this.h, hashText(s.plan), s.look, s.things.length);
+      this.mix(hashText(s.plan), s.look, s.things.length);
       const floors = s.floors.flatMap((f) => [...f.a, ...f.b, f.z]);
       this.eat(Float32Array.from([...floors, ...s.ways.flatMap((w) => [...w.from, ...w.to])]));
     }
@@ -69,7 +94,7 @@ export class Code {
   }
   bridge(b: Bridge) {
     this.eat(b.line);
-    this.h = hash(this.h, BRIDGES.indexOf(b.kind), b.road, 7);
+    this.mix(BRIDGES.indexOf(b.kind), b.road, 7);
   }
   get text(): string {
     let code = "";

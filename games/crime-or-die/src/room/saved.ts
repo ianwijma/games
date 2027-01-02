@@ -19,7 +19,7 @@ import type { Tally } from "../play/run";
 import { noOwn, type OwnSteps, readSteps } from "../play/upgrades";
 import { count, isBag, list, num, oneOf, text } from "./checks";
 import { noTally, readTally } from "./run";
-import { isGear } from "./wire/checks";
+import { FAR, isGear } from "./wire/checks";
 
 /** Something small that is gone: its name, and where it stood. */
 export type Took = readonly [name: string, x: number, y: number];
@@ -102,8 +102,8 @@ export interface SavedWorld {
 
 /** The most small things, loose cars and taken vehicles that are believed. A town never has that many. */
 const [MOST_THINGS, MOST_CARS, MOST_TAKEN] = [60_000, 1000, 20_000];
-/** Metres from the middle of the map, as on the wire, metres up or down, and how far something is turned. */
-const [FAR, HIGH, TURN] = [100_000, 200, 1000];
+/** Metres up or down, and how far something is turned. */
+const [HIGH, TURN] = [200, 1000];
 
 const spot = (o: Record<string, unknown>) => ({ x: num(o.x, FAR), y: num(o.y, FAR) });
 export const paint = (v: unknown): Rgb => {

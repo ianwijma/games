@@ -3,7 +3,7 @@
  * in a pool or on a road is taken away again. See `cli/inspect.ts`, which looks for the same things.
  */
 import { DESIGNS } from "./designs";
-import { holds, type Poly, type PolySet, polyAt } from "./poly";
+import { holder, type Poly, type PolySet, polyAt } from "./poly";
 import { BUILDING, BUILDING_STRIDE, PATH, SPOT, SPOT_STRIDE, type SpotName } from "./types";
 
 /** What nobody misses when it is gone. */
@@ -18,7 +18,7 @@ const [DEEP, HEAD] = [0.4, 2];
 
 /** Shapes by where they lie. */
 class Shapes<T> {
-  private readonly cells = new Map<number, { p: Poly; own: T }[]>();
+  private readonly cells = new Map<number, { isOn: (x: number, y: number) => boolean; own: T }[]>();
   add(p: Poly, own: T) {
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < p.x.length; i++) {
@@ -26,12 +26,16 @@ class Shapes<T> {
       [x0, x1] = [Math.min(x0, x), Math.max(x1, x)];
       [y0, y1] = [Math.min(y0, y), Math.max(y1, y)];
     }
+    const holds = holder(p);
+    // Most of what lies in the same square is somewhere else in it.
+    const isOn = (x: number, y: number) =>
+      y >= y0 && y <= y1 && x > x0 - 0.01 && x < x1 + 0.01 && holds(x, y);
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) {
       for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) {
         const key = i * 100_003 + j;
         const list = this.cells.get(key);
-        if (list) list.push({ p, own });
-        else this.cells.set(key, [{ p, own }]);
+        if (list) list.push({ isOn, own });
+        else this.cells.set(key, [{ isOn, own }]);
       }
     }
   }
@@ -39,8 +43,8 @@ class Shapes<T> {
   top(x: number, y: number): T | null {
     const list = this.cells.get(Math.floor(x / CELL) * 100_003 + Math.floor(y / CELL)) ?? [];
     for (let k = list.length - 1; k >= 0; k--) {
-      const { p, own } = list[k] as { p: Poly; own: T };
-      if (holds(p, x, y)) return own;
+      const { isOn, own } = list[k] as (typeof list)[number];
+      if (isOn(x, y)) return own;
     }
     return null;
   }
@@ -83,6 +87,7 @@ export function tidied(
     }
   }
   const loose = new Set<number>(LOOSE.map((name) => SPOT[name]));
+  const inTown = holder(town);
   const kept: number[] = [];
   for (let s = 0; s < spotKind.length; s++) {
     const [x, y] = [spots[s * SPOT_STRIDE] as number, spots[s * SPOT_STRIDE + 1] as number];
@@ -91,7 +96,7 @@ export function tidied(
       const floor = ground.top(x, y);
       if (floor === PATH.water || walls.top(x, y)) continue;
       // Ground that somebody laid outside of a block is the bank of something, and no road.
-      if (floor === null && !land.top(x, y) && holds(town, x, y)) continue;
+      if (floor === null && !land.top(x, y) && inTown(x, y)) continue;
     }
     kept.push(s);
   }

@@ -2,6 +2,7 @@
  * Whether a boat can go from one spot to another, and how far that is: round the island, under the bridges, and not into a lake
  * that nothing leads to. On squares of water, so it is a good guess. Only for making up a job, not for steering. No screen.
  */
+import { squareKey } from "../map/num";
 
 /** Metres of one square, and the most of those it looks at for one way. */
 const [SQUARE, MOST] = [12, 9000] as const;
@@ -16,7 +17,6 @@ const STEPS: readonly (readonly [number, number, number])[] = [
   [-1, 1, Math.SQRT2],
   [-1, -1, Math.SQRT2],
 ];
-const nameOf = (i: number, j: number) => (i + 50_000) * 100_000 + j + 50_000;
 
 type Spot = readonly [x: number, y: number];
 type Square = [i: number, j: number, so: number];
@@ -29,7 +29,7 @@ export class Sailing {
   constructor(private readonly wet: (x: number, y: number) => boolean) {}
 
   private water(i: number, j: number): boolean {
-    const key = nameOf(i, j);
+    const key = squareKey(i, j);
     let is = this.known.get(key);
     if (is === undefined) {
       is = this.wet(i * SQUARE, j * SQUARE);
@@ -54,7 +54,7 @@ export class Sailing {
       const [a, b] = [Math.abs(i - gi), Math.abs(j - gj)];
       return Math.max(a, b) + (Math.SQRT2 - 1) * Math.min(a, b);
     };
-    const best = new Map<number, number>([[nameOf(...start), 0]]);
+    const best = new Map<number, number>([[squareKey(...start), 0]]);
     // Squares by how long the whole way would be, in whole squares: that only ever goes up.
     const lists: Square[][] = [];
     const add = (i: number, j: number, so: number) => {
@@ -71,11 +71,11 @@ export class Sailing {
       for (let one = list.pop(); one; one = list.pop()) {
         const [i, j, so] = one;
         if (i === gi && j === gj) return so * SQUARE;
-        if (so > (best.get(nameOf(i, j)) ?? Infinity)) continue;
+        if (so > (best.get(squareKey(i, j)) ?? Infinity)) continue;
         if (++looked > MOST) return null;
         for (const [a, b, long] of STEPS) {
           const [p, q, next] = [i + a, j + b, so + long];
-          const key = nameOf(p, q);
+          const key = squareKey(p, q);
           if (next >= (best.get(key) ?? Infinity) - 1e-9 || !this.water(p, q)) continue;
           best.set(key, next);
           add(p, q, next);

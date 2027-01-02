@@ -79,7 +79,7 @@ export const carPark: Pass = (me, f) => {
         gl.uniform1f(p.at("uCover"), 0);
       }
       gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
-      gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+      f.seesThrough(false);
       return p;
     };
     for (const { mesh, on, seen } of parts) {
@@ -105,9 +105,9 @@ export const rain: Pass = (me, f) => {
     roof && me.indoors.gone > 0 ? roof : covered ? roofOf(me.indoors.parking?.garage) : null;
   // No rain below the street, in the dark round a safehouse.
   const sunk = me.indoors.gone > 0 && shop?.unit.mall?.den;
-  const drops = sunk
-    ? 0
-    : sky.fall(gl, me.kit.programs.fall, me.kit.drop, f.above, me.lens.width, me.lens.height, dry);
+  const { drop, programs } = me.kit;
+  const { width, height } = me.lens;
+  const drops = sunk ? 0 : sky.fall(gl, programs.fall, drop, f.above, width, height, dry, f.middle);
   if (drops > 0) {
     me.stats.calls++;
     me.stats.triangles += drops * 2;

@@ -1,5 +1,5 @@
 /** Finds the pavement next to a spot on a main road, for bus shelters and stairs. */
-import { holds, type PolySet, polyAt } from "./poly";
+import { holder, type PolySet, polyAt } from "./poly";
 import { type Kerbside, ROAD } from "./types";
 
 const CELL = 60;
@@ -17,6 +17,8 @@ interface Edge {
 
 export class Kerbs {
   private readonly cells = new Map<number, Edge[]>();
+  /** Per block whether a spot lies on it: it is about the same few blocks over and over. */
+  private readonly lands = new Map<number, (x: number, y: number) => boolean>();
   /** `small`: along the small streets too. */
   constructor(
     private readonly blocks: PolySet,
@@ -97,13 +99,14 @@ export class Kerbs {
     if (!best) return null;
     const { ux, uy, block } = best;
     const [kx, ky] = [best.x + ux * far, best.y + uy * far];
-    const land = polyAt(this.blocks, block);
+    const isOn = this.lands.get(block) ?? holder(polyAt(this.blocks, block));
+    this.lands.set(block, isOn);
     for (const d of [-long / 2, 0, long / 2]) {
       const at = (inland: number): [number, number] => [
         kx + ux * d - uy * inland,
         ky + uy * d + ux * inland,
       ];
-      if (!holds(land, ...at(1.8)) || holds(land, ...at(-1.8))) return null;
+      if (!isOn(...at(1.8)) || isOn(...at(-1.8))) return null;
     }
     return { x: kx, y: ky, dx: ux, dy: uy, block };
   }

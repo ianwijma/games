@@ -26,6 +26,10 @@ export const MARKERS = [
   },
   { text: "out of thin air", what: "Crime or Die's host tools (the worker chunk)" },
   {
+    text: "Test land, 302 km away",
+    what: "Crime or Die's land to try things on (tools/testland.ts)",
+  },
+  {
     text: "A jackpot at the next pull",
     what: "the slot machine's test buttons (games/slot-machine/src/Menu.tsx)",
   },
