@@ -386,7 +386,7 @@ describe("the chase", () => {
     expect(me.hero.car).toBeNull();
   });
 
-  test("out of the circle and unseen the heat is gone, and they know the car for a while", () => {
+  test("out of the circle and unseen the heat is gone soon, and they know the car for a while", () => {
     const own = start();
     const { me, hero, police, run, until } = own;
     const car = seat(own);
@@ -399,8 +399,9 @@ describe("the chase", () => {
     // As far away as the circle is wide.
     Object.assign(car, { x: HERE.x, y: HERE.y + 130 });
     [hero.x, hero.y] = [car.x, car.y];
-    run(0.3);
-    expect(me.heat).toBe(0);
+    run(2);
+    expect(me.heat).toBe(1);
+    expect(until(6, () => me.heat === 0)).toBeLessThan(4);
     expect(me.law.circle).toBeNull();
     expect(me.law.known).toBeGreaterThan(KNOWN - 3);
     // Another colour, and nobody knows it.
@@ -417,7 +418,7 @@ describe("the chase", () => {
     police.accuse(me, 1);
     run(2);
     // They lose them.
-    police.fileOf(me).circle = { x: HERE.x + 500, y: HERE.y, r: 10 };
+    police.fileOf(me).slips = 1;
     run(0.2);
     expect(me.heat).toBe(0);
     expect(me.hero.car).toBe(car);
@@ -428,7 +429,7 @@ describe("the chase", () => {
 
   /** They lose them where they stand. */
   const lose = ({ me, police, run }: ReturnType<typeof start>) => {
-    police.fileOf(me).circle = { x: HERE.x + 500, y: HERE.y, r: 10 };
+    police.fileOf(me).slips = 1;
     run(0.2);
     expect(me.heat).toBe(0);
   };

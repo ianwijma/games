@@ -6,7 +6,7 @@ import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";
 import { defaults } from "../../map/settings";
 import type { Guest } from "../../play/guest";
-import { ALL_OUT, FACE, FORCES, HIDES, LASTS, PAYS, UNSEEN } from "../../play/law";
+import { ALL_OUT, FACE, FORCES, HIDES, LASTS, OUTSIDE, PAYS, UNSEEN } from "../../play/law";
 import { TICK } from "../../play/patroltick";
 import type { File } from "../../play/policefile";
 import type { Premises } from "../../play/premises";
@@ -90,19 +90,50 @@ describe("seen, and out of sight", () => {
     }
   });
 
-  test("the circle stays where it is, and whoever leaves it unseen is free", () => {
-    const { who, file, look } = hunted(2, 2);
+  /** Seconds until they give up. */
+  const until = ({ file, look }: ReturnType<typeof hunted>) => {
+    for (let n = 1; n < 2000; n++) {
+      look();
+      if (file.heat === 0) return n * TICK;
+    }
+    return Number.POSITIVE_INFINITY;
+  };
+  test("the circle stays where it is, and out of it they give up much sooner, but not at once (feedback 364)", () => {
+    for (const [k, seconds] of OUTSIDE.entries()) {
+      const own = hunted(k + 1, UNSEEN);
+      const { who, file, look } = own;
+      const r = FORCES.normal.circle[k] as number;
+      look();
+      const { circle } = file;
+      Object.assign(file.last, { x: HERE.x + 50 });
+      // Just inside of it, as long as anywhere.
+      who.hero.x = HERE.x + r - 1;
+      look(10);
+      expect([file.heat, file.slips, file.circle === circle]).toEqual([k + 1, 0, true]);
+      // And out of it: what was full of the bar already counts.
+      who.hero.x = HERE.x + r + 1;
+      const left = 1 - file.hidden / (HIDES[k] as number);
+      expect(until(own), `heat ${k + 1}`).toBeCloseTo(seconds * left, 0);
+      expect([file.heat, file.circle, file.slips]).toEqual([0, null, 0]);
+    }
+  });
+
+  test("back in the circle the bar goes on as slowly as before, and being seen begins it again", () => {
+    const own = hunted(2, UNSEEN);
+    const { who, file, look, officer } = own;
     look();
-    const { circle } = file;
-    Object.assign(file.last, { x: HERE.x + 50 });
+    who.hero.x = HERE.x + 200;
+    look(50);
+    const { slips, hidden } = file;
+    expect(slips).toBeGreaterThan(0.3);
+    expect(who.law.hides).toBeCloseTo(hidden / 30 + slips, 9);
+    who.hero.x = HERE.x;
+    look(10);
+    expect(file.slips).toBe(slips);
+    expect(who.law.hides).toBeCloseTo(hidden / 30 + slips + 1 / 30, 9);
+    officer(20, 0, WEST);
     look();
-    expect(file.circle === circle).toBe(true);
-    who.hero.x = HERE.x + 179;
-    look();
-    expect(file.heat).toBe(2);
-    who.hero.x = HERE.x + 181;
-    look();
-    expect([file.heat, file.circle]).toEqual([0, null]);
+    expect(file).toMatchObject({ seen: true, hidden: 0, slips: 0, circle: null });
   });
 
   test("or whoever stays out of sight long enough, longer with more heat, and longest in a station", () => {
@@ -130,7 +161,8 @@ describe("seen, and out of sight", () => {
       file.shop = who.shop;
       look();
       who.hero.x += 5000;
-      look();
+      // Long enough for who is out of the circle, and not for who only hides.
+      look(60);
       return file.heat === 0;
     };
     expect(free({})).toBe(true);
@@ -381,11 +413,12 @@ describe("heat 5 pays", () => {
 describe("when it is over", () => {
   /** Everything that a file can say about a chase. */
   const FULL: Partial<File> = {
-    ...{ heat: 2, more: 2, seen: true, hidden: 0, circle: { x: 0, y: 0, r: 1 }, grip: 0.5 },
+    ...{ heat: 2, more: 2, seen: true, hidden: 0, slips: 0.5, grip: 0.5 },
+    circle: { x: 0, y: 0, r: 1 },
     ...{ crumbs: [{ x: 0, y: 0, n: 1 }], looks: true, inside: {} as Premises, went: true },
   };
   const EMPTY: Partial<File> = {
-    ...{ heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 },
+    ...{ heat: 0, more: 0, seen: false, hidden: 0, slips: 0, circle: null, grip: 0 },
     ...{ crumbs: [], car: null, looks: false, inside: null, went: false },
   };
   test("they forget where somebody went, and keep what the car and the face look like for three minutes", () => {

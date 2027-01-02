@@ -148,7 +148,8 @@ describe("how badly they want somebody", () => {
     const { who: whose, ...rest } = file;
     expect(whose === who).toBe(true);
     expect(rest).toEqual({
-      ...{ heat: 0, more: 0, angry: 0, lasts: 0, seen: false, hidden: 0, circle: null, grip: 0 },
+      ...{ heat: 0, more: 0, angry: 0, lasts: 0, seen: false, hidden: 0, slips: 0 },
+      ...{ circle: null, grip: 0 },
       last: { x: HERE.x, y: HERE.y, h: 0.5, vx: 0, vy: 0 },
       ...{ shop: SHOP, inside: null, went: false, bare: Number.NEGATIVE_INFINITY, bin: "out" },
       ...{ crumbs: [], made: 0, car: null, looks: false },

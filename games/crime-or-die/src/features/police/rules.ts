@@ -53,7 +53,7 @@ import { allEyes, clear, hides, recognises, sees } from "./rules-eyes";
 import type { Call, Job, Office, Sought } from "./rules-office";
 import { Patrols } from "./rules-patrols";
 import { floorOf, hasRoom, watches } from "./rules-premises";
-import { forgives, patience, search } from "./rules-search";
+import { forgives, hiding, search } from "./rules-search";
 import { dispatch, follows, raided, sends } from "./rules-sending";
 import { crosses } from "./rules-spikes";
 import { follow } from "./rules-trail";
@@ -159,7 +159,7 @@ export class Police implements Office {
     let own = this.files.get(who);
     if (!own) {
       const { x, y, h } = who.hero;
-      const calm = { heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 };
+      const calm = { heat: 0, more: 0, seen: false, hidden: 0, slips: 0, circle: null, grip: 0 };
       const last = { x, y, h, vx: 0, vy: 0 };
       const trail = { crumbs: [], made: 0, last, car: null, looks: false };
       const war = { strip: 0, ram: 0, rammer: null, guns: new Map(), angry: 0, lasts: 0 };
@@ -399,7 +399,7 @@ export class Police implements Office {
     Object.assign(law, {
       heat: most?.heat ?? 0,
       seen: most?.seen ?? false,
-      hides: hides ? Math.min(1, most.hidden / patience(most)) : 0,
+      hides: hides ? Math.min(1, hiding(most)) : 0,
       circle: most?.circle ?? null,
       grip: Math.min(1, file?.grip ?? 0),
       caller: call ? { x: call.w.x, y: call.w.y, left: Math.max(0, call.long - call.t) } : null,

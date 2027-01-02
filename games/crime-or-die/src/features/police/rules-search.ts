@@ -13,6 +13,7 @@ import {
   HIDES,
   IN_STATION,
   LASTS,
+  OUTSIDE,
   PAYS,
   UNSEEN,
 } from "../../play/law";
@@ -74,7 +75,7 @@ export function search(police: Office, file: File, eyes: readonly Eye[]) {
   file.hidden += TICK;
   if (file.hidden < UNSEEN) return;
   // Nobody found them where they hide, wherever that is (feedback 259).
-  if (file.hidden > patience(file)) {
+  if (hiding(file) > 1) {
     lost(police, file);
     return;
   }
@@ -86,7 +87,9 @@ export function search(police: Office, file: File, eyes: readonly Eye[]) {
   // On a train or in a station nothing changes, nor in a safehouse: that can be far from the water door they went in by. Where
   // they come out of the ground it counts again.
   const rides = who.away && (who.shop === 0 || isHall(who.shop) || inDen(police, who));
-  if (!rides && between(file.circle, hero) > file.circle.r) lost(police, file);
+  if (rides || between(file.circle, hero) <= file.circle.r) return;
+  // Out of it they give up much sooner, but not at once (decision 597).
+  file.slips += TICK * (1 / forHeat(OUTSIDE, file.heat) - 1 / patience(file));
 }
 /** Whoever lasts at heat 5 earns something, as long as they are really after them (row 329). */
 function pays(police: Office, file: File) {
@@ -98,10 +101,12 @@ function pays(police: Office, file: File) {
   police.town.earn(who, PAYS, who.hero.x, who.hero.y);
 }
 /** Seconds that somebody has to stay out of sight. Whoever leaves a station with a train is rid of them sooner. */
-export function patience({ who, heat }: File): number {
+function patience({ who, heat }: File): number {
   return forHeat(HIDES, heat) * (isHall(who.shop) ? IN_STATION : 1);
 }
-/** They are out of the circle, and nobody saw it (row 58). */
+/** How far they are with that. At 1 the police give up. */
+export const hiding = (file: File): number => file.hidden / patience(file) + file.slips;
+/** They were out of sight for long enough. */
 function lost(police: Office, file: File) {
   if (file.car) police.known.set(file.car, police.now + KNOWN);
   if (file.looks) police.faces.set(file.who, police.now + KNOWN);
@@ -109,8 +114,8 @@ function lost(police: Office, file: File) {
 }
 /** Their page is empty again. What they remember of the car and the face is not on it: that stays as it is. */
 export function clears(file: File) {
-  Object.assign(file, { heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 });
-  Object.assign(file, { crumbs: [], car: null, looks: false, inside: null, went: false });
+  Object.assign(file, { heat: 0, more: 0, seen: false, hidden: 0, slips: 0, circle: null });
+  Object.assign(file, { grip: 0, crumbs: [], car: null, looks: false, inside: null, went: false });
 }
 /** Nobody wants them any more: they were in the hospital, or a new day began. */
 export function forgives(police: Office, who: Guest) {

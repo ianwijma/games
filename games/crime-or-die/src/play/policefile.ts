@@ -28,6 +28,8 @@ export interface File {
   seen: boolean;
   /** Seconds that nobody saw them. */
   hidden: number;
+  /** What they gained by being out of the circle, as a part of the time that they have to hide: from 0 to 1. */
+  slips: number;
   /** Where they were seen last, and how fast they went there. */
   last: Spot & { h: number; vx: number; vy: number };
   /** The shop or the station they were in a moment ago, as a number, and the one that the police saw them go into. */

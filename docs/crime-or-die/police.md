@@ -164,13 +164,15 @@ You cannot steal one: they never get out of it.
   peeks out, and officers walk past. But when one of them saw you climb in, they arrest you there, and from heat 3 on they shoot.
   In there you cannot walk or shoot. E again, and you climb out. See `features/bins/`.
 - **Do they see you?** Below the lights it says "They see you" in red, or "Hidden" in blue with a crossed-out eye (row 425).
-- **Leave the circle** unseen and your heat is 0 at once (row 58).
-- **Or stay hidden** (row 423). "Hidden" fills up from the left, and when it is full they give up. Being seen for a moment
+- **Stay hidden** (row 423). "Hidden" fills up from the left, and when it is full they give up. Being seen for a moment
   begins it again. It works everywhere: behind a corner, in a shop, in a station or in a safehouse.
+- **Or leave the circle** unseen (row 597). Out there it fills up much sooner, from where it was. Back in the circle it goes on as
+  slowly as before, and you keep what you have.
 
-| Heat                  | 1    | 2    | 3    | 4    | 5    |
-| --------------------- | ---- | ---- | ---- | ---- | ---- |
-| Hidden for (proposed) | 20 s | 30 s | 45 s | 60 s | 75 s |
+| Heat                     | 1    | 2    | 3    | 4    | 5    | 6    |
+| ------------------------ | ---- | ---- | ---- | ---- | ---- | ---- |
+| In the circle (proposed) | 20 s | 30 s | 45 s | 60 s | 75 s | 90 s |
+| Out of it                | 5 s  | 10 s | 15 s | 20 s | 25 s | 30 s |
 
 **What they do meanwhile** (row 424). They do not know where you are, only where they saw you last:
 
