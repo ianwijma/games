@@ -13,6 +13,8 @@ export type LandWish = "plan" | number | Square;
 export interface LandJob {
   land: Land;
   of: LandWish;
+  /** The page had to make this already, for who walks there. Then the worker does not make it once more. */
+  plan?: LandPlan;
 }
 export type LandMade = { plan: LandPlan } | { lists: PartLists };
 
@@ -33,7 +35,7 @@ export const listsFor = (known: KnownLand, of: number | Square): PartLists => {
 
 /** The land of the last question. Its plan stays with it, so only the first question about a land has to make that. */
 let last: KnownLand | null = null;
-export function landMade({ land, of }: LandJob): LandMade {
+export function landMade({ land, of, plan }: LandJob): LandMade {
   const { key, seed, middle } = land;
   const old = last?.land;
   const isOld = old?.key === key && old.seed === seed;
@@ -42,6 +44,7 @@ export function landMade({ land, of }: LandJob): LandMade {
     if (!maker) throw new Error(`No worker knows ${key}`);
     last = new KnownLand(land, maker);
   }
+  if (plan) last.takes(plan);
   return of === "plan" ? { plan: last.plan } : { lists: listsFor(last, of) };
 }
 

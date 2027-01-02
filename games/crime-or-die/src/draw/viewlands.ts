@@ -33,7 +33,7 @@ const AT_WORK = 2;
 /** From so many metres before a land on it is worked out. Nobody in the city is that close, and a fast boat needs half a minute for it. */
 const AHEAD = 1500;
 /** The pieces that the camera reaches in so many pictures, when it goes on like this, are asked for now. */
-const SOON = 60;
+const SOON = 120;
 
 /** Puts a part of a land on the card. */
 function lay(me: Viewed, lists: PartLists, hills: Hills, level: number): DrawnPart {
@@ -78,7 +78,7 @@ function forget({ shores: { coming } }: Viewed, which: (c: Coming) => boolean) {
 /** Nothing of any land is on the card or on its way: then the worker may go. */
 function rests({ shores }: Viewed) {
   if (!shores.isHelped || shores.lands.size > 0 || shores.coming.size > 0) return;
-  shores.isHelped = false;
+  [shores.isHelped, shores.taught] = [false, null];
   shores.help?.rests();
 }
 /**
@@ -87,11 +87,12 @@ function rests({ shores }: Viewed) {
  */
 function asks<Of extends LandWish>(
   me: Viewed,
-  { land }: KnownLand,
+  known: KnownLand,
   [name, of]: [name: string, of: Of],
   takes: (made: NonNullable<Coming["made"]>) => boolean,
 ): boolean {
   const { shores, patches } = me;
+  const { land } = known;
   const key = `${land.key}, ${name}`;
   const old = shores.coming.get(key);
   if (old) {
@@ -105,9 +106,10 @@ function asks<Of extends LandWish>(
   if (busy >= AT_WORK || !shores.help) return false;
   const own: Coming = { made: null, drop: () => {}, used: patches.frame };
   shores.coming.set(key, own);
-  shores.isHelped = true;
+  const isNew = known.isPlanned && shores.taught !== land.key;
+  [shores.isHelped, shores.taught] = [true, land.key];
   own.drop = shores.help.ask(
-    { land, of },
+    { land, of, ...(isNew && { plan: known.plan }) },
     (made) => {
       own.made = made;
     },
@@ -329,8 +331,13 @@ function seenOf(
   const under: DrawnPart[] = [];
   if (!own.isWhole) {
     // Under what is missing lies what there is of it already, from another height too. The sharpest of that on top.
-    const others = [...drawn.pieces.values()].filter((p) => p.level !== level);
+    const others = [...drawn.pieces.values()].filter(({ level: own, ground: { bounds: b } }) => {
+      const isSeen = b.x1 >= view.x0 && b.x0 <= view.x1 && b.y1 >= view.y0 && b.y0 <= view.y1;
+      return own !== level && isSeen;
+    });
     others.sort((a, b) => b.level - a.level);
+    // They stay as long as they are needed here.
+    for (const p of others) p.used = me.patches.frame;
     under.push(...roofOf(me, known, drawn, spare), ...others);
   } else if (spare.isHelped) {
     // All that is on the screen is there. Now what comes next, and the rough look for when somebody is too fast.

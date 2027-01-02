@@ -156,6 +156,8 @@ export class Shores {
   readonly coming = new Map<string, Coming>();
   /** That one has to hear when nobody is close to any land any more. */
   isHelped = false;
+  /** The name of the land whose plan it has since then, or makes as its first answer. */
+  taught: string | null = null;
   /** Where the camera was in the last picture. */
   was = { x: 0, y: 0 };
 }

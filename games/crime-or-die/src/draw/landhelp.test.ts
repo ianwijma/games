@@ -29,11 +29,14 @@ class Slow implements LandHelp {
     [];
   /** All that it was ever asked. */
   readonly all: LandJob["of"][] = [];
+  /** And the plan that came along with each of those. */
+  readonly plans: LandJob["plan"][] = [];
   rested = 0;
   ask(job: LandJob, hears: (m: LandMade) => void, fails: (why: string) => void) {
     const own = { job, hears, fails };
     this.asked.push(own);
     this.all.push(job.of);
+    this.plans.push(job.plan);
     return () => {
       const at = this.asked.indexOf(own);
       if (at >= 0) this.asked.splice(at, 1);
@@ -127,6 +130,16 @@ describe("a page with a worker", () => {
     expect([...(own?.pieces.keys() ?? [])].sort()).toEqual(keys);
     expect(view().shores.seen.length).toBe(helped);
     expect(studio.shoot().calls.length).toBe(told.length);
+  });
+
+  test("gives its plan along when it had to make that itself: with the first question, and not again", () => {
+    const { plan } = jungle;
+    over(600, 500);
+    settles();
+    expect(slow.plans.length).toBeGreaterThan(2);
+    expect(slow.plans[0]).toBe(plan);
+    expect(slow.plans.slice(1).every((p) => p === undefined)).toBe(true);
+    expect(slow.all).not.toContain("plan");
   });
 
   test("asks two things at once at most, and what is closest to the camera first", () => {

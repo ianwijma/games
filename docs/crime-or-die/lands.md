@@ -31,6 +31,7 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 | How high the ground is, in the city and outside     | `highAt(city, x, y)`; `view.high`   |
 | Drawing it: what is on the screen, and on the card  | `draw/viewlands.ts`                 |
 | The same as lists of numbers, without a card        | `draw/landlists.ts`                 |
+| What the worker makes of it                         | `draw/landhelp.ts`                  |
 | What can grow there, and how big it is              | `map/plants.ts`                     |
 | How a plant looks, and the opening over somebody    | `draw/leaves.ts`, `viewleaves.ts`   |
 | The jungle                                          | `map/jungle/`                       |
@@ -70,6 +71,21 @@ press anything for the others.
 - **A crown is some heaps of leaves at different heights,** 16 bytes each. That is why it leans when you walk, and why it is cheap.
 - The shader and the picture of the leaves are made when the first forest comes in view. A city has neither.
 
+## Made in the worker
+
+The worker that makes cities (`room/helper.ts`) makes the lands too, one thing at a time: the plan, the look from far away, or one piece as
+lists for the card. The page only puts them there, two in a picture at most.
+
+- **The page asks, in `draw/viewlands.ts`, and the worker answers, in `draw/landhelp.ts`.** Two questions at once at most: what is closest to the
+  camera can be another piece a moment later.
+- **It asks ahead.** From 1,500 m before a land its plan and its rough look, and the pieces that the camera reaches within 120 pictures.
+- **Both make the same,** because a land follows from its name, its seed and its place. So whoever walks there asks the plan right away, and the
+  page makes it itself when it is not there yet.
+- **On a phone the worker goes while you play, for its memory.** Close to a land it comes back, and it goes again when nobody sees that land any
+  more.
+- **Without a worker the page makes all of it,** and so it does for a photo: then `spare` has no end and all of it is there at once.
+- **Another land in there:** a line in `makerOf` in `map/lands.ts`. A land that the worker does not know is made on the page.
+
 ## Who makes a land
 
 - Copy the tests of `map/jungle/jungle.test.ts` or `tools/testland.test.ts`: they ask the four rules of any `LandMaker`.
@@ -95,8 +111,8 @@ press anything for the others.
 - **At night it is dark in there.** It needs a lamp.
 - **No land is on the maps** of the phone and of the map maker.
 - Nobody lives there, and there are no roads, shops or places to save.
-- Pieces are made on the page and not in the worker: at most two in a picture, and only one when that already took too long. For a photo, all of
-  them at once.
+- **Who is put down in the middle of a land sees the sea for a moment,** until the first pieces are there: with the cheat, or after a page loads.
+  The rules ask the plan at once then, and that is made on the page. So it is for the device of the owner when a friend goes there first.
 
 ## For a big land, and for a second city
 
