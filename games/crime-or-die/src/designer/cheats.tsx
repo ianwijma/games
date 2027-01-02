@@ -4,6 +4,7 @@
  */
 import { useTestTools } from "@games/react";
 import { useState } from "react";
+import { JUNGLE } from "../map/jungle/jungle";
 import { landsOf } from "../map/lands";
 import { ARMS, mostFor } from "../people/arms";
 import { FULL } from "../people/health";
@@ -82,6 +83,18 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
     name: "Car on a highway",
     does: (w) => {
       visitHighway(w);
+    },
+  },
+  {
+    name: "To the jungle",
+    does: (w) => {
+      const land = landsOf(w.flow.city).all.find((k) => k.land.key === JUNGLE);
+      if (!land) return;
+      const { middle, reach } = land.land;
+      // The beach that looks at the city: in from the sea until there is sand under their feet, and then a bit further.
+      let x = middle.x - reach;
+      while (x < middle.x && land.soil(x, middle.y) !== "sand") x += 2;
+      w.send({ x: x + 5, y: middle.y, h: 0, z: 0 });
     },
   },
   {
