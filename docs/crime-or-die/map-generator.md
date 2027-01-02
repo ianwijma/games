@@ -123,6 +123,28 @@ loose word, in quotes.
 | Trips        | `map/journey.ts` finds the quickest way from A to B: walk, get on, change, get off, with the time you have for every change (row 193). It asks a `Timetable` when everything leaves: on the page that is `traffic/rides.ts`, the game brings its own. Made for the transit app on the phone in the game (row 182). The button "Trip" tries it.                                                                                                     |
 | Score        | `score/` holds the rules of [map.md](map.md) section 11. Each gives a number, what it should be, and the spots where it goes wrong. The page goes past those spots.                                                                                                                                                                                                                                                                                |
 
+### Keep it quick: look nearby, not everywhere
+
+A wild island of 12 km once took 82 seconds, because every plant measured its distance to every path. It takes 1.2 now, and the map is the
+same. Whoever writes something that is asked thousands of times uses one of these:
+
+| You ask                                   | Use                                                                                                              |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Does this spot lie inside a shape?        | `holder(shape)` once, and ask what it gives you. `holds` goes along every side, each time                        |
+| Is there something within so many metres? | A grid: `Kept` in `map/nature.ts` for lines and rounds, `Taken` in `map/taken.ts` for small rounds               |
+| Which point of this line is close to me?  | `NearLine` in `map/nearline.ts`. It takes big steps while you are far away                                       |
+| Which of these tries is the best one?     | Stop a try as soon as it is worse than the best: `limit` in `map/rivers.ts` and `map/golfplan.ts`                |
+| How far can the bends move this spot?     | `mostBent` in `map/terrain.ts`. Something new that bends the map has to be added there, or hills lose their edge |
+| How far is it over the sea?               | One `Sea` for all ferries of a city (`map/landings.ts`). Let it go after that: it is big                         |
+
+- **A skip may never change the map.** So it needs a limit that always holds, and not one that holds for the cities you tried.
+- **`map/work.test.ts` counts the steps** of three worlds, by file, and is red when a file does a quarter more, and 200,000 steps on top of
+  that. It says what to do then.
+- **To see whether maps are still the same:** `node scripts/refactor/same-cities.mjs --base <checkout of develop>` compares every field of 146
+  worlds and their harbours, with wild islands of 8 and 12 km. No settings but those, so think about the rest yourself. What works in the yards
+  is not in there: `traffic/worksmade.test.ts` looks at that.
+- **To measure:** the same with `--time 4`. It takes the default city, or another one with `--only "wild island of 12"`.
+
 ### What moves and lives (chunk 3)
 
 | Topic           | How                                                                                                                                                                                                                                                                                                                                                                                                             |

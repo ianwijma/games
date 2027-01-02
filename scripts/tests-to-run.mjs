@@ -32,6 +32,8 @@ const FOR_NONE = new Set([`${GAME}structure.json`]);
 const LOOKS = {
   // Only the file it is given. The test that gives it names it, and that is followed.
   "src/map/testpins.ts": [],
+  // It makes one program of the map maker and of what works in the yards. They take nothing from outside of these two folders.
+  "src/map/work.test.ts": [/^src\/(map|traffic)\/.*(?<!\.test)\.ts$/],
   "src/designer/hud.test.tsx": [/^src\/designer\/hud\.json$/],
   "src/designer/input.test.tsx": [/^src\/designer\/input\.json$/],
   // Two style sheets, for which rule wins.
