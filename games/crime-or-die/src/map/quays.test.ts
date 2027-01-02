@@ -99,6 +99,14 @@ describe("a city with its harbours", () => {
     expect(harboursOf(raw)).toBe(null);
   });
 
+  test("harbours of another city are not used", () => {
+    const other = { ...structuredClone(raw), code: "OTHER1" };
+    const sent = harboursOf(city) ?? undefined;
+    const own = harboursOf(withQuays(other, sent));
+    expect(own).not.toBe(sent);
+    expect(own?.code).toBe("OTHER1");
+  });
+
   // The code of a city knows nothing of them, so they have pins of their own. Cities that people have already get another harbour too
   // when one of these changes. So look first whether you meant to, and only then write the new number here.
   test("all that is in them is as it was: harbours, small piers and ferries", () => {

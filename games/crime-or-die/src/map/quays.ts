@@ -106,6 +106,8 @@ function piersFor(
  * nobody knows what was worked out for it. See `harboursOf`.
  */
 export interface Harbours {
+  /** The map code of that city. They fit no other one. */
+  code: string;
   quays: readonly Quay[];
   piers: readonly Pier[];
   ferries: readonly Ferry[];
@@ -151,7 +153,7 @@ function madeFor(city: City): Harbours {
       { paths: paths.pack(), spots: spots.take(), spotKind: spotKind.take() },
     ]),
   );
-  return { quays, piers, ferries, added };
+  return { code: city.code, quays, piers, ferries, added };
 }
 
 const joined = <T extends Float32Array | Uint8Array | Uint32Array>(a: T, b: T): T => {
@@ -175,13 +177,13 @@ const [grown, bare] = [new WeakMap<City, City>(), new WeakMap<City, City>()];
 const builtIn = new WeakMap<City, Harbours>();
 /**
  * The same city with its harbours. Give it a city as the map maker or a file made it. `made`: what `harboursOf` gave for the same city in
- * another thread. Working that out takes half a second and more, and putting it in hardly anything.
+ * another thread. Working that out takes half a second and more, and putting it in hardly anything. Those of another city are not used.
  */
 export function withQuays(city: City, made?: Harbours): City {
   if (builtIn.has(city)) return city;
   const old = grown.get(city);
   if (old) return old;
-  const harbours = made ?? madeFor(city);
+  const harbours = made?.code === city.code ? made : madeFor(city);
   const islands = city.islands.map((island, n): Island => {
     const own = harbours.added.get(n);
     if (!own) return island;
@@ -200,7 +202,7 @@ export function withQuays(city: City, made?: Harbours): City {
   bare.set(whole, city);
   return whole;
 }
-/** What was added to a city that `withQuays` gave, to send along with it. Null for any other one. */
+/** What was added to a city that `withQuays` gave. To send along with the city that it was given: see `withoutQuays`. Null for any other. */
 export const harboursOf = (city: City): Harbours | null => builtIn.get(city) ?? null;
 /** The city that `withQuays` was given. That is what a level file holds: its code is about this one. Of any other city it is that city. */
 export const withoutQuays = (city: City): City => bare.get(city) ?? city;
