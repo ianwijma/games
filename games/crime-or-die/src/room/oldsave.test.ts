@@ -3,11 +3,13 @@
  * name, so a word in it that is called something else from now on breaks it as well. When this goes red, the reader has to learn
  * something: do not change the save.
  *
- * Their city is a small one made by hand, that comes from a level file. So another map maker changes nothing here.
+ * Their city is a small one made by hand, that comes from a level file. So another map maker changes nothing here. Of a city from another
+ * release nothing is read but its players, so most tests here say that this one made it.
  */
 import { beforeAll, describe, expect, test } from "vitest";
 import { KINDS } from "../features/hitlist/types";
 import { packLevel } from "../level/index";
+import { fromQuery, MAKER, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES } from "../people/arms";
@@ -24,7 +26,7 @@ import { WAITS } from "./acts/rules";
 import { MODES } from "./config";
 import { game, lobbyOf } from "./game";
 import type { Head } from "./head";
-import { openOld, putOld } from "./levels";
+import { makeReady } from "./levels";
 import oldsave from "./oldsave.json";
 import type { SavedWorld } from "./saved";
 import { pierCity } from "./testnear";
@@ -40,13 +42,14 @@ const world = must(game.world);
 let city: City;
 beforeAll(async () => {
   city = pierCity(3100, 2100);
-  const about = { name: "Crime or Die", settings: defaults(), generator: 12 };
-  putOld(await openOld((await packLevel(city, about)) as Uint8Array<ArrayBuffer>));
+  const about = { name: "Crime or Die", settings: defaults() };
+  await makeReady((await packLevel(city, about)) as Uint8Array<ArrayBuffer>);
 });
 /** As it comes out of the browser. The code of the city is that of the file it came with. */
 function stored(name: "whole" | "first"): Save {
   const { head, world: own } = structuredClone(oldsave[name]) as Save;
-  return { head: { ...head, code: city.code }, world: own };
+  const map = toQuery(fromQuery(String(head.map)).settings, { changedOnly: true });
+  return { head: { ...head, map, code: city.code }, world: own };
 }
 const open = (save: Save) => world.fromSave(save as never, {} as never);
 /** The owner's page was loaded again, and the round goes on where it was. */
@@ -144,8 +147,33 @@ describe("a save with everything in it", () => {
     });
     expect(Object.keys(again.head).sort()).toEqual(Object.keys(save.head).sort());
     expect(open(again).head).toEqual({ ...head, map: again.head.map });
-    // The link still says which map maker made it.
-    expect(String(again.head.map)).toMatch(/^\?generator=12&/);
+  });
+
+  test("as it really is, of a map maker of before, it opens in the city of now, with everybody in it", () => {
+    const save = structuredClone(oldsave.whole) as Save;
+    const before = open(structuredClone(save)).head;
+    const { live, head } = goesOn(save);
+    // What that map maker did not have stays away, and from now on it is a world of this release.
+    expect(fromQuery(head.map)).toMatchObject({
+      maker: MAKER,
+      settings: { seed: "pin-2026", "island-count": 2, railway: false, "prison-island": false },
+    });
+    expect(live.city.code).not.toBe(city.code);
+    expect(live.time).toBe(13456.5);
+    expect(live.fresh?.head.map).toMatch(/^\?generator=12&/);
+    // The day goes on, with what is in the bank and what was bought.
+    const { phase, day, since, until, quota, banked, total, wallet, ups } = must(before.run);
+    expect(head.run).toMatchObject({
+      ...{ phase, day, since, until, quota, banked, total, wallet, ups },
+    });
+    expect(head.garage.map((own) => own?.name)).toEqual(before.garage.map((own) => own?.name));
+    // Nothing of the streets: no cars, no bags and nothing that is gone.
+    expect([live.town.loose, live.town.systems.finds.bags, live.log]).toEqual([[], [], []]);
+    const ann = live.join("p1");
+    expect(ann).toMatchObject({ money: 777, health: 100, armour: 30 });
+    expect(ann.gear.slice(0, 6)).toEqual([0, 0, 48, -1, 12, 3]);
+    expect(ann.ups).toEqual({ body: 1, vest: 2, aid: 3, bag: 1 });
+    expect(Math.hypot(ann.hero.x - live.home.x, ann.hero.y - live.home.y)).toBeLessThan(12);
   });
 
   test("shows in the lobby what it is", () => {
@@ -175,7 +203,7 @@ describe("one of the first saves", () => {
 
 describe("the words of a save", () => {
   test("are called the same", () => {
-    expect([game.id, game.version]).toEqual(["crime-or-die", 1]);
+    expect([game.id, game.version]).toEqual(["crime-or-die", 2]);
     expect(MODES).toEqual(["roam", "quota"]);
     expect(PHASES).toEqual(["wait", "day", "night", "over"]);
     expect([DIFFICULTIES, GROWTHS]).toEqual([

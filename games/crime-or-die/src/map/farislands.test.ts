@@ -203,7 +203,8 @@ test("a map without room round the city still gets one, further out", () => {
 });
 
 test("a link from before it makes the same map as then", () => {
-  const old = toQuery({ ...defaults(), "nature-island": false }, { generator: 15 });
+  const maker = { generator: 15, release: null };
+  const old = toQuery({ ...defaults(), "nature-island": false }, { maker });
   expect(old).not.toContain("nature-island=");
   const { settings, unknown } = fromQuery(old);
   expect(settings["nature-island"]).toBe(false);

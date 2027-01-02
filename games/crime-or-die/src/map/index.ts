@@ -49,6 +49,8 @@ export {
   fromQuery,
   GENERATOR_VERSION,
   type LinkExtras,
+  MAKER,
+  type Maker,
   renewed,
   toQuery,
 } from "./link";
