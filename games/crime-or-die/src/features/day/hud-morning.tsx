@@ -10,7 +10,7 @@ import { attachHands } from "../../designer/hands";
 import { moneyText } from "../../designer/moneytext";
 import { BigMap } from "../../draw/bigmap";
 import { Squares } from "../../draw/squares";
-import { ZONE_LABELS } from "../../map/settings";
+import { zoneLabel } from "../../map/inland";
 import { homesOf } from "../../play/homes";
 import { farText } from "../../play/placewords";
 import { type Run, VOTE } from "../../play/run";
@@ -44,7 +44,9 @@ function homesIn(world: World): Home[] {
     };
     return {
       ...{ x, y, name: area?.name ?? "Safehouse" },
-      about: area ? `${ZONE_LABELS[area.zone]}, on ${area.island}` : "",
+      about: area
+        ? `${zoneLabel(area.zone, area.inland)}, ${area.inland ? "in" : "on"} ${area.island}`
+        : "",
       near: [...closest("Bank", doors), ...closest("chop shop", shops)].join(" · "),
     };
   });

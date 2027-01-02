@@ -2,6 +2,7 @@
  * Where the chop shops are: all over the city, against buildings that stand there anyway (feedback 148). The map knows
  * nothing about them. Each needs a wall without a door, and a free way straight back to the street. No screen.
  */
+import { finish } from "../map/bites";
 import { DESIGNS } from "../map/designs";
 import { finderOf, type House } from "../map/finder";
 import { ZONES, type ZoneName } from "../map/settings";
@@ -66,17 +67,36 @@ const known = new WeakMap<City, Chop[]>();
 /** The city that is looked at now. */
 let busy: City | null = null;
 /** The same on every device: it only looks at the map. */
-export function chopsOf(city: City, works: Works): readonly Chop[] {
-  let own = known.get(city);
-  if (!own) {
+export const chopsOf = (city: City, works: Works): readonly Chop[] =>
+  finish(chopsInBites(city, works));
+/** The same, a few buildings at a time. */
+export function* chopsInBites(city: City, works: Works): Generator<void, readonly Chop[]> {
+  const old = known.get(city);
+  if (old) return old;
+  const work = makes(city, works);
+  for (;;) {
+    // Only while it looks: in between somebody else can ask for a garage door, and then it has to know where that is.
     busy = city;
-    const look = looker(city, works);
-    const chops = find(city, look);
-    own = [...chops, ...garages(city, look, chops)];
-    busy = null;
-    known.set(city, own);
+    let step: IteratorResult<void, Chop[]>;
+    try {
+      step = work.next();
+    } finally {
+      busy = null;
+    }
+    if (step.done) {
+      // Who asked in between worked all of it out at once. Everybody gets the same ones.
+      const own = known.get(city) ?? step.value;
+      known.set(city, own);
+      return own;
+    }
+    yield;
   }
-  return own;
+}
+function* makes(city: City, works: Works): Generator<void, Chop[]> {
+  const look = looker(city, works);
+  yield;
+  const chops = yield* find(city, look);
+  return [...chops, ...(yield* garages(city, look, chops))];
 }
 
 /** Whether the garage door of this safehouse is on its right. Who builds one wants to know: see `asksSide` in `shops/den.ts`. */
@@ -91,7 +111,7 @@ export function garageOnRight(city: City, house: House): boolean {
 /** How far from a safehouse its garage door can be, in metres, and from a chop shop at least. Most are in its own wall. */
 const [AROUND, ELBOW] = [220, 14];
 /** Every safehouse has a garage door too (row 398): in its own wall, or else in one close by. */
-function garages(city: City, against: Look, chops: readonly Chop[]): Chop[] {
+function* garages(city: City, against: Look, chops: readonly Chop[]): Generator<void, Chop[]> {
   const finder = finderOf(city);
   const out: Chop[] = [];
   for (const [n, island] of city.islands.entries()) {
@@ -108,6 +128,7 @@ function garages(city: City, against: Look, chops: readonly Chop[]): Chop[] {
         })
         .sort((a, b) => far(a) - far(b));
       for (const h of houses) {
+        yield;
         const own = against(h, "den");
         const near = (c: Chop) => own !== null && Math.hypot(c.x - own.x, c.y - own.y) < ELBOW;
         if (!own || chops.some(near) || out.some(near)) continue;
@@ -236,7 +257,7 @@ function looker(city: City, works: Works): Look {
   };
 }
 
-function find(city: City, against: Look): Chop[] {
+function* find(city: City, against: Look): Generator<void, Chop[]> {
   const finder = finderOf(city);
   const out: Chop[] = [];
   const ranks: { house: House; front: Front }[][] = [[], [], [], []];
@@ -247,8 +268,10 @@ function find(city: City, against: Look): Chop[] {
     const own = wish(design, zone);
     if (own) ranks[own.rank]?.push({ house, front: own.front });
   }
+  yield;
   for (const { house: h, front } of ranks.flat()) {
     if (out.some((c) => Math.hypot(c.x - h.x, c.y - h.y) < APART)) continue;
+    yield;
     const chop = against(h, front);
     if (chop) out.push(chop);
   }

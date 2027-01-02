@@ -5,6 +5,7 @@
  * Here they are asked. The map maker shows the musts that failed first, and then the others. Within each of those two the weakest comes
  * first, and equals keep this order. The checks are beside this file, by subject.
  */
+import { finish } from "../map/bites";
 import { numberOf, type Settings, type ZoneName } from "../map/settings";
 import type { City } from "../map/types";
 import {
@@ -30,8 +31,17 @@ import { corners, detours, junctions, order, straights, waysOut } from "./roads"
 
 const HOMES: ZoneName[] = ["rich-side", "poor-side", "suburbs"];
 
-export function scoreMap(city: City, settings: Settings): Score {
-  const big = city.islands.filter((i) => i.theme < 0).map(landOf);
+export const scoreMap = (city: City, settings: Settings): Score =>
+  finish(scoreInBites(city, settings));
+
+/** The same, one check at a time: see `map/bites.ts`. */
+export function* scoreInBites(city: City, settings: Settings): Generator<void, Score> {
+  const big: Land[] = [];
+  for (const island of city.islands) {
+    if (island.theme >= 0) continue;
+    big.push(landOf(island));
+    yield;
+  }
   const checks: Check[] = [];
   // Only the spot itself goes out, not all of the island or the block it was found in.
   const plain = (s: Spot): Spot => {
@@ -40,40 +50,43 @@ export function scoreMap(city: City, settings: Settings): Score {
     const wide = island.shore.reduce((most, v, i) => max(most, abs(v - (i % 2 ? s.y : s.x))), 0);
     return { x: s.x, y: s.y, height: wide * 2.2 };
   };
-  const add = (c: Finding, weight: number, must: boolean) =>
+  const add = (c: Finding, weight: number, must: boolean) => {
     checks.push({ ...c, spots: c.spots.map(plain), weight, must });
+  };
   const must = (c: Finding) => add(c, 0, true);
   const judge = (weight: number, c: Finding) => add(c, weight, false);
   const setting = (name: string) => numberOf(settings, name);
   const perIsland = (score: (l: Land) => number) => mean(big.map(score));
 
   // --- Musts ---
-  must(whole(big));
-  must(joined(city, big));
-  must(zones(big, settings));
-  must(rivers(big));
-  must(basics(big, settings));
+  yield must(whole(big));
+  yield must(joined(city, big));
+  yield must(zones(big, settings));
+  yield must(rivers(big));
+  yield must(basics(big, settings));
 
   // --- Roads ---
-  judge(2, detours(big));
-  judge(3, junctions(big, city));
-  judge(1, straights(big));
-  judge(1, corners(big));
-  judge(2, order(big));
-  judge(2, waysOut(city, big));
+  yield judge(2, detours(big));
+  yield judge(3, junctions(big, city));
+  yield judge(1, straights(big));
+  yield judge(1, corners(big));
+  yield judge(2, order(big));
+  yield judge(2, waysOut(city, big));
 
   // --- Land and zones ---
-  judge(2, shares(big, settings));
-  if (big.some((l) => l.island.waters.some((w) => w.kind === "river"))) judge(1, riverNear(big));
-  judge(1, richView(big, city));
-  judge(2, deadZones(big));
-  judge(2, repeats(big));
-  if (setting("district-themes") > 0) judge(1, landmarks(big));
+  yield judge(2, shares(big, settings));
+  if (big.some((l) => l.island.waters.some((w) => w.kind === "river"))) {
+    yield judge(1, riverNear(big));
+  }
+  yield judge(1, richView(big, city));
+  yield judge(2, deadZones(big));
+  yield judge(2, repeats(big));
+  if (setting("district-themes") > 0) yield judge(1, landmarks(big));
 
   // --- Places ---
   const density = setting("bank-density") / 100;
   if (density > 0) {
-    judge(
+    yield judge(
       3,
       reach(big, {
         name: "A bank is never far",
@@ -86,7 +99,7 @@ export function scoreMap(city: City, settings: Settings): Score {
     );
   }
   if (big.some((l) => l.island.transit.stops.length > 0)) {
-    judge(
+    yield judge(
       2,
       reach(big, {
         name: "A stop is never far",
@@ -98,7 +111,7 @@ export function scoreMap(city: City, settings: Settings): Score {
       }),
     );
   }
-  judge(
+  yield judge(
     1,
     reach(big, {
       name: "A park near every home",
@@ -109,8 +122,8 @@ export function scoreMap(city: City, settings: Settings): Score {
       wanted: 0.8,
     }),
   );
-  if (big.length > 1) judge(3, earning(big));
-  if (city.bridges.length > 0 && big.length > 1) judge(2, trips(city, big));
+  if (big.length > 1) yield judge(3, earning(big));
+  if (city.bridges.length > 0 && big.length > 1) yield judge(2, trips(city, big));
 
   // --- Play ---
   if (setting("jumps") > 0) judge(2, jumps(big));

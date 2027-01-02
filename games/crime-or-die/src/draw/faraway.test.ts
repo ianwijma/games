@@ -27,6 +27,9 @@ const FAR = 360 * GRAIN;
 /** Open sea beside the city, where everything still counts from its middle. */
 const SEA = { x: 6000, y: 6000 };
 
+/** A program of a card that draws nothing. */
+const PROGRAM = { handle: {}, isReady: () => true, check() {} };
+
 let studio: Studio;
 beforeAll(() => {
   const small = { "island-count": 1, "hub-size": 2.5 };
@@ -86,7 +89,7 @@ describe("302.4 km from home", () => {
         if (at === "uSwell[0]") all = given;
       };
       const gl = new Proxy({}, { get: (_, name) => (name === "uniform4f" ? hears : () => {}) });
-      const program = { handle: {}, at: (name: string) => name };
+      const program = { ...PROGRAM, at: (name: string) => name };
       const nowhere = { x0: 0, y0: 0, x1: 0, y1: 0 };
       new Waves(gl as never).tell(program, sea, nowhere, 50, (_, tell) => tell(from));
       const [kx = 0, ky = 0, begins = 0, top = 0] = all;
@@ -111,7 +114,7 @@ describe("302.4 km from home", () => {
     };
     const gl = new Proxy({}, { get: (_, name) => (name === "texSubImage2D" ? gives : () => {}) });
     const waves = new Waves(gl as never);
-    const program = { handle: {}, at: (name: string) => name };
+    const program = { ...PROGRAM, at: (name: string) => name };
     // So much of it that it takes three pictures to work it all out.
     const view = { x0: 0, y0: 0, x1: 320, y1: 240 };
     const picture = () => waves.tell(program, sea, view, 50, () => {});

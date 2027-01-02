@@ -14,18 +14,19 @@ const view = new CityView(canvas);
 // Nobody waits for the next picture here: everything has to be in this one.
 view.spare = Number.POSITIVE_INFINITY;
 
-function show(city: City, look: Settings, width: number, height: number): string {
+async function show(city: City, look: Settings, width: number, height: number): Promise<string> {
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
   view.look = look;
   view.addCity(city);
   view.settle();
+  await view.canDraw();
   return city.code;
 }
 
 const cod = {
   /** Makes the city of these settings and shows it. */
-  load: (settings: Settings, width: number, height: number): string =>
+  load: (settings: Settings, width: number, height: number): Promise<string> =>
     show(makeCity(settings), settings, width, height),
 
   /** Shows the city of a level file, which comes in as base64. */
