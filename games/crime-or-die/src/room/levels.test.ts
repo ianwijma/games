@@ -10,7 +10,7 @@ import { LiveCity } from "./city";
 import { newSettings, tidyConfig } from "./config";
 import { game } from "./game";
 import type { Head } from "./head";
-import { keptCityOf, PATIENCE } from "./keptcity";
+import { keptCityOf } from "./keptcity";
 import {
   isOld,
   keepCity,
@@ -20,6 +20,7 @@ import {
   MOST_LEVELS,
   madeBy,
   opens,
+  PATIENCE,
   putReady,
   takeReady,
 } from "./levels";
@@ -308,6 +309,11 @@ describe("a saved world", () => {
       await vi.advanceTimersByTimeAsync(1);
       await waited;
       expect(goesOn).toBe(true);
+      // Nor does the helper of a page, that has more to do after this. Nothing of it stays behind.
+      const kept = keepLevel("x", small(1));
+      await vi.advanceTimersByTimeAsync(PATIENCE);
+      expect(await kept).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }

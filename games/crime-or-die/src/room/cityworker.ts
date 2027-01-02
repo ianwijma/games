@@ -7,10 +7,11 @@
  */
 import { type Given, Lister, memoryIn } from "../draw/lister";
 import { checkStart, type Level, LevelError, openLevel, START } from "../level/index";
+import { partsOf } from "../level/steps";
 import { generate, stepsOf } from "../map/generate";
 import type { Settings } from "../map/settings";
 import type { Step } from "../map/types";
-import { keepCity } from "./levels";
+import { keepCity, keptCity } from "./levels";
 
 /**
  * `with`: what the page gets along with the city, so it does not have to make that itself. "lists" is all that `CityView.adds` takes, for who
@@ -23,7 +24,10 @@ type OpenToDraw = { open: Blob; with: "lists" };
 /** Makes the city with this map code once more, and keeps its file: see `room/levels.ts`. */
 type Keep = { keep: Settings; code: string };
 export type Job = Make | Open | OpenToDraw | Keep;
-/** What it says to a job. To `make` once for every step. `ms`: how long making or opening it took, without what goes along. */
+/**
+ * What it says to a job. To `make` once for every step, also when the city comes out of the file that this device kept: see `room/levels.ts`.
+ * `ms`: how long making or opening it took, without what goes along.
+ */
 export type Answer<J extends Job = Job> = J extends Make
   ? { step: Step; ms: number; given?: Given }
   : J extends OpenToDraw
@@ -62,8 +66,12 @@ function buffersIn(value: unknown, out: ArrayBuffer[] = []): ArrayBuffer[] {
 }
 
 async function make({ make: settings, with: more }: Make, { says, goesOn, ms }: Turn) {
+  // Did this device keep that city, then it comes out of its file. Who asks sees no difference, only that it is quick.
+  const kept = await keptCity(settings);
+  const parts = kept ? partsOf(kept.city) : generate(settings);
+  if (!(await goesOn())) return;
   if (!more) {
-    for (const step of generate(settings)) {
+    for (const step of parts) {
       // The biggest part of a map goes over without a copy, or a phone runs out of memory.
       says({ step, ms: ms() }, step.type === "built" ? buffersIn(step.built) : []);
       if (!(await goesOn())) return;
@@ -73,7 +81,7 @@ async function make({ make: settings, with: more }: Make, { says, goesOn, ms }: 
   // What goes along with the last part follows from the whole city. So here that stays until the end, and the page gets a copy.
   const lister = new Lister(more === "lists");
   let extra = 0;
-  for (const step of generate(settings)) {
+  for (const step of parts) {
     const made = ms();
     if (!(await goesOn())) return;
     const given = lister.add(step);
