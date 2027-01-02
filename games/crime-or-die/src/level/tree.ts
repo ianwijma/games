@@ -25,11 +25,16 @@ const ODD: Record<string, number> = {
 /** Nothing of a class of its own. Wherever it was made: what a worker or another window hands over can have an `Object` of its own. */
 const isPlain = (value: object): boolean => {
   const kind = Object.getPrototypeOf(value);
-  return kind === null || Object.getPrototypeOf(kind) === null;
+  if (kind === null || kind === Object.prototype) return true;
+  return Object.getPrototypeOf(kind) === null && Object.hasOwn(kind, "isPrototypeOf");
 };
-/** The same for a list of numbers: what it is, and not which window made it. */
+/** What a list of numbers says it is itself, in any window: a field of that name on the list does not count. */
+const nameOf = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(Uint8Array.prototype),
+  Symbol.toStringTag,
+)?.get;
 const kindOf = (value: ArrayBufferView): Kind | undefined => {
-  const name = Object.prototype.toString.call(value).slice(8, -1);
+  const name = nameOf?.call(value);
   return (Object.keys(KINDS) as Kind[]).find((k) => KINDS[k].name === name);
 };
 

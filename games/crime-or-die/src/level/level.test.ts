@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { describe, expect, test, vi } from "vitest";
 import { codeOf } from "../map/code";
 import { makeCity } from "../map/generate";
@@ -98,9 +99,28 @@ describe("a level file", () => {
     await expect(packLevel(city, { name: "Changed", settings: {} })).rejects.toThrow(LevelError);
   });
 
-  test("a field that a level cannot hold stops the saving, instead of getting lost", async () => {
-    const city = { ...testCity(), extra: new Map() };
+  test.each([
+    ["a list with keys", new Map()],
+    ["something of a class", new (class Tree {})()],
+    ["something with a part that is not its own", Object.create({ __proto__: null, wide: 8 })],
+    ["bytes that say no kind", new DataView(new ArrayBuffer(4))],
+  ])("%s stops the saving, instead of getting lost", async (_, extra) => {
+    const city = { ...testCity(), extra };
     await expect(packLevel(city, { name: "Extra", settings: {} })).rejects.toThrow(TypeError);
+  });
+
+  test("it does not matter which window or worker made the map (issue 558)", () => {
+    const theirs = runInNewContext("({ list: Uint16Array.of(7, 65535), more: { wide: 8 } })");
+    expect(theirs).not.toBeInstanceOf(Object);
+    // A list is what it is, whatever it is called.
+    const list = Uint32Array.of(1065353216);
+    Object.defineProperty(list, Symbol.toStringTag, { value: "Float32Array" });
+    const columns: Uint8Array<ArrayBuffer>[] = [];
+    expect(flatten({ theirs, list }, columns)).toEqual({
+      theirs: { list: { "@": "u16", long: 2, by: 1 }, more: { wide: 8 } },
+      list: { "@": "u32", long: 1, by: 1 },
+    });
+    expect(columns).toHaveLength(2);
   });
 
   test("a new field in a city is saved without a change here", async () => {
