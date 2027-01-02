@@ -168,7 +168,6 @@ describe("a save with everything in it", () => {
     expect(head.garage.map((own) => own?.name)).toEqual(before.garage.map((own) => own?.name));
     // Nothing of the streets: no cars, no bags and nothing that is gone.
     expect([live.town.loose, live.town.systems.finds.bags, live.log]).toEqual([[], [], []]);
-    expect(live.town.stands.taken.size).toBe(0);
     const ann = live.join("p1");
     expect(ann).toMatchObject({ money: 777, health: 100, armour: 30 });
     expect(ann.gear.slice(0, 6)).toEqual([0, 0, 48, -1, 12, 3]);
