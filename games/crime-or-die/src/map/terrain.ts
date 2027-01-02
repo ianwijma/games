@@ -232,9 +232,11 @@ export function makeTerrain(
   plans: Plan[],
   warp: Warp,
   seed: number,
+  /** Only the test gives another one, to see that what is skipped was nothing. */
+  bentBy = mostBent,
 ): { own: Terrain; whole: Terrain } {
   const of = (some: Plan[], on: Terrain) =>
-    raise(settings, some, warp, seed, on, (hill, reach) => mostBent(settings, plans, hill, reach));
+    raise(settings, some, warp, seed, on, (hill, reach) => bentBy(settings, plans, hill, reach));
   const isFar = (p: Plan) => p.far !== undefined;
   const own = of(
     plans.filter((p) => !isFar(p)),

@@ -5,7 +5,7 @@ import { layIslands, makeWarp } from "./islands";
 import { polyAt } from "./lots";
 import { type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
-import { heightAt, mostBent } from "./terrain";
+import { heightAt, makeTerrain, mostBent } from "./terrain";
 import { withSettings } from "./testing/testmap";
 import { type City, type Island, SPOT, SPOT_STRIDE } from "./types";
 
@@ -122,6 +122,22 @@ describe("hills", () => {
     // And it does not say much more than it has to, or nothing would be skipped.
     expect(worst).toBeGreaterThan(0.25);
     expect(most).toBeGreaterThan(2);
+  });
+
+  test("and what it skips for that is nothing: every height is the same without it", () => {
+    // One island with hills up to its edge, bent by nothing but the whole map. With half of the bound 6 of these 8 lose a bit of a hill.
+    const plain = { "island-count": 1, "islet-count": 0, airports: 0, railway: false };
+    const edge = { "hill-road-bend": 0, "road-bend": 180, "road-bend-length": 600 };
+    for (let seed = 1; seed <= 8; seed++) {
+      const settings = withSettings({ ...plain, ...edge, hilliness: "hilly" });
+      const seeds = { coast: seed, roads: seed, hills: seed };
+      const bent = makeWarp(settings, seed);
+      const { plans, warp } = layIslands(settings, seeds, bent, [0, 24, 28, 18, 11]);
+      const { whole } = makeTerrain(settings, plans, warp, seed);
+      const all = makeTerrain(settings, plans, warp, seed, () => Infinity).whole;
+      const [was, is] = [all, whole].map(({ up }) => Buffer.from(up.buffer)) as [Buffer, Buffer];
+      expect(was.equals(is), `seed ${seed}`).toBe(true);
+    }
   });
 
   test("no slope is steeper than you ask for", () => {
