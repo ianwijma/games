@@ -3,6 +3,7 @@
  * feedback). They follow from the finished map, so they are not stored and no old map code changes. Everything that has to do
  * with a road asks here: what draws it, what drives on it, and what stands beside it.
  */
+import { finish } from "./bites";
 import { Ways } from "./network";
 import { cos, sin, TAU } from "./num";
 import { holder, polyAt } from "./poly";
@@ -59,6 +60,8 @@ export function cutAt([left, middle, right]: Across, off: number, wide: number):
 /** In so many parts the land around a meeting is looked at. */
 export const AROUND = 16;
 
+/** So many corners and junctions of the streets in one bite. */
+const BITE = 100;
 /** Shorter than this a road is only a corner. In metres. */
 const LEAST = 70;
 /** Metres from a junction in which the land beside a road can still be a corner of something else. */
@@ -113,8 +116,8 @@ function spotsIn({ transit, viaducts, crossings }: Isle): [number, number][] {
   return out;
 }
 
-/** All trails of one island. */
-export function trailsOf(island: Isle, widths: Widths, pavement: number): Trails {
+/** All trails of one island, a few roads at a time. */
+export function* trailsOf(island: Isle, widths: Widths, pavement: number): Generator<void, Trails> {
   const { streets, lotPark } = island;
   const pieces = new Uint8Array(streets.edges.length / 3);
   const all: Trail[] = [];
@@ -189,6 +192,7 @@ export function trailsOf(island: Isle, widths: Widths, pavement: number): Trails
   };
 
   for (let k = 0; k < ways.count; k++) {
+    if (k % BITE === 0) yield;
     if (ways.degree(k) === 2 || ways.degree(k) === 0) continue;
     for (const start of ways.of(k)) {
       if (seen[start] === 1) continue;
@@ -295,11 +299,17 @@ export function trailsOf(island: Isle, widths: Widths, pavement: number): Trails
 
 const known = new WeakMap<object, Trails>();
 /** The same, remembered for a finished city. */
-export function trailsIn(city: Pick<City, "widths" | "pavement">, island: Isle): Trails {
+export const trailsIn = (city: Pick<City, "widths" | "pavement">, island: Isle): Trails =>
+  finish(trailsInBites(city, island));
+/** The same, a bit at a time. */
+export function* trailsInBites(
+  city: Pick<City, "widths" | "pavement">,
+  island: Isle,
+): Generator<void, Trails> {
   // The streets of an island are never made again, also when somebody copies the island.
   let own = known.get(island.streets);
   if (!own) {
-    own = trailsOf(island, city.widths, city.pavement);
+    own = yield* trailsOf(island, city.widths, city.pavement);
     known.set(island.streets, own);
   }
   return own;

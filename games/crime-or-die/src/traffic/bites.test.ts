@@ -12,6 +12,7 @@ import { defaults } from "../map/settings";
 import { measure, THINGS, thingsOnLot } from "../map/things";
 import { type City, PARK } from "../map/types";
 import { Flow } from "./flow";
+import { readies } from "./ready";
 import { Rides } from "./rides";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -71,6 +72,55 @@ describe("traffic in bites", () => {
       for (let k = 0; k < 100; k++) bit.advance(500, around(200));
       expect(whole.people.walkers.length).toBeGreaterThan(30);
       expect(people(bit), `after ${r} m`).toEqual(people(whole));
+    }
+  });
+});
+
+describe("all that the traffic needs of a city", () => {
+  /** A city that nobody asked anything of yet. */
+  const copy = () => structuredClone(city);
+  const flowOf = (own: City) => {
+    const flow = new Flow(own);
+    Object.assign(flow, { cars: 30, walkers: 40, hour: 17 });
+    for (let t = 500; t < 503; t += 0.1) flow.advance(t, around(250));
+    return flow;
+  };
+  const { x0, y0, x1, y1 } = around(1000);
+  const HERE = [x0, y0, x1, y1] as const;
+  /** What it worked out of the city, with the numbers of its roads, and who drives and walks there. */
+  const saysOf = (flow: Flow) => ({
+    roads: flow.roads.stretches.map((s) => [s.id, s.ends, s.road, s.half, s.line.x, s.line.y]),
+    turns: flow.roads.junctionsIn(...HERE).map((j) => [j.id, j.x, j.y, j.arms.length]),
+    works: flow.works.near(...HERE),
+    haulers: flow.works.haulers(500, ...EVERYWHERE),
+    carts: flow.carts.near(...HERE).map((c) => [c.key, c.vendor.id, c.x, c.y]),
+    ...{ cars: cars(flow), people: people(flow) },
+  });
+  const whole = saysOf(flowOf(copy()));
+
+  test("is the same when it was worked out before, a bit at a time", () => {
+    const own = copy();
+    let bites = 0;
+    for (const _ of readies(own)) bites++;
+    expect(bites).toBeGreaterThan(300);
+    // It is there already, and waits for one of them only: each has roads and carts of its own.
+    const [one, two] = [new Flow(own), new Flow(own)];
+    expect(one.roads).not.toBe(two.roads);
+    expect(one.carts).not.toBe(two.carts);
+    for (const _ of readies(own));
+    expect(saysOf(flowOf(own))).toEqual(whole);
+    expect(saysOf(flowOf(own))).toEqual(whole);
+  });
+
+  test("and when somebody stopped halfway, or made the traffic before it was done", () => {
+    for (const bites of [1, 40, 200, 300]) {
+      const own = copy();
+      const work = readies(own);
+      for (let k = 0; k < bites; k++) work.next();
+      expect(saysOf(flowOf(own)), `${bites} bites`).toEqual(whole);
+      // Who goes on with it after that changes nothing.
+      finish(work);
+      expect(saysOf(flowOf(own)), `${bites} bites, and the rest`).toEqual(whole);
     }
   });
 });
