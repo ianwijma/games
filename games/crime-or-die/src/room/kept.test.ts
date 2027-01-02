@@ -5,7 +5,7 @@
  * The round was played on the whole runtime, with its relay: two players on their second day, with a job that goes on, two cars in the
  * garage, and a card at a slot machine that is half played. What every field of a save means, is in `oldsave.test.ts`.
  *
- * When somebody changes the map maker on purpose, `GENERATOR_VERSION` goes up, and these cities are others. Then the codes here and the
+ * When somebody changes the map maker on purpose, these cities are others. Then the codes here and the
  * fingerprint of the level follow those of `map.json`. The round itself stays.
  */
 import { expect, test } from "vitest";
@@ -29,13 +29,14 @@ const hex = (bytes: ArrayBuffer) =>
   [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 test("a link gives the same city, and its level file is the same one", async () => {
-  const { settings } = fromQuery(kept.link);
+  const { settings, maker } = fromQuery(kept.link);
   const city = makeCity(settings);
   expect(city.code).toBe(kept.code);
   const own = Object.fromEntries(MAP_SETTINGS.map((s) => [s.name, must(settings[s.name])]));
   const file = (await packLevel(city, {
     name: kept.level.name,
     settings: own,
+    maker,
   })) as Uint8Array<ArrayBuffer>;
   const inside = await unpacked(file);
   expect(inside.byteLength).toBe(kept.level.bytes);

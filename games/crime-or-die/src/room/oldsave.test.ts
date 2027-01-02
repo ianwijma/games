@@ -40,7 +40,8 @@ const world = must(game.world);
 let city: City;
 beforeAll(async () => {
   city = pierCity(3100, 2100);
-  const about = { name: "Crime or Die", settings: defaults(), generator: 12 };
+  const maker = { generator: 12, release: null };
+  const about = { name: "Crime or Die", settings: defaults(), maker };
   putOld(await openOld((await packLevel(city, about)) as Uint8Array<ArrayBuffer>));
 });
 /** As it comes out of the browser. The code of the city is that of the file it came with. */

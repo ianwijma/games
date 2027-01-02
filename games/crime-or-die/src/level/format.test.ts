@@ -49,7 +49,8 @@ sTr+wPn9H+xnYvxOvtkNB8r486nJTJVAb4or3tXl5ejO+OuEffQ/HBQ/HQBZw5XR/wEgFSgPHiQAAA==
 test("a level of version 1 opens to the same city for ever", async () => {
   const bytes = Uint8Array.from(atob(VERSION_1.replace(/\s/g, "")), (c) => c.charCodeAt(0));
   const { city, settings, names, ...about } = await openLevel(bytes);
-  expect(about).toEqual({ name: "Vesper Island", generator: 9, code: "HBS6DD" });
+  const maker = { generator: 9, release: null };
+  expect(about).toEqual({ name: "Vesper Island", maker, code: "HBS6DD" });
   // There was no railway yet, so the file does not say how often a train comes.
   const all = testCity();
   const then = all.islands.map(({ transit, ...island }) => {

@@ -156,7 +156,7 @@ interface Loaded {
 
 /** The map of a city, for every other device. */
 const linkOf = ({ settings, old }: LiveCity) =>
-  toQuery(settings, { changedOnly: true, ...(old && { generator: old.generator }) });
+  toQuery(settings, { changedOnly: true, ...(old && { maker: old.maker }) });
 
 /** What only the owner's device has, next to the city: whether it began, and where everybody is. */
 interface Own {
@@ -472,10 +472,10 @@ export const game = defineRealtimeGame<
         return new LiveCity(makeCity(settings), settings, -1);
       }
       const { map, code } = saved.head;
-      const { settings, generator } = fromQuery(map);
+      const { settings, maker } = fromQuery(map);
       const { world, again, moved } = saved;
       const file = isOld(map) ? takeOld(code) : null;
-      const old = file && { bytes: file.bytes, generator };
+      const old = file && { bytes: file.bytes, maker };
       const own = file ? file.level.city : makeCity(settings);
       const city = new LiveCity(own, settings, moved ? -1 : world.time, old);
       if (!moved) city.load(world);

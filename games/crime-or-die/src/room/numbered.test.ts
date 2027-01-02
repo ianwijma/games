@@ -180,12 +180,13 @@ describe("the number of a safehouse", () => {
   test("goes into a save, and the town that is loaded from it begins there", async () => {
     // The city comes from its file, as one of an older map maker does: there are no settings that make it.
     const own = townOf();
-    const about = { name: "Crime or Die", settings: SETTINGS, generator: 12 };
+    const maker = { generator: 12, release: null };
+    const about = { name: "Crime or Die", settings: SETTINGS, maker };
     const file = (await packLevel(own, about)) as Uint8Array<ArrayBuffer>;
     putOld(await openOld(file));
     const world = must(game.world);
     const starts = [0, 1, 2].map((place) => {
-      const live = new LiveCity(own, SETTINGS, 100, { bytes: file, generator: 12 });
+      const live = new LiveCity(own, SETTINGS, 100, { bytes: file, maker });
       const config = { ...game.defaultConfig, mode: "quota" as const };
       const players = [{ id: "ann", name: "Ann" }];
       const head = game.setup({ players, config, random: { int: () => 0 } } as never);

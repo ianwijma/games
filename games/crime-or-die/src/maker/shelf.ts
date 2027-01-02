@@ -1,6 +1,6 @@
 /** Your own presets: kept in this browser, and in and out as files. Built-in ones never change. */
 import { mapPart } from "../level/mapparts";
-import { GENERATOR_VERSION } from "../map/link";
+import { MAKER } from "../map/link";
 import { PRESETS, type Preset } from "../map/presets";
 import { defaults, MAP_SETTINGS, type Settings, tidy } from "../map/settings";
 
@@ -75,7 +75,7 @@ export function toFile(preset: Preset): { name: string; text: string } {
     text: `${JSON.stringify(
       {
         kind: KIND,
-        generator: GENERATOR_VERSION,
+        ...MAKER,
         name: preset.name,
         settings: mapPart(preset.settings),
       },

@@ -540,7 +540,8 @@
     ]
   },
   "usual settings": [
-    "?generator=18",
+    "?generator=19",
+    "release=dev",
     "seed=dusk-4821",
     "island-count=3",
     "hub-size=5.5",

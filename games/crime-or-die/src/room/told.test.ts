@@ -332,7 +332,8 @@ describe("the small things that are gone", () => {
 
   test("the file of an old city goes first", () => {
     const { live } = open();
-    live.old = { bytes: Uint8Array.from({ length: 7 }, (_, i) => i * 30), generator: 12 };
+    const maker = { generator: 12, release: null };
+    live.old = { bytes: Uint8Array.from({ length: 7 }, (_, i) => i * 30), maker };
     live.log.push(["thing:1", 1, 2]);
     const wants = { ...says(1, []), want: true };
     expect(pieces(live, "ann", 5000, wants)).toEqual([{ file: "AB48WniWtA==", at: 0, of: 7 }]);

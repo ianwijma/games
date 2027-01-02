@@ -17,7 +17,7 @@ import type { Hit } from "../features/hitlist/types";
 import { cardsOf, JOBS } from "../features/jobs/rules-list";
 import { type JobNow, NO_JOBS } from "../features/jobs/types";
 import { makeCity } from "../map/generate";
-import { GENERATOR_VERSION, toQuery } from "../map/link";
+import { toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
@@ -327,7 +327,8 @@ describe("while the city is made", () => {
   });
   test("a map of another version comes from a file", async () => {
     makes = "nothing";
-    const map = toQuery({ ...defaults(), ...PLAIN }, { generator: GENERATOR_VERSION - 1 });
+    const maker = { generator: 18, release: null };
+    const map = toQuery({ ...defaults(), ...PLAIN }, { maker });
     expect(isOld(map)).toBe(true);
     await shows(headOf({ map }));
     expect(parts().over).toEqual(["div.cod-room-wait “Getting the city from the owner”"]);

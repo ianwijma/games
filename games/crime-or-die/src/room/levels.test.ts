@@ -6,7 +6,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel, packLevel } from "../level/index";
 import { makeCity } from "../map/generate";
-import { fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
+import { fromQuery, GENERATOR_VERSION, MAKER, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
@@ -50,7 +50,7 @@ beforeEach(() => {
   storage(new IDBFactory());
 });
 const small = (n: number) => Uint8Array.from([n, n, n]) as Bytes;
-const OLD = GENERATOR_VERSION - 1;
+const OLD = { generator: 18, release: null };
 
 describe("the cities a device keeps", () => {
   test("one comes back as it was, and what is not there is not there", async () => {
@@ -91,7 +91,10 @@ describe("the cities a device keeps", () => {
 
 test("only a city of another version comes from a file", () => {
   expect(isOld(toQuery(settings))).toBe(false);
-  expect(isOld(toQuery(settings, { generator: OLD }))).toBe(true);
+  expect(isOld(toQuery(settings, { maker: OLD }))).toBe(true);
+  expect(isOld(toQuery(settings, { maker: { ...MAKER, release: "0.1.0" } }))).toBe(true);
+  // Without the name of its release nobody knows.
+  expect(isOld(toQuery(settings, { maker: { ...MAKER, release: null } }))).toBe(true);
   expect(opens(GENERATOR_VERSION)).toBe(true);
   // From before cities were kept, and from a version this one does not know.
   expect(opens(9)).toBe(false);
@@ -153,7 +156,7 @@ describe("a save of an older map maker", () => {
     const rules = { friendly: true, wait: 3, police, ammo, breaks, later: 0, sky: null, run: null };
     const city = { map: "", code: "", start: 0, since: 0, dice: null, home: null };
     const data = written({ ...city, ...rules, ...newParts(), players: {} }, live);
-    const map = toQuery(live.settings, { changedOnly: true, generator: OLD });
+    const map = toQuery(live.settings, { changedOnly: true, maker: OLD });
     return { head: { ...data.head, map, code }, world: data.world };
   };
   const written = (head: Head, live: LiveCity) =>
@@ -173,7 +176,7 @@ describe("a save of an older map maker", () => {
     expect(again.town.stands.taken.has(lamp.key)).toBe(true);
     // The next save says the same, so it opens in the version after this one too.
     const next = written(save.head, again);
-    expect(fromQuery(next.head.map).generator).toBe(OLD);
+    expect(fromQuery(next.head.map).maker).toEqual(OLD);
     expect(next.head.code).toBe(city.code);
   });
 
@@ -199,7 +202,7 @@ describe("a save of an older map maker", () => {
       ...game,
       world: {
         ...world,
-        create: () => new LiveCity(city, settings, 100, { bytes: file, generator: OLD }),
+        create: () => new LiveCity(city, settings, 100, { bytes: file, maker: OLD }),
       },
     } as typeof game;
     type Table = RealtimeTable<Head, Controls, Action, Config, Snapshot, TownEvent>;

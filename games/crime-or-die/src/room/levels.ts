@@ -7,7 +7,7 @@
 import { GameError } from "@games/game";
 import { type Level, openLevel, packLevel } from "../level/index";
 import { makeCity } from "../map/generate";
-import { fromQuery, GENERATOR_VERSION } from "../map/link";
+import { fromQuery, GENERATOR_VERSION, isOurs } from "../map/link";
 import type { Settings } from "../map/settings";
 
 const [DATABASE, STORE] = ["crime-or-die:levels", "levels"];
@@ -87,10 +87,10 @@ export async function keepCity(settings: Settings, code: string): Promise<boolea
 }
 
 /** Whether the city of this link has to come from its level file: this map maker would make another one. */
-export const isOld = (map: string): boolean => fromQuery(map).generator !== GENERATOR_VERSION;
-/** Whether a save with a map of this version can open here at all. */
+export const isOld = (map: string): boolean => !isOurs(fromQuery(map).maker);
+/** Whether a save with a map of this version can open here at all. Which release it was is in its link. */
 export const opens = (version: number): boolean =>
-  version === GENERATOR_VERSION || (version >= FIRST_KEPT && version < GENERATOR_VERSION);
+  version >= FIRST_KEPT && version <= GENERATOR_VERSION;
 
 /** Files that were opened for a world that is about to begin, by their map code. */
 const ready = new Map<string, OldCity>();

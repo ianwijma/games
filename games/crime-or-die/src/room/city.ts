@@ -13,6 +13,7 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { WantedCar } from "../features/dealers/types";
 import type { JobId } from "../features/jobs/types";
 import type { House } from "../map/finder";
+import type { Maker } from "../map/link";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { numberOf, type Settings, ZONES } from "../map/settings";
@@ -134,8 +135,8 @@ export class LiveCity {
     public settings: Settings,
     /** Seconds on the clock of this city. */
     public time: number,
-    /** For a city of an older map maker: its file, and which version that was. */
-    public old: { bytes: Uint8Array<ArrayBuffer>; generator: number } | null = null,
+    /** For a city of another map maker: its file, and which one that was. */
+    public old: { bytes: Uint8Array<ArrayBuffer>; maker: Maker } | null = null,
   ) {
     [this.flow, this.town] = this.build();
     this.home = this.start();

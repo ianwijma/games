@@ -95,6 +95,9 @@ const server = await createServer({
   server: { port: 0, host: "127.0.0.1", hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
+// As the site on your own machine calls itself, so that one knows our links for its own: `apps/web/src/release.ts`.
+const { version } = JSON.parse(readFileSync(resolve(here, "../../../package.json"), "utf8"));
+process.env.NEXT_PUBLIC_RELEASE ||= `${version}-dev`;
 const cod = await server.ssrLoadModule("/cli/node.ts");
 
 function readSettings() {
@@ -417,13 +420,14 @@ const commands = {
       return;
     }
     const start = performance.now();
-    const { name, code, generator, city, bytes, ...saved } = await readLevel(file);
+    const { name, code, maker, city, bytes, ...saved } = await readLevel(file);
+    const nameOf = ({ generator, release }) => release ?? `generator ${generator}`;
     const ms = performance.now() - start;
     const buildings = city.islands.reduce((n, i) => n + i.buildingKind.length, 0);
     const now = cod.makeCity({ ...cod.defaults(), ...saved.settings }).code;
     console.log(`${name}, code ${code}, ${size(bytes)}, opened in ${ms.toFixed(0)} ms`);
     console.log(`${city.islands.length} islands, ${buildings} buildings`);
-    console.log(`Made by generator ${generator}. This is generator ${cod.GENERATOR_VERSION}.`);
+    console.log(`Made by ${nameOf(maker)}. This is ${nameOf(cod.MAKER)}.`);
     console.log(`Its settings ${now === code ? "still give the same map" : `now give ${now}`}.`);
     console.log(`Settings  ${asOptions(saved.settings) || "all as normal"}`);
   },
@@ -599,7 +603,7 @@ const commands = {
         .map((line) => line.trim().split(/ {2,}/))
         .filter(([, what]) => what);
     const data = {
-      generator: cod.GENERATOR_VERSION,
+      maker: cod.MAKER,
       site: String(flags.site ?? "http://localhost:3000/crime-or-die/map/"),
       heights: HEIGHTS,
       settings: cod.ALL_SETTINGS.filter((s) => s.group !== "View"),

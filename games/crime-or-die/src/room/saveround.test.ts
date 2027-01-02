@@ -11,7 +11,7 @@ import { NOTHING_WANTED } from "../features/dealers/rules-wanted";
 import { NO_JOBS } from "../features/jobs/types";
 import { packLevel } from "../level/index";
 import { testCity } from "../level/testcity";
-import { fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
+import { fromQuery, MAKER, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
@@ -327,8 +327,8 @@ describe("in a room again", () => {
     const { head, inner } = goesOn(saved({ random: true }).back, now, "continue");
     expect([inner.again, inner.moved]).toEqual([true, true]);
     expect(head.dice).toEqual({ seed: "h", nr: 2 });
-    const { settings, generator } = fromQuery(head.map);
-    expect([settings.seed, generator]).toEqual([seedOf({ seed: "h", nr: 2 }), GENERATOR_VERSION]);
+    const { settings, maker } = fromQuery(head.map);
+    expect([settings.seed, maker]).toEqual([seedOf({ seed: "h", nr: 2 }), MAKER]);
     expect(head.map.length).toBeLessThan(120);
     expect(head).toMatchObject({
       code: "",
@@ -360,10 +360,10 @@ describe("in a room again", () => {
 
 /** The city comes out of the file of an older map maker. That is quick, and to make a real one takes seconds. */
 describe("the city of a save", () => {
-  const OLD = 12;
+  const OLD = { generator: 12, release: null };
   let file: Uint8Array<ArrayBuffer>;
   beforeAll(async () => {
-    const about = { name: "Crime or Die", settings: defaults(), generator: OLD };
+    const about = { name: "Crime or Die", settings: defaults(), maker: OLD };
     file = (await packLevel(twoHomes(), about)) as Uint8Array<ArrayBuffer>;
     putOld(await openOld(file));
   });
@@ -378,7 +378,7 @@ describe("the city of a save", () => {
     Object.assign(bo.hero, { x: 77, y: 66 });
     day.live.log.push(["thing:4", 1, 2]);
     const { head, world: own } = day.saved();
-    const map = toQuery(day.live.settings, { changedOnly: true, generator: OLD });
+    const map = toQuery(day.live.settings, { changedOnly: true, maker: OLD });
     const save = { head: { ...head, map, code: twoHomes().code }, world: own, ...more };
     const config = game.defaultConfig;
     return { day, live: world.create({ config, seed: 1, save: save as never }) };
@@ -387,7 +387,7 @@ describe("the city of a save", () => {
   test("is as it was, with its clock, and still an old one", () => {
     const { day, live } = loads();
     expect([live.city.code, live.time, live.place]).toEqual([twoHomes().code, day.live.time, -1]);
-    expect([live.old?.generator, live.old?.bytes]).toEqual([OLD, file]);
+    expect([live.old?.maker, live.old?.bytes]).toEqual([OLD, file]);
     expect(live.settings).toMatchObject({ seed: "h", weather: "clear", traffic: 0 });
     expect(live.log.map(([name]) => name)).toContain("thing:4");
     const bo = live.join("bo");
@@ -424,7 +424,7 @@ describe("the city of a save", () => {
 
   test("the file of it goes first, to who asks for it, and again after a break", () => {
     const { live } = loads();
-    live.old = { bytes: new Uint8Array(LEVEL_PIECE * 2 + 5), generator: OLD };
+    live.old = { bytes: new Uint8Array(LEVEL_PIECE * 2 + 5), maker: OLD };
     live.join("ann");
     const area = (want: boolean, budget: number) =>
       must(world.area)(live, {} as Head, "ann", { ...NEUTRAL, want }, budget) as Bag[];

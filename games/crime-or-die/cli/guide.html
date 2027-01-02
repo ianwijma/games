@@ -380,7 +380,7 @@ function commandParts() {
 }
 function linkParts() {
   const code = (v) => new URLSearchParams({ v }).toString().slice(2);
-  const parts = [[null, `generator=${D.generator}`]];
+  const parts = [[null, `generator=${D.maker.generator}`], [null, `release=${D.maker.release}`]];
   if (state.preset) parts.push(["preset", `preset=${code(state.preset)}`]);
   for (const s of D.settings) {
     const v = current(s.name);

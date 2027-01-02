@@ -178,8 +178,8 @@ describe("the city", () => {
   });
 
   test("the code of the default city does not change by accident", () => {
-    // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
-    // GENERATOR_VERSION in link.ts, so the page can warn about old links.
+    // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, there
+    // is no number to raise: a link says which release made its map.
     //
     // "island by island" above says where the change is. After a merge, with all of that green and only a code here red (or in the next
     // test): both changes are in, so store this code again. Is an island red that you did not touch? Then look first.
@@ -216,7 +216,7 @@ describe("the city", () => {
   test("a new city of an older link has all that is new, also when that link was written again", () => {
     const old = fromQuery("?generator=12&seed=x");
     expect(renewed(old)).toEqual({ ...defaults(), seed: "x" });
-    const again = fromQuery(toQuery(old.settings, { changedOnly: true, generator: 12 }));
+    const again = fromQuery(toQuery(old.settings, { changedOnly: true, maker: old.maker }));
     expect(again).toEqual(old);
     // Who turned it off does not get it.
     const off = toQuery({ ...defaults(), railway: false }, { changedOnly: true });
