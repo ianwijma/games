@@ -30,6 +30,8 @@ export class Patch {
   /** The dots that are cut: row after row, from the corner with the lowest x and y. */
   readonly dots: number[] = [];
   readonly lost: Lost[] = [];
+  /** When somebody last cut in it: the `stamp` of all paths at that moment. */
+  last = 0;
   private readonly bits = new Uint8Array(DOTS / 8);
   constructor(
     /** The name of the land, and which piece of it: see `Square` in `map/land.ts`. */
@@ -81,7 +83,9 @@ export class Paths {
         // The dot they stand on goes too, however narrow it is: or a path could have gaps.
         if (dx * dx + dy * dy > r * r && (i !== oi || j !== oj)) continue;
         const patch = this.patch(key, Math.floor(i / SIDE), Math.floor(j / SIDE));
-        if (patch.add((j - patch.j * SIDE) * SIDE + i - patch.i * SIDE)) isNew = true;
+        if (!patch.add((j - patch.j * SIDE) * SIDE + i - patch.i * SIDE)) continue;
+        patch.last = this.stamp + 1;
+        isNew = true;
       }
     }
     if (!isNew) return false;
@@ -92,7 +96,7 @@ export class Paths {
   /** Dots of a piece that somebody else cut. */
   grow(land: string, i: number, j: number, dots: readonly number[]) {
     const patch = this.patch(land, i, j);
-    for (const dot of dots) if (patch.add(dot)) this.stamp++;
+    for (const dot of dots) if (patch.add(dot)) patch.last = ++this.stamp;
   }
   isCut(x: number, y: number): boolean {
     const known = this.lands.at(x, y);

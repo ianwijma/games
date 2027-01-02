@@ -18,6 +18,7 @@ import {
 import type { Tally } from "../play/run";
 import { noOwn, type OwnSteps, readSteps } from "../play/upgrades";
 import { count, isBag, list, num, oneOf, text } from "./checks";
+import { readPaths, type SavedPath } from "./pathsave";
 import { noTally, readTally } from "./run";
 import { FAR, isGear } from "./wire/checks";
 
@@ -86,6 +87,8 @@ export interface SavedTrailer {
 export interface SavedWorld {
   time: number;
   log: Took[];
+  /** Where somebody cut their way through a land. Not given: nowhere. */
+  paths?: SavedPath[];
   kept: Record<string, Kept>;
   cars: SavedCar[];
   trailers: SavedTrailer[];
@@ -223,6 +226,7 @@ export function readWorld(raw: unknown): SavedWorld {
   return {
     time: num(raw.time),
     log: list(raw.log, MOST_THINGS, readTook),
+    ...(raw.paths !== undefined && { paths: readPaths(raw.paths) }),
     kept,
     cars: list(raw.cars ?? [], MOST_CARS, readCar),
     trailers: list(raw.trailers ?? [], MOST_CARS, readTrailer),

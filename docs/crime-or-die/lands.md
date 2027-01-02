@@ -129,10 +129,11 @@ lists for the card. The page only puts them there, two in a picture at most.
 - **Small things that are gone are kept by piece too,** by themselves, as soon as `stands.take` is called for something on a land. What sails by,
   such as a ship, stays in the list for everybody.
 - **The city keeps its one list,** `log` in `room/city.ts`. In a world without a land no message changed.
+- **A save keeps the same small maps:** `room/pathsave.ts`. 20 km of path is 5 to 10 KB of the 48 KB, and with more than 24 KB, about 30 km, what
+  was cut longest ago is grown shut after a load. Overnight all of it grows shut.
 
 ## What is not there yet
 
-- **What is cut is not in a save yet.**
 - **Of a spot only what is solid is drawn,** as of a dead tree, and nothing on a land gives light. The passes for that read the patches of the
   city (`draw/viewpatches.ts`). What grows goes in `plants`.
 - **The hill of the jungle has no waterfall,** and its rivers are as blue as those of the city.

@@ -9,6 +9,7 @@ import type { Town } from "../play/town";
 import { isShip } from "../play/vessel";
 import { CRAFT } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
+import { cutsAgain, savedPaths } from "./pathsave";
 import { cm, turned } from "./rounded";
 import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
 import type { Visitor } from "./visitor";
@@ -58,9 +59,12 @@ export function saveOf(me: Saves): SavedWorld {
   // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
   const isBig = (c: Loose) => isShip(c) || c.vehicle.name === CRAFT.name;
   const ships = new Set(town.loose.filter(isBig).map((c) => c.from));
+  const paths = savedPaths(town.paths);
+  const onLands = [...town.paths.patches()].flatMap(({ lost }) => lost);
   return {
     time,
-    log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
+    log: [...log.filter(([name]) => !ships.has(name)), ...onLands].slice(-MOST_GONE),
+    ...(paths.length > 0 && { paths }),
     kept: Object.fromEntries([...gone, ...here]),
     // What a buyer is busy with is paid already.
     // And those of the game on a ferry are there again by themselves. What sinks is lost already.
@@ -86,9 +90,10 @@ export function saveOf(me: Saves): SavedWorld {
 /** Goes on from a save. Before anybody is here. */
 export function loadInto(
   me: Saves,
-  { log, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld,
+  { log, paths, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld,
 ) {
   const { town, flow } = me;
+  if (paths) cutsAgain(town.paths, paths);
   town.systems.finds.keepAway(found);
   for (const { x, y, h, ...bag } of cash) town.systems.finds.drop("cash", { x, y, h }, bag);
   for (const [name, x, y] of log) {
