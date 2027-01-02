@@ -63,9 +63,6 @@ interface Placed {
 /** The park in its own directions: `u` along the main path, `v` across it. */
 class Plan {
   readonly placed: Placed[] = [];
-  /** Whether a spot lies on `land`, and whether in `room`. */
-  readonly isLand: (x: number, y: number) => boolean;
-  readonly isRoom: (x: number, y: number) => boolean;
   constructor(
     readonly out: Extras,
     readonly land: Poly,
@@ -77,9 +74,10 @@ class Plan {
     /** Half the length of the square. */
     readonly square: number,
     readonly rng: Rng,
-  ) {
-    [this.isLand, this.isRoom] = [holder(land), holder(room)];
-  }
+    /** Whether a spot lies on `land`, and whether in `room`. */
+    readonly isLand: (x: number, y: number) => boolean,
+    readonly isRoom: (x: number, y: number) => boolean,
+  ) {}
 
   at(u: number, v: number): Point {
     const { ux, uy } = this.box;
@@ -521,10 +519,13 @@ export function laySports(
   const box = long ? tight : extent(land, -tight.uy, tight.ux);
   const radius = big ? clamp(5 + hectares * 1.6, 7, 14) : 0;
 
+  // The same two for every try below.
+  const [isLand, isRoom] = [holder(land), holder(room)];
   /** Tries a place for the square and fills the park round it. */
   const attempt = (a: number, b: number): { plan: Plan; score: number } | null => {
     const [cu, cv] = [box.u0 + (box.u1 - box.u0) * a, box.v0 + (box.v1 - box.v0) * b];
-    const plan = new Plan(out, land, room, box, cu, cv, big ? radius + 3 : -FRONT, rng);
+    const square = big ? radius + 3 : -FRONT;
+    const plan = new Plan(out, land, room, box, cu, cv, square, rng, isLand, isRoom);
     if (!plan.isRoom(...plan.at(0, 0))) return null;
     let used = 0;
     let score = -(Math.abs(a - 0.5) + Math.abs(b - 0.5)) * 0.4;

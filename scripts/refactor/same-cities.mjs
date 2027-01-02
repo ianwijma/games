@@ -423,7 +423,7 @@ async function clocks(root) {
   const settings = values.only ? citiesOf(program).next().value?.[1] : defaults();
   if (!settings) throw new Error(`No city begins with ${values.only}`);
   const [city, quays] = [[], []];
-  let first = 0;
+  let [first, spent] = [0, 0];
   for (let k = 0; k < 8; k++) {
     const start = performance.now();
     const made = makeCity(settings);
@@ -431,9 +431,10 @@ async function clocks(root) {
     withQuays(made);
     const end = performance.now();
     if (k === 0) first = end - start;
-    // The first three are to get warm. A city that takes this long is warm halfway, and once is enough.
-    const isSlow = end - start > 8000;
-    if (k < 3 && !isSlow) continue;
+    spent += end - start;
+    // The first three are to get warm. With a slow city there is only time for one of those, and for one that counts.
+    const isSlow = spent > 20_000;
+    if (k === 0 || (k < 3 && !isSlow)) continue;
     city.push(half - start);
     quays.push(end - half);
     if (isSlow) break;
@@ -445,7 +446,8 @@ async function times(base, turns) {
   const roots = { old: resolve(base), now: ROOT };
   for (let k = 0; k < turns; k++) {
     for (const side of k % 2 === 0 ? ["old", "now"] : ["now", "old"]) {
-      const lines = linesOf("--clock", roots[side], "--only", values.only);
+      const which = ["--dice", values.dice, "--only", values.only];
+      const lines = linesOf("--clock", roots[side], ...which);
       for await (const line of lines) all[side].push(line);
     }
   }
