@@ -3,6 +3,7 @@
  * The small map in the lobby, `room/worldmap.tsx`: when its city is made, when that stops, and what it does while the map maker lies over the
  * lobby. It is in this folder because that whole page comes along. What the map looks like is not looked at here.
  */
+import { act } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { toQuery } from "../map/link";
 import { type Config, chosenFor, settingsOf, tidyConfig } from "../room/config";
@@ -75,11 +76,12 @@ test("the map maker lies over it: that goes first, and then this one goes on", a
   page.news();
   await page.presses("Change the map");
   expect(page.news()).toContain("drops the job");
-  // The page of the map maker is loaded by now, or soon.
-  await vi.waitFor(async () => {
-    await page.waits(0);
-    expect(page.find(".cod-lobby-maker canvas")).not.toBeNull();
-  }, 20_000);
+  // The page of the map maker still has to load. Not with `vi.waitFor`: that lets the made-up time pass, and then the worker is replaced.
+  const begun = Date.now();
+  while (!page.find(".cod-lobby-maker canvas")) {
+    if (Date.now() - begun > 30_000) throw new Error("The map maker does not open");
+    await act(() => new Promise((done) => setImmediate(done)));
+  }
   expect(await page.asked()).toMatchObject({ make: { seed: settingsOf(config, () => 0).seed } });
   await page.worker.hands();
   expect(page.view.city).not.toBeNull();

@@ -96,6 +96,7 @@ export async function keepCity(
   // Another city than the one they play in is of no use.
   if (city?.code !== code) return false;
   const bytes = await packLevel(city, { name: "Crime or Die", settings });
+  if (!(await goesOn())) return false;
   return keepLevel(code, bytes as Bytes);
 }
 

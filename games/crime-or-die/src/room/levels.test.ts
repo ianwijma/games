@@ -87,6 +87,19 @@ describe("the cities a device keeps", () => {
     expect(await keepCity(settings, "ZZZZZZ")).toBe(false);
     expect(await keptLevel("ZZZZZZ")).toBeNull();
   });
+  test("whenever they leave, nothing is kept after that", async () => {
+    let asked = 0;
+    expect(await keepCity(settings, city.code, async () => ++asked > 0)).toBe(true);
+    const times = asked;
+    // After the first step, and after the very last moment that it asks: the file is packed then.
+    for (const last of [1, times]) {
+      storage(new IDBFactory());
+      asked = 0;
+      expect(await keepCity(settings, city.code, async () => ++asked < last)).toBe(false);
+      expect(asked).toBe(last);
+      expect(await keptLevel(city.code)).toBeNull();
+    }
+  });
 });
 
 test("only a city of another version comes from a file", () => {
