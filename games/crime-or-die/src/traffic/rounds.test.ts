@@ -9,7 +9,7 @@ import { withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
 import { PATH } from "../map/types";
 import { Decks } from "./decks";
-import { BOATS, closerTo, Rounds as Real, type Rounder, shoreOf } from "./rounds";
+import { BOATS, closerTo, distanceTo, Rounds as Real, type Rounder, shoreOf } from "./rounds";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity(defaults());
@@ -32,7 +32,7 @@ const shores = city.islands.map(({ shore }): Poly => {
   return p;
 });
 
-test("which island is the closest one: the same answer as from all spots of all shores", () => {
+test("how far a shore is and which one is the closest: the same as from all spots of all shores", () => {
   const twelve = makeCity({
     ...defaults(),
     ...PRESETS.find((p) => p.name === "Twelve islands")?.settings,
@@ -43,12 +43,13 @@ test("which island is the closest one: the same answer as from all spots of all 
     const said = { yes: 0, no: 0 };
     for (const own of coasts) {
       const others = coasts.filter((o) => o !== own);
-      const quick = closerTo(own, others);
+      const [quick, away] = [closerTo(own, others), distanceTo(own.points)];
       const [x0, y0, x1, y1] = own.box;
       for (let k = 0; k < 400; k++) {
         const [x, y] = [rng.range(x0 - 250, x1 + 250), rng.range(y0 - 250, y1 + 250)];
         const far = (s: typeof own) =>
           Math.sqrt(Math.min(...s.points.map(([px, py]) => (px - x) ** 2 + (py - y) ** 2)));
+        expect(away(x, y), `${x}, ${y}`).toBe(far(own));
         // So many metres closer than to any other one: `OWN` there.
         const plain = others.every((o) => far(o) > far(own) + 18);
         expect(quick(x, y), `${x}, ${y}`).toBe(plain);

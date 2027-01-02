@@ -692,7 +692,7 @@ function closestIn(spots: Float64Array, i: number, j: number, size: number): Flo
   return Float64Array.from(near);
 }
 /** How far the closest of these spots is. A search for a way asks this some hundred thousand times. */
-function distanceTo(points: readonly [number, number][]): (x: number, y: number) => number {
+export function distanceTo(points: readonly [number, number][]): (x: number, y: number) => number {
   const all = Float64Array.from(points.flat());
   const [big, small] = [new Map<number, Float64Array>(), new Map<number, Float64Array>()];
   return (x, y) => {
