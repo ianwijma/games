@@ -50,3 +50,10 @@ From 2027-01-03:
     out the cities of saved worlds. It costs the space of one more city.
 24. **All improvements first, as soon as possible. After that the owner works on the jungle** (the whole plan). So number 7 makes only the
     base that others need, and nothing waits for a test on a phone. Written into: [building.md](building.md).
+25. **Speed first, plus what the jungle needs** (the whole plan; narrows row 24). So 4, 7e, 8 and 13 for speed, and 9 and 10 for the jungle.
+    Islands of every size (11), the second city (12) and the lands on the map (7d) are paused. Number 13 does not wait for those any more, which
+    replaces row 6. Written into: [building.md](building.md).
+26. **A save keeps no cut paths, for now** (number 9, storage). They are there while you play, also for who joins. After loading, the jungle is
+    whole again.
+27. **All cut paths grow shut every night,** with the other repairs (number 9). A path from a camp to a boat can stay once there are camps. Who
+    roams free has no nights, so there a path stays.

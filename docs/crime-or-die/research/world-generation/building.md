@@ -6,8 +6,9 @@ there. Why, with all numbers: [the report](README.md). The live page is `2g7qta8
 **What the owner decided** is in [decisions.md](decisions.md): read it first. In short: each task has a thread of its own, at most 4 on PopOS and
 4 on `ubuntu-devbox`, the lead merges, and a release is started by the owner only. The lead thread runs on `ubuntu-devbox`.
 
-**All improvements go in as soon as possible** (decision 24). After that the owner works on the jungle. So build what the next task needs, and
-leave looks and content to the owner.
+**Speed goes first, plus what the jungle needs** (decision 25): 4, 7e, 8, 9, 10 and 13. After that the owner works on the jungle. So build what
+the next task needs, and leave looks and content to the owner. **Paused:** 7d (`t3/world-gen-7d-maps`), 11 (PRs 781, 786 and 787) and the rest
+of 12 (`second-city.md` on `t3/world-gen-12c-second-city`).
 
 ## Questions and decisions
 

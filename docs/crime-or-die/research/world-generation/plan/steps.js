@@ -3,12 +3,12 @@
  * stands in `status.json`, and only the lead changes that.
  */
 (async () => {
-  /** Of a task: `building`, `review` or `done`, and its pull request. What is not in there is still to do. */
+  /** Of a task: `building`, `review`, `done` or `paused`, and its pull request. What is not in there is still to do. */
   const progress = await fetch("status.json")
     .then((r) => r.json())
     .then((s) => s.tasks)
     .catch(() => ({}));
-  const STATES = { building: "Being built", review: "In review", done: "Done" };
+  const STATES = { building: "Being built", review: "In review", done: "Done", paused: "Paused" };
   /**
    * The cards of each part of the page. Of a card: a short name for its link, what it is called, how big the work is, what it waits for,
    * what you notice, how it works, when it is done, what can go wrong, and what whoever builds it has to know.
