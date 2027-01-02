@@ -90,6 +90,8 @@ export class RoomPage {
   private past: Gone["list"] | null = null;
   /** The parts of the city that came in, and are not in the view yet. */
   private readonly comes = new Slices();
+  /** The coasts of a city came in, of this one or of the one before it. */
+  private hasCoasts = false;
   /** Which player this is. */
   me: string | null = null;
   /** Hears everything that happens, for whoever it is, right before the town on this page does. For what the screen says about it. */
@@ -132,6 +134,7 @@ export class RoomPage {
   }
   private *takes(step: Step, given?: Given): Generator<void> {
     yield* this.view.adds(step, given);
+    if (step.type === "coast") this.hasCoasts = true;
     if (step.type !== "done") return;
     const { flow } = this.view;
     if (flow) yield* readiesTown(flow, parkedIn, diceOf);
@@ -140,6 +143,16 @@ export class RoomPage {
   /** What is still on its way into this page is not waited for any more. */
   drop() {
     this.comes.stop();
+  }
+  /**
+   * A picture of all that came in, from above, for who waits until the city is whole. Nothing before its coasts are there, and nothing once it
+   * is whole: then the browser leaves the last one on the screen, and this page has its time for the first one in the street.
+   */
+  overlook(now: number) {
+    const { view } = this;
+    if (!this.hasCoasts || view.city) return;
+    view.showAll();
+    view.draw(now);
   }
   /** A whole city at once, out of a file. */
   open(city: City) {
