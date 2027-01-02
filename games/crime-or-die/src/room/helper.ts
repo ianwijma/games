@@ -46,7 +46,6 @@ export class Helper {
     fails: (why: string) => void = () => {},
   ): () => void {
     const asked: Asked = { n: ++this.last, job, hears, fails, dropped: false };
-    this.goes = false;
     this.waiting.push(asked);
     this.next();
     return () => this.drop(asked);
@@ -95,7 +94,12 @@ export class Helper {
     const next = this.waiting.shift();
     if (next) {
       this.now = next;
-      this.tell({ n: next.n, job: next.job });
+      try {
+        this.tell({ n: next.n, job: next.job });
+      } catch (error) {
+        // The browser starts no worker here, or cannot send this. The jobs behind it still get their turn.
+        this.over(next, error instanceof Error ? error.message : String(error));
+      }
     } else if (this.goes) this.ends();
     else if (this.worker && this.screens === 0) this.leaving = setTimeout(() => this.ends(), STAYS);
   }

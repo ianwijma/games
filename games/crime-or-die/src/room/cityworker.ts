@@ -60,11 +60,13 @@ async function make(settings: Settings, { says, goesOn, ms }: Turn) {
   }
 }
 
-async function open(file: Blob, { says, ms }: Turn) {
+async function open(file: Blob, { says, goesOn, ms }: Turn) {
   try {
     // Someone can pick a film of a few gigabytes. The first bytes already say that it is no level.
     checkStart(new Uint8Array(await file.slice(0, START).arrayBuffer()));
-    const level = await openLevel(new Uint8Array(await file.arrayBuffer()));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!(await goesOn())) return;
+    const level = await openLevel(bytes);
     says({ level, ms: ms() }, buffersIn(level.city));
   } catch (error) {
     // Whatever else goes wrong with a file is about reading it, and the browser says that its own way.
@@ -89,14 +91,15 @@ const giveWay = () =>
     port2.postMessage(null);
   });
 
-/** The job that was dropped last. */
-let dropped = 0;
+/** The job that was dropped, when that is the one it is at. */
+let dropped: number | null = null;
 
 scope.onmessage = async ({ data }) => {
   if ("drop" in data) {
     dropped = data.drop;
     return;
   }
+  dropped = null;
   const { n, job } = data;
   const start = performance.now();
   try {

@@ -3,6 +3,7 @@
  * is the same in one that made others before, and that a dropped job stops. With the pages that use it: `maker/making.test.tsx`.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { packLevel } from "../level/index";
 import { Assembly, makeCity } from "../map/generate";
 import { PRESETS } from "../map/presets";
 import { defaults, type Settings } from "../map/settings";
@@ -145,6 +146,23 @@ describe("who asks", () => {
     last().says({ n: last().n, over: true, error: "why" });
     expect([workers.length, codeOf(last())]).toEqual([2, "b"]);
   });
+  test("the browser starts no worker: everybody hears it, and who asks later gets another try", () => {
+    vi.stubGlobal(
+      "Worker",
+      class {
+        constructor() {
+          throw new Error("not here");
+        }
+      },
+    );
+    const fails = vi.fn();
+    helper.ask(jobOf("a"), vi.fn(), fails)();
+    helper.ask(jobOf("b"), vi.fn(), fails);
+    expect(fails.mock.calls).toEqual([["not here"], ["not here"]]);
+    vi.stubGlobal("Worker", Told);
+    helper.ask(jobOf("c"), vi.fn(), fails);
+    expect(codeOf(last())).toBe("c");
+  });
   test("it stays as long as a screen uses it, and a moment longer", () => {
     const [lobby, game] = [helper.stay(), helper.stay()];
     helper.ask(jobOf("a"), vi.fn());
@@ -188,6 +206,14 @@ describe("who asks", () => {
     helper.ask(jobOf("b"), vi.fn());
     last().says({ n: last().n, over: true });
     expect([workers.length, last().gone]).toEqual([2, false]);
+    // Somebody asks for something more before it went: it does that first, and goes then.
+    helper.ask(jobOf("c"), vi.fn());
+    helper.plays();
+    helper.ask(jobOf("d"), vi.fn());
+    last().says({ n: last().n, over: true });
+    expect([codeOf(last()), last().gone]).toEqual(["d", false]);
+    last().says({ n: last().n, over: true });
+    expect(last().gone).toBe(true);
   });
 });
 
@@ -231,16 +257,38 @@ describe("the worker", () => {
     expect(made.map((city) => city?.code)).toEqual(all.map((s) => makeCity(s).code));
     expect(made[4]).toEqual(made[0]);
   });
-  test("a dropped job stops after the step that it is at, and the next one is whole", async () => {
+  /** A message to a real worker: it comes in when nothing runs there, and not before. */
+  const sends = (data: ToWorker) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      void serves({ data });
+    };
+    port2.postMessage(null);
+  };
+  test("a dropped job stops before its end, and the next one is whole", async () => {
     hears = (m) => {
-      if (m.n === 1 && stepsIn(said).length === 2) void serves({ data: { drop: 1 } });
+      if (m.n === 1 && stepsIn(said).length === 1) sends({ drop: 1 });
     };
     await serves({ data: { n: 1, job: { make: SMALL } } });
-    expect(stepsIn(said).map((s) => s.type)).toEqual(["coast", "ground"]);
+    expect(stepsIn(said).map((s) => s.type)).not.toContain("done");
     expect(said.at(-1)).toEqual({ n: 1, over: true });
     said = [];
     await serves({ data: { n: 2, job: { make: SMALL } } });
     expect(cityIn(said)?.code).toBe(makeCity(SMALL).code);
+  });
+  test("a level that is dropped while its file is read is not opened", async () => {
+    const level = await packLevel(makeCity(SMALL), { name: "Small", settings: SMALL });
+    const open = new Blob([level as BlobPart]);
+    await serves({ data: { n: 1, job: { open } } });
+    expect(said).toEqual([
+      { n: 1, says: expect.objectContaining({ level: expect.anything() }) },
+      { n: 1, over: true },
+    ]);
+    said = [];
+    sends({ drop: 2 });
+    await serves({ data: { n: 2, job: { open } } });
+    expect(said).toEqual([{ n: 2, over: true }]);
   });
   test("a file that is no level: why, and that it is over", async () => {
     await serves({ data: { n: 1, job: { open: new Blob(["a film of a few gigabytes"]) } } });
