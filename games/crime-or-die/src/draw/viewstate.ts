@@ -124,6 +124,9 @@ export interface Things {
 export interface DrawnPart {
   ground: Layer;
   solids: Layer;
+  /** What grows there, and the shadows right below it: see `viewleaves.ts`. */
+  leaves: Layer;
+  shades: Layer;
   used: number;
 }
 /** What there is of another land: all of it from far away, and the pieces of it that are close by, by their square. */
@@ -167,6 +170,8 @@ export class Kit {
   /** One drop of rain or flake of snow. Its copies work out their own place. */
   drop!: Mesh;
   sheet!: WebGLTexture;
+  /** For the leaves of a forest. Null: nobody looked at one yet, and a city needs none of it. See `viewleaves.ts`. */
+  leaf: { program: Program; sheet: WebGLTexture } | null = null;
   looks!: WebGLTexture;
   landSheet!: WebGLTexture;
   wholeBox!: Shape;

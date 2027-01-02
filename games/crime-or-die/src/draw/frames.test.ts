@@ -83,7 +83,8 @@ describe("the order of a picture", () => {
     expect(GROUND.map((p) => p.name)).toEqual(ground);
     expect(PASSES.map((p) => p.name)).toEqual([
       ...["clears", ...ground, "deepens", "finds"],
-      ...["shadows", "rails", "smallThings", "houses", "boxes", "life", "words", "through"],
+      ...["shadows", "leafShades", "rails", "smallThings", "houses", "boxes", "life", "leaves"],
+      ...["words", "through"],
       ...["glows", "above", "shop", "carPark", "rain", "below", "ends"],
     ]);
   });

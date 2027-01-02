@@ -10,6 +10,7 @@
 import type { Pass } from "./frame";
 import { GROUND } from "./viewground";
 import { carPark, rain, shop } from "./viewinside";
+import { leafShades, leaves } from "./viewleaves";
 import { below } from "./viewmetro";
 import {
   above,
@@ -54,11 +55,13 @@ export const PASSES: readonly Pass[] = [
   deepens,
   finds,
   shadows,
+  leafShades,
   rails,
   smallThings,
   houses,
   boxes,
   life,
+  leaves,
   words,
   through,
   glows,
