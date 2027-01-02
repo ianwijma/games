@@ -76,6 +76,7 @@ test("who the police have when the day ends is at home that night, and walks out
     ["at the station", 1],
     ["in the back of their car", 0],
     ["in the back of their car", 1],
+    ["at home before the news of it comes", 1],
   ] as const) {
     const who = `${what}, player ${n}`;
     const on = open();
@@ -87,17 +88,21 @@ test("who the police have when the day ends is at home that night, and walks out
     for (const k of [0, 1]) round.goesOut(k);
     on.run(0.5);
     run.banked = run.quota;
+    const late = what === "at home before the news of it comes";
     if (what === "at the station") me.jailed();
-    else {
+    else if (!late) {
       const { x, y } = on.guest(n).hero;
       door.squad(on.town, "patrol", ["officer", "officer"], [x + 14, y, 0]);
       door.accuse(on.town, on.guest(n), 1);
       on.until("they have them", 20, () => me.law.cuffs && me.hero.rides !== null);
     }
-    expect(me.held, who).toBe(true);
+    expect(me.held, who).toBe(!late);
     run.until = on.room.live.time + 0.1;
     on.until("the night", 1, () => run.phase === "night");
     on.run(1);
+    if (late) on.guest(n).jailed();
+    // As long as it takes to wake up in a cell.
+    if (late) on.run(6);
     expect([me.held, me.hero.rides, me.inside === null], who).toEqual([false, null, false]);
     expect([on.guest(n).hero.rides, on.guest(n).law.cuffs], who).toEqual([null, false]);
     // Both stand where the next day begins. It does not come without them.
