@@ -406,6 +406,8 @@ export class TestWorker {
   private waiting: Said[] | null = null;
   /** The page wants nothing more of this job, and it did not stop yet. */
   dropped = false;
+  /** It still has something to do after the last piece, such as keeping the file. So it does not say that it is over. */
+  goesOn = false;
   private gone = false;
   private silent = false;
   private readonly number: number;
@@ -449,7 +451,10 @@ export class TestWorker {
       await this.says(structuredClone(data));
       if (this.silent) return;
       if (dropped && "says" in data) return this.says({ over: true });
-      if (this.waiting.length === 1) await this.says(this.waiting.pop() as Said);
+      if (this.waiting.length === 1) {
+        if (this.goesOn) return;
+        await this.says(this.waiting.pop() as Said);
+      }
     }
   }
   /** This comes in on the page. Nobody waits for what the page does with it, as in a browser. */
