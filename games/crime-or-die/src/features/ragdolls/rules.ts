@@ -424,8 +424,11 @@ export class Ragdolls implements Limps {
     }
   }
 
-  /** An explosion throws up who lies there already. They come down on about the same spot, and lie still again. */
-  blast(x: number, y: number, reach: number) {
+  /**
+   * An explosion throws up who lies there already. They come down on about the same spot, and lie still again. `h`: how high it went off. The
+   * deck of a bridge stops it (decision 600).
+   */
+  blast(x: number, y: number, reach: number, h = 0) {
     const shop = this.town.guests.find((g) => g.company?.covers(x, y))?.company ?? null;
     for (const b of this.all.values()) {
       const { doll } = b;
@@ -433,6 +436,8 @@ export class Ragdolls implements Limps {
       const [ex, ey] = [doll.x - x, doll.y - y];
       const far = Math.hypot(ex, ey) || 1;
       if (far >= reach) continue;
+      const lies = { x: doll.x, y: doll.y, h: doll.floor.z };
+      if (shop === null && this.town.floors.keepsApart({ x, y, h }, lies)) continue;
       if (doll.asleep) {
         if (this.awake >= MOST_AWAKE) continue;
         this.awake++;

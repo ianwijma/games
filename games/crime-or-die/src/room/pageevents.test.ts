@@ -338,13 +338,14 @@ describe("something to look at", () => {
     expect(makes({ k: "see", s: blast, car: 7 })).toEqual([
       ["show", blast],
       ["over", x, y, 8],
-      ["blasted", x, y, 6, wreck],
+      ["blasted", x, y, 6, wreck, 0, 0],
     ]);
     expect(wreck).toMatchObject({ damage: 100, fuse: -2 });
     expect(other.damage).toBe(0);
     // One that is not known here, and one that was no car.
-    expect(makes({ k: "see", s: blast, car: 99 }).at(-1)).toEqual(["blasted", x, y, 6, null]);
-    expect(makes({ k: "see", s: blast }).at(-1)).toEqual(["blasted", x, y, 6, null]);
+    const [unknown, rocket] = [{ k: "see", s: blast, car: 99 } as const, { ...blast, h: -4 }];
+    expect(makes(unknown).at(-1)).toEqual(["blasted", x, y, 6, null, 0, 0]);
+    expect(makes({ k: "see", s: rocket }).at(-1)).toEqual(["blasted", x, y, 6, null, 0, -4]);
     expect(mirror.loose).toHaveLength(2);
   });
 
@@ -377,6 +378,19 @@ describe("something to look at", () => {
     expect(thrown(7, { car: 7 })).toEqual([false, false]);
     expect(thrown(null, {})).toEqual([false, false]);
     expect(thrown(7, { of: "bo" })).toEqual([false, false]);
+  });
+  test("it does not throw the car that they drive over a bridge, when it went off below that (issue 476)", () => {
+    for (const [h, isThrown] of [
+      [0, true],
+      [-4, false],
+    ] as const) {
+      const { makes, me, numbered } = open();
+      vi.spyOn(me.town.flow.decks, "over").mockReturnValue({} as never);
+      const own = Object.assign(numbered(7), near(0, 0));
+      me.hero.car = own;
+      makes({ k: "see", s: { ...blast, h } });
+      expect((own.heft ?? null) !== null, `${h}`).toBe(isThrown);
+    }
   });
 
   test("out of the car that exploded they did not get by themselves, so nobody says so", () => {

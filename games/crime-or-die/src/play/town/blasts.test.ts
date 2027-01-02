@@ -10,7 +10,7 @@ import { type Bang, BOOM } from "../bang";
 import type { Guest } from "../guest";
 import type { Loose } from "../loose";
 import { CHAIN } from "./rubble";
-import { AT, away, BANG, blastTown, guest, MERROW, near6, SHIP, TURNS } from "./testblasts";
+import { AT, away, BANG, BOAT, blastTown, guest, MERROW, near6, SHIP, TURNS } from "./testblasts";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -137,7 +137,7 @@ test("without friendly fire a rocket only hurts who shot it, and a car that expl
     town.burst(AT, BANG, by, what);
     return [other, me].map((g) => vi.mocked(g.blasted).mock.calls);
   };
-  const [rocket, wreck] = [[[AT.x, AT.y, 8, null]], [[AT.x, AT.y, 8, car]]];
+  const [rocket, wreck] = [[[AT.x, AT.y, 8, null, 0, 0]], [[AT.x, AT.y, 8, car, 0, 0]]];
   expect(felt(me, null)).toEqual([rocket, rocket]);
   town.friendlyFire = false;
   expect(felt(me, null)).toEqual([[], rocket]);
@@ -465,7 +465,7 @@ test("what the army shoots leaves soldiers alone, and what a player shoots does 
   expect(hits(army, make(MERROW, 9))).toEqual([soldier, clerk]);
 });
 
-test("from a bridge it also reaches what stands on the street below it: only the traffic and the shops do not notice", () => {
+test("high in the air it also reaches what stands on the street below it: only the traffic and the shops do not notice", () => {
   const { town, make, walks, stands, unpark, kindle, hit } = start();
   const [parked, tree] = [stands(2, { what: "car" }), stands(2, { what: "tree" })];
   const car = make(MERROW, 2);
@@ -473,4 +473,62 @@ test("from a bridge it also reaches what stands on the street below it: only the
   town.burst({ ...AT, h: 6 }, BANG, null, null);
   expect([unpark.mock.calls, kindle.mock.calls]).toEqual([[[parked]], [[tree, null]]]);
   expect([car.damage, hit.mock.calls.map(([w]) => w)]).toEqual([100, [below, inside]]);
+});
+
+test("the deck of a bridge stops every bang, for everybody and everything, from both sides (issue 476)", () => {
+  const { town, flow, me, make, walks, stands, ...does } = start();
+  const over = vi.spyOn(flow.decks, "over").mockReturnValue({} as never);
+  const huge: Bang = { wrecks: 20, pushes: 40, spreads: true, pays: 0 };
+  /** All of it, at that height. What floats is always below. */
+  const all = (h: number) => {
+    Object.assign(me.hero, { h });
+    const bus = { kind: "car", vehicle: vehicleOf(MERROW), h, ...away(3) } as unknown as Body;
+    flow.bodies = [bus];
+    const car = make(MERROW, 3, 0.6, { h });
+    return { bus, car, who: walks(3, 0, { low: h }), parked: stands(3, { what: "car", h }) };
+  };
+  const [above, below] = [all(0), all(-4)];
+  flow.bodies = [above.bus, below.bus];
+  const [boat, ship] = [make(BOAT, 3, 0.6, { h: -3 }), make(SHIP, 3, 0.6, { h: -3 })];
+  const moored = stands(3, { what: "car", h: -1.1 });
+  for (const bang of [BANG, huge]) {
+    for (const [h, hits, water] of [
+      [0, above, []],
+      [-4, below, [boat]],
+    ] as const) {
+      const { unpark, outOfTraffic, hit, holed: hole, oil } = does;
+      for (const s of [unpark, outOfTraffic, hit, hole, oil]) s.mockClear();
+      for (const c of [above.car, below.car, boat]) c.damage = 0;
+      town.burst({ ...AT, h }, bang, null, null);
+      const what = `${h}, ${bang.pushes}`;
+      expect(outOfTraffic.mock.calls, what).toEqual([[hits.bus]]);
+      const people = hit.mock.calls.map(([w]) => w);
+      expect(people, what).toEqual([hits.who]);
+      const loose = [above.car, below.car, boat].filter((c) => c.damage > 0);
+      expect(loose, what).toEqual([hits.car, ...water]);
+      const kerbs = water.length > 0 ? [hits.parked, moored] : [hits.parked];
+      expect(unpark.mock.calls.flat(), what).toEqual(kerbs);
+      const holed = hole.mock.calls.map(([c]) => c);
+      expect(holed, what).toEqual(water.length > 0 ? [ship] : []);
+      expect(oil, what).toHaveBeenCalledTimes(water.length);
+      // Where it went off: whoever plays looks for themselves whether they are on the other side.
+      expect(vi.mocked(me.blasted).mock.lastCall?.slice(3), what).toEqual([null, 0, h]);
+    }
+  }
+  // A boat right beside a bridge lies below it too, and everybody hears that height. Far from any bridge it is where it is.
+  const beside = vi.spyOn(flow.decks, "beside");
+  for (const [isBeside, h] of [
+    [true, -3],
+    [false, -1.1],
+  ] as const) {
+    beside.mockReturnValue(isBeside);
+    town.burst({ ...AT, h: -1.1 }, BANG, null, make(BOAT, 0, 0.6, { h: -1.1 }));
+    expect(does.show.mock.lastCall?.[0]).toMatchObject({ kind: "blast", h });
+    expect(vi.mocked(me.blasted).mock.lastCall?.[5]).toBe(h);
+  }
+  // Without a bridge a big one in a drain reaches the street beside it, as before.
+  over.mockReturnValue(null);
+  for (const c of [above.car, below.car]) c.damage = 0;
+  town.burst({ ...AT, h: -4 }, huge, null, null);
+  expect([above.car, below.car].every((c) => c.damage > 0)).toBe(true);
 });

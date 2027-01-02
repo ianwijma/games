@@ -44,6 +44,9 @@ export interface Falls {
   vh: number;
 }
 
+/** Where something is, and how high above the street. */
+export type Spot = Pick<Falls, "x" | "y" | "h">;
+
 /** Metres above somebody from where it is a roof, and not what they stand on. */
 const HANGS = 1.6;
 
@@ -65,6 +68,42 @@ export class Floors {
     ];
     return over.some((s) => s.z > h + HANGS);
   }
+  /**
+   * Whether a deck keeps two spots apart: that of a bridge or a highway, or a floor of a car park. Then a bang at one of them does nothing at
+   * the other (decision 600). Not when the other is only further down the same deck, such as on its ramp.
+   */
+  keepsApart(a: Spot, b: Spot): boolean {
+    const [low, high] = a.h < b.h ? [a, b] : [b, a];
+    if (high.h - low.h <= APART) return false;
+    const isShut = [a, b].some(({ x, y }) =>
+      this.decksAt(x, y).some((z) => z > low.h + HANGS && z < high.h + STEP_UP),
+    );
+    return isShut && !this.leads(high, low);
+  }
+  /** How high every deck lies over the ground there. */
+  private decksAt(x: number, y: number): number[] {
+    const all = [
+      ...(this.decks.over(x, y) ? [STREET] : []),
+      ...(this.garages?.at(x, y)?.surfaces(x, y) ?? []),
+      ...(this.highways?.surfaces(x, y) ?? []),
+    ];
+    return all.map(({ z }) => z);
+  }
+  /** Whether somebody gets straight from one to the other over the floor, without a fall. */
+  private leads(from: Spot, to: Spot): boolean {
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const steps = Math.ceil(Math.hypot(dx, dy));
+    // From the floor below them: a rocket goes off a bit over it.
+    let z = this.at(from.x, from.y, from.h)?.z ?? from.h;
+    for (let k = 0; k <= steps; k++) {
+      const part = steps === 0 ? 0 : k / steps;
+      const floor = this.at(from.x + dx * part, from.y + dy * part, z);
+      if (!floor || z - floor.z > APART) return false;
+      z = floor.z;
+    }
+    return z - to.h <= APART;
+  }
+
   /** What carries you there when you are at height `h`. Null: a wall you cannot get up. */
   at(x: number, y: number, h: number): Surface | null {
     const low = this.hollows.at(x, y);

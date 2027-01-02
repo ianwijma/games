@@ -1,5 +1,5 @@
 /** What a ragdoll meets: walls and cars, others under it and over it, and the blood it leaves. See `rules.test.ts`. */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { STEP } from "../../drive/car";
 import { vehicleOf } from "../../drive/vehicles";
 import { pinsIn } from "../../map/testpins";
@@ -298,6 +298,18 @@ describe("on each other, over them and under them", () => {
     expect(asleep()).toEqual([false, true]);
     s.dolls.blast(9, 2, 8);
     expect(asleep()).toEqual([false, false]);
+  });
+
+  test("an explosion below a bridge leaves who lies on it alone (issue 476)", () => {
+    const s = paperStreet();
+    const w = lying(s, 2, 1);
+    const apart = vi.spyOn(s.floors, "keepsApart").mockReturnValue(true);
+    s.dolls.blast(0, 0, 8, -4);
+    expect(apart.mock.calls.map(([a, b]) => [a, b.h])).toEqual([[{ x: 0, y: 0, h: -4 }, 0]]);
+    expect(s.dolls.of(w)?.asleep).toBe(true);
+    apart.mockReturnValue(false);
+    s.dolls.blast(0, 0, 8);
+    expect(s.dolls.of(w)?.asleep).toBe(false);
   });
 
   test("an explosion wakes no more than may move", () => {

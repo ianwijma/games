@@ -272,6 +272,8 @@ An explosion on the street does more (feedback 273 to 275):
 | Who stands there   | Dies right behind it, and is cut behind it | Dies within some 5 metres, is cut behind it |
 | Fire in the shop   | Within 5 metres, 2 out of 5 times          | Within 20 metres, about half of the times   |
 
+- **The deck of a bridge stops it** (row 600), also a big one. On the bridge it only hits what is on it, and below it only what is
+  below. A highway on legs and the floors of a car park do the same. Down the same ramp it does reach. Everybody hears it.
 - **All of it counts for whoever caused it**, also when they stand a street away, and never for a friend who stands closer.
 - **One amount:** everything that one explosion after the other does is paid at once, when it is over. So the tenth person pays
   as much as the first one. See [what damage pays](day.md#what-damage-pays).

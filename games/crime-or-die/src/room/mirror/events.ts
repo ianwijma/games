@@ -80,16 +80,17 @@ export const EVENTS = {
     const { me } = page;
     page.show(e.s);
     if (e.s.kind !== "blast" || !me) return;
-    const { x, y, size } = e.s;
+    const { x, y, h, size } = e.s;
     const car = e.car === undefined ? undefined : page.byId.get(e.car);
     if (car) Object.assign(car, { damage: 100, fuse: -2 });
     if (car && me.hero.car === car) page.wheel = null;
     page.systems.shells.over(x, y, 8);
     // The rocket of a friend, while friendly fire is off.
     if (e.of !== undefined && e.of !== myself && !page.friendlyFire) return;
-    me.blasted(x, y, size, car ?? null);
-    // Only this page moves the car they drive, so only here the blast can throw it.
+    me.blasted(x, y, size, car ?? null, 0, h);
+    // Only this page moves the car they drive, so only here the blast can throw it. Not through the deck of a bridge (decision 600).
     const own = me.hero.car;
-    if (own && own !== car && hasHeft(own)) blast(own, x, y, size);
+    if (!own || own === car || !hasHeft(own)) return;
+    if (!me.town.floors.keepsApart({ x, y, h }, own)) blast(own, x, y, size);
   },
 } satisfies Partial<Happenings<ThisPage>>;

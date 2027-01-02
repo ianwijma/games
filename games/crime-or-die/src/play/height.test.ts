@@ -8,7 +8,7 @@ import { polyAt } from "../map/poly";
 import { defaults } from "../map/settings";
 import { type City, PATH } from "../map/types";
 import { Flow } from "../traffic/flow";
-import { TRUCK_RAMP } from "./height";
+import { Floors, TRUCK_RAMP } from "./height";
 import type { Loose } from "./loose";
 import type { Wish } from "./wish";
 import { World } from "./world";
@@ -135,6 +135,105 @@ describe("above and below the street", () => {
       if (++passed >= 4) break;
     }
     expect(passed).toBeGreaterThan(1);
+  });
+
+  test("a deck keeps what is on it and what is below it apart, and nothing else does (issue 476)", () => {
+    const flow = new Flow(city);
+    const floors = new Floors(flow.hollows, flow.decks);
+    let seen = 0;
+    for (const d of flow.decks.all) {
+      const [mx, my] = [d.x + (d.dx * d.long) / 2, d.y + (d.dy * d.long) / 2];
+      const [ux, uy] = [-d.dy, d.dx];
+      const at = (off: number, h: number) => ({ x: mx + ux * off, y: my + uy * off, h });
+      const beside = d.half + 3;
+      const [under, out] = [at(0, 0), at(beside, 0)].map(({ x, y }) => flow.hollows.at(x, y)?.z);
+      if (under === undefined || out === undefined || under > -2 || out > -2) continue;
+      seen++;
+      // From the deck to the drain below it and right beside it, and back.
+      for (const [off, h] of [
+        [0, under],
+        [beside, out],
+      ] as const) {
+        expect(floors.keepsApart(at(0, 0), at(off, h))).toBe(true);
+        expect(floors.keepsApart(at(off, h), at(0, 0))).toBe(true);
+      }
+      // Both on it, and both below it, on two sides of it.
+      expect(floors.keepsApart(at(-2, 0), at(2, 0))).toBe(false);
+      expect(floors.keepsApart(at(-beside, out), at(beside, out))).toBe(false);
+      // Without a bridge: from the drain to the edge of the street.
+      const far = at(60, 0);
+      if (!flow.decks.over(far.x, far.y)) {
+        expect(floors.keepsApart(far, { ...far, h: out })).toBe(false);
+      }
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
+
+  test("how far a deck is from somebody is measured, and not by squares of the map (issue 476)", () => {
+    const { decks } = new Flow(city);
+    let seen = 0;
+    for (const d of decks.all) {
+      const at = (off: number) => {
+        const [x, y] = [d.x + (d.dx * d.long) / 2, d.y + (d.dy * d.long) / 2];
+        return [x - d.dy * (d.half + off), y + d.dx * (d.half + off)] as const;
+      };
+      expect(decks.beside(...at(7.9), 8)).toBe(true);
+      // Not when another one is closer.
+      const isAlone = decks.all.every((o) => o === d || Math.hypot(o.x - d.x, o.y - d.y) > 400);
+      if (!isAlone) continue;
+      seen++;
+      expect(decks.beside(...at(8.1), 8)).toBe(false);
+      expect(decks.near(...at(8.1), 8)).toContain(d);
+      expect(decks.beside(...at(-d.half), 8)).toBe(true);
+      // Away from a corner, which can be a sharp one. It reaches three metres onto the land.
+      for (const [end, way] of [
+        [-3, -1],
+        [d.long + 3, 1],
+      ] as const) {
+        for (const off of [d.half, -d.half]) {
+          const along = end + off * d.skew;
+          const corner = [d.x + d.dx * along - d.dy * off, d.y + d.dy * along + d.dx * off];
+          // Straight on from the two edges there: along the deck, and along its end.
+          const [ex, ey] = [d.skew * d.dx - d.dy, d.skew * d.dy + d.dx];
+          const long = Math.hypot(ex, ey) * Math.sign(off);
+          const out = [d.dx * way + ex / long, d.dy * way + ey / long];
+          const size = Math.hypot(...(out as [number, number]));
+          const from = (far: number) =>
+            [0, 1].map((k) => (corner[k] ?? 0) + ((out[k] ?? 0) / size) * far) as [number, number];
+          expect(decks.beside(...from(7.9), 8)).toBe(true);
+          expect(decks.beside(...from(8.1), 8)).toBe(false);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  test("further down the same ramp nothing is in between, and between two floors there is (issue 476)", () => {
+    const none = { at: () => null, over: () => null } as never;
+    // A deck of twelve metres wide and six high, that comes down in thirty metres. And a second one over it.
+    const surfaces = (x: number, y: number) => {
+      if (Math.abs(y) > 6 || x < 0 || x > 70) return [];
+      const z = x < 40 ? 6 : 6 - (x - 40) / 5;
+      return [{ z, gx: 0, gy: 0 }, ...(x < 30 ? [{ z: 10, gx: 0, gy: 0 }] : [])];
+    };
+    const floors = new Floors(none, none, null, { surfaces } as never);
+    const on = (x: number, y: number, h: number) => ({ x, y, h });
+    for (const [what, a, b, isApart] of [
+      ["from the deck to the street below it", on(20, 0, 6), on(20, 0, 0), true],
+      ["to the street beside it", on(20, 5, 6), on(20, 9, 0), true],
+      ["down its ramp", on(40, 0, 6), on(55, 0, 3), false],
+      ["down its ramp, from two metres over it", on(40, 0, 8), on(55, 0, 3), false],
+      ["from two metres over the deck to the street", on(20, 0, 8), on(20, 9, 0), true],
+      ["down to where the ramp ends", on(55, 0, 3), on(72, 0, 0), false],
+      ["from the ramp to the street beside it", on(50, 5, 4), on(50, 9, 0), true],
+      ["under the ramp", on(50, 0, 0), on(50, 0, 4), true],
+      ["from one deck to the other", on(20, 0, 10), on(20, 0, 6), true],
+      ["somebody who jumps", on(20, 0, 7.4), on(20, 3, 6), false],
+      ["far away from any deck", on(200, 0, 9), on(200, 0, 0), false],
+    ] as const) {
+      expect(floors.keepsApart(a, b), what).toBe(isApart);
+      expect(floors.keepsApart(b, a), `${what}, and back`).toBe(isApart);
+    }
   });
 
   test("a car drives up the ramp of a truck, flies over the cab and lands", () => {

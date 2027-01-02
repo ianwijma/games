@@ -77,7 +77,7 @@ test("an explosion throws up who lies there, and then says why the others fly", 
   expect(told).toEqual([
     // From this size on pieces fly.
     ["wreckage", 10, 20, 5],
-    ["blast", 10, 20, 5],
+    ["blast", 10, 20, 5, 1],
     ["because", near, "blast"],
   ]);
   told.length = 0;

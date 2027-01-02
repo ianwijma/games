@@ -28,7 +28,7 @@ export function show(town: Town, s: Sight, _car?: Loose, _of?: Guest) {
     if (s.kind === "blast") {
       if (s.size >= STARS) mess.wreckage(x, y, s.size);
       const { ragdolls } = town.systems;
-      ragdolls.blast(x, y, s.size);
+      ragdolls.blast(x, y, s.size, h);
       for (const w of town.flow.people.walkers) {
         if (Math.hypot(w.x - x, w.y - y) < s.size) ragdolls.because(w, "blast");
       }

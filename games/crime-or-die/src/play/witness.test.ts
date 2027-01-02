@@ -499,6 +499,32 @@ describe("a blast beside them", () => {
     expect(blast(4)).toBe(3);
   });
 
+  test("not through the deck of a bridge, from above or from below, and they do hear it (issue 476)", () => {
+    const { me, hero, town, booms, hurt } = start();
+    const over = vi.spyOn(town.flow.decks, "over").mockReturnValue({} as never);
+    const goes = (h: number | undefined, self: object) => {
+      hurt.mockClear();
+      Object.assign(hero, { h: 0, swims: false, down: 0 }, self);
+      me.blasted(hero.x - 4, hero.y, 10, null, 0, h);
+      return hurt.mock.calls.length;
+    };
+    for (const [what, h, self, hurts] of [
+      ["on the bridge", 0, {}, 1],
+      ["below it", -4, {}, 0],
+      ["they are below it", 0, { h: -4 }, 0],
+      ["both below it", -4, { h: -4 }, 1],
+      ["they swim there", 0, { swims: true }, 0],
+      ["from a boat, and they swim", -3, { swims: true }, 1],
+      ["nobody says how high", undefined, { h: -4 }, 1],
+    ] as const) {
+      expect(goes(h, self), what).toBe(hurts);
+    }
+    expect(booms).toHaveBeenCalledTimes(7);
+    // Without a bridge there is nothing in between.
+    over.mockReturnValue(null);
+    expect(goes(0, { h: -4 })).toBe(1);
+  });
+
   test("not in a car, a train or a safehouse, nor in another shop", () => {
     const { me, hero, shop, booms, blast, seat } = start();
     const car = seat();

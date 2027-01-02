@@ -93,7 +93,11 @@ export class Decks {
     return list?.find((d) => covers(d, x, y, more)) ?? null;
   }
 
-  /** Every deck that comes within so many metres of a spot. */
+  /** Whether one really is over a spot, or less than so many metres beside it. */
+  beside(x: number, y: number, reach: number): boolean {
+    return this.near(x, y, reach).some((d) => covers(d, x, y, 0) || farFrom(d, x, y) < reach);
+  }
+  /** Every deck that can come within so many metres of a spot: by squares of the map, so some are further away. */
   near(x: number, y: number, reach: number): Deck[] {
     const out = new Set<Deck>();
     const cell = (v: number) => Math.floor(v / CELL);
@@ -106,6 +110,26 @@ export class Decks {
   }
 }
 
+/** Metres from a spot to the closest edge of a deck. */
+function farFrom(d: Deck, x: number, y: number): number {
+  const corners = [
+    [-ASHORE, -d.half],
+    [d.long + ASHORE, -d.half],
+    [d.long + ASHORE, d.half],
+    [-ASHORE, d.half],
+  ].map(([s = 0, off = 0]) => {
+    const along = s + off * d.skew;
+    return { x: d.x + d.dx * along - d.dy * off, y: d.y + d.dy * along + d.dx * off };
+  });
+  const edges = corners.map((a, k) => {
+    const b = corners[(k + 1) % 4] ?? a;
+    const [ex, ey] = [b.x - a.x, b.y - a.y];
+    const part = ((x - a.x) * ex + (y - a.y) * ey) / (ex * ex + ey * ey || 1);
+    const on = Math.max(0, Math.min(1, part));
+    return Math.hypot(a.x + ex * on - x, a.y + ey * on - y);
+  });
+  return Math.min(...edges);
+}
 function covers(d: Deck, x: number, y: number, more: number): boolean {
   const [px, py] = [x - d.x, y - d.y];
   const off = py * d.dx - px * d.dy;
