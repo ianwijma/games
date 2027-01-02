@@ -14,7 +14,7 @@
  */
 import type { House } from "../map/finder";
 import { floorOf } from "../map/floors";
-import { GRAIN, HOME, type Middle, middleNear } from "../map/middle";
+import { GRAIN, type Middle, middleNear } from "../map/middle";
 import { numberOf } from "../map/settings";
 import { heightAt } from "../map/terrain";
 import type { Sea } from "../play/sea";
@@ -45,18 +45,22 @@ interface Tells {
   veiled: boolean;
 }
 
-/** All places that some shaders were told, by the name that they have in there, and from where those count now. */
+/** The places that some shaders know, by the name that they have in there. */
 interface Spots {
-  from: Middle;
+  /** From where those count that they were told. Null: they were told nothing yet in this picture. */
+  from: Middle | null;
   readonly all: Map<string, (from: Middle) => void>;
+  /** What is new since something was drawn with them. That they still have to hear. */
+  readonly news: Map<string, (from: Middle) => void>;
 }
+const noSpots = (): Spots => ({ from: null, all: new Map(), news: new Map() });
 
 export class Frame {
   /** From where all lists count that are made again for this picture: what moves, the sea and the wakes. It is close to the camera. */
   readonly middle: Middle;
   private readonly told = new Map<Program, Spots>();
   /** Those of the shaders that are on now. */
-  private spots: Spots = { from: HOME, all: new Map() };
+  private spots = noSpots();
   /** How high the camera hangs. */
   readonly eye: number;
   /** All the land that can be seen. On a hill that is more than when it was flat. */
@@ -182,17 +186,26 @@ export class Frame {
     return numberOf(this.me.look, name) / 100;
   }
 
-  /** Tells the shaders that are on where something is. **Every place goes through this,** also one that a pass tells by itself. */
+  /**
+   * Tells the shaders that are on where something is. **Every place goes through this,** also one that a pass tells by itself. They hear it
+   * right before something is drawn: not earlier is it known from where that counts.
+   */
   readonly spot: TellSpot = (name, tell) => {
-    this.spots.all.set(name, tell);
-    tell(this.spots.from);
+    this.spots.news.set(name, tell);
   };
-  /** What is drawn next counts from there, so the shaders that are on have to know all places from there. */
+  /** What is drawn now counts from there, so the shaders that are on hear what they do not know yet, or not from there. */
   private countsFrom(from: Middle) {
     const { spots } = this;
-    if (from.x === spots.from.x && from.y === spots.from.y) return;
+    const { all, news } = spots;
+    const same = spots.from !== null && from.x === spots.from.x && from.y === spots.from.y;
+    for (const [name, tell] of news) {
+      all.set(name, tell);
+      if (same) tell(from);
+    }
+    news.clear();
+    if (same) return;
     spots.from = from;
-    for (const tell of spots.all.values()) tell(from);
+    for (const tell of all.values()) tell(from);
   }
 
   /** Has the card draw with these shaders from here on, and tells them all that is the same for everything in this part of the picture. */
@@ -203,10 +216,9 @@ export class Frame {
     const { terrain } = me.known;
     // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
     gl.useProgram(p.handle);
-    this.spots = this.told.get(p) ?? { from: this.middle, all: new Map() };
+    // What a pass told these shaders before, such as the waves, they still know.
+    this.spots = this.told.get(p) ?? noSpots();
     this.told.set(p, this.spots);
-    // What a pass told these shaders before, such as the waves, they still know. But maybe from somewhere else.
-    this.countsFrom(this.middle);
     spot("uEye", (m) => gl.uniform3f(p.at("uEye"), camera.x - m.x, camera.y - m.y, eye));
     spot("uFrom", (m) => gl.uniform2f(p.at("uFrom"), m.x / GRAIN, m.y / GRAIN));
     gl.uniform2f(p.at("uZoom"), eye / halfW, eye / halfH);

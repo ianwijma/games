@@ -7,7 +7,7 @@ import type { World } from "../play/world";
 import type { Inside } from "../shops/inside";
 import { nextDoor } from "../shops/nextdoor";
 import { garageSolids, nextFloor, rampSolids, shownFloor } from "./garage";
-import { dropMesh, makeMesh } from "./gl";
+import { dropMesh, type Mesh, makeMesh } from "./gl";
 import { restSolids, roomSolids } from "./room";
 import type { Solids } from "./solids";
 import { SOLID_FIELDS } from "./viewfields";
@@ -18,6 +18,9 @@ import type { Viewed } from "./viewstate";
  * took: a whole mall that burns is a lot of work for a phone.
  */
 const [AGAIN, SPARES] = [0.12, 25];
+
+const meshOf = (me: Viewed, { out }: Solids): Mesh =>
+  makeMesh(me.gl, out.done(), SOLID_FIELDS, me.kit.box, out.from);
 
 /** How high the floor of a shop lies: that of its door. */
 export function levelOf(me: Viewed, { unit: u, room }: Inside): number {
@@ -40,8 +43,7 @@ function surround(me: Viewed) {
   if (!shop || of === null) return;
   const { house } = shop.unit;
   const design = me.city?.islands[house.island]?.buildingKind[house.index] ?? 0;
-  const data = restSolids(shop, beside, design, levelOf(me, shop)).out.done();
-  me.indoors.rest = { of, mesh: makeMesh(me.gl, data, SOLID_FIELDS, me.kit.box) };
+  me.indoors.rest = { of, mesh: meshOf(me, restSolids(shop, beside, design, levelOf(me, shop))) };
 }
 export function park(me: Viewed, play: World | null) {
   const garage = play?.garage ?? null;
@@ -73,7 +75,7 @@ export function park(me: Viewed, play: World | null) {
     used.add(key);
     let mesh = me.indoors.parkParts.get(key);
     if (!mesh) {
-      mesh = makeMesh(me.gl, make().out.done(), SOLID_FIELDS, me.kit.box);
+      mesh = meshOf(me, make());
       me.indoors.parkParts.set(key, mesh);
     }
     return { mesh, on, seen };
@@ -134,9 +136,9 @@ export function enter(me: Viewed, play: Pick<World, "inside" | "hole" | "shops">
     const broken = shop.broken.length + shop.scorched.length;
     if (old && (old.broken === broken || me.moment - old.since < old.waits)) continue;
     const began = performance.now();
-    const data = roomSolids(shop, levelOf(me, shop)).out.done();
+    const solids = roomSolids(shop, levelOf(me, shop));
     if (old) dropMesh(me.gl, old.mesh);
-    const mesh = makeMesh(me.gl, data, SOLID_FIELDS, me.kit.box);
+    const mesh = meshOf(me, solids);
     const waits = Math.max(AGAIN, ((performance.now() - began) / 1000) * SPARES);
     me.indoors.rooms.set(key, { mesh, broken, since: me.moment, waits });
     break;

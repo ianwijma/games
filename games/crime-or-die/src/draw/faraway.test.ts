@@ -6,12 +6,16 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { GRAIN, HOME, type Middle } from "../map/middle";
 import { defaults } from "../map/settings";
+import { SWELLS } from "../play/sea";
 import { PLAIN } from "../play/testspot";
-import { type Bounds, makeMesh } from "./gl";
+import { rampSolids } from "./garage";
+import { type Bounds, boundsIn, makeMesh } from "./gl";
 import { steps } from "./skyshaders";
+import { SOLID_BYTES } from "./solids";
 import { type Picture, Studio } from "./testview";
 import { friend, parking } from "./testworlds";
-import { GROUND_FIELDS, SOLID_FIELDS } from "./viewfields";
+import { BUILDING_FIELDS, GROUND_FIELDS, SOLID_FIELDS } from "./viewfields";
+import type { Patch } from "./viewstate";
 import { Waves } from "./water";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
@@ -108,15 +112,29 @@ describe("what counts from somewhere else", () => {
     const { view } = studio;
     const other: Middle = { x: 8 * GRAIN, y: 7 * GRAIN };
     const { gl, kit, laid, camera } = view;
-    const coast = makeMesh(gl, new Uint8Array(36), GROUND_FIELDS, undefined, other);
-    const stone = makeMesh(gl, new Uint8Array(44), SOLID_FIELDS, kit.box, other);
-    // Between those of the city, so there is something after it too.
-    laid.coasts.unshift({ mesh: coast, bounds: AROUND });
-    laid.bigs.unshift({ mesh: stone, bounds: AROUND });
-    laid.coasts.push({ mesh: makeMesh(gl, new Uint8Array(36), GROUND_FIELDS), bounds: AROUND });
-    laid.bigs.push({
-      mesh: makeMesh(gl, new Uint8Array(44), SOLID_FIELDS, kit.box),
-      bounds: AROUND,
+    const coastOf = (from = HOME) =>
+      makeMesh(gl, new Uint8Array(36), GROUND_FIELDS, undefined, from);
+    const stoneOf = (from = HOME) => makeMesh(gl, new Uint8Array(44), SOLID_FIELDS, kit.box, from);
+    const houseOf = (from = HOME) =>
+      makeMesh(gl, new Uint8Array(48), BUILDING_FIELDS, kit.box, from);
+    const [coast, stone, house] = [coastOf(other), stoneOf(other), houseOf(other)];
+    // Between two of the city, so there is something before it and after it.
+    const born = Number.NEGATIVE_INFINITY;
+    const lists = [
+      { list: laid.coasts, now: [coastOf(), coast, coastOf()] },
+      { list: laid.bigs, now: [stoneOf(), stone, stoneOf()] },
+      { list: laid.buildings, now: [houseOf(), house, houseOf()] },
+    ].map(({ list, now }) => {
+      const were = list.splice(0);
+      (list as Patch[]).push(...now.map((mesh) => ({ mesh, bounds: AROUND, born })));
+      return () => void (list as Patch[]).splice(0, list.length, ...(were as Patch[]));
+    });
+    // Somebody drove a hole into a house.
+    const bite = { x: SEA.x + 3, y: SEA.y - 2, dir: 1, long: 3, wide: 2, high: 3, through: false };
+    Object.defineProperty(view.live, "bites", {
+      get: () => [bite],
+      set: () => {},
+      configurable: true,
     });
 
     // What each program knows, and what of that it knew when something was drawn.
@@ -152,22 +170,39 @@ describe("what counts from somewhere else", () => {
         },
       });
     }
+    // Two pictures: what the first one leaves behind may not show in the second.
+    studio.shoot();
     studio.shoot();
     Object.assign(gl, real);
-    for (const list of [laid.coasts, laid.bigs]) {
-      list.shift();
-      list.pop();
-    }
+    Object.defineProperty(view.live, "bites", { value: [], writable: true, configurable: true });
+    for (const back of lists) back();
 
     const { x: seenX, y: seenY } = view.play?.hero ?? camera;
-    let [elsewhere, atHome] = [0, 0];
-    for (const { of, array: which, told: knew } of drawn) {
+    const sea = view.play?.town.sea;
+    const wave = SWELLS[sea?.awake[0] ?? -1];
+    if (!sea || !wave) throw new Error("no waves");
+    const elsewhere: string[] = [];
+    let [atHome, waves, bites] = [0, 0, 0];
+    // Only the last picture: in the first one the boat was somewhere else.
+    for (const { of, array: which, told: knew } of drawn.slice(drawn.length / 2)) {
       // The rain works out its own places.
       if (of === "FALL") continue;
-      const isOther = which === coast.array || which === stone.array;
+      const isOther = [coast, stone, house].some((m) => m.array === which);
       const from = isOther ? other : HOME;
-      if (isOther) elsewhere++;
+      if (isOther) elsewhere.push(of);
       else atHome++;
+      if (of === "GROUND") {
+        const [kx = 0, ky = 0, begins = 0] = knew.get("uSwell[0]") ?? [];
+        // Where this wave is at home, however far that is from where it was told.
+        const home = begins - kx * from.x - ky * from.y;
+        expect(Math.sin(home), of).toBeCloseTo(Math.sin(wave.at - wave.om * sea.now), 6);
+        waves++;
+      }
+      if (of === "BUILDING") {
+        const [bx = 0, by = 0] = knew.get("uBites[0]") ?? [];
+        expect([bx + from.x, by + from.y], of).toEqual([bite.x, bite.y]);
+        bites++;
+      }
       const [ex = 0, ey = 0] = knew.get("uEye") ?? [];
       expect([ex + from.x, ey + from.y], of).toEqual([camera.x, camera.y]);
       if (knew.has("uFrom")) {
@@ -182,9 +217,20 @@ describe("what counts from somewhere else", () => {
       if (reach > 0) expect([sx + from.x, sy + from.y], of).toEqual([seenX, seenY]);
       else expect([sx, sy], of).toEqual([0, 0]);
     }
-    // The coast once, the stone and its shadow. What they look through is drawn a second time, and that is the stone again.
-    expect(elsewhere).toBeGreaterThanOrEqual(3);
-    expect(atHome).toBeGreaterThan(5);
+    for (const of of ["GROUND", "SOLID", "BUILDING"]) expect(elsewhere).toContain(of);
+    expect(elsewhere.join()).toContain("SHADOW");
+    expect([atHome > 10, waves > 3, bites >= 3]).toEqual([true, true, true]);
+  });
+
+  test("a building and all that is in it count from a middle close to it", () => {
+    const [x, y] = [FAR + 300, 20];
+    const house = { x, y, ux: 1, uy: 0, width: 40, depth: 30 };
+    const garage = { house, a0: 5, a1: 20, strip: 6, storey: 3, floors: 2 };
+    const ramp = { ...garage, toMap: (a: number, b: number) => [x + a, y + b] };
+    const { out } = rampSolids(ramp as never, 0, 0);
+    expect(out.from).toEqual({ x: FAR, y: 0 });
+    const { x0, x1 } = boundsIn(out.done(), SOLID_BYTES);
+    expect([x0 > 250, x1 < 350]).toEqual([true, true]);
   });
 
   test("a pattern that does not fit in the steps of a middle is refused, or there would be a seam in the sea", () => {

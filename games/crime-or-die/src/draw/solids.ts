@@ -2,7 +2,7 @@
  * Coloured boxes and beams with a real height: cranes, containers, ships, the towers and cables of a
  * bridge. Everything is one box, stretched between two ends that may differ in height.
  */
-import type { Middle } from "../map/middle";
+import { HOME, type Middle } from "../map/middle";
 import { Packer, type Tile } from "./gl";
 
 export type Colour = readonly [number, number, number];
@@ -44,7 +44,13 @@ export class Solids {
   readonly out = new Packer();
   /** How high the ground is under the thing that is being built. */
   private base = 0;
-  constructor(private readonly ground: (x: number, y: number) => number = () => 0) {}
+  /** `from`: where its lists count from. For a thing that may be far from home, a middle close to it. */
+  constructor(
+    private readonly ground: (x: number, y: number) => number = () => 0,
+    from = HOME,
+  ) {
+    this.countsFrom(from);
+  }
   private x = 0;
   private y = 0;
   private dx = 1;

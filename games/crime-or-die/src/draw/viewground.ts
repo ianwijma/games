@@ -9,7 +9,7 @@
  * - **The car park they are in is still that of the picture before.** `enliven` puts the new one in `indoors`, and that comes after all
  *   this. So `begin` tells the ground the old one, and the houses the new one. It always did. Do not put it in the `Frame` to "repair" that.
  */
-import type { Middle } from "../map/middle";
+import { HOME, type Middle } from "../map/middle";
 import { numberOf } from "../map/settings";
 import { RIDES } from "./enliven";
 import type { Frame, Pass } from "./frame";
@@ -104,7 +104,8 @@ const torn: Pass = (me, f) => {
   if (play && planks && holes.length > 0) {
     const { ground: under } = play.town;
     const { wakePack } = me.drawn;
-    wakePack.from = f.middle;
+    // From where the deck counts that is round it, or the grain of the wood would not go on.
+    wakePack.from = HOME;
     const open = holeMesh(wakePack, holes, planks, (x, y) => under.isRiver(x, y));
     me.refill(me.drawn.torn, wakePack, 12);
     f.begin(me.kit.programs.ground);

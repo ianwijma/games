@@ -42,8 +42,8 @@ export function makeProgram(gl: WebGL2RenderingContext, vertex: string, fragment
 }
 
 /**
- * Tells a shader where something is: now, and again each time that what it draws counts from somewhere else. `name`: what the shader calls
- * it. What is told later under the same name takes the place of it. `Frame` has the one that everybody uses.
+ * Tells a shader where something is: before it draws the next thing, and again each time that what it draws counts from somewhere else.
+ * `name`: what the shader calls it. What is told later under the same name takes the place of it. `Frame` has the one that everybody uses.
  */
 export type TellSpot = (name: string, tell: (from: Middle) => void) => void;
 
