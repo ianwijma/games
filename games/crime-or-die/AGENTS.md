@@ -92,7 +92,7 @@ A folder imports from the rows above it, never from a row below.
   it with `with: "lists"` (for who draws it) or `with: "harbours"`, and give it to `CityView.adds` or `withQuays`. Without that the page makes
   it itself, as `revive` does. What has to stay on the page goes in bites: a generator, as in `map/bites.ts`, that `draw/slices.ts` runs.
   So a new thing that looks at the whole city goes in one of three places: `traffic/ready.ts` when a `Flow` needs it, `play/ready.ts` when a
-  town does, and `readiesAt` in `room/page.ts` when only the first picture round a spot asks for it.
+  town does, and `room/arrival.ts` when only the first picture round a spot asks for it.
 - **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
   `designer`, though the rest of `room` may.
 - **Tests and test helpers are not in this table.** Some tests in low folders look at what is drawn, and take that from

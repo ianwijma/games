@@ -18,12 +18,12 @@ import type { City, Step } from "../map/types";
 import { armOf, isThrown } from "../people/arms";
 import { homesOf } from "../play/homes";
 import type { Stats } from "../play/lives";
-import { CLOSE } from "../play/nearby/close";
 import { readiesTown } from "../play/ready";
 import { mix, mixTurn, type Sample, Track } from "../play/track";
 import { World } from "../play/world";
 import { densOf } from "../shops/den";
 import type { Unit } from "../shops/unit";
+import { readiesAt } from "./arrival";
 import { besideHome } from "./city";
 import { hourAt, TICK } from "./clock";
 import type { Gone, Head } from "./head";
@@ -56,31 +56,6 @@ export const COLOURS: readonly Colour[] = [
 
 /** Seconds after a shot that somebody still leans out of the window of their car. */
 const LEANS = 0.7;
-
-/** Metres round somebody in which the first picture looks for boats, at least: see `begin` in `features/boats/rules.ts`. */
-const SEES = 150;
-/** What the first picture of somebody who comes in there asks for: the boats round that island, and who buys what you stole. */
-export function* readiesAt(town: Mirror, x: number, y: number): Generator<void> {
-  const { flow, stands } = town;
-  yield* flow.rounds.workAt(x - SEES, y - SEES, x + SEES, y + SEES);
-  yield* town.systems.dealers.finds();
-  yield;
-  for (const asks of FIRST) yield void asks(town, x, y);
-  // The houses, and the shops that are open and that somebody sees into.
-  for (const h of flow.finder.housesIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
-    stands.wallsOf(h);
-    yield;
-    for (const u of stands.unitsOf(h)) yield void stands.roomIn(u);
-  }
-}
-/** Small things that are worked out once for a town, or for a spot. Together they are longer than a picture. */
-const FIRST: readonly ((town: Mirror, x: number, y: number) => unknown)[] = [
-  ({ sea }) => sea.shelter,
-  ({ systems }) => systems.jobs.givers,
-  ({ waterDoors }) => waterDoors,
-  ({ stands }, x, y) => stands.kerbsNear(x, y),
-  ({ stands }, x, y) => stands.panelsNear(x, y),
-];
 
 interface Mate {
   track: Track<Sample & Seen>;
