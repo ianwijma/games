@@ -1,6 +1,6 @@
 "use client";
 import { CardBack, GameOver, type GameProps } from "@games/react";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { COLOR_SHAPE, COLOR_VAR, OhnoCard, type Shape, ShapeIcon } from "./Card";
 import "./ohno.css";
 import { Scoreboard } from "./Scoreboard";

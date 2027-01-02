@@ -6,6 +6,7 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import type { Inside } from "../shops/inside";
+import { GUN } from "../shops/lawconsts";
 import type { Point } from "../shops/spots";
 import { Flow } from "../traffic/flow";
 import { PLAIN } from "./testspot";
@@ -234,15 +235,23 @@ describe("in a police station", () => {
     // Nobody can stand there for ever, and this is not about how long.
     const hurt = vi.spyOn(world, "hurt").mockImplementation(() => {});
     const seen = vi.spyOn(fight, "seen");
-    let least = Number.POSITIVE_INFINITY;
+    let [least, most] = [Number.POSITIVE_INFINITY, 0];
     for (let t = 0; t < 25; t += 0.1) {
       run(0.1);
       const at = s.toRoom(world.hero.x, world.hero.y);
-      for (const p of s.people) {
-        if ((p.duty?.aims ?? 0) > 0) least = Math.min(least, Math.hypot(p.a - at.a, p.b - at.b));
-      }
-      expect(s.people.filter((p) => (p.duty?.aims ?? 0) > 0).length).toBeLessThanOrEqual(2);
+      const far = (p: Point) => Math.hypot(p.a - at.a, p.b - at.b);
+      // All of them heard it, also at the other end of the building.
+      if (t === 0) s.alert(at, true);
+      const after = s.people.filter((p) => (p.duty?.hunts ?? 0) > 0 && p.down <= 0);
+      const aims = after.filter((p) => (p.duty?.aims ?? 0) > 0);
+      least = Math.min(least, ...aims.map(far));
+      most = Math.max(most, aims.length);
+      // Who sees them from that close has a gun out. Nobody comes to stand beside them, as for an arrest (feedback 367).
+      const idle = after.filter((p) => !aims.includes(p) && far(p) < GUN.far && s.sees(p, at));
+      expect(idle.length, `after ${t.toFixed(1)} s`).toBe(0);
     }
+    // On the street they all shoot too (decision 421).
+    expect(most).toBeGreaterThan(4);
     expect(seen.mock.calls.length).toBeGreaterThan(8);
     expect(hurt.mock.calls.length).toBeGreaterThan(0);
     // They miss a lot.
@@ -311,7 +320,8 @@ describe("in a police station", () => {
         }
         // And they do get there: standing still is no way to stay out of a wall.
         const hunts = s.people.filter((p) => (p.duty?.hunts ?? 0) > 0 && p.down <= 0);
-        const came = hunts.filter((p) => (begun.get(p) ?? 0) > 9 && far(p) < 7);
+        // Who sees them from there stands still and shoots.
+        const came = hunts.filter((p) => (begun.get(p) ?? 0) > 13 && far(p) < GUN.far + 1);
         expect(came.length, `${name}, ${a}, ${b}`).toBeGreaterThan(3);
         expect(hunts.filter((p) => far(p) > 12).length, `${name}, ${a}, ${b}`).toBeLessThan(3);
       }

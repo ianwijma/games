@@ -45,23 +45,20 @@ export function holdsOn(inside: ThisShop, at: Point): boolean {
   );
 }
 /**
- * One step of `dt` seconds in which those who go after somebody shoot at them, as on the street (feedback 197): no more
- * than `many` at the same time. Which of them shoot now.
+ * One step of `dt` seconds in which those who go after somebody shoot at them, as on the street (feedback 197): every one who sees them
+ * from close enough, or the others would come to stand beside them as for an arrest (feedback 367). Which of them shoot now.
  */
-export function shoots(inside: ThisShop, at: Point, dt: number, many: number): Person[] {
+export function shoots(inside: ThisShop, at: Point, dt: number): Person[] {
   inside.shift.range = GUN.keeps;
   const now: Person[] = [];
-  let busy = 0;
-  // Whoever has a gun out already goes on.
-  const all = inside.people.filter(hasDuty).sort((p, q) => q.duty.aims - p.duty.aims);
-  for (const p of all) {
+  for (const p of inside.people) {
+    if (!hasDuty(p)) continue;
     const { duty } = p;
-    const free = duty.hunts > 0 && duty.hold <= 0 && p.down <= 0 && busy < many;
+    const free = duty.hunts > 0 && duty.hold <= 0 && p.down <= 0;
     if (!free || Math.hypot(p.a - at.a, p.b - at.b) > GUN.far || !inside.sees(p, at)) {
       duty.aims = 0;
       continue;
     }
-    busy++;
     [duty.aims, duty.shot] = [duty.aims + dt, duty.shot - dt];
     if (duty.aims < GUN.draws || duty.shot > 0) continue;
     duty.shot = GUN.every * (0.8 + inside.rng.next() * 0.5);
