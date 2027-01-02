@@ -299,6 +299,20 @@ describe("officers in a station", () => {
       expect(p.a).toBeLessThan(A + 1);
     }
   });
+  test("go all the way to a corner when the next one is not in sight before that (feedback 366)", () => {
+    // The wall ends a few centimetres before the corner, and they begin seven centimetres from that.
+    const wall = { a0: A + 2, a1: A + 2.3, b0: 0, b1: B + 1.27 };
+    const corners = [A + 2.6, A + 1.7].map((a) => ({ a, b: B + 1.3 }));
+    const way = (from: Point, to: Point) => [from, ...corners, to];
+    const s = paperShop({
+      hall: { crew: [works("officer", A + 2.6, B + 1.23)], more: { way } },
+      walls: [wall],
+    });
+    const [p] = who.crew(s) as [Worker];
+    p.duty.hunts = 14;
+    run(s, 1.5, () => expect(s.sees(p, p)).toBe(true), { a: A, b: B });
+    expect(p.a).toBeLessThan(A + 1);
+  });
   test("make room after they walked, and not before", () => {
     // In one step the second one walks up to 0.7 metres from the first. Where they stood before, neither was in the way.
     const walks = 5.4 * STEP;

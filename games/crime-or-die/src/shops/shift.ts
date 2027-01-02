@@ -164,9 +164,13 @@ export class Shift {
       facing(p, ha / far, hb / far, dt);
       return;
     }
-    const there = (q: Point | undefined) => q && Math.hypot(q.a - p.a, q.b - p.b) < 0.1;
     const ahead = () => {
-      while (p.path.length > 1 && there(p.path[0])) p.path.shift();
+      for (let [q, after] = p.path; q && after; [q, after] = p.path) {
+        const off = Math.hypot(q.a - p.a, q.b - p.b);
+        // Close enough, but round the post of a door the last centimetres count.
+        if (off >= 0.1 || (off > 0.01 && !this.clear(p, after))) break;
+        p.path.shift();
+      }
       return p.path[0] ?? hero;
     };
     let next = ahead();
