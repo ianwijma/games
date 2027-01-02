@@ -10,34 +10,35 @@
  * It knows nothing about drawing, so the game can run it as it is.
  */
 import { type Rgb, TRAILERS, type Vehicle } from "../drive/vehicles";
-import { type Finder, finderOf } from "../map/finder";
+import type { Finder } from "../map/finder";
 import { hash, Rng, unit } from "../map/num";
 import type { ZoneName } from "../map/settings";
 import { DIRT_ROAD } from "../map/trails";
 import type { City } from "../map/types";
-import { Carts } from "../shops/carts";
+import type { Carts } from "../shops/carts";
 import { type Area, together, wider, within } from "./areas";
 import { board, layWay, nextPhase, wayOf } from "./boarding";
 import { Body, busId, type Obstacle, type Phase, type Piece, type Service, type Way } from "./body";
 import { type Blaze, Brigade } from "./brigade";
 import { Crowd } from "./crowd";
-import { Decks } from "./decks";
-import { Ferries } from "./ferries";
+import type { Decks } from "./decks";
+import type { Ferries } from "./ferries";
 import { fill, populate } from "./filling";
 import { Freight } from "./freight";
-import { Hollows } from "./hollows";
+import type { Hollows } from "./hollows";
 import { type Crossing, Junctions, type Light, lightOf } from "./junctions";
 import type { Junction, Lane, Stretch, Turn } from "./lanes";
 import { type Dot, Line } from "./line";
-import { Overpasses } from "./overpasses";
+import type { Overpasses } from "./overpasses";
 import { BUSY, LONGEST, PACE, SPEED, TICK } from "./pace";
 import { People } from "./people";
+import { readyFor } from "./ready";
 import { Rescue, type Route } from "./rescue";
-import { Roads } from "./roads";
-import { Rounds } from "./rounds";
+import type { Roads } from "./roads";
+import type { Rounds } from "./rounds";
 import { detour, dispatch, joins, turnOff } from "./sending";
 import type { Walker } from "./walker";
-import { Works } from "./works";
+import type { Works } from "./works";
 
 /** Metres round the screen where everything still drives. */
 const ROUND = 90;
@@ -127,21 +128,22 @@ export class Flow {
     readonly city: City,
     readonly services: Service[] = [],
   ) {
-    this.roads = new Roads(city);
-    this.finder = finderOf(city);
+    const ready = readyFor(city);
+    this.roads = ready.roads;
+    this.finder = ready.finder;
+    this.decks = ready.decks;
+    this.highways = ready.highways;
+    this.hollows = ready.hollows;
+    this.works = ready.works;
+    this.rounds = ready.rounds;
+    this.ferries = ready.ferries;
+    this.carts = ready.carts;
     this.seed = hash(city.thingSeed, 90, 1, 1);
     this.rng = new Rng(this.seed, 91);
     this.people = new People(this);
     this.rescue = new Rescue(this);
     this.brigade = new Brigade(this);
-    this.decks = new Decks(city);
-    this.highways = new Overpasses(city);
-    this.hollows = new Hollows(city);
-    this.works = new Works(city, this.finder, this.hollows);
     this.freight = new Freight(this);
-    this.rounds = new Rounds(city, this.finder, this.decks);
-    this.ferries = new Ferries(city);
-    this.carts = new Carts(city, this.finder);
     this.lines = services.flatMap((s) => s.legs.map((_, leg): [Service, number] => [s, leg]));
   }
 
