@@ -4,7 +4,10 @@
  *
  * **The land decides, and a town is built to fit.** It asks nothing back: where the gates are is known before anybody builds a town.
  */
-import type { Filed } from "../jungle/net";
+import type { LandPlan } from "../land";
+import type { Coast } from "../landform/coast";
+import type { Lines } from "../landform/flat";
+import type { Rivers } from "../landform/rivers";
 import type { TownGate } from "../towngate";
 
 export interface PlannedTown {
@@ -21,23 +24,19 @@ export interface PlannedTown {
   readonly gates: readonly TownGate[];
 }
 
-/** Lines over the land with a width: its rivers, its roads and its railway. */
-export interface Lines {
-  /** x, y and half the width at every point of all lines, from the middle of the land. */
-  readonly points: Float64Array;
-  /** The first point of every line, and behind the last one how many points there are. */
-  readonly starts: Uint32Array;
-  /** By the cells of the net the points where a piece of a line begins. */
-  readonly near: Filed;
-}
-/** Roads or a railway. Each line begins and ends right on a gate, or at the coast. */
+/**
+ * Roads or a railway: lines with a width, from the middle of the land. Each begins and ends right on a gate, or at the coast. Two roads can leave
+ * a town by the same gate and run on together for a while, until one of them turns off.
+ */
 export interface Ways extends Lines {
   /** Four numbers for each line: the number of its first town and of the gate there, and then the same of its last town. -1: at the coast. */
   readonly ends: Int16Array;
 }
 
-/** What a land has between its coast and its hills. */
-export interface Settled {
+/** The plan of a wild land. */
+export interface WildPlan extends LandPlan {
+  readonly coast: Coast;
+  readonly rivers: Rivers;
   readonly towns: readonly PlannedTown[];
   readonly roads: Ways;
   readonly rails: Ways;
