@@ -110,7 +110,7 @@ export class RoomPage {
   }
   /** The same city, and how it looks by this link: a page can begin with a city before the owner's device said all of it. */
   looks(map: string): Settings {
-    this.settings = {...defaults(), ...fromQuery(map).settings };
+    this.settings = { ...defaults(), ...fromQuery(map).settings };
     this.view.look = { ...this.settings, "day-length": 0 };
     this.flashes = this.view.flashes;
     return this.settings;
