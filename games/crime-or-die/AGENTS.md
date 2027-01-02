@@ -88,6 +88,10 @@ A folder imports from the rows above it, never from a row below.
 - **One worker makes the cities of a page, and only `room/helper.ts` starts it.** Ask that one: `helper.ask(job, hears, fails)` gives back what
   drops the job. Another kind of work is a line in `room/cityworker.ts`. What takes long asks `goesOn` after every piece, or the next job waits
   for it, and after 1.2 s a cold worker takes its place.
+- **A page never stands still for a city: no piece of work on it takes over 50 ms.** What a worker can make comes along with the city: ask for
+  it with `with: "lists"` (for who draws it) or `with: "harbours"`, and give it to `CityView.adds` or `withQuays`. Without that the page makes
+  it itself, as `revive` does. What has to stay on the page goes in bites: a generator, as in `map/bites.ts`, that `draw/slices.ts` runs.
+  `traffic/ready.ts` is the example: it works out all that a `Flow` needs of its city. So a new thing that looks at the whole city goes in there.
 - **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
   `designer`, though the rest of `room` may.
 - **Tests and test helpers are not in this table.** Some tests in low folders look at what is drawn, and take that from
