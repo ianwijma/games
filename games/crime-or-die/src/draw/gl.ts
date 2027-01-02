@@ -5,13 +5,15 @@ import type { Terrain } from "../map/types";
 export interface Program {
   handle: WebGLProgram;
   at: (name: string) => WebGLUniformLocation | null;
-  /** Whether the card has made it. It throws when the card cannot. Where a browser does not tell, this waits for it. */
+  /** Whether the card is done with it, well or not. Always, where a browser does not tell. */
   isReady: () => boolean;
+  /** Throws when the card could not make it. Only once all of them are ready: any other question waits until the card is done with all. */
+  check: () => void;
 }
 
 /**
  * The card makes it beside the page, and that can take most of a second the first time. So nobody asks here how that went: the page would
- * stand still until it is done. Ask `isReady` before you draw with it.
+ * stand still until it is done. Before you draw with it: `isReady`, and then `check` once.
  */
 export function makeProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string): Program {
   const handle = gl.createProgram();
@@ -31,21 +33,19 @@ export function makeProgram(gl: WebGL2RenderingContext, vertex: string, fragment
     gl.attachShader(handle, shader);
     return shader;
   });
-  gl.linkProgram(handle);
+  // Before it is linked: a browser only tells it of the programs that it links after somebody asked for this.
   const tells = gl.getExtension("KHR_parallel_shader_compile");
-  let ready = false;
-  const isReady = () => {
-    if (ready) return true;
-    if (tells && !gl.isContextLost()) {
-      if (!gl.getProgramParameter(handle, tells.COMPLETION_STATUS_KHR)) return false;
-    }
+  gl.linkProgram(handle);
+  const isReady = () =>
+    !tells ||
+    gl.isContextLost() ||
+    gl.getProgramParameter(handle, tells.COMPLETION_STATUS_KHR) === true;
+  const check = () => {
     if (!gl.getProgramParameter(handle, gl.LINK_STATUS) && !gl.isContextLost()) {
       const all = [...shaders.map((s) => gl.getShaderInfoLog(s)), gl.getProgramInfoLog(handle)];
       throw new Error(`Shader: ${all.filter(Boolean).join("\n")}`);
     }
     for (const shader of shaders) gl.deleteShader(shader);
-    ready = true;
-    return true;
   };
   const known = new Map<string, WebGLUniformLocation | null>();
   const at = (name: string) => {
@@ -56,7 +56,7 @@ export function makeProgram(gl: WebGL2RenderingContext, vertex: string, fragment
     }
     return u;
   };
-  return { handle, at, isReady };
+  return { handle, at, isReady, check };
 }
 
 /**

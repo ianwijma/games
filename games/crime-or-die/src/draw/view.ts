@@ -152,8 +152,12 @@ export class CityView implements Viewed {
   private ready = false;
   /** Whether the card has everything to draw with. Until then there is no picture, and the page goes on. */
   private isReady(): boolean {
-    this.ready ||= Object.values(this.kit.programs).every((p) => p.isReady());
-    return this.ready;
+    if (this.ready) return true;
+    const all = Object.values(this.kit.programs);
+    if (!all.every((p) => p.isReady())) return false;
+    for (const p of all) p.check();
+    this.ready = true;
+    return true;
   }
   /** Comes when it can draw. Fails when this card cannot make what it needs for that, and then there never is a picture. */
   async canDraw() {
