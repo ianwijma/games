@@ -5,11 +5,13 @@ import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { JUNGLE, jungleBy, jungleMaker } from "../map/jungle/jungle";
+import type { JunglePlan } from "../map/jungle/plan";
 import { type KnownLand, landsOf, type Trunk } from "../map/lands";
 import { withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { Flow } from "../traffic/flow";
+import { solidsNear } from "./solid";
 import { PLAIN } from "./testspot";
 import { World } from "./world";
 
@@ -92,8 +94,9 @@ describe("on foot", () => {
 
   test("the river is water to swim in, and its bank is not", () => {
     const { middle } = jungle.land;
-    const river = (jungle.plan as unknown as { river: Float64Array }).river;
-    const k = Math.floor(river.length / 6) * 3;
+    const { points: river } = (jungle.plan as JunglePlan).rivers;
+    // Somewhere up the biggest one.
+    const k = 60 * 3;
     const { hero, run } = arrives(
       middle.x + (river[k] as number),
       middle.y + (river[k + 1] as number),
@@ -135,6 +138,17 @@ describe("a tree of the jungle", () => {
     town.systems.fire.light({ ...kerb, stays: false });
     expect(town.systems.fire.all.length).toBe(1);
     run(0.1, 0, 0);
+  });
+  test("stands there when a message says that it is gone, and is as high for who flies as it looks", () => {
+    const { town, giant, world } = byGiant();
+    // As a page with other code in it could send.
+    town.stands.gone(giant.key, giant.x, giant.y);
+    const there = town.stands.kerbsNear(giant.x, giant.y).find((k) => k.key === giant.key);
+    expect(there?.round).toBe(giant.round);
+    const solid = solidsNear(town, world.near, giant.x, giant.y, 0, 2).find(
+      ({ box }) => box.x === giant.x && box.y === giant.y,
+    );
+    expect(solid?.top).toBeGreaterThan(30);
   });
   test("stands there after a way for a car was cleared through it", () => {
     const { town, giant, run, hero } = byGiant();

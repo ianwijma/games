@@ -40,6 +40,8 @@ export const SOILS = [
   ...(["shallow", "sand", "grass", "rock"] as const),
   // Under high trees, and where so much grows that you hardly get through. Then a river, and its wet banks.
   ...(["jungle", "dense", "river", "mud"] as const),
+  // Forest that stands in dark water, up to your knees.
+  "flooded",
 ] as const;
 export type Soil = (typeof SOILS)[number];
 
@@ -77,12 +79,20 @@ export interface LandPart {
   /** What grows there, far too much to be spots: x, y and the dice of each, from 0 to 1. And its number in `PLANTS`: see `plants.ts`. */
   readonly plants: Float32Array;
   readonly plantKind: Uint8Array;
+  /** Seen from so far above that not all plants are in here: then the ground is painted as the leaves over it. */
+  readonly roofed?: boolean;
 }
-/** Numbers of one plant in `plants`. */
-export const PLANT_STRIDE = 3;
+/** Numbers of one plant in `plants`, and of one trunk in what `trunks` gives. */
+export const [PLANT_STRIDE, TRUNK_STRIDE] = [3, 4];
 
 /** Makes lands of one kind. All of it is pure, and the same on every device. */
 export interface LandMaker<Plan extends LandPlan = LandPlan> {
+  /**
+   * For a big land: its pieces have so many levels, each half as sharp as the one before it. **Then a piece has everything that lies in its
+   * square,** the ground and the water too, and `far` is only seen where one is not ready yet. Not given: there is only level 0, and its
+   * pieces lie on top of `far`.
+   */
+  readonly levels?: number;
   plan(land: Land): Plan;
   piece(land: Land, plan: Plan, at: Square): LandPart;
   /** `metres`: so many of them go in a pixel, or more. Which ones are asked is in `draw/viewlands.ts`. */
@@ -90,8 +100,8 @@ export interface LandMaker<Plan extends LandPlan = LandPlan> {
   /** What lies there, counted from the middle of the land. Null: open sea. The rules ask it in every step, so from the plan alone. */
   soil(land: Land, plan: Plan, x: number, y: number): Soil | null;
   /**
-   * The trunks in this square that stop people and cars: x and y from the middle of the land, and how thick each is from its middle. The
-   * same ones as in the piece, but without the rest of it: the host needs these round every player, and never sees a leaf.
+   * The trunks in this square that stop people and cars: x and y from the middle of the land, how thick each is from its middle, and how high
+   * the tree is. The same ones as in the piece, but without the rest of it: the host needs these round every player, and never sees a leaf.
    */
   trunks?(land: Land, plan: Plan, at: Square): Float64Array;
 }

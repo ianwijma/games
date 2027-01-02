@@ -24,6 +24,7 @@ import {
   type Run,
   type Shape,
 } from "./gl";
+import type { LandHelp, LandMade } from "./landhelp";
 import type { Life as LifeSolids } from "./life";
 import type { layPatch, PatchIndex } from "./meshes";
 import type { Other } from "./other";
@@ -127,6 +128,8 @@ export interface DrawnPart {
   /** What grows there, and the shadows right below it: see `viewleaves.ts`. */
   leaves: Layer;
   shades: Layer;
+  /** How sharp it is: 0 is the sharpest, and how all of it looks from far away is the least sharp, without an end. */
+  readonly level: number;
   used: number;
 }
 /** What there is of another land: all of it from far away, and the pieces of it that are close by, by their square. */
@@ -147,6 +150,24 @@ export class Shores {
   seen: DrawnPart[] = [];
   /** The hills of the one in this picture that is closest to the camera. Not given: there is none in it. */
   hills: Hills | undefined;
+  /** Who works things out for this page. Null: it does that itself. */
+  help: LandHelp | null = null;
+  /** What was asked there and is not on the card yet, by the land and what of it. */
+  readonly coming = new Map<string, Coming>();
+  /** That one has to hear when nobody is close to any land any more. */
+  isHelped = false;
+  /** The name of the land whose plan it has since then, or makes as its first answer. */
+  taught: string | null = null;
+  /** Where the camera was in the last picture. */
+  was = { x: 0, y: 0 };
+}
+/** Something of a land that a worker makes. */
+export interface Coming {
+  /** Null: it is not there yet. */
+  made: LandMade | null;
+  drop: () => void;
+  /** The last picture that wanted it. */
+  used: number;
 }
 
 /** What the graphics card has for every city the same. */

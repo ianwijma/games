@@ -118,6 +118,7 @@ export function Board(props: Props) {
     }
     own.view.canDraw().catch(fails);
     own.flashes = keptFlashes() ?? own.flashes;
+    own.view.shores.help = helper.lands;
     setPage(own);
     // The browser can take the graphics memory back at any moment. The city is still here, so the game goes
     // on. If that fails: the room is still there after a reload, and so is this player.

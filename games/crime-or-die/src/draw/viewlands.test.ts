@@ -142,7 +142,7 @@ describe("a land in the picture", () => {
     studio.run(0.5);
     // With what can hang over an edge, squares 6, 7 and 8 are on the screen. The land ends in the sixth.
     const keys = [...(view.shores.lands.get("test")?.pieces.keys() ?? [])];
-    expect(new Set(keys.map((key) => key.split(" ")[0]))).toEqual(new Set(["6", "7"]));
+    expect(new Set(keys.map((key) => key.split(" ")[0]))).toEqual(new Set(["6"]));
   });
 
   test("leaves nothing on the card when it goes with its city", () => {

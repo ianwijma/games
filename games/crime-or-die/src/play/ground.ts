@@ -34,7 +34,7 @@ const DUNE: Under = { grip: 0.5, drag: 3.6, water: false };
 const LIES: Readonly<Record<Soil, Under>> = {
   ...{ shallow: SEA, sand: SAND, grass: GREEN, rock: DIRT, river: SEA, mud: SAND },
   // A car hardly gets on between the roots. Nor does somebody on foot in dense forest: walking is 4 elsewhere, and running 7.
-  ...{ jungle: DUNE, dense: { ...DUNE, most: 2 } },
+  ...{ jungle: DUNE, dense: { ...DUNE, most: 2 }, flooded: { ...DUNE, most: 3 } },
 };
 
 /** Round the points of a list with so many numbers per point. */

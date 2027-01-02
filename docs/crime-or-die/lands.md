@@ -1,8 +1,8 @@
 # Lands beside the city
 
 Status: what a land is, the rules there and the drawing are built (task 6 of [the plan](research/world-generation/plan/steps.js)). **No land
-is in a release yet.** A test build has the first piece of [the jungle](#the-jungle), 700 m wide, 2.5 km east of the city. It also has a test
-land, 302.4 km east, for who presses a button.
+is in a release yet.** A test build has [the jungle](#the-jungle), about 15 km wide, at least 2.5 km east of the city. It also has a test land,
+302.4 km east, for who presses a button.
 
 The city is land number one. It is made in one go, counts from the middle of the world, and stays as it is. Every other land is made in
 pieces, and **counts from a middle of its own**.
@@ -31,6 +31,7 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 | How high the ground is, in the city and outside     | `highAt(city, x, y)`; `view.high`   |
 | Drawing it: what is on the screen, and on the card  | `draw/viewlands.ts`                 |
 | The same as lists of numbers, without a card        | `draw/landlists.ts`                 |
+| What the worker makes of it                         | `draw/landhelp.ts`                  |
 | What can grow there, and how big it is              | `map/plants.ts`                     |
 | How a plant looks, and the opening over somebody    | `draw/leaves.ts`, `viewleaves.ts`   |
 | The jungle                                          | `map/jungle/`                       |
@@ -47,10 +48,20 @@ press anything for the others.
 - **Hidden in a release.** `landsOf` in `map/lands.ts` has it behind the literal check of `NEXT_PUBLIC_TEST_TOOLS`, so the bundler leaves all of
   `map/jungle/` out. `scripts/check-test-tools.mjs` looks for its name in every build of the site.
 - **It follows from the seed of the city,** and lies further east when the city is wider.
-- **Every plant has a cell of its own in a grid,** and only the dice of that cell say whether it is there. So nothing has to be stored, and a
-  square never asks what grows in the one beside it. See `map/jungle/planting.ts`.
-- **Two kinds of forest:** high trees with room between them, and dense forest along the river and in patches. There nobody does more than
-  2 m/s: `LIES` in `play/ground.ts`, one number.
+- **The plan is made on a net of 160 by 160 cells** of 105 m: first the coast, then the rivers. Water goes up from the sea, always to the
+  lowest cell first, so every cell knows its way down. Then rain runs down those ways, and where a lot of it meets is a river. Half a river is
+  58 m wide at most, for boats, and here and there it has a lake. About 700 KB, in less than 0.1 s.
+- **Every line of the plan is filed by its cells** (`map/jungle/net.ts`). So whoever asks what lies at a spot looks at a few pieces of a line,
+  and it makes no difference how big the land is.
+- **The coast is a line, and only that line counts:** for who walks, for the waves and for who draws. The same goes for a river. A test lays
+  20,000 spots beside what is drawn: where you see water you swim, to about a metre. At the bank of a lake it can be two.
+- **Every plant has a cell of its own in a grid,** and only the dice of that cell say whether it is there. So nothing has to be stored, a part
+  never asks what grows beside it, and a big piece has the same trees as the small ones in it. See `map/jungle/planting.ts`.
+- **Its pieces have seven levels,** from 128 m to 8 km. The first has all plants, the second no ferns, the third only trees, each as one heap.
+  From there on the card paints the crowns: `canopy`, `thicket` and `mire` in `draw/shaders/ground.ts`.
+- **High and dense forest:** high trees with room between them, and dense forest along water and in patches. There nobody does more than
+  2 m/s: `LIES` in `play/ground.ts`, one number. In forest that stands in dark water it is 3.
+- **Regions of about 2.6 km,** so it does not look the same everywhere: high forest, palms, bamboo and giants. `regionAt` in `map/jungle/plan.ts`.
 - **Trunks stop people, cars and bullets.** They go in the same list as the trees of the city: `kerbsNear` in `play/nearby.ts`. Bushes do not.
 - **No tree of a land burns or goes away:** `stays` in `play/kerb.ts`. It would stop nobody any more and still be in the picture, because a
   piece does not know what is gone. Who changes that gives a tree a key out of its cell in the grid. Now the key has its number in the
@@ -59,6 +70,23 @@ press anything for the others.
   yourself in it. The opening is cut pixel by pixel in `draw/shaders/leaf.ts`.
 - **A crown is some heaps of leaves at different heights,** 16 bytes each. That is why it leans when you walk, and why it is cheap.
 - The shader and the picture of the leaves are made when the first forest comes in view. A city has neither.
+
+## Made in the worker
+
+The worker that makes cities (`room/helper.ts`) makes the lands too, one thing at a time: the plan, the look from far away, or one piece as
+lists for the card. The page only puts them there, two in a picture at most.
+
+- **The page asks, in `draw/viewlands.ts`, and the worker answers, in `draw/landhelp.ts`.** Two questions at once at most: what is closest to the
+  camera can be another piece a moment later.
+- **It asks ahead.** From 1,500 m before a land its plan and its rough look, and the pieces that the camera reaches within 120 pictures.
+- **Both make the same,** because a land follows from its name, its seed and its place. So whoever walks there asks the plan right away, and the
+  page makes it itself when it is not there yet.
+- **On a phone the worker goes while you play, for its memory.** Close to a land it comes back, and it goes again when nobody sees that land any
+  more.
+- **There is one worker, and a city goes before.** Who gets close to a land while it makes or keeps a whole city waits for that, and sees the sea
+  until then. That goes with a second worker.
+- **Without a worker the page makes all of it,** and so it does for a photo: then `spare` has no end and all of it is there at once.
+- **Another land in there:** a line in `makerOf` in `map/lands.ts`. A land that the worker does not know is made on the page.
 
 ## Who makes a land
 
@@ -69,19 +97,24 @@ press anything for the others.
   middles. Those of grass and sand do not, so you see a line between two pieces that count from another middle.
 - **A land joins with `landsOf(city).join(land, maker)`.** Do that on every device as soon as it has the city, the one of the owner too, and
   again after a page loads or the owner changes. Who does not have it swims where the others walk.
-- `far` is asked for two looks: 0.6 m in a pixel for every look up to 4 m, which also lies under the pieces, and 4 m for all above that.
-- The pieces come over `far` and do not take its place. Put in `far` whatever has to be there from the first picture on.
+- **A small land has one level of pieces,** and those come over `far`. So put in `far` whatever has to be there from the first picture on. It is
+  asked for two looks: 0.6 m in a pixel for every look up to 4 m, and 4 m for all above that.
+- **A big land says how many `levels` its pieces have.** Then a piece has everything that lies in its square, water too, and `far` is only seen
+  where a piece is not ready. Which level is asked for which height: `SHARP` in `draw/viewlands.ts`.
+- **Ground that runs over a hill needs its corners,** because the card lifts only those. So no long quads there: `isBumpy` in
+  `map/jungle/flat.ts`.
 
 ## What is not there yet
 
 - **Of a spot only what is solid is drawn,** as of a dead tree, and nothing on a land gives light. The passes for that read the patches of the
   city (`draw/viewpatches.ts`). What grows goes in `plants`.
-- **From above the jungle has no crowns:** with more than 0.6 m in a pixel you see only its floor.
+- **The hill of the jungle has no waterfall,** and its rivers are as blue as those of the city.
+- **The plantation, laboratories, village, camp and animals** are for after this plan. Nothing is kept free for them yet.
 - **At night it is dark in there.** It needs a lamp.
 - **No land is on the maps** of the phone and of the map maker.
 - Nobody lives there, and there are no roads, shops or places to save.
-- Pieces are made on the page and not in the worker: at most two in a picture, and only one when that already took too long. For a photo, all of
-  them at once.
+- **Who is put down in the middle of a land sees the sea for a moment,** until the first pieces are there: with the cheat, or after a page loads.
+  The rules ask the plan at once then, and that is made on the page. So it is for the device of the owner when a friend goes there first.
 
 ## For a big land, and for a second city
 
