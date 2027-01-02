@@ -1,6 +1,6 @@
 /** Step 1: the name of an island, its coast and its sides. */
-import { layFieldEdge, layShoreline, RAYS, type Sides } from "./coast";
-import { gatesIn, throughGates } from "./fieldedge";
+import { layShoreline, RAYS, type Sides } from "./coast";
+import { gatesIn, layFieldEdge, runThrough, towards } from "./fieldedge";
 import { atan2, clamp, cos, Rng, ringNoise, sin, TAU, turn } from "./num";
 import type { RoadPlan } from "./onplan";
 import { type Plan, rayAt } from "./plan";
@@ -93,7 +93,9 @@ export function shape(
   }
   const scale = size / Math.max(x1 - x0, y1 - y0);
   for (let i = 0; i < RAYS; i++) radius[i] = (radius[i] as number) * scale;
-  if (gates) throughGates(radius, gates, 0, 0);
+  /** Where the gates lie, seen from a spot in the town. */
+  const aims = (x: number, y: number) => gates?.map((g) => towards(g, x, y)) ?? [];
+  runThrough(radius, aims(0, 0));
   // Everything on an island is laid out from its city centre: roads, rivers and areas. So when that lies
   // somewhere else, the coast is measured again from there, and all of it follows.
   const place = theme < 0 ? cityPlace(settings, bayAt, new Rng(seed, 17, index)) : null;
@@ -106,9 +108,9 @@ export function shape(
     const bay = rayAt(radius, bayAt);
     working = atan2(sin(bayAt) * bay - cy, cos(bayAt) * bay - cx);
     radius.set(seenFrom(radius, cx, cy));
+    // Seen from there a gate can hide behind a point of the edge, and then that is filled up around it.
+    runThrough(radius, aims(cx, cy));
   }
-  // Measured from another spot, the edge can lie a metre beside a gate.
-  if (gates) throughGates(radius, gates, cx, cy);
   let mean = 0;
   for (let i = 0; i < RAYS; i++) mean += (radius[i] as number) / RAYS;
   const opposite = working + TAU / 2 + rng.range(-0.6, 0.6);
@@ -123,7 +125,7 @@ export function shape(
     ...(dock !== undefined && { dock: true }),
   };
   const coast = gates
-    ? layFieldEdge(radius, mean)
+    ? layFieldEdge(radius, mean, aims(cx, cy))
     : layShoreline(settings, seed, index, radius, mean, sides, theme);
   const roads: RoadPlan = { kind: "none", shapes: [], whole: emptyPoly(), loop: 0 };
   const later = { anchors: [], roads, routes: [], airport: null, hill: null, towns: [] };

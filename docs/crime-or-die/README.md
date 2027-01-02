@@ -132,6 +132,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [The ferry](ferry.md) (rows 493 to 496): a fast line between two islands for cars and people, with other cars on it. You can steal it.                        |
 | Built                      | [Tin Crooks](casino.md#tin-crooks-a-race) as on the site (rows 520 and 521): jump over in the casinos, bananas in the shady halls, and a fair price.          |
 | Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507, 541 to 547): a nature island, a rich one and one with a prison. A smugglers' camp is next.       |
+| Begun                      | [Lands beside the city](lands.md), for a much bigger world: what a land is, its rules and its drawing. None of them is in the game yet.                       |
 | Built                      | [People in shops](people-in-shops.md) (feedback 342, rows 514 to 517): they come and go, run out from a gun or a fire, and one calls the police.              |
 | Built                      | [A car in the water](cars-in-water.md) (feedback 357, rows 566 and 580): it sinks slowly, and you have to get out before you drown.                           |
 | Built                      | [Free samples](people-in-shops.md#free-samples-row-581) (feedback 358, row 581) in the two warehouse clubs, from somebody behind a table.                     |

@@ -12,15 +12,12 @@ export interface RoadGate {
   /** In metres, counted from the middle of the town. */
   x: number;
   y: number;
-  /** A road class: `ROAD`. */
+  /** A road class: `ROAD`. That of the main road in the town can be another one, as at a bridge: it follows from the road plan. */
   road: number;
 }
 export type TownGate = RoadGate;
 
-/**
- * What a land has to keep to, or a gate may lose its main road. The map maker does not check it: who plans the gates does. Of 20 towns with
- * gates like this all were good, and with gates 20 degrees apart only 12.
- */
+/** What a land has to keep to, or a gate may lose its main road. The map maker does not check it: who plans the gates does. */
 export const GATE_RULES = {
   /** At least so many degrees from one gate to the next, seen from the middle of the town. */
   apart: 45,
@@ -28,3 +25,9 @@ export const GATE_RULES = {
   near: 0.35,
   far: 0.55,
 } as const;
+
+/**
+ * The kind of shore of such a town: the land goes on there, and no water lies. Not in `SHORE`, so who goes over all shores does not come by
+ * it, and a level file refuses such a town. A new kind in `SHORE` has to skip this number.
+ */
+export const FIELD_EDGE = 7;

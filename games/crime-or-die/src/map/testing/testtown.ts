@@ -16,7 +16,8 @@ export function evenGates(dice: number, km: number): TownGate[] {
   const count = clamp(Math.round(km / 2.5) + 2, 3, 6);
   const start = rng.range(0, TAU);
   return Array.from({ length: count }, (_, k) => {
-    const angle = start + ((k + rng.range(-0.14, 0.14)) / count) * TAU;
+    // With six of them that is 46 degrees apart at least.
+    const angle = start + ((k + rng.range(-0.115, 0.115)) / count) * TAU;
     return gateAt(angle, km * 1000 * rng.range(0.41, 0.5), k < 2);
   });
 }

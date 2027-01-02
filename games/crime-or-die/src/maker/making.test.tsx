@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
-import { fromQuery, GENERATOR_VERSION } from "../map/link";
+import { fromQuery } from "../map/link";
 import { PATIENCE, STAYS } from "../room/helper";
 import { Designer } from "./Designer";
 import { linkOf, SMALL, TestPage } from "./testmaker";
@@ -17,6 +17,8 @@ beforeEach(() => {
 });
 afterEach(() => page.close());
 
+/** A map maker from before the releases. */
+const OLDER = { generator: 18, release: null };
 const opens = (query = linkOf()) => page.opens(<Designer />, query);
 const status = () => page.text(".cod-status");
 const message = () => page.text(".cod-message");
@@ -69,7 +71,7 @@ describe("a link opens", () => {
     expect(message()).toContain("Type a spot");
   });
   test("of an older map maker: a word about it, for seven seconds", async () => {
-    await opens(linkOf({}, { generator: GENERATOR_VERSION - 1 }));
+    await opens(linkOf({}, { maker: OLDER }));
     expect(message()).toContain("another version of the generator");
     await page.waits(6990);
     expect(message()).not.toBeNull();
@@ -260,7 +262,7 @@ describe("the effects of the page", () => {
     ...["first picture", "hears popstate", "timer message"],
   ];
   test("begin in this order", async () => {
-    await opens(linkOf({}, { generator: GENERATOR_VERSION - 1 }));
+    await opens(linkOf({}, { maker: OLDER }));
     expect(page.news()).toEqual(BEGIN);
   });
   test("end in this order, when all of them are on", async () => {

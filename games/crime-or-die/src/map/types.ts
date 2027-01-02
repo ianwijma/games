@@ -20,11 +20,6 @@ export const SHORE = {
   rocks: 5,
   marsh: 6,
 } as const;
-/**
- * The kind of shore of a town in the middle of a land, where the land goes on and no water lies: see `fieldedge.ts`. Not in `SHORE`, so who
- * goes over all shores does not come by it, and a level file refuses such a town. A new kind in `SHORE` has to skip this number.
- */
-export const FIELD_EDGE = 7;
 
 /** Numbers per building in `Island.buildings`: see `BUILDING`. */
 export const BUILDING_STRIDE = 9;

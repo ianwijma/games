@@ -3,6 +3,7 @@
  * part of it. They rise gently and stay away from downtown, the port, rivers, bridges and airports,
  * so all of that lies on flat ground. The heights are kept in one grid for the whole map.
  */
+import { edgeLine } from "./fieldedge";
 import { NearLine } from "./nearline";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
 import type { Hill } from "./onplan";
@@ -49,26 +50,30 @@ function roomOn(settings: Settings, plan: Plan): (x: number, y: number) => numbe
   const more = Math.min(numberOf(settings, "big-block-size") * 0.4, plan.mean * 0.16);
   const fade = clamp(plan.mean * 0.17, 90, 400);
   const { airport, far } = plan;
-  // Metres of level ground inside the coast road. A land counts on height 0 at the edge of a town in the middle of it, so there it is more:
-  // heights lie on a grid, and with less a hill beside the road is a few centimetres high at that edge.
-  const level = plan.gates ? 90 : 45;
   // The ferry quarter of the rich island: the casino, the hotel and the shops there need a floor.
   const inwards = far ? edge(far.dock) - 90 : 0;
   const quarter: [number, number] | null = far?.parts.includes("mansions")
     ? [plan.x + cos(far.dock) * inwards, plan.y + sin(far.dock) * inwards]
     : null;
-  const waters = plan.routes.map((r) => ({
-    line: r,
-    near: new NearLine(r.x, r.y, r.wet, r.x.length),
-    reach: Math.max(...r.reach) + 45,
-  }));
+  const lines: { line: { x: number[]; y: number[] }; near: NearLine; reach: number }[] =
+    plan.routes.map((r) => ({
+      line: r,
+      near: new NearLine(r.x, r.y, r.wet, r.x.length),
+      reach: Math.max(...r.reach) + 45,
+    }));
+  if (plan.gates) {
+    // A land counts on height 0 at the edge of a town in the middle of it. Seen from the centre that edge can run askew, and then the coast
+    // road above says too little. And heights lie on a grid, so the squares on both sides of it have to be level too.
+    const line = edgeLine(plan);
+    lines.push({ line, near: new NearLine(line.x, line.y, 0, line.x.length), reach: 90 });
+  }
   return (x, y) => {
     const [dx, dy] = [x - plan.x, y - plan.y];
     const r = Math.sqrt(dx * dx + dy * dy);
     const angle = atan2(dy, dx);
     const coast = edge(angle);
     const core = Math.max(cbd * coast, plan.roads.loop, 160) + more;
-    let room = rise(coast - r, level, level + fade) * rise(r, core, core + fade);
+    let room = rise(coast - r, 45, 45 + fade) * rise(r, core, core + fade);
     for (const t of plan.towns) {
       const [ex, ey] = [x - t.x, y - t.y];
       const flat = t.r * 0.7 + more;
@@ -86,7 +91,7 @@ function roomOn(settings: Settings, plan: Plan): (x: number, y: number) => numbe
       const [a, b] = [Math.max(0, u), Math.max(0, v)];
       room *= rise(Math.sqrt(a * a + b * b), 50, 50 + fade);
     }
-    for (const { line, near, reach } of waters) {
+    for (const { line, near, reach } of lines) {
       const most = reach + fade * 0.8;
       // Further away than `most` there is all the room, and a metre more is for what is rounded off.
       const i = near.closest(x, y, most + 1);

@@ -78,11 +78,11 @@ loose word, in quotes.
 
 | Topic        | How                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New setting  | Add one entry to `settings.ts` and use it in the map maker. The panel, the link and "Surprise me" pick it up.                                                                                                                                                                                                                                                                                                                                      |
+| New setting  | Add one entry to `settings.ts` and use it in the map maker. The panel, the link and "Surprise me" pick it up. Does its usual value give another map than before? Then also a line in `LATER` of `link.ts`, or every older link and save gets the new thing. It says there what to write.                                                                                                                                                           |
 | Link         | Every setting by its full name, also the unchanged ones, so a new default never changes an old link. Also where you look. The QR code leaves the defaults out, to stay small.                                                                                                                                                                                                                                                                      |
 | Limits       | The slider covers the normal range. The number box takes far more. Stop ends a run that takes too long.                                                                                                                                                                                                                                                                                                                                            |
 | Same map     | Only maths that is the same in every browser, and a test that guards it. The page shows a map code: same code = same map. Checked on 2026-12-22 in Chromium, Firefox and WebKit.                                                                                                                                                                                                                                                                   |
-| Old links    | When the map maker changes, an old link can give another map. Raise `GENERATOR_VERSION` in `link.ts`: the page then warns. To keep a map for good, save it as a level.                                                                                                                                                                                                                                                                             |
+| Old links    | When the map maker changes, an old link can give another map. A link says which release made its map (`release=0.9.0`, in a preview `0.8.0-pr-123`), so the page warns by itself and there is no number to raise. Up to 0.8.0 that was a number, `generator=18`, and those still open. To keep a map for good, save it as a level.                                                                                                                 |
 | Levels       | `level/` puts a finished map in a `.codmap` file and gets exactly the same map out of it: see [into-the-game.md](into-the-game.md). On the page that is in the menu "Share or save". An open level does not follow the settings. Regenerate, a preset or going back leaves it.                                                                                                                                                                     |
 | Map code     | A link also carries the map code. Open it after a change to the generator, and the page says so when the map is no longer the same.                                                                                                                                                                                                                                                                                                                |
 | Presets      | Own presets live in the browser, and go in and out as a JSON file (`maker/shelf.ts`). A preset holds the map settings, not the look.                                                                                                                                                                                                                                                                                                               |
@@ -130,22 +130,25 @@ at the sea. This one ends at a line where the land goes on, with a ring road jus
 
 `atField(gates)` in `map/fieldedge.ts` gives what it needs in its settings. That is no setting itself, so no panel, link, preset or save knows it.
 
-| The land                            | The town                                                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Says where the gates are            | Ends there, less than half a metre off. All is counted from the middle of the town, not from its centre  |
-| Keeps to `GATE_RULES`               | Has a main road at every gate. Closer together than 45 degrees some lose it. The map maker does not check |
-| Lies level at the edge: height 0    | Is level there too, also with hills all over it                                                          |
-| Answers for all outside of the line | Has nothing there. `Coast.shore` is that line, and every point of it is of the kind `FIELD_EDGE`          |
+| The land                            | The town                                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Says where the gates are            | Ends there, at most 0.6 m off. All is counted from the middle of the town, not from its centre    |
+| Keeps to `GATE_RULES`               | Has a main road at every gate, sometimes of another class. The map maker does not check the rules |
+| Lies level at the edge: height 0    | Is level there too, also with hills all over it                                                   |
+| Answers for all outside of the line | Has nothing there. `Coast.shore` is that line, and every point of it is of the kind `FIELD_EDGE`  |
+
+Measured in 40 towns of 2 to 5.5 km, half of them with gates as awkward as the rules allow. With downtown as far to one side as it goes a gate
+is up to 1.4 m off. **Leave the bends of the roads at 90 m, as they are:** at 250 m the map folds, and the ring road comes up to the line.
 
 - **Without water it has other things,** and `map/inland.ts` says which:
   - Its safehouses are houses in a street, without a jetty. Rows 109 and 135 are about islands with water, and this comes beside them: no boat
     waits in such a town. None of them is the Boathouse.
   - A bank stands near every gate, as near every bridge, as long as there are banks left.
   - Four themes do not come up, two of them for their lighthouse. Names lose the words of the water, and "Old waterfront" is "Old town" there.
-- **Not done yet:** outside the line the game still says and draws sea, with boats. Traffic does not use the last 46 m from the ring road to a
-  gate: that is only asphalt (`layGateRoads`). A bridge joins two road networks already, so look there first.
+- **Not done yet:** outside the line the game still says and draws sea, with boats. Traffic does not use the last 50 m or so from the ring road
+  to a gate: that is only asphalt (`layGateRoads`). A bridge joins two road networks already, so look there first.
 - **It cannot be a level file.** `packLevel` says so. A land makes the same town again from its seed.
-- **An airport** lies at the edge as along a coast, 330 m from every gate, and never with its runway in the sea. Behind it the ring road has no
+- **An airport** lies at the edge as along a coast, 300 m or more from every gate, and never with its runway in the sea. Behind it the ring road has no
   traffic, as the coast road of today.
 - **A river and a railway are off,** because today both end at the sea. Each becomes a gate of its own kind in `map/towngate.ts`. The edge runs
   through every gate already, and the map is not bent around it.

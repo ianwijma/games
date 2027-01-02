@@ -15,6 +15,7 @@ import { RIDES } from "./enliven";
 import type { Frame, Pass } from "./frame";
 import type { Bounds } from "./gl";
 import { holeMesh, holesIn } from "./pierholes";
+import { findLands } from "./viewlands";
 import type { Viewed } from "./viewstate";
 import { wakesOf } from "./water";
 
@@ -56,6 +57,11 @@ const banks: Pass = (me, f) => {
   if (me.laid.bridges && f.faint > 0) f.layer([me.laid.bridges.banks]);
 };
 const coasts: Pass = (me, f) => f.layer(me.laid.coasts);
+/** The lands beside the city. None of them comes near it, so it does not matter what of the two is first. */
+const lands: Pass = (me, f) => {
+  findLands(me, f.view, f.mpp);
+  f.layer(me.shores.seen.map((p) => p.ground));
+};
 /** Dunes and rough grass behind some of the beaches. */
 const bays: Pass = (me, f) => f.layer(me.laid.bays);
 /** What is below the deck of a pier: under everything that lies higher, or you see one pier through another one. */
@@ -165,6 +171,7 @@ export const GROUND: readonly Pass[] = [
   sea,
   banks,
   coasts,
+  lands,
   bays,
   piers,
   hills,

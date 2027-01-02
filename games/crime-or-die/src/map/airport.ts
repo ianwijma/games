@@ -234,18 +234,19 @@ function placeFor(
     ) {
       continue;
     }
-    // No bridge lands here, no road of the land comes in, and no river runs through.
+    // No bridge lands here, and no river runs through.
     const ground = groundOf(site);
-    const room = plan.gates ? AIRPORT_ROOM : 90;
     if (
       plan.anchors.some(({ angle }) => {
         const q = edge(angle);
         const [u, v] = toFlat(site, plan.x + cos(angle) * q, plan.y + sin(angle) * q);
-        return near(ground, u, v, room) || (strip && Math.abs(u) < half + 130 && v < 300);
+        return near(ground, u, v, 90) || (strip && Math.abs(u) < half + 130 && v < 300);
       })
     ) {
       continue;
     }
+    // Nor does a road of the land come in close by.
+    if (plan.gates?.some((g) => near(ground, ...toFlat(site, g.x, g.y), AIRPORT_ROOM))) continue;
     if (
       plan.routes.some((route) =>
         route.x.some(

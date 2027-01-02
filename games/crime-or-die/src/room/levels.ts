@@ -1,13 +1,12 @@
 /**
- * Finished maps that this device keeps. With the same settings a newer version of the map maker makes another
- * city, and then nothing in an old save would be where it was. So every device keeps the level file of a city
- * it plays in, and an old city opens from that. Works on a page and in a worker, and never throws: without
- * storage there is simply nothing kept.
+ * Finished maps that this device keeps: to open one is a lot quicker than to make it again. Every device keeps the level file of a city
+ * it plays in. Works on a page and in a worker, and never throws: without storage there is simply nothing kept.
+ *
+ * Only for a world of this release. Another release is another city (`docs/crime-or-die/into-the-game.md`), also when nothing changed.
  */
-import { GameError } from "@games/game";
-import { type Level, openLevel, packLevel } from "../level/index";
+import { openLevel, packLevel } from "../level/index";
 import { Assembly, generate } from "../map/generate";
-import { fromQuery, GENERATOR_VERSION } from "../map/link";
+import { fromQuery, GENERATOR_VERSION, isOurs } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 
@@ -100,69 +99,18 @@ export async function keepCity(
   return keepLevel(code, bytes as Bytes);
 }
 
-/** Whether the city of this link has to come from its level file: this map maker would make another one. */
-export const isOld = (map: string): boolean => fromQuery(map).generator !== GENERATOR_VERSION;
-/** Whether a save with a map of this version can open here at all. */
+/** Whether another release made the city of this link. Then the same settings are another city now. */
+export const isOld = (map: string): boolean => !isOurs(fromQuery(map).maker);
+/** Whether a save with a map of this version can open here at all. Which release it was is in its link. */
 export const opens = (version: number): boolean =>
-  version === GENERATOR_VERSION || (version >= FIRST_KEPT && version < GENERATOR_VERSION);
+  version >= FIRST_KEPT && version <= GENERATOR_VERSION;
 
-/** Files that were opened for a world that is about to begin, by their map code. */
-const ready = new Map<string, OldCity>();
-export interface OldCity {
-  level: Level;
-  /** The file itself, for friends who do not have it. */
-  bytes: Bytes;
+/** Cities that were opened for a world that is about to begin, by their map code. So it can never be another one than that of the save. */
+const ready = new Map<string, City>();
+/** From here on `readyCity` has it. */
+export async function makeReady(bytes: Bytes) {
+  const { code, city } = await openLevel(bytes);
+  ready.set(code, city);
 }
-export async function openOld(bytes: Bytes): Promise<OldCity> {
-  return { level: await openLevel(bytes), bytes };
-}
-/** From here on `takeOld` has it. */
-export const putOld = (city: OldCity) => ready.set(city.level.code, city);
-export function takeOld(code: string): OldCity {
-  const own = ready.get(code);
-  if (!own) {
-    // The owner reads this.
-    throw new GameError(
-      "This city was made by an older version, and its map is not on this device.",
-    );
-  }
-  return own;
-}
-
-// --- To a friend who does not have it ---
-
-/** Bytes of a file in one message. As text that is a third more, and a message holds 8 KB. */
-export const LEVEL_PIECE = 5400;
-
-export function toText(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes));
-}
-export function fromText(text: string): Bytes {
-  return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-}
-
-/** A file that comes in, piece by piece and in order. */
-export class Incoming {
-  private readonly parts: Bytes[] = [];
-  got = 0;
-  constructor(readonly of: number) {}
-  /** False when this is not the piece that comes next. */
-  add(at: number, text: string): boolean {
-    if (at !== this.got) return false;
-    const part = fromText(text);
-    this.parts.push(part);
-    this.got += part.length;
-    return true;
-  }
-  /** The whole file, or null when there is more to come. */
-  get whole(): Bytes | null {
-    if (this.got < this.of) return null;
-    const all = new Uint8Array(this.got);
-    let at = 0;
-    for (const part of this.parts) {
-      all.set(part, at);
-      at += part.length;
-    }
-    return all;
-  }
-}
+/** Null: it was not kept, so it has to be made. */
+export const readyCity = (code: string): City | null => ready.get(code) ?? null;

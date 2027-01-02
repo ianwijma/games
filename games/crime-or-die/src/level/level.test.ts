@@ -1,10 +1,11 @@
 import { describe, expect, test, vi } from "vitest";
 import { codeOf } from "../map/code";
 import { makeCity } from "../map/generate";
-import { GENERATOR_VERSION } from "../map/link";
+import { MAKER } from "../map/link";
 import { PRESETS } from "../map/presets";
 import { defaults, type Settings, ZONES } from "../map/settings";
-import { type City, FIELD_EDGE, type Island } from "../map/types";
+import { FIELD_EDGE } from "../map/towngate";
+import type { City, Island } from "../map/types";
 import { LevelError, type Trouble } from "./error";
 import { type Level, levelFile, openLevel, packLevel, START } from "./level";
 import { LIST_NAMES, NAMES, type Names, renumber } from "./names";
@@ -69,12 +70,8 @@ describe("a level file", () => {
     const level = await openLevel(bytes);
     expect(difference(city, level.city)).toBeNull();
     expect(codeOf(level.city)).toBe(city.code);
-    const { name, code, generator } = level;
-    expect({ name, code, generator }).toEqual({
-      name: preset,
-      code: city.code,
-      generator: GENERATOR_VERSION,
-    });
+    const { name, code, maker } = level;
+    expect({ name, code, maker }).toEqual({ name: preset, code: city.code, maker: MAKER });
     expect(level.settings).toEqual(settings);
   });
 
@@ -241,14 +238,17 @@ describe("names", () => {
     expect(renumber(city, other, NAMES)).toEqual(was);
   });
 
-  test("a level of another day stays the same file when it is saved again", async () => {
+  test.each([
+    { generator: 3, release: null },
+    { generator: 19, release: "0.9.0-pr-7" },
+  ])("a level of another day stays the same file when it is saved again: %o", async (maker) => {
     const then = renumber(testCity(), NAMES, other);
     const city = renumber({ ...then, code: codeOf(then) }, other, NAMES);
-    const about = { name: "Old", settings: {}, generator: 3, names: other };
+    const about = { name: "Old", settings: {}, maker, names: other };
     const bytes = await packLevel(city, about);
     const level = await openLevel(bytes);
     expect(level.city).toEqual(city);
-    expect(level.generator).toBe(3);
+    expect(level.maker).toEqual(maker);
     const again = await openLevel(await packLevel(level.city, level));
     expect(again).toEqual(level);
   });

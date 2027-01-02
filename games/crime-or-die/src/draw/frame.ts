@@ -14,14 +14,13 @@
  */
 import type { House } from "../map/finder";
 import { floorOf } from "../map/floors";
-import { GRAIN, type Middle, middleNear } from "../map/middle";
+import { GRAIN, HOME, type Middle, middleNear } from "../map/middle";
 import { numberOf } from "../map/settings";
-import { heightAt } from "../map/terrain";
 import type { Sea } from "../play/sea";
 import { type Flare, flaresOf, MOST_FLARES } from "./blast";
 import { firelight } from "./burning";
 import { RIDES } from "./enliven";
-import type { Bounds, Mesh, Program, TellSpot } from "./gl";
+import type { Bounds, Hills, Mesh, Program, TellSpot } from "./gl";
 import { oilLight } from "./oillight";
 import { eyeOf, seer, under } from "./viewcamera";
 import type { Layer, Patch, Things, Viewed } from "./viewstate";
@@ -50,6 +49,7 @@ interface Spots {
   readonly shaders: Program;
   /** Null: they did not draw yet in this picture. */
   from: Middle | null;
+  hills: Hills;
   /** Whether the places that every shader knows have to be told again, and those of `own`. */
   news: boolean;
   ownNews: boolean;
@@ -63,6 +63,9 @@ export class Frame {
   private readonly told = new Map<Program, Spots>();
   /** Of the shaders that are on now. And for those: the building that is gone, and who looks through what hangs over them. */
   private spots: Spots | null = null;
+  /** The hills of the city, and the picture of hills that is on the card now. */
+  private readonly hills: Hills;
+  private sheet: WebGLTexture;
   private hole: House | null = null;
   private sees: ReturnType<typeof under> = null;
   /** How high the camera hangs. */
@@ -119,8 +122,9 @@ export class Frame {
     const halfH = camera.height / 2;
     const halfW = halfH * wide;
     const eye = eyeOf(me);
-    const { terrain } = me.known;
-    const land = heightAt(terrain, camera.x, camera.y);
+    this.sheet = me.kit.landSheet;
+    this.hills = { from: HOME, terrain: me.known.terrain, sheet: this.sheet };
+    const land = me.high(camera.x, camera.y);
     const own = floorOf(look);
     // The camera goes up and down with who plays, so they stay as big on every floor. The street keeps
     // its place while you are under it.
@@ -131,7 +135,7 @@ export class Frame {
     for (let k = 0; ground > 0 && k < 24; k++) {
       const [r, a] = [1 + (k % 3) * 0.45, (k / 24) * Math.PI * 2];
       const [x, y] = [camera.x + Math.cos(a) * halfW * r, camera.y + Math.sin(a) * halfH * r];
-      deep = Math.max(deep, ground - heightAt(terrain, x, y));
+      deep = Math.max(deep, ground - me.high(x, y));
     }
     const more = 1 + deep / eye;
     this.view = {
@@ -200,25 +204,31 @@ export class Frame {
     this.spots.ownNews = true;
   };
   /** What is drawn now counts from there, so the shaders that are on hear all places from there, if they do not know them already. */
-  private countsFrom(from: Middle) {
+  private countsFrom({ from, hills = this.hills }: Mesh) {
     const { spots } = this;
     if (!spots) throw new Error("Something is drawn before any shaders are on");
-    const { from: old, news, ownNews } = spots;
+    const { from: old, ownNews } = spots;
     const moved = old === null || from.x !== old.x || from.y !== old.y;
-    if (!moved && !news && !ownNews) return;
-    if (moved || news) this.places(spots.shaders, from);
+    const news = moved || spots.news || hills !== spots.hills;
+    if (!news && !ownNews) return;
+    if (news) this.places(spots.shaders, from, hills);
     if (moved || ownNews) for (const tell of spots.own.values()) tell(from);
-    [spots.from, spots.news, spots.ownNews] = [from, false, false];
+    [spots.from, spots.hills, spots.news, spots.ownNews] = [from, hills, false, false];
   }
   /** The places that are the same for everything: the camera, the hills, the fog, the building they are in, and who plays. */
-  private places(p: Program, { x, y }: Middle) {
+  private places(p: Program, { x, y }: Middle, { from, terrain, sheet }: Hills) {
     const { me, eye, hole, sees } = this;
     const { gl, camera, sky } = me;
-    const { terrain } = me.known;
     gl.uniform3f(p.at("uEye"), camera.x - x, camera.y - y, eye);
     gl.uniform2f(p.at("uFrom"), x / GRAIN, y / GRAIN);
-    const hilly = terrain.wide > 0 ? 1 : 0;
-    gl.uniform4f(p.at("uLandBox"), terrain.x - x, terrain.y - y, terrain.cell, hilly);
+    const [landX, landY] = [from.x - x + terrain.x, from.y - y + terrain.y];
+    gl.uniform4f(p.at("uLandBox"), landX, landY, terrain.cell, terrain.wide > 0 ? 1 : 0);
+    // The picture begins with those of the city on the card: see `clears` in `passes.ts`.
+    if (sheet !== this.sheet) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, sheet);
+      this.sheet = sheet;
+    }
     sky.clears(gl, p, x, y);
     if (hole) gl.uniform4f(p.at("uHole"), hole.x - x, hole.y - y, hole.ux, hole.uy);
     // What hangs over who plays: from this close by it turns see-through.
@@ -231,12 +241,12 @@ export class Frame {
     const { me, eye, halfW, halfH, mpp, bright, zones, dim } = this;
     const { ground, tint, dark, flares, veiled } = this.tells;
     const { gl, camera, lens, sky } = me;
-    const { terrain } = me.known;
     // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
     gl.useProgram(p.handle);
     // What a pass told these shaders before, such as the waves, they still know.
     this.spots = this.told.get(p) ?? {
-      ...{ shaders: p, from: null, news: true, ownNews: false, own: new Map() },
+      ...{ shaders: p, from: null, hills: this.hills, own: new Map() },
+      ...{ news: true, ownNews: false },
     };
     this.told.set(p, this.spots);
     this.spots.news = true;
@@ -251,7 +261,7 @@ export class Frame {
     sky.tell(gl, p, lens.width, lens.height);
     gl.uniform1i(p.at("uFlares"), flares.length);
     flares.forEach((f, i) => {
-      const z = heightAt(terrain, f.x, f.y) + f.z - ground;
+      const z = me.high(f.x, f.y) + f.z - ground;
       gl.uniform4f(p.at(`uFlareAt[${i}]`), f.x - camera.x, f.y - camera.y, z, f.reach);
       gl.uniform3f(p.at(`uFlareHue[${i}]`), ...f.hue);
     });
@@ -285,7 +295,7 @@ export class Frame {
   triangles(mesh: Mesh, first = 0, count = mesh.count) {
     if (count === 0) return;
     const { gl, stats } = this.me;
-    this.countsFrom(mesh.from);
+    this.countsFrom(mesh);
     gl.bindVertexArray(mesh.array);
     gl.drawArrays(gl.TRIANGLES, first, count);
     stats.calls++;
@@ -295,7 +305,7 @@ export class Frame {
   copies(mesh: Mesh, points: number, count = mesh.count) {
     if (count === 0) return;
     const { gl, stats } = this.me;
-    this.countsFrom(mesh.from);
+    this.countsFrom(mesh);
     gl.bindVertexArray(mesh.array);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, points, count);
     stats.calls++;

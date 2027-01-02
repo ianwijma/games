@@ -4,7 +4,6 @@
  */
 import { STEP } from "../drive/car";
 import { numberOf } from "../map/settings";
-import { heightAt } from "../map/terrain";
 import { feels } from "../play/feels";
 import { carOf } from "../play/guest";
 import type { World } from "../play/world";
@@ -74,10 +73,10 @@ export function under(me: Viewed): { x: number; y: number; z: number; reach: num
     // Their own crane is in the way of everything below its hook.
     const at = play.focus();
     const arm = run.machine.what === "crane" ? 38 : 15;
-    return { x: at.x, y: at.y, z: heightAt(me.known.terrain, at.x, at.y) + arm, reach: 15 };
+    return { x: at.x, y: at.y, z: me.high(at.x, at.y) + arm, reach: 15 };
   }
   const { x, y, car } = play.hero;
-  const street = heightAt(me.known.terrain, x, y);
+  const street = me.high(x, y);
   const z = play.travels?.level?.high ?? street + play.hero.h;
   // Down at the trains the deck of a station is wide, and they want to see what comes.
   return { x, y, z, reach: car ? 2.5 : z < street - 2 ? 8 : 5 };
@@ -163,6 +162,6 @@ export function runPlay(me: Viewed, play: World, wide: number) {
   const { level } = play.travels ?? {};
   // Down into a storm drain it goes along, but not up with a jump: then you see the car come closer.
   const low = Math.min(0, hero.h);
-  const high = level ? level.high - heightAt(me.known.terrain, camera.x, camera.y) : low;
+  const high = level ? level.high - me.high(camera.x, camera.y) : low;
   me.lens.climb += (high - me.lens.climb) * pull;
 }

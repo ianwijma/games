@@ -9,7 +9,7 @@
 // Before all others, as in a room: see `maker.css`.
 import "../designer/designer.css";
 import { useEffect, useState } from "react";
-import { type FromLink, fromQuery, GENERATOR_VERSION } from "../map/link";
+import { type FromLink, fromQuery, MAKER } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { FromLobby } from "../room/lobbymaker";
 import { Studio } from "./studio";
@@ -29,7 +29,7 @@ export function MapMaker({ settings, lobby }: { settings: Settings; lobby: FromL
     const calm = { "show-cars": false, "show-people": false, "day-length": 0, "view-height": 0 };
     const own = { ...settings, ...calm };
     const { preset } = lobby;
-    return { settings: own, generator: GENERATOR_VERSION, preset, code: null, unknown: [] };
+    return { settings: own, maker: MAKER, preset, code: null, unknown: [] };
   });
   return (
     <div className="cod-designer">

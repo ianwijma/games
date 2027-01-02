@@ -9,7 +9,15 @@ import { makeCity } from "./generate";
 import { mooringsOf } from "./moorings";
 import { hashText } from "./num";
 import { PRESETS } from "./presets";
-import { ferriesOf, isBuiltOver, piersOf, quaysOf, withoutQuays, withQuays } from "./quays";
+import {
+  ferriesOf,
+  harboursOf,
+  isBuiltOver,
+  piersOf,
+  quaysOf,
+  withoutQuays,
+  withQuays,
+} from "./quays";
 import { SIZES } from "./quays/builder";
 import { isCrossed } from "./quays/ferries";
 import type { Quay } from "./quays/kinds";
@@ -77,6 +85,26 @@ describe("a city with its harbours", () => {
     expect(withoutQuays(city)).toBe(raw);
     expect(withoutQuays(raw)).toBe(raw);
     expect(quaysOf(raw)).toEqual([]);
+  });
+
+  test("a copy of the city in another thread gets the same ones without making them, when they are sent along", () => {
+    const sent = structuredClone({ city: raw, harbours: harboursOf(city) });
+    const own = withQuays(sent.city, sent.harbours ?? undefined);
+    expect(own).toEqual(city);
+    for (const of of [quaysOf, piersOf, ferriesOf]) expect(of(own)).toEqual(of(city));
+    // They are the ones that were sent, and it is as good as a city that made its own.
+    expect(harboursOf(own)).toBe(sent.harbours);
+    expect(withQuays(sent.city)).toBe(own);
+    expect(withoutQuays(own)).toBe(sent.city);
+    expect(harboursOf(raw)).toBe(null);
+  });
+
+  test("harbours of another city are not used", () => {
+    const other = { ...structuredClone(raw), code: "OTHER1" };
+    const sent = harboursOf(city) ?? undefined;
+    const own = harboursOf(withQuays(other, sent));
+    expect(own).not.toBe(sent);
+    expect(own?.code).toBe("OTHER1");
   });
 
   // The code of a city knows nothing of them, so they have pins of their own. Cities that people have already get another harbour too

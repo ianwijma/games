@@ -13,7 +13,7 @@ import { warningFor } from "../level/weight";
 import { floorOf, landOn, type Storeys } from "../map/floors";
 import { stepsOf } from "../map/generate";
 import { leavingAt, Trips } from "../map/journey";
-import { type FromLink, fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
+import { type FromLink, fromQuery, isOurs, toQuery } from "../map/link";
 import { PRESETS, type Preset } from "../map/presets";
 import { MAP_SETTINGS, type Settings, type Value } from "../map/settings";
 import { LOOK_SETTINGS } from "../map/settings/look";
@@ -83,7 +83,7 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   const [busy, setBusy] = useState<Busy | null>(null);
   const [info, setInfo] = useState<Info | null>(null);
   const [message, setMessage] = useState<string | null>(
-    link.generator === GENERATOR_VERSION || link.code
+    isOurs(link.maker) || link.code
       ? null
       : "This link was made with another version of the generator, so the map can differ.",
   );

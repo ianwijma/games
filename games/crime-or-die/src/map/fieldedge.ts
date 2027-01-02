@@ -4,11 +4,12 @@
  *
  * Only `atField` makes one. What it gives has no entry in the list of settings, as with `RAISED`, so no panel, link, preset or save knows it.
  */
+import { blur, RAYS, type Shoreline } from "./coast";
 import type { Extras, Point } from "./extras";
-import { atan2, TAU, turn } from "./num";
-import type { Warp } from "./plan";
+import { atan2, cos, sin, TAU, turn } from "./num";
+import { type Plan, rayAt, type Warp } from "./plan";
 import type { Settings } from "./settings";
-import type { TownGate } from "./towngate";
+import { FIELD_EDGE, type TownGate } from "./towngate";
 import { type Coast, PATH, type Widths } from "./types";
 
 /** The setting that holds the gates, as text. A town with this one lies at a field, and one without it at the sea. */
@@ -32,51 +33,121 @@ export function gatesIn(settings: Settings): TownGate[] | null {
   const text = settings[GATES];
   if (typeof text !== "string" || text === "") return null;
   return text.split(";").map((one): TownGate => {
-    const [kind, ...numbers] = one.split(",");
-    const [x, y, road] = numbers.map(Number);
-    if (kind !== "road" || x === undefined || y === undefined || road === undefined) {
-      throw new Error(`This is no gate: ${one}`);
-    }
-    return { kind, x, y, road };
+    const found = /^road,(-?[\d.]+),(-?[\d.]+),(\d)$/.exec(one);
+    if (!found) throw new Error(`This is no gate: ${one}`);
+    const [x, y, road] = found.slice(1).map(Number) as [number, number, number];
+    return { kind: "road", x, y, road };
   });
 }
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
-/** Seen from a spot in the town: on which side a gate lies, and how far. */
-export function towards({ x, y }: TownGate, cx: number, cy: number) {
+/** Seen from a spot in the town: on which side something lies, and how far. */
+export interface Aim {
+  angle: number;
+  far: number;
+}
+export function towards({ x, y }: TownGate, cx: number, cy: number): Aim {
   const [dx, dy] = [x - cx, y - cy];
   return { angle: atan2(dy, dx), far: Math.sqrt(dx * dx + dy * dy) };
 }
 
-/** Bends an outline so that it runs through every gate. `radius`: per ray, seen from the spot `cx, cy`. */
-export function throughGates(
-  radius: Float64Array,
-  gates: readonly TownGate[],
-  cx: number,
-  cy: number,
-) {
-  const n = radius.length;
+/** Bends an outline so that it runs through all of these. `radius`: per ray, seen from the same spot. */
+export function runThrough(radius: Float64Array, aims: readonly Aim[]) {
   const before = Float64Array.from(radius);
-  const seen = gates.map((g) => towards(g, cx, cy));
-  seen.forEach(({ angle, far }, k) => {
-    // Each gate pulls half of the way to the next one, so no two pull at the same spot.
-    const half = seen.filter((_, m) => m !== k).map((other) => turn(other.angle, angle) / 2);
+  aims.forEach(({ angle, far }, k) => {
+    // Each one pulls half of the way to the next, so no two pull at the same spot.
+    const half = aims.filter((_, m) => m !== k).map((other) => turn(other.angle, angle) / 2);
     const reach = Math.min(0.7, ...half);
-    const at = (angle / TAU - Math.floor(angle / TAU)) * n;
-    const i = Math.floor(at);
-    const [a, b] = [before[i % n] as number, before[(i + 1) % n] as number];
-    const pull = far / (a + (b - a) * (at - i)) - 1;
-    for (let r = 0; r < n; r++) {
-      const off = turn((r / n) * TAU, angle) / reach;
+    const pull = far / rayAt(before, angle) - 1;
+    for (let r = 0; r < RAYS; r++) {
+      const off = turn((r / RAYS) * TAU, angle) / reach;
       if (off < 1) radius[r] = (radius[r] as number) * (1 + pull * smooth(1 - off));
     }
   });
 }
 
+/**
+ * The same outline, with room for a road at every gate: a round piece of ground that just touches it. Seen from a centre that lies to one
+ * side a gate can be the tip of a needle, too thin for the ring road to come near.
+ */
+function withRoom(radius: Float64Array, gates: readonly Aim[]): Float64Array {
+  const out = Float64Array.from(radius);
+  for (const gate of gates) {
+    const { angle, far } = gate;
+    // It stays on its own side of the next gate, or that one would end up inside of the town.
+    const others = gates.filter((g) => g !== gate).map((g) => turn(g.angle, angle) / 2);
+    const s = sin(Math.min(TAU / 4, ...others));
+    const round = Math.min(120, far * 0.3, (far * s) / (1 + s));
+    const middle = far - round;
+    for (let i = 0; i < RAYS; i++) {
+      const off = turn((i / RAYS) * TAU, angle);
+      const beside = middle * sin(off);
+      if (off > TAU / 4 || beside >= round) continue;
+      const end = middle * cos(off) + Math.sqrt(round * round - beside * beside);
+      out[i] = Math.max(out[i] as number, end);
+    }
+  }
+  // Where that ground meets an edge that runs askew, the line between two rays passes a few metres outside of the gate.
+  runThrough(out, gates);
+  return out;
+}
+
+/**
+ * How far the ring road may go out on every ray: nowhere closer than so many metres to the edge. Not counted along the ray, because beside
+ * a gate that sticks out the edge nearly follows it.
+ */
+function within(outline: Float64Array, metres: number): Float64Array {
+  return outline.map((own, i) => {
+    let most = own - metres;
+    for (const way of [-1, 1]) {
+      for (let k = 1; k < RAYS / 4; k++) {
+        const r = outline[(i + way * k + RAYS) % RAYS] as number;
+        const beside = r * sin((k / RAYS) * TAU);
+        // All of the town is wider than that, so no ray further on comes close either.
+        if (beside >= metres) break;
+        const along = r * cos((k / RAYS) * TAU);
+        most = Math.min(most, along - Math.sqrt(metres * metres - beside * beside));
+      }
+    }
+    return most;
+  });
+}
+
+/** Metres from the middle of the ring road to a gate, and to the rest of the edge at least. */
+const [TO_GATE, TO_EDGE] = [46, 30] as const;
+/** The edge of such a town: a strip of grass behind its ring road, and nothing else. `gates`: seen from its centre. */
+export function layFieldEdge(radius: Float64Array, mean: number, gates: Aim[]): Shoreline {
+  const outline = withRoom(radius, gates);
+  const perRay = (mean * TAU) / RAYS;
+  const rays = (metres: number) => Math.max(1, Math.round(metres / perRay));
+  // The road follows the big shape of the edge, as along a coast.
+  const road = blur(outline, rays(70), 3).map((r) => r - TO_GATE);
+  // A gate can stick out, and a big shape does not. So the road is led to it, or it would pass hundreds of metres away.
+  runThrough(
+    road,
+    gates.map(({ angle, far }) => ({ angle, far: far - TO_GATE })),
+  );
+  const most = within(outline, TO_EDGE);
+  const inside = (all: Float64Array) => all.map((r, i) => Math.min(r, most[i] as number));
+  const none = () => new Float32Array(RAYS);
+  return {
+    ...{ water: outline, road: inside(blur(inside(road), rays(12), 2)) },
+    kind: new Uint8Array(RAYS).fill(FIELD_EDGE),
+    ...{ sand: none(), rock: none(), drop: none(), stretches: [], quays: [], groynes: [] },
+  };
+}
+
+/** The line where the land takes over, as points, on the map before it is bent. */
+export function edgeLine({ x, y, coast }: Plan): { x: number[]; y: number[] } {
+  const at = (pick: (angle: number) => number, from: number) =>
+    Array.from(coast.water, (r, i) => from + pick((i / RAYS) * TAU) * r);
+  return { x: at(cos, x), y: at(sin, y) };
+}
+
 /** Metres round a gate in which the map goes back to straight. */
 const CALM = 300;
-/** How much room an airport leaves to a gate. Near both of them the map is not bent, but each in its own way. */
+/** Metres from a gate to an airport at least, on the map before it is bent. Both hold the map still, each in its own way, so never both at one spot. */
 export const AIRPORT_ROOM = CALM + 30;
 
 /** The same bends, but every gate stays exactly where the land wants it. No spot moves further than it did, so `mostBent` still holds. */

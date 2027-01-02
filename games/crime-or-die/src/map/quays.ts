@@ -101,17 +101,20 @@ function piersFor(
   return piers;
 }
 
-interface Made {
+/**
+ * All that is added to one city. Only plain data, so it can go to another thread: a city that goes there itself is a copy, and of a copy
+ * nobody knows what was worked out for it. See `harboursOf`.
+ */
+export interface Harbours {
+  /** The map code of that city. They fit no other one. */
+  code: string;
   quays: readonly Quay[];
   piers: readonly Pier[];
   ferries: readonly Ferry[];
   /** Per island what is built there. */
-  extras: ReadonlyMap<number, Extras>;
+  added: ReadonlyMap<number, Pick<Island, "paths" | "spots" | "spotKind">>;
 }
-const known = new WeakMap<City, Made>();
-function madeFor(city: City): Made {
-  const old = known.get(city);
-  if (old) return old;
+function madeFor(city: City): Harbours {
   const coasts = new Map<number, Coastline>();
   const extras = new Map<number, Extras>();
   const coastOf = (island: number): Coastline => {
@@ -144,9 +147,13 @@ function madeFor(city: City): Made {
   });
   const piers = piersFor(city, quays, coastOf, extrasOf);
   const ferries = ferriesFor(city, quays, piers, coastOf, extrasOf);
-  const made = { quays, piers, ferries, extras };
-  known.set(city, made);
-  return made;
+  const added = new Map(
+    Array.from(extras, ([n, { paths, spots, spotKind }]) => [
+      n,
+      { paths: paths.pack(), spots: spots.take(), spotKind: spotKind.take() },
+    ]),
+  );
+  return { code: city.code, quays, piers, ferries, added };
 }
 
 const joined = <T extends Float32Array | Uint8Array | Uint32Array>(a: T, b: T): T => {
@@ -167,32 +174,36 @@ function joinedPaths(a: PolySet, b: PolySet): PolySet {
 
 /** Which one came of which, and back. */
 const [grown, bare] = [new WeakMap<City, City>(), new WeakMap<City, City>()];
-const builtIn = new WeakMap<City, Made>();
-/** The same city with its harbours. Give it a city as the map maker or a file made it. */
-export function withQuays(city: City): City {
+const builtIn = new WeakMap<City, Harbours>();
+/**
+ * The same city with its harbours. Give it a city as the map maker or a file made it. `made`: what `harboursOf` gave for the same city in
+ * another thread. Working that out takes half a second and more, and putting it in hardly anything. Those of another city are not used.
+ */
+export function withQuays(city: City, made?: Harbours): City {
   if (builtIn.has(city)) return city;
   const old = grown.get(city);
   if (old) return old;
-  const made = madeFor(city);
-  const { extras } = made;
+  const harbours = made?.code === city.code ? made : madeFor(city);
   const islands = city.islands.map((island, n): Island => {
-    const own = extras.get(n);
+    const own = harbours.added.get(n);
     if (!own) return island;
     const later = { paths: island.paths.kind.length, spots: island.spotKind.length };
     return {
       ...island,
       later,
-      paths: joinedPaths(island.paths, own.paths.pack()),
-      spots: joined(island.spots, own.spots.take()),
-      spotKind: joined(island.spotKind, own.spotKind.take()),
+      paths: joinedPaths(island.paths, own.paths),
+      spots: joined(island.spots, own.spots),
+      spotKind: joined(island.spotKind, own.spotKind),
     };
   });
   const whole: City = { ...city, islands };
-  builtIn.set(whole, made);
+  builtIn.set(whole, harbours);
   grown.set(city, whole);
   bare.set(whole, city);
   return whole;
 }
+/** What was added to a city that `withQuays` gave. To send along with the city that it was given: see `withoutQuays`. Null for any other. */
+export const harboursOf = (city: City): Harbours | null => builtIn.get(city) ?? null;
 /** The city that `withQuays` was given. That is what a level file holds: its code is about this one. Of any other city it is that city. */
 export const withoutQuays = (city: City): City => bare.get(city) ?? city;
 /** The harbours of a city that `withQuays` gave, and its small piers. Of any other one there are none. */
