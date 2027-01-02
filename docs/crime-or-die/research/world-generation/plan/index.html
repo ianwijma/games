@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World generation: the first 12</title>
+<style>
+/* One column, in the colours of the page with all options. First a picture of what waits for what, then each part with its cards. */
+:root {
+  color-scheme: dark;
+  --sea: #101c3a;
+  --card: #1b2c55;
+  --line: #3a4e84;
+  --ink: #f4f0e4;
+  --soft: #c0cae2;
+  --gold: #f3c969;
+  --now: #d0762f;
+  --then: #1a9e95;
+  --yes: #8fd16a;
+  --warn: #ffb59f;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 16px; }
+body { margin: 0; background: var(--sea); color: var(--ink); font: 400 20px/1.55 Verdana, "DejaVu Sans", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 36px 16px 80px; }
+h1 { font-size: clamp(33px, 7vw, 56px); line-height: 1.1; margin: 0 0 14px; text-wrap: balance; }
+h2 { font-size: clamp(26px, 4.5vw, 36px); line-height: 1.2; margin: 80px 0 12px; text-wrap: balance; }
+h3 { font-size: 22px; line-height: 1.3; margin: 0; }
+p { margin: 0 0 14px; max-width: 60ch; }
+b { color: var(--gold); }
+a { color: #9fd0ff; }
+small { font-size: 16px; color: var(--soft); }
+code { font-size: 0.9em; overflow-wrap: anywhere; }
+a:focus-visible, button:focus-visible, summary:focus-visible, canvas:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* The picture: four columns with the tasks at a fixed height, and the arrows in one drawing behind them. */
+.order { position: relative; margin: 26px 0 18px; }
+.order svg { position: absolute; left: 0; top: 44px; width: 100%; height: 530px; }
+.order path { fill: none; stroke: var(--soft); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.rounds, .rounds ul { list-style: none; padding: 0; margin: 0; }
+.rounds { display: grid; grid-template-columns: repeat(4, 20%); justify-content: space-between; }
+.rounds h3 { height: 44px; }
+.rounds > li:first-child h3 { color: var(--gold); }
+.rounds ul { position: relative; height: 530px; }
+.task { position: absolute; left: 0; right: 0; top: var(--at); transform: translateY(-50%); }
+.rounds a { display: flex; gap: 10px; align-items: center; min-height: 84px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--gold); background: var(--gold); color: #1d1500; text-decoration: none; font-size: 16px; line-height: 1.3; }
+.rounds a b { flex: 0 0 auto; min-width: 24px; font-size: 21px; color: inherit; }
+.after { display: none; font-size: 16px; color: var(--soft); }
+.rounds a { position: relative; }
+.rounds em { display: block; font-style: normal; font-weight: 700; }
+.rounds a.later { background: var(--card); border-color: var(--line); color: var(--ink); }
+.rounds a.later b { color: var(--gold); }
+.rounds a.done { background: #1d4a35; border-color: var(--yes); color: var(--ink); }
+.rounds a.waits::before { content: ""; position: absolute; left: -14px; top: calc(50% - 8px); border: 8px solid transparent; border-left: 12px solid var(--soft); border-right: 0; }
+.rounds a:hover, .finish:hover { border-color: var(--ink); }
+.finish { display: flex; gap: 14px; align-items: center; min-height: 64px; padding: 10px 16px; margin: 0 0 22px; border-radius: 10px; border: 2px dashed var(--soft); color: var(--ink); text-decoration: none; font-size: 18px; line-height: 1.35; }.nr { font-size: 21px; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 18px 0; }
+.card header { display: flex; gap: 16px; align-items: start; }
+.big { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%; background: var(--gold); color: #1d1500; font-weight: 700; font-size: 22px; display: grid; place-items: center; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 0; font-size: 16px; color: var(--soft); }
+.notice { font-size: 22px; line-height: 1.45; margin: 16px 0 12px; }
+.card ul { margin: 0 0 16px; padding-left: 24px; max-width: 62ch; }
+.card li { margin: 6px 0; }
+.card dl { display: grid; grid-template-columns: max-content 1fr; gap: 10px 18px; margin: 0; }
+.card dt { font-weight: 700; }
+.card dd { margin: 0; max-width: 56ch; }
+.good { color: var(--yes); }
+.warn { color: var(--warn); }
+.card details { margin-top: 16px; border-top: 1px solid var(--line); }
+summary { min-height: 44px; padding: 12px 0 4px; cursor: pointer; font-size: 17px; color: var(--soft); }
+.build { font-size: 17px; margin: 6px 0 0; max-width: 70ch; }
+
+.try { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 22px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px; align-items: center; }
+button { min-height: 46px; padding: 8px 16px; border-radius: 9px; border: 1px solid var(--line); background: #24396b; color: var(--ink); font: 600 17px Verdana, sans-serif; cursor: pointer; }
+button:hover { background: #2e4781; }
+.street { position: relative; height: 92px; background: repeating-linear-gradient(90deg, #e9e2c9 0 30px, transparent 30px 62px) 0 50% / auto 4px repeat-x, #2c3446; }
+#car { position: absolute; left: 0; top: 24px; width: 64px; height: 44px; }
+#hang-word { min-height: 30px; margin: 0; padding: 0 16px 14px; }
+#jungle { display: block; width: 100%; height: min(64vh, 560px); cursor: pointer; background: #0b1428; }
+.counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px 18px; margin: 0; padding: 4px 16px 18px; }
+.counts dt { font-size: 16px; color: var(--soft); }
+.counts dd { margin: 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.chart { margin: 22px 0 10px; display: grid; gap: 12px; }
+.chart > div { display: grid; grid-template-columns: 300px 1fr; gap: 4px 14px; align-items: center; }
+.bar { display: flex; align-items: center; gap: 10px; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar i { display: block; height: 22px; min-width: 3px; width: calc((100% - 150px) * var(--part)); border-radius: 0 4px 4px 0; background: var(--now); }
+.bar.then i { background: var(--then); }
+
+.scroll { overflow-x: auto; margin: 16px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 18px; }
+th, td { text-align: left; padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--gold); }
+.rest { columns: 2; column-gap: 40px; padding-left: 24px; margin: 8px 0 26px; }
+.rest li { margin: 0 0 8px; break-inside: avoid; }
+@media (max-width: 860px) {
+  .order svg, .rounds a.waits::before { display: none; }
+  .rounds { grid-template-columns: 1fr; gap: 26px; }
+  .rounds ul { height: auto; display: grid; gap: 8px; }
+  .task { position: static; transform: none; }
+  .rounds a { min-height: 56px; font-size: 18px; }
+  .rounds a b { min-width: 34px; }
+  .after { display: block; }
+}
+@media (max-width: 620px) {
+  .chart > div, .card dl { grid-template-columns: 1fr; }
+  .card dl { gap: 2px; }
+  .card dd { margin-bottom: 12px; }
+  .card { padding: 16px; }
+  .rest { columns: 1; }
+  th, td { font-size: 16px; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>The first 12, worked out</h1>
+<p>Crime or Die, world generation. You said yes to all twelve that I would do first. This is how they are built, and in which order.</p>
+<p><b>You said go on 2 January.</b> The picture shows how far each one is.</p>
+
+<h2>What is being built</h2>
+<p>An arrow means: this one waits for that one. Press a task to read more. <b>Gold:</b> somebody works on it. <b>Green:</b> done.</p>
+<div class="order">
+<svg id="arrows" viewBox="0 0 100 530" preserveAspectRatio="none" aria-hidden="true"></svg>
+<ol class="rounds" id="rounds"></ol>
+</div>
+<a class="finish" href="#lists"><b class="nr">13</b><span>When all of these are done: write lists the fast way, with a program</span></a>
+<ul>
+<li><b>Number 6 matters most.</b> Six others wait for it, directly or further on.</li>
+<li><b>Number 2 is small, and four others wait for it.</b></li>
+<li><b>Number 1 stands alone.</b> It can go at any moment, and helps at once.</li>
+<li><b>M1 is an extra one.</b> You decided it in the refactor, and number 3 is not safe without it.</li>
+<li><b>Number 13 is new.</b> It comes from the other thread, and it goes last, as you said.</li>
+<li>A task can start as soon as the ones before it are merged. It does not wait for a whole column.</li>
+</ul>
+<h3>Mind these two pairs</h3>
+<p>They do not wait for each other, but they change the same files. So merge one before you start the other.</p>
+<ul>
+<li><b>3 and 5:</b> how the page gets its city.</li>
+<li><b>5 and 6:</b> how the city is drawn.</li>
+</ul>
+
+<h2>Stop waiting: M1 and 1 to 5</h2>
+<p>For the game of today. <b>Every map stays exactly the same.</b> A helper is a web worker: a program that works beside the page, so the page can go on.</p>
+<h3>From when your page begins until you see the city</h3>
+<div class="chart" id="chart-start"></div>
+<p><small>Dusk City on the PC. The last one is a sum of parts that I measured, not one test.</small></p>
+<p><b>In a real game you wait longer.</b> After Start, your page first waits about 4 seconds for the host, and only then begins. Number 4 should take most of that away too. That is what I expect, not a test.</p>
+
+<div class="try">
+<div class="street"><svg id="car" viewBox="0 0 64 44" role="img" aria-label="A red car"><rect x="2" y="6" width="60" height="32" rx="10" fill="#d0452f"/><rect x="18" y="9" width="28" height="26" rx="6" fill="#f0836f"/><rect x="46" y="10" width="7" height="24" rx="3" fill="#1b2c55"/><rect x="11" y="10" width="6" height="24" rx="3" fill="#1b2c55"/><rect x="58" y="9" width="4" height="7" rx="2" fill="#fff2b8"/><rect x="58" y="28" width="4" height="7" rx="2" fill="#fff2b8"/></svg></div>
+<div class="row">
+<button type="button" id="hang-now">As it is now</button>
+<button type="button" id="hang-then">With the helper</button>
+</div>
+<p id="hang-word" role="status">Press a button, and watch the car.</p>
+</div>
+<p><small>Your page really stands still here, for as long as I measured it in the game on the PC.</small></p>
+<div id="part-1"></div>
+
+<h2>Each land on its own: 6</h2>
+<div id="part-2"></div>
+
+<h2>The jungle in pieces: 7 to 10</h2>
+<p>Your two ideas: rough first, and streaming only what somebody can see. <b>Try the streaming here.</b> Tap the map to walk there. You cut a path as you go.</p>
+<div class="try">
+<canvas id="jungle" tabindex="0" aria-label="A jungle from above, with you and a friend in it. Tap to walk somewhere, or use the arrow keys."></canvas>
+<div class="row">
+<button type="button" id="f-walk">Walk to your friend</button>
+<button type="button" id="f-visit">Friend walks to your side</button>
+<button type="button" id="f-apart">Both go home</button>
+<button type="button" id="f-again">Start again</button>
+</div>
+<dl class="counts">
+<div><dt>Land sent</dt><dd>0, always</dd></div>
+<div><dt>Paths sent to your friend</dt><dd id="f-sent">0 bytes</dd></div>
+<div><dt>As the list of today</dt><dd id="f-list">0 bytes</dd></div>
+<div><dt>Pieces the host has now</dt><dd id="f-pieces">0</dd></div>
+</dl>
+</div>
+<ul>
+<li><b>Dark:</b> nobody is near, so it is not there.</li>
+<li><b>White path:</b> your friend does not know it yet.</li>
+<li><b>Gold path:</b> sent, because your friend came close.</li>
+</ul>
+<h3>A path of 20 km, in bytes</h3>
+<div class="chart" id="chart-path"></div>
+<p><small>A whole save has room for 48 KB.</small></p>
+<div id="part-3"></div>
+
+<h2>Large islands: 11 and 12</h2>
+<p><a href="https://artifact.wijma.cloud/page/cpx0p6ez">Zoom in on a large island</a> on the page with all options.</p>
+<h3>How long our city maker needs for one town</h3>
+<div class="chart" id="chart-towns"></div>
+<p><small>In a helper that stays, the middle of five seeds. Dusk City has a main island of 5.5 km.</small></p>
+<div id="part-4"></div>
+
+<h2>At the very end: 13</h2>
+<h3>How long it takes to make Dusk City</h3>
+<div class="chart" id="chart-lists"></div>
+<p><small>The first city in a fresh program, outside the browser. The map was the same every time. With 12 islands the gain is about the same.</small></p>
+<div id="part-5"></div>
+
+<h2>What the other thread found</h2>
+<p><a href="https://artifact.wijma.cloud/page/q57scs8d">Inside the runtime</a> has 20 points. <b>All of them have a place here.</b></p>
+<div class="scroll"><table>
+<tr><th>Their points</th><th>Goes into</th></tr>
+<tr><td>2 to 11: golf, rivers, plants, ferries, cranes and more. There is a ready patch</td><td><a href="#nearby">1</a></td></tr>
+<tr><td>19 and 20: the map code once, and a guard that counts the work</td><td><a href="#nearby">1</a></td></tr>
+<tr><td>12 and 17: keep the worker, and warm it up in the lobby</td><td><a href="#helper">2</a></td></tr>
+<tr><td>13: make the city once for a game</td><td><a href="#lobby">4</a></td></tr>
+<tr><td>14, 15 and 18: work off the page, quicker drawing lists, numbers as names</td><td><a href="#freeze">5</a></td></tr>
+<tr><td>16: show the first island sooner</td><td><a href="#pieces">7</a></td></tr>
+<tr><td>1: take lists apart by number</td><td><a href="#lists">13</a></td></tr>
+</table></div>
+
+<h2>I tested my own guesses</h2>
+<p>On the last page some numbers were only my guess. Most came out different. The first three were found by the other thread.</p>
+<div class="scroll"><table>
+<tr><th>What</th><th>My guess</th><th>What came out</th></tr>
+<tr><td>Repairs for Dusk City itself</td><td>They hardly help</td><td><b>I was wrong:</b> a fifth faster</td></tr>
+<tr><td>A faster golf course</td><td>Changes the map</td><td><b>I was wrong:</b> 4 times faster, and the same course</td></tr>
+<tr><td>From Start to the city</td><td>2.8 s</td><td><b>About 4 s more in a real game:</b> the page waits for the host first</td></tr>
+<tr><td>City of the lobby</td><td>Saves most of the wait</td><td><b>A third</b> of what your page does. And probably most of the wait for the host</td></tr>
+<tr><td>Work off the page</td><td>The hang of 0.8 s is gone</td><td><b>Better.</b> All but 0.02 s of the drawing work can go to a helper</td></tr>
+<tr><td>A town on a large island</td><td>1 s</td><td><b>0.1 to 0.7 s</b></td></tr>
+<tr><td>Cut paths in one piece</td><td>Half a KB</td><td><b>About 0.15 KB</b>, packed</td></tr>
+<tr><td>Friends far apart</td><td>Not tested</td><td><b>It works,</b> when the host makes at most 2 pieces at a time</td></tr>
+</table></div>
+
+<h2>What I still do not know</h2>
+<ul>
+<li>How fast all of this is on a phone. So number 7 starts with 500 x 500 m of jungle, on a phone.</li>
+<li>What guards, animals and police cost when friends are far apart.</li>
+<li>Whether our city maker can end a town at a field. That is a small test of its own, and it runs now too.</li>
+</ul>
+
+<h2>Everything else</h2>
+<p>The other options are not in this plan. They are kept as <a href="https://github.com/ianwijma/games/issues?q=is%3Aissue+label%3A%22World+gen+improvements%22">22 issues on GitHub</a>, with the label "World gen improvements". Only sending who is near you has no issue: the game does that already.</p>
+<h3>You said yes</h3>
+<ul class="rest" id="rest-yes"></ul>
+<h3>You said maybe</h3>
+<ul class="rest" id="rest-maybe"></ul>
+<p>The golf course is probably not needed any more: number 1 makes it 4 times faster already.</p>
+<p><small>All numbers, and how they were measured: docs/crime-or-die/research/world-generation/README.md in the games project.</small></p>
+</main>
+<script src="steps.js"></script>
+<script src="demos.js"></script>
+<script>
+// Measured on the PC. See the report for how. Of each row: its name, how long the bar is, what it says, and whether it is how it will be.
+const CHARTS = {
+  start: [["Now", 2.8, "2.8 s"], ["With the city of the lobby (4)", 1.8, "1.8 s", true], ["And the last work off the page (5)", 0.9, "under 1 s", true]],
+  lists: [["Now", 2.15, "2.15 s"], ["With the repairs (1)", 1.67, "1.67 s", true], ["And with the program (13)", 1.27, "1.27 s", true]],
+  path: [["The list of today", 509, "509 KB"], ["Small maps, piece by piece (9)", 8, "8 KB", true]],
+  towns: [["3 km, 570 buildings", 0.1, "0.10 s", true], ["5.5 km, 3,300 buildings", 0.24, "0.24 s", true], ["8 km, 7,800 buildings", 0.48, "0.48 s", true], ["10 km, 11,700 buildings", 0.74, "0.74 s", true]],
+};
+// The issues, by vote: the number of the first one, and their names in order.
+const ISSUES = {
+  yes: [726, ["Ferries look at two islands only", "Your island first", "The graphics card paints the land", "Big things first", "Make it ahead of you", "Hide the edge", "Keep pieces on the device", "Rain makes the rivers", "Fast ways to travel", "Regions with their own character", "A map that fills in", "A world below", "Saves that do not fill up", "A world that is always on"]],
+  maybe: [740, ["Fewer tries for the golf course", "Ready-made worlds", "Building blocks made by hand", "Ask slow questions less often", "Rust for making the land", "A world that grows with you", "A round world", "A separate world by plane"]],
+};
+for (const [vote, [first, names]] of Object.entries(ISSUES)) {
+  document.getElementById(`rest-${vote}`).innerHTML = names.map((name, k) => `<li><a href="https://github.com/ianwijma/games/issues/${first + k}">${name}</a></li>`).join("");
+}
+for (const [id, rows] of Object.entries(CHARTS)) {
+  const most = Math.max(...rows.map(([, v]) => v));
+  document.getElementById(`chart-${id}`).innerHTML = rows.map(([name, v, says, later]) => `<div><span>${name}</span><span class="bar${later ? " then" : ""}"><i style="--part:${v / most}"></i>${says}</span></div>`).join("");
+}
+</script>
+</body>
+</html>

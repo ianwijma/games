@@ -1,0 +1,84 @@
+# Building the plan
+
+For every thread that builds a task of [the plan](plan/steps.js). What each task does, when it is done and what can go wrong is on its card
+there. Why, with all numbers: [the report](README.md). The live page is `2g7qta8n`.
+
+**What the owner decided** is in [decisions.md](decisions.md): read it first. In short: each task has a thread of its own, at most 4 on PopOS and
+4 on `ubuntu-devbox`, the lead merges, and a release is started by the owner only. The lead thread runs on `ubuntu-devbox`.
+
+## Questions and decisions
+
+Use the skill `decision-log`, with these two files: [open-questions.md](open-questions.md) and [decisions.md](decisions.md). Only the lead writes in
+them and asks the owner, so two threads never clash there.
+
+1. **Before you build,** collect every question of your task in one go. Search the decisions of this plan and those of the game
+   ([decisions.md](../../decisions.md), [decisions-2.md](../../decisions-2.md)) for an answer.
+2. Answer what you can. Of each you have a proposal, and one line that says why.
+3. Send them to the lead as one list, and go on with your own proposal. The lead asks the owner, and tells you when an answer is another one.
+4. **How something is stored is always a question,** and there you do wait: a save, a level file, the database in the browser. Say what
+   changes, whether it fits, and what happens to what people have today. Until the answer is there you build the rest.
+
+## The rules
+
+1. **The city of today stays the same, to the last byte.** Same map codes, same links, same saves. The pins in `map/map.json` do not change.
+2. **Any order gives the same land.** A piece follows from the seed and its place alone, never from what was made before it.
+3. **What is not ready is off in a release.** Put it behind a test tool, as the cheats are: `scripts/check-test-tools.mjs` proves that a
+   release does not have it.
+4. **Small pull requests.** A big task is several of them, and each leaves the game working. Drawing, network and rules apart where you can.
+5. **Only the files of your task.** Somebody else has the file? Tell the lead, and go on with the rest.
+6. **You never ask the owner yourself.** Your questions go to the lead: see above. With a new one on the way you do the same, and you go on
+   with the answer that is easiest to take back.
+7. **Files change with `Read`, `Edit` and `Write` only,** never with a script or the shell. That counts for your subagents too. Number 13 is
+   the exception.
+8. **Never:** a release, a `v*` tag, the infrastructure, the `preview` label, or anything of a player in this repository. It is public.
+
+## The machines
+
+- **One heavy run at a time,** also for your reviewers: at most 2 workers (`--maxWorkers=2`), and two scenes side by side.
+- **Plant a mistake to see whether a test finds it?** Then with a limit on the memory and without the cache of vitest, or the result is wrong:
+  `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 timeout -k 5 300 <command>`, with `--fsModuleCache=false`. Play the whole
+  test file. Exit code 137 means that the mistake was seen, 124 (too late) means nothing.
+- **Look at the exit code,** never only at what `grep` or `tail` shows. Types need `NODE_OPTIONS=--max-old-space-size=4096`.
+- **PopOS crashed programs at random on 2026-12-31.** So use Node 24 there. A run that dies or prints nothing counts as nothing: do it again.
+  What decides is CI. Its disk is almost full: clean up as you go.
+- **`ubuntu-devbox`:** copies and try-outs go in a new folder below `/workspace/build-cache/ian/`, never in `/tmp`, because that is memory. A
+  browser draws there with swiftshader only. For numbers of the real graphics card, ask the lead for a run on PopOS.
+- **Push after every step that works.** A machine can go down.
+
+## The checklist
+
+1. Read your card, the report, the decisions, `games/crime-or-die/AGENTS.md` and `docs/testing.md`. Load the skill `decision-log`.
+2. Check that everything your task waits for is merged. If not: tell the lead, and stop. Then send the lead your questions.
+3. Start from the newest `origin/develop`. When nothing may change for who plays, put `refactor` in the name of your branch: then the lock and
+   the pictures are red for any difference. That is so for 1, 2, 5, 6 and 13.
+4. Look for what guards your files: pins, scenes, tests. Nothing there? Add a test first.
+5. Build. Measure before and after in turns, on the same machine, and a phone as a slowed-down browser. Say which is which.
+6. On your machine run only types, lint, `npm run check` and the test files of what you touched, with 2 workers. Keep a heavy job to 4 cores
+   with `taskset`. All tests run on CI.
+7. Changed something of `map/`? Then also `scripts/refactor/same-cities.mjs` against the base.
+8. Open the pull request: what it does, the numbers, and what you did not test. Link it to your thread.
+9. Let GPT Sol on medium review it, as a delegate (`gpt-6.2-sol`, `reasoningEffort: medium`). Not available? Then Fable on medium. Give it
+   the card, the rules above and the diff. Fix what is right, and say why when something is not. Three rounds at most.
+10. CI is green and the review agrees: tell the lead. Give the link, the head SHA, the numbers, and what the reviewer said. **The lead
+    merges.**
+11. Not finished yet? Take the next part, from the newest `develop`.
+12. Finished: write down what the next task has to know, in the page of the game where somebody would look for it. Then send the lead one
+    short report: what is there now, before and after in numbers, questions with your answers, and bugs you found as GitHub issues.
+13. Delete `node_modules` and build output in your worktree.
+
+**Stuck?** Red three times for the same reason, or a difference that you cannot take away in two tries: stop that part, and tell the lead
+which one and what you tried.
+
+## Who has which files
+
+- **M1:** `map/link.ts`, the start of a level file, and who reads the version. A release that does not change the map may not make every saved
+  world old, and links from 13 to 18 stay readable.
+- **1:** the slow lookups in `map/`: `nature.ts`, `golfplan.ts`, `rivers.ts`, `landings.ts` and the others of the patch. And
+  `traffic/works.ts`.
+- **2:** `room/cityworker.ts`, and who starts it: `room/Board.tsx`, `room/worldmap.tsx` and `maker/studio.tsx`.
+- **3, and then 4:** `room/levels.ts`, and how `room/game.ts` gets its city. After 2.
+- **5:** `draw/viewbuild.ts`, `map/quays.ts`, and `traffic/` after 1. It begins when the drawing part of 6 is merged.
+- **6:** the contract of a land, and drawing from the camera: `draw/view.ts` and its neighbours. `FAR` in `room/wire/checks.ts` and
+  `room/saved.ts`. **The drawing part comes first,** in a pull request of its own, because 5 waits for it.
+- **7 and what comes after it:** what they make themselves, in a folder for lands. The city maker stays as it is.
+- **The test of 12:** nothing. It is a try-out in a branch, and it is never merged.
