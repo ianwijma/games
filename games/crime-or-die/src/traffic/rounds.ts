@@ -8,7 +8,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { finish } from "../map/bites";
 import type { Finder } from "../map/finder";
 import { mooringsOf } from "../map/moorings";
-import { hash, Rng, unit } from "../map/num";
+import { hash, Rng, squareKey, unit } from "../map/num";
 import { centroid, extent, holder, holds, type Poly, polyAt, spanAt } from "../map/poly";
 import { Stream } from "../map/stream";
 import { type City, PATH } from "../map/types";
@@ -220,7 +220,8 @@ export class Rounds {
       const poly = polyAt(paths, i);
       const wet = (k: number) => {
         const [x, y] = [poly.x[k] as number, poly.y[k] as number];
-        return finder.blockAt(x, y) === null && !onLand(x, y);
+        // In this order: the shore is quick, and nearly everything lies within it.
+        return !onLand(x, y) && finder.blockAt(x, y) === null;
       };
       const every = Math.max(1, poly.x.length >> 2);
       let sticks = false;
@@ -628,7 +629,7 @@ interface Shore {
   poly: Poly;
   box: Actor["box"];
 }
-function shoreOf(shore: Float32Array): Shore {
+export function shoreOf(shore: Float32Array): Shore {
   const poly: Poly = { x: [], y: [], tag: [] };
   const points: [number, number][] = [];
   let [lx, ly] = [Infinity, Infinity];
@@ -644,7 +645,10 @@ function shoreOf(shore: Float32Array): Shore {
 }
 
 /** Whether a spot is closer to this island than to all others, with some water in between. */
-function closerTo(shore: Shore, others: readonly Shore[]): (x: number, y: number) => boolean {
+export function closerTo(
+  shore: Shore,
+  others: readonly Shore[],
+): (x: number, y: number) => boolean {
   // Nobody sails further out than this.
   const far = REACH;
   const { box } = shore;
@@ -657,26 +661,57 @@ function closerTo(shore: Shore, others: readonly Shore[]): (x: number, y: number
   );
   if (rivals.length === 0) return () => true;
   const toOwn = distanceTo(shore.points);
-  const theirs = rivals.map((o) => distanceTo(o.points));
+  const theirs = rivals.map(({ points, box: b }) => ({ b, to: distanceTo(points) }));
   return (x, y) => {
     const own = toOwn(x, y) + OWN;
-    return theirs.every((to) => to(x, y) > own);
+    // All of an island lies in its box. Is that further away already, then its shore is too. A metre more, so rounding never decides.
+    const past = (own + 1) ** 2;
+    return theirs.every(({ b, to }) => {
+      const ex = Math.max(b[0] - x, 0, x - b[2]);
+      const ey = Math.max(b[1] - y, 0, y - b[3]);
+      return ex * ex + ey * ey > past || to(x, y) > own;
+    });
   };
 }
-/** How far the closest of these spots is. Every square remembers which of them that can be for a spot in it: about ten. */
-function distanceTo(points: readonly [number, number][]): (x: number, y: number) => number {
-  const known = new Map<string, readonly [number, number][]>();
+/** Metres of the squares in which the closest spots are remembered: first of a big one, and out of those of a small one in it. */
+const [BIG, SMALL] = [128, 32] as const;
+/** Those of these spots that can be the closest one for somewhere in this square. Both are lists of x and y in turns. */
+function closestIn(spots: Float64Array, i: number, j: number, size: number): Float64Array {
+  const [mx, my] = [(i + 0.5) * size, (j + 0.5) * size];
+  let least = Infinity;
+  for (let k = 0; k < spots.length; k += 2) {
+    least = Math.min(least, Math.hypot((spots[k] as number) - mx, (spots[k + 1] as number) - my));
+  }
+  // From the middle to a corner and back. A millimetre more, for the rounding.
+  const most = least + size * Math.SQRT2 + 1e-3;
+  const near: number[] = [];
+  for (let k = 0; k < spots.length; k += 2) {
+    const [x, y] = [spots[k] as number, spots[k + 1] as number];
+    if (Math.hypot(x - mx, y - my) <= most) near.push(x, y);
+  }
+  return Float64Array.from(near);
+}
+/** How far the closest of these spots is. A search for a way asks this some hundred thousand times. */
+export function distanceTo(points: readonly [number, number][]): (x: number, y: number) => number {
+  const all = Float64Array.from(points.flat());
+  const [big, small] = [new Map<number, Float64Array>(), new Map<number, Float64Array>()];
   return (x, y) => {
-    const [i, j] = [Math.floor(x / 128), Math.floor(y / 128)];
-    let near = known.get(`${i},${j}`);
+    const [i, j] = [Math.floor(x / SMALL), Math.floor(y / SMALL)];
+    const key = squareKey(i, j);
+    let near = small.get(key);
     if (!near) {
-      const far = points.map(([px, py]) => Math.hypot(px - (i + 0.5) * 128, py - (j + 0.5) * 128));
-      const most = Math.min(...far) + 128 * Math.SQRT2;
-      near = points.filter((_, k) => (far[k] as number) <= most);
-      known.set(`${i},${j}`, near);
+      const [p, q] = [Math.floor(x / BIG), Math.floor(y / BIG)];
+      const round = big.get(squareKey(p, q)) ?? closestIn(all, p, q, BIG);
+      big.set(squareKey(p, q), round);
+      near = closestIn(round, i, j, SMALL);
+      small.set(key, near);
     }
     let least = Infinity;
-    for (const [px, py] of near) least = Math.min(least, (px - x) ** 2 + (py - y) ** 2);
+    for (let k = 0; k < near.length; k += 2) {
+      const [ex, ey] = [(near[k] as number) - x, (near[k + 1] as number) - y];
+      const off = ex * ex + ey * ey;
+      if (off < least) least = off;
+    }
     return Math.sqrt(least);
   };
 }
