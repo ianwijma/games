@@ -6,9 +6,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel } from "../level/index";
 import { sameMap } from "../level/mapparts";
-import { makeCity } from "../map/generate";
 import { fromQuery } from "../map/link";
 import { PRESETS } from "../map/presets";
+import { quaysOf } from "../map/quays";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import type { FromLobby } from "../room/lobbymaker";
@@ -139,29 +139,6 @@ describe("presets", () => {
 
 describe("levels", () => {
   const picker = () => page.the<HTMLInputElement>(".cod-file > input[type=file]");
-  /**
-   * The map without the harbours that the view adds. With those it cannot be saved today: issue #558. When that is repaired this goes, and
-   * so does the first test.
-   */
-  async function opensPlain() {
-    await page.opens(<Designer />, linkOf());
-    let city: City | null = null;
-    Object.defineProperty(page.view, "city", {
-      get: () => city,
-      set: (made: City | null) => {
-        city = made && makeCity(SMALL);
-      },
-    });
-    await page.made();
-    await page.waits(1000);
-  }
-  test("today a map with harbours is refused", async () => {
-    await opens();
-    await page.presses("Save as level…");
-    await page.presses("Save", ".cod-popup");
-    await page.says(/^This map is not whole, so it cannot be saved\. Make it again\.$/);
-    expect(page.downloads).toEqual([]);
-  });
   async function saved(name: string): Promise<File> {
     await page.presses("Save as level…");
     await page.types(".cod-popup input", name);
@@ -172,15 +149,19 @@ describe("levels", () => {
     return new File([file.content], file.name);
   }
   test("save this map, and open it again over another one", async () => {
-    await opensPlain();
+    await opens();
     const { code } = page.view.city as City;
+    // With the harbours that the view put in it, which are not in the file (issue 558).
+    const quays = quaysOf(page.view.city as City);
+    expect(quays.length).toBeGreaterThan(0);
     const file = await saved("Old town");
     expect(file.name).toMatch(/\.codmap$/);
     expect(message()).toContain(`Saved as ${file.name}, `);
-    expect((await openLevel(new Uint8Array(await file.arrayBuffer()))).code).toBe(code);
+    const { city: inFile, code: ofFile } = await openLevel(
+      new Uint8Array(await file.arrayBuffer()),
+    );
+    expect([ofFile, quaysOf(inFile)]).toEqual([code, []]);
 
-    // From here on it has its own city again.
-    Object.defineProperty(page.view, "city", { value: null, writable: true });
     await page.types(SEED, "other");
     await page.presses("Regenerate (1)", ".cod-file");
     await page.made();
@@ -195,6 +176,8 @@ describe("levels", () => {
     await page.waits(100);
     page.picture();
     expect(page.view.city?.code).toBe(code);
+    // The same harbours, built again.
+    expect(quaysOf(page.view.city as City)).toEqual(quays);
     expect(page.text(".cod-status p")).toBe("Level: Old town. It no longer follows the settings.");
     expect(page.text(".cod-status")).toContain(" opened in ");
     expect(title()).toBe("Level: Old town");
@@ -220,7 +203,7 @@ describe("levels", () => {
     expect(page.button("Play").disabled).toBe(false);
   });
   test("a level of a very big map asks first", async () => {
-    await opensPlain();
+    await opens();
     const file = await saved("Big");
     page.phone = true;
     await page.picks(picker(), file);
