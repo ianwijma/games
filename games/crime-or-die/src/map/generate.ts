@@ -50,17 +50,16 @@ export function* generate(settings: Settings): Generator<Step, void> {
   );
   const { plans, coasts, bridges, whole: terrain } = layout;
   const code = new Code();
-  for (const c of coasts) code.coast(c);
-  for (const b of bridges) code.bridge(b);
-  code.terrain(terrain);
   /** The same, as if there were no islands without a bridge. Those come last. */
   const own = coasts.filter((c) => !c.far);
   const root = own.length < coasts.length ? new Code() : null;
-  if (root) {
-    for (const c of own) root.coast(c);
-    for (const b of bridges) root.bridge(b);
-    root.terrain(layout.terrain);
-  }
+  for (const c of coasts) code.coast(c);
+  for (const c of own) root?.coast(c);
+  code.both(root, (c) => {
+    for (const b of bridges) c.bridge(b);
+  });
+  code.terrain(terrain);
+  root?.terrain(layout.terrain);
   yield { type: "coast", coasts, bridges, terrain, widths, pavement };
   const buildingSeed = seedOf(settings, "buildings");
   for (const plan of plans) {
@@ -97,8 +96,7 @@ export function* generate(settings: Settings): Generator<Step, void> {
       continue;
     }
     const ground = layStreets(settings, plan, seeds, layout, widths);
-    code.ground(ground);
-    root?.ground(ground);
+    code.both(root, (c) => c.ground(ground));
     yield { type: "ground", ground };
     const built = buildLots(
       settings,
@@ -111,8 +109,7 @@ export function* generate(settings: Settings): Generator<Step, void> {
       buildingSeed,
       pavement,
     );
-    code.built(built);
-    root?.built(built);
+    code.both(root, (c) => c.built(built));
     yield { type: "built", built };
   }
   const city = {

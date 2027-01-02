@@ -1,10 +1,11 @@
 /** The hills: where the map stays flat, how high and how steep it gets. */
 import { afterAll, describe, expect, test, vi } from "vitest";
 import { makeCity } from "./generate";
+import { layIslands, makeWarp } from "./islands";
 import { polyAt } from "./lots";
 import { type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
-import { heightAt } from "./terrain";
+import { heightAt, mostBent } from "./terrain";
 import { withSettings } from "./testing/testmap";
 import { type City, type Island, SPOT, SPOT_STRIDE } from "./types";
 
@@ -87,6 +88,40 @@ describe("hills", () => {
       }
     }
     expect(seen).toBeGreaterThan(2);
+  });
+
+  // `raise` skips all that lies so far outside of a hill that the bends cannot bring it in. So this has to hold, or a hill loses its edge.
+  test("the map is nowhere bent further than `mostBent` says, also where hills lie over each other", () => {
+    const close = { "island-count": 24, "water-between": 20, hilliness: "hilly" };
+    /** The furthest that a spot is moved, as a part of what it may be, and the most hills that lie over each other. */
+    let [worst, most] = [0, 0];
+    for (const [seed, airports] of [0, 3].entries()) {
+      const settings = withSettings({ ...close, airports, "hill-road-bend": 180 });
+      const seeds = { coast: seed + 1, roads: seed + 11, hills: seed + 21 };
+      const bent = makeWarp(settings, seeds.coast);
+      const { plans, warp } = layIslands(settings, seeds, bent, [0, 24, 28, 18, 11]);
+      const hills = plans.flatMap(({ hill }) => (hill ? [hill] : []));
+      for (const hill of hills) {
+        const reach = Math.max(hill.along, hill.deep) + 300;
+        const limit = mostBent(settings, plans, hill, reach);
+        for (let i = -12; i <= 12; i++) {
+          for (let j = -12; j <= 12; j++) {
+            const [x, y] = [hill.x + (i / 12) * reach, hill.y + (j / 12) * reach];
+            const [wx, wy] = warp(x, y);
+            worst = Math.max(worst, Math.hypot(wx - x, wy - y) / limit);
+            const over = hills.filter((h) => {
+              const [dx, dy, c, s] = [x - h.x, y - h.y, Math.cos(h.angle), Math.sin(h.angle)];
+              return Math.hypot((dx * c + dy * s) / h.deep, (dy * c - dx * s) / h.along) < 1;
+            });
+            most = Math.max(most, over.length);
+          }
+        }
+      }
+    }
+    expect(worst).toBeLessThanOrEqual(1);
+    // And it does not say much more than it has to, or nothing would be skipped.
+    expect(worst).toBeGreaterThan(0.25);
+    expect(most).toBeGreaterThan(2);
   });
 
   test("no slope is steeper than you ask for", () => {

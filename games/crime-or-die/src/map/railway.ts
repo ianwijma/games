@@ -115,10 +115,11 @@ function linesOn(
             (line.y[n] as number) - (line.y[n - 2] as number),
           ];
           sum += (1 - cos(atan2(ey, ex) - toward)) * 6;
-          sum += cost(plan, line, reach, samples);
+          const limit = Math.min(WORST, best?.cost ?? WORST);
+          sum += cost(plan, line, reach, samples, limit);
           // A storm channel makes way for it, but not without a reason.
           if (channel && near(line, channel, 30)) sum += 2;
-          if (sum < Math.min(WORST, best?.cost ?? WORST)) best = { line, cost: sum };
+          if (sum < limit) best = { line, cost: sum };
         }
       }
       if (best) out.push(best);
