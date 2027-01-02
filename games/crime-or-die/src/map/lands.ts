@@ -63,7 +63,10 @@ export class KnownLand {
   far(metres: number): LandPart {
     return this.maker.far(this.land, this.plan, metres);
   }
-  /** All trunks with their middle less than so many metres from there. */
+  /**
+   * All trunks with their middle less than so many metres from there. Only for a place that `Lands.at` found on this land: that is never an
+   * endless number, and with one of those this would count squares for ever.
+   */
   trunksNear(x: number, y: number, far: number): Trunk[] {
     const { middle } = this.land;
     const [px, py] = [x - middle.x, y - middle.y];
