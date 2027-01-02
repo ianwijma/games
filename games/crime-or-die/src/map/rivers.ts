@@ -4,6 +4,7 @@
  * crosses the main roads most squarely wins. The big shapes of the city are then cut along it. The cutting of the
  * railway is laid in the same way: see `railway.ts`.
  */
+import { NearLine } from "./nearline";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
 import type { RoadPlan, Route } from "./onplan";
 import { edgeOf, type Plan, radiusAt, type Warp } from "./plan";
@@ -140,23 +141,24 @@ export function draw(plan: Plan, s: Shape, edge: (a: number) => number, seed: nu
   return total - wet < 14 ? null : { x, y, wet, coast: coast + 1 };
 }
 
-/** How badly a route fits. 0 is perfect; a road that runs along the water costs most. */
-export function cost(plan: Plan, line: Line, reach: number, samples: Sample[]): number {
+/**
+ * How badly a route fits. 0 is perfect; a road that runs along the water costs most. It stops at `limit`: nothing makes it less again, so
+ * then this route has lost already, and what comes back is only some number that is not below it.
+ */
+export function cost(
+  plan: Plan,
+  line: Line,
+  reach: number,
+  samples: Sample[],
+  limit = Infinity,
+): number {
   let sum = 0;
   const { x, y, wet, coast } = line;
-  const room = reach + 75;
+  const water = new NearLine(x, y, wet, coast);
   for (const s of samples) {
-    let best = Infinity;
-    let at = -1;
-    for (let i = wet; i < coast; i++) {
-      const [dx, dy] = [(x[i] as number) - s.x, (y[i] as number) - s.y];
-      const d = dx * dx + dy * dy;
-      if (d < best) {
-        best = d;
-        at = i;
-      }
-    }
-    if (at < 0 || best > room * room) continue;
+    if (sum >= limit) return sum;
+    const at = water.closest(s.x, s.y, reach + 75);
+    if (at < 0) continue;
     const j = Math.min(at + 1, x.length - 1);
     const i = j - 1;
     const [ex, ey] = [(x[j] as number) - (x[i] as number), (y[j] as number) - (y[i] as number)];
@@ -166,6 +168,7 @@ export function cost(plan: Plan, line: Line, reach: number, samples: Sample[]): 
   // On an island with a dent in it a straight line can leave the land and come back.
   const edge = edgeOf(plan);
   for (let i = wet === 0 ? 10 : wet; i < coast - 8; i++) {
+    if (sum >= limit) return sum;
     const [dx, dy] = [(x[i] as number) - plan.x, (y[i] as number) - plan.y];
     const room = edge(atan2(dy, dx)) - Math.sqrt(dx * dx + dy * dy);
     if (room < reach + 40) sum += room < 0 ? 12 : 2.5;
@@ -257,7 +260,9 @@ export function routesFor(
             const mouth = plan.working + k * 0.075;
             const line = draw(plan, { mouth, side, near, sweep, source: part }, edge, seed);
             if (!line) continue;
-            let sum = cost(plan, line, most, samples) + Math.abs(k) * 0.12 + more * 0.002;
+            // One that costs `WORST` or more is never built, so it does not matter how much more.
+            const limit = Math.min(least, WORST);
+            let sum = cost(plan, line, most, samples, limit) + Math.abs(k) * 0.12 + more * 0.002;
             sum += Math.max(0, dropAt(plan, line, line.x.length - 1) - 5);
             if (line.wet === 0) sum += Math.max(0, dropAt(plan, line, 0) - 5);
             else {
@@ -315,7 +320,7 @@ export function routesFor(
         if (tooClose(line, own, reach + own.reach[0] + 70)) continue;
         if (line.x.some((x, i) => i >= line.wet - 2 && taken(x, line.y[i] as number))) continue;
       }
-      let sum = cost(plan, line, reach, samples);
+      let sum = cost(plan, line, reach, samples, Math.min(least, WORST));
       sum += Math.max(0, dropAt(plan, line, line.x.length - 1) - 6) * 0.5;
       sum += (line.wet / line.x.length) * 1.5;
       if (sum < least) {
@@ -421,33 +426,60 @@ interface Meeting {
 /** Everywhere a main road crosses the water. Each road is the edge of two shapes. */
 function meetings(shapes: Poly[], r: Route): Meeting[] {
   const out: Meeting[] = [];
+  // The box round the water, with a metre to spare: most roads are nowhere near it.
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let k = r.wet; k < r.x.length; k++) {
+    const [x, y] = [r.x[k] as number, r.y[k] as number];
+    [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+  }
+  [x0, y0, x1, y1] = [x0 - 1, y0 - 1, x1 + 1, y1 + 1];
   for (const p of shapes) {
     const n = p.x.length;
     for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      const [cx, cy] = [p.x[i] as number, p.y[i] as number];
-      const [fx, fy] = [(p.x[j] as number) - cx, (p.y[j] as number) - cy];
-      const len = Math.sqrt(fx * fx + fy * fy);
-      if (len < 0.01) continue;
-      for (let k = r.wet; k + 1 < r.x.length; k++) {
-        const [ax, ay] = [r.x[k] as number, r.y[k] as number];
-        const [ex, ey] = [(r.x[k + 1] as number) - ax, (r.y[k + 1] as number) - ay];
-        const cross = ex * fy - ey * fx;
-        const long = Math.sqrt(ex * ex + ey * ey);
-        // Nearly along the water: no bridge, the road ends at the bank.
-        if (Math.abs(cross) < 0.34 * long * len) continue;
-        const t = ((cx - ax) * fy - (cy - ay) * fx) / cross;
-        const u = ((cx - ax) * ey - (cy - ay) * ex) / cross;
-        if (t < 0 || t > 1 || u < 0 || u > 1) continue;
-        const road = p.tag[i] as number;
-        const [x, y] = [ax + ex * t, ay + ey * t];
-        const same = out.find((m) => Math.abs(m.x - x) + Math.abs(m.y - y) < 30);
-        if (same) same.road = Math.min(same.road, road);
-        else out.push({ at: k + t, x, y, dx: fx / len, dy: fy / len, road });
-      }
+      const j = i + 1 === n ? 0 : i + 1;
+      const ax = p.x[i] as number;
+      const ay = p.y[i] as number;
+      const bx = p.x[j] as number;
+      const by = p.y[j] as number;
+      if ((ax < x0 && bx < x0) || (ax > x1 && bx > x1)) continue;
+      if ((ay < y0 && by < y0) || (ay > y1 && by > y1)) continue;
+      meetsAt(r, ax, ay, bx - ax, by - ay, p.tag[i] as number, out);
     }
   }
   return out.sort((a, b) => a.at - b.at);
+}
+/**
+ * Adds where one piece of road crosses the water. It stands apart from the loops above for a reason: in one function with them Chrome threw
+ * its quick code away for every piece, 15,694 times for one city.
+ */
+function meetsAt(
+  r: Route,
+  cx: number,
+  cy: number,
+  fx: number,
+  fy: number,
+  road: number,
+  out: Meeting[],
+) {
+  const len = Math.sqrt(fx * fx + fy * fy);
+  if (len < 0.01) return;
+  for (let k = r.wet; k + 1 < r.x.length; k++) {
+    const ax = r.x[k] as number;
+    const ay = r.y[k] as number;
+    const ex = (r.x[k + 1] as number) - ax;
+    const ey = (r.y[k + 1] as number) - ay;
+    const cross = ex * fy - ey * fx;
+    const long = Math.sqrt(ex * ex + ey * ey);
+    // Nearly along the water: no bridge, the road ends at the bank.
+    if (Math.abs(cross) < 0.34 * long * len) continue;
+    const t = ((cx - ax) * fy - (cy - ay) * fx) / cross;
+    const u = ((cx - ax) * ey - (cy - ay) * ex) / cross;
+    if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+    const [x, y] = [ax + ex * t, ay + ey * t];
+    const same = out.find((m) => Math.abs(m.x - x) + Math.abs(m.y - y) < 30);
+    if (same) same.road = Math.min(same.road, road);
+    else out.push({ at: k + t, x, y, dx: fx / len, dy: fy / len, road });
+  }
 }
 
 /** Cuts the city along the water, with bridges where the main roads cross it. */
