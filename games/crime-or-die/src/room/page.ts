@@ -106,7 +106,11 @@ export class RoomPage {
     [this.asks, this.said] = [false, false];
     this.mates.clear();
     this.past = this.known;
-    this.settings = { ...defaults(), ...fromQuery(map).settings };
+    return this.looks(map);
+  }
+  /** The same city, and how it looks by this link: a page can begin with a city before the owner's device said all of it. */
+  looks(map: string): Settings {
+    this.settings ={ ...defaults(), ...fromQuery(map).settings };
     this.view.look = { ...this.settings, "day-length": 0 };
     this.flashes = this.view.flashes;
     return this.settings;

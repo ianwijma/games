@@ -8,7 +8,7 @@
  */
 import "../designer/designer.css";
 import { GameOver, useFeedback, useFeedbackSource, useHideChat } from "@games/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useComfort } from "../designer/comfort";
 import { appsOf } from "../designer/phone";
 import { Play } from "../designer/play";
@@ -35,11 +35,12 @@ import { useBuzz } from "./buzz";
 import "./buzz.css";
 import { tomorrow } from "./cities";
 import type { Answer } from "./cityworker";
+import { mapAtStart } from "./config";
 import { floats, Gains } from "./gains";
 import type { Action } from "./head";
 import { helper } from "./helper";
 import { useJobCall } from "./jobcall";
-import { isOld } from "./levels";
+import { cityName, isOld } from "./levels";
 import { useUnread } from "./news";
 import { COLOURS, RoomPage } from "./page";
 import { NEUTRAL } from "./wire";
@@ -78,7 +79,8 @@ const keptFlashes = (): boolean | null => {
 };
 
 export function Board(props: Props) {
-  const { handle, view: round, me, players, isOwner, phase, areaCache, areaVersion } = props;
+  const { handle, view: round, me, players, isOwner, phase, config } = props;
+  const { areaCache, areaVersion } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const gains = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState<RoomPage | null>(null);
@@ -146,10 +148,19 @@ export function Board(props: Props) {
   const other = map && isOld(map) ? makerName(fromQuery(map).maker) : null;
   /** Shows how the last day went. Null: there was none yet. */
   const reads = useRef<(() => void) | null>(null);
+  // The owner's device says which map it is once it has that city itself, and that takes as long as it takes here. So this page begins at the
+  // same moment, with the map that the lobby had. Is it another one after all, then it begins again.
+  const atStart = useMemo(() => mapAtStart(config), [config]);
+  const link = map || atStart;
+  /** What makes the city, without how it looks. The same one goes on when the owner's device says only that differently. */
+  const makes = useMemo(
+    () => (link && !isOld(link) ? cityName(fromQuery(link).settings) : null),
+    [link],
+  );
   // The city: worked out next to the page, so the screen stays alive.
   useEffect(() => {
-    if (!page || !map || isOld(map)) return;
-    const settings = page.use(map);
+    if (!page || makes === null) return;
+    const settings = page.use(makes);
     const total = Number(settings["island-count"]) * 2 + 1;
     let done = 0;
     setBusy({ text: "Building the city", part: 0 });
@@ -174,7 +185,11 @@ export function Board(props: Props) {
       drop();
       page.drop();
     };
-  }, [page, map]);
+  }, [page, makes]);
+  // Behind the one above: that one begins with how every city looks.
+  useEffect(() => {
+    if (page && link && makes !== null) page.looks(link);
+  }, [page, link, makes]);
   // It may have to make the next city too, after a night with Random.
   useEffect(() => helper.stay(), []);
 

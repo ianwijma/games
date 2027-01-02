@@ -104,6 +104,15 @@ export function settingsOf(config: Config, random: () => number): Settings {
 export const newSettings = (config: unknown, seed: number): Settings =>
   settingsOf(tidyConfig(config), () => createRandom(seed).int(0x7fffffff));
 
+/**
+ * The map that a round with this config begins in, as its link: so a page can begin with it before the owner's device says which one it is.
+ * That one is right when they differ: after a reload a world with Random can be in a later city. Null: nobody knows the seed yet.
+ */
+export function mapAtStart(config: unknown): string | null {
+  const tidy = tidyConfig(config);
+  return tidy.seed === "" ? null : toQuery(settingsOf(tidy, () => 0), { changedOnly: true });
+}
+
 /** The other way round: which map and seed these settings are, for the lobby. */
 export function chosenFor(settings: Settings): Pick<Config, "map" | "custom" | "seed"> {
   const seed = String(settings.seed ?? "").slice(0, LONGEST_SEED);
