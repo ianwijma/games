@@ -18,11 +18,6 @@ function named(read: () => string | undefined): string | null {
 export const RELEASE: string = named(() => process.env.NEXT_PUBLIC_RELEASE) ?? "dev";
 /**
  * The same only for the very same code, so with the commit of a preview in it. Null on your own machine, where the code changes under
- * it: then nothing that was made before can be trusted to be what this code makes.
+ * it: then nothing that was made before can be trusted to be what this code makes. Cities that a device keeps are filed under it.
  */
 export const BUILD: string | null = named(() => process.env.NEXT_PUBLIC_BUILD);
-/**
- * Whether the name of this release is that of one piece of code. Not in a preview and not on your own machine: there something with this
- * name can be made by another map maker.
- */
-export const IS_EXACT = BUILD === RELEASE;

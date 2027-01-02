@@ -365,6 +365,8 @@ export class Card {
       // Bits, because they are added up.
       ...{ COLOR_BUFFER_BIT: 1, DEPTH_BUFFER_BIT: 2 },
       isContextLost: () => false,
+      // One that does not tell whether its programs are there yet.
+      getExtension: () => null,
 
       createShader: (kind: string): Shader => ({ kind, source: "", compiled: false }),
       shaderSource: (s: Shader, source: string) => Object.assign(s, { source }),

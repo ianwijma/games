@@ -157,7 +157,7 @@ const ON_A_PAGE: {
   dealers: {
     ...{ sell: "page", unloads: "page" },
     // Who is where, and what they pay, a page works out by itself from the same map and the same list.
-    ...{ at: "same", on: "same", offer: "same", loadOf: "same", wish: "same" },
+    ...{ finds: "same", at: "same", on: "same", offer: "same", loadOf: "same", wish: "same" },
     // What is sold goes on here as in the town, and a night throws it away.
     ...{ start: "same", goesOn: "same", holds: "same", overnight: "same" },
     // A page has no town of yesterday.

@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { attachHands, limitZoom, zoomAt } from "../designer/hands";
 import { Play } from "../designer/play";
 import { type Camera, CityView, type Stats } from "../draw/index";
+import type { Given } from "../draw/lister";
+import { Slices } from "../draw/slices";
 import type { Level } from "../level/index";
 import { mapPart, sameMap } from "../level/mapparts";
 import { warningFor } from "../level/weight";
@@ -22,7 +24,7 @@ import type { Answer, Job } from "../room/cityworker";
 import { helper } from "../room/helper";
 import type { FromLobby } from "../room/lobbymaker";
 import type { Check, Score } from "../score/common";
-import { scoreMap } from "../score/score";
+import { scoreInBites } from "../score/score";
 import { Asks } from "./asks";
 import { Bar } from "./bar";
 import { type Picked, stopAt } from "./board";
@@ -133,6 +135,8 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   const view = useRef<CityView | null>(null);
   /** Drops what the helper does for this page. Another one for every job, so it also says which job that is. */
   const drop = useRef(() => {});
+  /** The parts of a map that came in, and are not in the view yet. */
+  const comes = useRef(new Slices());
   const city = useRef<City | null>(null);
   const test = useRef<TestFlight | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -204,8 +208,7 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       letGo();
       setPlaying(false);
       setBuildings(false);
-      return (v: CityView, step: Step, ms: number) => {
-        v.add(step);
+      const isThere = (v: CityView, step: Step, ms: number) => {
         done++;
         if (step.type === "coast") {
           if (fit) v.showAll();
@@ -250,6 +253,9 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
           else saveSoon();
         }
       };
+      // A bit at a time, and each part behind the one before it, so the page stays smooth.
+      return (v: CityView, step: Step, given: Given | undefined, ms: number) =>
+        comes.current.add(v.adds(step, given), () => isThere(v, step, ms));
     },
     [linkFor, saveSoon, letGo, alone],
   );
@@ -264,10 +270,16 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     ) => {
       drop.current();
       setBusy({ text, part: 0 });
-      drop.current = helper.ask(job, hears, (why) => {
+      const stop = helper.ask(job, hears, (why) => {
+        // What is still on its way in would say that it is busy again, and then that never ends.
+        comes.current.stop();
         setBusy(null);
         fail(why || "it is too big for this device");
       });
+      drop.current = () => {
+        stop();
+        comes.current.stop();
+      };
     },
     [],
   );
@@ -279,9 +291,9 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       const islands = Number(settings["island-count"]);
       const take = receiver(settings, { history, fit, islands, level: null });
       work(
-        { make: settings },
+        { make: settings, with: "lists" },
         "Drawing the coast",
-        ({ step, ms }) => take(v, step, ms),
+        ({ step, given, ms }) => take(v, step, given, ms),
         (why) => setMessage(`The map could not be made: ${why}. Try fewer or smaller islands.`),
       );
     },
@@ -310,12 +322,14 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     const el = canvas.current;
     if (!el) return;
     let v: CityView;
+    const fails = (e: unknown) => setMessage(e instanceof Error ? e.message : String(e));
     try {
       v = new CityView(el);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      fails(e);
       return;
     }
+    v.canDraw().catch(fails);
     view.current = v;
     if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1") {
       // For screenshots and measurements from a script.
@@ -329,9 +343,10 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     // only half made, so it goes on. If that fails: the address holds everything, and starting over
     // brings the same map back.
     const lost = (e: Event) => e.preventDefault();
-    const restored = () => {
+    const restored = async () => {
       try {
         v.revive();
+        await v.canDraw();
       } catch {
         window.location.reload();
       }
@@ -399,10 +414,15 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   const scored = info !== null && (info.buildings < BIG_MAP || open.has("Score"));
   useEffect(() => {
     if (!scored || !info) return;
+    const slices = new Slices();
     const timer = setTimeout(() => {
-      if (city.current && madeNow.current) setMapScore(scoreMap(city.current, madeNow.current));
+      const [scores, by] = [city.current, madeNow.current];
+      if (scores && by) slices.add(scoreInBites(scores, by), setMapScore);
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      slices.stop();
+    };
   }, [scored, info]);
 
   useEffect(() => {
@@ -608,12 +628,11 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     ...{ say: setMessage, load: loadPreset },
   });
 
-  /** Its settings come along in the panel, but the map does not follow them. */
-  const showLevel = async (
-    asked: () => void,
-    { city: whole, code: _, ...about }: Level,
-    ms: number,
-  ) => {
+  /**
+   * Its settings come along in the panel, but the map does not follow them. Gives back what takes in the next part, with what the helper
+   * made for it.
+   */
+  const showLevel = ({ city: whole, code: _, ...about }: Level, ms: number) => {
     const settings = { ...latest.current, ...mapPart(about.settings) };
     setValues(settings);
     latest.current = settings;
@@ -624,26 +643,46 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     setDrift(null);
     const { length: islands } = whole.islands;
     const take = receiver(settings, { history: "push", fit: true, islands, level: about });
-    for (const step of stepsOf(whole)) {
-      // Another map was asked for, or the page is closing.
-      if (drop.current !== asked || !view.current) return;
-      take(view.current, step, ms);
-      // Room for a picture in between.
-      await new Promise((next) => setTimeout(next, 0));
-    }
+    const steps = stepsOf(whole);
+    return (given: Given) => {
+      const { value: step } = steps.next();
+      if (step && view.current) take(view.current, step, given, ms);
+    };
   };
   /** The map that is there stays, until the file turns out to be a level. */
   const openLevel = (file: File) => {
-    const opened = ({ level, ms }: Answer<{ open: Blob }>) => {
+    let takes: ReturnType<typeof showLevel> | null = null;
+    /** What came while they still think about it. */
+    const waits: Given[] = [];
+    const opened = (answer: Answer<{ open: Blob; with: "lists" }>) => {
+      if ("given" in answer) {
+        if (takes) takes(answer.given);
+        else waits.push(answer.given);
+        return;
+      }
+      const { level, ms } = answer;
       // This very job. When they say yes the page can have asked for another map already.
       const asked = drop.current;
-      const go = () => showLevel(asked, level, ms);
+      const go = () => {
+        if (drop.current !== asked || !view.current) return;
+        takes = showLevel(level, ms);
+        for (const given of waits.splice(0)) takes(given);
+      };
       const warning = warningFor(level.settings, isPhone());
       if (!warning) return go();
       setBusy(null);
-      setHeavy({ warning, button: "Open it anyway", go });
+      // Meanwhile the helper makes what it is drawn with, and that is the most of it. After a no nobody needs it.
+      const no = () => {
+        if (!takes && drop.current === asked) asked();
+      };
+      setHeavy({ warning, button: "Open it anyway", go, no });
     };
-    work({ open: file }, "Opening the level", opened, (why) => setMessage(`${file.name}: ${why}`));
+    const fails = (why: string) => {
+      // It can break while they still think about it. After a yes only half of that map would come.
+      setHeavy((asks) => (asks?.no ? null : asks));
+      setMessage(`${file.name}: ${why}`);
+    };
+    work({ open: file, with: "lists" }, "Opening the level", opened, fails);
     setPanel(null);
   };
   const saveLevel = async (name: string) => {
@@ -791,7 +830,10 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
         onDelete={presets.remove}
         onLevel={saveLevel}
         onClose={() => setPopup(null)}
-        onLight={() => setHeavy(null)}
+        onLight={() => {
+          heavy?.no?.();
+          setHeavy(null);
+        }}
       />
     </>
   );

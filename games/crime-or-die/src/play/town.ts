@@ -28,7 +28,7 @@ import type { Walker } from "../traffic/walker";
 import { type Bang, BOOM } from "./bang";
 import { Blows } from "./blows";
 import { policeOf } from "./branches";
-import { chopsOf, garageOnRight } from "./chops";
+import { garageOnRight } from "./chops";
 import { Combos, type Hit } from "./combo";
 import { Depths } from "./depths";
 import { type Effect, lastsFor, type Sight } from "./effects";
@@ -43,7 +43,8 @@ import type { Dropped, Loose, Standing } from "./loose";
 import type { Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { type Nearby, Stands } from "./nearby";
+import type { Nearby, Stands } from "./nearby";
+import { standsFor } from "./ready";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import type { Shot, Shove } from "./shove";
@@ -214,9 +215,7 @@ export class Town {
     diceOf?: (spot: number) => number,
   ) {
     asksSide(garageOnRight);
-    this.stands = new Stands(flow, look, diceOf);
-    // Nothing stands on the way into a chop shop.
-    for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, c.wall);
+    this.stands = standsFor(flow, look, diceOf);
     this.ground = new Ground(flow);
     this.sea = new Sea(flow.city);
     this.mess.isSea = (x, y) => this.ground.at(x, y).water;

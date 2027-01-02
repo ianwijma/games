@@ -266,7 +266,10 @@ export function* courseOf(
   }
   // The last one is the first one again.
   out.pop();
-  const bends = soft(simple(unfold(out, shoals)), shoals);
+  yield;
+  const plain = simple(unfold(out, shoals));
+  yield;
+  const bends = yield* soft(plain, shoals);
   // What is left can be one bay instead of the whole island.
   return longOf(bends) > longOf(ring) / 2 && isOpen(bends, shoals) ? bends : null;
 }
@@ -285,7 +288,10 @@ const [LANE, LEAST] = [12, 900] as const;
  * For an island that nobody can sail all round, because the next one is too close: there and back along every long part that is
  * free, as cars on a road.
  */
-export function stretchesOf(ring: readonly Spot[], shoals: Shoals): Spot[][] {
+export function* stretchesOf(
+  ring: readonly Spot[],
+  shoals: Shoals,
+): Generator<void, Spot[][], void> {
   const spots: Spot[] = [];
   ring.forEach((p, k) => {
     const q = ring[(k + 1) % ring.length] as Spot;
@@ -295,7 +301,11 @@ export function stretchesOf(ring: readonly Spot[], shoals: Shoals): Spot[][] {
     }
   });
   const n = spots.length;
-  const free = spots.map(([x, y]) => shoals.free(x, y, LANE + 2));
+  const free: boolean[] = [];
+  for (const [x, y] of spots) {
+    free.push(shoals.free(x, y, LANE + 2));
+    if (free.length % 400 === 0) yield;
+  }
   const first = free.indexOf(false);
   if (first < 0) return [];
   const out: Spot[][] = [];
@@ -314,8 +324,9 @@ export function stretchesOf(ring: readonly Spot[], shoals: Shoals): Spot[][] {
           const long = hypot(ex, ey) || 1;
           return [x - (ey / long) * LANE * which, y + (ex / long) * LANE * which];
         });
-      const way = soft([...lane(1), ...lane(-1).reverse()], shoals);
+      const way = yield* soft([...lane(1), ...lane(-1).reverse()], shoals);
       if (isOpen(way, shoals)) out.push(way);
+      yield;
     }
     run = [];
   }
@@ -389,19 +400,24 @@ function simple(way: readonly Spot[]): Spot[] {
   });
 }
 /** Corners become bends, where there is room for that. */
-function soft(way: readonly Spot[], shoals: Shoals): Spot[] {
+function* soft(way: readonly Spot[], shoals: Shoals): Generator<void, Spot[], void> {
   let now = [...way];
   for (let round = 0; round < 3; round++) {
-    now = now.flatMap((p, k): Spot[] => {
+    const next: Spot[] = [];
+    for (const [k, p] of now.entries()) {
+      if (k % 200 === 0) yield;
       const [a, b] = [now.at(k - 1) as Spot, now[(k + 1) % now.length] as Spot];
       const towards = (q: Spot): Spot => {
         const t = min(0.25, CUTS / (hypot(q[0] - p[0], q[1] - p[1]) || 1));
         return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
       };
       const [q, r] = [towards(a), towards(b)];
-      return shoals.clear(q, r) ? [q, r] : [p];
-    });
+      if (shoals.clear(q, r)) next.push(q, r);
+      else next.push(p);
+    }
+    now = next;
   }
+  yield;
   return now;
 }
 

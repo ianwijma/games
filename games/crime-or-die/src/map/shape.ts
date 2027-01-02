@@ -13,9 +13,9 @@ const TRAITS =
   );
 const PLACES = "Island Point Reach Holm Sound Rock Bay Haven".split(" ");
 
-export function islandName(rng: Rng, taken: Set<string>): string {
+export function islandName(rng: Rng, taken: Set<string>, places = PLACES): string {
   for (let i = 0; i < 40; i++) {
-    const name = `${TRAITS[rng.int(TRAITS.length)]} ${PLACES[rng.int(PLACES.length)]}`;
+    const name = `${TRAITS[rng.int(TRAITS.length)]} ${places[rng.int(places.length)]}`;
     if (!taken.has(name)) {
       taken.add(name);
       return name;
