@@ -395,7 +395,9 @@ export function rewritten(file, checker, says = () => {}) {
     }
     if (!isTaken(name, checker.getTypeAtLocation(initializer))) return left("no list", name);
     const names = namesIn(name);
-    const said = type ? `: ${type.getText(file)}` : typeBetween(initializer);
+    // `const [x, y]: Point[] = all as [Point, Point]`: what it was made last says more.
+    const isCast = ts.isAsExpression(initializer) && !isConst(initializer.type);
+    const said = type && !isCast ? `: ${type.getText(file)}` : typeBetween(initializer);
     if (said === null) return left("the type of the list in between cannot be written", name);
     const own = text(initializer);
     const lines = [];
