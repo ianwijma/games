@@ -26,7 +26,8 @@ export class Waves {
   private readonly data = new Uint8Array(SIDE * SIDE);
   /** Which cell lies at every place of it now. */
   private readonly whose = new Float64Array(SIDE * SIDE).fill(Number.NaN);
-  private of: Sea["shelter"] | null = null;
+  private of: Sea | null = null;
+  private by: Sea["shelter"] | null = null;
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
@@ -42,12 +43,12 @@ export class Waves {
   }
 
   /** Where the land keeps them away, for what is on the screen. */
-  private fill({ shelter }: Sea, view: Bounds) {
-    if (this.of !== shelter) {
-      this.whose.fill(Number.NaN);
-      this.data.fill(0);
-      this.of = shelter;
-    }
+  private fill(sea: Sea, view: Bounds) {
+    const { shelter } = sea;
+    // Another land joined: all of it is asked again. Until then the old answer stays, or the sea would be flat for a moment.
+    if (this.by !== shelter) this.whose.fill(Number.NaN);
+    if (this.of !== sea) this.data.fill(0);
+    [this.of, this.by] = [sea, shelter];
     const [i0, j0] = [Math.floor(view.x0 / GRID) - 1, Math.floor(view.y0 / GRID) - 1];
     const [i1, j1] = [Math.ceil(view.x1 / GRID) + 1, Math.ceil(view.y1 / GRID) + 1];
     let left = AT_ONCE;
