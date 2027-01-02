@@ -212,8 +212,9 @@ export class Mirror extends Town {
     const { me } = this;
     if (near.jails !== this.jails) {
       this.jails = near.jails;
-      // Not when the day ended in the meantime: who is home for the night has to be there for the next day to begin (issue 666).
-      if (!me?.shut) me?.jailed();
+      // When the day ended in the meantime it only counts: who is home for the night stays there, or the next day never begins (issue 666).
+      if (me?.shut) this.ends("arrest");
+      else me?.jailed();
     }
     this.systems.health.hears(near.helped);
     this.renumber(near.ack);

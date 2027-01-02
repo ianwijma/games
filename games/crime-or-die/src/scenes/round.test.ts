@@ -105,6 +105,9 @@ test("who the police have when the day ends is at home that night, and walks out
     if (late) on.run(6);
     expect([me.held, me.hero.rides, me.inside === null], who).toEqual([false, null, false]);
     expect([on.guest(n).hero.rides, on.guest(n).law.cuffs], who).toEqual([null, false]);
+    // And it is in their Stats, when they were at the station.
+    const ends = on.guest(n).stats.past.map(({ how }) => how);
+    expect(ends, who).toEqual(what === "in the back of their car" ? [] : ["arrest"]);
     // Both stand where the next day begins. It does not come without them.
     round.goes(0, 26, 6.4);
     round.goes(1, 28, 6.4);
