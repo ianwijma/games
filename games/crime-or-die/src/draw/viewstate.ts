@@ -4,6 +4,7 @@
  * one picture is not in here, but in the `Frame` of `frame.ts`.
  */
 import { Assembly } from "../map/generate";
+import type { Lands } from "../map/lands";
 import type { Settings } from "../map/settings";
 import type { Totals } from "../map/things";
 import type { Bridge, City, Step, Terrain, Transit, Widths } from "../map/types";
@@ -14,7 +15,15 @@ import type { Garage } from "../shops/garages";
 import type { Inside } from "../shops/inside";
 import type { Flow } from "../traffic/flow";
 import type { Detail } from "./detail";
-import { type Bounds, type Mesh, Packer, type Program, type Run, type Shape } from "./gl";
+import {
+  type Bounds,
+  type Hills,
+  type Mesh,
+  Packer,
+  type Program,
+  type Run,
+  type Shape,
+} from "./gl";
 import type { Life as LifeSolids } from "./life";
 import type { layPatch, PatchIndex } from "./meshes";
 import type { Other } from "./other";
@@ -57,6 +66,7 @@ export interface Viewed {
   readonly lens: Lens;
   readonly live: Live;
   readonly drawn: Drawn;
+  readonly shores: Shores;
   readonly sky: Sky;
   readonly rides: DrawnRides;
   readonly moving: Solids;
@@ -81,6 +91,8 @@ export interface Viewed {
   played: number;
   readonly stats: Stats;
   refill(mesh: Mesh, list: Packer, stride: number): void;
+  /** How high the ground is, in the city and on every other land. */
+  high(x: number, y: number): number;
 }
 
 export interface Layer {
@@ -106,6 +118,32 @@ export interface Things {
   bounds: Bounds;
   used: number;
   born: number;
+}
+
+/** A part of another land on the card, and the last picture that it was in. */
+export interface DrawnPart {
+  ground: Layer;
+  solids: Layer;
+  used: number;
+}
+/** What there is of another land: all of it from far away, and the pieces of it that are close by, by their square. */
+export interface DrawnLand {
+  readonly hills: Hills;
+  far: { rough: boolean; part: DrawnPart } | null;
+  readonly pieces: Map<string, DrawnPart>;
+  /** The last picture that any of it was in. */
+  used: number;
+}
+/** The lands beside the city: see `viewlands.ts`. */
+export class Shores {
+  /** All there are in this world. Null: the city is not there yet. */
+  world: Lands | null = null;
+  /** Those on the card, by their name. */
+  readonly lands = new Map<string, DrawnLand>();
+  /** What of them is in this picture, in the order in which it lies over each other. */
+  seen: DrawnPart[] = [];
+  /** The hills of the one in this picture that is closest to the camera. Not given: there is none in it. */
+  hills: Hills | undefined;
 }
 
 /** What the graphics card has for every city the same. */

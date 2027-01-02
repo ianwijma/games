@@ -1,6 +1,9 @@
 /**
  * A small land 302.4 km east of the city, to try whether the game still works that far away: grass with one hill, a beach, termite mounds
  * and dead trees. **Only in a test build,** and it goes when there is a real land. It is also the example of a `LandMaker`: see `map/land.ts`.
+ *
+ * It is not in the world from the beginning, as a real land is, so a page knows it from its own press on the button. Loaded again there, or
+ * brought there by somebody else? Then it is sea for that page until they press it too.
  */
 import {
   type Land,
@@ -18,6 +21,9 @@ export const TEST_LAND: Land = {
   ...{ key: "test", seed: 726 },
   ...{ middle: { x: 360 * GRAIN, y: 0 }, reach: 880 },
 };
+
+/** The button that brings somebody there. `scripts/check-test-tools.mjs` looks for these words: a release may not have them. */
+export const TO_TEST_LAND = "Test land, 302 km away";
 
 interface TestPlan extends LandPlan {
   /** Metres from the middle to the water line, all round in equal turns. */
@@ -145,7 +151,7 @@ export const testMaker: LandMaker<TestPlan> = {
     ring([1, 0, 215], [1, 25, 90], soilOf("shallow"));
     ring([1, 25, 90], [1, SHALLOW, 0], soilOf("shallow"));
     // The ground goes over the hill, so from close by it needs more corners.
-    const rings = metres > 4 ? 3 : 18;
+    const rings = metres >= 4 ? 3 : 18;
     for (let k = 0; k < rings; k++) {
       const [p, q] = [(k / rings) * BEACH, ((k + 1) / rings) * BEACH];
       ring([p, 0, 255], [q, 0, 255], soilOf("grass"));

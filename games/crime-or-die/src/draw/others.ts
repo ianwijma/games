@@ -1,5 +1,5 @@
 /** The other players: whom of them you see from where you are, and how they stand there. */
-import { heightAt } from "../map/terrain";
+import { highAt } from "../map/lands";
 import { isTank } from "../play/army";
 import type { World } from "../play/world";
 import { isHall } from "../shops/company";
@@ -26,7 +26,7 @@ export const metroOf = ({ travels }: World): number | null =>
 /** In a shop or on a floor of a mall, and not on the street or in a station. */
 const inShop = (place: number): boolean => place !== 0 && !isHall(place);
 /** How high another player is, counted from the sea. */
-const highOf = (world: World, o: Other) => o.h + heightAt(world.flow.city.terrain, o.x, o.y);
+const highOf = (world: World, o: Other) => o.h + highAt(world.flow.city, o.x, o.y);
 
 /** Whether whoever plays can see another player, or what they are in, from where they are. */
 export function sees(world: World, o: Other): boolean {

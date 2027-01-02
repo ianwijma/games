@@ -62,6 +62,7 @@ export const finds: Pass = (me, f) => {
     for (const l of list) if (f.visible(l.bounds)) solids.push(l);
   };
   const moves = (mesh: Mesh) => solids.push({ mesh, bounds: EVERYWHERE });
+  if (f.on("show-things")) stand(me.shores.seen.map((p) => p.solids));
   if (f.on("show-things") && camera.height < BIG_THINGS) stand(me.laid.bigs);
   if (f.on("show-buildings") && faint > 0) {
     if (me.laid.bridges) stand(me.laid.bridges.solids);
@@ -353,6 +354,8 @@ export const glows: Pass = (me, f) => {
           if (f.visible(s.bounds)) f.copies(s.mesh, me.kit.square.count);
       }
       if (lively) {
+        // It falls on the hills of the land in this picture. So close by there is never a second one in it, or the city.
+        me.live.beams.hills = me.shores.hills;
         // Headlights and fire know themselves how bright they are.
         gl.uniform1f(p.at("uGlow"), glow);
         gl.uniform1f(p.at("uLamps"), 1);

@@ -24,7 +24,6 @@ import { rowOf, sees } from "../draw/others";
 import type { JobId, Wants } from "../features/jobs/types";
 import { fromQuery } from "../map/link";
 import type { Settings } from "../map/settings";
-import { heightAt } from "../map/terrain";
 import { dayNow } from "../play/run";
 import { mixer } from "../sound/mixer";
 import type { Props } from "./apppart";
@@ -437,11 +436,10 @@ function label(page: RoomPage, box: HTMLDivElement | null) {
       continue;
     }
     // A name stands above the ground, so it leans outward like everything that is high.
-    const { terrain } = view.city;
     const { x: hx, y: hy } = world.hero;
     const up = o.state === "ride" || o.state === "station" ? o.h : 0;
-    const eye = world.travels?.level?.high ?? heightAt(terrain, hx, hy);
-    const lift = heightAt(terrain, o.x, o.y) + up - eye;
+    const eye = world.travels?.level?.high ?? view.high(hx, hy);
+    const lift = view.high(o.x, o.y) + up - eye;
     // Names in the same tram or car stand above each other.
     const row = rowOf(view.others, o, world);
     const [x0, y0] = view.toScreen(o.x, o.y - lift * 0.2);

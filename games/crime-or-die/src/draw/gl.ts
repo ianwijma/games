@@ -1,5 +1,6 @@
 /** The few WebGL 2 calls the map drawer needs. */
 import { HOME, type Middle } from "../map/middle";
+import type { Terrain } from "../map/types";
 
 export interface Program {
   handle: WebGLProgram;
@@ -83,6 +84,15 @@ export interface Mesh {
   count: number;
   /** From where the places in it count. `Frame` tells the shaders. */
   from: Middle;
+  /** The hills that it lies on. Not given: those of the city. */
+  hills?: Hills | undefined;
+}
+/** The hills of a land: each land has its own. Those count from the middle of that land. */
+export interface Hills {
+  from: Middle;
+  terrain: Terrain;
+  /** The same on the card: see `hillsheet.ts`. */
+  sheet: WebGLTexture;
 }
 
 export interface Shape {
