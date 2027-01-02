@@ -132,18 +132,19 @@ at the sea. This one ends at a line where the land goes on, with a ring road jus
 
 | The land                            | The town                                                                                          |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Says where the gates are            | Ends there, at most 0.6 m off. All is counted from the middle of the town, not from its centre    |
+| Says where the gates are            | Ends there, at most 1.5 m off. All is counted from the middle of the town, not from its centre    |
 | Keeps to `GATE_RULES`               | Has a main road at every gate, sometimes of another class. The map maker does not check the rules |
 | Lies level at the edge: height 0    | Is level there too, also with hills all over it                                                   |
 | Answers for all outside of the line | Has nothing there. `Coast.shore` is that line, and every point of it is of the kind `FIELD_EDGE`  |
 
-Measured in 40 towns of 2 to 5.5 km, half of them with gates as awkward as the rules allow. With downtown as far to one side as it goes a gate
-is up to 1.4 m off. **Leave the bends of the roads at 90 m, as they are:** at 250 m the map folds, and the ring road comes up to the line.
+Measured in 360 towns of 1.5 to 5.5 km, 240 of them with the worst gates that the rules allow. With downtown as far to one side as it goes a
+gate is up to 1.8 m off. Downtown goes less far when two gates would be nearly in line from there. **Leave the bends of the roads at 90 m, as they
+are:** at 250 m the map folds, and the ring road comes up to the line.
 
-- **Not done yet:** outside the line the game still says and draws sea, with boats. Traffic does not use the last 50 m or so from the ring road
+- **Not done yet:** outside the line the game still says and draws sea, with boats. Traffic does not use the last 45 to 70 m from the ring road
   to a gate: that is only asphalt (`layGateRoads`). A bridge joins two road networks already, so look there first.
 - **It cannot be a level file.** `packLevel` says so. A land makes the same town again from its seed.
-- **An airport** lies at the edge as along a coast, 300 m or more from every gate, and never with its runway in the sea. Behind it the ring road has no
+- **An airport** lies at the edge as along a coast, 330 m or more from every gate before the map is bent, and never with its runway in the sea. Behind it the ring road has no
   traffic, as the coast road of today.
 - **A river and a railway are off,** because today both end at the sea. Each becomes a gate of its own kind in `map/towngate.ts`. The edge runs
   through every gate already, and the map is not bent around it.
