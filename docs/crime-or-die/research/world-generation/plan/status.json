@@ -4,7 +4,7 @@
     "version": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/755" },
     "nearby": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/758" },
     "helper": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/751" },
-    "file": { "status": "building", "pr": "https://github.com/ianwijma/games/pull/777" },
+    "file": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/778" },
     "lobby": { "status": "building" },
     "middle": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/760" },
     "freeze": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/772" },

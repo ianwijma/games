@@ -149,14 +149,14 @@
         },
         {
           ...{ id: "team", name: "A team of helpers", size: "Medium", waits: ["helper", "pieces"] },
-          notice: "The land fills in up to 6 times as fast.",
+          notice: "A land never waits for a city any more.",
           how: [
-            "Each helper makes another piece. They never wait for each other.",
+            "Measured in the jungle: one helper keeps up everywhere, in the fastest car and on a slow phone too. So a team of six is not worth its memory.",
+            "The lands get a helper of their own, beside the one for cities. Now you only see sea while a city is being made.",
             "The piece closest to you goes first. A piece that you do not need any more is skipped.",
-            "My proposal: at most 6 on a computer, and 2 on a phone.",
           ],
-          done: "One helper or six: the land is the same.",
-          mind: "Each helper needs its own copy of the plan, 0.6 MB at most. And more helpers take more battery.",
+          done: "You reach the jungle while a city is being made, and the land is there.",
+          mind: "Each helper needs its own copy of the plan, 0.7 MB for the jungle. On a phone there are two for a moment.",
           build:
             "The worker of the kept helper, more than once. Take <code>navigator.hardwareConcurrency</code> into account, and leave one core for the page and one for the host. Measured with 240 pieces: 9.3 ms for a piece with one, 4.6 with two, 2.3 with four, 1.5 with six.",
         },
