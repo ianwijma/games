@@ -7,7 +7,7 @@
  */
 import { blob, circle, type Extras, type Point, pointsOf, rounded } from "./extras";
 import { clamp, type Rng } from "./num";
-import { type Box, extent, holds, inset, type Poly, tightBox } from "./poly";
+import { type Box, extent, holder, inset, type Poly, tightBox } from "./poly";
 import { PARKING, PATH, SPORT, SPOT, type SpotName } from "./types";
 
 /** One sport: how many parks in a hundred have it, and how many fields such a park has. */
@@ -63,6 +63,9 @@ interface Placed {
 /** The park in its own directions: `u` along the main path, `v` across it. */
 class Plan {
   readonly placed: Placed[] = [];
+  /** Whether a spot lies on `land`, and whether in `room`. */
+  readonly isLand: (x: number, y: number) => boolean;
+  readonly isRoom: (x: number, y: number) => boolean;
   constructor(
     readonly out: Extras,
     readonly land: Poly,
@@ -74,7 +77,9 @@ class Plan {
     /** Half the length of the square. */
     readonly square: number,
     readonly rng: Rng,
-  ) {}
+  ) {
+    [this.isLand, this.isRoom] = [holder(land), holder(room)];
+  }
 
   at(u: number, v: number): Point {
     const { ux, uy } = this.box;
@@ -91,7 +96,7 @@ class Plan {
 
   put(name: SpotName, u: number, v: number, turn = 0) {
     const [x, y] = this.at(u, v);
-    if (holds(this.land, x, y)) this.out.spot(SPOT[name], x, y, ...this.way(turn));
+    if (this.isLand(x, y)) this.out.spot(SPOT[name], x, y, ...this.way(turn));
   }
 
   ground(r: Rect, kind: number) {
@@ -127,7 +132,7 @@ class Plan {
     for (const a of [0, 1, 0.5]) {
       for (const b of [0, 1, 0.5]) {
         const p = this.at(r.u0 + (r.u1 - r.u0) * a, r.v0 + (r.v1 - r.v0) * b);
-        if (!holds(this.room, ...p)) return false;
+        if (!this.isRoom(...p)) return false;
       }
     }
     return true;
@@ -415,7 +420,7 @@ const parking = (places: number, rows: number): Item => ({
     const s = u > 0 ? 1 : -1;
     const from = s > 0 ? r.u1 : r.u0;
     for (let k = 1; k < 30; k++) {
-      if (holds(p.land, ...p.at(from + s * k * 4, v))) continue;
+      if (p.isLand(...p.at(from + s * k * 4, v))) continue;
       p.line([from - s, v], [from + s * k * 4, v], 2.8, PATH.lot);
       break;
     }
@@ -425,7 +430,7 @@ const parking = (places: number, rows: number): Item => ({
 /** How far a straight line from the square runs before it leaves the park. */
 function reach(p: Plan, du: number, dv: number): number {
   let far = 0;
-  while (far < 4000 && holds(p.land, ...p.at(du * (far + 4), dv * (far + 4)))) far += 4;
+  while (far < 4000 && p.isLand(...p.at(du * (far + 4), dv * (far + 4)))) far += 4;
   return far + 3;
 }
 
@@ -520,7 +525,7 @@ export function laySports(
   const attempt = (a: number, b: number): { plan: Plan; score: number } | null => {
     const [cu, cv] = [box.u0 + (box.u1 - box.u0) * a, box.v0 + (box.v1 - box.v0) * b];
     const plan = new Plan(out, land, room, box, cu, cv, big ? radius + 3 : -FRONT, rng);
-    if (!holds(room, ...plan.at(0, 0))) return null;
+    if (!plan.isRoom(...plan.at(0, 0))) return null;
     let used = 0;
     let score = -(Math.abs(a - 0.5) + Math.abs(b - 0.5)) * 0.4;
     wanted.forEach((sizes, i) => {
@@ -577,8 +582,7 @@ function square(p: Plan, r: number, urban: boolean) {
   const spots = [1, -1].flatMap((s) => [1, -1].map((t): Point => [s * (r + 6), t * (r + 5)]));
   const house = spots.find(
     ([u, v]) =>
-      p.free(u, v, 11) &&
-      [-11, 11].every((d) => holds(p.room, ...p.at(u + d, v + (v > 0 ? 6 : -6)))),
+      p.free(u, v, 11) && [-11, 11].every((d) => p.isRoom(...p.at(u + d, v + (v > 0 ? 6 : -6)))),
   );
   const side = house && house[1] < 0 ? -1 : 1;
   if (house) {
@@ -619,7 +623,7 @@ function connect(p: Plan, half: number, paving: number) {
     }
   }
   const row = (u: number, v: number) => {
-    if (p.free(u, v, 2) && holds(p.room, ...p.at(u, v))) p.put("tree", u, v);
+    if (p.free(u, v, 2) && p.isRoom(...p.at(u, v))) p.put("tree", u, v);
   };
   for (const { r } of p.placed) {
     const s = sideOf(r);
