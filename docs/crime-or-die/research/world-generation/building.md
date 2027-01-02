@@ -69,13 +69,29 @@ them and asks the owner, so two threads never clash there.
 **Stuck?** Red three times for the same reason, or a difference that you cannot take away in two tries: stop that part, and tell the lead
 which one and what you tried.
 
+## Handed over
+
+What a finished task leaves for the next ones.
+
+- **From 2, for all:** `helper.ask(job, hears, fails)` in `room/helper.ts` gives back what drops the job. Another kind of work is a type in
+  `Job`, one in `Answer` and a line in `does`, in `room/cityworker.ts`. Long work asks `goesOn` after every piece.
+- **From 2, for 3:** two small points about keeping a city are in the text of PR 751.
+- **From 2, for 4:** the small map in the lobby waits while the map maker lies over it, and the city is made again after "Use this map". That is
+  time to win.
+- **From 2, for 5 and 12:** jobs go in the order in which they were asked. So a small piece waits for a whole city.
+- **From 2, for 7 and 8:** `plays` sends the worker away on a phone. That is the one place to change when land is made while you play.
+  `Helper` is a class, so there can be more than one.
+- **From 6, for 5:** `makeMesh` has a last argument `from`, and `Packer.from` says from where a list counts. The city stays at `HOME`.
+- **From 6, for 11:** middles lie on a grid of 840 m, so squares are 16.8 km times 2, 4, 8 and so on.
+- **From the test of 12, for 11:** see its card. Level ground at a town, and gates at least 45 degrees apart.
+
 ## Who has which files
 
 - **M1:** `map/link.ts`, the start of a level file, and who reads the version. A world of another release opens in the city of this release,
   with a warning: decisions 9 to 11. Links from 13 to 18 stay readable. Its part in `room/Board.tsx` comes after 2.
 - **1:** the slow lookups in `map/`: `nature.ts`, `golfplan.ts`, `rivers.ts`, `landings.ts` and the others of the patch. And
   `traffic/works.ts`.
-- **2:** `room/cityworker.ts`, and who starts it: `room/Board.tsx`, `room/worldmap.tsx` and `maker/studio.tsx`.
+- **2:** done. `room/helper.ts` owns the worker.
 - **3, and then 4:** `room/levels.ts`, and how `room/game.ts` gets its city. After 2.
 - **5:** `draw/viewbuild.ts`, `map/quays.ts`, and `traffic/` after 1. It begins with `traffic/`, the quays and the slow lists.
   `draw/view.ts`, `viewstate.ts`, `frame.ts` and `gl.ts` are with 6 until all of 6 is merged, because so much waits for that one.
