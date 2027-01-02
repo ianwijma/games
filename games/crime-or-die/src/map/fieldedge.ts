@@ -25,8 +25,11 @@ const ALONE: Settings = {
 /** What a town needs in its settings to lie in the middle of a land, with these gates. They keep to `GATE_RULES`. */
 export function atField(gates: readonly TownGate[]): Settings {
   if (gates.length === 0) throw new Error("A town in the middle of a land needs a gate");
-  const text = gates.map(({ kind, x, y, road }) => [kind, x, y, road].join()).join(";");
-  return { ...ALONE, [GATES]: text };
+  const text = gates.map((g) => {
+    if (g.kind !== "road") throw new Error(`A town has nothing for a ${g.kind} yet`);
+    return [g.kind, g.x, g.y, g.road].join();
+  });
+  return { ...ALONE, [GATES]: text.join(";") };
 }
 
 /** The gates of a town, or null for one that lies at the sea. */
@@ -222,6 +225,7 @@ export function gateRoads({ city, x, y, gates = [] }: Coast): { from: Point; gat
 /** Those pieces as asphalt. */
 export function layGateRoads(out: Extras, coast: Coast, widths: Widths) {
   for (const { from, gate } of gateRoads(coast)) {
+    if (gate.kind !== "road") continue;
     const half = (widths[gate.road] as number) / 2;
     const [dx, dy] = [from[0] - gate.x, from[1] - gate.y];
     // A bit further in than the edge, so there is no gap where that edge runs askew.
