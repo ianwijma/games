@@ -132,13 +132,13 @@ at the sea. This one ends at a line where the land goes on, with a ring road jus
 
 | The land                            | The town                                                                                          |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Says where the gates are            | Ends there, at most 1.5 m off. All is counted from the middle of the town, not from its centre    |
+| Says where the gates are            | Ends there, 1.5 m off or less. All is counted from the middle of the town, not from its centre    |
 | Keeps to `GATE_RULES`               | Has a main road at every gate, sometimes of another class. The map maker does not check the rules |
 | Lies level at the edge: height 0    | Is level there too, also with hills all over it                                                   |
 | Answers for all outside of the line | Has nothing there. `Coast.shore` is that line, and every point of it is of the kind `FIELD_EDGE`  |
 
 Measured in 360 towns of 1.5 to 5.5 km, 240 of them with the worst gates that the rules allow. With downtown as far to one side as it goes a
-gate is up to 1.8 m off. Downtown goes less far when two gates would be nearly in line from there. **Leave the bends of the roads at 90 m, as they
+gate is up to 2 m off, and with gates at the very limits of the rules, or the roughest edge, up to 4.3 m. Downtown goes less far when two gates would be nearly in line from there. **Leave the bends of the roads at 90 m, as they
 are:** at 250 m the map folds, and the ring road comes up to the line.
 
 - **Without water it has other things,** and `map/inland.ts` says which:
@@ -148,7 +148,9 @@ are:** at 250 m the map folds, and the ring road comes up to the line.
   - Four themes do not come up, two of them for their lighthouse. Names lose the words of the water: "Old waterfront" is "Old
     town" there, and "Industry and port" is "Industry".
 - **Not done yet:** outside the line the game still says and draws sea, with boats. Traffic does not use the last 45 to 70 m from the ring road
-  to a gate: that is only asphalt (`layGateRoads`). A bridge joins two road networks already, so look there first.
+  to a gate: that is only asphalt (`layGateRoads`). A bridge joins two road networks already, so look there first. **Before traffic drives
+  there:** where the edge runs askew past a gate, a corner of that asphalt lies up to 9 m outside the line. `fillBays` lifts the edge beside such a
+  gate, and the last pull in `withRoom` brings it back at a slant.
 - **It cannot be a level file.** `packLevel` says so. A land makes the same town again from its seed.
 - **An airport** lies at the edge as along a coast, 330 m or more from every gate before the map is bent, and never with its runway in the sea. Behind it the ring road has no
   traffic, as the coast road of today.
