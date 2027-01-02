@@ -93,8 +93,7 @@ What a finished task leaves for the next ones.
 
 - **M1:** `map/link.ts`, the start of a level file, and who reads the version. A world of another release opens in the city of this release,
   with a warning: decisions 9 to 11. Links from 13 to 18 stay readable. Its part in `room/Board.tsx` comes after 2.
-- **1:** the slow lookups in `map/`: `nature.ts`, `golfplan.ts`, `rivers.ts`, `landings.ts` and the others of the patch. And
-  `traffic/works.ts`.
+- **1:** done. `traffic/works.ts` is with 5 now.
 - **2:** done. `room/helper.ts` owns the worker.
 - **3, and then 4:** `room/levels.ts`, and how `room/game.ts` gets its city. After 2.
 - **5:** `draw/viewbuild.ts`, `map/quays.ts`, and `traffic/` after 1. It begins with `traffic/`, the quays and the slow lists.
@@ -102,5 +101,5 @@ What a finished task leaves for the next ones.
 - **6:** the contract of a land, and drawing from the camera: `draw/view.ts` and its neighbours. `FAR` in `room/wire/checks.ts` and
   `room/saved.ts`. **The drawing part comes first,** in a pull request of its own, because 5 waits for it.
 - **7 and what comes after it:** what they make themselves, in a folder for lands. The city maker stays as it is.
-- **The test of 12:** done, and the answer is yes. It stays in the branch `t3/world-gen-12-field-test`, and is never merged. Parts 1 and 2 of 12
-  come into `map/` after 1.
+- **12, parts 1 and 2:** `map/`, without `land.ts` and `lands.ts` (6) and `quays.ts` (5). The test before it stays in the branch
+  `t3/world-gen-12-field-test`, and is never merged.
