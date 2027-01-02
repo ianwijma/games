@@ -15,7 +15,7 @@ export class FiresOnPage extends Fires {
   private lines: Near["hoses"] = [];
 
   override light(tree: Kerb) {
-    if (this.town.once(tree.key)) this.town.send(["light", tree.key]);
+    if (!tree.stays && this.town.once(tree.key)) this.town.send(["light", tree.key]);
   }
   /** Only to look at: what gets wet, the owner's device says. */
   override spray(car: Loose): Jet {

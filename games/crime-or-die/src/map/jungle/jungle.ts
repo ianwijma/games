@@ -7,7 +7,7 @@
 import { type Land, type LandMaker, type LandPart, SQUARE } from "../land";
 import { GRAIN } from "../middle";
 import { hash } from "../num";
-import { PLANTS, sizeOf } from "../plants";
+import { sizeOf } from "../plants";
 import type { City } from "../types";
 import { groundOf } from "./flat";
 import { CELLS, HALF } from "./net";
@@ -79,8 +79,8 @@ export const jungleMaker: LandMaker<JunglePlan> = {
     const out: number[] = [];
     trees(land, plan, { x: i * SQUARE, y: j * SQUARE, size: SQUARE }, (kind, x, y, dice) => {
       // 32 bits, as what is drawn: so nobody walks into a tree half a millimetre beside the one they see.
-      const own = PLANTS[kind] && sizeOf(kind, Math.fround(dice)).trunk;
-      out.push(Math.fround(x), Math.fround(y), own ?? 0);
+      const { trunk, high } = sizeOf(kind, Math.fround(dice));
+      out.push(Math.fround(x), Math.fround(y), trunk, high);
     });
     return Float64Array.from(out);
   },

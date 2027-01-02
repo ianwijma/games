@@ -208,7 +208,7 @@ describe("the jungle", () => {
   test("says the same trunks to the rules as it draws, and finds them over the edge of a square", () => {
     for (const at of spread(20, 7)) {
       const drawn = [...plantsOf(LAND_OF.piece(at))]
-        .map(({ kind, x, y, dice }) => [x, y, sizeOf(kind, dice).trunk])
+        .map(({ kind, x, y, dice }) => [x, y, sizeOf(kind, dice).trunk, sizeOf(kind, dice).high])
         .filter(([, , round]) => (round as number) > 0);
       const told = jungleMaker.trunks?.(LAND, PLAN, at) ?? new Float64Array();
       expect([...told]).toEqual(drawn.flat());

@@ -41,11 +41,12 @@ function heads(me: Viewed, { view }: Frame): { x: number; y: number; h: number }
 /** Has the card draw with these shaders, and puts the picture of the leaves there. Both are made when the first forest comes in view. */
 function begins(me: Viewed, f: Frame, shades: boolean) {
   const { gl, kit } = me;
-  gl.activeTexture(gl.TEXTURE0);
+  // A place of its own: the small things of the city count on what the shadows before this put on the first one.
+  gl.activeTexture(gl.TEXTURE5);
   kit.leaf ??= { program: makeProgram(gl, LEAF_VERTEX, LEAF_FRAGMENT), sheet: leafTexture(gl) };
   const p = f.begin(kit.leaf.program);
   gl.bindTexture(gl.TEXTURE_2D, kit.leaf.sheet);
-  gl.uniform1i(p.at("uLeaves"), 0);
+  gl.uniform1i(p.at("uLeaves"), 5);
   gl.uniform1f(p.at("uShades"), shades ? 1 : 0);
   return p;
 }

@@ -50,6 +50,8 @@ test("somebody in the flames burns on this page at once, for as long as the news
 test("a tree goes up once in two seconds too, and does not burn here before there is news of it", () => {
   const { mirror } = page;
   for (const key of ["thing:1", "thing:1", "thing:2"]) mirror.systems.fire.light(tree(key));
+  // One of the jungle does not burn, so nobody hears of it.
+  mirror.systems.fire.light({ ...tree("thing:3"), stays: true });
   mirror.now += 2.01;
   mirror.systems.fire.light(tree("thing:1"));
   expect(sent()).toEqual([

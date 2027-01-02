@@ -77,7 +77,7 @@ function farOf(me: Viewed, known: KnownLand, drawn: DrawnLand, rough: boolean): 
   if (drawn.far?.rough === rough) return drawn.far.part;
   if (drawn.far) drop(me, drawn.far.part);
   // As sharp as it has to be for the closest look of that kind. So it does not depend on where somebody came from.
-  const part = lay(me, known, known.far(rough ? ROUGH : CLOSE), drawn.hills);
+  const part = lay(me, known, known.far(rough ? ROUGH : CLOSE), drawn.hills, Infinity);
   drawn.far = { rough, part };
   return part;
 }

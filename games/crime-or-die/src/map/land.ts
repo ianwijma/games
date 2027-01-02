@@ -82,8 +82,8 @@ export interface LandPart {
   /** Seen from so far above that not all plants are in here: then the ground is painted as the leaves over it. */
   readonly roofed?: boolean;
 }
-/** Numbers of one plant in `plants`. */
-export const PLANT_STRIDE = 3;
+/** Numbers of one plant in `plants`, and of one trunk in what `trunks` gives. */
+export const [PLANT_STRIDE, TRUNK_STRIDE] = [3, 4];
 
 /** Makes lands of one kind. All of it is pure, and the same on every device. */
 export interface LandMaker<Plan extends LandPlan = LandPlan> {
@@ -100,8 +100,8 @@ export interface LandMaker<Plan extends LandPlan = LandPlan> {
   /** What lies there, counted from the middle of the land. Null: open sea. The rules ask it in every step, so from the plan alone. */
   soil(land: Land, plan: Plan, x: number, y: number): Soil | null;
   /**
-   * The trunks in this square that stop people and cars: x and y from the middle of the land, and how thick each is from its middle. The
-   * same ones as in the piece, but without the rest of it: the host needs these round every player, and never sees a leaf.
+   * The trunks in this square that stop people and cars: x and y from the middle of the land, how thick each is from its middle, and how high
+   * the tree is. The same ones as in the piece, but without the rest of it: the host needs these round every player, and never sees a leaf.
    */
   trunks?(land: Land, plan: Plan, at: Square): Float64Array;
 }

@@ -11,6 +11,7 @@ import {
   type Soil,
   SQUARE,
   type Square,
+  TRUNK_STRIDE,
 } from "./land";
 import { squareKey } from "./num";
 import { heightAt } from "./terrain";
@@ -25,6 +26,7 @@ export interface Trunk {
   readonly x: number;
   readonly y: number;
   readonly round: number;
+  readonly high: number;
 }
 /** The trunks of so many squares stay known. Somebody who walks has four at most round them, and the host has everybody. */
 const KEEPS = 96;
@@ -88,13 +90,10 @@ export class KnownLand {
     }
     const { middle, key } = this.land;
     const all = this.maker.trunks?.(this.land, this.plan, { level: 0, i, j });
-    const made = Array.from({ length: (all?.length ?? 0) / 3 }, (_, k): Trunk => {
-      const [x, y, round] = [k * 3, k * 3 + 1, k * 3 + 2].map((n) => all?.[n] as number) as [
-        number,
-        number,
-        number,
-      ];
-      return { key: `${key}:${i}:${j}:${k}`, x: middle.x + x, y: middle.y + y, round };
+    const made = Array.from({ length: (all?.length ?? 0) / TRUNK_STRIDE }, (_, k): Trunk => {
+      const of = (n: number) => all?.[k * TRUNK_STRIDE + n] as number;
+      const at = { x: middle.x + of(0), y: middle.y + of(1) };
+      return { key: `${key}:${i}:${j}:${k}`, ...at, round: of(2), high: of(3) };
     });
     if (this.stand.size >= KEEPS) {
       for (const first of this.stand.keys()) {

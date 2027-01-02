@@ -8,6 +8,7 @@ import { PLAIN } from "../play/testspot";
 import type { Other } from "./other";
 import { type Picture, Studio } from "./testview";
 import { friend } from "./testworlds";
+import { dropLands } from "./viewlands";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
 
@@ -89,5 +90,103 @@ describe("the leaves of a jungle", () => {
     const solids = lines.findIndex((l) => l.startsWith("SOLID, no blend"));
     expect(solids).toBeGreaterThan(0);
     expect(leaves).toBeGreaterThan(solids);
+  });
+
+  test("leave the pictures of the city's small things where those look for them", () => {
+    const { city } = studio.view;
+    if (!city) throw new Error("There is no city");
+    // No world has this: the same jungle right on top of the city, so both are in one picture.
+    const over = { ...jungle.land, key: "over the city", middle: { x: 0, y: 0 } };
+    const { all } = landsOf(city);
+    landsOf(city).join(over, jungleMaker);
+    try {
+      studio.forgets();
+      studio.over(0, 0, 90, STILL);
+      studio.run(0.5);
+      const text = told(studio.shoot());
+      const [leaves] = text.match(/uLeaves=[^;]*;/) ?? [];
+      const sheets = [...text.matchAll(/uSheet=([^;]*);/g)].map(([, is]) => is);
+      expect(leaves).toContain("512 x 256");
+      expect(text).toContain("SPRITE, no blend");
+      expect(sheets.length).toBeGreaterThan(0);
+      for (const sheet of sheets) expect(sheet).toContain("drawn");
+    } finally {
+      all.splice(
+        all.findIndex((k) => k.land.key === over.key),
+        1,
+      );
+    }
+  });
+
+  test("come with pieces as big as the height asks for, and never with very many", () => {
+    const { view } = studio;
+    const { x, y } = jungle.land.middle;
+    const found: number[] = [];
+    for (const height of [25, 60, 200, 400, 800, 1600, 3200, 6400, 17_000]) {
+      studio.forgets();
+      studio.over(x, y, height, STILL);
+      studio.run(0.1);
+      const { seen } = view.shores;
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.length, `from ${height} m`).toBeLessThan(60);
+      const levels = new Set(seen.map((p) => p.level));
+      expect(levels.size, `from ${height} m`).toBe(1);
+      found.push(...levels);
+      // What is whole does not need the look from far away under it.
+      const far = view.shores.lands.get(jungle.land.key)?.far;
+      expect(seen.includes(far?.part as never)).toBe(height === 17_000);
+    }
+    // The further away, the less sharp.
+    expect(found).toEqual([...found].sort((a, b) => a - b));
+    expect(found[0]).toBe(0);
+    expect(new Set(found).size).toBeGreaterThan(4);
+  });
+
+  test("are never missing while the pieces come in: under those lies what there is already, and the whole land", () => {
+    const { view } = studio;
+    const { x, y } = jungle.land.middle;
+    studio.forgets();
+    // Not what the test before this left behind.
+    dropLands(view);
+    studio.over(x, y, 800, STILL);
+    studio.run(0.1);
+    const before = view.shores.seen[0]?.level as number;
+    // As somebody who plays: a few pieces in every picture, and not all at once.
+    const { spare } = view;
+    view.spare = 0;
+    try {
+      view.camera.height = 200;
+      studio.run(1 / 60);
+      const { seen } = view.shores;
+      const own = Math.min(...seen.map((p) => p.level));
+      expect(own).toBeLessThan(before);
+      expect(seen[0]).toBe(view.shores.lands.get(jungle.land.key)?.far?.part);
+      // The sharpest lies on top, so it comes last.
+      expect(seen.at(-1)?.level).toBe(own);
+      expect(seen.some((p) => p.level === before)).toBe(true);
+      // A moment later the pixels are bigger too, as always from that low. Then all of it is there, in one level and without the rest.
+      studio.run(1.5);
+      const levels = new Set(view.shores.seen.map((p) => p.level));
+      expect(levels.size).toBe(1);
+      expect([...levels][0]).toBeLessThan(before);
+    } finally {
+      view.spare = spare;
+    }
+  });
+
+  test("come back after the graphics card was lost", () => {
+    studio.forgets();
+    const at = spot("jungle", 30, 40);
+    const look = () => {
+      studio.forgets();
+      studio.over(at.x, at.y, 60, STILL);
+      studio.run(0.2);
+      return told(studio.shoot());
+    };
+    const before = look();
+    studio.card.lose();
+    studio.view.revive();
+    expect(studio.view.kit.leaf).toBe(null);
+    expect(look()).toBe(before);
   });
 });
