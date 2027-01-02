@@ -57,8 +57,9 @@ them and asks the owner, so two threads never clash there.
    with `taskset`. All tests run on CI.
 7. Changed something of `map/`? Then also `scripts/refactor/same-cities.mjs` against the base.
 8. Open the pull request: what it does, the numbers, and what you did not test. Link it to your thread.
-9. Let GPT Sol on medium review it, as a delegate (`gpt-6.2-sol`, `reasoningEffort: medium`). Not available? Then Fable on medium. Give it
-   the card, the rules above and the diff. Fix what is right, and say why when something is not. Three rounds at most.
+9. Let GPT Sol on medium review it, as a delegate (`gpt-6.2-sol`, `reasoningEffort: medium`). Not available, or still "starting"
+   after two minutes? Cancel it, and take Fable on medium, as a delegate or with your own `Agent` tool. Give it the card, the rules above and
+   the diff. Fix what is right, and say why when something is not. Three rounds at most.
 10. CI is green and the review agrees: tell the lead. Give the link, the head SHA, the numbers, and what the reviewer said. **The lead
     merges.**
 11. Not finished yet? Take the next part, from the newest `develop`.
