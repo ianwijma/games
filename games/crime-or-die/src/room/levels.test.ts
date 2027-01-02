@@ -3,12 +3,13 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { packLevel } from "../level/index";
+import { mapPart } from "../level/mapparts";
 import { generate, makeCity } from "../map/generate";
 import { fromQuery, GENERATOR_VERSION, MAKER, toQuery } from "../map/link";
 import { harboursOf, piersOf, withQuays } from "../map/quays";
 import { defaults, MAP_SETTINGS, type Settings } from "../map/settings";
 import { LiveCity } from "./city";
-import { newSettings, tidyConfig } from "./config";
+import { newSettings, settingsOf, tidyConfig } from "./config";
 import { game } from "./game";
 import type { Head } from "./head";
 import { keptCityOf } from "./keptcity";
@@ -114,6 +115,7 @@ describe("the cities a device keeps", () => {
     // As in a private window of some browsers.
     storage(undefined);
     expect(await keepLevel("ABCDEF", small(1))).toBe(false);
+    expect(await keepShown(settings, withQuays(city), goesOn, BUILD)).toBe(false);
     expect(await keptLevel("ABCDEF")).toBeNull();
   });
 
@@ -383,6 +385,18 @@ describe("a saved world", () => {
         expect(live.city.islands[0]?.buildings).toBe(ready.islands[0]?.buildings);
         expect(live.settings).toEqual(theirs);
       }
+    }
+  });
+
+  test("a new one opens from the city that the lobby showed, in both modes", async () => {
+    for (const mode of ["roam", "quota"] as const) {
+      const own = tidyConfig({ map: "One island", mode, seed: "old" });
+      // What the lobby asks for: see `WorldMap`. Here the city of a tiny map goes under that name.
+      const asked = mapPart(settingsOf(own, () => 0));
+      expect(await keepShown(asked, withQuays(city), goesOn, BUILD)).toBe(true);
+      const ready = await opened({ t: "start", config: own, seed: 41 }, newSettings(own, 41));
+      expect(must(ready).code, mode).toBe(city.code);
+      takeReady(newSettings(own, 41));
     }
   });
 

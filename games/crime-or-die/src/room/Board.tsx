@@ -149,7 +149,7 @@ export function Board(props: Props) {
   /** Shows how the last day went. Null: there was none yet. */
   const reads = useRef<(() => void) | null>(null);
   // The owner's device says which map it is once it has that city itself, and that takes as long as it takes here. So this page begins at the
-  // same moment, with the map that the lobby had. Is it another one after all, then it begins again.
+  // same moment, with the map of the lobby when that is known to be it. Is it another one after all, then it begins again.
   const atStart = useMemo(() => mapAtStart(config), [config]);
   const link = map || atStart;
   /** What makes the city, without how it looks. The same one goes on when the owner's device says only that differently. */

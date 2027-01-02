@@ -321,12 +321,14 @@ has fewer. By day the cars of the team stand outside.
   for the file before they make a city. Who asks the helper gets the same parts either way. Beside each file lie its
   harbours, that are worked out from a finished city. Up to 0.8.0 the files were filed under their map code, and that
   list is thrown away once. Saves are not in it.
-- **The city of the lobby is kept too,** as soon as its small map is there, on every device in that lobby. It has one
+- **The city of the lobby is kept too,** right after its small map is there, on every device that shows one. It has one
   place of its own beside the 8, so trying seeds never pushes a city out that somebody played in. Who plays in it
-  for 12 seconds moves it to the 8. So Start makes no city: the owner's worker and every page open that file.
+  for 12 seconds moves it to the 8. So Start makes no city: the owner's worker and every page open that file. Is Start
+  there before the file (that takes 0.2 s, and 0.6 s with 12 islands), then the city is made, as without a lobby.
 - **A page does not wait for the owner's device to say which map it is.** At Start it begins with the map of the lobby
   (`mapAtStart` in `room/config.ts`). Is it another one after all, as after a reload in a world with Random, then it
-  begins again. A map that is too big for the lobby is still made at Start, on both at the same time.
+  begins again. It does wait for a saved world with Random or of another release: there the lobby can show another city
+  than it opens in. A map that is too big for the lobby is still made at Start, on both at the same time.
 
 ## Not there yet
 

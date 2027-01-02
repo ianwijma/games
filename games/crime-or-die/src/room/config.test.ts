@@ -56,9 +56,20 @@ describe("the map of a world", () => {
         expect(cityName(fromQuery(sent).settings), name).toBe(cityName(lobby));
       }
     }
+    // A map of your own too.
+    const own = config({ map: CUSTOM, custom: toQuery({ ...defaults(), "hub-size": 3 }) });
+    expect(mapAtStart(own)).toBe(toQuery(newSettings(own, 41), { changedOnly: true }));
     // Without a seed only the owner's device knows it, and a page without a config waits for that too.
     expect(mapAtStart({ map: "Old town", seed: "" })).toBeNull();
     expect(mapAtStart(null)).toBeNull();
+  });
+
+  test("of a saved world only when the lobby shows the very city that it opens in", () => {
+    const goesOn = "Quota, day 4";
+    expect(mapAtStart(config({ goesOn }))).toBe(mapAtStart(config()));
+    expect(mapAtStart(config({ random: true }))).not.toBeNull();
+    expect(mapAtStart(config({ goesOn, random: true }))).toBeNull();
+    expect(mapAtStart(config({ goesOn, madeIn: "0.8.0 or older" }))).toBeNull();
   });
 
   test("the seed is the one of the world, not one inside a link", () => {
