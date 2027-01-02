@@ -89,7 +89,11 @@ What a finished task leaves for the next ones.
 - **From 2, for 7 and 8:** `plays` sends the worker away on a phone. That is the one place to change when land is made while you play.
   `Helper` is a class, so there can be more than one.
 - **From 6, for 5:** `makeMesh` has a last argument `from`, and `Packer.from` says from where a list counts. The city stays at `HOME`.
-- **From 6, for 11:** middles lie on a grid of 840 m, so squares are 16.8 km times 2, 4, 8 and so on.
+- **From 6, for 7, 11 and 12:** [lands.md](../../lands.md) has what a land is, what is not there yet, and what to measure for a big land and a
+  second city.
+- **From 6, for 11:** middles lie on a grid of 840 m, so squares are 16.8 km times 2, 4, 8 and so on. `Shelter` files all shores of a land at
+  once, and `Lands.at` asks one land after the other: measure both for a coast of 400 km.
+- **From 6, for 12:** every step still goes through lists of the whole city, also when everybody is on another land. The rules know one city.
 - **From the test of 12, for 11:** see its card. Level ground at a town, and gates at least 45 degrees apart.
 
 ## Who has which files
@@ -99,10 +103,9 @@ What a finished task leaves for the next ones.
 - **1:** done. `traffic/works.ts` is with 5 now.
 - **2:** done. `room/helper.ts` owns the worker.
 - **3, and then 4:** `room/levels.ts`, and how `room/game.ts` gets its city. After 2.
-- **5:** `draw/viewbuild.ts`, `map/quays.ts`, and `traffic/` after 1. It begins with `traffic/`, the quays and the slow lists.
-  `draw/view.ts`, `viewstate.ts`, `frame.ts` and `gl.ts` are with 6 until all of 6 is merged, because so much waits for that one.
-- **6:** the contract of a land, and drawing from the camera: `draw/view.ts` and its neighbours. `FAR` in `room/wire/checks.ts` and
-  `room/saved.ts`. **The drawing part comes first,** in a pull request of its own, because 5 waits for it.
-- **7 and what comes after it:** what they make themselves, in a folder for lands. The city maker stays as it is.
-- **12, parts 1 and 2:** `map/`, without `land.ts` and `lands.ts` (6) and `quays.ts` (5). The test before it stays in the branch
+- **5:** `draw/view*.ts` without `viewlands.ts`, `traffic/`, `map/quays.ts`, `room/cityworker.ts` and `maker/studio.tsx`.
+- **6:** done. What a land is, and who draws it: [lands.md](../../lands.md).
+- **7:** `draw/viewlands.ts`, `map/land.ts`, `map/lands.ts` and a folder for lands. It comes to the worker and the map maker after 5f. The city
+  maker stays as it is.
+- **12, parts 1 and 2:** `map/`, without `land.ts` and `lands.ts` (7) and `quays.ts` (5). The test before it stays in the branch
   `t3/world-gen-12-field-test`, and is never merged.
