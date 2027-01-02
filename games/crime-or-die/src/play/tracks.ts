@@ -14,8 +14,11 @@ const TOUCHES = 3;
 const [STANDS, BLOW] = [1.5, 2.5];
 /** Damage for every metre per second, how much faster than the train a car flies off, and how fast aside. */
 const [HARM, FASTER, ASIDE] = [3.1, 1.08, 4.5];
-/** Seconds. Where a train was so long ago too, somebody meets its side. Its nose was not there yet. */
-const BEFORE = 0.1;
+/**
+ * Metres of a train that are its nose, counted from who meets it, and the most seconds to look back. Who was still beside the train when it
+ * was so many metres of their own way ago meets its side. Before its nose there was no train beside them yet.
+ */
+const [NOSE, BACK_THEN] = [2.6, 1];
 /**
  * Along its side. Damage for every metre that it slides past them. Metres per second that it pulls them along in a second, how much of that
  * turns them, and how fast they turn at most. Which part of how fast they came they go back with, and how fast at least.
@@ -74,10 +77,15 @@ export function takesAlong(trains: Trains, car: Loose, time: number): number {
   if (!train) return 0;
   const { vx, vy } = train;
   if (!isStanding(train)) {
-    // Was it there already? Then this is not its nose. Asked on the middle of its track, because its edge is not quite straight.
-    const along = ((x - train.x) * vx + (y - train.y) * vy) / (vx * vx + vy * vy);
+    // As the train sees it: where were they a moment ago, when the two had moved `NOSE` metres less past each other?
+    const v2 = vx * vx + vy * vy;
+    const slips = Math.abs((vx - car.vx) * vx + (vy - car.vy) * vy) / Math.sqrt(v2);
+    const ago = Math.min(BACK_THEN, NOSE / Math.max(slips, 0.1));
+    const [ox, oy] = [x - car.vx * ago, y - car.vy * ago];
+    // Asked on the middle of its track, because its edge is not quite straight.
+    const along = ((ox - train.x) * vx + (oy - train.y) * vy) / v2;
     const [mx, my] = [train.x + vx * along, train.y + vy * along];
-    if (trainAt(trains, mx, my, car.h, time - BEFORE)) return scrapes(train, car, x, y);
+    if (trainAt(trains, mx, my, car.h, time - ago)) return scrapes(train, car, x, y);
   }
   if (isStanding(train)) {
     // Back to where it came from.

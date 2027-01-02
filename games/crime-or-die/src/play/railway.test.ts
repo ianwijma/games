@@ -422,6 +422,61 @@ describe("before a train", () => {
     }
   });
 
+  test("what is its nose and what its side follows from how they came in, however slow it goes (feedback 363)", () => {
+    /** A straight train of eighty metres that goes to the right, so fast. Its front is at 0 when the clock is. */
+    const straight = (v: number) => ({
+      over: (x: number, y: number, now: number) => {
+        // With a round end, as the real ones.
+        const ahead = x - v * now;
+        const beside = Math.hypot(Math.max(0, ahead, -80 - ahead), y) < 1.75;
+        return beside ? { x: Math.min(x, v * now), y: 0, vx: v, vy: 0, high: -5 } : null;
+      },
+    });
+    /** Drives on from there until they touch. The blow, and whether it was thrown along with the train. */
+    const meets = (v: number, from: [number, number], goes: [number, number], late: number) => {
+      const car = {
+        ...{ x: from[0], y: from[1], h: -5, dir: Math.atan2(goes[1], goes[0] || 1e-9) },
+        ...{ vx: goes[0], vy: goes[1], vh: 0, spin: 0, damage: 0 },
+        ...{ long: 4.4, wide: 1.9, mass: 1300 },
+      } as unknown as Loose;
+      for (let t = late; t < 12; t += STEP) {
+        const hard = takesAlong(straight(v) as never, car, t);
+        // Its nose takes them along, a bit faster than it goes itself.
+        if (hard > 0) return { hard, isNose: Math.abs(car.vx - v * 1.08) < 1e-6 };
+        car.x += car.vx * STEP;
+        car.y += car.vy * STEP;
+      }
+      return null;
+    };
+    for (let late = 0; late < STEP; late += STEP / 5) {
+      for (const v of [2, 5, 15, 37]) {
+        const what = `${v} m/s, ${late.toFixed(4)} s`;
+        // Head on, at every speed, also when they are not quite in the middle of the track.
+        for (const own of [0, 5, 18]) {
+          for (const y of [0, 1]) {
+            const far = (v + own) * 1.5;
+            const blow = meets(v, [far + 4, y], [-own, 0], late);
+            if (v + own > 2.5) {
+              expect(blow?.isNose, `head on at ${own}, ${what}`).toBe(true);
+              expect(blow?.hard, `head on at ${own}, ${what}`).toBeCloseTo(v + own, 6);
+            }
+          }
+        }
+        // It catches up with who drives the same way.
+        if (v > 10) expect(meets(v, [20, 0], [v - 8, 0], late)?.isNose, `from behind, ${what}`).toBe(true);
+        // Into its side, straight on and at a slant, halfway along it.
+        for (const own of [5, 12]) {
+          for (const slant of [0, 0.7, -0.7]) {
+            const [ax, ay] = [own * slant, -own];
+            const blow = meets(v, [-40 + (v - ax) * (6 / own), 9], [ax, ay], late);
+            expect(blow?.isNose, `side at ${own}, slant ${slant}, ${what}`).toBe(false);
+            expect(blow?.hard, `side at ${own}, slant ${slant}, ${what}`).toBeCloseTo(own, 6);
+          }
+        }
+      }
+    }
+  });
+
   test("nobody is there when no train is", () => {
     const { x, y } = passes();
     const quiet = Array.from({ length: 900 }, (_, t) => trainAt(rides, x, y, -5, t)).filter(
