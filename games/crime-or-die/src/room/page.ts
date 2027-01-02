@@ -276,9 +276,15 @@ export class RoomPage {
     if (this.readied?.mirror !== mirror) {
       const own = { mirror, done: false };
       this.readied = own;
-      this.comes.add(readiesAt(mirror, x, y), () => {
-        own.done = true;
-      });
+      const work = function* () {
+        try {
+          yield* readiesAt(mirror, x, y);
+        } finally {
+          // Also when something goes wrong in there: then they come in, and it is worked out when somebody asks for it.
+          own.done = true;
+        }
+      };
+      this.comes.add(work());
     }
     return this.readied.done;
   }

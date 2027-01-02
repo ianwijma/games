@@ -510,6 +510,21 @@ describe("another city", () => {
     expect(hear).toHaveBeenCalledTimes(1);
     expect(all).toHaveBeenCalledTimes(1);
   });
+
+  test("they come in too when something goes wrong in what is worked out before that", () => {
+    const { page, mirror, hears } = opens(false);
+    const enters = vi.fn();
+    Object.assign(page, { enter: enters, me: "bo" });
+    vi.spyOn(mirror, "hear").mockImplementation(() => {});
+    vi.spyOn(mirror.systems.dealers, "finds").mockImplementation(() => {
+      throw new Error("no pier");
+    });
+    vi.spyOn(mirror.flow.rounds, "workAt").mockImplementation(function* () {});
+    for (const tick of [5, 6]) {
+      hears({}, { near: [{ d: packNear(quiet({ x: 3, y: 4 })).text, tick }] as never });
+    }
+    expect(enters).toHaveBeenCalledTimes(1);
+  });
 });
 
 test("the clock of a page follows the messages, each of them once", () => {
