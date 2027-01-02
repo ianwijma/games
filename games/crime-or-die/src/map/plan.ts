@@ -31,6 +31,8 @@ export interface Plan extends Sides {
   towns: Town[];
   /** An island without a bridge: what is on it, and on which side the ferry lies, as an angle. See `farislands.ts`. */
   far?: { parts: FarPart[]; dock: number };
+  /** Try-out of task 12: where the roads of the land come in, counted from the centre, in a town that ends at a field. */
+  gates?: { x: number; y: number; angle: number; road: number }[];
 }
 
 export function rayAt(rays: ArrayLike<number>, angle: number): number {

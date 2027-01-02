@@ -12,7 +12,8 @@ export const FERRY_STREET = 84;
 export const [QUARTER, AT_FERRY] = [170, 182] as const;
 
 /** For every point of the coast: whether the road runs there. */
-export function coastRoadAt({ city, far, x, y }: Coast): (i: number) => boolean {
+export function coastRoadAt({ city, far, field, x, y }: Coast): (i: number) => boolean {
+  if (field && !field.ring) return () => false;
   const wild = isWild(far);
   if (!far || !(wild || far.parts.includes("mansions"))) return () => true;
   const n = city.length / 2;

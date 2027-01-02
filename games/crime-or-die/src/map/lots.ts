@@ -3,6 +3,7 @@
  * `lots/rows.ts`, and what all of them share in `lots/works.ts`.
  */
 import { dressWaters } from "./banks";
+import type { Extras, Point } from "./extras";
 import { layHarbour } from "./harbour";
 import { crown, dressBuildings, givePlaces, openCasino } from "./lots/after";
 import { layRows, verge } from "./lots/rows";
@@ -17,6 +18,7 @@ import { Land } from "./taken";
 import { heightAt } from "./terrain";
 import { THEMES } from "./themes";
 import type { Bridge, Built, Coast, Ground, Terrain, Widths } from "./types";
+import { PATH } from "./types";
 
 export { polyAt };
 
@@ -37,6 +39,7 @@ export function buildLots(
   const coast = coasts[plan.index] as Coast;
   const sea = new Land(coasts, plan.index);
   dressShore(extras, settings, coast, bridges, waters, sea, plan.airport, w.dice(43));
+  if (coast.field) layGateRoads(extras, coast, widths);
   layHarbour(extras, settings, coast, bridges, waters, sea, w.dice(44));
   dressWaters(extras, settings, ground, widths, sea, w.dice(48));
   const shorePaths = extras.pathCount;
@@ -73,6 +76,23 @@ export function buildLots(
     airfields: extras.airfields,
     places,
   };
+}
+
+/** Try-out of task 12: from each gate to the edge of the town, as asphalt. In the real thing it is a part of the road of the land. */
+function layGateRoads(out: Extras, { city, field }: Coast, widths: Widths) {
+  for (const { x, y, road } of field?.gates ?? []) {
+    let [near, least]: [Point, number] = [[x, y], Infinity];
+    for (let i = 0; i < city.length; i += 2) {
+      const [cx, cy] = [city[i] as number, city[i + 1] as number];
+      const d = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+      if (d < least) [near, least] = [[cx, cy], d];
+    }
+    const half = (widths[road] as number) / 2;
+    // A bit further in than the edge, so there is no gap where that edge runs askew.
+    const t = 1 + half / Math.max(1, Math.sqrt(least));
+    const inner: Point = [x + (near[0] - x) * t, y + (near[1] - y) * t];
+    out.stroke([inner, [x, y]], false, half, PATH.lot);
+  }
 }
 
 /** What there is to know about a block before anything is built on it. */

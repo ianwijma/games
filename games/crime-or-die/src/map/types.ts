@@ -18,6 +18,8 @@ export const SHORE = {
   cliff: 4,
   rocks: 5,
   marsh: 6,
+  /** Try-out of task 12: no sea here, the land goes on. */
+  field: 7,
 } as const;
 
 /** Numbers per building in `Island.buildings`: see `BUILDING`. */
@@ -89,6 +91,11 @@ export interface Coast {
   groynes: number[];
   /** An island without a bridge: what is on it, and the point of the shore where a ferry can lie. Not given: a normal island. */
   far?: { parts: FarPart[]; dock: number };
+  /**
+   * Try-out of task 12: a town in the middle of a land. `shore` is then where the land takes over, not water. `ring`: whether a road goes
+   * all round. `gates`: where the main roads come in, `x, y` on the finished map, and how far beside that the town really ended up.
+   */
+  field?: { ring: boolean; gates: { x: number; y: number; road: number; off: number }[] };
 }
 
 /** Ground that lies on top of a lot or a block: alleys, paths and what is in a park. */

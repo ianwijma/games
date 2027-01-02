@@ -1,4 +1,5 @@
 /** Step 3: the highways and boulevards of one island. They cut it into a few big shapes. */
+import { hasRing } from "./fieldedge";
 import { clamp, cos, Rng, sin, TAU, turn } from "./num";
 import type { RoadPlan } from "./onplan";
 import { edgeOf, type Plan } from "./plan";
@@ -112,7 +113,7 @@ export function planRoads(settings: Settings, plan: Plan, seed: number): RoadPla
   const rng = new Rng(seed, 20, plan.index);
   const edge = edgeOf(plan);
   const kind = plan.theme >= 0 ? "islet" : planKind(settings, seed, plan.index);
-  const shore: Ring = { road: ROAD.avenue, at: edge };
+  const shore: Ring = { road: hasRing(settings) ? ROAD.avenue : ROAD.none, at: edge };
   const whole = () => sectors(plan, [{ inner: null, outer: shore, rays: [] }]).map(oriented);
   const done = (shapes: Poly[], loop = 0): RoadPlan => ({
     kind,

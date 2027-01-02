@@ -176,6 +176,24 @@ function stretchesOf(
   return out;
 }
 
+/** Try-out of task 12: the edge of a town where the land goes on. No sea, no sand, no rock: only a strip so many metres wide. */
+export function layFieldEdge(outline: Float64Array, mean: number, margin: number): Shoreline {
+  const perRay = (mean * TAU) / RAYS;
+  const rays = (metres: number) => Math.max(1, Math.round(metres / perRay));
+  const calm = blur(outline, rays(70), 3);
+  const road = new Float64Array(RAYS);
+  for (let i = 0; i < RAYS; i++) {
+    const w = outline[i] as number;
+    road[i] = Math.max(Math.min((calm[i] as number) - margin, w - margin * 0.7), w * 0.45);
+  }
+  return {
+    ...{ water: outline, road: blur(road, rays(26), 2) },
+    kind: new Uint8Array(RAYS).fill(SHORE.field),
+    ...{ sand: new Float32Array(RAYS), rock: new Float32Array(RAYS), drop: new Float32Array(RAYS) },
+    ...{ stretches: [], quays: [], groynes: [] },
+  };
+}
+
 /** Turns the smooth outline of an island into a real coast. */
 export function layShoreline(
   settings: Settings,

@@ -2,6 +2,7 @@
 import { flatten, siteFor } from "./airport";
 import { RAYS } from "./coast";
 import { endOf, farPlans } from "./farislands";
+import { hasRing, heldAt } from "./fieldedge";
 import { planRoads } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
 import type { Route } from "./onplan";
@@ -316,6 +317,10 @@ export function layIslands(
     }
   }
 
+  // A road of the land comes in at a gate, as a bridge does at the coast.
+  for (const plan of plans) {
+    for (const g of plan.gates ?? []) anchorAt(plan, g.angle, g.road);
+  }
   for (const plan of plans) {
     plan.roads = planRoads(settings, plan, seeds.roads);
     plan.routes = routesFor(settings, plan, plan.roads, seeds.roads, widths);
@@ -350,10 +355,13 @@ export function layIslands(
   const rail = railway ? [overSea(railway, (x, y) => [x, y])] : [];
   plans.push(...farPlans(settings, plans, [...lanes, ...rail], seed, taken));
   for (const plan of plans) plan.hill = planHill(settings, plan, seeds.hills);
-  const warp = flatten(
-    wind(settings, bent, plans, seeds.hills),
-    plans.flatMap((p) => (p.airport ? [p.airport] : [])),
-    numberOf(settings, "road-bend"),
+  const warp = heldAt(
+    flatten(
+      wind(settings, bent, plans, seeds.hills),
+      plans.flatMap((p) => (p.airport ? [p.airport] : [])),
+      numberOf(settings, "road-bend"),
+    ),
+    plans.flatMap((p) => (p.gates ?? []).map((g) => ({ x: p.x + g.x, y: p.y + g.y }))),
   );
   const { own: terrain, whole } = makeTerrain(settings, plans, warp, seeds.hills);
 
@@ -375,7 +383,8 @@ export function layIslands(
       const r = coast.water[i * step] as number;
       // The blocks end in the middle of the coast road; the other half of that road is outside them.
       const road = coast.road[i * step] as number;
-      const inner = Math.min(r - 0.5, road + (widths[ROAD.avenue] as number) / 2);
+      const half = plan.gates && !hasRing(settings) ? 0 : (widths[ROAD.avenue] as number) / 2;
+      const inner = Math.min(r - 0.5, road + half);
       const [x, y] = warp(plan.x + c * r, plan.y + s * r);
       const [cx, cy] = warp(plan.x + c * inner, plan.y + s * inner);
       shore[i * 2] = x;
@@ -444,6 +453,17 @@ export function layIslands(
       return left;
     });
     const edge = { shore, shoreKind, city, sand, rock, drop, quays: open, groynes };
+    if (plan.gates) {
+      const gates = plan.gates.map((g) => {
+        // Where the road of the town comes to the line, and where the land wants it.
+        const r = radiusAt(plan, g.angle);
+        const [ax, ay] = warp(plan.x + cos(g.angle) * r, plan.y + sin(g.angle) * r);
+        const [x, y] = [plan.x + g.x, plan.y + g.y];
+        const off = Math.sqrt((ax - x) * (ax - x) + (ay - y) * (ay - y));
+        return { x, y, road: g.road, off };
+      });
+      return { index, name, theme, x, y, ...edge, field: { ring: hasRing(settings), gates } };
+    }
     if (!far) return { index, name, theme, x, y, ...edge };
     const dock = Math.round((far.dock / TAU) * points) % points;
     return { index, name, theme, x, y, ...edge, far: { parts: far.parts, dock } };

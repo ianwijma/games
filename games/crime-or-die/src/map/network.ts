@@ -54,6 +54,8 @@ export function makeNetwork(
   crossings: Crossing[],
   warp: Warp,
   small = false,
+  /** Try-out of task 12: leave out the corners where no road comes, at the edge of a town without a road all round. */
+  lean = false,
 ): Network {
   const points = new Points(60);
   const corners = cells.map((p) => p.x.map((x, i) => points.at(x, p.y[i] as number)));
@@ -121,7 +123,25 @@ export function makeNetwork(
     const [a, b] = [closest(nodes, c.ax, c.ay, 90, only), closest(nodes, c.bx, c.by, 90, only)];
     if (a >= 0 && b >= 0) join(a, b, c.road);
   }
+  if (lean) return onlyRoads(nodes, edges);
   return { nodes, edges: Uint32Array.from(edges) };
+}
+
+/** The same network, without points that no road comes by. */
+function onlyRoads(nodes: Float32Array, edges: number[]): Network {
+  const now = new Map<number, number>();
+  const kept: number[] = [];
+  const own = edges.map((v, i) => {
+    if (i % 3 === 2) return v;
+    let k = now.get(v);
+    if (k === undefined) {
+      k = now.size;
+      now.set(v, k);
+      kept.push(nodes[v * 2] as number, nodes[v * 2 + 1] as number);
+    }
+    return k;
+  });
+  return { nodes: Float32Array.from(kept), edges: Uint32Array.from(own) };
 }
 
 /** The point closest to a spot, or -1 when none lies within `most` metres. `only`: one of these. */

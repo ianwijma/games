@@ -177,14 +177,15 @@ export function choosePlaces(
         const d = off(w, c.x, c.y);
         if (d < near) [near, own] = [d, w];
       }
-      if (!own || score + near >= least) continue;
+      // Try-out of task 12: in a town without water a house in a street is fine too.
+      if ((!own && !coast.field) || score + near >= least) continue;
       [least, house, door] = [score + near, c, own];
     }
-    if (!house || !door) break;
-    const [own, way] = [house as Candidate, door as Door];
+    if (!house || (!door && !coast.field)) break;
+    const [own, way] = [house as Candidate, door as Door | null];
     take("safehouse", own);
     // The way out over the water belongs to it.
-    out.push({ kind: "jetty", ...way, building: own.building, block: -1 });
+    if (way) out.push({ kind: "jetty", ...way, building: own.building, block: -1 });
   }
 
   // --- The police and the hospital, on main roads and never next to each other ---

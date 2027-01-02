@@ -197,7 +197,9 @@ export class Rounds {
       });
       return out;
     });
-    this.lane = roundAll([...shores.flatMap((s) => s.points), ...piers]);
+    // Try-out of task 12: nobody sails round a town in the middle of a land.
+    const isDry = city.islands.some((i) => i.field);
+    this.lane = isDry ? null : roundAll([...shores.flatMap((s) => s.points), ...piers]);
     this.convoy(this.lane, hash(city.thingSeed, 0, 3, 409));
   }
   /** The way of the big ships. */
@@ -261,6 +263,7 @@ export class Rounds {
         rowsOver(field, WORK[tool][0]),
       );
     }
+    if (island.field) return;
     const solid = (x: number, y: number, room = ROOM) =>
       built.some(
         ({ poly, box }) =>

@@ -2,6 +2,7 @@
 import { cutOut, middleOf, onMap } from "./airport";
 import { pickStation } from "./busstation";
 import { layDistricts } from "./districts";
+import { endsAtField, hasRing } from "./fieldedge";
 import type { Layout } from "./islands";
 import { makeNetwork } from "./network";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
@@ -181,7 +182,11 @@ function zoneOf(
   give(6, share(6), (c) => turn(c.angle, plan.leisure) * 0.6 + (1 - c.far) * 1.8);
   // The land begins where the city stops: as far from the centre as can be, and rather in the hills.
   // What lies round the towns is a part of it.
-  hand(free, 7, (total * share(7)) / 100 - belt, (c) => hills(c) * 0.5 + (1 - c.off / most) * 1.4);
+  // Without a sea the town runs out into the land on all sides, so then it is the way to the edge that counts.
+  const edgewise = endsAtField(settings);
+  hand(free, 7, (total * share(7)) / 100 - belt, (c) =>
+    edgewise ? 1 - c.far : hills(c) * 0.5 + (1 - c.off / most) * 1.4,
+  );
   give(
     PARKS,
     share(PARKS) * 0.5,
@@ -485,7 +490,8 @@ export function layStreets(
       )
     : null;
   const blocks = list.pack();
-  const roads = makeNetwork(cells, crossings, warp);
+  const lean = !hasRing(settings);
+  const roads = makeNetwork(cells, crossings, warp, false, lean);
   const middle = warp(plan.x, plan.y);
   const buses = plan.theme < 0 && numberOf(settings, "bus-lines") > 0;
   const landmarks = new Set(districts.map((d) => d.landmark));
@@ -507,7 +513,7 @@ export function layStreets(
     rails: railIn,
     seed: seeds.transit,
   });
-  const small = makeNetwork(whole, crossings, warp, true);
+  const small = makeNetwork(whole, crossings, warp, true, lean);
   // Off for now: there is no setting for it, so only the tests ask for them. See `RAISED`.
   const viaducts =
     plan.theme < 0 && settings.viaducts === true

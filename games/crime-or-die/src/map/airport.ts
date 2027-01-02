@@ -5,6 +5,7 @@
 import { AIR_PLANS, type AirPlanName } from "./airplans";
 import type { AirPlan, Spot } from "./airplans/kinds";
 import { bendy, type Point, polyOf } from "./extras";
+import { AIRPORT_ROOM, endsAtField } from "./fieldedge";
 import { atan2, clamp, cos, type Rng, sin, TAU, turn } from "./num";
 import type { Site } from "./onplan";
 import { edgeOf, type Plan, radiusAt, type Warp } from "./plan";
@@ -95,7 +96,8 @@ function fitting(size: number): [AirPlanName, number][] {
 function choices(settings: Settings, size: number, second: boolean, rng: Rng): AirPlanName[] {
   const list = second && size > 3 ? fitting(4) : fitting(size);
   const order: AirPlanName[] = [];
-  const left = list.filter(([, often]) => often > 0);
+  const dry = endsAtField(settings);
+  const left = list.filter(([name, often]) => often > 0 && !(dry && name === "sea"));
   while (left.length > 0) {
     let roll = rng.next() * left.reduce((sum, [, often]) => sum + often, 0);
     const k = left.findIndex(([, often]) => {
@@ -237,7 +239,8 @@ function placeFor(
       plan.anchors.some(({ angle }) => {
         const q = edge(angle);
         const [u, v] = toFlat(site, plan.x + cos(angle) * q, plan.y + sin(angle) * q);
-        return near(ground, u, v, 90) || (strip && Math.abs(u) < half + 130 && v < 300);
+        const room = plan.gates ? AIRPORT_ROOM : 90;
+        return near(ground, u, v, room) || (strip && Math.abs(u) < half + 130 && v < 300);
       })
     ) {
       continue;

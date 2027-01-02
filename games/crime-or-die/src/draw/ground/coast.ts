@@ -31,6 +31,8 @@ export const SHORE_LOOK: {
   { back: SURFACE.grass, face: SURFACE.cliff, shallow: 28, clear: 170, foam: 8 },
   { back: SURFACE.grass, face: SURFACE.rock, shallow: 30, clear: 160, foam: 5 },
   { back: SURFACE.reeds, face: SURFACE.mud, shallow: 70, clear: 200, foam: 0 },
+  // Try-out of task 12: no water here.
+  { back: SURFACE.grass, face: SURFACE.grass, shallow: 0, clear: 0, foam: 0 },
 ];
 
 /** The island before anything is built: the water's edge and one big slab of asphalt. */
@@ -96,6 +98,14 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   const of = (list: number[], i: number) => list[i] as number;
   const edge: Side = (i) => spot(i, 0);
   const below = (i: number): number => at(drop, i);
+  // Try-out of task 12: the land round a town, as one big meadow. In the real thing its own pieces are drawn there.
+  if (coast.field) {
+    strip(
+      edge,
+      (i) => out2sea(i, 9000),
+      () => SURFACE.meadow,
+    );
+  }
 
   strip(
     edge,

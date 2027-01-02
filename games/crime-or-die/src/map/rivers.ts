@@ -216,7 +216,7 @@ export function routesFor(
   widths: Widths,
   rails?: { route: Route; taken: (x: number, y: number) => boolean },
 ): Route[] {
-  if (plan.theme >= 0) return [];
+  if (plan.theme >= 0 || (plan.gates && settings["town-river"] !== true)) return [];
   const rng = new Rng(seed, 60, plan.index);
   const deal = new Rng(seed, 59);
   const [turnA, turnB] = [deal.int(3), deal.int(3)];

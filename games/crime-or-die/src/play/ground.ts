@@ -133,7 +133,8 @@ export class Ground {
     const land = this.shores.some(
       ({ poly, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
     );
-    if (!land) return SEA;
+    // Try-out of task 12: round a town in the middle of a land there is no sea.
+    if (!land) return this.flow.city.islands.some((i) => i.field) ? GREEN : SEA;
     // Between the city and the sea it is mostly sand and grass.
     return inDunes(this.flow.city, x, y) ? DUNE : SAND;
   }

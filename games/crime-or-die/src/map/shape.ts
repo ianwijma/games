@@ -1,5 +1,6 @@
 /** Step 1: the name of an island, its coast and its sides. */
-import { layShoreline, RAYS, type Sides } from "./coast";
+import { layFieldEdge, layShoreline, RAYS, type Sides } from "./coast";
+import { endsAtField, gatesOf, marginOf, throughGates } from "./fieldedge";
 import { atan2, clamp, cos, Rng, ringNoise, sin, TAU, turn } from "./num";
 import type { RoadPlan } from "./onplan";
 import { type Plan, rayAt } from "./plan";
@@ -47,7 +48,8 @@ export function shape(
   const lobes = Math.round(numberOf(settings, "coast-lobes"));
   const lobeSize = tame("coast-lobe-size", 13);
   const rough = tame("coast-roughness", 6);
-  const bay = tame("harbour-depth", 18);
+  const field = endsAtField(settings) && theme < 0;
+  const bay = field ? 0 : tame("harbour-depth", 18);
   const bayWidth = (numberOf(settings, "harbour-width") / 360) * TAU;
   const anywhere = rng.range(0, TAU);
   const bayAt = dock ?? sideOf(settings, "harbour-side") ?? anywhere;
@@ -90,6 +92,10 @@ export function shape(
   }
   const scale = size / Math.max(x1 - x0, y1 - y0);
   for (let i = 0; i < RAYS; i++) radius[i] = (radius[i] as number) * scale;
+  const gates = field ? gatesOf(settings, seed, size) : [];
+  throughGates(radius, gates);
+  /** The centre of the city, counted from the middle of the town. */
+  const centre: [number, number] = [0, 0];
   // Everything on an island is laid out from its city centre: roads, rivers and areas. So when that lies
   // somewhere else, the coast is measured again from there, and all of it follows.
   const place = theme < 0 ? cityPlace(settings, bayAt, new Rng(seed, 17, index)) : null;
@@ -101,6 +107,7 @@ export function shape(
     const bay = rayAt(radius, bayAt);
     working = atan2(sin(bayAt) * bay - cy, cos(bayAt) * bay - cx);
     radius.set(seenFrom(radius, cx, cy));
+    [centre[0], centre[1]] = [cx, cy];
   }
   let mean = 0;
   for (let i = 0; i < RAYS; i++) mean += (radius[i] as number) / RAYS;
@@ -115,10 +122,19 @@ export function shape(
     hills: working + side * rng.range(1.3, 1.9),
     ...(dock !== undefined && { dock: true }),
   };
-  const coast = layShoreline(settings, seed, index, radius, mean, sides, theme);
+  const coast = field
+    ? layFieldEdge(radius, mean, marginOf(settings))
+    : layShoreline(settings, seed, index, radius, mean, sides, theme);
   const roads: RoadPlan = { kind: "none", shapes: [], whole: emptyPoly(), loop: 0 };
   const later = { anchors: [], roads, routes: [], airport: null, hill: null, towns: [] };
-  return { ...sides, index, name: "", x: 0, y: 0, coast, theme, mean, ...later };
+  const seen = gates.map(({ x, y, road }) => {
+    const [gx, gy] = [x - centre[0], y - centre[1]];
+    return { x: gx, y: gy, angle: atan2(gy, gx), road };
+  });
+  return {
+    ...{ ...sides, index, name: "", x: 0, y: 0, coast, theme, mean, ...later },
+    ...(field && { gates: seen }),
+  };
 }
 
 /**
