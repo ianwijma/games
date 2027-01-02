@@ -138,11 +138,11 @@ export class Walk {
     if (c !== undefined && !SOLID.includes(c)) {
       return { cell: line * across + column, inside: true };
     }
-    // Before a door they come in by that door. Measured from where they really stand: from the middle of the wall they lean against, the
-    // floor behind it is just as close, and then they went right through (feedback 366).
-    const [own, beside] = this.onPlan(p);
-    // In metres: a sign of the drawing is not as wide as it is deep.
-    const [deep, wide] = [this.site.deep / down, this.site.wide / across];
+    // Before a door they come in by that door. Who knows the walls measures in metres from where they really stand: from the middle of the
+    // wall they lean against, the floor behind it is just as close, and then they went right through (feedback 366). A round only goes
+    // from stop to stop, and keeps the way that it always had.
+    const [own, beside] = clear ? this.onPlan(p) : [line, column];
+    const [deep, wide] = clear ? [this.site.deep / down, this.site.wide / across] : [1, 1];
     let [best, least] = [-1, Number.POSITIVE_INFINITY];
     for (let l = 0; l < down; l++) {
       for (let k = 0; k < across; k++) {

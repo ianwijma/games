@@ -273,6 +273,9 @@ describe("officers in a station", () => {
     expect(grid.isOpen(q.a, q.b)).toBe(false);
     noTime(s);
     expect(q.a).toBeCloseTo(A + 20.74, 9);
+    // And on, until there is room between the two.
+    for (let k = 0; k < 20; k++) noTime(s);
+    expect(p.a - q.a).toBeCloseTo(0.75, 9);
     // The same for a customer, by who plays at the other side of it.
     const t = paperShop({ guests: 1, ...plan });
     const [c] = who.guests(t) as [Person];

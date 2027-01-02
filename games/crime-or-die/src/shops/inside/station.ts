@@ -96,8 +96,8 @@ export function apart(inside: ThisShop) {
       // The floor knows a wall by the half metre. Beside a door that is too coarse, and they went into the post (feedback 366).
       const side = { a: a + ua * SHOULDERS, b: b + ub * SHOULDERS };
       if (!hasRoom(walls, p, { a, b }, side)) continue;
-      // Right against a wall they are in its half metre, and have to get out of that.
-      const leans = walled(walls, p, p, true);
+      // With a wall right behind them they are in its half metre, and have to get out of that.
+      const leans = walled(walls, p, { a: p.a - ua * 0.5, b: p.b - ub * 0.5 }, true);
       if (leans || grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
     }
   });
