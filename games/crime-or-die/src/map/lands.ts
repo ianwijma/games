@@ -2,13 +2,37 @@
  * The lands of a world beside its city, and what the rules ask of them. What a land is: see `land.ts`. Everybody here asks with a place in
  * the world, and only what is close by answers: how many lands there are makes no difference for who is on one of them.
  */
-import type { Land, LandMaker, LandPart, LandPlan, Soil, Square } from "./land";
+import { jungleBy, jungleMaker } from "./jungle/jungle";
+import {
+  type Land,
+  type LandMaker,
+  type LandPart,
+  type LandPlan,
+  type Soil,
+  SQUARE,
+  type Square,
+} from "./land";
+import { squareKey } from "./num";
 import { heightAt } from "./terrain";
 import type { City } from "./types";
+
+/** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
+declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
+
+/** A trunk that stands in the way, and where that is in the world. Its key is the same on every device. */
+export interface Trunk {
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  readonly round: number;
+}
+/** The trunks of so many squares stay known. Somebody who walks has four at most round them, and the host has everybody. */
+const KEEPS = 96;
 
 /** One of them, with its plan from the moment that somebody asks for it. */
 export class KnownLand {
   private made: LandPlan | null = null;
+  private readonly stand = new Map<number, readonly Trunk[]>();
   constructor(
     readonly land: Land,
     private readonly maker: LandMaker,
@@ -32,6 +56,49 @@ export class KnownLand {
   }
   far(metres: number): LandPart {
     return this.maker.far(this.land, this.plan, metres);
+  }
+  /** All trunks with their middle less than so many metres from there. */
+  trunksNear(x: number, y: number, far: number): Trunk[] {
+    const { middle } = this.land;
+    const [px, py] = [x - middle.x, y - middle.y];
+    const out: Trunk[] = [];
+    const cell = (v: number) => Math.floor(v / SQUARE);
+    for (let i = cell(px - far); i <= cell(px + far); i++) {
+      for (let j = cell(py - far); j <= cell(py + far); j++) {
+        for (const t of this.trunksIn(i, j)) {
+          if ((t.x - x) ** 2 + (t.y - y) ** 2 < far * far) out.push(t);
+        }
+      }
+    }
+    return out;
+  }
+  private trunksIn(i: number, j: number): readonly Trunk[] {
+    const at = squareKey(i, j);
+    const old = this.stand.get(at);
+    if (old) {
+      // Behind the others again, so the ones that nobody asks for are the first to go.
+      this.stand.delete(at);
+      this.stand.set(at, old);
+      return old;
+    }
+    const { middle, key } = this.land;
+    const all = this.maker.trunks?.(this.land, this.plan, { level: 0, i, j });
+    const made = Array.from({ length: (all?.length ?? 0) / 3 }, (_, k): Trunk => {
+      const [x, y, round] = [k * 3, k * 3 + 1, k * 3 + 2].map((n) => all?.[n] as number) as [
+        number,
+        number,
+        number,
+      ];
+      return { key: `${key}:${i}:${j}:${k}`, x: middle.x + x, y: middle.y + y, round };
+    });
+    if (this.stand.size >= KEEPS) {
+      for (const first of this.stand.keys()) {
+        this.stand.delete(first);
+        break;
+      }
+    }
+    this.stand.set(at, made);
+    return made;
   }
 }
 
@@ -62,12 +129,18 @@ export class Lands {
 }
 
 const ALL = new WeakMap<object, Lands>();
-/** Those in the world of this city. */
+/** A whole city, and not only its coasts. */
+const isCity = (city: object): city is City => "thingSeed" in city && "islands" in city;
+/** Those in the world of this city. Each device works out the same ones, so nobody has to send them. */
 export function landsOf(city: object): Lands {
   let lands = ALL.get(city);
   if (!lands) {
     lands = new Lands();
     ALL.set(city, lands);
+    // The jungle is not ready, so a release does not have it. The bundler takes this line out there, and the code of the jungle with it.
+    if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && isCity(city)) {
+      lands.join(jungleBy(city), jungleMaker);
+    }
   }
   return lands;
 }

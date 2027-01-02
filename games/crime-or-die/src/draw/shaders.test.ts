@@ -11,6 +11,7 @@ import * as building from "./shaders/building";
 import * as field from "./shaders/field";
 import * as flat from "./shaders/flat";
 import * as ground from "./shaders/ground";
+import * as leaf from "./shaders/leaf";
 import * as road from "./shaders/road";
 import * as solid from "./shaders/solid";
 import * as skies from "./skyshaders";
@@ -20,6 +21,7 @@ const PROGRAMS = Object.entries({
   ...field,
   ...flat,
   ...ground,
+  ...leaf,
   ...road,
   ...solid,
   ...skies,
@@ -46,7 +48,9 @@ test("every program has the text it had", () => {
     SIGNS_VERTEX: "4476 1gse9l7",
     SIGNS_FRAGMENT: "7258 yl8tah",
     GROUND_VERTEX: "3812 1oh0zoy",
-    GROUND_FRAGMENT: "22472 efz5ge",
+    GROUND_FRAGMENT: "23120 1vvnfs2",
+    LEAF_VERTEX: "4163 1np2d9p",
+    LEAF_FRAGMENT: "7548 f2ep2x",
     ROAD_VERTEX: "3710 134sfo4",
     ROAD_FRAGMENT: "9836 1351q4j",
     SOLID_VERTEX: "6677 1f8j1pm",

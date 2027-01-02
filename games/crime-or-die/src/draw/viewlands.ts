@@ -6,63 +6,37 @@
  *
  * In a world with only the city this does nothing.
  */
-import { HANGS, type LandPart, SOILS, type Soil, SQUARE } from "../map/land";
+import { HANGS, type LandPart, SQUARE } from "../map/land";
 import type { KnownLand } from "../map/lands";
-import { SPOT, SPOT_STRIDE, type SpotName } from "../map/types";
-import { type Bounds, boundsIn, dropMesh, type Hills, makeMesh, Packer } from "./gl";
+import { type Bounds, dropMesh, type Hills, makeMesh } from "./gl";
 import { fillSheet } from "./hillsheet";
-import type { Prop } from "./palette";
-import { SPOT_PROPS } from "./props";
-import { Solids } from "./solids";
-import { SURFACE } from "./surfaces";
-import { GROUND_FIELDS, SOLID_FIELDS } from "./viewfields";
+import { listsOfPart } from "./landlists";
+import { GROUND_FIELDS, LEAF_FIELDS, SOLID_FIELDS } from "./viewfields";
 import type { DrawnLand, DrawnPart, Viewed } from "./viewstate";
 
-const LOOK: Readonly<Record<Soil, number>> = {
-  ...{ shallow: SURFACE.shallow, sand: SURFACE.sand },
-  ...{ grass: SURFACE.meadow, rock: SURFACE.rock },
-};
-const PROPS = (Object.keys(SPOT) as SpotName[]).map((name): Prop => SPOT_PROPS[name]);
-const NO_ZONE = 255;
 /** From fewer metres in a pixel than this there are pieces, and from more of them on a land is rough. */
 const [CLOSE, ROUGH] = [0.6, 4];
 /** So many new pieces in one picture, of all lands together, and how many pictures one stays that nobody sees. So does a whole land. */
 const [AT_ONCE, STAYS] = [2, 120];
 
-/** Puts a part of a land on the card. `high`: how high the ground is at a place of that land in the world. */
+/** Puts a part of a land on the card. */
 function lay(me: Viewed, known: KnownLand, part: LandPart, hills: Hills): DrawnPart {
-  const { gl } = me;
-  const { from } = part;
-  const flat = new Packer();
-  for (let k = 0; k < part.clear.length; k++) {
-    flat.f(part.ground[k * 2] as number, part.ground[k * 2 + 1] as number);
-    const soil = SOILS[part.soil[Math.floor(k / 3)] as number] ?? "rock";
-    flat.b(LOOK[soil], NO_ZONE, part.clear[k] as number, 0);
-  }
-  const boxes = new Solids((x, y) => known.high(from.x + x, from.y + y));
-  for (let s = 0; s < part.spotKind.length; s++) {
-    const at = (k: number) => part.spots[s * SPOT_STRIDE + k] as number;
-    const dice = Math.abs(at(0) * 0.137 + at(1) * 0.291) % 1;
-    const prop = PROPS[part.spotKind[s] as number];
-    prop?.solids?.(boxes.at(at(0), at(1), at(2), at(3), at(4)), dice);
-  }
-  const ground = makeMesh(gl, flat.done(), GROUND_FIELDS, undefined, from);
-  const solids = makeMesh(gl, boxes.out.done(), SOLID_FIELDS, me.kit.box, from);
-  for (const mesh of [ground, solids]) mesh.hills = hills;
-  // Where all of that is in the world, to leave out what is not on the screen.
-  const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  for (const b of [boundsIn(flat.done(), 12), boundsIn(boxes.out.done(), 44)]) {
-    [all.x0, all.y0] = [Math.min(all.x0, b.x0), Math.min(all.y0, b.y0)];
-    [all.x1, all.y1] = [Math.max(all.x1, b.x1), Math.max(all.y1, b.y1)];
-  }
-  const bounds = {
-    ...{ x0: from.x + all.x0 - HANGS, y0: from.y + all.y0 - HANGS },
-    ...{ x1: from.x + all.x1 + HANGS, y1: from.y + all.y1 + HANGS },
+  const { gl, kit } = me;
+  const lists = listsOfPart(part, (x, y) => known.high(x, y));
+  const { from, bounds, leafy } = lists;
+  const ground = makeMesh(gl, lists.ground, GROUND_FIELDS, undefined, from);
+  const solids = makeMesh(gl, lists.solids, SOLID_FIELDS, kit.box, from);
+  const leaves = makeMesh(gl, lists.leaves, LEAF_FIELDS, kit.square, from);
+  const shades = makeMesh(gl, lists.shades, LEAF_FIELDS, kit.square, from);
+  for (const mesh of [ground, solids, leaves, shades]) mesh.hills = hills;
+  return {
+    ...{ ground: { mesh: ground, bounds }, solids: { mesh: solids, bounds } },
+    ...{ leaves: { mesh: leaves, bounds: leafy }, shades: { mesh: shades, bounds: leafy } },
+    used: 0,
   };
-  return { ground: { mesh: ground, bounds }, solids: { mesh: solids, bounds }, used: 0 };
 }
-function drop(me: Viewed, part: DrawnPart) {
-  for (const { mesh } of [part.ground, part.solids]) dropMesh(me.gl, mesh);
+function drop(me: Viewed, { ground, solids, leaves, shades }: DrawnPart) {
+  for (const { mesh } of [ground, solids, leaves, shades]) dropMesh(me.gl, mesh);
 }
 function dropLand(me: Viewed, key: string, { hills, far, pieces }: DrawnLand) {
   me.gl.deleteTexture(hills.sheet);
@@ -101,6 +75,7 @@ export function findLands(me: Viewed, view: Bounds, mpp: number) {
   if (!all?.length) return;
   [shores.seen, shores.hills] = [[], undefined];
   let [closest, left] = [Infinity, me.spare === Infinity ? Infinity : AT_ONCE];
+  const until = performance.now() + me.spare;
   for (const known of all) {
     const { middle, reach } = known.land;
     if (middle.x + reach < view.x0 || middle.x - reach > view.x1) continue;
@@ -143,7 +118,9 @@ export function findLands(me: Viewed, view: Bounds, mpp: number) {
     // What is closest comes first.
     missing.sort((a, b) => a.far - b.far);
     for (const { i, j } of missing) {
-      if (left-- <= 0) break;
+      // One always comes, or a slow device never gets there. The next one only when this picture still has time for it.
+      if (left <= 0 || (left < AT_ONCE && performance.now() > until)) break;
+      left--;
       const own = lay(me, known, known.piece({ level: 0, i, j }), drawn.hills);
       own.used = patches.frame;
       drawn.pieces.set(`${i} ${j}`, own);

@@ -28,6 +28,7 @@ import {
   SPRITE_VERTEX,
 } from "./shaders/flat";
 import { GROUND_FRAGMENT, GROUND_VERTEX } from "./shaders/ground";
+import { LEAF_FRAGMENT, LEAF_VERTEX } from "./shaders/leaf";
 import { ROAD_FRAGMENT, ROAD_VERTEX } from "./shaders/road";
 import { SOLID_FRAGMENT, SOLID_SHADOW_VERTEX, SOLID_VERTEX } from "./shaders/solid";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
@@ -39,7 +40,7 @@ const NAMES = new Map(
     ...{ GLOW_FRAGMENT, GLOW_VERTEX, GROUND_FRAGMENT, GROUND_VERTEX, ROAD_FRAGMENT, ROAD_VERTEX },
     ...{ SHADOW_FRAGMENT, SHADOW_VERTEX, SIGNS_FRAGMENT, SIGNS_VERTEX },
     ...{ SOLID_FRAGMENT, SOLID_SHADOW_VERTEX, SOLID_VERTEX, SPRITE_FRAGMENT, SPRITE_VERTEX },
-    ...{ FALL_FRAGMENT, FALL_VERTEX },
+    ...{ FALL_FRAGMENT, FALL_VERTEX, LEAF_FRAGMENT, LEAF_VERTEX },
   }).map(([name, text]) => [text, name] as const),
 );
 const nameOf = (source: string): string => {
@@ -439,6 +440,12 @@ export class Card {
         const [wide, high] = own ? [Reflect.get(own, "width"), Reflect.get(own, "height")] : more;
         const holds = own ? "drawn" : codeOf(more.at(-1) as Uint8Array);
         t.holds = `${format} ${wide} x ${high} ${holds}`;
+      },
+      generateMipmap(kind: string) {
+        only(kind, "TEXTURE_2D");
+        const t = card.units.get(card.unit);
+        if (!t || t.holds === "empty") throw new Error("There is no texture to make smaller");
+        t.holds += " and smaller";
       },
       /** The game always changes all of a texture. */
       texSubImage2D(kind: string, _: number, x: number, y: number, ...more: unknown[]) {
