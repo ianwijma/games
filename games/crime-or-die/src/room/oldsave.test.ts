@@ -3,15 +3,12 @@
  * name, so a word in it that is called something else from now on breaks it as well. When this goes red, the reader has to learn
  * something: do not change the save.
  *
- * Their city is a small one made by hand, that comes from a level file. So another map maker changes nothing here. Of a city from another
+ * Their city is a small one made by hand. So another map maker changes nothing here. Of a city from another
  * release nothing is read but its players, so most tests here say that this one made it.
  */
-import { beforeAll, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { KINDS } from "../features/hitlist/types";
-import { packLevel } from "../level/index";
 import { fromQuery, MAKER, toQuery } from "../map/link";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
 import { CARRIES } from "../people/arms";
 import { aimOf } from "../play/aimed";
 import { badgeOf, STANDS } from "../play/garage";
@@ -26,7 +23,7 @@ import { WAITS } from "./acts/rules";
 import { MODES } from "./config";
 import { game, lobbyOf } from "./game";
 import type { Head } from "./head";
-import { makeReady } from "./levels";
+import { putReady } from "./levels";
 import oldsave from "./oldsave.json";
 import type { SavedWorld } from "./saved";
 import { pierCity } from "./testnear";
@@ -39,23 +36,19 @@ function must<T>(v: T | null | undefined): T {
 }
 const world = must(game.world);
 
-let city: City;
-beforeAll(async () => {
-  city = pierCity(3100, 2100);
-  const about = { name: "Crime or Die", settings: defaults() };
-  await makeReady((await packLevel(city, about)) as Uint8Array<ArrayBuffer>);
-});
-/** As it comes out of the browser. The code of the city is that of the file it came with. */
+const city = pierCity(3100, 2100);
+/** As it comes out of the browser. The code of the city is that of the small one. */
 function stored(name: "whole" | "first"): Save {
   const { head, world: own } = structuredClone(oldsave[name]) as Save;
   const map = toQuery(fromQuery(String(head.map)).settings, { changedOnly: true });
   return { head: { ...head, map, code: city.code }, world: own };
 }
 const open = (save: Save) => world.fromSave(save as never, {} as never);
-/** The owner's page was loaded again, and the round goes on where it was. */
+/** The owner's page was loaded again, and the round goes on where it was. In the small city, when the save is of that one. */
 function goesOn(save: Save) {
   const { head, ...saved } = open(save);
   const { state } = must(world.rejoin)({ head, ...saved }, head, { mode: "recover" } as never);
+  if (save.head.code === city.code) putReady(fromQuery(state.head.map).settings, city);
   const live = world.create({ config: game.defaultConfig, seed: 5, save: state.world });
   return { live, head: state.head };
 }

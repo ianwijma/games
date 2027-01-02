@@ -281,7 +281,9 @@ has fewer. By day the cars of the team stand outside.
 - **Which release is newer** is in `isNewer` of `map/link.ts`. A preview comes after the release in its name.
 - **Keeping cities.** 12 seconds after you came in your device keeps the city, worked out next to the page. The
   last 8 stay. That is only to open them faster. The browser may throw them away, and then they are made again.
-  A preview never opens one: after another push the same name can be another city (`IS_EXACT` in `map/release.ts`).
+  Each is filed under how it was made: the exact code of the game (`BUILD` in `map/release.ts`) and the settings of
+  the map. So one of another release, or of another push to a preview, is never found. On your own machine nothing
+  is kept. Up to 0.8.0 they were filed under their map code, and that list is thrown away once. Saves are not in it.
 
 ## Not there yet
 
