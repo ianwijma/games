@@ -25,7 +25,7 @@ import { hourAt, momentAt, TICK } from "./clock";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import type { Action, Gone, Head } from "./head";
 import { Leavers } from "./leavers";
-import { Incoming, LEVEL_PIECE, opens, readyCity, toText } from "./levels";
+import { opens, readyCity } from "./levels";
 import type { Tick } from "./roundpart";
 import {
   dayBreaks,
@@ -160,8 +160,7 @@ interface Loaded {
 }
 
 /** The map of a city, for every other device. */
-const linkOf = ({ settings, old }: LiveCity) =>
-  toQuery(settings, { changedOnly: true, ...(old && { maker: old.maker }) });
+const linkOf = ({ settings }: LiveCity) => toQuery(settings, { changedOnly: true });
 
 /** What only the owner's device has, next to the city: whether it began, and where everybody is. */
 interface Own {
@@ -494,22 +493,11 @@ export const game = defineRealtimeGame<
       return city;
     },
     near: (city, _head, id) => city.message(id),
-    area(city, _head, id, controls, budget) {
+    area(city, _head, id, _controls, budget) {
       const v = city.guests.get(id);
       if (!v) return [];
       const out: Json[] = [];
       let room = budget;
-      if (controls?.want && city.old) {
-        // First the map itself: without it they cannot do a thing with the rest.
-        const { bytes } = city.old;
-        while (v.file < bytes.length && room > 0) {
-          const file = toText(bytes.subarray(v.file, v.file + LEVEL_PIECE));
-          out.push({ file, at: v.file, of: bytes.length });
-          v.file = Math.min(bytes.length, v.file + LEVEL_PIECE);
-          room -= file.length;
-        }
-        if (out.length > 0) return out;
-      }
       const of = city.log.length;
       if (v.sent < 0) {
         v.sent = 0;
@@ -539,7 +527,7 @@ export const game = defineRealtimeGame<
     areaAck() {},
     areaReset(city, id) {
       const v = city.guests.get(id);
-      if (v) [v.sent, v.file] = [-1, 0];
+      if (v) v.sent = -1;
     },
     toSave(head, city) {
       // Also before the first tick, when the head does not know the map yet.
@@ -604,13 +592,8 @@ export const game = defineRealtimeGame<
     // Only for the saves of long ago. Another release is another city, and then a world opens in that one: see `fresh`.
     supportsGenerator: opens,
     cache: {
-      create: () => ({ list: [], whole: false, file: null }),
+      create: () => ({ list: [], whole: false }),
       apply(cache, d) {
-        if (isBag(d) && typeof d.file === "string") {
-          const [at, of] = [Number(d.at), Number(d.of)];
-          if (at === 0) cache.file = new Incoming(of);
-          return cache.file?.add(at, d.file) === true && cache.file.got >= of;
-        }
         if (!isBag(d) || !Array.isArray(d.keys)) return false;
         const { at, of, keys } = d;
         const list: Took[] = at === 0 ? [] : (cache.list as Took[]);

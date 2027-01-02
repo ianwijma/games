@@ -343,13 +343,21 @@ describe("while the city is made", () => {
     const why = "This device made another city than the owner's. Reload, or use another browser.";
     expect(parts().over).toEqual([`div.cod-room-wait “${why}”`]);
   });
-  test("a map of another version comes from a file", async () => {
-    makes = "nothing";
-    const maker = { generator: 18, release: null };
+  test("the owner plays another version: that, and nobody makes a city", async () => {
+    worked.length = 0;
+    const maker = { generator: 19, release: "0.9.0" };
     const map = toQuery({ ...defaults(), ...PLAIN }, { maker });
     expect(isOld(map)).toBe(true);
     await shows(headOf({ map }));
-    expect(parts().over).toEqual(["div.cod-room-wait “Getting the city from the owner”"]);
+    const why =
+      "The owner plays version 0.9.0, and this page is version dev. Reload, or ask the owner to.";
+    expect(parts()).toEqual({ map: [], over: [`div.cod-room-wait “${why}”`] });
+    expect(worked).toEqual([]);
+    // The owner has the version of this page now: then it goes on as always.
+    draws(headOf({ map: toQuery({ ...defaults(), ...PLAIN }) }));
+    await act(async () => {});
+    expect(worked).toEqual(["make"]);
+    expect(parts().over.join()).not.toContain("another version");
   });
 });
 

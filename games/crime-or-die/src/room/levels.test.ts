@@ -1,6 +1,5 @@
-/** Cities that a device keeps: opened from there for a saved world, and sent to a friend. */
+/** Cities that a device keeps, and that a saved world opens from. */
 import "fake-indexeddb/auto";
-import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel, packLevel } from "../level/index";
@@ -8,27 +7,14 @@ import { generate, makeCity } from "../map/generate";
 import { GENERATOR_VERSION, MAKER, type Maker, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import { LiveCity } from "./city";
-import { type Config, tidyConfig } from "./config";
+import { tidyConfig } from "./config";
 import { game } from "./game";
-import type { Action, Gone, Head } from "./head";
+import type { Head } from "./head";
 import { keptCityOf } from "./keptcity";
-import {
-  fromText,
-  Incoming,
-  isOld,
-  keepCity,
-  keepLevel,
-  keptLevel,
-  LEVEL_PIECE,
-  MOST_LEVELS,
-  opens,
-  readyCity,
-  toText,
-} from "./levels";
+import { isOld, keepCity, keepLevel, keptLevel, MOST_LEVELS, opens, readyCity } from "./levels";
 import { newParts } from "./roundparts";
 import type { SavedWorld } from "./saved";
 import { type Scope, waits } from "./waits";
-import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -210,50 +196,4 @@ describe("a saved world", () => {
     const { head, world: own } = saveOf(live);
     expect(keptCityOf(load({ head: { ...head, code: "" }, world: own }))).toBeNull();
   });
-
-  test("a friend who does not have it gets it from the owner, whole", async () => {
-    const own = {
-      ...game,
-      world: {
-        ...world,
-        create: () => new LiveCity(city, settings, 100, { bytes: file, maker: OLD }),
-      },
-    } as typeof game;
-    type Table = RealtimeTable<Head, Controls, Action, Config, Snapshot, TownEvent>;
-    const t = (await createRealtimeTable(own, { players: 2 })) as Table;
-    await t.start();
-    await t.advance(400);
-    const head = must(t.game(1)).game;
-    expect(isOld(head.map)).toBe(true);
-    const cache = () => must(t.sessions[1]).area?.get() as Gone;
-    // Who does not ask for it gets nothing: they have it already.
-    await t.advance(2000);
-    expect(cache().file).toBeNull();
-    expect(cache().whole).toBe(true);
-    t.setControls(1, { ...NEUTRAL, want: true });
-    let seconds = 0;
-    while (!cache().file?.whole && seconds < 200) {
-      await t.advance(1000);
-      seconds++;
-    }
-    const got = must(cache().file?.whole);
-    expect(got.length).toBe(file.length);
-    expect((await openLevel(got)).code).toBe(head.code);
-    // Fast enough: at least 20 KB of the file a second.
-    expect(file.length / 1024 / seconds).toBeGreaterThan(20);
-  });
-});
-
-test("a file goes in pieces as text, and a piece that is missing is noticed", () => {
-  const bytes = file.subarray(0, LEVEL_PIECE * 2 + 100);
-  const text = toText(bytes.subarray(0, LEVEL_PIECE));
-  expect(text.length).toBeLessThan(7400);
-  expect([...fromText(text)]).toEqual([...bytes.subarray(0, LEVEL_PIECE)]);
-  const incoming = new Incoming(bytes.length);
-  expect(incoming.add(0, text)).toBe(true);
-  expect(incoming.add(LEVEL_PIECE * 2, toText(bytes.subarray(LEVEL_PIECE * 2)))).toBe(false);
-  expect(incoming.whole).toBeNull();
-  incoming.add(LEVEL_PIECE, toText(bytes.subarray(LEVEL_PIECE, LEVEL_PIECE * 2)));
-  incoming.add(LEVEL_PIECE * 2, toText(bytes.subarray(LEVEL_PIECE * 2)));
-  expect([...must(incoming.whole)]).toEqual([...bytes]);
 });

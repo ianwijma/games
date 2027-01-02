@@ -40,7 +40,7 @@ test("nobody plays yet: only where they look, and what waits", () => {
   mirror.send(["stats"]);
   mirror.me = null;
   expect(says()).toEqual({
-    ...{ p: null, w: null, k: null, g: null, want: false, see: [61, 42] },
+    ...{ p: null, w: null, k: null, g: null, see: [61, 42] },
     ...{ n: 1, r: [["stats"]] },
   });
 });
@@ -63,7 +63,7 @@ describe("how they are", () => {
         // Their horn is that of a car.
         ...{ arm: 3, blows: 200, sound: 0 },
       },
-      ...{ w: null, k: null, g: [0, 5, 6], want: false, see: [61, 42], n: 1, r: [] },
+      ...{ w: null, k: null, g: [0, 5, 6], see: [61, 42], n: 1, r: [] },
     });
     expect(says()).not.toHaveProperty("at");
     // Three that are yes or no, one at a time.

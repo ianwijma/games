@@ -21,11 +21,10 @@ import { seedOf } from "./cities";
 import { LiveCity } from "./city";
 import { game, lobbyOf } from "./game";
 import type { Gone, Head } from "./head";
-import { LEVEL_PIECE, makeReady } from "./levels";
+import { makeReady } from "./levels";
 import oldsave from "./oldsave.json";
 import { newRun } from "./run";
 import { DULL, HOMES, TestDay, twoHomes } from "./testday";
-import { NEUTRAL } from "./wire";
 
 type Bag = Record<string, unknown>;
 function must<T>(v: T | null | undefined): T {
@@ -509,23 +508,6 @@ describe("the city of a save", () => {
     expect(Math.hypot(bo.hero.x - live.home.x, bo.hero.y - live.home.y)).toBeLessThan(12);
   });
 
-  test("the file of it goes first, to who asks for it, and again after a break", () => {
-    const { live } = loads();
-    live.old = { bytes: new Uint8Array(LEVEL_PIECE * 2 + 5), maker: MAKER };
-    live.join("ann");
-    const area = (want: boolean, budget: number) =>
-      must(world.area)(live, {} as Head, "ann", { ...NEUTRAL, want }, budget) as Bag[];
-    const of = LEVEL_PIECE * 2 + 5;
-    expect(area(true, 1).map(({ at, of: all }) => [at, all])).toEqual([[0, of]]);
-    // With a bit more room: the next piece, and the one that begins while there is still room.
-    expect(area(true, 7201).map(({ at }) => at)).toEqual([LEVEL_PIECE, LEVEL_PIECE * 2]);
-    // Only then what is gone.
-    expect(area(true, 1).map((p) => "keys" in p)).toEqual([true]);
-    world.areaReset(live, "ann");
-    expect(area(false, 1).map((p) => "keys" in p)).toEqual([true]);
-    expect(area(true, 1)[0]).toMatchObject({ at: 0, of });
-    expect(String(area(true, 1)[0]?.file).length).toBeGreaterThan(7000);
-  });
 });
 
 describe("what the list of saves shows", () => {
@@ -632,7 +614,7 @@ describe("the small things that are gone, for who comes in later", () => {
 
   test("a page puts them together, and notices when one is missing", () => {
     const own: Gone = cache.create();
-    expect(own).toEqual({ list: [], whole: false, file: null });
+    expect(own).toEqual({ list: [], whole: false });
     const piece = (at: number, of: number, n: number) => ({
       ...{ at, of },
       keys: gone(n, at).flatMap(([name, x, y]) => [name, String(x), String(y)]),
@@ -652,14 +634,6 @@ describe("the small things that are gone, for who comes in later", () => {
       expect(cache.apply(own, bad as never)).toBe(false);
     }
     expect(cache.news(own)).toBeNull();
-  });
-
-  test("a file is whole with its last piece", () => {
-    const own: Gone = cache.create();
-    expect(cache.apply(own, { file: btoa("abc"), at: 3, of: 6 })).toBe(false);
-    expect(cache.apply(own, { file: btoa("abc"), at: 0, of: 6 })).toBe(false);
-    expect(cache.apply(own, { file: btoa("def"), at: 3, of: 6 })).toBe(true);
-    expect(own.file?.got).toBe(6);
   });
 });
 
