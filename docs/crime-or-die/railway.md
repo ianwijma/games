@@ -22,7 +22,10 @@ A real railway from the main island to one of its neighbours (row 183). The plan
 - **Walk away over the tracks.** From a platform you can step down on the rails, and walk through the cutting to the next stop,
   or all the way over the sea.
 - **Drive there.** Ramps go down to the tracks, and you can drive to the other island over the sea bridge.
-- **A train does not brake.** It throws you down the line, on foot and in a car. One that stands still is a wall.
+- **A train does not brake.** Its nose throws you down the line, on foot and in a car, and that wrecks the car. One that stands still is a
+  wall.
+- **Its side is a wall that moves** (row 596): only how fast you drive into it counts, and you scrape along it a bit. At 30 km/h that is a
+  dent, and you drive on.
 - **You hear it come,** from 130 m, and the elevated train and the metro in its station too. Who stands on its track hears its
   horn, 4 seconds before it is there.
 - **Buy something at a stall,** here and in the halls of the metro and the elevated train: coffee, something to eat, or a paper with

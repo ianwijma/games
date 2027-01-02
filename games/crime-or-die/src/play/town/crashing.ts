@@ -33,10 +33,12 @@ const OFF_BIKE = 11;
 /** How much more it costs a car when it is a tank that drives into it. */
 const CRUSHES = 2.5;
 
-/** A train that runs into a car: how hard, or 0. */
+/** A train that runs into a car, or the other way round: how hard, or 0. Along its side you see and hear it scrape. */
 export function rammed(town: Town, car: Loose): number {
+  const { damage } = car;
   const hard = town.trains ? takesAlong(town.trains, car, town.flow.time) : 0;
   if (hard > 4) town.flash("glass", car.x, car.y);
+  if (hard === 0 && car.damage > damage) town.grinds(car);
   return hard;
 }
 

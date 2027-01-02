@@ -281,20 +281,35 @@ test("a train takes a car along, and glass flies when that is hard", () => {
   const { town, flow, make, flash } = start();
   const car = make("merrow", 0.6);
   expect(town.rammed(car)).toBe(0);
-  const over = vi.fn((..._: unknown[]) => ({ vx: 0, vy: 0, high: 0 }));
+  const grinds = vi.spyOn(town, "grinds").mockImplementation(() => {});
+  /** One that is there now. `long`: and a moment ago too, so this is its side. */
+  let [v, isLong] = [0, false];
+  const over = vi.fn((_x: number, _y: number, time: number) =>
+    time === flow.time || isLong
+      ? { x: car.x - 3, y: car.y, vx: v * 0.6, vy: v * 0.8, high: 0 }
+      : null,
+  );
   town.trains = { over } as never;
-  for (const [v, many] of [
+  for (const [fast, many] of [
     [3.9, 0],
     [4.1, 1],
   ] as const) {
+    v = fast;
     Object.assign(car, { vx: 0, vy: 0 });
-    over.mockReturnValue({ vx: v * 0.6, vy: v * 0.8, high: 0 });
     expect(town.rammed(car)).toBeCloseTo(v, 9);
     expect(flash).toHaveBeenCalledTimes(many);
   }
   expect(flash).toHaveBeenCalledWith("glass", car.x, car.y);
   expect(over.mock.calls[0]?.[2]).toBe(flow.time);
   expect(Math.hypot(car.vx, car.vy)).toBeGreaterThan(4);
+  expect(grinds).not.toHaveBeenCalled();
+  // Along its side it scrapes: no blow and no glass, and off it again.
+  [v, isLong] = [30, true];
+  Object.assign(car, { vx: 0, vy: 0 });
+  expect(town.rammed(car)).toBe(0);
+  expect(grinds.mock.calls).toEqual([[car]]);
+  expect(flash).toHaveBeenCalledTimes(1);
+  expect(car.vx * 0.8 - car.vy * 0.6).toBeCloseTo(1.5, 9);
 });
 
 test("somebody beats a car: it rocks, light ones most, and it knows who did it", () => {

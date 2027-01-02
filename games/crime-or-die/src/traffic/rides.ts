@@ -8,7 +8,7 @@ import { COACH } from "../map/trainstation";
 import { DRIVE, rideAt, rideTime } from "../map/transit/drive";
 import type { Bridge, City, System, Terrain, Transit, TransitLine } from "../map/types";
 import type { Service as StreetLine } from "./body";
-import type { Departure, Passing, Standing, Vehicles } from "./departures";
+import type { Departure, Passes, Passing, Standing, Vehicles } from "./departures";
 import { Ferries } from "./ferries";
 import type { Flow } from "./flow";
 import { lineColour } from "./linecolours";
@@ -587,12 +587,7 @@ export class Rides implements Timetable, Vehicles {
     return null;
   }
 
-  over(
-    x: number,
-    y: number,
-    now: number,
-    system: System,
-  ): { vx: number; vy: number; high: number } | null {
+  over(x: number, y: number, now: number, system: System): Passes | null {
     const { cars, long, wide } = CARS[system];
     const half = (cars * long) / 2;
     for (const s of this.services) {
@@ -609,7 +604,7 @@ export class Rides implements Timetable, Vehicles {
           const v = this.speed(s, number, now, leg, at);
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
           const [ux, uy] = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
-          return { vx: ux * v, vy: uy * v, high: p[2] };
+          return { x: p[0], y: p[1], vx: ux * v, vy: uy * v, high: p[2] };
         }
       }
     }
