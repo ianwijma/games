@@ -29,9 +29,9 @@ export const inGown = (look: Look): Look => ({ ...look, top: GOWN, legs: look.sk
 const inSuit = (look: Look): Look => ({ ...look, top: SUIT[0], legs: SUIT[1] });
 /** White, so you see it on everybody. */
 const withHelmet = (look: Look): Look => ({ ...look, head: "helmet", thing: [240, 240, 246] });
-/** All of blue steel, with gloves of copper: a walking steam boiler. What is on it: `folk/boiler.ts`. */
+/** Red as an old locomotive, with legs and gloves of black iron: a walking steam boiler. What is on it: `folk/boiler.ts`. */
 const BOILER = {
-  ...{ top: [58, 84, 112], legs: [40, 56, 78], skin: [190, 112, 66], thing: [74, 104, 134] },
+  ...{ top: [158, 34, 36], legs: [46, 46, 56], skin: [66, 68, 80], thing: [186, 42, 42] },
   ...{ head: "boiler", size: 1.25 },
 } satisfies Partial<Look>;
 /** Whoever plays here. What they bought shows. */
