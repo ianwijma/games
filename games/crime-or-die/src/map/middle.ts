@@ -19,13 +19,19 @@ export const GRAIN = 840;
 /** The middle of the city. */
 export const HOME: Middle = { x: 0, y: 0 };
 
-/** So far from its middle everything of the city counts from there, and from how far apart the others lie. In metres. */
+// `+ 0`: never -0.
+const near = (v: number, apart: number) => Math.round(v / apart) * apart + 0;
+/** The middle that is the closest to a place: for the lists of a piece of land. */
+export const middleBy = (x: number, y: number): Middle => ({
+  x: near(x, GRAIN),
+  y: near(y, GRAIN),
+});
+
+/** So far from its middle everything of the city counts from there, and so far apart the others lie. In metres. */
 const [CITY, APART] = [40 * GRAIN, 20 * GRAIN];
 
 /** From where the lists count that are made again for every picture: a middle that is close to the camera. */
 export function middleNear(x: number, y: number): Middle {
   if (Math.abs(x) <= CITY && Math.abs(y) <= CITY) return HOME;
-  // `+ 0`: never -0.
-  const near = (v: number) => Math.round(v / APART) * APART + 0;
-  return { x: near(x), y: near(y) };
+  return { x: near(x, APART), y: near(y, APART) };
 }
