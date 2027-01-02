@@ -53,7 +53,8 @@ function whose(page: SeatPage, near: Near) {
 /** Whether they sit beside the same driver on the owner's device too. */
 function seated(page: SeatPage, near: Near) {
   const { me } = page;
-  if (near.law.cuffs && me) {
+  // At night they are at home. What still says something else is of a moment before that (issue 666).
+  if (near.law.cuffs && me && !me.shut) {
     // Caught: the owner's device put them in the back of that car, whatever they were doing here.
     const own = page.byId.get(near.along);
     if (own && me.hero.rides !== own) me.cuffed(own);

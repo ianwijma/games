@@ -7,6 +7,7 @@ import { deckOf } from "../drive/boatseats";
 import { FLEET } from "../drive/vehicles";
 import { withQuays } from "../map/quays";
 import { SWIMS } from "../play/effects";
+import { noLaw } from "../play/law";
 import type { Loose } from "../play/loose";
 import { car, carLook, HERE, near, pierCity, quiet } from "./testnear";
 import { Page } from "./testroom";
@@ -145,6 +146,17 @@ test("a town that begins again from nothing knows of no seat, whatever they said
   mirror.forget();
   hears(102, { ack: 0, along: 0 });
   expect([hero.rides, me.hero.car]).toEqual([null, null]);
+});
+
+test("at night they are at home, whatever a moment ago still says about a patrol car (issue 666)", () => {
+  const taken = { law: { ...noLaw(), cuffs: true }, along: 7 };
+  const day = open();
+  day.hears(101, taken);
+  expect(day.hero.rides).toBe(day.numbered(7));
+  const night = open();
+  night.me.shut = {} as never;
+  night.hears(101, taken);
+  expect(night.hero.rides).toBeNull();
 });
 
 describe("who gets in", () => {

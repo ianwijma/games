@@ -164,8 +164,7 @@ export class Waking extends Part {
   private wake() {
     const { hero, arrested } = this.me;
     const cells = this.sentenced ? this.cells : undefined;
-    this.sentenced = false;
-    [this.me.arrested, this.me.helmet] = [false, false];
+    this.me.helmet = false;
     // They are not after who they had already, nor after who was that badly hurt.
     this.me.town.police.forgives(this.me);
     const what = arrested ? "police" : "hospital";
@@ -188,9 +187,13 @@ export class Waking extends Part {
   }
   /** How often they woke up after an ambulance or the police took them: for who shows it. */
   woke = 0;
-  /** On their feet on the pavement there, as good as new, out of whatever they were in. */
+  /**
+   * On their feet on the pavement there, as good as new, out of whatever they were in. Also out of the hands of the police: when the day
+   * ended on the way to a cell, they could not take a step in the morning (issue 666).
+   */
   private wakeAt(x: number, y: number) {
     const { hero, mess } = this.me;
+    [this.me.arrested, this.sentenced] = [false, false];
     const still = { down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0, swims: false, flails: false };
     this.me.send({ ...this.me.town.ground.pavement(x, y), ...still, rides: null });
     mess.fires.delete(hero);
