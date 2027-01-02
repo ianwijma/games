@@ -211,18 +211,23 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       letGo();
       setPlaying(false);
       setBuildings(false);
-      /** Where the camera went to show all of the rough coasts. */
-      let fitted: Camera | null = null;
+      /** Where the camera shows all of the rough coasts: as this put it there, and as the button All does. */
+      let fitted: Camera[] = [];
       const isThere = (v: CityView, step: Step, ms: number) => {
         const isRough = step.type === "coast" && step.rough === true;
         if (!isRough) done++;
         if (step.type === "coast") {
           // Did somebody move over the rough ones, then it stays where they went.
           const { x, y, height } = v.camera;
-          const isMoved = fitted && (fitted.x !== x || fitted.y !== y || fitted.height !== height);
-          const more = isRough && wishesOf(settings).length > 0 ? FAR_ROOM : 0;
-          if (fit && !isMoved) v.showAll(more);
-          if (isRough) fitted = { ...v.camera };
+          const stays = fitted.some((c) => c.x === x && c.y === y && c.height === height);
+          if (fit && (stays || fitted.length === 0)) v.showAll();
+          if (fit && isRough) {
+            const all = { ...v.camera };
+            const { x0, y0, x1, y1 } = v.bounds;
+            const more = wishesOf(settings).length > 0 ? FAR_ROOM : 0;
+            v.showAll({ x0: x0 - more, y0: y0 - more, x1: x1 + more, y1: y1 + more });
+            fitted = [all, { ...v.camera }];
+          }
           city.current = null;
           setLevel(level);
           setLabels([]);

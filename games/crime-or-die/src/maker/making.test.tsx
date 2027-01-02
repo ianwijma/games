@@ -62,20 +62,27 @@ describe("a link opens", () => {
   });
   // With an island that no bridge goes to: that one comes with the exact coasts.
   const FAR = linkOf({ "nature-island": true });
-  test("the exact coasts fit on the screen too", async () => {
-    await opens(FAR);
-    await page.worker.hands(1);
-    const { bounds, camera } = page.view;
-    const rough = { ...camera };
-    // With some room for it already, so the map does not jump far when it comes.
-    expect(rough.height).toBeGreaterThan((bounds.y1 - bounds.y0) * 1.12 + 1900);
-    await page.worker.hands(1);
-    expect(page.view.laid.coasts).toHaveLength(2);
-    expect(page.view.camera).not.toEqual(rough);
-    const exact = { ...page.view.camera };
-    page.view.showAll();
-    expect(page.view.camera).toEqual(exact);
-  });
+  test.each(["they wait", "they press All"])(
+    "the exact coasts fit on the screen too, when %s",
+    async (what) => {
+      await opens(FAR);
+      await page.worker.hands(1);
+      const { bounds, camera } = page.view;
+      const rough = { ...camera };
+      // With some room for it already, so the map does not jump far when it comes.
+      expect(rough.height).toBeGreaterThan((bounds.y1 - bounds.y0) * 1.12 + 1900);
+      if (what === "they press All") {
+        await page.presses("All");
+        expect(page.view.camera.height).toBeLessThan(rough.height);
+      }
+      await page.worker.hands(1);
+      expect(page.view.laid.coasts).toHaveLength(2);
+      expect(page.view.camera).not.toEqual(rough);
+      const exact = { ...page.view.camera };
+      page.view.showAll();
+      expect(page.view.camera).toEqual(exact);
+    },
+  );
   test("they move over the rough coasts: then the camera stays where they went", async () => {
     await opens(FAR);
     await page.worker.hands(1);

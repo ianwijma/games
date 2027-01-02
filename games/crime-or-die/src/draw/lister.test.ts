@@ -78,6 +78,9 @@ describe("a city with all that a worker made for it", () => {
     view.add(rough, lister.add(rough));
     expect(view.laid.coasts).toHaveLength(aside.length);
     expect(view.bounds.x0).toBeGreaterThan(own.view.bounds.x0 + 2000);
+    // The browser can take its memory right then.
+    view.revive();
+    expect(view.laid.coasts).toHaveLength(aside.length);
     sent.length = 0;
     for (const step of stepsOf(structuredClone(city))) view.add(step, lister.add(step));
     expect(sent).toEqual(own.sent);
