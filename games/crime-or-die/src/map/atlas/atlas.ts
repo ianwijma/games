@@ -18,7 +18,7 @@ export const SMALLEST = 20 * GRAIN;
 /** Each level is half as wide as the one before it. Level 0 is the biggest. */
 const LEVELS = 6;
 /** Metres of a square of a level. */
-export const sideOf = (level: number): number => SMALLEST * 2 ** (LEVELS - 1 - level);
+export const sideOf = (level: number): number => SMALLEST * (1 << (LEVELS - 1 - level));
 
 /** Of each level how often a square is a land, and how often it is empty sea. Otherwise it falls apart. */
 const LAND = [0, 0.26, 0.2, 0.13, 0.09, 0.07];
@@ -52,14 +52,17 @@ const SURE = new Map<string, number>([
   ["3:-1:0", 0.86],
   ["0:-1:-1", 0.86],
 ]);
-/** How much of its square a land fills at least, and how wide the jungle is there. */
+/**
+ * How much of its square a land fills at least, and how far the jungle reaches. The coast does not fill all of that reach: the smallest one of 12 km
+ * is a land of about 10.
+ */
 const [LEAST, JUNGLE_REACH] = [0.72, 8380];
 /** Of the smallest lands so many are a jungle. */
 const JUNGLES = 0.35;
 
 /**
  * All lands of a world, the closest one first. `seed`: that of the city. `city`: the box round all its islands. `others`: what has a place of its
- * own, such as the jungle beside the city.
+ * own, such as the jungle beside the city. Not in the west: those two that every world has lie there, and one of them would fall apart.
  */
 export function atlasOf(seed: number, city: Box, others: readonly Box[] = []): Placed[] {
   const taken = [city, ...others].map((b) => ({
@@ -68,7 +71,7 @@ export function atlasOf(seed: number, city: Box, others: readonly Box[] = []): P
   // The corner: right behind the last island in the west, and half a square of 67.2 km to the north, so that one lies straight beside the city.
   const corner = {
     x: Math.floor((city.x0 - FREE) / GRAIN) * GRAIN,
-    y: -sideOf(3) / 2,
+    y: Math.round((city.y0 + city.y1) / 2 / GRAIN) * GRAIN - sideOf(3) / 2,
   };
   const all: Placed[] = [];
   const look = (level: number, i: number, j: number) => {
@@ -105,8 +108,9 @@ export function atlasOf(seed: number, city: Box, others: readonly Box[] = []): P
 function holdsSure(level: number, i: number, j: number): boolean {
   for (const name of SURE.keys()) {
     const [l = 0, a = 0, b = 0] = name.split(":").map(Number);
-    const up = 2 ** (l - level);
-    if (l > level && Math.floor(a / up) === i && Math.floor(b / up) === j) return true;
+    if (l <= level) continue;
+    const up = 1 << (l - level);
+    if (Math.floor(a / up) === i && Math.floor(b / up) === j) return true;
   }
   return false;
 }

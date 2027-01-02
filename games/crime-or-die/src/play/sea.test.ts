@@ -71,16 +71,15 @@ describe("the waves", () => {
     expect(rivers.length).toBeGreaterThan(0);
   });
 
-  test("a land that says how far its shore is has the same sea round it as when all its shores are filed", () => {
-    const land = jungleBy(city);
+  /** The jungle of a city with these dice, as the sea knows it: once asked how far its shore is, and once with all its shores filed. */
+  function jungleSeas(of: Pick<City, "islands" | "thingSeed">) {
+    const land = jungleBy(of);
     const { offShore: _, ...silent } = jungleMaker;
     const [told, filed] = [jungleMaker, silent].map((maker) => {
       const empty = { islands: [] };
       landsOf(empty).join(land, maker);
       return new Shelter(empty);
     }) as [Shelter, Shelter];
-    const { middle } = land;
-    const plan = new KnownLand(land, jungleMaker).plan;
     /** Twice what is inside a line: above zero when it goes round one way, and below it the other way. */
     const areaOf = (shore: Float64Array) => {
       let sum = 0;
@@ -90,9 +89,38 @@ describe("the waves", () => {
       }
       return sum;
     };
-    const biggest = plan.shores.map(areaOf).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
-    // A line that goes the other way lies round a pool of sea in the land. Filed, all in there was land. Now a wide one has some waves.
-    const coasts = plan.shores.filter((shore) => areaOf(shore) * biggest > 0);
+    const { shores } = new KnownLand(land, jungleMaker).plan;
+    const biggest = shores.map(areaOf).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
+    // A line that goes the other way lies round a pool of sea in the land.
+    const isCoast = (shore: Float64Array) => areaOf(shore) * biggest > 0;
+    return {
+      ...{ told, filed, middle: land.middle },
+      ...{ coasts: shores.filter(isCoast), pools: shores.filter((s) => !isCoast(s)) },
+    };
+  }
+
+  test("a pool of sea in a land has some waves when it is wide, and is flat at its edge", () => {
+    const { told, filed, middle, pools } = jungleSeas({ islands: [], thingSeed: 5 });
+    let most = 0;
+    for (const pool of pools) {
+      for (let k = 0; k < pool.length; k += 8) {
+        const [x, y] = [middle.x + (pool[k] as number), middle.y + (pool[k + 1] as number)];
+        expect(told.at(x, y)).toBeLessThan(0.15);
+        for (const [dx, dy] of [
+          [70, 0],
+          [-70, 0],
+          [0, 70],
+          [0, -70],
+        ] as const) {
+          most = Math.max(most, told.at(x + dx, y + dy) - filed.at(x + dx, y + dy));
+        }
+      }
+    }
+    expect(most).toBeGreaterThan(0.3);
+  });
+
+  test("a land that says how far its shore is has the same sea round it as when all its shores are filed", () => {
+    const { told, filed, middle, coasts, pools } = jungleSeas(city);
     let [calm, between, open] = [0, 0, 0];
     for (const shore of coasts) {
       // At every so many points of the water line, from well inside to where the waves are whole again.
@@ -102,13 +130,12 @@ describe("the waves", () => {
             middle.x + (shore[k] as number) + off,
             middle.y + (shore[k + 1] as number) + off * 0.3,
           ];
-          const known = plan.shores.filter((s) => s !== shore && !coasts.includes(s));
-          const isByPool = known.some((s) =>
-            s.some(
-              (v, n) => n % 2 === 0 && Math.hypot(v - x + middle.x, (s[n + 1] as number) - y) < 150,
-            ),
-          );
-          if (isByPool) continue;
+          const [px, py] = [x - middle.x, y - middle.y];
+          const isByPool = (pool: Float64Array) =>
+            pool.some(
+              (v, n) => n % 2 === 0 && Math.hypot(v - px, (pool[n + 1] as number) - py) < 150,
+            );
+          if (pools.some(isByPool)) continue;
           const much = told.at(x, y);
           expect(Math.abs(much - filed.at(x, y)), `${x} ${y}`).toBeLessThan(1e-9);
           if (much < 0.081) calm++;
