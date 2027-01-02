@@ -44,6 +44,13 @@ class Flat {
   }
 }
 
+/** The corners of a cell of the net, one after the other round it. */
+const roundOf = (i: number, j: number): [number, number][] => [
+  [i, j],
+  [i + 1, j],
+  [i + 1, j + 1],
+  [i, j + 1],
+];
 /** A number at every corner of the net, `many` cells to a side of `step` metres. */
 class Field {
   private readonly all: Float64Array;
@@ -52,12 +59,15 @@ class Field {
     private readonly y0: number,
     readonly step: number,
     readonly many: number,
-    of: (x: number, y: number) => number,
+    /** `dry`: what the field of the coast says there, for the ones after that. */
+    of: (x: number, y: number, dry: number) => number,
+    coast?: Field,
   ) {
     const wide = many + 1;
     this.all = new Float64Array(wide * wide);
     for (let k = 0; k < this.all.length; k++) {
-      this.all[k] = of(x0 + (k % wide) * step, y0 + Math.floor(k / wide) * step);
+      const [x, y] = [x0 + (k % wide) * step, y0 + Math.floor(k / wide) * step];
+      this.all[k] = of(x, y, coast ? (coast.all[k] as number) : 0);
     }
   }
   at(i: number, j: number): number {
@@ -66,26 +76,34 @@ class Field {
   place(i: number, j: number): Point {
     return [this.x0 + i * this.step, this.y0 + j * this.step];
   }
-  /** Lays this soil wherever the number is above zero. `whole`: a row of full cells is one long one. Not on a hill. */
-  lays(out: Flat, soil: Soil, whole: boolean) {
+  /** How many of the four corners of a cell are above this. */
+  private above(i: number, j: number, than: number): number {
+    const k = j * (this.many + 1) + i;
+    const { all, many } = this;
+    return (
+      ((all[k] as number) > than ? 1 : 0) +
+      ((all[k + 1] as number) > than ? 1 : 0) +
+      ((all[k + many + 1] as number) > than ? 1 : 0) +
+      ((all[k + many + 2] as number) > than ? 1 : 0)
+    );
+  }
+  /** Lays this soil wherever the number is above zero. A row of full cells is one long one, but not where `isBumpy`: on a hill. */
+  lays(out: Flat, soil: Soil, isBumpy: (i: number, j: number) => boolean) {
     const { many } = this;
     for (let j = 0; j < many; j++) {
       for (let i = 0; i < many; i++) {
-        const round: readonly [number, number][] = [
-          ...([
-            [i, j],
-            [i + 1, j],
-          ] as const),
-          ...([
-            [i + 1, j + 1],
-            [i, j + 1],
-          ] as const),
-        ].map(([a, b]) => [a, b]);
-        const values = round.map(([a, b]) => this.at(a, b));
-        if (values.every((v) => v <= 0)) continue;
-        if (values.every((v) => v > 0)) {
+        const up = this.above(i, j, 0);
+        if (up === 0) continue;
+        if (up === 4) {
           let to = i + 1;
-          while (whole && to < many && this.at(to + 1, j) > 0 && this.at(to + 1, j + 1) > 0) to++;
+          while (
+            to < many &&
+            !isBumpy(to - 1, j) &&
+            !isBumpy(to, j) &&
+            this.above(to, j, 0) === 4
+          ) {
+            to++;
+          }
           out.put(
             [this.place(i, j), this.place(to, j), this.place(to, j + 1), this.place(i, j + 1)],
             soil,
@@ -93,6 +111,8 @@ class Field {
           i = to - 1;
           continue;
         }
+        const round = roundOf(i, j);
+        const values = round.map(([a, b]) => this.at(a, b));
         const points: Point[] = [];
         for (let n = 0; n < 4; n++) {
           const [p, q] = [round[n], round[(n + 1) % 4]] as [[number, number], [number, number]];
@@ -116,18 +136,12 @@ class Field {
       v >= 0 ? 215 : v > -25 ? 215 + v * 5 : Math.max(0, 90 + ((v + 25) * 90) / (SHALLOW - 25));
     for (let j = 0; j < many; j++) {
       for (let i = 0; i < many; i++) {
-        const round = [
-          [i, j],
-          [i + 1, j],
-          [i + 1, j + 1],
-          [i, j + 1],
-        ] as const;
-        const values = round.map(([a, b]) => this.at(a, b));
-        if (values.every((v) => v <= -SHALLOW) || values.every((v) => v > 0)) continue;
+        if (this.above(i, j, -SHALLOW) === 0 || this.above(i, j, 0) === 4) continue;
+        const round = roundOf(i, j);
         out.put(
           round.map(([a, b]) => this.place(a, b)),
           "shallow",
-          values.map(clearAt),
+          round.map(([a, b]) => clearAt(this.at(a, b))),
         );
       }
     }
@@ -139,7 +153,7 @@ function bands(
   out: Flat,
   { rivers: { points, starts, near }, coast }: JunglePlan,
   [x0, y0, x1, y1]: readonly [number, number, number, number],
-  { more, soil, least }: { more: number; soil: Soil; least: number },
+  { more, soil, least, rough }: { more: number; soil: Soil; least: number; rough: boolean },
 ) {
   const clip = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor((v + HALF) / CELL)));
   const found = new Set<number>();
@@ -175,7 +189,10 @@ function bands(
   /** Round where it begins, and where it bends. With so many corners that none of its edge is missing: a lake is two hundred metres wide. */
   const disc = (k: number) => {
     const [x, y, r] = [at(k, 0), at(k, 1), at(k, 2) + more];
-    const many = Math.min(56, Math.max(10, Math.ceil(Math.sqrt(r) * 4.2)));
+    const many = Math.min(
+      56,
+      Math.max(rough ? 6 : 10, Math.ceil(Math.sqrt(r) * (rough ? 1.8 : 4.2))),
+    );
     const round = Array.from({ length: many }, (_, n): Point => {
       const a = (n / many) * TAU;
       return [x + cos(a) * r, y + sin(a) * r];
@@ -212,33 +229,34 @@ export function groundOf(
   const out = new Flat();
   const step = size / many;
   const { hill, coast } = plan;
-  const field = (of: (x: number, y: number) => number) => new Field(x0, y0, step, many, of);
-  const isHill =
+  const dry = new Field(x0, y0, step, many, (x, y) => inlandAt(coast, x, y));
+  const field = (of: (x: number, y: number, dry: number) => number) =>
+    new Field(x0, y0, step, many, of, dry);
+  const isBumpy = (i: number, j: number) =>
     step < ROUND &&
-    Math.abs(x0 + size / 2 - hill.x) < hill.reach + size / 2 &&
-    Math.abs(y0 + size / 2 - hill.y) < hill.reach + size / 2;
-  const dry = field((x, y) => inlandAt(coast, x, y));
+    Math.abs(x0 + (i + 0.5) * step - hill.x) < hill.reach + step * 1.5 &&
+    Math.abs(y0 + (j + 0.5) * step - hill.y) < hill.reach + step * 1.5;
   dry.shoals(out);
-  dry.lays(out, "sand", !isHill);
-  const inland = field((x, y) => {
-    const v = inlandAt(coast, x, y);
-    return Number.isFinite(v) ? v - beachAt(seed, x, y) : v;
-  });
-  inland.lays(out, "jungle", !isHill);
+  dry.lays(out, "sand", isBumpy);
+  // Where it is not known how far the coast is, nothing of a coast is asked either.
+  const beach = (v: number, x: number, y: number) =>
+    Number.isFinite(v) ? v - beachAt(seed, x, y) : v;
+  field((x, y, v) => beach(v, x, y)).lays(out, "jungle", isBumpy);
   // Under high trees and in dense forest lies the same. From above you see which is which.
-  if (roofed)
-    field((x, y) => Math.min(inlandAt(coast, x, y) - 20, thickAt(seed, x, y))).lays(
-      out,
-      "dense",
-      !isHill,
-    );
-  field((x, y) =>
-    Math.min(inlandAt(coast, x, y) - beachAt(seed, x, y) - 8, poolAt(seed, x, y)),
-  ).lays(out, "flooded", !isHill);
+  if (roofed) {
+    const thick = field((x, y, v) => (v < 20 ? v - 20 : Math.min(v - 20, thickAt(seed, x, y))));
+    thick.lays(out, "dense", isBumpy);
+  }
+  const pools = field((x, y, v) => {
+    const own = beach(v, x, y) - 8;
+    return own < 0 ? own : Math.min(own, poolAt(seed, x, y));
+  });
+  pools.lays(out, "flooded", isBumpy);
   const box = [x0, y0, x0 + size, y0 + size] as const;
-  // What is thinner than half a cell only flickers.
-  const least = step > 16 ? step * 0.07 : 0;
-  if (step < 10) bands(out, plan, box, { more: BANK, soil: "mud", least });
-  bands(out, plan, box, { more: 0, soil: "river", least });
+  // What is much thinner than a cell only flickers.
+  const rough = step > 16;
+  const least = rough ? step * 0.07 : 0;
+  if (step < 10) bands(out, plan, box, { more: BANK, soil: "mud", least, rough });
+  bands(out, plan, box, { more: 0, soil: "river", least, rough });
   return { ...out.done(), ...NOTHING, roofed };
 }
