@@ -732,6 +732,11 @@ export type Step =
       terrain: Terrain;
       widths: Widths;
       pavement: number;
+      /**
+       * Only for who asks for it, and then it comes before all others: the coasts without bridges, hills and the islands that no bridge
+       * goes to. They can lie a bit beside where they end up. The same step without this follows, and takes its place.
+       */
+      rough?: true;
     }
   | { type: "ground"; ground: Ground }
   | { type: "built"; built: Built }

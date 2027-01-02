@@ -12,6 +12,7 @@ import { Slices } from "../draw/slices";
 import type { Level } from "../level/index";
 import { mapPart, sameMap } from "../level/mapparts";
 import { warningFor } from "../level/weight";
+import { wishesOf } from "../map/farislands";
 import { floorOf, landOn, type Storeys } from "../map/floors";
 import { stepsOf } from "../map/generate";
 import { leavingAt, Trips } from "../map/journey";
@@ -48,6 +49,8 @@ import type { Asked, Busy, Heavy, Info, Opened, Panel, TestFlight } from "./type
 
 /** With more buildings than this the page would stand still for the score. */
 const BIG_MAP = 40_000;
+/** Metres round the rough coasts for the islands without a bridge, that are not there yet: about what they take in most cities. */
+const FAR_ROOM = 1000;
 /** Until the first picture is half a second old. */
 const NO_STATS: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0, alive: 0, living: 0 };
 
@@ -208,10 +211,23 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       letGo();
       setPlaying(false);
       setBuildings(false);
+      /** Where the camera shows all of the rough coasts: as this put it there, and as the button All does. */
+      let fitted: Camera[] = [];
       const isThere = (v: CityView, step: Step, ms: number) => {
-        done++;
+        const isRough = step.type === "coast" && step.rough === true;
+        if (!isRough) done++;
         if (step.type === "coast") {
-          if (fit) v.showAll();
+          // Did somebody move over the rough ones, then it stays where they went.
+          const { x, y, height } = v.camera;
+          const stays = fitted.some((c) => c.x === x && c.y === y && c.height === height);
+          if (fit && (stays || fitted.length === 0)) v.showAll();
+          if (fit && isRough) {
+            const all = { ...v.camera };
+            const { x0, y0, x1, y1 } = v.bounds;
+            const more = wishesOf(settings).length > 0 ? FAR_ROOM : 0;
+            v.showAll({ x0: x0 - more, y0: y0 - more, x1: x1 + more, y1: y1 + more });
+            fitted = [all, { ...v.camera }];
+          }
           city.current = null;
           setLevel(level);
           setLabels([]);
@@ -220,7 +236,7 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
           setBoard(null);
           setTrip(null);
           trips.current = null;
-          setBusy({ text: "Laying the roads", part: done / total });
+          if (!isRough) setBusy({ text: "Laying the roads", part: done / total });
         } else if (step.type === "ground") {
           setLabels(v.labels);
           setBusy({ text: `Building island ${step.ground.index + 1}`, part: done / total });
@@ -291,7 +307,7 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       const islands = Number(settings["island-count"]);
       const take = receiver(settings, { history, fit, islands, level: null });
       work(
-        { make: settings, with: "lists" },
+        { make: settings, with: "lists", rough: true },
         "Drawing the coast",
         ({ step, given, ms }) => take(v, step, given, ms),
         (why) => setMessage(`The map could not be made: ${why}. Try fewer or smaller islands.`),

@@ -265,13 +265,16 @@ function mouthsOf(plan: Plan, r: Route): number[] {
   return out;
 }
 
-export function layIslands(
-  settings: Settings,
-  seeds: { coast: number; roads: number; hills: number },
-  bent: Warp,
-  widths: Widths,
-): Layout {
-  const seed = seeds.coast;
+/** The islands that have a place, and nothing on them yet. Without those that no bridge goes to: they keep away from the bridges. */
+export interface Placed {
+  plans: Plan[];
+  /** Which ones belong together, and the names that are taken. */
+  links: [number, number][];
+  taken: Set<string>;
+}
+
+/** The first bit of `layIslands`, and quick: from here on the coasts stay where they are. `seed`: that of the coast. */
+export function placeIslands(settings: Settings, seed: number): Placed {
   const big = Math.round(numberOf(settings, "island-count"));
   const count = big + Math.round(numberOf(settings, "islet-count"));
   const tiny = numberOf(settings, "islet-size") * 1000;
@@ -289,8 +292,22 @@ export function layIslands(
     plan.name = islandName(rng, taken, plan.gates && INLAND_PLACES);
     plans.push(plan);
   }
+  const links = place(settings, plans, numberOf(settings, "water-between"), seed);
+  return { plans, links, taken };
+}
+
+/** All of it. What is in `placed` is used up after this: the islands get their roads and hills in there. */
+export function layIslands(
+  settings: Settings,
+  seeds: { coast: number; roads: number; hills: number },
+  bent: Warp,
+  widths: Widths,
+  { plans, links, taken } = placeIslands(settings, seeds.coast),
+): Layout {
+  const seed = seeds.coast;
+  const big = Math.round(numberOf(settings, "island-count"));
+  const count = plans.length;
   const water = numberOf(settings, "water-between");
-  const links = place(settings, plans, water, seed);
   const crossings: Crossing[] = [];
   const perLink = Math.round(numberOf(settings, "bridges-per-link"));
   for (const [a, b] of links) {
@@ -364,98 +381,7 @@ export function layIslands(
   );
   const { own: terrain, whole } = makeTerrain(settings, plans, warp, seeds.hills);
 
-  const coasts = plans.map((plan): Coast => {
-    const { coast } = plan;
-    // Every ray is a point, but small islands need fewer.
-    const step = plan.mean > 1200 ? 1 : plan.mean > 500 ? 2 : 4;
-    const points = RAYS / step;
-    const shore = new Float32Array(points * 2);
-    const city = new Float32Array(points * 2);
-    const shoreKind = new Uint8Array(points);
-    const [sand, rock, drop] = [coast.sand, coast.rock, coast.drop].map((all) =>
-      Float32Array.from({ length: points }, (_, i) => all[i * step] as number),
-    ) as [Float32Array, Float32Array, Float32Array];
-    for (let i = 0; i < points; i++) {
-      const angle = (i / points) * TAU;
-      const c = cos(angle);
-      const s = sin(angle);
-      const r = coast.water[i * step] as number;
-      // The blocks end in the middle of the coast road; the other half of that road is outside them.
-      const road = coast.road[i * step] as number;
-      const inner = Math.min(r - 0.5, road + (widths[ROAD.avenue] as number) / 2);
-      const [x, y] = warp(plan.x + c * r, plan.y + s * r);
-      const [cx, cy] = warp(plan.x + c * inner, plan.y + s * inner);
-      shore[i * 2] = x;
-      shore[i * 2 + 1] = y;
-      city[i * 2] = cx;
-      city[i * 2 + 1] = cy;
-      shoreKind[i] = coast.kind[i * step] as number;
-    }
-    // The whole map is bent a little, but a quay is built straight.
-    const quays = coast.quays.map(([a, b]): [number, number] => [a / step, b / step]);
-    for (const [a, b] of quays) {
-      const count = (b - a + points) % points;
-      const at = (i: number) => {
-        const angle = (i / points) * TAU;
-        const r = coast.water[(i % points) * step] as number;
-        return [cos(angle) * r, sin(angle) * r] as const;
-      };
-      const [ax, ay] = at(a);
-      const [bx, by] = at(a + count);
-      const long = (bx - ax) * (bx - ax) + (by - ay) * (by - ay) || 1;
-      const [sx, sy] = [shore[a * 2] as number, shore[a * 2 + 1] as number];
-      const [ex, ey] = [(shore[b * 2] as number) - sx, (shore[b * 2 + 1] as number) - sy];
-      for (let k = 1; k < count; k++) {
-        const [px, py] = at(a + k);
-        const t = ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / long;
-        const i = (a + k) % points;
-        shore[i * 2] = sx + ex * t;
-        shore[i * 2 + 1] = sy + ey * t;
-      }
-    }
-    // Bending the map makes the strip along the water narrower in places. The sand gives way there.
-    for (let i = 0; i < points; i++) {
-      const dx = (shore[i * 2] as number) - (city[i * 2] as number);
-      const dy = (shore[i * 2 + 1] as number) - (city[i * 2 + 1] as number);
-      const room = Math.max(0, Math.sqrt(dx * dx + dy * dy) - 7.5);
-      const both = (sand[i] as number) + (rock[i] as number);
-      if (both <= room) continue;
-      sand[i] = ((sand[i] as number) * room) / both;
-      rock[i] = ((rock[i] as number) * room) / both;
-    }
-    const { index, name, theme, x, y, far, gates } = plan;
-    const groynes = coast.groynes.map((ray) => Math.round(ray / step) % points);
-    // A river that comes out in the harbour leaves a quay on both sides of its mouth.
-    const parts = plan.routes.flatMap((r) =>
-      mouthsOf(plan, r).map((angle) => {
-        const room = (r.half[r.half.length - 1] as number) + 14;
-        const wide = Math.ceil((room / plan.mean / TAU) * points);
-        return { ray: Math.round((angle / TAU - Math.floor(angle / TAU)) * points), wide };
-      }),
-    );
-    const open = quays.flatMap(([a, b]) => {
-      let left: [number, number][] = [[a, b]];
-      for (const { ray, wide } of parts) {
-        left = left.flatMap(([from, to]): [number, number][] => {
-          const long = (to - from + points) % points;
-          // Counted from the start of this quay; a mouth just before it is less than 0.
-          let at = (ray - from + points) % points;
-          if (at > (points + long) / 2) at -= points;
-          if (at + wide <= 0 || at - wide >= long) return [[from, to]];
-          const rest: [number, number][] = [];
-          if (at - wide > 4) rest.push([from, (from + at - wide) % points]);
-          if (at + wide < long - 4) rest.push([(from + at + wide) % points, to]);
-          return rest;
-        });
-      }
-      return left;
-    });
-    const edge = { shore, shoreKind, city, sand, rock, drop, quays: open, groynes };
-    if (gates) return { index, name, theme, x, y, ...edge, gates };
-    if (!far) return { index, name, theme, x, y, ...edge };
-    const dock = Math.round((far.dock / TAU) * points) % points;
-    return { index, name, theme, x, y, ...edge, far: { parts: far.parts, dock } };
-  });
+  const coasts = plans.map((plan) => coastOf(plan, warp, widths));
 
   const half = numberOf(settings, "bridge-width") / 2;
   const wanted = BRIDGES.find((k) => k === settings["bridge-design"]);
@@ -479,6 +405,103 @@ export function layIslands(
     sea: overSea(railway, warp),
   };
   return { plans, coasts, bridges, warp, terrain, whole, rails };
+}
+
+/**
+ * The coast of one island as it lies on the map. Before there are rivers and hills this works too, with a `warp` that knows nothing of
+ * hills and airports: then it can lie a bit beside where it ends up, and a harbour has no river mouths in it yet.
+ */
+export function coastOf(plan: Plan, warp: Warp, widths: Widths): Coast {
+  const { coast } = plan;
+  // Every ray is a point, but small islands need fewer.
+  const step = plan.mean > 1200 ? 1 : plan.mean > 500 ? 2 : 4;
+  const points = RAYS / step;
+  const shore = new Float32Array(points * 2);
+  const city = new Float32Array(points * 2);
+  const shoreKind = new Uint8Array(points);
+  const [sand, rock, drop] = [coast.sand, coast.rock, coast.drop].map((all) =>
+    Float32Array.from({ length: points }, (_, i) => all[i * step] as number),
+  ) as [Float32Array, Float32Array, Float32Array];
+  for (let i = 0; i < points; i++) {
+    const angle = (i / points) * TAU;
+    const c = cos(angle);
+    const s = sin(angle);
+    const r = coast.water[i * step] as number;
+    // The blocks end in the middle of the coast road; the other half of that road is outside them.
+    const road = coast.road[i * step] as number;
+    const inner = Math.min(r - 0.5, road + (widths[ROAD.avenue] as number) / 2);
+    const [x, y] = warp(plan.x + c * r, plan.y + s * r);
+    const [cx, cy] = warp(plan.x + c * inner, plan.y + s * inner);
+    shore[i * 2] = x;
+    shore[i * 2 + 1] = y;
+    city[i * 2] = cx;
+    city[i * 2 + 1] = cy;
+    shoreKind[i] = coast.kind[i * step] as number;
+  }
+  // The whole map is bent a little, but a quay is built straight.
+  const quays = coast.quays.map(([a, b]): [number, number] => [a / step, b / step]);
+  for (const [a, b] of quays) {
+    const count = (b - a + points) % points;
+    const at = (i: number) => {
+      const angle = (i / points) * TAU;
+      const r = coast.water[(i % points) * step] as number;
+      return [cos(angle) * r, sin(angle) * r] as const;
+    };
+    const [ax, ay] = at(a);
+    const [bx, by] = at(a + count);
+    const long = (bx - ax) * (bx - ax) + (by - ay) * (by - ay) || 1;
+    const [sx, sy] = [shore[a * 2] as number, shore[a * 2 + 1] as number];
+    const [ex, ey] = [(shore[b * 2] as number) - sx, (shore[b * 2 + 1] as number) - sy];
+    for (let k = 1; k < count; k++) {
+      const [px, py] = at(a + k);
+      const t = ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / long;
+      const i = (a + k) % points;
+      shore[i * 2] = sx + ex * t;
+      shore[i * 2 + 1] = sy + ey * t;
+    }
+  }
+  // Bending the map makes the strip along the water narrower in places. The sand gives way there.
+  for (let i = 0; i < points; i++) {
+    const dx = (shore[i * 2] as number) - (city[i * 2] as number);
+    const dy = (shore[i * 2 + 1] as number) - (city[i * 2 + 1] as number);
+    const room = Math.max(0, Math.sqrt(dx * dx + dy * dy) - 7.5);
+    const both = (sand[i] as number) + (rock[i] as number);
+    if (both <= room) continue;
+    sand[i] = ((sand[i] as number) * room) / both;
+    rock[i] = ((rock[i] as number) * room) / both;
+  }
+  const { index, name, theme, x, y, far, gates } = plan;
+  const groynes = coast.groynes.map((ray) => Math.round(ray / step) % points);
+  // A river that comes out in the harbour leaves a quay on both sides of its mouth.
+  const parts = plan.routes.flatMap((r) =>
+    mouthsOf(plan, r).map((angle) => {
+      const room = (r.half[r.half.length - 1] as number) + 14;
+      const wide = Math.ceil((room / plan.mean / TAU) * points);
+      return { ray: Math.round((angle / TAU - Math.floor(angle / TAU)) * points), wide };
+    }),
+  );
+  const open = quays.flatMap(([a, b]) => {
+    let left: [number, number][] = [[a, b]];
+    for (const { ray, wide } of parts) {
+      left = left.flatMap(([from, to]): [number, number][] => {
+        const long = (to - from + points) % points;
+        // Counted from the start of this quay; a mouth just before it is less than 0.
+        let at = (ray - from + points) % points;
+        if (at > (points + long) / 2) at -= points;
+        if (at + wide <= 0 || at - wide >= long) return [[from, to]];
+        const rest: [number, number][] = [];
+        if (at - wide > 4) rest.push([from, (from + at - wide) % points]);
+        if (at + wide < long - 4) rest.push([(from + at + wide) % points, to]);
+        return rest;
+      });
+    }
+    return left;
+  });
+  const edge = { shore, shoreKind, city, sand, rock, drop, quays: open, groynes };
+  if (gates) return { index, name, theme, x, y, ...edge, gates };
+  if (!far) return { index, name, theme, x, y, ...edge };
+  const dock = Math.round((far.dock / TAU) * points) % points;
+  return { index, name, theme, x, y, ...edge, far: { parts: far.parts, dock } };
 }
 
 /** Per kind of bridge: the roads that use it, and the shortest gap in metres it makes sense for. */

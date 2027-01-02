@@ -34,6 +34,7 @@ import {
 import type { Action, Gone, Head } from "./head";
 import { Leavers } from "./leavers";
 import { opens, takeReady } from "./levels";
+import { keepsNews, pathNews } from "./pathnews";
 import type { Tick } from "./roundpart";
 import {
   dayBreaks,
@@ -507,8 +508,11 @@ export const game = defineRealtimeGame<
     area(city, _head, id, _controls, budget) {
       const v = city.guests.get(id);
       if (!v) return [];
-      const out: Json[] = [];
-      let room = budget;
+      // First what is cut round them on a land: that they see at once. It also has to begin before the list does, because a page that waits
+      // for the list of another city does not look at either of them until then.
+      const paths = pathNews(city, v, budget);
+      const out: Json[] = [...paths];
+      let room = paths.length > 0 ? budget - JSON.stringify(paths).length : budget;
       const of = city.log.length;
       if (v.sent < 0) {
         v.sent = 0;
@@ -538,7 +542,7 @@ export const game = defineRealtimeGame<
     areaAck() {},
     areaReset(city, id) {
       const v = city.guests.get(id);
-      if (v) v.sent = -1;
+      if (v) [v.sent, v.paths] = [-1, null];
     },
     toSave(head, city) {
       const { later, sky } = head;
@@ -611,8 +615,13 @@ export const game = defineRealtimeGame<
     // Only for the saves of long ago. Another release is another city, and then a world opens in that one: see `fresh`.
     supportsGenerator: opens,
     cache: {
-      create: () => ({ list: [], whole: false }),
+      create: () => ({ list: [], whole: false, paths: [] }),
       apply(cache, d) {
+        const paths = keepsNews(cache.paths, d);
+        if (paths) {
+          cache.paths = paths;
+          return true;
+        }
         if (!isBag(d) || !Array.isArray(d.keys)) return false;
         const { at, of, keys } = d;
         const list: Took[] = at === 0 ? [] : (cache.list as Took[]);

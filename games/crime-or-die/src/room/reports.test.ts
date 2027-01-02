@@ -350,8 +350,9 @@ const ROWS: Row[] = [
   { does: (m) => m.ends("drown"), sends: ["end", 15] },
   { does: (m) => m.asksStats(), sends: ["stats"] },
 ];
-/** Those that have a test of their own below. */
+/** Those that have a test of their own below. Of "path" it is in `pathnews.test.ts`, because that one needs a land. */
 const OTHERS: Report[0][] = [
+  "path",
   ...(["out", "off", "hit", "ram", "strike", "scald", "help", "rob", "look"] as const),
   ...(["better", "garage", "pull", "hook"] as const),
 ];

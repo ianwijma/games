@@ -59,6 +59,7 @@ import { Selling } from "../play/indoors/selling";
 import { Welcome } from "../play/indoors/welcome";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
+import { Paths } from "../play/paths";
 import { Sailing } from "../play/sailing";
 import { Samples } from "../play/samples";
 import { Sea } from "../play/sea";
@@ -77,6 +78,7 @@ import { Wearing } from "../play/world/wearing";
 import { LiveCity } from "../room/city";
 import { Mirror } from "../room/mirror";
 import { MirrorFlow } from "../room/mirror/flow";
+import { PathsOnPage } from "../room/pathnews";
 import { Page } from "../room/testroom";
 import { Visitor } from "../room/visitor";
 import { Carts } from "../shops/carts";
@@ -268,6 +270,7 @@ const WITHOUT: Fields = [
   [Floors, "decks garages highways hollows"],
   // `lands`: the lands beside the city. What somebody does there is with who does it, as in the city.
   [Ground, "flow lands piers rivers shores world"],
+  [Paths, "lands"],
   [Ferries, "lines"],
   [Travels, "stations vehicles"],
   [Concourse, "trains walk"],
@@ -338,7 +341,7 @@ const UNORDERED: Fields = [
   [Inside, "opened worn"],
   [Aims, "cars"],
   [LiveCity, "back"],
-  [Visitor, "told"],
+  [Visitor, "paths told"],
   [Mirror, "byId lit"],
   [MirrorFlow, "riders timetable"],
 ];
@@ -410,15 +413,36 @@ const keepsNothing = (o: object): boolean =>
   KEEPS_NOTHING.some((Kind) => o instanceof Kind) &&
   Object.keys(o).every((name) => name === "town" || name === "police" || withoutIn(o)?.has(name));
 
+/**
+ * Nobody cut or broke anything on a land beside the city, and nobody was told of any. In a release there is no land, so then this is always so.
+ * **Only as long as nothing happened:** with the first cut all of it is in the fingerprint, and so is a field that somebody adds.
+ *
+ * - `Paths` of a town, of the host and of every page: no piece of a land is in there, and there never was one.
+ * - `PathsOnPage`: what a page heard of that from the owner's device. Nothing came in.
+ * - `paths` of a `Visitor`: how much of it that player heard of. Null: nothing, because in a world without a land nobody is told. See `without`.
+ */
+const isUncut = (o: object): boolean => {
+  const has = (names: string) => Object.keys(o).every((name) => names.split(" ").includes(name));
+  if (o instanceof Paths) {
+    const isNew = o["all"].size === 0 && o.stamp === 0 && o.clears === 0;
+    return isNew && has("all lands onCut stamp clears");
+  }
+  if (!(o instanceof PathsOnPage)) return false;
+  return o["list"].length === 0 && o["handled"] === 0 && has("list handled town");
+};
+const PATHS: ReadonlySet<string> = new Set(["paths"]);
+/** What a player heard of the lands, while that is nothing. */
+const heardNothing = (o: object) => o instanceof Visitor && o.paths === null;
+
 /** How the fingerprint looks at the things of the game. */
 export const SHAPE: Shape = {
-  without: (o) => (saysLane(o) ? OUT : withoutIn(o)),
+  without: (o) => (saysLane(o) ? OUT : heardNothing(o) ? PATHS : withoutIn(o)),
   unordered: fieldsFor(UNORDERED),
   named(o) {
     if (Array.isArray(o) || o instanceof Map || o instanceof Set) return undefined;
     // Nearly every part of a town knows its town again.
     if (o instanceof Town || o instanceof LiveCity || MAP.some((k) => o instanceof k)) return null;
-    if (keepsNothing(o)) return null;
+    if (keepsNothing(o) || isUncut(o)) return null;
     if (o instanceof Floor) return `floor ${o.unit.key}`;
     const thing = THINGS.find(([fields]) => fields.every((k) => k in o));
     return thing?.[1](o as Any);

@@ -3,16 +3,19 @@ import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { landsOf } from "../map/lands";
+import { WILD, wildMaker } from "../play/testwild";
+import type { World } from "../play/world";
 import type { LiveCity } from "../room/city";
 import { hourAt, weatherIn } from "../room/clock";
 import { type Config, tidyConfig } from "../room/config";
 import { game } from "../room/game";
-import type { Action, Head } from "../room/head";
+import type { Action, Gone, Head } from "../room/head";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "../room/wire";
 import { weatherAt } from "../sky/weather";
 import { tools } from "./host";
 import { CARS, HOURS, MOST_CASH, SKIES } from "./lists";
 import { pageTools } from "./page";
+import { cutsAlong, isCutting } from "./paths";
 import { TEST_LAND } from "./testland";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -113,6 +116,41 @@ describe("cheats", () => {
     expect(wet()).toBe(false);
     expect(await ask(0, "land", {})).toBe("accepted");
     expect(landsOf(city.city).all.length).toBe(1);
+  });
+
+  test("20 km of cut paths begin where somebody is, and only on a land", async () => {
+    expect(await ask(1, "paths", {})).toBe("refused");
+    landsOf(city.city).join(WILD, wildMaker);
+    const { middle } = WILD;
+    Object.assign(must(city.guests.get(idOf(1))).hero, { x: middle.x, y: middle.y });
+    expect(await ask(1, "paths", {})).toBe("accepted");
+    const { paths } = city.town;
+    expect(paths.isCut(middle.x, middle.y)).toBe(true);
+    const dots = [...paths.patches()].reduce((sum, p) => sum + p.dots.length, 0);
+    // 20 km of 3 m wide, in dots of 2 by 2 m, and where it crosses itself it counts once.
+    expect(dots).toBeGreaterThan(12_000);
+    const cache = must(t.sessions[1]).area?.get() as Gone;
+    expect(cache.paths.length).toBeGreaterThan(5);
+  });
+
+  test("who cuts where they walk goes on with it until they stop", () => {
+    vi.useFakeTimers();
+    try {
+      const cuts: number[] = [];
+      const hero = { x: 1, y: 2 };
+      const paths = { cut: (x: number) => cuts.push(x) };
+      const world = { hero, away: false, town: { paths } } as unknown as World;
+      cutsAlong(world, true);
+      vi.advanceTimersByTime(100);
+      hero.x = 5;
+      vi.advanceTimersByTime(50);
+      expect([cuts, isCutting(world)]).toEqual([[1, 1, 5], true]);
+      cutsAlong(world, false);
+      vi.advanceTimersByTime(500);
+      expect([cuts.length, isCutting(world)]).toEqual([3, false]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("a save keeps the clock and the sky, and a release puts them back", async () => {

@@ -3,6 +3,7 @@ import type { Rgb } from "../../drive/vehicles";
 import { DEALS, PLACES, STOCK } from "../../play/garage";
 import { MOST_HEAT } from "../../play/law";
 import { ENDS } from "../../play/lives";
+import { WIDEST } from "../../play/paths";
 import { STEPS, UPS } from "../../play/upgrades";
 import { HASTES } from "../../shops/comings";
 import { byte, FAR, FAST, flag, isRgb, num, part, word } from "./checks";
@@ -57,6 +58,8 @@ export type Report =
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
   | ["kindle", x: number, y: number]
   | ["glass", string, x: number, y: number, vx: number, vy: number]
+  /** On a land beside the city they cut what grows there, so many metres wide. */
+  | ["path", x: number, y: number, wide: number]
   | ["drop"]
   | ["hook", number]
   | ["sell"]
@@ -170,6 +173,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
     (v) => word(v) && /^(?:glass|front|wall|stuff|bite):[\w:-]+$/.test(v),
     ...[at, at, speed, speed],
   ],
+  path: [at, at, (v) => num(v, WIDEST) && v >= 0],
   mend: [text],
   unbox: [text],
   boards: [text],

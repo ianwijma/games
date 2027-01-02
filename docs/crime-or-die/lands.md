@@ -34,6 +34,8 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 | What the worker makes of it                         | `draw/landhelp.ts`                  |
 | What can grow there, and how big it is              | `map/plants.ts`                     |
 | How a plant looks, and the opening over somebody    | `draw/leaves.ts`, `viewleaves.ts`   |
+| Taking out of the picture what is cut               | `draw/cutleaves.ts`                 |
+| What is cut and gone there, and who hears of it     | `play/paths.ts`, `room/pathnews.ts` |
 | The jungle                                          | `map/jungle/`                       |
 | The test land                                       | `tools/testland.ts`                 |
 
@@ -135,6 +137,35 @@ small change: `AT_WORK` in `draw/viewlands.ts` goes up too, and each needs the p
   where a piece is not ready. Which level is asked for which height: `SHARP` in `draw/viewlands.ts`.
 - **Ground that runs over a hill needs its corners,** because the card lifts only those. So no long quads there: `isBumpy` in
   `map/jungle/flat.ts`.
+
+## What changes there: cut paths, and things that are gone
+
+**Nothing in the game cuts yet.** This is what a machete or a bulldozer will call.
+
+| You want                                    | Use                                                            |
+| ------------------------------------------- | -------------------------------------------------------------- |
+| Cut what grows round a spot, so many m wide | `town.paths.cut(x, y, wide)`, in every step. 12 m wide at most |
+| Know whether it is cut there                | `town.paths.isCut(x, y)`                                       |
+| All that changed in one piece of a land     | `town.paths.patch(land, i, j)`: its dots, and what is gone     |
+| What is near somebody, the closest first    | `town.paths.near(x, y, far)`                                   |
+
+- **For every 2 m one yes or no,** in pieces of 128 m (`SQUARE`). It is the same on the device of the owner and on a page: a page cuts at once,
+  and tells the owner's device by itself.
+- **Whoever comes within 512 m of a piece gets it, and after that only what is new in it.** So who was away hears what they missed. It goes with the
+  area messages, about four times a second: `room/pathnews.ts`.
+- **Dense forest that is cut is as open as the forest beside it,** for who walks and who drives.
+- **Bushes, ferns and climbers that are cut go out of the picture,** with their shadow, and trees stay: `draw/cutleaves.ts`. They only lose
+  their size on the card, so no piece is made again for it. What is higher than 3 m counts as a tree.
+- **To try it in a test build:** the cheats on the phone, "To the jungle", and then "Cut a path where you walk" or "20 km of cut paths, from
+  here".
+- **Small things that are gone are kept by piece too,** by themselves, as soon as `stands.take` is called for something on a land. What sails by,
+  such as a ship, stays in the list for everybody.
+- **The city keeps its one list,** `log` in `room/city.ts`. In a world without a land no message changed.
+- **Every night all of it grows shut,** as the city is repaired. Who roams free has no nights, so there it stays.
+- **A save keeps none of it,** the owner's word of 2027-01-03. After a load the land is whole again, also when the owner's page reloads in the
+  middle of a game. Every page hears that, so nobody walks fast where the owner's device says slow.
+- **Ever in a save?** That is built and tested, and not merged: branch `t3/world-gen-9c-save`. 20 km is 5 to 10 KB of the 48 KB, and paths get
+  24 KB at most, about 30 km. A save of today has no such field, and reads well then.
 
 ## What is not there yet
 

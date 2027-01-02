@@ -1,6 +1,6 @@
 /** What breaks on the street and in a building. */
 import type { Handlers } from "../handler";
-import { PANES } from "../reach";
+import { CUTS, PANES } from "../reach";
 
 /** What flies around when a piece with a name that begins like this breaks. Everything else is stone. */
 const MADE_OF: Readonly<Record<string, string>> = { glass: "glass", stuff: "boards" };
@@ -45,5 +45,8 @@ export const BREAKING = {
     town.tearDown(key, x, y, vx, vy, made, v);
     if (/^(?:front|bite):/.test(key)) town.police.crime(v, "wreck", x, y);
     if (v.shop === 0) town.flow.people.alarm(x, y, made === "glass" ? 9 : 16, 0, "blow");
+  },
+  path({ town }, { hero }, [, x, y, wide]) {
+    if (Math.hypot(x - hero.x, y - hero.y) < CUTS) town.paths.cut(x, y, wide);
   },
 } satisfies Partial<Handlers>;

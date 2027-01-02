@@ -14,6 +14,7 @@ import type { Head } from "../room/head";
 import { bank } from "../room/run";
 import type { TownEvent } from "../room/wire";
 import { CARS, LEFTS, MOST_CASH, SKIES } from "./lists";
+import { cutsLong, LONG_PATH } from "./paths";
 import { TEST_LAND, TO_TEST_LAND, testMaker } from "./testland";
 
 /** Metres from the middle of somebody to the middle of the car they get. */
@@ -59,6 +60,10 @@ export const tools = defineHostTools<Head, TownEvent, Scratch>({
       case "land": {
         landsOf(city.city).join(TEST_LAND, testMaker);
         return { note: `${who} went to a land far away. ${TO_TEST_LAND}` };
+      }
+      case "paths": {
+        if (cutsLong(city.town.paths, v.hero) === 0) throw new GameError("Go to the jungle first");
+        return { note: `${who} cut their way through the forest. ${LONG_PATH}` };
       }
       case "bank":
       case "left": {

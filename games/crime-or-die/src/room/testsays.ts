@@ -34,6 +34,7 @@ export const REPORTS: Record<Report[0], Report> = {
   panel: ["panel", "pier:1:2:3:4", 1, 2],
   kindle: ["kindle", 1, 2],
   glass: ["glass", "front:0:12:3", 1, 2, 3, 4],
+  path: ["path", 1, 2, 3],
   drop: ["drop"],
   hook: ["hook", 24],
   sell: ["sell"],
