@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 /** The app about the day, word by word, at every moment of one. A code for the whole HTML of each state is stored in `app-today.json`. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { dayNow } from "../../play/run";
 import type { RoomPage } from "../../room/page";
@@ -48,6 +50,33 @@ describe("how the day stands, for the top of the screen", () => {
       expect(dayNow(run, 1100), phase).toMatchObject({ waits: false, left: null });
     }
   });
+});
+
+test("its clock is big, and no rule for the apps of the phone makes it small again (decision 599)", () => {
+  // In the order in which the page has them: see `sheets` in `structure.json`. Vitest empties a style sheet that is imported.
+  // Whoever reads another one here adds it to `LOOKS` in `scripts/tests-to-run.mjs`.
+  const all = ["../../designer/sheet/phone.css", "./hud-night.css"].map((file) => {
+    const sheet = document.createElement("style");
+    sheet.textContent = readFileSync(join(import.meta.dirname, file), "utf8");
+    document.head.append(sheet);
+    return sheet;
+  });
+  draws(
+    <div className="cod-designer">
+      <div className="cod-play">
+        <div className="cod-app">
+          <Today {...{ run: runOf({}), page, me: "ann", here: ["ann"], say, read }} />
+          <p className="cod-app-rule">
+            <strong>Of another app</strong>
+          </p>
+        </div>
+      </div>
+    </div>,
+  );
+  const bold = [...screen.box.querySelectorAll("strong")];
+  const sizes = bold.map((el) => getComputedStyle(el).fontSize);
+  for (const sheet of all) sheet.remove();
+  expect(sizes).toEqual(["34px", "17px"]);
 });
 
 describe("the app, by day", () => {

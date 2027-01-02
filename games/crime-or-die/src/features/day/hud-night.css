@@ -321,7 +321,8 @@
   gap: 10px;
   align-items: baseline;
 }
-.cod-today-clock strong {
+/* As strong as the rule for bold words in an app, and later: `designer/sheet/phone.css`. Or the clock is as small as those (decision 599). */
+.cod-play .cod-today-clock strong {
   color: #fff2a8;
   font-size: 34px;
   line-height: 1;
