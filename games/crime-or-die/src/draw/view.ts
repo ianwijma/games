@@ -5,6 +5,7 @@
  */
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
+import { finish } from "../map/bites";
 import { floorOf, type Storeys, storeysAt } from "../map/floors";
 import { Assembly, stepsOf } from "../map/generate";
 import type { Timetable } from "../map/journey";
@@ -23,20 +24,23 @@ import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Unit } from "../shops/unit";
 import { Flow } from "../traffic/flow";
+import { readies } from "../traffic/ready";
 import type { RideId, Rides } from "../traffic/rides";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
 import { RIDES } from "./enliven";
 import { frameOf } from "./frame";
 import { type Bounds, dropMesh, type Mesh, type Packer } from "./gl";
 import { Life as LifeSolids } from "./life";
-import { indexPatches } from "./meshes";
+import type { Given } from "./lister";
+import { patchesInBites } from "./meshes";
 import type { Other } from "./other";
 import { PASSES } from "./passes";
 import { DrawnRides } from "./rides";
 import { Solids } from "./solids";
-import { boundsOf, build, layers, setUp } from "./viewbuild";
+import { build, layers, setUp } from "./viewbuild";
 import { changeFloor, eyeOf, resize, runPlay } from "./viewcamera";
 import { dropLands } from "./viewlands";
+import { roundCoasts } from "./viewlists";
 import { dropThings } from "./viewpatches";
 import { enter, leaveShop, park } from "./viewrooms";
 import {
@@ -189,52 +193,66 @@ export class CityView implements Viewed {
     this.follow = null;
   }
 
-  /** Adds a part of the city as the map maker hands it out. */
-  add(step: Step) {
+  /** Adds a part of the city as the map maker hands it out. `given`: what a worker made for it, or all of it is made here. */
+  add(step: Step, given?: Given) {
+    finish(this.adds(step, given));
+  }
+  /**
+   * The same, a bit at a time: after the last part there is a lot to work out. Nobody sees a whole city before that is done. Whoever
+   * stops halfway leaves the parts that were there, and the next city takes their place.
+   */
+  *adds(step: Step, given?: Given): Generator<void> {
     if (step.type === "coast") this.clear();
-    const whole = this.known.parts.add(step);
-    this.city = whole && withQuays(whole);
-    this.shores.world = this.city && landsOf(this.city);
-    this.known.steps.push(step);
+    const { parts } = this.known;
+    const whole = parts.add(step);
+    const city = whole && withQuays(whole, given?.harbours);
+    const finds = city && (yield* this.finds(city));
+    // There is another city meanwhile.
+    if (this.known.parts !== parts) return;
+    this.city = city;
+    this.shores.world = city && landsOf(city);
     switch (step.type) {
-      case "coast": {
+      case "coast":
         [this.known.widths, this.known.pavement] = [step.widths, step.pavement];
         this.known.terrain = step.terrain;
         this.known.spans = step.bridges;
-        const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-        for (const coast of step.coasts) {
-          const own = boundsOf(coast.shore, 0);
-          all.x0 = Math.min(all.x0, own.x0);
-          all.y0 = Math.min(all.y0, own.y0);
-          all.x1 = Math.max(all.x1, own.x1);
-          all.y1 = Math.max(all.y1, own.y1);
-        }
-        this.bounds = all;
+        this.bounds = roundCoasts(step.coasts);
         break;
-      }
       case "ground":
+        for (const _ of this.rides.adds(
+          ...([step.ground.transit, this.known.terrain, this.known.spans] as const),
+        )) {
+          yield;
+          if (this.known.parts !== parts) return;
+        }
         this.transit = [...this.transit, step.ground.transit];
-        this.rides.add(step.ground.transit, this.known.terrain, this.known.spans);
         this.labels = [...this.labels, ...step.ground.labels];
         break;
       case "built":
         this.places = [...this.places, ...step.built.places];
         break;
-      case "done": {
-        const { city } = this;
-        if (!city) return;
+      case "done":
+        if (!city || !finds) return;
         // The page of the map maker draws safehouses without a town.
         asksSide(garageOnRight);
-        this.known.totals = measure(city.islands);
-        this.known.index = indexPatches(city);
+        Object.assign(this.known, finds);
         this.flow = this.trafficOf(city, this.rides);
         this.flow.enough = () => performance.now() > this.live.until;
         this.rides.live = this.flow;
         this.rides.sails = this.flow.ferries.sails;
         this.live.alive = new LifeSolids(city.terrain, (x, y) => this.high(x, y));
-      }
     }
-    build(this, step);
+    // Only now: `revive` builds all that is in here, and it can come between two bites.
+    this.known.steps.push(step);
+    build(this, step, given?.lists);
+  }
+  /** What is where in this city, and all that its traffic needs: that waits for `trafficOf`. */
+  private *finds(city: City): Generator<void, Pick<Known, "totals" | "index">> {
+    yield;
+    const totals = measure(city.islands);
+    yield;
+    yield* readies(city);
+    return { totals, index: yield* patchesInBites(city) };
   }
 
   /** A finished city in one go. */

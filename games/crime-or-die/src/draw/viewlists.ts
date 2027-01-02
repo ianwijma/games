@@ -3,7 +3,7 @@
  * screen, so it runs in a worker too. `viewbuild.ts` puts them on the card, and knows how the numbers in each of them lie.
  */
 import { isOffCourt } from "../map/beaches";
-import type { City, Ground, Step, Terrain, Transit, Widths } from "../map/types";
+import type { City, Coast, Ground, Step, Terrain, Transit, Widths } from "../map/types";
 import { lineColour } from "../traffic/linecolours";
 import { fieldsOf } from "./bays";
 import { bayMesh } from "./beaches";
@@ -71,7 +71,7 @@ export interface Told {
   city: City | null;
 }
 
-export function boundsOf(points: Float32Array, margin: number): Bounds {
+function boundsOf(points: Float32Array, margin: number): Bounds {
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (let i = 0; i < points.length; i += 2) {
     b.x0 = Math.min(b.x0, points[i] as number);
@@ -80,6 +80,19 @@ export function boundsOf(points: Float32Array, margin: number): Bounds {
     b.y1 = Math.max(b.y1, points[i + 1] as number);
   }
   return { x0: b.x0 - margin, y0: b.y0 - margin, x1: b.x1 + margin, y1: b.y1 + margin };
+}
+
+/** Round all coasts of a city. */
+export function roundCoasts(coasts: readonly Coast[]): Bounds {
+  const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const coast of coasts) {
+    const own = boundsOf(coast.shore, 0);
+    all.x0 = Math.min(all.x0, own.x0);
+    all.y0 = Math.min(all.y0, own.y0);
+    all.x1 = Math.max(all.x1, own.x1);
+    all.y1 = Math.max(all.y1, own.y1);
+  }
+  return all;
 }
 
 /** Everything in this part of the city, one list after the other. */

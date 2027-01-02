@@ -44,8 +44,6 @@ import { type BridgePlace, type List, listsOf, metroOf, type Place } from "./vie
 import type { Laid, Layer, Viewed } from "./viewstate";
 import { Waves } from "./water";
 
-export { boundsOf } from "./viewlists";
-
 /** How the numbers of each list lie, and of what they are copies. Without that they are triangles. */
 const KINDS: Record<Place, { fields: Field[]; shape?: "box" | "square" }> = {
   ...{ hills: { fields: GROUND_FIELDS }, coasts: { fields: GROUND_FIELDS } },
@@ -162,12 +160,12 @@ export function layers(me: Viewed): Layer[][] {
   ];
 }
 
-/** Puts a part of the city on the graphics card. */
-export function build(me: Viewed, step: Step) {
+/** Puts a part of the city on the graphics card. `lists`: what is in it, when a worker made that already. */
+export function build(me: Viewed, step: Step, lists?: Iterable<List>) {
   if (step.type === "coast") fillLand(me);
   const { terrain, widths, pavement, steps } = me.known;
   const { bounds, city } = me;
-  lay(me, listsOf(step, { terrain, widths, pavement, steps, bounds, city }));
+  lay(me, lists ?? listsOf(step, { terrain, widths, pavement, steps, bounds, city }));
 }
 
 type Bridges = NonNullable<Laid["bridges"]>;

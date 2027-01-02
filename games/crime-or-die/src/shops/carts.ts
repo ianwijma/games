@@ -4,6 +4,7 @@
  * worked out per block, when somebody comes near.
  */
 import { isOffBeach } from "../map/beaches";
+import { finish } from "../map/bites";
 import type { BlockAt, Finder } from "../map/finder";
 import { hash, unit } from "../map/num";
 import type { ZoneName } from "../map/settings";
@@ -298,6 +299,8 @@ const STREETS: Partial<Record<ZoneName, number>> = {
 const HARDWARE = ["hardware", "homedespot"];
 const SIZZLE = VENDORS.find((v) => v.id === "cart-sizzle") as Vendor;
 const [EVERY, CELL] = [50, 90];
+/** So many things on the map in one bite. */
+const BITE = 1000;
 /** Dice of one cart, by their number. */
 const throwOf = (seed: number, n: number): number => unit(hash(seed, n, 0, 47));
 
@@ -309,11 +312,19 @@ export class Carts {
   private readonly open = new Map<string, Cart[]>();
   private totals: Totals | null = null;
 
+  /** `lays`: false is only for `inBites`, which puts them down itself. */
   constructor(
     private readonly city: City,
     private readonly finder: Finder,
+    lays = true,
   ) {
-    this.onSand();
+    if (lays) finish(this.onSand());
+  }
+  /** The same as `new Carts`, a bit at a time. */
+  static *inBites(city: City, finder: Finder): Generator<void, Carts> {
+    const own = new Carts(city, finder, false);
+    yield* own.onSand();
+    return own;
   }
 
   /** Every cart in a part of the map. */
@@ -363,9 +374,10 @@ export class Carts {
   }
 
   /** Next to parasols on the beach, and beside a fountain or a statue. */
-  private onSand() {
-    this.city.islands.forEach((island, n) => {
+  private *onSand(): Generator<void> {
+    for (const [n, island] of this.city.islands.entries()) {
       for (let s = 0; s < island.spotKind.length; s++) {
+        if (s % BITE === 0) yield;
         const kind = island.spotKind[s] as number;
         const chance =
           kind === SPOT.lifeguard
@@ -375,6 +387,8 @@ export class Carts {
               : kind === SPOT.fountain || kind === SPOT.statue
                 ? 0.45
                 : 0;
+        // Nearly all of them. Dice are never below zero, so those need no throw.
+        if (chance === 0) continue;
         const seed = hash(this.city.thingSeed, n, s, 41);
         if (throwOf(seed, 1) >= chance) continue;
         const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
@@ -394,7 +408,7 @@ export class Carts {
         list.push({ key: `sand:${n}:${s}`, vendor, x, y, dx, dy, seed });
         this.open.set(key, list);
       }
-    });
+    }
   }
 
   private ofBlock(b: BlockAt): Cart[] {
