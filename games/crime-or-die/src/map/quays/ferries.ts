@@ -1,7 +1,16 @@
 /** The ferry lines of a city: which routes, where they land, and what stands there. */
 import type { Extras, Point } from "../extras";
 import type { FarPart } from "../farparts";
-import { DRIVES, type Route, routesOf, SAILS, type Shore, type Spot, sharpest } from "../landings";
+import {
+  DRIVES,
+  type Route,
+  routesOf,
+  SAILS,
+  Sea,
+  type Shore,
+  type Spot,
+  sharpest,
+} from "../landings";
 import { cos, hash, Rng, sin, TAU } from "../num";
 import { pieceOf } from "../shore";
 import { Land } from "../taken";
@@ -225,7 +234,8 @@ export function ferriesFor(
     ends: [Frame, Frame];
   }
   const lines: Ferry[] = [];
-  const first = bestOf(routesOf(city, shores, quays));
+  const sea = new Sea(city, quays);
+  const first = bestOf(routesOf(sea, shores));
   if (first) lines.push(first);
   const [hub] = city.islands;
   city.islands.forEach((island, n) => {
@@ -244,7 +254,7 @@ export function ferriesFor(
       const drive = Math.sqrt(gapSquared(hub.x, hub.y, s.x, s.y)) * 1.35;
       return -long / SAILS - (drive / DRIVES) * DRIVE_COUNTS;
     };
-    const routes = routesOf(city, [dock, ...free], quays, dock).map((r) => ({
+    const routes = routesOf(sea, [dock, ...free], dock).map((r) => ({
       ...r,
       gain: worth(r),
     }));

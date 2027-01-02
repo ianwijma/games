@@ -160,6 +160,8 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
   - `map/highsliders` and `play/beaches-presets`: each is one test, so a cut would change it.
   - `map/presets`: its slow test is one test with three rows. In two files that whole test would be there twice, and no machine gets faster.
   - `designer/input`: for the reason above, and only on a slow machine.
+- **How much work something does can be counted,** in steps and not in seconds, so it is the same on every machine. `map/work.test.ts` does that
+  for the map maker. Red there means that a change makes it work harder: the top of that file says what to do, also when Node goes up.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `structuredClone(city)`, as a page gets one from its worker. It takes a few milliseconds. With `{ ...city }` only what hangs on the
