@@ -55,6 +55,10 @@ export class Lands {
     }
     return null;
   }
+  /** How high the ground is there. 0 when there is none of them. */
+  high(x: number, y: number): number {
+    return this.at(x, y)?.high(x, y) ?? 0;
+  }
 }
 
 const ALL = new WeakMap<object, Lands>();
@@ -71,8 +75,5 @@ export function landsOf(city: object): Lands {
 /** How high the ground is somewhere in this world. 0 is as high as downtown, and as the sea. */
 export function highAt(city: Pick<City, "terrain">, x: number, y: number): number {
   const own = heightAt(city.terrain, x, y);
-  // Nearly everywhere the city is flat, so who asks there may not pay for this.
-  if (own !== 0) return own;
-  const { all } = landsOf(city);
-  return all.length === 0 ? 0 : (landsOf(city).at(x, y)?.high(x, y) ?? 0);
+  return own === 0 ? landsOf(city).high(x, y) : own;
 }

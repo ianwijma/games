@@ -4,6 +4,7 @@
  */
 import { useTestTools } from "@games/react";
 import { useState } from "react";
+import { landsOf } from "../map/lands";
 import { ARMS, mostFor } from "../people/arms";
 import { FULL } from "../people/health";
 import { MOST_HEAT } from "../play/law";
@@ -13,6 +14,7 @@ import { visitHighway } from "../play/world/visits";
 import { GROUPS } from "../sound/bank";
 import { mixer } from "../sound/mixer";
 import { CARS, HOURS, LEFTS, SKIES } from "../tools/lists";
+import { TEST_LAND, TO_TEST_LAND, testMaker } from "../tools/testland";
 import { PlaceList } from "./placelist";
 import { Switch } from "./switch";
 
@@ -82,6 +84,13 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
       visitHighway(w);
     },
   },
+  {
+    name: TO_TEST_LAND,
+    does: (w) => {
+      const { middle } = landsOf(w.flow.city).join(TEST_LAND, testMaker).land;
+      w.send({ x: middle.x - 60, y: middle.y + 40, h: 0, z: 0 });
+    },
+  },
 ];
 
 /** On the map page there is no owner's device, and no police until somebody asks for them. */
@@ -148,6 +157,8 @@ export function Cheats({
             key={name}
             type="button"
             onClick={() => {
+              // The owner's device has to know that land too. A moment later is fine: each page says itself whether its player swims.
+              if (name === TO_TEST_LAND) tools?.run("land", {});
               does(world);
               setDone(name);
             }}

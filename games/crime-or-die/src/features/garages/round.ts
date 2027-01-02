@@ -14,8 +14,12 @@ export const GARAGE = {
   begins: noGarage,
   reads: readGarage,
   hears: (_own, { garage }) => garage,
-  // Their own cars come along in the garage. From there they can go out.
-  travels: evening,
+  // Their own cars come along in the garage. From there they can go out. What is in there at night stays as it is: what is new can still go back.
+  travels(garage, { run }) {
+    const home = evening(garage);
+    if (isDay(run)) return home;
+    return garage.map((own, place) => (own?.stands === "in" ? own : (home[place] ?? null)));
+  },
   tells(town, places, { run }) {
     town.garage = { places, day: isDay(run) };
   },

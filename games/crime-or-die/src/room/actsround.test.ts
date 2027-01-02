@@ -308,7 +308,7 @@ describe("a new round", () => {
 test("what the runtime asks of it", () => {
   const { head, scratch } = new TestDay();
   expect([game.id, game.version, game.minPlayers, game.maxPlayers]).toEqual([
-    ...["crime-or-die", 1, 1, 8],
+    ...["crime-or-die", 2, 1, 8],
   ]);
   expect([game.owner, game.lateJoin, game.approveJoiners?.({} as never, null)]).toEqual([
     ...["fixed", true, true],

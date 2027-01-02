@@ -31,12 +31,14 @@ import { message, morning, nightLine, notices, report, saves } from "../features
 
 import { friendlyFire } from "./boardparts/friendly";
 import { lines } from "./boardparts/lines";
+import { older } from "./boardparts/older";
 
 export const BESIDE: readonly BoardPart[] = [lines, message, call, nightLine];
 export const NEWS: readonly BoardPart[] = [
   // Each on a line of its own, so two features that come at the same time do not change the same one.
   notices,
   friendlyFire,
+  older,
   bank,
   wish,
   till,

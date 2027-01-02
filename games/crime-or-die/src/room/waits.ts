@@ -1,4 +1,4 @@
-/** A worker makes its world at once, but the file of an old city takes a moment to open. */
+/** A worker makes its world at once, but the file of a kept city takes a moment to open. */
 
 /** What the runtime needs from the thread it runs in. */
 export interface Scope {

@@ -39,6 +39,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                                                                                                               |
 | A thing on the map      | Its name and number: `map/spots.ts` says how. Its looks: `SPOT_PROPS` in `draw/props.ts`                                                                                               |
+| A land beside the city  | `map/land.ts` says how, and `docs/crime-or-die/lands.md` what is there. Each counts from a middle of its own, and what goes to the graphics card too: `map/middle.ts`                  |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles/`                                                                                                      |
 | A car of the police     | A vehicle first. Its name in `play/policecar.ts`. What it is in `features/police/rules-cars.ts`, also in `OURS` there. In `CARS` of its `rules.ts`, and a line in `play/policecars.ts` |
 | A kind of police        | `play/branch.ts` says how, and a line in `play/branches.ts`: the order of their turns                                                                                                  |
@@ -286,8 +287,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   a town: search all tests for it, also between quotes.
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities, and `map/map.json` has one for every island and layer of
-  them, so red says where the change is. A move never changes them. When a feature does so on purpose, `GENERATOR_VERSION` in
-  `map/link.ts` goes up, and old links and saves know it. How to store them again, and what to do after a merge, stands in that test.
+  them, so red says where the change is. A move never changes them. When a feature does so on purpose, there is no
+  number to raise: links and saves say which release made their city (`Maker` in `map/link.ts`). How to store them again, and what to do after a merge, stands in that test.
 - **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
   in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do. Behind it the
   map maker loads `maker/maker.css`, and **who only plays never does:** so no screen of the game may use a class that only that one has.

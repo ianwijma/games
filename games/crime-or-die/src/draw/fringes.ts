@@ -82,6 +82,28 @@ function distance([ax, ay, bx, by]: Edge, x: number, y: number): number {
   return Math.hypot(ax + ex * t - x, ay + ey * t - y);
 }
 
+/**
+ * How far the closest of these edges is, and at most `most`. The same as the smallest `distance`. It is asked millions of times, so it only
+ * works out a real distance for an edge that can be the closest: the squares leave out nothing that is less than a billionth further.
+ */
+function nearest(edges: readonly Edge[], x: number, y: number, most: number): number {
+  let far = most;
+  let limit = far * far * (1 + 1e-9);
+  for (const e of edges) {
+    const ax = e[0];
+    const ay = e[1];
+    const ex = e[2] - ax;
+    const ey = e[3] - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)));
+    const dx = ax + ex * t - x;
+    const dy = ay + ey * t - y;
+    if (dx * dx + dy * dy > limit) continue;
+    far = Math.min(far, Math.hypot(dx, dy));
+    limit = far * far * (1 + 1e-9);
+  }
+  return far;
+}
+
 /** Every side of a polygon in pieces of at most so many metres, with the way out of it. */
 function* piecesOf(
   p: Poly,
@@ -108,7 +130,14 @@ interface Shape {
   box: Box;
   isIn: (x: number, y: number) => boolean;
 }
-const shapeOf = (p: Poly): Shape => ({ p, box: boxOf(p), isIn: holder(p) });
+/** What lies outside of its box is never asked of its sides. A millimetre of room, so that rounding cannot matter. */
+function shapeOf(p: Poly): Shape {
+  const box = boxOf(p);
+  const [x0, y0, x1, y1] = [box[0] - 0.001, box[1] - 0.001, box[2] + 0.001, box[3] + 0.001];
+  const asks = holder(p);
+  const isIn = (x: number, y: number) => x > x0 && x < x1 && y > y0 && y < y1 && asks(x, y);
+  return { p, box, isIn };
+}
 
 /** Some of the polygons of a list, to look up by where they are. */
 class Shapes {
@@ -175,27 +204,31 @@ function lay(out: Packer, { on, surface, zone, edges, reach, from }: Fringe) {
   const { p, box, isIn } = on;
   const cell = reach / 2;
   const [ox, oy] = box;
-  /** The squares that touch a box, as numbers. */
-  const over = function* (b: Box): Generator<number> {
-    const [i0, j0] = [Math.max(b[0], box[0]) - ox, Math.max(b[1], box[1]) - oy];
-    const [i1, j1] = [Math.min(b[2], box[2]) - ox, Math.min(b[3], box[3]) - oy];
-    for (let i = Math.floor(i0 / cell); i <= Math.floor(i1 / cell); i++) {
-      for (let j = Math.floor(j0 / cell); j <= Math.floor(j1 / cell); j++) yield i * 65_536 + j;
-    }
-  };
+  /** The squares that touch a box: the first and the last, across and down. */
+  const over = (b: Box): Box => [
+    Math.floor((Math.max(b[0], box[0]) - ox) / cell),
+    Math.floor((Math.max(b[1], box[1]) - oy) / cell),
+    Math.floor((Math.min(b[2], box[2]) - ox) / cell),
+    Math.floor((Math.min(b[3], box[3]) - oy) / cell),
+  ];
   const squares = new Map<number, Edge[]>();
   for (const e of edges) {
-    for (const key of over(round(e, reach))) {
-      const own = squares.get(key);
-      if (own) own.push(e);
-      else squares.set(key, [e]);
+    const [i0, j0, i1, j1] = over(round(e, reach));
+    for (let i = i0; i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const own = squares.get(i * 65_536 + j);
+        if (own) own.push(e);
+        else squares.set(i * 65_536 + j, [e]);
+      }
     }
   }
   if (squares.size === 0) return;
-  const cut = new Set<number>();
-  for (let i = 0; i < p.x.length; i++) {
-    for (const key of over(round([...at(p, i), ...at(p, i + 1)], 0))) cut.add(key);
-  }
+  const sides = Array.from(p.x, (_, i) => over(round([...at(p, i), ...at(p, i + 1)], 0)));
+  /** Whether a side may go through it. Asked of each square above: in the box of a long side lie far more than those. */
+  const isCut = (i: number, j: number): boolean => {
+    for (const s of sides) if (i >= s[0] && i <= s[2] && j >= s[1] && j <= s[3]) return true;
+    return false;
+  };
   const parts = trianglesOf(p).map((t): { p: Poly; box: Box } => {
     const own = {
       x: t.map((k) => p.x[k] as number),
@@ -208,11 +241,8 @@ function lay(out: Packer, { on, surface, zone, edges, reach, from }: Fringe) {
     const [i, j] = [Math.floor(key / 65_536), key % 65_536];
     const [x0, y0] = [ox + i * cell, oy + j * cell];
     const [x1, y1] = [x0 + cell, y0 + cell];
-    const seen = (x: number, y: number): number => {
-      let far = reach;
-      for (const e of own) far = Math.min(far, distance(e, x, y));
-      return Math.round(from * (1 - far / reach));
-    };
+    const seen = (x: number, y: number): number =>
+      Math.round(from * (1 - nearest(own, x, y, reach) / reach));
     const put = (points: Point[]) => {
       const see = points.map(([x, y]) => seen(x, y));
       if (see.every((v) => v === 0)) return;
@@ -222,7 +252,7 @@ function lay(out: Packer, { on, surface, zone, edges, reach, from }: Fringe) {
         triangle(out, ...a, ...b, ...c, surface, zone, alpha);
       }
     };
-    if (!cut.has(key)) {
+    if (!isCut(i, j)) {
       if (!isIn((x0 + x1) / 2, (y0 + y1) / 2)) continue;
       put([
         [x0, y0],

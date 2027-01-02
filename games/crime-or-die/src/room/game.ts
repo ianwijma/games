@@ -5,7 +5,7 @@
 import { createRandom, type SaveContext } from "@games/game";
 import { defineRealtimeGame, type TickInput, type WorldSave } from "@games/realtime";
 import { makeCity } from "../map/generate";
-import { fromQuery, renewed, toQuery } from "../map/link";
+import { fromQuery, isNewer, isOurs, makerName, renewed, toQuery } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES, LATE } from "../people/arms";
@@ -25,7 +25,7 @@ import { hourAt, momentAt, TICK } from "./clock";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import type { Action, Gone, Head } from "./head";
 import { Leavers } from "./leavers";
-import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
+import { opens, readyCity } from "./levels";
 import type { Tick } from "./roundpart";
 import {
   dayBreaks,
@@ -131,13 +131,15 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
     const mode = run ? "quota" : "roam";
     const name = MODE_NAMES[mode] + (run ? `, day ${run.day}` : "");
     // An older one of these maps still has the name of that map.
-    const city = chosenFor(renewed(fromQuery(map)));
+    const link = fromQuery(map);
+    const city = chosenFor(renewed(link));
     // With Random the lobby shows the city they are about to go to.
     const next = coming(head);
     if (next) city.seed = seedOf(next);
     const random = next !== null;
     const rules = { friendly, police, ammo, breaks, difficulty, growth, minutes };
-    return { name, mode, ...rules, ...city, random };
+    const madeIn = isOurs(link.maker) ? "" : makerName(link.maker);
+    return { name, mode, ...rules, ...city, random, madeIn };
   } catch {
     return undefined;
   }
@@ -145,18 +147,19 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
 
 /**
  * A save on its way to the city. `again`: another round of who roams free, so everybody comes in again. `moved`: and in
- * another city, so only the players come along.
+ * another city, so only the players come along. `fresh`: another release made its city. So nothing of its streets comes along either, but
+ * the day and the clock go on. It is the head as it was in the save.
  */
 interface Loaded {
   head: Head;
   world: SavedWorld;
   again?: boolean;
   moved?: boolean;
+  fresh?: Head | null;
 }
 
 /** The map of a city, for every other device. */
-const linkOf = ({ settings, old }: LiveCity) =>
-  toQuery(settings, { changedOnly: true, ...(old && { generator: old.generator }) });
+const linkOf = ({ settings }: LiveCity) => toQuery(settings, { changedOnly: true });
 
 /** What only the owner's device has, next to the city: whether it began, and where everybody is. */
 interface Own {
@@ -325,7 +328,9 @@ export const game = defineRealtimeGame<
   Gone
 >({
   id: "crime-or-die",
-  version: 1,
+  // Everybody in a room has the same one. It is 2 since links say which release made a map: a page of before that cannot read those, and
+  // would wait for ever. Nothing in a save changed with it, so there is no `migrate`.
+  version: 2,
   minPlayers: 1,
   maxPlayers: MOST_PLAYERS,
   defaultConfig: tidyConfig(undefined),
@@ -386,7 +391,13 @@ export const game = defineRealtimeGame<
       if (dice?.seed === "") {
         head.dice = { ...dice, seed: String(city.settings.seed).slice(0, LONGEST_SEED) };
       }
+      // Another city can have fewer safehouses. Also at night: when nobody says where the next day begins, it is there again.
+      if (head.run && !homesOf(city.city)[head.run.place]) head.run.place = 0;
       roundOpens(head, city);
+      // In the middle of a day the cars of the team stand before the door again, as in the morning. Who roams free takes them out themselves,
+      // once they said where they come in.
+      if (city.fresh && head.run && isDay(head.run)) dayBreaks(head, ctx);
+      city.fresh = null;
       if (head.run) city.pocket = 0;
       // With one place to begin at there is nothing to say.
       else city.asks = homesOf(city.city).length > 1;
@@ -472,36 +483,24 @@ export const game = defineRealtimeGame<
         return new LiveCity(makeCity(settings), settings, -1);
       }
       const { map, code } = saved.head;
-      const { settings, generator } = fromQuery(map);
-      const { world, again, moved } = saved;
-      const file = isOld(map) ? takeOld(code) : null;
-      const old = file && { bytes: file.bytes, generator };
-      const own = file ? file.level.city : makeCity(settings);
-      const city = new LiveCity(own, settings, moved ? -1 : world.time, old);
-      if (!moved) city.load(world);
-      // The day goes on from where the team began it.
+      const { settings } = fromQuery(map);
+      const { world, again, moved, fresh } = saved;
+      const own = readyCity(code) ?? makeCity(settings);
+      const city = new LiveCity(own, settings, moved ? -1 : world.time);
+      if (!moved && !fresh) city.load(world);
+      // The day goes on from where the team began it. In another city they come in there at night too, because nobody stands anywhere yet.
       const { run } = saved.head;
-      if (run?.phase === "day") city.begins(run.place);
-      if (again) city.arrive(world.kept);
+      if (run && (fresh || run.phase === "day")) city.begins(run.place);
+      if (again || fresh) city.arrive(world.kept);
+      if (fresh) city.fresh = { head: fresh, world };
       return city;
     },
     near: (city, _head, id) => city.message(id),
-    area(city, _head, id, controls, budget) {
+    area(city, _head, id, _controls, budget) {
       const v = city.guests.get(id);
       if (!v) return [];
       const out: Json[] = [];
       let room = budget;
-      if (controls?.want && city.old) {
-        // First the map itself: without it they cannot do a thing with the rest.
-        const { bytes } = city.old;
-        while (v.file < bytes.length && room > 0) {
-          const file = toText(bytes.subarray(v.file, v.file + LEVEL_PIECE));
-          out.push({ file, at: v.file, of: bytes.length });
-          v.file = Math.min(bytes.length, v.file + LEVEL_PIECE);
-          room -= file.length;
-        }
-        if (out.length > 0) return out;
-      }
       const of = city.log.length;
       if (v.sent < 0) {
         v.sent = 0;
@@ -531,16 +530,25 @@ export const game = defineRealtimeGame<
     areaAck() {},
     areaReset(city, id) {
       const v = city.guests.get(id);
-      if (v) [v.sent, v.file] = [-1, 0];
+      if (v) v.sent = -1;
     },
     toSave(head, city) {
-      // Also before the first tick, when the head does not know the map yet.
-      const own = { ...head, map: linkOf(city), code: city.city.code };
+      const { later, sky } = head;
+      // Before the first tick in another release it is still the save that they came with, without what a cheat did when this one has none.
+      if (city.fresh) {
+        const was = { head: { ...city.fresh.head, later, sky }, world: city.fresh.world };
+        return JSON.parse(JSON.stringify(was));
+      }
+      // Also before the first tick, when the head does not know the map yet. What is undefined goes into no save.
+      const own = { ...head, map: linkOf(city), code: city.city.code, madeIn: undefined };
       return JSON.parse(JSON.stringify({ head: own, world: city.save() }));
     },
     fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
       if (!isBag(data)) throw new Error("no save");
       const [head, world] = [readHead(data.head), readWorld(data.world)];
+      // The envelope has the number too, but not always. And from 19 on the number does not say which release it was.
+      const { maker } = fromQuery(head.map);
+      if (!opens(maker.generator) || isNewer(maker)) throw new Error("no such map maker");
       return { head, world: { head, world } as unknown as Json };
     },
     meta({ players, run }) {
@@ -574,25 +582,29 @@ export const game = defineRealtimeGame<
       const again = run === null && mode === "continue";
       const moved = again && dice !== null;
       const head: Head = { ...saved.head, run, ...reseated(saved.head, seats), players };
+      const link = fromQuery(head.map);
+      if (!isOurs(link.maker)) head.madeIn = makerName(link.maker);
       if (moved) {
         head.dice = { ...dice, nr: dice.nr + 1 };
-        const settings = { ...renewed(fromQuery(head.map)), seed: seedOf(head.dice) };
+        const settings = { ...renewed(link), seed: seedOf(head.dice) };
         Object.assign(head, { map: toQuery(settings, { changedOnly: true }), code: "" });
         Object.assign(head, { start: current.start, later: 0, sky: null, ...travelled(head) });
       }
-      const next: Loaded = { head, world: world.world, again, moved };
+      // Another release makes another city of the same settings, so nothing in the save would be where it was. It takes what that link says:
+      // what its map maker did not have yet stays away.
+      const fresh = moved || isOurs(link.maker) ? null : saved.head;
+      if (fresh) {
+        Object.assign(head, { map: toQuery(link.settings, { changedOnly: true }), code: "" });
+        Object.assign(head, travelled(head));
+      }
+      const next: Loaded = { head, world: world.world, again, moved, fresh };
       return { state: { head, world: next as unknown as Json }, refused: [] };
     },
-    // Another map maker makes another map. Then the city comes from the file that was kept: see `levels.ts`.
+    // Only for the saves of long ago. Another release is another city, and then a world opens in that one: see `fresh`.
     supportsGenerator: opens,
     cache: {
-      create: () => ({ list: [], whole: false, file: null }),
+      create: () => ({ list: [], whole: false }),
       apply(cache, d) {
-        if (isBag(d) && typeof d.file === "string") {
-          const [at, of] = [Number(d.at), Number(d.of)];
-          if (at === 0) cache.file = new Incoming(of);
-          return cache.file?.add(at, d.file) === true && cache.file.got >= of;
-        }
         if (!isBag(d) || !Array.isArray(d.keys)) return false;
         const { at, of, keys } = d;
         const list: Took[] = at === 0 ? [] : (cache.list as Took[]);

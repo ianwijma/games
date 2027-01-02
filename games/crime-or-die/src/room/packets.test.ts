@@ -385,7 +385,7 @@ describe("what a page says", () => {
 
   test("where they are and what they drive", () => {
     const all: Controls = {
-      ...{ p: pose, w: wheels, k: rig, g: [0, -1, 48], want: true, n: 9, r: [] },
+      ...{ p: pose, w: wheels, k: rig, g: [0, -1, 48], n: 9, r: [] },
       ...{ city: 3, at: 4321.00049, see: [60.4, 39.6] },
     };
     const packed = packControls(all);

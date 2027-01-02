@@ -103,7 +103,7 @@ export class Life implements Layers {
   /** What to cut out of the houses, where there is a hole in one. */
   bites: Bite[] = [];
   /** Whoever is in a shop. That has light and a floor of its own, `level` metres high. */
-  readonly inner = new Solids((x, y) => (this.below ? heightAt(this.terrain, x, y) : this.level));
+  readonly inner = new Solids((x, y) => (this.below ? this.high(x, y) : this.level));
   level = 0;
   /** This is a picture of the metro: everything in it counts from the street, as it does up there. */
   below = false;
@@ -130,11 +130,15 @@ export class Life implements Layers {
   mess: Mess | null = null;
   /** The waves that boats lie on, where somebody plays. Then their wakes are drawn on the water itself. */
   sea: Sea | null = null;
-  constructor(private readonly terrain: Terrain) {
-    this.solids = new Solids((x, y) => heightAt(terrain, x, y));
-    this.low = new Solids((x, y) => heightAt(terrain, x, y));
-    this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
-    this.above = new Solids((x, y) => heightAt(terrain, x, y));
+  /** `high`: how high the ground is, for who can be on another land too. */
+  constructor(
+    terrain: Terrain,
+    private readonly high = (x: number, y: number): number => heightAt(terrain, x, y),
+  ) {
+    this.solids = new Solids(high);
+    this.low = new Solids(high);
+    this.ghost = new Solids(high);
+    this.above = new Solids(high);
   }
   /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
   shop: Pick<Inside, "covers" | "open" | "unit"> | null = null;

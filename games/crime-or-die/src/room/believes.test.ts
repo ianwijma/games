@@ -82,16 +82,13 @@ const isRead: Fits = (v) => parseControls(v) !== null;
 
 test("where they are, what they drive and what they work with", () => {
   const all: Controls = {
-    ...{ p: pose, w: wheels, k: rig, g: [0, -1, 48], want: true, city: 3, at: 4321, see: [60, 40] },
+    ...{ p: pose, w: wheels, k: rig, g: [0, -1, 48], city: 3, at: 4321, see: [60, 40] },
     ...{ n: 9, r: [["off"]] },
   };
   expect(isRead(all)).toBe(true);
-  // The whole of it, what is in a report, and what they want come below.
-  const own = everyIn(all, isRead).filter(([way]) => !/^$|^want$|^r\.0/.test(way));
+  // The whole of it and what is in a report come below.
+  const own = everyIn(all, isRead).filter(([way]) => !/^$|^r\.0/.test(way));
   holds("controls", Object.fromEntries(own));
-  // Anything may stand there, and only a yes counts as one.
-  const wants = [true, false, 1, "yes", null].map((want) => parseControls({ ...all, want })?.want);
-  expect(wants).toEqual([true, false, false, false, false]);
 });
 
 test("a turn in space comes out as long as one, and one that is too short is none", () => {
