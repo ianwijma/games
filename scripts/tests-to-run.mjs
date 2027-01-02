@@ -34,8 +34,6 @@ const LOOKS = {
   "src/map/testpins.ts": [],
   // It makes one program of the map maker and of what works in the yards. They take nothing from outside of these two folders.
   "src/map/work.test.ts": [/^src\/(map|traffic)\/.*(?<!\.test)\.ts$/],
-  // The page of the map maker on the command line, with all that it uses: the drawing, and so nearly all rules. It takes two seconds.
-  "cli/page.test.ts": [/^cli\/page\.ts$/, /^src\/.*(?<!\.test)\.ts$/],
   "src/designer/hud.test.tsx": [/^src\/designer\/hud\.json$/],
   "src/designer/input.test.tsx": [/^src\/designer\/input\.json$/],
   // Two style sheets, for which rule wins.
@@ -64,6 +62,7 @@ const LOOKS = {
   "src/scenes/pictures/serve.mjs": [],
   "src/scenes/pictures/shoot.mjs": [],
   // They read with `new URL("…", import.meta.url)` only, and that is followed.
+  "cli/page.test.ts": [],
   "cli/split.test.ts": [],
   "src/casino/cans.test.ts": [],
   "src/casino/claw.test.ts": [],

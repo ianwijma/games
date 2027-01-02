@@ -1,6 +1,6 @@
 /**
- * Which release of the game this is. The site works the names out when it is built: `apps/web/src/release.ts` says how. A test and the
- * command line have no site, so there it is "dev".
+ * Which release of the game this is. The site works the names out when it is built: `apps/web/src/release.ts` says how. A test has no site,
+ * so there it is "dev". The command line gives itself a name in Node, and the page that it opens is "dev" too.
  */
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
