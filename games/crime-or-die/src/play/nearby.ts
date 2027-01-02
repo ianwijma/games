@@ -656,13 +656,14 @@ export class Stands {
       if (Math.hypot(g.house.x - x, g.house.y - y) > g.house.width + CLOSE) continue;
       out.push(...this.parkedIn(g));
     }
-    // On another land: its trees. A giant is thicker than a car is wide, and it counts from its middle too.
+    const own = out.filter((k) => !this.taken.has(k.key) && Math.hypot(k.x - x, k.y - y) < CLOSE);
+    // On another land: its trees. Nobody asks whether one is gone, so no message can take one away either.
     const land = landsOf(this.city).at(x, y);
-    for (const { key, x: tx, y: ty, round } of land?.trunksNear(x, y, CLOSE) ?? []) {
-      const at = { key, x: tx, y: ty, dx: 1, dy: 0, dice: 0, h: 0, round };
-      out.push({ ...at, zone: "countryside", what: "tree", stays: true });
+    for (const { key, x: tx, y: ty, round, high } of land?.trunksNear(x, y, CLOSE) ?? []) {
+      const at = { key, x: tx, y: ty, dx: 1, dy: 0, dice: 0, h: 0, round, high };
+      own.push({ ...at, zone: "countryside", what: "tree", stays: true });
     }
-    return out.filter((k) => !this.taken.has(k.key) && Math.hypot(k.x - x, k.y - y) < CLOSE);
+    return own;
   }
 
   /** The cars in a car park building, on all of its floors. */
@@ -779,6 +780,7 @@ export class Nearby {
   /** Something here is gone. */
   drop(key: string) {
     const gone = this.kerbs.find((k) => k.key === key);
+    if (gone?.stays) return;
     if (gone) this.kerbs = this.kerbs.filter((k) => k !== gone);
     // Containers are walls too.
     if (gone?.size) {

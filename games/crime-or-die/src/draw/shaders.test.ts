@@ -48,7 +48,7 @@ test("every program has the text it had", () => {
     SIGNS_VERTEX: "4476 1gse9l7",
     SIGNS_FRAGMENT: "7258 yl8tah",
     GROUND_VERTEX: "3812 1oh0zoy",
-    GROUND_FRAGMENT: "23120 1vvnfs2",
+    GROUND_FRAGMENT: "25168 tvlx43",
     LEAF_VERTEX: "4163 1np2d9p",
     LEAF_FRAGMENT: "7548 f2ep2x",
     ROAD_VERTEX: "3710 134sfo4",

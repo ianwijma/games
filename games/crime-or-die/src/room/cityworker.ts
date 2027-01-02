@@ -1,10 +1,12 @@
 /**
- * What the helper does in the background, so the page stays smooth: it makes a city, opens one from a file, or keeps one. For a room, for the
- * small map in the lobby and for the map maker. Who wants something asks `helper.ts`, that starts this and says which job is next.
+ * What the helper does in the background, so the page stays smooth: it makes a city, opens one from a file, or keeps one, and it makes the lands
+ * beside a city a piece at a time. For a room, for the small map in the lobby and for the map maker. Who wants something asks `helper.ts`, that
+ * starts this and says which job is next.
  *
  * **Another kind of work:** what it is asked in `Job`, what it says in `Answer`, and a line in `does`. Long work asks `goesOn` after every
  * piece, or nobody can stop it.
  */
+import { type LandJob, type LandMade, landMade, memoryOfLand } from "../draw/landhelp";
 import { type Given, Lister, memoryIn } from "../draw/lister";
 import { checkStart, type Level, LevelError, openLevel, START } from "../level/index";
 import { partsOf } from "../level/steps";
@@ -23,7 +25,8 @@ type Open = { open: Blob };
 type OpenToDraw = { open: Blob; with: "lists" };
 /** Makes the city with this map code once more, and keeps its file: see `room/levels.ts`. */
 type Keep = { keep: Settings; code: string };
-export type Job = Make | Open | OpenToDraw | Keep;
+/** `LandJob` is one thing of a land beside the city: see `draw/landhelp.ts`. */
+export type Job = Make | Open | OpenToDraw | Keep | LandJob;
 /**
  * What it says to a job. To `make` once for every step, also when the city comes out of the file that this device kept: see `room/levels.ts`.
  * `ms`: how long making or opening it took, without what goes along.
@@ -34,7 +37,9 @@ export type Answer<J extends Job = Job> = J extends Make
     ? { level: Level; ms: number } | { given: Given }
     : J extends Open
       ? { level: Level; ms: number }
-      : { kept: boolean };
+      : J extends LandJob
+        ? LandMade
+        : { kept: boolean };
 
 /** One job at a time, each with a number of its own. `drop`: nobody waits for that one any more. */
 export type ToWorker = { n: number; job: Job } | { drop: number };
@@ -121,7 +126,10 @@ async function open(file: Blob, toDraw: boolean, turn: Turn) {
 async function does(job: Job, turn: Turn) {
   if ("make" in job) await make(job, turn);
   else if ("open" in job) await open(job.open, "with" in job, turn);
-  else turn.says({ kept: await keepCity(job.keep, job.code, turn.goesOn) });
+  else if ("land" in job) {
+    const made = landMade(job);
+    turn.says(made, memoryOfLand(made));
+  } else turn.says({ kept: await keepCity(job.keep, job.code, turn.goesOn) });
 }
 
 /** What the page says comes in only when nothing runs here. Not with a timer: a browser makes every one of those wait for 4 ms. */

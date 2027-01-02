@@ -5,9 +5,12 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { listsFor } from "../draw/landhelp";
 import type { Given } from "../draw/lister";
 import { type Level, packLevel } from "../level/index";
 import { Assembly, makeCity, stepsOf } from "../map/generate";
+import { jungleBy, jungleMaker } from "../map/jungle/jungle";
+import { KnownLand } from "../map/lands";
 import { PRESETS } from "../map/presets";
 import { harboursOf, withQuays } from "../map/quays";
 import { defaults, type Settings } from "../map/settings";
@@ -349,6 +352,34 @@ describe("the worker", () => {
     // The page has to do nothing for its harbours, and they are those of this city.
     expect(lastGiven().harbours?.code).toBe(city.code);
     expect(withQuays(city, lastGiven().harbours)).toEqual(withQuays(whole));
+  });
+  test("a land beside the city: its plan and its pieces, and the page gets all memory of those but not that of the plan", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TEST_TOOLS", "1");
+    const land = jungleBy(makeCity(SMALL));
+    const at = { level: 1, i: 2, j: 0 };
+    await serves({ data: { n: 1, job: { land, of: "plan" } } });
+    await serves({ data: { n: 2, job: { land, of: at } } });
+    await serves({ data: { n: 3, job: { land, of: "plan" } } });
+    await serves({ data: { n: 4, job: { land: { ...land, key: "moon" }, of: at } } });
+    vi.unstubAllEnvs();
+    const plan = jungleMaker.plan(land);
+    const own = new KnownLand(land, jungleMaker);
+    expect(said).toEqual([
+      ...[
+        { n: 1, says: { plan } },
+        { n: 1, over: true },
+      ],
+      ...[
+        { n: 2, says: { lists: listsFor(own, at) } },
+        { n: 2, over: true },
+      ],
+      // After a piece went to the page the plan is still whole.
+      ...[
+        { n: 3, says: { plan } },
+        { n: 3, over: true },
+      ],
+      { n: 4, over: true, error: expect.stringContaining("moon") },
+    ]);
   });
   test("who drops it while the lists are made is not sent all of them", async () => {
     hears = (m) => {
