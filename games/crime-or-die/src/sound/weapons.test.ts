@@ -98,8 +98,8 @@ test("what flies in a shop is only heard in there, and it does not hide what fli
 });
 
 test("a bottle that breaks: once, and not the fire of one thing in a shop, nor behind a wall", () => {
-  const breaks = (wide: number, shop: number, first = false) => {
-    const pools = [{ x: 3, y: 0, wide, shop }];
+  const breaks = (wide: number, shop: number, first = false, left = 6.8) => {
+    const pools = [{ x: 3, y: 0, wide, shop, left }];
     const { at, heard } = listens({ town: { systems: { shells: { all: [], pools } } } });
     const ear = shells();
     ear.listen({ ...at, first });
@@ -108,6 +108,8 @@ test("a bottle that breaks: once, and not the fire of one thing in a shop, nor b
   };
   expect(breaks(2.6, 0)).toEqual(["molotov 0.933 0.115 0.970"]);
   expect([breaks(1.1, 0), breaks(2.6, 77), breaks(2.6, 0, true)]).toEqual([[], [], []]);
+  // For a second, and not when they only come close later.
+  expect([6.01, 5.99].map((left) => breaks(2.6, 0, false, left).length)).toEqual([1, 0]);
 });
 
 test("only what is swung goes through the air, and only a minigun turns first", () => {

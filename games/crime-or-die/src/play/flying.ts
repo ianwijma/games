@@ -58,6 +58,8 @@ export type Outside = (typeof OUTSIDE)[number];
 export const [POOL, POOL_BURNS] = [2.6, 7];
 /** The same for one thing in a shop that burns: see `features/fire/rules-spread.ts`. */
 export const FLAME = 1.1;
+/** The fire of a bottle that broke, and not that of a thing in a shop, or what is seen of one from outside. */
+export const isBottle = (p: Pick<Pool, "wide">): boolean => p.wide > 2;
 /** Health a second for who stands in it, on top of what burning does. */
 export const POOL_HURTS = 14;
 /** What each of them does where it goes off. It pays nothing itself, only for what explodes after it. Null: it burns. */

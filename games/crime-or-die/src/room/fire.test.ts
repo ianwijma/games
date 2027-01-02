@@ -1,6 +1,7 @@
 /** Rockets, burning bottles and the flamethrower: what they do to the town, and to who plays. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { shells } from "../features/shells/sound";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
@@ -8,10 +9,13 @@ import { armOf, NONE, numberOfArm } from "../people/arms";
 import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
-import { POOL, POOL_BURNS } from "../play/flying";
+import { FLAME, POOL, POOL_BURNS, type Pool } from "../play/flying";
 import { testSpot } from "../play/testspot";
+import type { Hearing } from "../sound/part";
 import type { Walker } from "../traffic/walker";
+import type { PageHost } from "./part";
 import { type Page, TestRoom } from "./testroom";
+import { POOLS } from "./wire/pools";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -158,6 +162,129 @@ describe("a molotov", () => {
     room.run(POOL_BURNS);
     expect(room.live.town.systems.shells.pools).toHaveLength(0);
     for (const p of pages) expect(p.mirror.systems.shells.pools).toHaveLength(0);
+  });
+
+  /** How often each of them heard a bottle break since this was called. `looks`: after every frame that they saw. */
+  function listens() {
+    const ears = pages.map((_, n) => {
+      const ear = shells();
+      const all: string[] = [];
+      const hears = (first: boolean) => {
+        const { hero } = at(n);
+        const here = { x: hero.x, y: hero.y, indoors: false };
+        const out = { play: (name: string) => all.push(name) };
+        ear.listen({ world: at(n), here, out, first, dice: () => 0.5 } as unknown as Hearing);
+      };
+      hears(true);
+      return { all, hears };
+    });
+    return {
+      looks: () => {
+        for (const e of ears) e.hears(false);
+      },
+      broke: () => ears.map(({ all }) => all.filter((name) => name === "molotov").length),
+    };
+  }
+  test("is heard once by everybody, however long it burns (issue 693)", () => {
+    const { looks, broke } = listens();
+    use(0, "molotov", 0.2, 9);
+    const burning = () => pages.map(({ mirror }) => mirror.systems.shells.pools[0]);
+    room.run(1.2, looks);
+    const fires = burning();
+    room.run(2.8, looks);
+    expect(broke()).toEqual([1, 1]);
+    for (const [n, fire] of burning().entries()) expect(fire, `p${n}`).toBe(fires[n]);
+    expect(fires).not.toContain(undefined);
+    // Another one on that same spot, while the first one still burns there.
+    const [pool] = room.live.town.systems.shells.pools;
+    if (!pool) throw new Error("It does not burn any more");
+    room.live.town.systems.shells.pools.push({ ...pool, left: POOL_BURNS });
+    room.run(1, looks);
+    expect(broke()).toEqual([2, 2]);
+    // The first one goes out, and the second one is still the second one.
+    room.run(4, looks);
+    expect(broke()).toEqual([2, 2]);
+  });
+  test("is heard too when it breaks right beside one that burns, on the near side or the far side (issue 693)", () => {
+    const { looks, broke } = listens();
+    const { pools } = room.live.town.systems.shells;
+    const drops = (x: number) => {
+      const spot = { x: HERE.x + x, y: HERE.y, h: 0, shop: 0, wide: POOL };
+      pools.push({ ...spot, left: POOL_BURNS, by: null });
+      room.run(1.5, looks);
+    };
+    // The closest ones come first in every message, so a new one changes the order.
+    for (const [n, x] of [10, 9.5, 10.5, 9.2].entries()) {
+      drops(x);
+      expect(broke(), `${x}`).toEqual([n + 1, n + 1]);
+    }
+  });
+  test("is not heard by who only comes close when it burns there already (issue 693)", () => {
+    put(1, -400);
+    room.run(0.5);
+    const { looks, broke } = listens();
+    const spot = { x: HERE.x + 9, y: HERE.y, h: 0, shop: 0, wide: POOL };
+    room.live.town.systems.shells.pools.push({ ...spot, left: POOL_BURNS, by: null });
+    room.run(2, looks);
+    expect(broke()).toEqual([1, 0]);
+    put(1, -4);
+    room.run(1.5, looks);
+    expect((pages[1] as Page).mirror.systems.shells.pools).toHaveLength(1);
+    expect(broke()).toEqual([1, 0]);
+  });
+  /** A page with nothing but fires, and what burns there after a message that left at `t`. The closest ones are in front. */
+  function hearing() {
+    const pools: Pool[] = [];
+    const me = { shop: 0 };
+    const page = { me, systems: { shells: { pools, over: () => {} } } } as unknown as PageHost;
+    const hears = (t: number, ...told: [x: number, left: number, wide?: number][]) => {
+      const near = told.map(([x, left, wide = POOL]) => {
+        return { x, y: 0, h: 0, left, wide, mine: false };
+      });
+      POOLS.hear(page, { pools: near }, { t, onDeck: (o) => o });
+      return [...pools];
+    };
+    return { me, hears };
+  }
+  test("stays the same thing on a page, also when a new one lands in front of it (issue 693)", () => {
+    for (const later of [0.11, 1.5]) {
+      const { hears } = hearing();
+      const [old] = hears(0, [10, 6.83]);
+      const [fresh, still] = hears(later, [9.5, 6.94], [10, 6.83 - later]);
+      expect(still, `${later}`).toBe(old);
+      expect(fresh, `${later}`).not.toBe(old);
+    }
+    const { hears } = hearing();
+    const [near, far] = hears(0, [9.4, 6.5], [10, 5]);
+    const all = hears(0.1, [9, 6.94], [9.4, 6.4], [10, 4.9]);
+    expect(all[1]).toBe(near);
+    expect(all[2]).toBe(far);
+    expect([near, far]).not.toContain(all[0]);
+  });
+  test("is another thing than a floor that burns there, and water does not make it new (issue 693)", () => {
+    const { me, hears } = hearing();
+    const [floor] = hears(0, [10, 7, FLAME]);
+    const [bottle] = hears(0.06, [9.5, 6.94], [10, 7, FLAME]);
+    expect(bottle).not.toBe(floor);
+    expect(hears(0.12, [9.5, 6.55])[0]).toBe(bottle);
+    // Nor does the door of a shop that they walk in by, when it is seen from both sides.
+    me.shop = 3;
+    expect(hears(0.18, [9.5, 6.5])[0]).toBe(bottle);
+    expect(bottle?.shop).toBe(3);
+  });
+  test("is still the same one after a step into a shop that it is not seen from (issue 693)", () => {
+    const { hears } = hearing();
+    const [bottle] = hears(0, [10, 6.94]);
+    expect(hears(0.1)).toEqual([]);
+    expect(hears(0.6, [10, 6.34])[0]).toBe(bottle);
+    // Another one behind the wall there, that broke a moment later.
+    expect(hears(0.67, [9.2, 6.34])[0]).not.toBe(bottle);
+    // But not one that breaks there when it is out, or after the clock of the city began again.
+    expect(hears(7)).toEqual([]);
+    const [next] = hears(7.5, [10, 6.94]);
+    expect(next).not.toBe(bottle);
+    expect(hears(-20)).toEqual([]);
+    expect(hears(0.5, [10, 6.94])[0]).not.toBe(next);
   });
 
   test("somebody in it runs around on fire, and goes down", () => {

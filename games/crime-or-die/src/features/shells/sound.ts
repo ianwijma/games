@@ -1,5 +1,5 @@
 /** What flies: when it leaves, when it comes down and lies there, and when a bottle breaks. */
-import type { Pool } from "../../play/flying";
+import { isBottle, POOL_BURNS, type Pool } from "../../play/flying";
 import type { SoundName } from "../../sound/bank";
 import { from, REACH } from "../../sound/ears/say";
 import type { Ear } from "../../sound/part";
@@ -11,6 +11,8 @@ const LAUNCH: Readonly<Record<Shell["what"], SoundName>> = {
   ...{ party: "whistle", shell: "cannon", teddy: "swing" },
 };
 const LANDS: Readonly<Partial<Record<Shell["what"], SoundName>>> = { teddy: "thud" };
+/** Seconds after a bottle broke in which they still hear it: the news takes a moment. */
+const FRESH = 1;
 
 export const shells = (): Ear => {
   const known = new WeakSet<object>();
@@ -34,8 +36,9 @@ export const shells = (): Ear => {
       for (const p of town.systems.shells.pools as readonly Pool[]) {
         if (known.has(p)) continue;
         known.add(p);
-        const bottle = p.wide > 2 && p.shop === shop;
-        if (bottle && !first) from(at, "molotov", p, REACH.crash, 1, true);
+        // What burns for a while already broke before they came close.
+        const breaks = isBottle(p) && p.shop === shop && p.left > POOL_BURNS - FRESH;
+        if (breaks && !first) from(at, "molotov", p, REACH.crash, 1, true);
       }
     },
   };

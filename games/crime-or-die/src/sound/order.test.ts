@@ -176,7 +176,7 @@ function stage({ x, y }: { x: number; y: number }) {
     });
   };
   const burns = (dx: number, wide: number, shop = 0) =>
-    town.systems.shells.pools.push({ ...at(dx), h: 0, left: 5, by: null, shop, wide });
+    town.systems.shells.pools.push({ ...at(dx), h: 0, left: 7, by: null, shop, wide });
   const noise = (what: string, dx: number, hard = 1) => {
     const to = at(dx, 2);
     me.mess.noise(what, to.x, to.y, hard);
