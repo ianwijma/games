@@ -321,10 +321,10 @@ describe("a saved world", () => {
       await vi.advanceTimersByTimeAsync(1);
       await waited;
       expect(goesOn).toBe(true);
-      // Nor does the helper of a page, that has more to do after this.
-      const kept = keepLevel("x", small(1));
-      await vi.advanceTimersByTimeAsync(PATIENCE);
-      expect(await kept).toBe(false);
+      // And only once: after that nobody asks it any more.
+      expect(await keptCity(settings, BUILD)).toBeNull();
+      expect(await keepLevel("x", small(1))).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
