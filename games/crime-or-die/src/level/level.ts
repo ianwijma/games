@@ -76,6 +76,13 @@ async function through(
 export async function packLevel(city: City, about: About): Promise<Uint8Array> {
   const { name, settings, maker = MAKER, names = NAMES } = about;
   const { generator, release } = maker;
+  // Its edge is no kind of shore that a file has a name for. A land makes such a town again from its seed, so nobody has to keep one.
+  if (city.islands.some((i) => i.gates)) {
+    throw new LevelError(
+      "missing",
+      "A town in the middle of a land cannot be saved as a level. Only a map with a sea round it can.",
+    );
+  }
   // With the numbers it was made with, so a level that is saved again stays the same.
   const own = renumber(city, NAMES, names);
   // Something changed the map after it was made. Such a file would never open again.

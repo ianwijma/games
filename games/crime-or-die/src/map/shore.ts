@@ -8,12 +8,14 @@ import type { Piece } from "./coastpiece";
 import { coastRoadAt } from "./coastroad";
 import { type Extras, type Point, smooth } from "./extras";
 import { isWild } from "./farislands";
+import { gateRoads } from "./fieldedge";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import type { Site } from "./onplan";
 import { layFunfairPier, layMarina, layPier } from "./piers";
 import { holder } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { type Land, outline, riversTaken, roadsTaken, type Taken } from "./taken";
+import { FIELD_EDGE } from "./towngate";
 import {
   type Bridge,
   type Coast,
@@ -85,6 +87,14 @@ export function dressShore(
   const at = (name: string) => numberOf(settings, name);
   const taken = roadsTaken(bridges, coast, waters);
   if (airport) clearSea(airport, taken);
+  // No lamp on a road that comes in at a gate. A highway and a boulevard do not differ much, so the widest counts for all.
+  const wideRoad = Math.max(at("highway-width"), at("boulevard-width")) / 2 + 2;
+  for (const { from, gate } of gateRoads(coast)) {
+    for (let t = 0; t <= 1; t += 0.1) {
+      const [x, y] = [from[0] + (gate.x - from[0]) * t, from[1] + (gate.y - from[1]) * t];
+      taken.add(x, y, wideRoad);
+    }
+  }
   const town = outline(coast.city);
   const isTown = holder(town);
   /** Nobody lives here: no lamps, no kiosks, no road for a car park. Of the beaches only the sand is left, with driftwood on it. */
@@ -113,7 +123,7 @@ export function dressShore(
     }
   };
 
-  for (const kind of Object.values(SHORE)) {
+  for (const kind of [...Object.values(SHORE), FIELD_EDGE]) {
     if (kind === SHORE.marsh || kind === SHORE.cliff || (wild && kind !== SHORE.wall)) continue;
     // The arm of a lamp hangs over the road, so it faces the other way along the coast.
     for (const run of runsOf(coast, kind)) {
