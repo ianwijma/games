@@ -52,11 +52,13 @@ const HUNTERS: ReadonlySet<JobName> = new Set<JobName>([
 /** So many more guards wait on every floor of a hospital until somebody calls them (feedback 268): see `play/security.ts`. */
 export const HELP = 3;
 export const isHunter = ({ who }: Crew): boolean => HUNTERS.has(who);
-/** They go after whoever plays, or go on with it. They looked long enough then: `wait` is for not all of them in the same moment. */
-export function sendAfter(duty: Duty, wait = duty.hold) {
+/**
+ * They go after whoever plays, or go on with it. `wait`: who looked up for it this very moment only does that for so many seconds. A blow
+ * keeps them for as long as it always does.
+ */
+export function sendAfter(duty: Duty, wait?: number) {
   duty.hunts = KEEN;
-  // A blow still keeps them for as long as it did.
-  if (duty.hold <= LOOKS) duty.hold = Math.min(duty.hold, wait);
+  if (wait !== undefined && duty.hold === LOOKS) duty.hold = wait;
 }
 export const newDuty = (crew: Crew): Duty => ({
   crew,
@@ -349,11 +351,13 @@ export class Shift {
     const { who, works } = duty.crew;
     const fire = what === "fire";
     // Who is nowhere now, between two visits or behind a door, hears nothing. They would run in from there.
-    if (!duty.here || p.pose === "gone" || p.rush > AT_ONCE) return;
+    if (!duty.here || p.pose === "gone") return;
+    const covers = works && !this.tender && !isHunter(duty.crew) && LOUD.has(what);
+    if (p.rush > AT_ONCE && !covers) return;
     if (!works) return this.runsOut(p, at, fire);
     // Asleep, in bed or on the table: they do not even look.
     if (duty.leaves || LIES.has(p.pose)) return;
-    if (!this.tender && !isHunter(duty.crew) && LOUD.has(what)) return this.takesCover(p, at);
+    if (covers) return this.takesCover(p, at);
     // Who goes after somebody has no time to look.
     if (duty.hold > 0 || duty.stuck < 0 || duty.hunts > 0) return;
     const far = Math.hypot(at.a - p.a, at.b - p.b) || 1;
@@ -390,10 +394,13 @@ export class Shift {
     const { duty } = p;
     const long = COVER + p.look.dice * 4;
     const isOpen = !SITS.has(p.pose) && p.pose !== "cower" && duty.crew.who !== "prisoner";
-    const back = isOpen && this.sees(at, p) ? this.shelter(p, at) : null;
-    if (back) {
+    // Who just began to run does not think again yet.
+    const back = isOpen && p.rush <= AT_ONCE && this.sees(at, p) ? this.shelter(p, at) : null;
+    const path = back ? this.way(p, back) : [];
+    // When there is no way, what they get goes straight through a wall. Then they duck where they are.
+    if (path.length > 0 && path.every((q, k) => this.clear(path[k - 1] ?? p, q))) {
       Object.assign(duty, { away: true, hold: 0 });
-      [p.path, p.rush] = [this.way(p, back), long];
+      Object.assign(p, { path, rush: long });
       return;
     }
     // On their way there, or there already.

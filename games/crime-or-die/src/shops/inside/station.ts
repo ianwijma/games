@@ -34,7 +34,7 @@ export function alert(inside: ThisShop, at: Point, loud = false): number {
       ? inside.shift.tender || inside.nerves.notices(p, "shot", at) !== null
       : far <= NOTICES && inside.sees(p, at);
     if (!knows) continue;
-    sendAfter(p.duty, p.look.dice * REACTS);
+    sendAfter(p.duty, loud ? p.look.dice * REACTS : undefined);
     count++;
   }
   return count;

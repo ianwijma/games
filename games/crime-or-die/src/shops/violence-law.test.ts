@@ -70,6 +70,14 @@ describe("officers in a station", () => {
     t.stagger(t.people.indexOf(q), 1, 0);
     t.alert(left(5), true);
     expect([q.duty.hold, q.duty.hunts]).toEqual([2.4, 14]);
+    // Also halfway, and when they only see somebody.
+    run(t, 1.5);
+    const { hold } = q.duty;
+    expect(hold).toBeCloseTo(0.9, 1);
+    for (const loud of [true, false]) {
+      t.alert(left(5), loud);
+      expect(q.duty.hold).toBe(hold);
+    }
   });
   test("are not who works at a desk, sleeps, lies there or is not in", () => {
     const [s, ...all] = hall([

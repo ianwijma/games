@@ -338,6 +338,11 @@ describe("who hears it", () => {
       { a: A + 6, b: B, da: 0, db: 1 },
     ];
     Object.assign(s.room, { spots });
+    const round = [
+      { a: A + 3.5, b: 1.5 },
+      { a: A + 5, b: 1.5 },
+    ];
+    Object.assign(s.room.halls ?? {}, { way: (p: Point, q: Point) => [p, ...round, q] });
     const from = left(8);
     s.panic(from, "shot");
     expect([desk, prisoner].map((p) => [p.pose, p.a])).toEqual([
@@ -346,18 +351,29 @@ describe("who hears it", () => {
     ]);
     // Who stands there runs to where nobody sees them from there.
     expect(clerk.path.at(-1)).toMatchObject({ a: A + 6, b: B });
+    // The next shot begins it again, also for who is still on their way, and nobody leaves for it.
+    run(s, 1);
+    s.panic(from, "shot");
+    expect(clerk.rush).toBeGreaterThanOrEqual(18);
     run(s, 5);
     expect([clerk.pose, clerk.v, clerk.a]).toEqual(["cower", 0, expect.closeTo(A + 6, 1)]);
-    // The next shot begins it again, and nobody leaves for it.
     s.panic(from, "shot");
     run(s, 17.9);
     expect([clerk, desk, prisoner].map((p) => p.pose)).toEqual(["cower", "cower", "cower"]);
-    run(s, 10);
+    run(s, 13);
     expect([clerk, desk, prisoner].map((p) => [p.pose, Math.round(p.a), p.duty.away])).toEqual([
       ["stand", A, false],
       ["desk", A, false],
       ["stand", A, false],
     ]);
+  });
+  test("nobody runs through a wall to get out of sight: without a way they duck where they are (feedback 365)", () => {
+    const [s, p] = hall([["clerk", A, B]], { walls: [across(A + 4)] }) as [Inside, Worker];
+    Object.assign(s.room, { spots: [{ a: A + 6, b: B, da: 0, db: 1 }] });
+    s.panic(left(8), "shot");
+    expect([p.pose, p.path, p.rush]).toEqual(["cower", [], 0]);
+    run(s, 5);
+    expect(p.a).toBe(A);
   });
   test("in a hospital who works there runs out for a fire, and only hides from a gun", () => {
     for (const [what, leaves] of [
