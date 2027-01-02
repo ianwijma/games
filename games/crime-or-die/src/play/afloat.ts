@@ -4,6 +4,7 @@
  */
 import { afloat, sails } from "../drive/boat";
 import { type Boost, type Box, type Car, collide, STEP, type Steering, turnTo } from "../drive/car";
+import { isBoat } from "../drive/vehicles";
 import { DRIVES } from "../drive/vehicles/drives";
 import type { Decks } from "../traffic/decks";
 import type { Flow } from "../traffic/flow";
@@ -19,6 +20,9 @@ import { isShip } from "./vessel";
  * there. Under a bridge it is out of reach of everything on that bridge.
  */
 export const [AFLOAT, BELOW] = [-1.1, -3] as const;
+/** How high something is when a bang goes off: what floats lies below every bridge, also right beside it (decision 600). */
+export const levelAt = (car: Pick<Loose, "vehicle" | "h">, h = car.h): number =>
+  isBoat(car) ? BELOW : h;
 /** So many metres of water you jump over to get in a boat, on top of how far you reach a car. */
 export const LEAPS = 1.7;
 /**

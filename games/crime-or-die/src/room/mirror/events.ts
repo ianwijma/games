@@ -2,6 +2,7 @@
  * What a page does with something that happened, of all that has no file of its own yet. What stands in here and why: `../happening.ts`.
  */
 import { blast, hasHeft } from "../../drive/heft";
+import { levelAt } from "../../play/afloat";
 import { BOOM } from "../../play/bang";
 import type { Happenings } from "../happening";
 import type { ThisPage } from "./piece";
@@ -80,8 +81,9 @@ export const EVENTS = {
     const { me } = page;
     page.show(e.s);
     if (e.s.kind !== "blast" || !me) return;
-    const { x, y, h, size } = e.s;
+    const { x, y, size } = e.s;
     const car = e.car === undefined ? undefined : page.byId.get(e.car);
+    const h = car ? levelAt(car, e.s.h) : e.s.h;
     if (car) Object.assign(car, { damage: 100, fuse: -2 });
     if (car && me.hero.car === car) page.wheel = null;
     page.systems.shells.over(x, y, 8);

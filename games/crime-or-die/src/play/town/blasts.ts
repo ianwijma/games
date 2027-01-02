@@ -6,7 +6,7 @@ import { inBox, STEP } from "../../drive/car";
 import { blast, hasHeft } from "../../drive/heft";
 import { isBoat, isCargo, TRAMCAR } from "../../drive/vehicles";
 import { LOUD, PANIC } from "../../people/arms";
-import { AFLOAT, BELOW } from "../afloat";
+import { AFLOAT, BELOW, levelAt } from "../afloat";
 import { isSoldier, isTank } from "../army";
 import { type Bang, BOOM, bangOf } from "../bang";
 import { boxesOf } from "../boxes";
@@ -123,8 +123,8 @@ export function burst(
     const far = Math.hypot(dx, dy) || 1;
     return [dx / far, dy / far, far];
   };
-  const here = { x, y, h: car && isBoat(car) ? BELOW : h };
-  /** The deck of a bridge lies in between, so nothing happens there (decision 600). What floats lies below every bridge. */
+  const here = { x, y, h: car ? levelAt(car, h) : h };
+  /** The deck of a bridge lies in between, so nothing happens there (decision 600). Asked last: most of it is too far away. */
   const isShut = (to: { x: number; y: number }, high: number) =>
     town.floors.keepsApart(here, { x: to.x, y: to.y, h: high });
   for (const g of town.guests) {
@@ -145,26 +145,27 @@ export function burst(
     }
   }
   for (const b of [...town.flow.bodies]) {
-    if (Math.abs(b.h - h) > 4 || isShut(b, b.h)) continue;
+    if (Math.abs(b.h - h) > 4) continue;
     if (b.kind === "tram") {
       // It is heavy: only fire right beside it, or a big one, throws it off its rails.
       const near = spreads ? pushes * 0.8 : wrecks;
-      if (boxesOf(b).some((o) => inBox(o, x, y, near))) town.derail(b, by);
-    } else if (away(b.x, b.y)[2] < pushes && b.vehicle) town.outOfTraffic(b);
+      const isNear = boxesOf(b).some((o) => inBox(o, x, y, near));
+      if (isNear && !isShut(b, b.h)) town.derail(b, by);
+    } else if (away(b.x, b.y)[2] < pushes && b.vehicle && !isShut(b, b.h)) town.outOfTraffic(b);
   }
   if (Math.abs(h) < SHIP.deck + 3 && !isShut(here, BELOW))
     town.systems.oil.light(x, y, Math.max(1.5, wrecks), by);
   for (const c of town.loose) {
-    if (c === car || isShut(c, isBoat(c) ? BELOW : c.h)) continue;
+    if (c === car) continue;
     // A ship of a hundred metres does not move because of that, but it does get a hole.
     if (isShip(c)) {
-      town.systems.ships.spills.hit(c, x, y, bang, by);
+      if (!isShut(c, BELOW)) town.systems.ships.spills.hit(c, x, y, bang, by);
       continue;
     }
     const [nx, ny, middle] = away(c.x, c.y);
     // Of something long the end can be close by.
     const far = Math.max(0, middle - Math.max(0, c.long / 2 - 2.5));
-    if (far > pushes) continue;
+    if (far > pushes || isShut(c, levelAt(c))) continue;
     // What has springs goes up on the side of the blast, and over when it is close.
     if (hasHeft(c)) blast(c, x, y, pushes);
     else {

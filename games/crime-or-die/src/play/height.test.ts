@@ -183,6 +183,8 @@ describe("above and below the street", () => {
       ["from the deck to the street below it", on(20, 0, 6), on(20, 0, 0), true],
       ["to the street beside it", on(20, 5, 6), on(20, 9, 0), true],
       ["down its ramp", on(40, 0, 6), on(55, 0, 3), false],
+      ["down its ramp, from two metres over it", on(40, 0, 8), on(55, 0, 3), false],
+      ["from two metres over the deck to the street", on(20, 0, 8), on(20, 9, 0), true],
       ["down to where the ramp ends", on(55, 0, 3), on(72, 0, 0), false],
       ["from the ramp to the street beside it", on(50, 5, 4), on(50, 9, 0), true],
       ["under the ramp", on(50, 0, 0), on(50, 0, 4), true],

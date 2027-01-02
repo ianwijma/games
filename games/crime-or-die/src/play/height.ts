@@ -93,7 +93,8 @@ export class Floors {
   private leads(from: Spot, to: Spot): boolean {
     const [dx, dy] = [to.x - from.x, to.y - from.y];
     const steps = Math.ceil(Math.hypot(dx, dy));
-    let z = from.h;
+    // From the floor below them: a rocket goes off a bit over it.
+    let z = this.at(from.x, from.y, from.h)?.z ?? from.h;
     for (let k = 0; k <= steps; k++) {
       const part = steps === 0 ? 0 : k / steps;
       const floor = this.at(from.x + dx * part, from.y + dy * part, z);

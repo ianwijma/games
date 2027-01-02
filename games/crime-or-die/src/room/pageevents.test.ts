@@ -6,6 +6,7 @@
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
 import { withQuays } from "../map/quays";
 import { numberOfArm } from "../people/arms";
 import { FOLK } from "../people/folk";
@@ -346,6 +347,10 @@ describe("something to look at", () => {
     const [unknown, rocket] = [{ k: "see", s: blast, car: 99 } as const, { ...blast, h: -4 }];
     expect(makes(unknown).at(-1)).toEqual(["blasted", x, y, 6, null, 0, 0]);
     expect(makes({ k: "see", s: rocket }).at(-1)).toEqual(["blasted", x, y, 6, null, 0, -4]);
+    // A boat is below every bridge, as on the device of the owner.
+    Object.assign(other, { vehicle: vehicleOf("splashback") });
+    const boat = makes({ k: "see", s: blast, car: 8 }).at(-1);
+    expect(boat).toEqual(["blasted", x, y, 6, other, 0, -3]);
     expect(mirror.loose).toHaveLength(2);
   });
 

@@ -88,7 +88,7 @@ test("a bang throws whoever is within its reach, and shakes the picture of every
   expect(said).toEqual([
     ["mess.noise", 3, "blast", 10, 20, 5],
     ["mess.wreckage", 3, 10, 20, 5],
-    ["blast", 10, 20, 5],
+    ["blast", 10, 20, 5, 3],
     ["because", near, "blast"],
     ["because", edge, "blast"],
     ["because", other, "blast"],
