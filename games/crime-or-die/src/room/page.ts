@@ -5,7 +5,9 @@
 import { copyOf } from "@games/react";
 import type { RealtimeFrame } from "@games/realtime";
 import { CityView } from "../draw/index";
+import type { Given } from "../draw/lister";
 import type { Other } from "../draw/other";
+import { Slices } from "../draw/slices";
 import type { Colour } from "../draw/solids";
 import { speedOf } from "../drive/car";
 import { parkedIn } from "../drive/parked";
@@ -84,6 +86,8 @@ export class RoomPage {
   /** The last list of what is gone, and the one of the city before this. */
   private known: Gone["list"] | null = null;
   private past: Gone["list"] | null = null;
+  /** The parts of the city that came in, and are not in the view yet. */
+  private readonly comes = new Slices();
   /** Which player this is. */
   me: string | null = null;
   /** Hears everything that happens, for whoever it is, right before the town on this page does. For what the screen says about it. */
@@ -113,12 +117,22 @@ export class RoomPage {
     this.view.flashes = on;
     this.view.look.lightning = on && this.settings.lightning === true;
   }
-  /** One part of the map is made. True when the city is whole. */
-  add(step: Step): boolean {
-    this.view.add(step);
-    if (step.type !== "done") return false;
+  /**
+   * One part of the map is made, with what the helper sent along. It goes in a bit at a time, so the page stays smooth, and behind the parts
+   * before it. `then` comes once it is there, and hears whether the city is whole now.
+   */
+  add(step: Step, given: Given | undefined, then: (whole: boolean) => void) {
+    this.comes.add(this.takes(step, given), () => then(step.type === "done"));
+  }
+  private *takes(step: Step, given?: Given): Generator<void> {
+    yield* this.view.adds(step, given);
+    if (step.type !== "done") return;
+    yield;
     this.whole();
-    return true;
+  }
+  /** What is still on its way into this page is not waited for any more. */
+  drop() {
+    this.comes.stop();
   }
   /** A whole city at once, out of a file. */
   open(city: City) {
@@ -412,6 +426,7 @@ export class RoomPage {
 
   /** The screen goes away: gives the graphics memory back. */
   dispose() {
+    this.drop();
     this.view.clear();
     this.mirror = null;
     this.world = null;

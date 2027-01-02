@@ -110,7 +110,7 @@ describe("presets", () => {
     await page.picks(picker, new File([file.content], file.name));
     await page.waits(0);
     expect(title()).toBe("Town 2");
-    expect(await page.asked()).toEqual({ make: expect.objectContaining({ seed: "h" }) });
+    expect(await page.asked()).toMatchObject({ make: { seed: "h" } });
     await page.picks(picker, new File(["{}"], "odd.json"));
     await page.waits(0);
     expect(message()).toBe("odd.json is not a Crime or Die preset.");
@@ -579,7 +579,7 @@ describe("over a lobby", () => {
     expect(title()).toBe(one.name);
     await page.types(PRESET, other.name);
     const first = page.worker.job;
-    expect(await page.asked()).toEqual({ make: expect.objectContaining({ seed: "h" }) });
+    expect(await page.asked()).toMatchObject({ make: { seed: "h" } });
     expect(page.worker.job).not.toEqual(first);
     expect(title()).toBe(other.name);
   });
