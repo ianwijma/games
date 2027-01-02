@@ -9,7 +9,9 @@
  * Four rules keep that the same for everybody:
  *
  * - **A piece follows from the land and its place alone.** Never from what was made before it, so any order gives the same land.
- * - **It may look at the plan, and never at a piece beside it.** What hangs over an edge is worked out on both sides.
+ * - **It may look at the plan, and never at a piece beside it.** A thing belongs to the one piece that its middle is in, and it is whole in
+ *   there. It may hang over the edge, `HANGS` at most, so whoever looks at a spot takes the pieces within that distance too. What lies over
+ *   more pieces than that, such as a river, is in the plan.
  * - **All of it is plain data,** so a worker can make it and hand it over.
  * - **No place in an answer is a place in the world.** A plan counts from the middle of its land. Each part has a middle of its own, close
  *   by, and its lists count from there: see `middle.ts`.
@@ -27,7 +29,8 @@ export interface Land {
   readonly middle: Middle;
   /**
    * In metres. None of it lies further from its middle, its shallow water neither, and there are at least 100 m of open sea behind its
-   * shores: so far it keeps the waves away. Two lands never reach each other, and none reaches the city.
+   * shores: so far it keeps the waves away. Two lands never reach each other, and none reaches the city. All of it stays within 19,000 km
+   * of the city: at `FAR` nobody is believed any more, and a boat that sails on behind the last land needs some room.
    */
   readonly reach: number;
 }
@@ -46,6 +49,8 @@ export interface LandPlan {
 
 /** Level 0 is squares of so many metres, and those of each next level are twice as wide. Square 0, 0 begins at the middle of the land. */
 export const SQUARE = 128;
+/** So many metres at most something of a piece of level 0 reaches over the edge of its square, with its shadow. */
+export const HANGS = 60;
 export interface Square {
   readonly level: number;
   readonly i: number;

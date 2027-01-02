@@ -91,15 +91,33 @@ describe("302.4 km from it", () => {
     expect(ground.out(-50_000, 0)).toEqual(empty.out(-50_000, 0));
   });
 
-  test("a land that comes later counts too", () => {
+  test("a land that comes later counts too, also where somebody asked before", () => {
     const later = withQuays(structuredClone(alone));
     const ground = groundOf(later);
+    const sea = new Sea(later);
     expect(ground.out(150_000, 0).x).toBeGreaterThan(140_000);
+    expect([ground.wet(middle.x, middle.y), sea.shelter.at(middle.x, middle.y)]).toEqual([true, 1]);
     landsOf(later).join(TEST_LAND, testMaker);
     landsOf(later).join(TEST_LAND, testMaker);
     expect(landsOf(later).all.length).toBe(1);
+    expect(ground.wet(middle.x, middle.y)).toBe(false);
+    expect(sea.shelter.at(middle.x, middle.y)).toBeCloseTo(0.08, 5);
     expect(ground.out(150_000, 0)).toEqual({ x: 0, y: 0 });
     expect(ground.at(middle.x, middle.y).water).toBe(false);
+  });
+
+  test("the sea remembers nothing of one place for another one, however far apart they are", () => {
+    // By the old key the second corner was the first one.
+    const [here, there] = [[25_200, 0] as const, [25_201, -1_000_003] as const];
+    for (const both of [
+      [here, there],
+      [there, here],
+    ]) {
+      const { shelter } = new Sea(city);
+      const known = new Map(both.map((c) => [c, shelter.corner(...(c as [number, number]))]));
+      expect(known.get(here)).toBeCloseTo(0.08, 5);
+      expect(known.get(there)).toBe(1);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 /** What `map/land.ts` asks of every maker of lands, tried with the one that there is. A real land gets the same test. */
 import { describe, expect, test } from "vitest";
-import { type LandPart, SOILS, SQUARE, type Square } from "../map/land";
+import { HANGS, type LandPart, SOILS, SQUARE, type Square } from "../map/land";
 import { KnownLand } from "../map/lands";
 import { GRAIN } from "../map/middle";
 import { holds } from "../map/poly";
@@ -57,10 +57,15 @@ describe("a land", () => {
     }
   });
 
-  test("a piece has only what stands in its square", () => {
+  test("a piece has only what stands in its square, and nothing reaches far over the edge", () => {
     const land = fresh();
     for (const at of squares) {
-      const { from, spots } = land.piece(at);
+      const { from, spots, ground } = land.piece(at);
+      for (let k = 0; k < ground.length; k += 2) {
+        const x = from.x + (ground[k] as number) - middle.x - at.i * SQUARE;
+        const y = from.y + (ground[k + 1] as number) - middle.y - at.j * SQUARE;
+        expect([x, y].every((v) => v > -HANGS && v < SQUARE + HANGS)).toBe(true);
+      }
       for (let k = 0; k < spots.length; k += SPOT_STRIDE) {
         const x = from.x + (spots[k] as number) - middle.x;
         const y = from.y + (spots[k + 1] as number) - middle.y;

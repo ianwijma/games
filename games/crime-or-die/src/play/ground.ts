@@ -180,6 +180,7 @@ export class Ground {
   private readonly known = new Map<number, boolean>();
   /** Water where a boat fits: under a bridge as well. By the metre, because a hull asks for many spots in every step. */
   wet = (x: number, y: number): boolean => {
+    this.meets();
     const [i, j] = [Math.floor(x), Math.floor(y)];
     const key = squareKey(i, j);
     const old = this.known.get(key);
@@ -191,20 +192,22 @@ export class Ground {
   };
   /** Metres that a spot lies outside the box round all islands and every other land. */
   out(x: number, y: number): { x: number; y: number } {
-    const [x0, y0, x1, y1] = this.around();
+    this.meets();
+    const [x0, y0, x1, y1] = this.world;
     const past = (v: number, lo: number, hi: number) => (v < lo ? v - lo : v > hi ? v - hi : 0);
     return { x: past(x, x0, x1), y: past(y, y0, y1) };
   }
 
-  /** Nobody sails further than this. A land can come later than the city. */
-  private around(): Bounds {
+  /** A land can come later than the city. Then the world is bigger, and what was open sea there is not any more. */
+  private meets() {
     const { all } = this.lands;
+    if (this.boxed === all.length) return;
     for (; this.boxed < all.length; this.boxed++) {
       const { middle, reach } = (all[this.boxed] as KnownLand).land;
       const own = [middle.x - reach, middle.y - reach, middle.x + reach, middle.y + reach];
       this.world = boundsOf([...this.world, ...own], 2);
     }
-    return this.world;
+    this.forget();
   }
 
   /** `below`: the edge of a bridge is no road for who is in the water beside it. */

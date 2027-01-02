@@ -48,8 +48,11 @@ interface Tells {
 /** Which places some shaders know, and from where those count. */
 interface Spots {
   readonly shaders: Program;
-  /** Null: something is new since they drew, so they have to hear all of it again. */
+  /** Null: they did not draw yet in this picture. */
   from: Middle | null;
+  /** Whether the places that every shader knows have to be told again, and those of `own`. */
+  news: boolean;
+  ownNews: boolean;
   /** What a pass told them by itself, by the name that it has in there. */
   readonly own: Map<string, (from: Middle) => void>;
 }
@@ -192,21 +195,20 @@ export class Frame {
    * is drawn: not earlier is it known from where that counts. What every shader has to know is in `places`.
    */
   readonly spot: TellSpot = (name, tell) => {
-    this.spots?.own.set(name, tell);
-    this.forget();
+    if (!this.spots) throw new Error("A place is told before any shaders are on");
+    this.spots.own.set(name, tell);
+    this.spots.ownNews = true;
   };
-  /** Something changed, so before they draw again they have to hear all places. */
-  private forget() {
-    if (this.spots) this.spots.from = null;
-  }
   /** What is drawn now counts from there, so the shaders that are on hear all places from there, if they do not know them already. */
   private countsFrom(from: Middle) {
     const { spots } = this;
     if (!spots) throw new Error("Something is drawn before any shaders are on");
-    if (spots.from !== null && from.x === spots.from.x && from.y === spots.from.y) return;
-    spots.from = from;
-    this.places(spots.shaders, from);
-    for (const tell of spots.own.values()) tell(from);
+    const { from: old, news, ownNews } = spots;
+    const moved = old === null || from.x !== old.x || from.y !== old.y;
+    if (!moved && !news && !ownNews) return;
+    if (moved || news) this.places(spots.shaders, from);
+    if (moved || ownNews) for (const tell of spots.own.values()) tell(from);
+    [spots.from, spots.news, spots.ownNews] = [from, false, false];
   }
   /** The places that are the same for everything: the camera, the hills, the fog, the building they are in, and who plays. */
   private places(p: Program, { x, y }: Middle) {
@@ -233,9 +235,11 @@ export class Frame {
     // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
     gl.useProgram(p.handle);
     // What a pass told these shaders before, such as the waves, they still know.
-    this.spots = this.told.get(p) ?? { shaders: p, from: null, own: new Map() };
+    this.spots = this.told.get(p) ?? {
+      ...{ shaders: p, from: null, news: true, ownNews: false, own: new Map() },
+    };
     this.told.set(p, this.spots);
-    this.forget();
+    this.spots.news = true;
     gl.uniform2f(p.at("uZoom"), eye / halfW, eye / halfH);
     gl.uniform1i(p.at("uLand"), 2);
     gl.uniform1f(p.at("uGround"), ground);
@@ -266,7 +270,7 @@ export class Frame {
   /** Whether what hangs over who plays turns see-through in what is drawn next. `begin` has it on. */
   seesThrough(on: boolean) {
     this.sees = on ? this.seer : null;
-    this.forget();
+    if (this.spots) this.spots.news = true;
   }
 
   /** Whether any of it is on the screen, and whether the street is there too. */
