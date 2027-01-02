@@ -107,6 +107,9 @@ function boat(
   life.beams(c.x, c.y, dx, dy, long, false);
 }
 
+/** Metres that its springs press a car into the street at most. Only what lies deeper than that is below the street. */
+const PRESSED = 0.05;
+
 /** From the inside out: white, blue, and at the end the orange of any other fire. */
 const NITRO: readonly Colour[] = [
   [255, 255, 255],
@@ -213,8 +216,9 @@ function vehicle(
   const { heft } = c;
   if (floats) boat(life, flow, c, clock, { colour: dress.colour, mine, gone, town, down });
   else if (heft) {
-    const own = s.tilt(c.x, c.y, heft.z, buildOf(c).weight, (x, y, z) => turned(heft.q, [x, y, z]));
-    drawVehicle(own, c.vehicle, dress);
+    const way = (x: number, y: number, z: number) => turned(heft.q, [x, y, z]);
+    const floor = Math.min(0, c.h + PRESSED);
+    drawVehicle(s.tilt(c.x, c.y, heft.z, buildOf(c).weight, way, floor), c.vehicle, dress);
     s.straight();
   } else drawVehicle(s.at(c.x, c.y, dx, dy, h), c.vehicle, dress);
   const shines = mine && !c.dim && !floats && (!heft || upOf(heft) > 0.6);
