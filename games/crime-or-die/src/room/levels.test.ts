@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { packLevel } from "../level/index";
 import { generate, makeCity } from "../map/generate";
 import { fromQuery, GENERATOR_VERSION, MAKER, toQuery } from "../map/link";
+import { harboursOf, piersOf, withQuays } from "../map/quays";
 import { defaults, MAP_SETTINGS, type Settings } from "../map/settings";
 import { LiveCity } from "./city";
 import { newSettings, tidyConfig } from "./config";
@@ -69,7 +70,7 @@ describe("the cities a device keeps", () => {
     });
     old.close();
     expect(await keepLevel("new", small(7))).toBe(true);
-    expect([...must(await keptLevel("new"))]).toEqual([7, 7, 7]);
+    expect([...must(await keptLevel("new")).bytes]).toEqual([7, 7, 7]);
     const now = await opens(2);
     expect([...now.objectStoreNames]).toEqual(["made"]);
     now.close();
@@ -80,7 +81,7 @@ describe("the cities a device keeps", () => {
   test("one comes back as it was, and what is not there is not there", async () => {
     expect(await keptLevel("ABCDEF")).toBeNull();
     expect(await keepLevel("ABCDEF", small(7))).toBe(true);
-    expect([...must(await keptLevel("ABCDEF"))]).toEqual([7, 7, 7]);
+    expect([...must(await keptLevel("ABCDEF")).bytes]).toEqual([7, 7, 7]);
   });
 
   test("the one that was used longest ago goes", async () => {
@@ -121,6 +122,31 @@ describe("the cities a device keeps", () => {
     expect(await keptCity(settings, BUILD)).toBeNull();
     expect(await keepCity(settings, city.code, goesOn, BUILD)).toBe(true);
     expect(must(await keptCity(settings, BUILD)).city).toEqual(city);
+  });
+
+  test("its harbours lie beside it, and nobody works them out again", async () => {
+    const whole = withQuays(city);
+    const own = must(harboursOf(whole));
+    expect(own.piers.length).toBeGreaterThan(0);
+    await keepCity(settings, city.code, goesOn, BUILD);
+    const kept = must(await keptCity(settings, BUILD));
+    expect(kept.harbours).toEqual(own);
+    // The city itself is still the one that was made, and with them it is the same as anybody makes it.
+    expect(kept.city).toEqual(city);
+    expect(withQuays(kept.city)).toEqual(whole);
+
+    // With one pier less it shows whether they are taken from here.
+    const made = madeBy(settings, BUILD);
+    const fewer = { ...own, piers: own.piers.slice(1) };
+    await keepLevel(made, file, fewer);
+    const level = must(await keptCity(settings, BUILD));
+    expect(piersOf(withQuays(level.city))).toHaveLength(own.piers.length - 1);
+    // Those of another city are never used, and without any they are worked out.
+    for (const odd of [{ ...fewer, code: "ZZZZZZ" }, undefined]) {
+      await keepLevel(made, file, odd);
+      const { city: bare } = must(await keptCity(settings, BUILD));
+      expect(piersOf(withQuays(bare))).toEqual(own.piers);
+    }
   });
 
   test("it is found by how it was made, and never by anything else", async () => {
@@ -168,9 +194,9 @@ describe("the cities a device keeps", () => {
     let asked = 0;
     expect(await keepCity(settings, city.code, async () => ++asked > 0, BUILD)).toBe(true);
     const times = asked;
-    // After every step of the map, and once more when the file is packed.
-    expect(times).toBe([...generate(settings)].length + 1);
-    // After the first step, and after the very last moment that it asks: the file is packed then.
+    // After every step of the map, and once more when the file is packed, and when the harbours are there.
+    expect(times).toBe([...generate(settings)].length + 2);
+    // After the first step, and after the very last moment that it asks.
     for (const last of [1, times]) {
       storage(new IDBFactory());
       asked = 0;
