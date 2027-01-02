@@ -9,7 +9,7 @@ import type { Given } from "../draw/lister";
 import { type Level, packLevel } from "../level/index";
 import { Assembly, makeCity, stepsOf } from "../map/generate";
 import { PRESETS } from "../map/presets";
-import { harboursOf, withQuays } from "../map/quays";
+import { type Harbours, harboursOf, withQuays } from "../map/quays";
 import { defaults, type Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { PLAIN } from "../play/testspot";
@@ -315,6 +315,22 @@ describe("the worker", () => {
         expect(lastGiven().lists !== undefined).toBe(more === "lists");
       }
       expect(found).toEqual([other.code, other.code, other.code]);
+    });
+
+    test("the harbours that lie beside the file go along, and are not worked out again", async () => {
+      const own = harboursOf(withQuays(other)) as Harbours;
+      // One pier less: so it shows where they come from.
+      const fewer = { ...own, piers: own.piers.slice(1) };
+      expect(own.piers.length).toBeGreaterThan(0);
+      const bytes = await packLevel(other, { name: "x", settings: SMALL });
+      const made = levels.madeBy(SMALL, BUILD);
+      await levels.keepLevel(made, bytes as Uint8Array<ArrayBuffer>, fewer);
+      for (const more of ["harbours", "lists"] as const) {
+        said = [];
+        await serves({ data: { n: 1, job: { make: SMALL, with: more } } });
+        expect(cityIn(said)).toEqual(other);
+        expect(lastGiven().harbours).toEqual(fewer);
+      }
     });
 
     test("other settings are made, and so is one whose file is broken", async () => {
