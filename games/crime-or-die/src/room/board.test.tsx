@@ -29,7 +29,9 @@ import type { World } from "../play/world";
 import { mixer } from "../sound/mixer";
 import { WAITS } from "./acts/rules";
 import { Board } from "./Board";
+import type { FromWorker, ToWorker } from "./cityworker";
 import type { Head } from "./head";
+import { STAYS } from "./helper";
 import { isOld } from "./levels";
 import { COLOURS, RoomPage } from "./page";
 import { newRun, noTally } from "./run";
@@ -78,10 +80,15 @@ let built: RoomPage["view"] | null = null;
 class TestWorker {
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
-  postMessage() {
+  postMessage(asked: ToWorker) {
+    const says = (data: FromWorker) => this.onmessage?.({ data } as MessageEvent);
+    if ("drop" in asked) return says({ n: asked.drop, over: true });
+    const { n } = asked;
     if (makes === "nothing") return;
-    const data = makes === "fails" ? { error: "it is too big" } : { level: { city }, ms: 1 };
-    this.onmessage?.({ data } as MessageEvent);
+    if (makes === "fails") return says({ n, over: true, error: "it is too big" });
+    // All of it in one piece: see `add` below.
+    says({ n, says: { step: { type: "done", city }, ms: 1 } });
+    says({ n, over: true });
   }
   terminate() {
     this.onmessage = null;
@@ -134,6 +141,10 @@ beforeAll(() => {
     Object.assign(this, { view: Object.assign(built, { look, trafficOf }) });
     (this as unknown as Inside).whole();
   });
+  vi.spyOn(RoomPage.prototype, "add").mockImplementation(function (this: RoomPage) {
+    this.open(city);
+    return true;
+  });
   vi.spyOn(RoomPage.prototype, "dispose").mockImplementation(function (this: RoomPage) {
     this.view.stopPlay();
     Object.assign(this, { mirror: null, world: null });
@@ -150,6 +161,8 @@ beforeAll(() => {
   });
 });
 afterAll(() => {
+  // The helper goes, or the next file in this process gets this one.
+  vi.advanceTimersByTime(STAYS);
   built?.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
