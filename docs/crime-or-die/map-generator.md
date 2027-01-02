@@ -130,11 +130,11 @@ at the sea. This one ends at a line where the land goes on, with a ring road jus
 
 `atField(gates)` in `map/fieldedge.ts` gives what it needs in its settings. That is no setting itself, so no panel, link, preset or save knows it.
 
-| The land                            | The town                                                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Says where the gates are            | Ends there, less than half a metre off. All is counted from the middle of the town, not from its centre  |
+| The land                            | The town                                                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Says where the gates are            | Ends there, less than half a metre off. All is counted from the middle of the town, not from its centre   |
 | Keeps to `GATE_RULES`               | Has a main road at every gate. Closer together than 45 degrees some lose it. The map maker does not check |
-| Lies level at the edge: height 0    | Is level there too, also with hills all over it                                                          |
+| Lies level at the edge: height 0    | Is level there too, also with hills all over it                                                           |
 | Answers for all outside of the line | Has nothing there. `Coast.shore` is that line, and every point of it is of the kind `FIELD_EDGE`          |
 
 - **Not done yet:** outside the line the game still says and draws sea, with boats. Traffic does not use the last 46 m from the ring road to a
