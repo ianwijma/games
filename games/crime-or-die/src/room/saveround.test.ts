@@ -507,7 +507,6 @@ describe("the city of a save", () => {
     expect([bo.money, bo.health]).toEqual([321, 100]);
     expect(Math.hypot(bo.hero.x - live.home.x, bo.hero.y - live.home.y)).toBeLessThan(12);
   });
-
 });
 
 describe("what the list of saves shows", () => {
