@@ -273,7 +273,7 @@ site:
   version, `sha-<short>` or `pr-<n>-<sha>`. `dev` when unset.
 
 From that and the version in the root `package.json` the build makes the name
-that maps of Crime or Die keep, such as `0.9.0` or `0.8.0-pr-123`:
+of the release for Crime or Die, such as `0.9.0` or `0.8.0-pr-123`:
 `apps/web/src/release.ts`. There is nothing to set for it.
 
 The versioned address is what pairs a site version with its relay: that site

@@ -44,6 +44,23 @@ describe.each(KNOWN)("a link of version %i", (generator, known) => {
   });
 });
 
+test("what an older link does say wins, also about something newer", () => {
+  const { settings, unknown } = fromQuery("?generator=12&railway=yes&boat-islands=two");
+  expect(settings).toMatchObject({ railway: true, "boat-islands": "two", "grand-casino": false });
+  expect(unknown).toEqual(["grand-casino", "nature-island", "prison-island"]);
+});
+
+test("a link of version 18 that leaves these out means what was usual then", () => {
+  // Short links leave out what is usual. With another value here, every one of those that people have gives another map.
+  expect(fromQuery("?generator=18").settings).toMatchObject({
+    railway: true,
+    "grand-casino": true,
+    "nature-island": true,
+    "boat-islands": "two",
+    "prison-island": true,
+  });
+});
+
 test("a link without a version, or with one that is no number, still gives a map", () => {
   expect(fromQuery("?seed=x")).toMatchObject({ unknown: [], settings: { seed: "x" } });
   expect(fromQuery("?generator=what&seed=x")).toMatchObject({ generator: 0, unknown: NEWER });

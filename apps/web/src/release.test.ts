@@ -10,10 +10,13 @@ test("a release has its own version, also a candidate", () => {
 });
 
 test("a preview has the last release and its pull request, and every push is another build", () => {
-  const [first, second] = [releaseName("pr-123-abc", "0.8.0"), releaseName("pr-123-def", "0.8.0")];
-  expect(first).toEqual({ release: "0.8.0-pr-123", build: "0.8.0-pr-123-abc" });
+  const of = (commit: string) => releaseName(`pr-123-${commit}`, "0.8.0");
+  const [first, second] = [of("0e87b6bbc"), of("21d549642")];
+  expect(first).toEqual({ release: "0.8.0-pr-123", build: "0.8.0-pr-123-0e87b6bbc" });
   expect(second.release).toBe(first.release);
   expect(second.build).not.toBe(first.build);
+  // CI gives this name to both sides of a comparison.
+  expect(releaseName("pr-0-pictures", "0.8.0")).toEqual({ release: "0.8.0-pr-0", build: "" });
 });
 
 test("develop has its commit", () => {
