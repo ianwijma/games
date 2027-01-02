@@ -202,8 +202,12 @@ describe("levels", () => {
     expect(page.find("progress")).toBeNull();
     expect(page.button("Play").disabled).toBe(false);
   });
-  test("a level of a very big map asks first", async () => {
+  test.each([
+    ["Open it anyway", "Level: Big"],
+    ["Cancel", null],
+  ])("a level of a very big map asks first, and they say %s", async (says, opened) => {
     await opens();
+    const was = title();
     const file = await saved("Big");
     page.phone = true;
     await page.picks(picker(), file);
@@ -214,12 +218,17 @@ describe("levels", () => {
       if ("says" in data && "level" in data.says) data.says.level.settings["hub-size"] = 30;
       real?.(e);
     };
-    await page.worker.hands();
+    // The level, and what one piece of it is drawn with.
+    await page.worker.hands(2);
     expect(page.text(".cod-popup h2")).toBe("A very big map");
     expect(page.find("progress")).toBeNull();
-    await page.presses("Open it anyway");
+    await page.presses(says);
+    // After a no the helper makes nothing more for it.
+    expect(page.worker.dropped).toBe(opened === null);
+    await page.worker.hands();
     await page.waits(100);
-    expect(title()).toBe("Level: Big");
+    expect(page.find(".cod-popup")).toBeNull();
+    expect(title()).toBe(opened ?? was);
   });
   test("there is no map yet to save", async () => {
     await page.opens(<Designer />, linkOf());
