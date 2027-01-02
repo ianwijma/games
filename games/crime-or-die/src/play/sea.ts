@@ -86,6 +86,11 @@ export function heightsOf(size: number, way: number = WAY): number[] {
 /** What is left of the waves right at the shore, in a river and in a harbour, and metres from the shore where all of them are. */
 const [LEFT, FULL] = [0.08, 75] as const;
 const CELL = 60;
+/** What is left of the waves so many metres out of the shore. */
+function out(metres: number): number {
+  const t = min(1, max(0, metres / FULL));
+  return LEFT + (1 - LEFT) * t * t * (3 - 2 * t);
+}
 
 /** Where it is open sea, and where the land keeps the waves away. */
 export class Shelter {
@@ -93,7 +98,10 @@ export class Shelter {
   private readonly cells = new Map<number, number[]>();
   private readonly shores: { shore: ArrayLike<number>; box: [number, number, number, number] }[] =
     [];
-  /** The other lands, and the same for each of them from the moment that somebody sails there. That one counts from their middle. */
+  /**
+   * The other lands. Who of them says how far its shore is (`offShore`) is asked, however long its coast. For one that only has its shores they
+   * are filed here, from the moment that somebody sails there. That one counts from their middle.
+   */
   private readonly lands: Lands;
   private readonly many: number;
   private readonly there = new Map<KnownLand, Shelter>();
@@ -144,6 +152,8 @@ export class Shelter {
   private exactly(x: number, y: number): number {
     const known = this.lands.at(x, y);
     if (known) {
+      const off = known.offShore(x, y);
+      if (off !== null) return out(off);
       const { middle } = known.land;
       const own =
         this.there.get(known) ??
@@ -162,8 +172,7 @@ export class Shelter {
       const t = min(1, max(0, ((x - ax) * ex + (y - ay) * ey) / long));
       least = min(least, (x - ax - ex * t) ** 2 + (y - ay - ey * t) ** 2);
     }
-    const t = sqrt(least) / FULL;
-    return LEFT + (1 - LEFT) * t * t * (3 - 2 * t);
+    return out(sqrt(least));
   }
 
   private readonly known = new Map<number, number>();

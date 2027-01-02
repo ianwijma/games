@@ -27,6 +27,7 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 | From where a list counts                            | `map/middle.ts`                     |
 | **What a land is:** the three questions, four rules | `map/land.ts`. Read its first lines |
 | Which lands this world has, and asking them         | `map/lands.ts`: `landsOf(city)`     |
+| Where lands of every size lie                       | `map/atlas/atlas.ts`                |
 | What lies there, for who walks, drives and sails    | `play/ground.ts`, `play/sea.ts`     |
 | How high the ground is, in the city and outside     | `highAt(city, x, y)`; `view.high`   |
 | Drawing it: what is on the screen, and on the card  | `draw/viewlands.ts`                 |
@@ -39,6 +40,18 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 
 **To see it:** in a test build, the cheats on the phone, "Test land, 302 km away". Everybody presses it for their own page, and again after
 loading that page: the test land is not in the world from the beginning.
+
+## The atlas: islands of every size
+
+`atlasOf` in `map/atlas/atlas.ts` says which lands lie in a world, where, and how big each is: up to 36, from a rock of 10 km to a continent of 400. **No
+world has them yet.** That comes with who makes such a land.
+
+- **It follows from the seed of the city.** Nobody stores it, and working it out takes 0.2 ms.
+- **Squares in squares,** from 537.6 km down to 16.8. Dice say whether a square is a land, sea, or falls apart in four. A land stays in its own
+  square, so no two can lie over each other. The middle of each lies on the grid of middles.
+- **Every world has one of about 50 km, some 6 km west of the city, and a continent of over 400 km behind it.** `SURE` in there has both.
+- **A square with something of the city or its jungle in it falls apart,** and the smallest stay sea. So those two lie where they always lay.
+- Of the smallest lands a third is a jungle. All others are wild land.
 
 ## The jungle
 
@@ -118,8 +131,10 @@ lists for the card. The page only puts them there, two in a picture at most.
 
 ## For a big land, and for a second city
 
-- `Shelter` in `play/sea.ts` files all shores of a land at once, when somebody first sails there. `Lands.at` asks one land after the other.
-  Fine for a few small ones. Measure both for a coast of 400 km.
+- **A land with a long coast answers `offShore`:** how many metres out of its shore a spot is. Without it `Shelter` in `play/sea.ts` files all its
+  shores when somebody first sails there: 180 ms for a coast of 400 km, and then 0.6 ms for each new spot.
+- **How many lands there are makes no difference.** `Lands.at` has them filed by squares of 67.2 km, so it asks one or two: 26 ns with 2 lands and
+  with 36.
 - The view keeps of each land on the screen its hills, how it looks from far away, and the pieces. What was not on the screen for 120
   pictures goes, a whole land too. `Shores` in `draw/viewstate.ts` has them.
 - The game still goes through lists of the whole city in every step, also when everybody is on another land: the big ships, the haulers, the

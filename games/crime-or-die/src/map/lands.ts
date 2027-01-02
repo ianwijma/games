@@ -73,6 +73,11 @@ export class KnownLand {
     const { middle } = this.land;
     return this.maker.soil(this.land, this.plan, x - middle.x, y - middle.y);
   }
+  /** Metres out of its shore, 0 or less inside of it. Null: this land does not say, and only has its `shores`. */
+  offShore(x: number, y: number): number | null {
+    const { middle } = this.land;
+    return this.maker.offShore?.(this.land, this.plan, x - middle.x, y - middle.y) ?? null;
+  }
   /** How high the ground is there. */
   high(x: number, y: number): number {
     const { middle } = this.land;
@@ -134,10 +139,15 @@ export class KnownLand {
   }
 }
 
+/** Metres of a square in which the lands are filed: the smallest ones take up to four of them, and a continent some tens. */
+const FILED = 67_200;
+
 export class Lands {
   readonly all: KnownLand[] = [];
   /** The square of how many metres from the middle of the city there is none of them yet. Most people are in there, and that is one look. */
   private free = Infinity;
+  /** Of every square of `FILED` metres the lands that reach into it, in the order in which they joined. So it asks one or two, never all. */
+  private readonly filed = new Map<number, KnownLand[]>();
 
   /** One more land in this world. Whoever makes a world does this on every device, before anybody is close to it. */
   join(land: Land, maker: LandMaker): KnownLand {
@@ -148,12 +158,22 @@ export class Lands {
     const { middle, reach } = land;
     const far = Math.max(0, Math.sqrt(middle.x * middle.x + middle.y * middle.y) - reach);
     this.free = Math.min(this.free, far * far);
+    const cell = (v: number) => Math.floor(v / FILED);
+    for (let i = cell(middle.x - reach); i <= cell(middle.x + reach); i++) {
+      for (let j = cell(middle.y - reach); j <= cell(middle.y + reach); j++) {
+        const own = this.filed.get(squareKey(i, j));
+        if (own) own.push(known);
+        else this.filed.set(squareKey(i, j), [known]);
+      }
+    }
     return known;
   }
   /** The one that somebody is on, or in the water of. Null: that is the city, or the sea. */
   at(x: number, y: number): KnownLand | null {
     if (x * x + y * y < this.free) return null;
-    for (const known of this.all) {
+    const near = this.filed.get(squareKey(Math.floor(x / FILED), Math.floor(y / FILED)));
+    if (!near) return null;
+    for (const known of near) {
       const { middle, reach } = known.land;
       const [dx, dy] = [x - middle.x, y - middle.y];
       if (dx * dx + dy * dy <= reach * reach) return known;

@@ -9,6 +9,7 @@ import { GRAIN } from "../middle";
 import { hash } from "../num";
 import { sizeOf } from "../plants";
 import type { City } from "../types";
+import { inlandAt } from "./coast";
 import { groundOf } from "./flat";
 import { CELLS, HALF } from "./net";
 import { type JunglePlan, liesAt, planOf } from "./plan";
@@ -48,6 +49,7 @@ export const jungleMaker: LandMaker<JunglePlan> = {
   levels: LEVELS,
   plan: planOf,
   soil: (land, plan, x, y) => liesAt(land, plan, x, y).soil,
+  offShore: (_, { coast }, x, y) => -inlandAt(coast, x, y),
 
   /** All of it on the net of the plan. You see it from so far away, or for a moment where a piece is not ready. */
   far(land, plan): LandPart {
