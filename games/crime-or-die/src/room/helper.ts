@@ -7,6 +7,7 @@
  * - **After a mistake it is replaced too:** nobody knows what it still holds.
  * - **It goes** when no screen uses it any more, and on a phone as soon as somebody plays: see `plays`.
  */
+import type { LandHelp } from "../draw/landhelp";
 import type { Answer, FromWorker, Job, ToWorker } from "./cityworker";
 
 /** A dropped job has so long to stop, ms. A cold helper costs about as much, and a step of a normal city takes less than 200. */
@@ -66,13 +67,19 @@ export class Helper {
 
   /**
    * The city is there, and somebody plays in it. A phone needs the memory for that, so there it goes as soon as it has nothing to do. The next
-   * job gets another one, that stays until somebody says this again. Is there work for it while they play, then this is the place to let it stay.
+   * job gets another one, that stays until somebody says this again: who is close to a land beside the city does that when they left it.
    */
   plays() {
     if (!matchMedia("(pointer: coarse)").matches) return;
     this.goes = true;
     this.next();
   }
+
+  /** For a picture (`Shores.help`): it asks for the lands beside its city here. */
+  readonly lands: LandHelp = {
+    ask: (job, hears, fails) => this.ask(job, hears, fails),
+    rests: () => this.plays(),
+  };
 
   private drop(asked: Asked) {
     if (asked.dropped) return;

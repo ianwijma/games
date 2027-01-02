@@ -2,7 +2,7 @@
  * The lands of a world beside its city, and what the rules ask of them. What a land is: see `land.ts`. Everybody here asks with a place in
  * the world, and only what is close by answers: how many lands there are makes no difference for who is on one of them.
  */
-import { jungleBy, jungleMaker } from "./jungle/jungle";
+import { JUNGLE, jungleBy, jungleMaker } from "./jungle/jungle";
 import {
   type Land,
   type LandMaker,
@@ -31,17 +31,42 @@ export interface Trunk {
 /** The trunks of so many squares stay known. Somebody who walks has four at most round them, and the host has everybody. */
 const KEEPS = 96;
 
+/**
+ * The plans that were made on this page, the last ones. The owner's device has its city twice, once for the town and once for the picture, and
+ * a worker can make one too: each of them is made once.
+ */
+const PLANS = new Map<string, LandPlan>();
+const PLANS_KEPT = 4;
+
 /** One of them, with its plan from the moment that somebody asks for it. */
 export class KnownLand {
   private made: LandPlan | null = null;
+  private readonly name: string;
   private readonly stand = new Map<number, readonly Trunk[]>();
   constructor(
     readonly land: Land,
     private readonly maker: LandMaker,
-  ) {}
+  ) {
+    this.name = `${land.key} ${land.seed} ${land.middle.x} ${land.middle.y}`;
+  }
   get plan(): LandPlan {
-    this.made ??= this.maker.plan(this.land);
-    return this.made;
+    if (!this.made && !this.isPlanned) this.takes(this.maker.plan(this.land));
+    return this.made as LandPlan;
+  }
+  /** Whether `plan` costs nothing any more. */
+  get isPlanned(): boolean {
+    this.made ??= PLANS.get(this.name) ?? null;
+    return this.made !== null;
+  }
+  /** Its plan from a worker. It is the same one as this page would make, so who asked before it came has nothing else. */
+  takes(plan: LandPlan) {
+    if (this.isPlanned) return;
+    this.made = plan;
+    for (const first of PLANS.keys()) {
+      if (PLANS.size < PLANS_KEPT) break;
+      PLANS.delete(first);
+    }
+    PLANS.set(this.name, plan);
   }
   /** What lies there. Null: open sea. */
   soil(x: number, y: number): Soil | null {
@@ -135,10 +160,28 @@ export class Lands {
     }
     return null;
   }
-  /** How high the ground is there. 0 when there is none of them. */
+  /**
+   * A worker makes their plans for who draws them. Until such a plan is there nothing of that land is in the picture, and `high` does not make
+   * the plan after all.
+   */
+  waits = false;
+  /** How high the ground is there, for who draws something on it. 0 when there is none of them. */
   high(x: number, y: number): number {
-    return this.at(x, y)?.high(x, y) ?? 0;
+    const known = this.at(x, y);
+    return !known || (this.waits && !known.isPlanned) ? 0 : known.high(x, y);
   }
+}
+
+/**
+ * Who makes the land with that name, for a worker: that has no city, and is told which land it is about. Null: a worker does not know it, and
+ * who wants something of it makes that themselves. The jungle is not ready, so a release does not have it: the bundler takes what is inside this
+ * `if` out there, and the code of the jungle with it. Not what stands beside the check: with `&& key === JUNGLE` its name was in a release.
+ */
+export function makerOf(key: string): LandMaker | null {
+  if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1") {
+    return key === JUNGLE ? jungleMaker : null;
+  }
+  return null;
 }
 
 const ALL = new WeakMap<object, Lands>();
@@ -150,7 +193,7 @@ export function landsOf(city: object): Lands {
   if (!lands) {
     lands = new Lands();
     ALL.set(city, lands);
-    // The jungle is not ready, so a release does not have it. The bundler takes this line out there, and the code of the jungle with it.
+    // Not in a release either: see `makerOf`.
     if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && isCity(city)) {
       lands.join(jungleBy(city), jungleMaker);
     }
