@@ -6,7 +6,7 @@ import { inBox, STEP } from "../../drive/car";
 import { blast, hasHeft } from "../../drive/heft";
 import { isBoat, isCargo, TRAMCAR } from "../../drive/vehicles";
 import { LOUD, PANIC } from "../../people/arms";
-import { AFLOAT, BELOW, levelAt } from "../afloat";
+import { AFLOAT, BELOW } from "../afloat";
 import { isSoldier, isTank } from "../army";
 import { type Bang, BOOM, bangOf } from "../bang";
 import { boxesOf } from "../boxes";
@@ -117,13 +117,15 @@ export function burst(
   const own = car ? undefined : (by ?? undefined);
   // Of the army: it leaves their own soldiers and what they drive alone, or one rocket would be the end of a squad.
   const theirs = !car && by?.police === true;
-  town.show({ kind: "blast", x, y, h, size: pushes }, car ?? undefined, own);
+  // A boat right beside a bridge lies below it too: the water does (decision 600). Every page hears this height, and no other one.
+  const isBelow = car !== null && isBoat(car) && town.flow.decks.near(x, y, pushes).length > 0;
+  const here = { x, y, h: isBelow ? BELOW : h };
+  town.show({ kind: "blast", ...here, size: pushes }, car ?? undefined, own);
   const away = (px: number, py: number): [number, number, number] => {
     const [dx, dy] = [px - x, py - y];
     const far = Math.hypot(dx, dy) || 1;
     return [dx / far, dy / far, far];
   };
-  const here = { x, y, h: car ? levelAt(car, h) : h };
   /** The deck of a bridge lies in between, so nothing happens there (decision 600). Asked last: most of it is too far away. */
   const isShut = (to: { x: number; y: number }, high: number) =>
     town.floors.keepsApart(here, { x: to.x, y: to.y, h: high });
@@ -165,7 +167,7 @@ export function burst(
     const [nx, ny, middle] = away(c.x, c.y);
     // Of something long the end can be close by.
     const far = Math.max(0, middle - Math.max(0, c.long / 2 - 2.5));
-    if (far > pushes || isShut(c, levelAt(c))) continue;
+    if (far > pushes || isShut(c, isBoat(c) ? BELOW : c.h)) continue;
     // What has springs goes up on the side of the blast, and over when it is close.
     if (hasHeft(c)) blast(c, x, y, pushes);
     else {
