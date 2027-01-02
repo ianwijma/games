@@ -4,6 +4,7 @@
  */
 import { GameError } from "@games/game";
 import { defineHostTools } from "@games/realtime";
+import { landsOf } from "../map/lands";
 import { MOST_HEAT } from "../play/law";
 import { isBag } from "../room/checks";
 import type { LiveCity } from "../room/city";
@@ -13,6 +14,7 @@ import type { Head } from "../room/head";
 import { bank } from "../room/run";
 import type { TownEvent } from "../room/wire";
 import { CARS, LEFTS, MOST_CASH, SKIES } from "./lists";
+import { TEST_LAND, TO_TEST_LAND, testMaker } from "./testland";
 
 /** Metres from the middle of somebody to the middle of the car they get. */
 const BESIDE = 3.2;
@@ -53,6 +55,10 @@ export const tools = defineHostTools<Head, TownEvent, Scratch>({
         }
         city.town.police.reported(v.hero, false);
         return { note: `${who} called the police themselves` };
+      }
+      case "land": {
+        landsOf(city.city).join(TEST_LAND, testMaker);
+        return { note: `${who} went to a land far away. ${TO_TEST_LAND}` };
       }
       case "bank":
       case "left": {

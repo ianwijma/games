@@ -19,6 +19,9 @@ export const TEST_LAND: Land = {
   ...{ middle: { x: 360 * GRAIN, y: 0 }, reach: 880 },
 };
 
+/** The button that brings somebody there. `scripts/check-test-tools.mjs` looks for these words: a release may not have them. */
+export const TO_TEST_LAND = "Test land, 302 km away";
+
 interface TestPlan extends LandPlan {
   /** Metres from the middle to the water line, all round in equal turns. */
   readonly edge: Float64Array;

@@ -2,6 +2,7 @@
 import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { landsOf } from "../map/lands";
 import type { LiveCity } from "../room/city";
 import { hourAt, weatherIn } from "../room/clock";
 import { type Config, tidyConfig } from "../room/config";
@@ -12,6 +13,7 @@ import { weatherAt } from "../sky/weather";
 import { tools } from "./host";
 import { CARS, HOURS, MOST_CASH, SKIES } from "./lists";
 import { pageTools } from "./page";
+import { TEST_LAND } from "./testland";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -101,6 +103,16 @@ describe("cheats", () => {
     }
     expect(await ask(0, "car", { car: "tramcar" })).toBe("refused");
     expect(await ask(0, "car", { car: "spaceship" })).toBe("refused");
+  });
+
+  test("the owner's device knows the test land from the moment that somebody goes there", async () => {
+    const { middle } = TEST_LAND;
+    const wet = () => city.town.ground.at(middle.x, middle.y).water;
+    expect(wet()).toBe(true);
+    expect(await ask(1, "land", {})).toBe("accepted");
+    expect(wet()).toBe(false);
+    expect(await ask(0, "land", {})).toBe("accepted");
+    expect(landsOf(city.city).all.length).toBe(1);
   });
 
   test("a save keeps the clock and the sky, and a release puts them back", async () => {
