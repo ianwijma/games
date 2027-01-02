@@ -13,14 +13,15 @@ import { partsOf } from "../level/steps";
 import { generate, stepsOf } from "../map/generate";
 import type { Settings } from "../map/settings";
 import type { Step } from "../map/types";
-import { keepCity, keptCity } from "./levels";
+import { keepCity, keepShown, keptCity } from "./levels";
 
 /**
  * `with`: what the page gets along with the city, so it does not have to make that itself. "lists" is all that `CityView.adds` takes, for who
- * draws it. "harbours" is only what `withQuays` takes.
+ * draws it. "harbours" is only what `withQuays` takes. `shown`: the lobby shows this city, so its file is kept behind the last part, and Start
+ * opens that. It needs a `with`.
  * `rough`: also the rough coasts, before all else: see `generate`. Not when the city comes out of a file, because then all of it is there as soon.
  */
-type Make = { make: Settings; with?: "lists" | "harbours"; rough?: true };
+type Make = { make: Settings; with?: "lists" | "harbours"; shown?: true; rough?: true };
 type Open = { open: Blob };
 /** First the level, and then what goes along with each step that `stepsOf` makes of its city. */
 type OpenToDraw = { open: Blob; with: "lists" };
@@ -71,7 +72,10 @@ function buffersIn(value: unknown, out: ArrayBuffer[] = []): ArrayBuffer[] {
   return out;
 }
 
-async function make({ make: settings, with: more, rough }: Make, { says, goesOn, ms }: Turn) {
+async function make(
+  { make: settings, with: more, shown, rough }: Make,
+  { says, goesOn, ms }: Turn,
+) {
   // Did this device keep that city, then it comes out of its file. Who asks sees no difference, only that it is quick.
   const kept = await keptCity(settings);
   const parts = kept ? partsOf(kept.city) : generate(settings, { rough });
@@ -95,6 +99,7 @@ async function make({ make: settings, with: more, rough }: Make, { says, goesOn,
     extra += ms() - made;
     if (!(await goesOn())) return;
   }
+  if (shown && !kept && lister.city) await keepShown(settings, lister.city, goesOn);
 }
 
 /** What goes along with every step of a city that the page has already. */

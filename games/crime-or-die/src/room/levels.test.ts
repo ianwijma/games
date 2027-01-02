@@ -3,12 +3,13 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { packLevel } from "../level/index";
+import { mapPart } from "../level/mapparts";
 import { generate, makeCity } from "../map/generate";
 import { fromQuery, GENERATOR_VERSION, MAKER, toQuery } from "../map/link";
 import { harboursOf, piersOf, withQuays } from "../map/quays";
 import { defaults, MAP_SETTINGS, type Settings } from "../map/settings";
 import { LiveCity } from "./city";
-import { newSettings, tidyConfig } from "./config";
+import { newSettings, settingsOf, tidyConfig } from "./config";
 import { game } from "./game";
 import type { Head } from "./head";
 import { keptCityOf } from "./keptcity";
@@ -16,6 +17,7 @@ import {
   isOld,
   keepCity,
   keepLevel,
+  keepShown,
   keptCity,
   keptLevel,
   MOST_LEVELS,
@@ -113,6 +115,7 @@ describe("the cities a device keeps", () => {
     // As in a private window of some browsers.
     storage(undefined);
     expect(await keepLevel("ABCDEF", small(1))).toBe(false);
+    expect(await keepShown(settings, withQuays(city), goesOn, BUILD)).toBe(false);
     expect(await keptLevel("ABCDEF")).toBeNull();
   });
 
@@ -147,6 +150,59 @@ describe("the cities a device keeps", () => {
       const { city: bare } = must(await keptCity(settings, BUILD));
       expect(piersOf(withQuays(bare))).toEqual(own.piers);
     }
+  });
+
+  describe("the one that the lobby shows", () => {
+    const whole = withQuays(city);
+    const shown = (seed: string) => keepShown({ ...settings, seed }, whole, goesOn, BUILD);
+    const eight = Array.from({ length: MOST_LEVELS }, (_, k) => `${k}`);
+    /** Which of these seeds are here. */
+    const names = async () => {
+      const found: string[] = [];
+      for (const seed of ["a", "b", "old", ...eight]) {
+        if (await keptLevel(madeBy({ ...settings, seed }, BUILD))) found.push(seed);
+      }
+      return found;
+    };
+    const plays = (seed: string) => keepLevel(madeBy({ ...settings, seed }, BUILD), small(1));
+
+    test("opens as exactly that city, with its harbours beside it", async () => {
+      expect(await shown("old")).toBe(true);
+      const kept = must(await keptCity(settings, BUILD));
+      expect(kept.city).toEqual(city);
+      expect(kept.harbours).toEqual(harboursOf(whole));
+    });
+    test("has one place, and pushes out none that they played in", async () => {
+      for (const seed of eight) await plays(seed);
+      for (const seed of ["a", "b"]) expect(await shown(seed)).toBe(true);
+      expect(await names()).toEqual(["b", ...eight]);
+    });
+    test("becomes one of those when they play in it, as it is and not made again", async () => {
+      await shown("old");
+      let asked = 0;
+      const counts = async () => ++asked > 0;
+      expect(await keepCity(settings, city.code, counts, BUILD)).toBe(true);
+      expect(asked).toBe(0);
+      // The next seed in the lobby does not take its place any more.
+      await shown("a");
+      expect(await names()).toEqual(["a", "old"]);
+      expect(must(await keptCity(settings, BUILD)).harbours).toEqual(harboursOf(whole));
+      // And it counts as one of the eight: the last one goes when there are so many newer ones.
+      for (const seed of eight) await plays(seed);
+      expect(await names()).not.toContain("old");
+    });
+    test("is not kept when nobody waits for it, without a name for this code, or when it cannot be packed", async () => {
+      expect(await keepShown(settings, whole, async () => false, BUILD)).toBe(false);
+      expect(await keepShown(settings, whole, goesOn, null)).toBe(false);
+      const odd = { ...city, code: "ZZZZZZ" };
+      expect(await keepShown(settings, odd, goesOn, BUILD)).toBe(false);
+      expect(await names()).toEqual([]);
+    });
+    test("a broken one is thrown away", async () => {
+      await keepLevel(`lobby ${madeBy(settings, BUILD)}`, small(3));
+      expect(await keptCity(settings, BUILD)).toBeNull();
+      expect(await names()).toEqual([]);
+    });
   });
 
   test("it is found by how it was made, and never by anything else", async () => {
@@ -329,6 +385,18 @@ describe("a saved world", () => {
         expect(live.city.islands[0]?.buildings).toBe(ready.islands[0]?.buildings);
         expect(live.settings).toEqual(theirs);
       }
+    }
+  });
+
+  test("a new one opens from the city that the lobby showed, in both modes", async () => {
+    for (const mode of ["roam", "quota"] as const) {
+      const own = tidyConfig({ map: "One island", mode, seed: "old" });
+      // What the lobby asks for: see `WorldMap`. Here the city of a tiny map goes under that name.
+      const asked = mapPart(settingsOf(own, () => 0));
+      expect(await keepShown(asked, withQuays(city), goesOn, BUILD)).toBe(true);
+      const ready = await opened({ t: "start", config: own, seed: 41 }, newSettings(own, 41));
+      expect(must(ready).code, mode).toBe(city.code);
+      takeReady(newSettings(own, 41));
     }
   });
 

@@ -1,10 +1,11 @@
 "use client";
 /**
  * The small map in the World part of the lobby (row 294): the real city of the settings that are picked, seen as a street
- * map. Every device makes it itself, in the background, and draws the last one until the next is there.
+ * map. Every device makes it itself, in the background, and draws the last one until the coasts of the next are there.
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { BigMap } from "../draw/bigmap";
+import { type Coasts, drawCoasts } from "../draw/coastmap";
 import { Squares } from "../draw/squares";
 import { mapPart } from "../level/mapparts";
 import { warningFor } from "../level/weight";
@@ -29,40 +30,50 @@ const onPhone = () => matchMedia("(pointer: coarse)").matches;
 function useCity(
   settings: Settings | null,
   waits: boolean,
-): { city: City | null; busy: boolean; failed: boolean } {
+): { city: City | null; coasts: Coasts | null; isOld: boolean; busy: boolean; failed: boolean } {
   const [city, setCity] = useState<City | null>(null);
+  /** Those of the city that is being made, until that one is there: first the rough ones, and then as they will be. `of`: its settings. */
+  const [first, setFirst] = useState<{ of: Settings; coasts: Coasts } | null>(null);
   const [state, setState] = useState<"busy" | "done" | "failed">("busy");
   /** The settings that were tried last, once it is known how that went. */
   const tried = useRef<Settings | null>(null);
+  /** Drops the last job. Once its city is here that only stops the file of it. */
+  const last = useRef(() => {});
   useEffect(() => helper.stay(), []);
   useEffect(() => {
     if (!settings || waits || tried.current === settings) return;
+    last.current();
     tried.current = null;
     setState("busy");
-    let drop = () => {};
     const timer = setTimeout(() => {
       const parts = new Assembly();
-      drop = helper.ask(
-        { make: settings, with: "harbours" },
+      last.current = helper.ask(
+        { make: settings, with: "harbours", shown: true, rough: true },
         ({ step, given }) => {
           const whole = parts.add(step);
+          if (step.type === "coast") setFirst({ of: settings, coasts: step });
           if (!whole) return;
           tried.current = settings;
           setCity(withQuays(whole, given?.harbours));
+          setFirst(null);
           setState("done");
         },
         () => {
           tried.current = settings;
+          setFirst(null);
           setState("failed");
         },
       );
     }, PAUSE);
     return () => {
       clearTimeout(timer);
-      drop();
+      // Is the city here, then the helper keeps its file now. At Start that goes on: the game opens it.
+      if (tried.current !== settings) last.current();
     };
   }, [settings, waits]);
-  return { city, busy: state === "busy", failed: state === "failed" };
+  const [busy, failed] = [state === "busy", state === "failed"];
+  const isOld = failed || (busy && first?.of !== settings);
+  return { city, coasts: first?.coasts ?? null, isOld, busy, failed };
 }
 
 /** The whole map maker, only for who opens it: it is a page of its own. */
@@ -106,14 +117,15 @@ export function WorldMap({ config, onChange, disabled, roomMeta }: LobbyPart) {
   const [open, setOpen] = useState(false);
   // A saved world keeps its city, and only the owner makes one.
   const mine = !disabled && config.goesOn === "";
-  const { city, busy, failed } = useCity(heavy || seed === "" ? null : settings, open && mine);
+  const wants = heavy || seed === "" ? null : settings;
+  const { city, coasts, isOld, busy, failed } = useCity(wants, open && mine);
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const el = canvas.current;
     const c = el?.getContext("2d");
-    if (!el || !c || !city) return;
-    const big = new BigMap(city, new Squares(city));
+    if (!el || !c || !(coasts || city)) return;
+    const big = !coasts && city && new BigMap(city, new Squares(city));
     let next = 0;
     const draw = () => {
       const [wide, high] = [el.clientWidth, el.clientHeight];
@@ -121,6 +133,8 @@ export function WorldMap({ config, onChange, disabled, roomMeta }: LobbyPart) {
       const dense = Math.min(2, window.devicePixelRatio || 1);
       const [w, h] = [Math.round(wide * dense), Math.round(high * dense)];
       if (el.width !== w || el.height !== h) [el.width, el.height] = [w, h];
+      if (coasts) drawCoasts(c, [w, h], coasts);
+      if (!big) return;
       const { x0, y0, x1, y1 } = big.bounds;
       Object.assign(big.camera, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, height: Infinity });
       // Nobody is in it yet. A square or two at a time, so the page never waits.
@@ -136,7 +150,7 @@ export function WorldMap({ config, onChange, disabled, roomMeta }: LobbyPart) {
       cancelAnimationFrame(next);
       sizes.disconnect();
     };
-  }, [city]);
+  }, [city, coasts]);
 
   const word = heavy
     ? "This map is very big. It is made when you start."
@@ -147,7 +161,7 @@ export function WorldMap({ config, onChange, disabled, roomMeta }: LobbyPart) {
         : null;
   return (
     <>
-      <figure className="cod-lobby-map" data-old={busy || heavy || failed || undefined}>
+      <figure className="cod-lobby-map" data-old={isOld || heavy || undefined}>
         <canvas ref={canvas} role="img" aria-label={`Map of ${map}, seed ${seed}`} />
         {word && (
           <figcaption role="status" className="pill">
