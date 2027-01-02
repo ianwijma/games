@@ -230,6 +230,7 @@ Only at heat 1 and 2 (row 347).
 | What it costs | All cash on you, when you arrive at the station. Guns stay (row 135)                                          |
 | Afterwards    | In a cell in an orange suit, with heat 0. Walk out, or press "Go outside" (row 321)                           |
 | In the suit   | Only your fists, until you are outside (row 349)                                                              |
+| The day ends  | They let you go, also out of the back of their car. You are in the safehouse that night, as everybody         |
 
 ## In a station (row 322)
 

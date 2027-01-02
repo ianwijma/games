@@ -381,9 +381,12 @@ export class LiveCity {
   ownCar(place: number): Loose | null {
     return this.town.loose.find((c) => placeOf(c.from) === place) ?? null;
   }
-  /** The night begins: nobody is after anybody any more. */
+  /** The night begins: nobody is after anybody any more, and who sat in the back of a patrol car is out of it (issue 666). */
   rests() {
-    for (const v of this.guests.values()) this.town.police.forgives(v);
+    for (const v of this.guests.values()) {
+      this.town.police.forgives(v);
+      if (v.law.cuffs) v.freed();
+    }
   }
   keep(v: Visitor): Kept {
     const { car, rides } = v.hero;
