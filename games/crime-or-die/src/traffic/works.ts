@@ -4,6 +4,7 @@
  * follows from the clock and the map alone, as in `rounds.ts`: nobody keeps it up to date, everybody sees
  * the same, and what nobody looks at costs nothing.
  */
+import { finish } from "../map/bites";
 import type { Finder } from "../map/finder";
 import { hash, unit } from "../map/num";
 import { holder, type Poly, polyAt } from "../map/poly";
@@ -27,6 +28,8 @@ import {
 } from "./hooks";
 
 const CELL = 120;
+/** So many things on the map in one bite. */
+const BITE = 400;
 /** Metres that who works in a yard can be from the middle of it. */
 const STRAY = 30;
 
@@ -109,10 +112,12 @@ export class Works {
   /** Which way the wind goes, in radians: at night a crane hangs loose in it. Whoever draws it says so. */
   vane = 0.7;
 
+  /** `lays`: false is only for `inBites`, which puts everything in its place itself. */
   constructor(
     readonly city: City,
     private readonly finder: Finder,
     private readonly hollows: Hollows,
+    lays = true,
   ) {
     const first = known.get(city);
     if (first) {
@@ -127,7 +132,6 @@ export class Works {
       this.grounds = first.grounds;
       return;
     }
-    known.set(city, this);
     this.coasts = city.islands.map(({ shore }) => {
       const shape: Poly = { x: [], y: [], tag: [] };
       const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -140,11 +144,24 @@ export class Works {
       }
       return { isOn: holder(shape), box };
     });
+    if (lays) finish(this.lays());
+  }
+  /** The same as `new Works`, a bit at a time. */
+  static *inBites(city: City, finder: Finder, hollows: Hollows): Generator<void, Works> {
+    const own = new Works(city, finder, hollows, false);
+    if (!known.has(city)) yield* own.lays();
+    return own;
+  }
+
+  /** Puts everything in its place, for the first one of a city. */
+  private *lays(): Generator<void> {
+    const { city } = this;
     const all: Spot[] = [];
-    city.islands.forEach((island, n) => {
+    for (const [n, island] of city.islands.entries()) {
       this.lay(island);
       const { spots, spotKind } = island;
       for (let s = 0; s < spotKind.length; s++) {
+        if (s % BITE === 0) yield;
         const at = (k: number) => spots[s * SPOT_STRIDE + k] as number;
         const spot: Spot = {
           key: `spot:${n}:${s}`,
@@ -163,9 +180,10 @@ export class Works {
         if (list) list.push(spot);
         else this.spots.set(key, [spot]);
       }
-    });
+    }
     const gantries: Spot[] = [];
-    for (const s of all) {
+    for (const [k, s] of all.entries()) {
+      if (k % BITE === 0) yield;
       const seed = hash(city.thingSeed, Math.round(s.x), Math.round(s.y), 882);
       // Who is there is worked out when somebody comes close.
       const later = (make: () => void) => {
@@ -193,7 +211,9 @@ export class Works {
         later(() => this.around(s, seed, ["docker", "docker"], [4, 9], 0.7, false));
       }
     }
-    this.quays(gantries);
+    yield* this.quays(gantries);
+    // Only now: who is made in between works it out again, and never finds half of it. Then everybody keeps that one.
+    if (!known.has(city)) known.set(city, this);
   }
   private readonly later = new Map<string, (() => void)[]>();
 
@@ -336,10 +356,11 @@ export class Works {
   // --- The quay ---
 
   /** Cranes in pairs: the first takes a box off a tractor, the second puts one on. */
-  private quays(all: Spot[]) {
+  private *quays(all: Spot[]): Generator<void> {
     const left = new Set(all);
     for (const a of all) {
       if (!left.delete(a)) continue;
+      yield;
       const seed = hash(this.city.thingSeed, Math.round(a.x), Math.round(a.y), 883);
       // Along the quay, with the sea to the left or the right.
       const mate = [...left].find((b) => {

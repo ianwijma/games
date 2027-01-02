@@ -146,9 +146,9 @@ beforeAll(() => {
     Object.assign(this, { view: Object.assign(built, { look, trafficOf }) });
     (this as unknown as Inside).whole();
   });
-  vi.spyOn(RoomPage.prototype, "add").mockImplementation(function (this: RoomPage) {
+  vi.spyOn(RoomPage.prototype, "add").mockImplementation(function (this: RoomPage, _, __, then) {
     this.open(city);
-    return true;
+    then(true);
   });
   vi.spyOn(RoomPage.prototype, "dispose").mockImplementation(function (this: RoomPage) {
     this.view.stopPlay();

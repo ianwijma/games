@@ -3,6 +3,7 @@
  * `lots/rows.ts`, and what all of them share in `lots/works.ts`.
  */
 import { dressWaters } from "./banks";
+import { layGateRoads } from "./fieldedge";
 import { layHarbour } from "./harbour";
 import { crown, dressBuildings, givePlaces, openCasino } from "./lots/after";
 import { layRows, verge } from "./lots/rows";
@@ -37,6 +38,7 @@ export function buildLots(
   const coast = coasts[plan.index] as Coast;
   const sea = new Land(coasts, plan.index);
   dressShore(extras, settings, coast, bridges, waters, sea, plan.airport, w.dice(43));
+  layGateRoads(extras, coast, widths);
   layHarbour(extras, settings, coast, bridges, waters, sea, w.dice(44));
   dressWaters(extras, settings, ground, widths, sea, w.dice(48));
   const shorePaths = extras.pathCount;

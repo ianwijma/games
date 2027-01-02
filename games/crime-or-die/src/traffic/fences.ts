@@ -4,6 +4,7 @@
  * over. The numbers come from docs/crime-or-die/research/36-industry-and-harbour.md, section 5.
  */
 import type { FenceKind } from "../drive/fencekind";
+import { finish } from "../map/bites";
 import { type Finder, finderOf } from "../map/finder";
 import { type Poly, polyAt } from "../map/poly";
 import type { ZoneName } from "../map/settings";
@@ -46,6 +47,8 @@ export interface Fence {
 /** Metres of one panel, about. */
 const PANEL = 3;
 const CELL = 60;
+/** So many paths of the map in one bite. */
+const BITE = 1000;
 /** Metres from a fence to a building with a door it can stand before. */
 const REACH = 16;
 /** Panels between two openings that go too. */
@@ -93,12 +96,26 @@ export class Fences {
 
   private readonly openings = new Map<Fence, ReadonlySet<number>>();
 
+  /** `lays`: false is only for `inBites`, which puts them up itself. */
   constructor(
     private readonly city: City,
     private readonly finder: Finder = finderOf(city),
+    lays = true,
   ) {
-    city.islands.forEach(({ paths }, n) => {
+    if (lays) finish(this.lays());
+  }
+  /** The same as `new Fences`, a bit at a time. */
+  static *inBites(city: City): Generator<void, Fences> {
+    const own = new Fences(city, finderOf(city), false);
+    yield* own.lays();
+    return own;
+  }
+
+  private *lays(): Generator<void> {
+    const { city, finder } = this;
+    for (const [n, { paths }] of city.islands.entries()) {
       for (let i = 0; i < paths.kind.length; i++) {
+        if (i % BITE === 0) yield;
         const path = paths.kind[i] as number;
         if (!pathKinds.has(path)) continue;
         const line = standsAlong(polyAt(paths, i));
@@ -130,7 +147,7 @@ export class Fences {
           else this.cells.set(key, [f]);
         }
       }
-    });
+    }
   }
 
   /**
@@ -197,12 +214,15 @@ export class Fences {
 
 const known = new WeakMap<City, Fences>();
 /** The same for who plays and for who draws. */
-export function fencesOf(city: City): Fences {
-  let own = known.get(city);
-  if (!own) {
-    own = new Fences(city);
-    known.set(city, own);
-  }
+export const fencesOf = (city: City): Fences => finish(fencesInBites(city));
+/** The same, a bit at a time. */
+export function* fencesInBites(city: City): Generator<void, Fences> {
+  const old = known.get(city);
+  if (old) return old;
+  const made = yield* Fences.inBites(city);
+  // Somebody else can have asked for them in between. All of them look at the same ones.
+  const own = known.get(city) ?? made;
+  known.set(city, own);
   return own;
 }
 

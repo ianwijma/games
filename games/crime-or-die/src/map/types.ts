@@ -2,6 +2,7 @@
 import type { FarPart } from "./farparts";
 import type { PolySet } from "./poly";
 import { SPOT_GROUPS } from "./spots";
+import type { TownGate } from "./towngate";
 
 /** Road classes, also the tags on the edges of blocks. */
 export const ROAD = { none: 0, highway: 1, boulevard: 2, avenue: 3, street: 4 } as const;
@@ -71,7 +72,7 @@ export interface Coast {
   y: number;
   /** Points of the water line, as x, y pairs. */
   shore: Float32Array;
-  /** Per point of `shore`: a `SHORE` value. */
+  /** Per point of `shore`: a `SHORE` value, or `FIELD_EDGE`. */
   shoreKind: Uint8Array;
   /**
    * Points of the outer edge of the city, as x, y pairs; the same count and order as `shore`. The
@@ -89,6 +90,8 @@ export interface Coast {
   groynes: number[];
   /** An island without a bridge: what is on it, and the point of the shore where a ferry can lie. Not given: a normal island. */
   far?: { parts: FarPart[]; dock: number };
+  /** Only of a town in the middle of a land: where that comes in. `shore` is then the line where the land takes over, and not water. */
+  gates?: TownGate[];
 }
 
 /** Ground that lies on top of a lot or a block: alleys, paths and what is in a park. */

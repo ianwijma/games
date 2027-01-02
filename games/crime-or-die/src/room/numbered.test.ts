@@ -6,7 +6,6 @@
  * The city is a small one made by hand, with lines that are all as long as nothing else.
  */
 import { describe, expect, test } from "vitest";
-import { packLevel } from "../level/index";
 import { testCity } from "../level/testcity";
 import { codeOf } from "../map/code";
 import { withQuays } from "../map/quays";
@@ -16,7 +15,7 @@ import { homesOf } from "../play/homes";
 import { Rides } from "../traffic/rides";
 import { LiveCity } from "./city";
 import { game } from "./game";
-import { makeReady } from "./levels";
+import { putReady } from "./levels";
 import { readWorld } from "./saved";
 import { Page } from "./testroom";
 import { readNear } from "./wire";
@@ -177,11 +176,8 @@ describe("the number of a safehouse", () => {
     expect(begins).toEqual([0, 1, 2]);
   });
 
-  test("goes into a save, and the town that is loaded from it begins there", async () => {
-    // The city comes from its file, as one that this device kept: there are no settings that make it.
+  test("goes into a save, and the town that is loaded from it begins there", () => {
     const own = townOf();
-    const about = { name: "Crime or Die", settings: SETTINGS };
-    await makeReady((await packLevel(own, about)) as Uint8Array<ArrayBuffer>);
     const world = must(game.world);
     const starts = [0, 1, 2].map((place) => {
       const live = new LiveCity(own, SETTINGS, 100);
@@ -193,7 +189,10 @@ describe("the number of a safehouse", () => {
       expect(data.head.run.place).toBe(place);
       const saved = world.fromSave(data, {} as never);
       const { state } = must(world.rejoin)(saved, saved.head, { mode: "recover" } as never);
+      // The city is there already, as one that this device kept: there are no settings that make it.
+      putReady(SETTINGS, own);
       const again = world.create({ config, seed: 5, save: state.world });
+      expect(again.city.code).toBe(own.code);
       const home = must(HOMES[place]);
       expect(again.home, `home ${place}`).toEqual(again.town.ground.pavement(home.x, home.y));
       return [again.place, again.home.x, again.home.y].join(" ");

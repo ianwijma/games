@@ -43,12 +43,12 @@ function useCity(
     const timer = setTimeout(() => {
       const parts = new Assembly();
       drop = helper.ask(
-        { make: settings },
-        ({ step }) => {
+        { make: settings, with: "harbours" },
+        ({ step, given }) => {
           const whole = parts.add(step);
           if (!whole) return;
           tried.current = settings;
-          setCity(withQuays(whole));
+          setCity(withQuays(whole, given?.harbours));
           setState("done");
         },
         () => {

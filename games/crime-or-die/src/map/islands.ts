@@ -2,6 +2,8 @@
 import { flatten, siteFor } from "./airport";
 import { RAYS } from "./coast";
 import { endOf, farPlans } from "./farislands";
+import { heldAt, towards } from "./fieldedge";
+import { INLAND_PLACES } from "./inland";
 import { planRoads } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
 import type { Route } from "./onplan";
@@ -284,7 +286,7 @@ export function layIslands(
       i < big
         ? shape(settings, seed, i, size, -1)
         : shape(settings, seed, i, tiny * rng.range(0.75, 1.3), themeOf(seed, i));
-    plan.name = islandName(rng, taken);
+    plan.name = islandName(rng, taken, plan.gates && INLAND_PLACES);
     plans.push(plan);
   }
   const water = numberOf(settings, "water-between");
@@ -316,6 +318,8 @@ export function layIslands(
   }
 
   for (const plan of plans) {
+    // A road of the land comes in at a gate, as a bridge does at the coast.
+    for (const g of plan.gates ?? []) anchorAt(plan, towards(g, plan.x, plan.y).angle, g.road);
     plan.roads = planRoads(settings, plan, seeds.roads);
     plan.routes = routesFor(settings, plan, plan.roads, seeds.roads, widths);
     // After the rivers, so no town lies in the water. Before the airport and the hills: they stay away.
@@ -349,10 +353,14 @@ export function layIslands(
   const rail = railway ? [overSea(railway, (x, y) => [x, y])] : [];
   plans.push(...farPlans(settings, plans, [...lanes, ...rail], seed, taken));
   for (const plan of plans) plan.hill = planHill(settings, plan, seeds.hills);
-  const warp = flatten(
+  const straight = flatten(
     wind(settings, bent, plans, seeds.hills),
     plans.flatMap((p) => (p.airport ? [p.airport] : [])),
     numberOf(settings, "road-bend"),
+  );
+  const warp = heldAt(
+    straight,
+    plans.flatMap((p) => p.gates ?? []),
   );
   const { own: terrain, whole } = makeTerrain(settings, plans, warp, seeds.hills);
 
@@ -415,7 +423,7 @@ export function layIslands(
       sand[i] = ((sand[i] as number) * room) / both;
       rock[i] = ((rock[i] as number) * room) / both;
     }
-    const { index, name, theme, x, y, far } = plan;
+    const { index, name, theme, x, y, far, gates } = plan;
     const groynes = coast.groynes.map((ray) => Math.round(ray / step) % points);
     // A river that comes out in the harbour leaves a quay on both sides of its mouth.
     const parts = plan.routes.flatMap((r) =>
@@ -443,6 +451,7 @@ export function layIslands(
       return left;
     });
     const edge = { shore, shoreKind, city, sand, rock, drop, quays: open, groynes };
+    if (gates) return { index, name, theme, x, y, ...edge, gates };
     if (!far) return { index, name, theme, x, y, ...edge };
     const dock = Math.round((far.dock / TAU) * points) % points;
     return { index, name, theme, x, y, ...edge, far: { parts: far.parts, dock } };

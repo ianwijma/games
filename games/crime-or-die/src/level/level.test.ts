@@ -3,10 +3,13 @@ import { codeOf } from "../map/code";
 import { makeCity } from "../map/generate";
 import { MAKER } from "../map/link";
 import { PRESETS } from "../map/presets";
+import { type Harbours, harboursOf, withQuays } from "../map/quays";
 import { defaults, type Settings, ZONES } from "../map/settings";
+import { FIELD_EDGE } from "../map/towngate";
 import type { City, Island } from "../map/types";
 import { LevelError, type Trouble } from "./error";
 import { type Level, levelFile, openLevel, packLevel, START } from "./level";
+import { mapPart } from "./mapparts";
 import { LIST_NAMES, NAMES, type Names, renumber } from "./names";
 import { fromBytes, KINDS, type Kind, type Numbers, strideOf, toBytes } from "./numbers";
 import { testCity } from "./testcity";
@@ -74,6 +77,33 @@ describe("a level file", () => {
     expect(level.settings).toEqual(settings);
   });
 
+  test("its harbours are those of the map that was made", async () => {
+    const level = await openLevel(await packLevel(dusk, { name: "x", settings: {} }));
+    const [made, opened] = [withQuays(dusk), withQuays(level.city)];
+    expect(difference(made, opened)).toBeNull();
+    const all = (city: City) => {
+      const { added, ...rest } = harboursOf(city) as Harbours;
+      // As a list: a `Map` has no keys that `difference` sees.
+      return { ...rest, added: [...added] };
+    };
+    expect(all(made).quays.length).toBeGreaterThan(0);
+    expect(all(made).added.length).toBeGreaterThan(0);
+    expect(difference(all(made), all(opened))).toBeNull();
+  });
+
+  test("only the settings of the map decide which one it is", () => {
+    const settings = settingsOf("Dusk City");
+    const ofMap = mapPart(settings);
+    const others = Object.entries(settings).filter(([name]) => !(name in ofMap));
+    expect(others.length).toBeGreaterThan(5);
+    const changed = others.map(([name, v]) => [
+      name,
+      typeof v === "number" ? v + 1 : typeof v === "boolean" ? !v : `not ${v}`,
+    ]);
+    const city = makeCity({ ...ofMap, ...Object.fromEntries(changed) });
+    expect(difference(dusk, city)).toBeNull();
+  });
+
   test("those maps have several islands and every kind of transit", () => {
     expect(dusk.islands.length).toBeGreaterThan(2);
     const systems = new Set(dusk.islands.flatMap((i) => i.transit.lines.map((l) => l.system)));
@@ -92,6 +122,18 @@ describe("a level file", () => {
     const city = testCity();
     (city.islands[0] as Island).spots[0] = 99;
     await expect(packLevel(city, { name: "Changed", settings: {} })).rejects.toThrow(LevelError);
+  });
+
+  test("a town in the middle of a land cannot be saved, and says so", async () => {
+    const city = testCity();
+    const island = city.islands[0] as Island;
+    island.gates = [{ kind: "road", x: 0, y: 900, road: 1 }];
+    const about = { name: "Inland", settings: {} };
+    await expect(packLevel(city, about)).rejects.toThrow("A town in the middle of a land");
+    // Without that the edge alone is enough to stop it: no file has a name for that number.
+    delete island.gates;
+    island.shoreKind.fill(FIELD_EDGE);
+    await expect(packLevel(city, about)).rejects.toThrow(LevelError);
   });
 
   test.each([

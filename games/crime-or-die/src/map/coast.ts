@@ -26,7 +26,7 @@ export interface Shoreline {
   /** From the centre to the water, and to the outer edge of the city. */
   water: Float64Array;
   road: Float64Array;
-  /** A `SHORE` value. */
+  /** A `SHORE` value, or `FIELD_EDGE`. */
   kind: Uint8Array;
   /** Sand at the water, and rock behind it or at the water itself. */
   sand: Float32Array;
@@ -57,7 +57,7 @@ const wrap = (i: number): number => ((i % RAYS) + RAYS) % RAYS;
 const angleOf = (ray: number): number => (wrap(ray) / RAYS) * TAU;
 
 /** A running average round the island, `half` rays to both sides, a few times over. */
-function blur(values: Float64Array, half: number, times: number): Float64Array {
+export function blur(values: Float64Array, half: number, times: number): Float64Array {
   let now = values;
   const n = values.length;
   for (let t = 0; t < times && half > 0; t++) {

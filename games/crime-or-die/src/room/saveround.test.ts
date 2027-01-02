@@ -5,14 +5,12 @@
  * **The order of the fields is a part of the save.** Nothing reads it, but then nobody has to find out whether that is true.
  */
 import type { SaveContext } from "@games/game";
-import { beforeAll, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { NOTHING_WANTED } from "../features/dealers/rules-wanted";
 import { NO_JOBS } from "../features/jobs/types";
-import { packLevel } from "../level/index";
 import { testCity } from "../level/testcity";
 import { fromQuery, MAKER, toQuery } from "../map/link";
-import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
 import { homesOf } from "../play/homes";
@@ -22,7 +20,7 @@ import { seedOf } from "./cities";
 import { LiveCity } from "./city";
 import { game, lobbyOf } from "./game";
 import type { Gone, Head } from "./head";
-import { makeReady } from "./levels";
+import { putReady } from "./levels";
 import oldsave from "./oldsave.json";
 import { newRun } from "./run";
 import type { SavedWorld } from "./saved";
@@ -515,12 +513,8 @@ describe("a world of another release", () => {
   });
 });
 
-/** The city comes out of a file, as one that this device kept. That is quick, and to make a real one takes seconds. */
+/** The city is there already, as one that this device kept. That is quick, and to make a real one takes seconds. */
 describe("the city of a save", () => {
-  beforeAll(async () => {
-    const about = { name: "Crime or Die", settings: defaults() };
-    await makeReady((await packLevel(twoHomes(), about)) as Uint8Array<ArrayBuffer>);
-  });
   /** What `rejoin` made of the save of a round in it goes to the worker, and that makes the city. */
   function loads(
     more: { again?: boolean; moved?: boolean; fresh?: Head } = {},
@@ -538,6 +532,7 @@ describe("the city of a save", () => {
     const map = toQuery(day.live.settings, { changedOnly: true });
     const save = { head: { ...head, map, code: twoHomes().code }, world: own, ...more };
     const config = game.defaultConfig;
+    putReady(day.live.settings, twoHomes());
     return { day, live: world.create({ config, seed: 1, save: save as never }) };
   }
 

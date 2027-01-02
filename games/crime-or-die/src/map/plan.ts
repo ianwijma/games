@@ -4,6 +4,7 @@ import type { FarPart } from "./farparts";
 import { TAU } from "./num";
 import type { Hill, RoadPlan, Route, Site, Town } from "./onplan";
 import { numberOf, type Settings } from "./settings";
+import type { TownGate } from "./towngate";
 
 /** A road from the centre to the coast at this angle, because a bridge lands there. */
 export interface Anchor {
@@ -32,6 +33,8 @@ export interface Plan extends Sides {
   towns: Town[];
   /** An island without a bridge: what is on it, and on which side the ferry lies, as an angle. See `farislands.ts`. */
   far?: { parts: FarPart[]; dock: number };
+  /** Only of a town in the middle of a land: where that comes in. See `fieldedge.ts`. */
+  gates?: TownGate[];
 }
 
 export function rayAt(rays: ArrayLike<number>, angle: number): number {

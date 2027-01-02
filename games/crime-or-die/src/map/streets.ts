@@ -2,6 +2,7 @@
 import { cutOut, middleOf, onMap } from "./airport";
 import { pickStation } from "./busstation";
 import { layDistricts } from "./districts";
+import { zoneLabel } from "./inland";
 import type { Layout } from "./islands";
 import { makeNetwork } from "./network";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
@@ -23,7 +24,16 @@ import {
 } from "./poly";
 import { halfWay, railsIn } from "./railway";
 import { cutAlong, toWater } from "./rivers";
-import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
+import {
+  AIRPORT,
+  numberOf,
+  PARKS,
+  type Settings,
+  SUBURBS,
+  ZONE_LABELS,
+  ZONES,
+  type ZoneName,
+} from "./settings";
 import { THEMES } from "./themes";
 import { BELT } from "./towns";
 import { layTransit } from "./transit";
@@ -180,8 +190,10 @@ function zoneOf(
   give(5, share(5), port);
   give(6, share(6), (c) => turn(c.angle, plan.leisure) * 0.6 + (1 - c.far) * 1.8);
   // The land begins where the city stops: as far from the centre as can be, and rather in the hills.
-  // What lies round the towns is a part of it.
-  hand(free, 7, (total * share(7)) / 100 - belt, (c) => hills(c) * 0.5 + (1 - c.off / most) * 1.4);
+  // What lies round the towns is a part of it. Without a sea it lies all round, so there it is the way to the edge that counts.
+  hand(free, 7, (total * share(7)) / 100 - belt, (c) =>
+    plan.gates ? 1 - c.far : hills(c) * 0.5 + (1 - c.off / most) * 1.4,
+  );
   give(
     PARKS,
     share(PARKS) * 0.5,
@@ -452,7 +464,8 @@ export function layStreets(
   const [nx, ny] = warp(plan.x, plan.y - edge(TAU * 0.75) * 1.0);
   const labels: Label[] = [{ text: plan.name, x: nx, y: ny, big: true }];
   for (const { name, zone, theme, x, y } of districts) {
-    const about = THEMES[theme]?.name ?? ZONE_LABELS[ZONES[zone] as (typeof ZONES)[number]];
+    const about =
+      THEMES[theme]?.name ?? zoneLabel(ZONES[zone] as ZoneName, plan.gates !== undefined);
     labels.push({ text: name, sub: about, x, y, big: false });
   }
   for (const t of plan.towns) {
