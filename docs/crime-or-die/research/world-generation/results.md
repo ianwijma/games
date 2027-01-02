@@ -34,6 +34,21 @@ Node 24 on PopOS, the quickest of four turns.
 | WebKit                    | 1.94 to 1.42  | 2.13 to 1.71                |
 | Firefox: no gain          | 1.44 to 1.53  | 1.52 to 1.73                |
 
+## 3: open the saved file (PRs 775, 777, 778)
+
+In a new worker on `ubuntu-devbox`, middle values. Made against opened:
+
+| Who                                                 | Made     | Opened |
+| --------------------------------------------------- | -------- | ------ |
+| Owner's worker, Dusk City with harbours, Chromium   | 1,326 ms | 122 ms |
+| The same in WebKit                                  | 1,738    | 104    |
+| The same in Firefox                                 | 1,521    | 126    |
+| The same, 12 islands, Chromium                      | 2,720    | 305    |
+| Page, Dusk City with all drawing lists, Chromium    | 2,133    | 1,155  |
+| Small map in the lobby, Dusk City, Chromium         | 1,301    | 192    |
+
+In a real room, a small town, one run each: from Start 3.1 s the first time, and 2.3 in the same town again.
+
 ## 5: take the last work off the page (PRs 757, 759, 761, 763, 767, 768, 769, 772)
 
 Chrome on PopOS with its real graphics card, the middle of three. The longest stop of the page:
@@ -62,7 +77,10 @@ A main road ends at most 1.5 m from where the land wants it, 4.2 m on the roughe
 
 ## Not finished yet
 
-- **3:** the owner's device opens Dusk City in 0.28 s where it took 1.33, and 12 islands in 0.79 where it took 2.7 (PR 775). The page: 0.12 s
-  where it took 1.19, after a reload.
+- **8:** measured first, and one helper keeps up in the jungle: 0.0% of the pictures miss a piece, on foot, in the fastest car and boat, and at a
+  made-up 120 m/s, also 12x slower. Only a zoom from all of it down to a street in 3 s gains by more: 5.3% with one and 3.9 with six on a PC,
+  22.8 and 11.1 at 12x slower. So no team, but one helper for the lands beside the one for cities.
+- **7:** the longest picture of our script, a processor 6x slower, before and after the worker makes the land: a fast boat 114 to 28 ms, from above
+  down to a street 89 to 49, put down in the middle of it 1,264 to 862.
 - **7:** our script for one picture, screen of a phone and a processor 6x slower: 2.2 ms in the jungle and 6.5 in the city. A step in the city
   costs the same with a jungle in the world: 22 calls more in 1,384,548,487, once.
