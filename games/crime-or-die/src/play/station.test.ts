@@ -7,6 +7,8 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import type { Inside } from "../shops/inside";
 import { GUN } from "../shops/lawconsts";
+import type { Person } from "../shops/person";
+import { isHunter, sendAfter } from "../shops/shift";
 import type { Point } from "../shops/spots";
 import { Flow } from "../traffic/flow";
 import { PLAIN } from "./testspot";
@@ -240,7 +242,7 @@ describe("in a police station", () => {
       run(0.1);
       const at = s.toRoom(world.hero.x, world.hero.y);
       const far = (p: Point) => Math.hypot(p.a - at.a, p.b - at.b);
-      // All of them heard it, also at the other end of the building.
+      // Who hears it comes.
       if (t === 0) s.alert(at, true);
       const after = s.people.filter((p) => (p.duty?.hunts ?? 0) > 0 && p.down <= 0);
       const aims = after.filter((p) => (p.duty?.aims ?? 0) > 0);
@@ -266,18 +268,52 @@ describe("in a police station", () => {
     expect(s.people.some((p) => (p.duty?.aims ?? 0) > 0)).toBe(false);
   });
 
-  test("a bang makes visitors run, and officers only look up", () => {
-    const { run, go } = start();
-    const s = go(0, 1, 4);
-    if (!s) throw new Error("not in");
-    run(20);
-    s.panic({ a: s.room.door, b: 8 });
-    const seen = s.people.filter((p) => p.pose !== "gone" && p.duty?.here);
-    const runs = seen.filter((p) => p.rush > 0);
-    expect(runs.length).toBeGreaterThan(0);
-    for (const p of runs) expect(p.duty?.crew.works, p.duty?.crew.who).toBe(false);
-    run(45);
-    expect(s.people.filter((p) => p.rush > 0)).toEqual([]);
+  test("after a shot everybody close by does what fits them, and far away nobody hears it (feedback 365)", () => {
+    for (const name of [MIDDLE, BIG]) {
+      const { world, run, go } = start(name);
+      world.town.police.strength = "normal";
+      vi.spyOn(world, "hurt").mockImplementation(() => {});
+      const s = go(0, 1, 4);
+      if (!s) throw new Error("not in");
+      run(20);
+      world.fight.give("pistol");
+      run(0.5);
+      const at = s.toRoom(world.hero.x, world.hero.y);
+      const isHere = (p: Person) => p.pose !== "gone" && p.duty?.here === true && p.down <= 0;
+      const here = s.people.filter(isHere).map((p) => {
+        const far = Math.hypot(p.a - at.a, p.b - at.b);
+        return { p, pose: p.pose, hears: far < 16 || (far < 36 && s.sees(p, at)) };
+      });
+      run(0.1, { fire: true });
+      const does = { officers: 0, others: 0, visitors: 0, far: 0 };
+      for (const { p, hears } of here) {
+        // The one who was hit.
+        if (p.down > 0 || !p.duty) continue;
+        const { crew, hunts, hold, leaves } = p.duty;
+        if (!hears) {
+          expect([hunts, hold, p.rush], `${name}, ${crew.who}`).toEqual([0, 0, 0]);
+          does.far++;
+        } else if (isHunter(crew)) {
+          expect(hunts, `${name}, ${crew.who}`).toBeGreaterThan(13);
+          expect(hold, `${name}, ${crew.who}`).toBeLessThan(0.5);
+          does.officers++;
+        } else if (crew.works) {
+          expect(p.pose === "cower" || p.rush > 17, `${name}, ${crew.who}`).toBe(true);
+          does.others++;
+        } else {
+          expect(leaves || p.rush > 17, `${name}, ${crew.who}`).toBe(true);
+          does.visitors++;
+        }
+      }
+      for (const many of Object.values(does)) expect(many, name).toBeGreaterThan(1);
+      // They are still away from it after fifteen seconds, and it is as before after half a minute.
+      const others = here.filter((o) => o.hears && o.p.duty?.crew.works && o.p.down <= 0);
+      const small = others.filter(({ p }) => p.duty && !isHunter(p.duty.crew));
+      run(15);
+      for (const { p } of small) expect(p.pose, `${name}, ${p.duty?.crew.who}`).toBe("cower");
+      run(25);
+      expect(s.people.filter((p) => p.pose === "cower" || p.rush > 0)).toEqual([]);
+    }
   });
 
   test("officers who crowd around somebody do not go through a wall (feedback 366)", () => {
@@ -303,7 +339,8 @@ describe("in a police station", () => {
       for (const [a, b] of spots) {
         world.town.police.accuse(world, 3);
         world.town.police.tick();
-        s.alert({ a, b }, true);
+        // All of them, also who is too far away to hear anything.
+        for (const { duty } of s.people) if (duty?.here && isHunter(duty.crew)) sendAfter(duty);
         const far = (p: Point) => Math.hypot(p.a - a, p.b - b);
         const begun = new Map(s.people.map((p) => [p, far(p)]));
         for (let t = 0; t < 10; t += STEP) {

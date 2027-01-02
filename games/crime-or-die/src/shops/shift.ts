@@ -2,6 +2,7 @@
  * People at work in a public building: they follow their round by the clock, wait for whoever is in their way, and catch
  * up afterwards. A blow or a bang only keeps them for a moment. Who does not work there runs. No screen.
  */
+import { LOUD, type Scare } from "./comings";
 import { isDue, LIES, type Moment, PACE, type Pose } from "./duty";
 import type { JobName } from "./jobs";
 import type { Duty, Person } from "./person";
@@ -18,8 +19,10 @@ const LOST = 25;
 const [HURRY, SKIP] = [1.4, 6];
 /** Seconds they wait for somebody in their way, and then as many to squeeze past. */
 const PATIENCE = 3;
-/** Seconds somebody who works there stops for a blow, and for a bang somewhere. */
-const [OFFENDED, STARTLED] = [2.4, 1.4];
+/** Seconds somebody who works there stops for a blow, and looks up when something happens. */
+const [OFFENDED, LOOKS] = [2.4, 1.4];
+/** Who sits like this has a desk or a table to get under. */
+const SITS: ReadonlySet<Person["pose"]> = new Set<Person["pose"]>(["desk", "sit"]);
 /** Seconds a team round an operating table looks at whoever walks in (row 319). */
 export const STARES = 5;
 const RUNS = 4.2;
@@ -48,9 +51,11 @@ const HUNTERS: ReadonlySet<JobName> = new Set<JobName>([
 /** So many more guards wait on every floor of a hospital until somebody calls them (feedback 268): see `play/security.ts`. */
 export const HELP = 3;
 export const isHunter = ({ who }: Crew): boolean => HUNTERS.has(who);
-/** They go after whoever plays, or go on with it. */
-export function sendAfter(duty: Duty) {
+/** They go after whoever plays, or go on with it. They looked long enough then: `wait` is for not all of them in the same moment. */
+export function sendAfter(duty: Duty, wait = duty.hold) {
   duty.hunts = KEEN;
+  // A blow still keeps them for as long as it did.
+  if (duty.hold <= LOOKS) duty.hold = Math.min(duty.hold, wait);
 }
 export const newDuty = (crew: Crew): Duty => ({
   crew,
@@ -83,7 +88,7 @@ export class Shift {
   /** `tender`: who works here is no officer, and gets away from a gun too (feedback 342). */
   constructor(
     private readonly room: Room,
-    private readonly tender = false,
+    readonly tender = false,
   ) {}
   private way(from: Point, to: Point): Point[] {
     return this.room.halls?.way?.(from, to, this.clear) ?? [to];
@@ -260,7 +265,7 @@ export class Shift {
         return hide(p);
       }
       if (p.rush > 0) {
-        p.v = 0;
+        [p.v, p.pose] = [0, "cower"];
         return;
       }
       // To where they should be by the time they get there.
@@ -335,19 +340,22 @@ export class Shift {
     else this.flee(p, p);
   }
   /**
-   * Something bangs, or burns. Who works in a station looks up, and goes on. In a hospital they get away from it, and so does
-   * everybody who only came to visit: out of the door when nothing is in the way.
+   * Something bangs, burns or hits somebody. In a hospital who works there gets away from it, and so does everybody who only came to visit:
+   * out of the door when nothing is in the way. In a station who is no officer takes cover from a bang. All others only look up.
    */
-  startle(p: Worker, at: Point, fire = false) {
+  startle(p: Worker, at: Point, what: Scare["what"]) {
     const { duty } = p;
     const { who, works } = duty.crew;
-    if (!duty.here || p.rush > AT_ONCE) return;
+    const fire = what === "fire";
+    // Who is nowhere now, between two visits or behind a door, hears nothing. They would run in from there.
+    if (!duty.here || p.pose === "gone" || p.rush > AT_ONCE) return;
     if (!works) return this.runsOut(p, at, fire);
-    if (duty.leaves) return;
-    if (duty.hold > 0 || duty.stuck < 0) return;
-    const far = Math.hypot(at.a - p.a, at.b - p.b) || 1;
     // Asleep, in bed or on the table: they do not even look.
-    if (LIES.has(p.pose)) return;
+    if (duty.leaves || LIES.has(p.pose)) return;
+    if (!this.tender && !isHunter(duty.crew) && LOUD.has(what)) return this.takesCover(p, at);
+    // Who goes after somebody has no time to look.
+    if (duty.hold > 0 || duty.stuck < 0 || duty.hunts > 0) return;
+    const far = Math.hypot(at.a - p.a, at.b - p.b) || 1;
     if (this.tender && !isHunter(duty.crew) && !STAYS.has(who)) {
       if (fire) return this.runsOut(p, at, fire);
       this.flee(p, at);
@@ -355,7 +363,7 @@ export class Shift {
       return;
     }
     if (duty.crew.who === "prisoner") p.pose = "hands";
-    duty.hold = STARTLED;
+    duty.hold = LOOKS;
     [p.da, p.db] = [(at.a - p.a) / far, (at.b - p.b) / far];
   }
   /** To the door they came in by, unless what scares them is closer to it than they are. */
@@ -364,12 +372,50 @@ export class Shift {
     const { from } = duty.crew;
     const off = (q: Point) => Math.hypot(q.a - from.a, q.b - from.b);
     if (fire ? off(at) < 2 : off(at) < off(p) + 0.5) {
-      if (!duty.leaves) this.flee(p, at);
+      if (duty.leaves) return;
+      this.flee(p, at);
+      if (!fire) p.rush = COVER;
       return;
     }
     if (!duty.leaves) p.path = this.way(p, from);
     [p.pose, p.rush] = ["stand", COVER];
     Object.assign(duty, { leaves: true, away: true, hold: 0, shy: SHY });
+  }
+  /**
+   * Small behind their desk, or wherever nobody sees them from there. Who stands in the open runs out of sight first. Somebody in a cell has
+   * nowhere to go. They stay there until it was quiet for a while, and then go back to work (decision 598).
+   */
+  private takesCover(p: Worker, at: Point) {
+    const { duty } = p;
+    const long = COVER + p.look.dice * 4;
+    const isOpen = !SITS.has(p.pose) && p.pose !== "cower" && duty.crew.who !== "prisoner";
+    const back = isOpen && this.sees(at, p) ? this.shelter(p, at) : null;
+    if (back) {
+      Object.assign(duty, { away: true, hold: 0 });
+      [p.path, p.rush] = [this.way(p, back), long];
+      return;
+    }
+    // On their way there, or there already.
+    if (p.rush > 0) {
+      p.rush = long;
+      return;
+    }
+    Object.assign(duty, { away: true, hold: long });
+    Object.assign(p, { pose: "cower", path: [], v: 0 });
+  }
+  /** The closest spot that is out of sight from there, and closer to them than to what scares them. Not the same one for everybody. */
+  private shelter(p: Worker, at: Point): Point | null {
+    let [best, least] = [null as Point | null, Number.POSITIVE_INFINITY];
+    this.room.spots.forEach((s, k) => {
+      const own = Math.hypot(s.a - p.a, s.b - p.b);
+      if (own > Math.hypot(s.a - at.a, s.b - at.b)) return;
+      const far = own * (1 + ((p.look.dice * 7 + k * 0.618) % 1) * 0.6);
+      if (far < least && !this.sees(at, s)) [best, least] = [s, far];
+    });
+    return best;
+  }
+  private sees(p: Point, q: Point): boolean {
+    return !walled(this.room.walls, p, q, false);
   }
   private flee(p: Worker, at: Point) {
     const { spots } = this.room;

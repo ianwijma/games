@@ -13,22 +13,28 @@ import type { ThisShop } from "./shop";
 
 /** Metres from which an officer in a station sees what somebody does. */
 const NOTICES = 14;
+/** Seconds after which the slowest of them comes. */
+const REACTS = 0.5;
 /** Metres that those who go after the same one keep between them. */
 const ELBOWS = 0.75;
 /** And what each of them needs to a wall, when somebody pushes them that way. */
 const SHOULDERS = 0.25;
 
 /**
- * Somebody who plays does something wrong here, or is wanted already. Every officer who sees it goes after them, and of a
- * `loud` thing everybody on this floor hears. How many that are.
+ * Somebody who plays does something wrong here, or is wanted already. Every officer who sees it goes after them, and of a `loud` thing also
+ * who only hears it: as far as in a shop (decision 598). In a hospital somebody always shouts for the guards. How many that are.
  */
 export function alert(inside: ThisShop, at: Point, loud = false): number {
   let count = 0;
   for (const p of inside.people) {
     if (!hasDuty(p) || !p.duty.here || p.down > 0 || !isHunter(p.duty.crew)) continue;
+    if (LIES.has(p.pose)) continue;
     const far = Math.hypot(p.a - at.a, p.b - at.b);
-    if (LIES.has(p.pose) || (!loud && (far > NOTICES || !inside.sees(p, at)))) continue;
-    sendAfter(p.duty);
+    const knows = loud
+      ? inside.shift.tender || inside.nerves.notices(p, "shot", at) !== null
+      : far <= NOTICES && inside.sees(p, at);
+    if (!knows) continue;
+    sendAfter(p.duty, p.look.dice * REACTS);
     count++;
   }
   return count;

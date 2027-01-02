@@ -284,21 +284,80 @@ describe("who hears it", () => {
       expect(p.nerve?.does === "comes", what).toBe(comes);
     }
   });
-  test("with work to do: of a blow who is within 7 metres, and of a bang everybody", () => {
-    const hold = (what: Parameters<Inside["panic"]>[1], metres: number) => {
-      const [s, p] = hall([["clerk", A, B]]) as [Inside, Worker];
-      s.panic({ a: A - metres * 0.6, b: B - metres * 0.8 + 0 }, what);
-      return [p.duty.hold, p.nerve, p.scare];
+  test("with work to do: of a blow who is within 7 metres, and of a bang who sees or hears it (feedback 365)", () => {
+    const does = (what: Parameters<Inside["panic"]>[1], metres: number, isShut = false) => {
+      const walls = isShut ? [across(A - 3)] : [];
+      const [s, p] = hall([["clerk", A, B]], { walls }) as [Inside, Worker];
+      s.panic(left(metres), what);
+      expect([p.nerve, p.scare]).toEqual([undefined, undefined]);
+      if (p.duty.hold === 0) return "nothing";
+      return p.pose === "cower" ? "small" : `looks for ${p.duty.hold}`;
     };
-    const [nothing, looks] = [
-      [0, undefined, undefined],
-      [1.4, undefined, undefined],
+    expect(does("blow", 6.98)).toBe("looks for 1.4");
+    expect(does("blow", 7.02)).toBe("nothing");
+    expect(does("kill", 7.02)).toBe("nothing");
+    expect(does("gun", 6.98)).toBe("looks for 1.4");
+    for (const [what, metres, isShut, then] of [
+      ["shot", 35.98, false, "small"],
+      ["shot", 36.02, false, "nothing"],
+      ["shot", 15.98, true, "small"],
+      ["shot", 16.02, true, "nothing"],
+      ["blast", 44.98, true, "small"],
+      ["blast", 45.02, true, "nothing"],
+      ["fire", 48, true, "small"],
+    ] as const) {
+      expect(does(what, metres, isShut), `${what} ${metres} ${isShut}`).toBe(then);
+    }
+  });
+  test("is nobody who is outside between two visits: they would run in from there (feedback 365)", () => {
+    const visitor = { works: false, pose: "gone" } as const;
+    const [s, p, q] = hall([
+      ["visitor", A, B, visitor],
+      ["clerk", A, B, { pose: "gone" }],
+    ]) as [Inside, Worker, Worker];
+    s.panic(left(2), "fire");
+    for (const one of [p, q]) {
+      expect([one.rush, one.duty.hold, one.duty.away, one.path]).toEqual([0, 0, false, []]);
+    }
+    run(s, 1);
+    expect([p.a, q.a]).toEqual([-999, -999]);
+  });
+  test("in a station who is no officer takes cover until it was quiet for about twenty seconds (feedback 365)", () => {
+    // In the open, at a desk, and in a cell. The wall is four metres to the right of them, with room to walk round it.
+    const walls = [{ ...across(A + 4), b0: 3 }];
+    const [s, clerk, desk, prisoner] = hall(
+      [
+        ["clerk", A, B],
+        ["desk", A, B + 1, { pose: "desk" }],
+        ["prisoner", A, B + 2],
+      ],
+      { walls },
+    ) as [Inside, Worker, Worker, Worker];
+    const spots = [
+      { a: A - 4, b: B, da: 0, db: 1 },
+      { a: A + 6, b: B, da: 0, db: 1 },
     ];
-    expect(hold("blow", 6.98)).toEqual(looks);
-    expect(hold("blow", 7.02)).toEqual(nothing);
-    expect(hold("kill", 7.02)).toEqual(nothing);
-    expect(hold("gun", 6.98)).toEqual(looks);
-    for (const what of ["shot", "blast", "fire"] as const) expect(hold(what, 45)).toEqual(looks);
+    Object.assign(s.room, { spots });
+    const from = left(8);
+    s.panic(from, "shot");
+    expect([desk, prisoner].map((p) => [p.pose, p.a])).toEqual([
+      ["cower", A],
+      ["cower", A],
+    ]);
+    // Who stands there runs to where nobody sees them from there.
+    expect(clerk.path.at(-1)).toMatchObject({ a: A + 6, b: B });
+    run(s, 5);
+    expect([clerk.pose, clerk.v, clerk.a]).toEqual(["cower", 0, expect.closeTo(A + 6, 1)]);
+    // The next shot begins it again, and nobody leaves for it.
+    s.panic(from, "shot");
+    run(s, 17.9);
+    expect([clerk, desk, prisoner].map((p) => p.pose)).toEqual(["cower", "cower", "cower"]);
+    run(s, 10);
+    expect([clerk, desk, prisoner].map((p) => [p.pose, Math.round(p.a), p.duty.away])).toEqual([
+      ["stand", A, false],
+      ["desk", A, false],
+      ["stand", A, false],
+    ]);
   });
   test("in a hospital who works there runs out for a fire, and only hides from a gun", () => {
     for (const [what, leaves] of [
