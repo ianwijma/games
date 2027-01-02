@@ -1,4 +1,5 @@
 /** Before the worker goes on with a saved world, it opens the kept file of that city: a lot quicker than to make it again. */
+import { IS_EXACT } from "../map/release";
 import { isBag } from "./checks";
 import { isOld, keptLevel, makeReady } from "./levels";
 
@@ -15,9 +16,12 @@ function codeIn(message: unknown): string | null {
   return isOld(map) ? null : code;
 }
 
-/** Null: this message has nothing to wait for. */
-export function keptCityOf(message: unknown): Promise<void> | null {
-  const code = codeIn(message);
+/**
+ * Null: this message has nothing to wait for. In a preview that is so for every message: after another push the kept file can be another city
+ * than every page makes now, and then nobody gets in. `exact` is for the tests.
+ */
+export function keptCityOf(message: unknown, exact = IS_EXACT): Promise<void> | null {
+  const code = exact ? codeIn(message) : null;
   if (code === null) return null;
   const opens = async () => {
     const bytes = await keptLevel(code);

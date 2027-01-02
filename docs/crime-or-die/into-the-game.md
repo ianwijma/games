@@ -281,6 +281,7 @@ has fewer. By day the cars of the team stand outside.
 - **Which release is newer** is in `isNewer` of `map/link.ts`. A preview comes after the release in its name.
 - **Keeping cities.** 12 seconds after you came in your device keeps the city, worked out next to the page. The
   last 8 stay. That is only to open them faster. The browser may throw them away, and then they are made again.
+  A preview never opens one: after another push the same name can be another city (`IS_EXACT` in `map/release.ts`).
 
 ## Not there yet
 

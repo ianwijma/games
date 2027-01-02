@@ -394,8 +394,9 @@ export const game = defineRealtimeGame<
       // Another city can have fewer safehouses. Also at night: when nobody says where the next day begins, it is there again.
       if (head.run && !homesOf(city.city)[head.run.place]) head.run.place = 0;
       roundOpens(head, city);
-      // In the middle of a day the cars of the team stand before the door again, as in the morning.
-      if (city.fresh && isDay(head.run)) dayBreaks(head, ctx);
+      // In the middle of a day the cars of the team stand before the door again, as in the morning. Who roams free takes them out themselves,
+      // once they said where they come in.
+      if (city.fresh && head.run && isDay(head.run)) dayBreaks(head, ctx);
       city.fresh = null;
       if (head.run) city.pocket = 0;
       // With one place to begin at there is nothing to say.
@@ -487,9 +488,9 @@ export const game = defineRealtimeGame<
       const own = readyCity(code) ?? makeCity(settings);
       const city = new LiveCity(own, settings, moved ? -1 : world.time);
       if (!moved && !fresh) city.load(world);
-      // The day goes on from where the team began it.
+      // The day goes on from where the team began it. In another city they come in there at night too, because nobody stands anywhere yet.
       const { run } = saved.head;
-      if (run?.phase === "day") city.begins(run.place);
+      if (run && (fresh || run.phase === "day")) city.begins(run.place);
       if (again || fresh) city.arrive(world.kept);
       if (fresh) city.fresh = { head: fresh, world };
       return city;

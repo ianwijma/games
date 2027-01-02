@@ -170,7 +170,9 @@ describe("a saved world", () => {
     const save = saveOf(live);
     expect(readyCity(city.code)).toBeNull();
     await keepLevel(city.code, file);
-    await keptCityOf(load(save));
+    // In a preview, and here, another push can make another city under the same name. So there nobody opens the file.
+    expect(keptCityOf(load(save))).toBeNull();
+    await keptCityOf(load(save), true);
     // It is there, so nobody makes it once more.
     const ready = must(readyCity(city.code));
     const again = world.create({ config, seed: 1, save: save as never });
@@ -182,7 +184,7 @@ describe("a saved world", () => {
   test("of this release is made when its file is not here", async () => {
     const small = { ...settings, seed: "not kept" };
     const save = saveOf(new LiveCity(makeCity(small), small, 100));
-    await keptCityOf(load(save));
+    await keptCityOf(load(save), true);
     expect(readyCity(save.head.code)).toBeNull();
     const again = world.create({ config, seed: 1, save: save as never });
     expect(again.city.code).toBe(save.head.code);
@@ -195,7 +197,7 @@ describe("a saved world", () => {
       // As a browser that waits for another tab, and says nothing.
       storage({ open: () => ({}) } as unknown as IDBFactory);
       let goesOn = false;
-      const waited = must(keptCityOf(load(save))).then(() => {
+      const waited = must(keptCityOf(load(save), true)).then(() => {
         goesOn = true;
       });
       await vi.advanceTimersByTimeAsync(PATIENCE - 1);
@@ -209,11 +211,11 @@ describe("a saved world", () => {
   });
 
   test("of another release, or one that is still to be made, does not wait for a file", () => {
-    expect(keptCityOf({ t: "start" })).toBeNull();
-    expect(keptCityOf({ t: "load", world: { seed: 1, save: null } })).toBeNull();
+    expect(keptCityOf({ t: "start" }, true)).toBeNull();
+    expect(keptCityOf({ t: "load", world: { seed: 1, save: null } }, true)).toBeNull();
     const live = new LiveCity(city, settings, 100);
-    expect(keptCityOf(load(saveOf(live, OLD)))).toBeNull();
+    expect(keptCityOf(load(saveOf(live, OLD)), true)).toBeNull();
     const { head, world: own } = saveOf(live);
-    expect(keptCityOf(load({ head: { ...head, code: "" }, world: own }))).toBeNull();
+    expect(keptCityOf(load({ head: { ...head, code: "" }, world: own }), true)).toBeNull();
   });
 });

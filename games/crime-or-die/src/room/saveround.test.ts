@@ -25,6 +25,7 @@ import type { Gone, Head } from "./head";
 import { makeReady } from "./levels";
 import oldsave from "./oldsave.json";
 import { newRun } from "./run";
+import type { SavedWorld } from "./saved";
 import { DULL, HOMES, TestDay, twoHomes } from "./testday";
 
 type Bag = Record<string, unknown>;
@@ -467,6 +468,10 @@ describe("a world of another release", () => {
       expect(day.head.garage[0]).toMatchObject(after);
       // A safehouse that is there, also for the next day when nobody picks one.
       expect(homesOf(day.live.city)[day.run.place]).toBeDefined();
+      // And there they are, at night too.
+      const [bo, { home, place }] = [day.guest("bo").hero, day.live];
+      expect(place).toBe(day.run.place);
+      expect(Math.hypot(bo.x - home.x, bo.y - home.y)).toBeLessThan(15);
       expect(Boolean(day.live.ownCar(0))).toBe(phase === "day");
       const again = day.saved() as { head: Bag; world: Bag };
       expect(fromQuery(String(again.head.map)).maker).toEqual(MAKER);
@@ -481,6 +486,14 @@ describe("a world of another release", () => {
       expect(next.run).toMatchObject({ phase, day: 4, total: 900, place: day.run.place });
       expect(next.guest("bo").money).toBe(321);
     }
+  });
+
+  test("who roams free has the cars in the garage, and takes them out where they come in", () => {
+    const day = new TestDay({}, twoHomes());
+    day.live.fresh = { head: day.head, world: day.saved().world as unknown as SavedWorld };
+    day.head.garage = [{ name: "packhorse", colour: [1, 2, 3], stands: "in" }, null, null];
+    day.goes();
+    expect([day.head.garage[0]?.stands, day.live.ownCar(0)]).toEqual(["in", null]);
   });
 
   test("says in the lobby where it comes from", () => {
