@@ -198,6 +198,20 @@ describe("a molotov", () => {
     room.run(4, looks);
     expect(broke()).toEqual([2, 2]);
   });
+  test("is heard too when it breaks right beside one that burns, on the near side or the far side (issue 693)", () => {
+    const { looks, broke } = listens();
+    const { pools } = room.live.town.systems.shells;
+    const drops = (x: number) => {
+      const spot = { x: HERE.x + x, y: HERE.y, h: 0, shop: 0, wide: POOL };
+      pools.push({ ...spot, left: POOL_BURNS, by: null });
+      room.run(1.5, looks);
+    };
+    // The closest ones come first in every message, so a new one changes the order.
+    for (const [n, x] of [10, 9.5, 10.5, 9.2].entries()) {
+      drops(x);
+      expect(broke(), `${x}`).toEqual([n + 1, n + 1]);
+    }
+  });
   test("is not heard by who only comes close when it burns there already (issue 693)", () => {
     put(1, -400);
     room.run(0.5);

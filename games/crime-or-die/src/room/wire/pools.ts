@@ -62,13 +62,17 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
     ...[...smokes, ...walls].map((p) => ({ ...p, left: 7, wide: 1, mine: false })),
   ];
 }
-/** Metres between what two messages say of one fire. On the deck of a ship it moves a bit. */
-const SAME = 1;
-/** Of the fires they know: the one that this is too, or none. `left`: how long it still burns tells two of them on one spot apart. */
+/** Metres between what two messages say of one fire, for on the deck of a ship it moves a bit. And seconds that it can seem to burn longer. */
+const [SAME, LONGER] = [1, 0.5];
+/**
+ * Of the fires they know: the one that this is too, or none. How long it still burns tells two of them on one spot apart. And a fire only
+ * burns down, so one that just began is none of them, also when it is in front of an old one in the list.
+ */
 function knownAs(known: ReadonlySet<Pool>, p: Pool): Pool | undefined {
   const isOne = (o: Pool) =>
     o.shop === p.shop &&
     o.behind === p.behind &&
+    p.left < o.left + LONGER &&
     Math.abs(o.h - p.h) < SAME &&
     Math.hypot(o.x - p.x, o.y - p.y) < SAME;
   const ago = (o: Pool) => Math.abs(o.left - p.left);
