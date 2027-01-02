@@ -116,6 +116,18 @@ test("after a night all of it stands there again", () => {
   expect(onCard(shades)).toEqual(new Uint8Array(lists.shades));
 });
 
+test("who plays next in the same view has their own paths, also when those changed as often", () => {
+  paths.cut(at.x, at.y, 8);
+  cut.follows(gl, paths);
+  const other = new Paths(lands);
+  other.cut(at.x + 900, at.y, 8);
+  expect(other.stamp).toBe(paths.stamp);
+  cut.follows(gl, other);
+  expect(onCard(leaves)).toEqual(new Uint8Array(lists.leaves));
+  cut.follows(gl, paths);
+  expect(onCard(leaves)).not.toEqual(lists.leaves);
+});
+
 test("from further away there are no bushes to take out", () => {
   expect([0, 1, 2, 3, Number.POSITIVE_INFINITY].map(hasLow)).toEqual([
     true,
