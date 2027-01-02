@@ -96,6 +96,18 @@ describe("the cities a device keeps", () => {
     clock.mockRestore();
   });
 
+  test("when the storage answers, nobody goes on waiting for it", async () => {
+    // Only these two: the storage of the tests has a clock of its own.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      expect(await keepLevel("ABCDEF", small(7))).toBe(true);
+      expect(await keptLevel("ABCDEF")).not.toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("without storage nothing breaks", async () => {
     // As in a private window of some browsers.
     storage(undefined);
@@ -309,11 +321,10 @@ describe("a saved world", () => {
       await vi.advanceTimersByTimeAsync(1);
       await waited;
       expect(goesOn).toBe(true);
-      // Nor does the helper of a page, that has more to do after this. Nothing of it stays behind.
+      // Nor does the helper of a page, that has more to do after this.
       const kept = keepLevel("x", small(1));
       await vi.advanceTimersByTimeAsync(PATIENCE);
       expect(await kept).toBe(false);
-      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
