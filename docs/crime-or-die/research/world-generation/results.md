@@ -85,6 +85,19 @@ Measured first: one helper keeps up in the jungle. 0.0% of the pictures miss a p
 120 m/s, also 12x slower. Only a zoom from all of it down to a street in 3 s gains by more: 5.3% with one and 3.9 with six on a PC, 22.8 and
 11.1 at 12x slower. So no team of helpers.
 
+## 9: send changes piece by piece (PRs 783, 789)
+
+20 km of cut path, 3 m wide, two made-up walks, in letters:
+
+| What                                          | Before              | After             |
+| --------------------------------------------- | ------------------- | ----------------- |
+| All of it                                     | 528,000 and 498,000 | 15,600 and 16,800 |
+| A friend who joins, the middle of 100 spots   | all of it           | 1,200 and 4,100   |
+| The most that anybody gets                    | all of it           | 1,900 and 7,300   |
+| Messages for that                             | over 60, a sum      | 1                 |
+
+On PopOS the host needs 0.006 ms for each player when nothing is new, and 0.1 to 0.2 ms when somebody gets all of it.
+
 ## 12, parts 1 and 2: a town in the middle of a land (PRs 762, 770)
 
 A main road ends at most 1.5 m from where the land wants it, 4.2 m on the roughest edge, in over 1,600 towns. The mean of five seeds, Node 22 on
@@ -92,8 +105,6 @@ A main road ends at most 1.5 m from where the land wants it, 4.2 m on the roughe
 
 ## Not finished yet
 
-- **9:** two made-up walks of 20 km, cut 3 m wide, in letters. All of it: 528,000 and 498,000 as the list of today, and 15,600 and 16,800 now.
-  Who joins gets 1,200 and 4,100 in the middle of 100 spots, 7,300 at most, in one message where it took over 60.
 - **4:** from Start until somebody is in the city, owner and guest, real relay, software drawing, both on `ubuntu-devbox`, the middle of three in
   turns. Old town: 4.0 and 4.0 s before, 2.6 and 2.6 now. Dusk City: 8.1 and 7.5, now 4.5 and 5.1. 12 islands: 8.9 and 8.7, now 5.0 and 5.6.
 
