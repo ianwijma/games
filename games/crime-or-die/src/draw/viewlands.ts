@@ -127,6 +127,8 @@ export function findLands(me: Viewed, view: Bounds, mpp: number) {
     const missing: { i: number; j: number; far: number }[] = [];
     for (let i = Math.floor(i0 as number); i <= Math.floor(i1 as number); i++) {
       for (let j = Math.floor(j0 as number); j <= Math.floor(j1 as number); j++) {
+        // Open sea: nothing of this land can be there.
+        if (Math.hypot(i + 0.5, j + 0.5) * SQUARE > reach + SQUARE) continue;
         const own = drawn.pieces.get(`${i} ${j}`);
         if (own) {
           own.used = patches.frame;
