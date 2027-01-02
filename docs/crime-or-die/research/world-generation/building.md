@@ -32,6 +32,19 @@ them and asks the owner, so two threads never clash there.
    the exception.
 8. **Never:** a release, a `v*` tag, the infrastructure, the `preview` label, or anything of a player in this repository. It is public.
 
+## The machines
+
+- **One heavy run at a time,** also for your reviewers: at most 2 workers (`--maxWorkers=2`), and two scenes side by side.
+- **Plant a mistake to see whether a test finds it?** Then with a limit on the memory and without the cache of vitest, or the result is wrong:
+  `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 timeout -k 5 300 <command>`, with `--fsModuleCache=false`. Play the whole
+  test file. Exit code 137 means that the mistake was seen, 124 (too late) means nothing.
+- **Look at the exit code,** never only at what `grep` or `tail` shows. Types need `NODE_OPTIONS=--max-old-space-size=4096`.
+- **PopOS crashed programs at random on 2026-12-31.** So use Node 24 there. A run that dies or prints nothing counts as nothing: do it again.
+  What decides is CI. Its disk is almost full: clean up as you go.
+- **`ubuntu-devbox`:** copies and try-outs go in a new folder below `/workspace/build-cache/ian/`, never in `/tmp`, because that is memory. A
+  browser draws there with swiftshader only. For numbers of the real graphics card, ask the lead for a run on PopOS.
+- **Push after every step that works.** A machine can go down.
+
 ## The checklist
 
 1. Read your card, the report, the decisions, `games/crime-or-die/AGENTS.md` and `docs/testing.md`. Load the skill `decision-log`.
