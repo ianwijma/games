@@ -175,14 +175,13 @@ const isOfBridge = (to: Place): to is BridgePlace => BRIDGES.includes(to);
 /** Puts these lists on the graphics card, each behind what is in its place already. */
 function lay(me: Viewed, lists: Iterable<List>) {
   const { gl, kit, laid } = me;
-  const solids: Layer[] = [];
   const over: Partial<Bridges> = {};
   let now = Number.NaN;
   for (const { to, data, bounds, runs, floor, at } of lists) {
     const { fields, shape } = KINDS[to];
     const mesh = makeMesh(gl, data, fields, shape && kit[shape]);
     const layer: Layer = { mesh, bounds, ...(runs && { runs }) };
-    if (to === "solids") solids.push(layer);
+    if (to === "solids") over.solids = [...(over.solids ?? []), layer];
     else if (isOfBridge(to)) over[to] = layer;
     else if (to === "buildings") {
       if (Number.isNaN(now)) now = performance.now();
@@ -198,7 +197,7 @@ function lay(me: Viewed, lists: Iterable<List>) {
     }
   }
   // All of these come together, in the first part of a city.
-  if (over.banks) laid.bridges = { ...(over as Bridges), solids };
+  if (over.banks) laid.bridges = { ...(over as Bridges), solids: over.solids ?? [] };
 }
 
 /** Hands the hills to the graphics card: per point the height, and how much light it catches. */
