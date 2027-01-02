@@ -319,7 +319,9 @@ export function layIslands(
 
   for (const plan of plans) {
     // A road of the land comes in at a gate, as a bridge does at the coast.
-    for (const g of plan.gates ?? []) anchorAt(plan, towards(g, plan.x, plan.y).angle, g.road);
+    for (const g of plan.gates ?? []) {
+      if (g.kind === "road") anchorAt(plan, towards(g, plan.x, plan.y).angle, g.road);
+    }
     plan.roads = planRoads(settings, plan, seeds.roads);
     plan.routes = routesFor(settings, plan, plan.roads, seeds.roads, widths);
     // After the rivers, so no town lies in the water. Before the airport and the hills: they stay away.
