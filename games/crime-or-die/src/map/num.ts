@@ -29,6 +29,13 @@ export function hash(seed: number, a: number, b: number, c: number): number {
   return h >>> 0;
 }
 
+/**
+ * One number for a square of a grid, to remember something of it. No two squares have the same one, up to 33 million of them to every side:
+ * with squares of a metre that is further than anything can be.
+ */
+export const squareKey = (i: number, j: number): number =>
+  (i + 33_554_432) * 67_108_864 + j + 33_554_432;
+
 /** A hash as a number in [0, 1). */
 export const unit = (h: number): number => h / 4294967296;
 

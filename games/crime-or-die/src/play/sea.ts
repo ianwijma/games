@@ -6,6 +6,7 @@
 import { afloat, bobs, type Float, type Hull, hullOf, type Wind, wakeOf } from "../drive/boat";
 import { type Car, STEP } from "../drive/car";
 import { ON_ROUND, vehicleOf } from "../drive/vehicles";
+import { type KnownLand, type Lands, landsOf } from "../map/lands";
 import type { City } from "../map/types";
 import type { Weather } from "../sky/weather";
 import { CRAFT, type Sailing } from "../traffic/ferries";
@@ -91,7 +92,11 @@ export class Shelter {
   private readonly cells = new Map<number, number[]>();
   private readonly shores: { shore: ArrayLike<number>; box: [number, number, number, number] }[] =
     [];
-  constructor(city: Pick<City, "islands">) {
+  /** The other lands, and the same for each of them from the moment that somebody sails there. That one counts from their middle. */
+  private readonly lands: Lands;
+  private readonly there = new Map<KnownLand, Shelter>();
+  constructor(city: { readonly islands: readonly { readonly shore: ArrayLike<number> }[] }) {
+    this.lands = landsOf(city);
     for (const { shore } of city.islands) {
       const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
       for (let i = 0; i < shore.length; i += 2) {
@@ -130,6 +135,15 @@ export class Shelter {
     });
   }
   private exactly(x: number, y: number): number {
+    const known = this.lands.at(x, y);
+    if (known) {
+      const { middle } = known.land;
+      const own =
+        this.there.get(known) ??
+        new Shelter({ islands: known.plan.shores.map((shore) => ({ shore })) });
+      this.there.set(known, own);
+      return own.exactly(x - middle.x, y - middle.y);
+    }
     if (this.inland(x, y)) return LEFT;
     const near = this.cells.get(floor(x / CELL) * 100003 + floor(y / CELL));
     if (!near) return 1;
