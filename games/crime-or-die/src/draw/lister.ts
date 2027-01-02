@@ -35,6 +35,8 @@ export class Lister implements Told {
   add(step: Step): Given {
     const whole = this.parts.add(step);
     this.city = whole && withQuays(whole);
+    // A rough coast goes when the exact one is there, as in `CityView.clear`.
+    if (step.type === "coast") this.steps.length = 0;
     this.steps.push(step);
     if (step.type === "coast") {
       const { terrain, widths, pavement, coasts } = step;

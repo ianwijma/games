@@ -208,10 +208,17 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       letGo();
       setPlaying(false);
       setBuildings(false);
+      /** Where the camera went to show all of the rough coasts. */
+      let fitted: Camera | null = null;
       const isThere = (v: CityView, step: Step, ms: number) => {
-        done++;
+        const isRough = step.type === "coast" && step.rough === true;
+        if (!isRough) done++;
         if (step.type === "coast") {
-          if (fit) v.showAll();
+          // The exact ones take a bit more room. Did somebody move over the map meanwhile, then it stays where they went.
+          const { x, y, height } = v.camera;
+          const isMoved = fitted && (fitted.x !== x || fitted.y !== y || fitted.height !== height);
+          if (fit && !isMoved) v.showAll();
+          if (isRough) fitted = { ...v.camera };
           city.current = null;
           setLevel(level);
           setLabels([]);
@@ -220,7 +227,7 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
           setBoard(null);
           setTrip(null);
           trips.current = null;
-          setBusy({ text: "Laying the roads", part: done / total });
+          if (!isRough) setBusy({ text: "Laying the roads", part: done / total });
         } else if (step.type === "ground") {
           setLabels(v.labels);
           setBusy({ text: `Building island ${step.ground.index + 1}`, part: done / total });
@@ -291,7 +298,7 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       const islands = Number(settings["island-count"]);
       const take = receiver(settings, { history, fit, islands, level: null });
       work(
-        { make: settings, with: "lists" },
+        { make: settings, with: "lists", rough: true },
         "Drawing the coast",
         ({ step, given, ms }) => take(v, step, given, ms),
         (why) => setMessage(`The map could not be made: ${why}. Try fewer or smaller islands.`),

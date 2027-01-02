@@ -217,7 +217,8 @@ export function wind(settings: Settings, warp: Warp, plans: Plan[], seed: number
   };
 }
 
-const FLAT: Terrain = { x: 0, y: 0, cell: 1, wide: 0, high: 0, up: new Float32Array(0) };
+/** No hills at all, or none that are known yet. */
+export const FLAT: Terrain = { x: 0, y: 0, cell: 1, wide: 0, high: 0, up: new Float32Array(0) };
 
 /** The height of the ground. 0 is as high as downtown. */
 export function heightAt(t: Terrain, x: number, y: number): number {
