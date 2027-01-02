@@ -288,6 +288,33 @@ describe("who asks", () => {
       lands.ask(piece(1), vi.fn(), fails)();
       expect(fails.mock.calls).toEqual([["second"], ["not here"]]);
     });
+    test("after that the last worker does what was asked already, and goes", () => {
+      const [hears, fails] = [vi.fn(), vi.fn()];
+      lands.ask(piece(1), vi.fn(), fails);
+      last().says({ n: last().n, over: true, error: "first" });
+      lands.ask(piece(2), hears, vi.fn());
+      last().says({ n: last().n, over: true, error: "second" });
+      expect([fails.mock.calls.length, jobIn(last())]).toEqual([1, piece(2)]);
+      answers();
+      expect(hears).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(STAYS);
+      expect(workers.map((w) => w.gone)).toEqual([true, true, true]);
+    });
+    test("the browser starts a worker only the second time: that one can be dropped too", () => {
+      let starts = 0;
+      vi.stubGlobal(
+        "Worker",
+        class extends Told {
+          constructor() {
+            if (++starts === 1) throw new Error("not yet");
+            super();
+          }
+        },
+      );
+      const drop = lands.ask(piece(1), vi.fn(), vi.fn());
+      drop();
+      expect([starts, last().told.at(-1)]).toEqual([2, { drop: last().n }]);
+    });
     test("what nobody needs is not asked again: before its turn, while it is busy, and the second time", () => {
       const [hears, fails] = [vi.fn(), vi.fn()];
       const first = lands.ask(piece(1), hears, fails);
