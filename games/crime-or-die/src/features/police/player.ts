@@ -6,7 +6,7 @@
 import { STEP } from "../../drive/car";
 import { hash, unit } from "../../map/num";
 import { PISTOL } from "../../play/army";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "../../play/law";
+import { chanceOf, crowdOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "../../play/law";
 import type { Loose } from "../../play/loose";
 import { Part } from "../../play/part";
 import type { World } from "../../play/world";
@@ -122,13 +122,20 @@ export class Caught extends Part {
     const strength = town.systems.desk.forces();
     if (strength === "off") return;
     const { aims, guns } = FORCES[strength];
-    for (const p of inside.shoots(at, STEP, guns)) {
+    const now = inside.shoots(at, STEP);
+    if (now.length === 0) return;
+    // All of them shoot, and the more there are the less each of them hits.
+    const crowd = crowdOf(inside.people.filter((p) => (p.duty?.aims ?? 0) > 0).length, guns);
+    for (const p of now) {
       const [x, y] = inside.toMap(p.a, p.b);
       const [dx, dy] = [hero.x - x, hero.y - y];
       const far = Math.hypot(dx, dy);
       const [a, b] = [0, 1].map((k) => unit(hash(this.shots, k, 13, 97))) as [number, number];
       this.shots++;
-      const hits = a < chanceOf(aims, far, hero.v, false);
+      // The first one of each of them always goes past: that is the warning (row 325).
+      const warns = p.duty?.warned === false;
+      if (p.duty) p.duty.warned = true;
+      const hits = !warns && a < chanceOf(aims * crowd, far, hero.v, false);
       const off = hits ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(0.8 + b * 1.8, Math.max(2, far));
       const dir = Math.atan2(dy, dx) + off;
       const [c, s] = [Math.cos(dir), Math.sin(dir)];

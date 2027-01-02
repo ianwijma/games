@@ -347,11 +347,8 @@ describe("from heat 3 on they shoot in there", () => {
     expect(me.grab).toBeGreaterThan(0.5);
     me.law.heat = WAR;
     steps();
-    expect(inside.shoots.mock.calls).toEqual([[at, STEP, FORCES.normal.guns]]);
+    expect(inside.shoots.mock.calls).toEqual([[at, STEP]]);
     expect(me.grab).toBe(0);
-    forces.mockReturnValue("low");
-    steps();
-    expect(inside.shoots).toHaveBeenLastCalledWith(at, STEP, FORCES.low.guns);
     inside.shoots.mockClear();
     forces.mockReturnValue("off");
     steps();
@@ -371,6 +368,45 @@ describe("from heat 3 on they shoot in there", () => {
       steps();
       expect(seen, Object.keys(so)[0]).toHaveBeenCalledTimes(1);
     }
+  });
+
+  test("all of them, and the more there are the less each of them hits (feedback 367)", () => {
+    const hits = (many: number, strength: "low" | "normal" | "high") => {
+      const { me, hero, inside, forces, beaten, steps } = start(true);
+      Object.assign(hero, { v: 0 });
+      me.law.heat = WAR;
+      forces.mockReturnValue(strength);
+      // So many have a gun out. One of them shoots in every step, from as close as they get.
+      inside.people.push({ duty: undefined }, { duty: { aims: 0 } });
+      for (let k = 0; k < many; k++) inside.people.push({ duty: { aims: 1 } });
+      const { a, b } = inside.toRoom(hero.x, hero.y);
+      inside.shoots.mockReturnValue([{ a: a + 2, b }]);
+      steps(900);
+      return beaten.mock.calls.length / 900;
+    };
+    for (const strength of ["low", "normal", "high"] as const) {
+      const { aims, guns } = FORCES[strength];
+      for (const many of [1, guns, guns * 4, guns * 9]) {
+        const less = many <= guns ? 1 : Math.sqrt(guns / many);
+        const off = Math.abs(hits(many, strength) - aims * less);
+        expect(off, `${strength}, ${many}`).toBeLessThan(0.05);
+      }
+    }
+  });
+
+  test("the first shot of each of them goes past, as on the street", () => {
+    const { me, hero, inside, seen, beaten, steps } = start(true);
+    Object.assign(hero, { v: 0 });
+    me.law.heat = WAR;
+    const { a, b } = inside.toRoom(hero.x, hero.y);
+    const fresh = () => ({ a: a + 2, b, duty: { aims: 0, warned: false } });
+    inside.shoots.mockReturnValue(Array.from({ length: 60 }, fresh));
+    steps();
+    expect(seen).toHaveBeenCalledTimes(60);
+    expect(beaten).not.toHaveBeenCalled();
+    steps();
+    expect(seen).toHaveBeenCalledTimes(120);
+    expect(beaten.mock.calls.length).toBeGreaterThan(8);
   });
 
   test("as well as those on the street: the next one is another throw", () => {

@@ -91,3 +91,37 @@ npm test && npm run typecheck && npm run build   # everything; slow, run once be
   source and compares; after a change in `engine/`, run `engine/build.sh` and commit the file.
 - Do not recreate an existing commercial game's name, artwork or exact content.
   Games in the same genre with their own identity are fine.
+
+## Tidy as you go
+
+- Big files are fine. You may still look at one for cleanup or a refactor.
+- Not everything has to be refactored. Refactor only when the points in this
+  section hold. Otherwise leave the code as it is.
+- Change the files your task needs. Tidy only those, in their own commit.
+- You may suggest more: a file to cut, a nearby mess. Write it in the PR text or
+  tell your parent thread. The parent or the owner decides.
+- A massive change (more than 3 files, or code moved between folders): ask your
+  parent thread or the owner first.
+- Before a refactor, look at its cost: read the file and what imports it. Tokens
+  count. Say so in the PR when it is more than a few files.
+- No import or local name that its file never uses: `npm run typecheck` is red
+  for one. Take it out. It does not see a parameter, or an export that nobody
+  imports.
+- A test file of Crime or Die over a minute in `test-times.json` is cut, or
+  `docs/testing.md` says why it stays. `npm run check` is red without.
+
+### For refactors only
+
+- Behaviour must not change. If the code has no test, add one first. Show the
+  same result: tests, and a check of the output where one exists. Crime or Die
+  has two, the lock and the pictures in `docs/testing.md`. A difference is only
+  red on a branch with `refactor` in its name, so name yours like that.
+- A move or rename is merged alone. Then develop is green before the next move.
+- Merge conflicts and CI time are real costs here. A hub (a file many others
+  import) reaches most tests, so change it only when the task needs it. While
+  somebody cuts one, only they edit it.
+- Keep imports one way. Crime or Die has a guard for that, in `npm run check`:
+  `node scripts/check-structure.mjs`.
+- How code of Crime or Die moves into the folder of its feature:
+  `docs/crime-or-die/refactor/moving-a-feature.md`.
+- Format only the files you changed, as a commit of its own.
