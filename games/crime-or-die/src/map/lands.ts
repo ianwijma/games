@@ -50,7 +50,7 @@ export class KnownLand {
     this.name = `${land.key} ${land.seed} ${land.middle.x} ${land.middle.y}`;
   }
   get plan(): LandPlan {
-    if (!this.made) this.takes(this.maker.plan(this.land));
+    if (!this.made && !this.isPlanned) this.takes(this.maker.plan(this.land));
     return this.made as LandPlan;
   }
   /** Whether `plan` costs nothing any more. */

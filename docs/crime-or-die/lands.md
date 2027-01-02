@@ -83,6 +83,8 @@ lists for the card. The page only puts them there, two in a picture at most.
   page makes it itself when it is not there yet.
 - **On a phone the worker goes while you play, for its memory.** Close to a land it comes back, and it goes again when nobody sees that land any
   more.
+- **There is one worker, and a city goes before.** Who gets close to a land while it makes or keeps a whole city waits for that, and sees the sea
+  until then. That goes with a second worker.
 - **Without a worker the page makes all of it,** and so it does for a photo: then `spare` has no end and all of it is there at once.
 - **Another land in there:** a line in `makerOf` in `map/lands.ts`. A land that the worker does not know is made on the page.
 
