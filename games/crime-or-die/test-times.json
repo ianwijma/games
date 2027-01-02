@@ -133,6 +133,7 @@
   "src/room/through.test.ts": 15,
   "src/shops/kinds.test.ts": 15,
   "src/casino/dice.test.ts": 14,
+  "src/draw/viewbuild.test.ts": 14,
   "src/features/drivein/friends.test.ts": 14,
   "src/features/ships/lost.test.ts": 14,
   "src/map/golf.test.ts": 14,

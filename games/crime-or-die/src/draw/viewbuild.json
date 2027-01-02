@@ -1,0 +1,36 @@
+{
+  "city": {
+    "hills": "1 lists, 86838 in them, 1cpuu6m",
+    "coasts": "8 lists, 418386 in them, 81s5pp",
+    "bays": "1 lists, 14814 in them, 14papdw",
+    "blocks": "67 lists, 361179 in them, 1vijhal",
+    "lots": "128 lists, 514617 in them, fw1xu3",
+    "paths": "168 lists, 389721 in them, 15k7flo",
+    "piers": "8 lists, 32604 in them, 1uujlny",
+    "fences": "66 lists, 67983 in them, cd0rh7",
+    "marks": "29 lists, 1716 in them, j47cfv",
+    "fields": "8 lists, 1016 in them, lwl7v7",
+    "roads": "73 lists, 149874 in them, qmbow4",
+    "trails": "17 lists, 18336 in them, 1b54s0n",
+    "crossings": "52 lists, 898 in them, 4bi4kq",
+    "tracks": "8 lists, 90858 in them, dg3fso",
+    "viaducts": "80 lists, 12184 in them, 1wz36ud",
+    "stops": "172 lists, 9498 in them, 1bes7gd",
+    "sunk": "9 lists, 2984 in them, m0wtpy",
+    "lids": "7 lists, 150 in them, 1fef48n",
+    "stopGlows": "16 lists, 470 in them, rmyque",
+    "below": "0 lists, 0 in them, ztntfp",
+    "waiting": "0 lists, 0 in them, ztntfp",
+    "bigs": "250 lists, 15936 in them, pg0tys",
+    "buildings": "258 lists, 19316 in them, k4l1q2",
+    "banks": "1 lists, 738 in them, 19x5hcb",
+    "decks": "1 lists, 2196 in them, uenvil",
+    "lines": "1 lists, 1464 in them, oljgxf",
+    "solids": "12 lists, 974 in them, 17dxyjm",
+    "coastRoads": "1 lists, 44094 in them, 1gwtd8k"
+  },
+  "metro": {
+    "below": "19 lists, 63057 in them, odeanm",
+    "waiting": "14 lists, 1560 in them, 156jkgt"
+  }
+}
