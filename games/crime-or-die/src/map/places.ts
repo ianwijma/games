@@ -8,6 +8,7 @@ import type { Plan } from "./plan";
 import { holds, type Poly, polyAt } from "./poly";
 import { numberOf, type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
+import { FIELD_EDGE } from "./towngate";
 import {
   type Bridge,
   type Coast,
@@ -156,9 +157,9 @@ export function choosePlaces(
     }
   }
 
-  // --- Safehouses: at the water, not too close to the middle and not too far from it ---
-  /** Without a sea a house in a street is fine too, and then it has no jetty. */
-  const isDry = coast.gates !== undefined;
+  // --- Safehouses: not too close to the middle and not too far from it. Each gives what lies around it: one at the water has a jetty ---
+  /** With a sea all round every one of them lies at the water (row 135). Without one, a house in a street is fine too. */
+  const hasSea = coast.shoreKind.some((kind) => kind !== FIELD_EDGE);
   const waters = small ? [] : shores(coast, ground);
   const homes = small ? 0 : Math.round(numberOf(settings, "safehouses")) + (hub ? 1 : 0);
   for (let k = 0; k < homes && numberOf(settings, "safehouses") > 0; k++) {
@@ -180,10 +181,10 @@ export function choosePlaces(
         const d = off(w, c.x, c.y);
         if (d < near) [near, own] = [d, w];
       }
-      if ((!own && !isDry) || score + near >= least) continue;
+      if ((!own && hasSea) || score + near >= least) continue;
       [least, house, door] = [score + near, c, own];
     }
-    if (!house || (!door && !isDry)) break;
+    if (!house) break;
     const [own, way] = [house as Candidate, door as Door | null];
     take("safehouse", own);
     // The way out over the water belongs to it.

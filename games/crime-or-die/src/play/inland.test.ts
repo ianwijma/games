@@ -52,4 +52,13 @@ test("with more safehouses than looks, the looks come back in turn", () => {
   expect(signs).not.toContain("BAIT SHOP");
   expect(new Set(signs.slice(0, 3)).size).toBe(3);
   expect(new Set(signs.slice(3)).size).toBe(2);
+
+  // Water beside each of them, as a river would give: then one of them is the Boathouse. Another city, because who looks keeps what it saw.
+  const wet = structuredClone(city);
+  const [town] = wet.islands as [Island];
+  for (const p of town.places.filter((one) => one.kind === "safehouse")) {
+    town.places.push({ ...p, kind: "jetty" });
+  }
+  const looks = densOf(wet).map((d) => d.title.sign);
+  expect(looks.filter((sign) => sign === "BAIT SHOP")).toHaveLength(1);
 });

@@ -142,8 +142,9 @@ gate is up to 2 m off, and with gates at the very limits of the rules, or the ro
 are:** at 250 m the map folds, and the ring road comes up to the line.
 
 - **Without water it has other things,** and `map/inland.ts` says which:
-  - Its safehouses are houses in a street, without a jetty. Rows 109 and 135 are about islands with water, and this comes beside them: no boat
-    waits in such a town. None of them is the Boathouse.
+  - **A safehouse gives what lies around it.** One at the water has a jetty, a water door and a place for your boat, and one in a street has none
+    of those and is never the Boathouse. On an island all of them lie at the water (rows 109 and 135). Without a sea they lie anywhere, so once
+    such a town has a river, one that happens to lie at it gets its water side by itself. `choosePlaces` asks it for each house.
   - A bank stands near every gate, as near every bridge, as long as there are banks left.
   - Four themes do not come up, two of them for their lighthouse. Names lose the words of the water: "Old waterfront" is "Old
     town" there, and "Industry and port" is "Industry".

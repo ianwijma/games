@@ -219,8 +219,9 @@ function spotsOf(city: City): ReadonlyMap<string, Spot> {
     const island = house && city.islands[house.island];
     if (!house || !island) continue;
     const zone = ZONES[island.buildingZone[house.index] as number] as ZoneName;
-    // Behind the Boathouse lies a boat, so it needs water.
-    const fits = (s: DenStyle) => left.includes(s) && !(island.gates && s === "boathouse");
+    // Behind the Boathouse lies a boat, so only one at the water can be it.
+    const atWater = island.places.some((p) => p.kind === "jetty" && p.building === house.index);
+    const fits = (s: DenStyle) => left.includes(s) && (atWater || s !== "boathouse");
     if (!left.some(fits)) left = [...DENS];
     const style = (FITS[zone] ?? OTHERS).find(fits) ?? "hall";
     left = left.filter((s) => s !== style);
