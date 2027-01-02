@@ -1,9 +1,9 @@
 {
   "updated": "2027-01-02",
   "tasks": {
-    "version": { "status": "building" },
+    "version": { "status": "building", "pr": "https://github.com/ianwijma/games/pull/749" },
     "nearby": { "status": "building" },
     "helper": { "status": "building" },
-    "middle": { "status": "building" }
+    "middle": { "status": "building", "pr": "https://github.com/ianwijma/games/pull/750" }
   }
 }

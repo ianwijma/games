@@ -121,7 +121,7 @@
           done: "A test land 300 km away changes no byte of the city, and nothing shakes when you walk there.",
           mind: "This is the one to do carefully. About 60 places in the code walk over all islands. They have to ask only for what is near.",
           build:
-            "Places in JavaScript have 64 bits, so those can stay as they are. Only the lists and the graphics card have 32: steps of 1 mm at 15 km, and 6 cm from 524. So draw from the camera. <code>FAR</code> in <code>room/wire/checks.ts</code> and <code>room/saved.ts</code> goes up. Each land gets its own version, next to <code>GENERATOR_VERSION</code>, and its own height map in place of the one in <code>map/terrain.ts</code>.",
+            "Places in JavaScript have 64 bits, so those can stay as they are. Only the lists and the graphics card have 32: steps of 1 mm at 15 km, and 6 cm from 524. So draw from the camera. <code>FAR</code> in <code>room/wire/checks.ts</code> and <code>room/saved.ts</code> goes up. Each land gets its own height map in place of the one in <code>map/terrain.ts</code>. A land needs no version of its own: another release is another world (decision 10).",
         },
       ],
     },
@@ -206,7 +206,7 @@
           done: "A world of 36 lands opens as quickly as one of two.",
           mind: "Making it is the small part. Filling it is the real work: gangs, shops, and something to do on the way.",
           build:
-            "The atlas and the plan of the try-out, <code>page/world.js</code>, are the model: squares in squares from 524 km down to 16, and 176 by 176 spots for each land. Rain gives the rivers and lakes.",
+            "The atlas and the plan of the try-out, <code>page/world.js</code>, are the model: squares in squares from 524 km down to 16. They become 16.8 km times 2, 4, 8 and so on, because the middles of 6 lie on a grid of 840 m. And 176 by 176 spots for each land. Rain gives the rivers and lakes.",
         },
         {
           ...{

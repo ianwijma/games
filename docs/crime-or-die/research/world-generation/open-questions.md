@@ -9,6 +9,11 @@ None.
 
 ## To be confirmed
 
+**Number 6, the middle of each land.** Goes on with this answer, because it is easy to take back.
+
+- **How far from home may a place in a save or a message be?** Proposal: 20,000 km, where it is 100 km now. It is only the limit of a check:
+  what a save looks like does not change, and every save of today reads the same.
+
 **Number 12, a town in the middle of a land.** The try-out goes on with these answers. They bind nobody: the owner is asked when its report is
 there, because that may change them.
 
