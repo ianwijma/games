@@ -3,6 +3,7 @@ import { flatten, siteFor } from "./airport";
 import { RAYS } from "./coast";
 import { endOf, farPlans } from "./farislands";
 import { heldAt, towards } from "./fieldedge";
+import { INLAND_PLACES } from "./inland";
 import { planRoads } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
 import type { Route } from "./onplan";
@@ -285,7 +286,7 @@ export function layIslands(
       i < big
         ? shape(settings, seed, i, size, -1)
         : shape(settings, seed, i, tiny * rng.range(0.75, 1.3), themeOf(seed, i));
-    plan.name = islandName(rng, taken);
+    plan.name = islandName(rng, taken, plan.gates && INLAND_PLACES);
     plans.push(plan);
   }
   const water = numberOf(settings, "water-between");
