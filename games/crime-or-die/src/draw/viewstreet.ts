@@ -16,6 +16,7 @@ import type { Bounds, Mesh, Program } from "./gl";
 import { drawBars } from "./guardpost";
 import { drawPlane } from "./planes";
 import { SOLID_BYTES } from "./solids";
+import { hillsAt } from "./viewlands";
 import { visibleThings } from "./viewpatches";
 import type { Layer, Viewed } from "./viewstate";
 import { drawWorks } from "./works";
@@ -62,6 +63,7 @@ export const finds: Pass = (me, f) => {
     for (const l of list) if (f.visible(l.bounds)) solids.push(l);
   };
   const moves = (mesh: Mesh) => solids.push({ mesh, bounds: EVERYWHERE });
+  if (f.on("show-things")) stand(me.shores.seen.map((p) => p.solids));
   if (f.on("show-things") && camera.height < BIG_THINGS) stand(me.laid.bigs);
   if (f.on("show-buildings") && faint > 0) {
     if (me.laid.bridges) stand(me.laid.bridges.solids);
@@ -353,6 +355,8 @@ export const glows: Pass = (me, f) => {
           if (f.visible(s.bounds)) f.copies(s.mesh, me.kit.square.count);
       }
       if (lively) {
+        // It falls on the hills of where somebody looks.
+        me.live.beams.hills = hillsAt(me, me.camera.x, me.camera.y);
         // Headlights and fire know themselves how bright they are.
         gl.uniform1f(p.at("uGlow"), glow);
         gl.uniform1f(p.at("uLamps"), 1);

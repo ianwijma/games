@@ -186,6 +186,10 @@ export class Card {
   /** All that was made on it and is still there, and what is from before the card was lost. */
   private readonly things = new Set<object>();
   private readonly gone = new WeakSet<object>();
+  /** How many things are on it. */
+  get holds(): number {
+    return this.things.size;
+  }
 
   /**
    * The browser takes the memory of the card back, and gives an empty one. The game still holds everything that it made, and the card
@@ -407,6 +411,9 @@ export class Card {
       uniform4f: uniform("4f"),
 
       createTexture: (): Texture => card.makes({ holds: "empty", read: { ...READ } }),
+      deleteTexture(t: Texture) {
+        card.things.delete(t);
+      },
       activeTexture(unit: string) {
         card.unit = Number(unit.slice(7));
       },
