@@ -5,7 +5,7 @@
 import type { Float } from "../drive/boat";
 import { speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
-import { hash, unit } from "../map/num";
+import { hash, squareKey, unit } from "../map/num";
 import type { Loose } from "../play/loose";
 import { type Crest, fades, GRID, LASTS, MOST_SWELLS, type Sea, SWELLS } from "../play/sea";
 import type { Town } from "../play/town";
@@ -27,6 +27,7 @@ export class Waves {
   /** Which cell lies at every place of it now. */
   private readonly whose = new Float64Array(SIDE * SIDE).fill(Number.NaN);
   private of: Sea | null = null;
+  private by: Sea["shelter"] | null = null;
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
@@ -43,21 +44,21 @@ export class Waves {
 
   /** Where the land keeps them away, for what is on the screen. */
   private fill(sea: Sea, view: Bounds) {
-    if (this.of !== sea) {
-      this.whose.fill(Number.NaN);
-      this.data.fill(0);
-      this.of = sea;
-    }
+    const { shelter } = sea;
+    // Another land joined: all of it is asked again. Until then the old answer stays, or the sea would be flat for a moment.
+    if (this.by !== shelter) this.whose.fill(Number.NaN);
+    if (this.of !== sea) this.data.fill(0);
+    [this.of, this.by] = [sea, shelter];
     const [i0, j0] = [Math.floor(view.x0 / GRID) - 1, Math.floor(view.y0 / GRID) - 1];
     const [i1, j1] = [Math.ceil(view.x1 / GRID) + 1, Math.ceil(view.y1 / GRID) + 1];
     let left = AT_ONCE;
     for (let j = j0; j <= Math.min(j1, j0 + SIDE - 1) && left > 0; j++) {
       for (let i = i0; i <= Math.min(i1, i0 + SIDE - 1) && left > 0; i++) {
         const at = (((j % SIDE) + SIDE) % SIDE) * SIDE + (((i % SIDE) + SIDE) % SIDE);
-        const key = i * 1000003 + j;
+        const key = squareKey(i, j);
         if (this.whose[at] === key) continue;
         this.whose[at] = key;
-        this.data[at] = Math.round(sea.shelter.corner(i, j) * 255);
+        this.data[at] = Math.round(shelter.corner(i, j) * 255);
         left--;
       }
     }

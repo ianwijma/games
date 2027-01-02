@@ -5,6 +5,7 @@
 import type { Step } from "../map/types";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { dropMesh, type Field, makeMesh, makeProgram, makeShape } from "./gl";
+import { fillSheet } from "./hillsheet";
 import { boxShape, wholeBoxShape } from "./meshes";
 import {
   BUILDING_FRAGMENT,
@@ -200,29 +201,8 @@ function lay(me: Viewed, lists: Iterable<List>) {
   if (over.banks) laid.bridges = { ...(over as Bridges), solids: over.solids ?? [] };
 }
 
-/** Hands the hills to the graphics card: per point the height, and how much light it catches. */
-function fillLand(me: Viewed) {
-  const { gl } = me;
-  const { terrain: t } = me.known;
-  const [w, h] = [Math.max(1, t.wide), Math.max(1, t.high)];
-  const data = new Float32Array(w * h * 2);
-  const up = (i: number, j: number) =>
-    t.up[Math.min(h - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))] ?? 0;
-  for (let j = 0; j < h; j++) {
-    for (let i = 0; i < w; i++) {
-      const east = (up(i + 1, j) - up(i - 1, j)) / (2 * t.cell);
-      const south = (up(i, j + 1) - up(i, j - 1)) / (2 * t.cell);
-      // The sun stands in the north-west: what rises towards the south-east faces it.
-      const light = (east * 0.65 + south * 0.76) * 3.4;
-      data[(j * w + i) * 2] = up(i, j);
-      data[(j * w + i) * 2 + 1] = Math.max(-0.5, Math.min(0.34, light));
-    }
-  }
-  gl.bindTexture(gl.TEXTURE_2D, me.kit.landSheet);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, w, h, 0, gl.RG, gl.FLOAT, data);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-}
+/** Hands the hills of the city to the graphics card. */
+const fillLand = (me: Viewed) => fillSheet(me.gl, me.kit.landSheet, me.known.terrain);
 
 /** Builds the metro of the islands that have none yet. Only when someone looks at it. */
 export function metro(me: Viewed) {

@@ -161,11 +161,11 @@ export const rails: Pass = (me, f) => {
     // here where nothing of that is seen.
     gl.disable(gl.BLEND);
     const p = f.begin(me.kit.programs.solid);
-    f.seesThrough(p, null);
+    f.seesThrough(false);
     gl.colorMask(false, false, false, false);
     for (const { mesh } of me.laid.lids.filter(shows)) f.copies(mesh, me.kit.box.count);
     gl.colorMask(true, true, true, true);
-    f.seesThrough(p);
+    f.seesThrough(true);
     for (const { mesh } of sunk) f.copies(mesh, me.kit.box.count);
     if (riding) {
       gl.uniform1f(p.at("uCover"), 0);
@@ -239,12 +239,12 @@ export const boxes: Pass = (me, f) => {
       const lives = mesh === me.live.living || mesh === me.drawn.riding;
       if (lives) {
         gl.uniform1f(p.at("uCover"), 0);
-        f.seesThrough(p, null);
+        f.seesThrough(false);
       }
       f.copies(mesh, me.kit.box.count);
       if (!lives) continue;
       gl.uniform1f(p.at("uCover"), 1);
-      f.seesThrough(p);
+      f.seesThrough(true);
     }
   }
 };
@@ -254,7 +254,7 @@ export const life: Pass = (me, f) => {
   if (f.lively) {
     const p = f.begin(me.kit.programs.solid);
     gl.uniform1f(p.at("uCover"), 0);
-    f.seesThrough(p, null);
+    f.seesThrough(false);
     f.copies(me.live.low, me.kit.box.count);
     f.copies(me.live.tipped.low, me.kit.wholeBox.count);
     f.copies(me.live.tipped.living, me.kit.wholeBox.count);
@@ -372,7 +372,7 @@ export const above: Pass = (me, f) => {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const p = f.begin(me.kit.programs.solid);
     gl.uniform1f(p.at("uCover"), 0);
-    f.seesThrough(p, null);
+    f.seesThrough(false);
     f.copies(me.live.above, me.kit.box.count);
   }
 };

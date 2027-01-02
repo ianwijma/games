@@ -79,7 +79,7 @@ export const carPark: Pass = (me, f) => {
         gl.uniform1f(p.at("uCover"), 0);
       }
       gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
-      f.seesThrough(p, null);
+      f.seesThrough(false);
       return p;
     };
     for (const { mesh, on, seen } of parts) {

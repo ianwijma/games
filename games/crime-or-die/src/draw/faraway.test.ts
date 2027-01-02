@@ -4,10 +4,12 @@
  */
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
+import { landsOf } from "../map/lands";
 import { GRAIN, HOME, type Middle } from "../map/middle";
 import { defaults } from "../map/settings";
-import { SWELLS } from "../play/sea";
+import { Sea, SWELLS } from "../play/sea";
 import { PLAIN } from "../play/testspot";
+import { TEST_LAND, testMaker } from "../tools/testland";
 import { rampSolids } from "./garage";
 import { type Bounds, boundsIn, makeMesh } from "./gl";
 import { steps } from "./skyshaders";
@@ -97,6 +99,29 @@ describe("302.4 km from home", () => {
       [FAR - 900, -2000],
     ] as const) {
       expect(high(away, x, y)).toBeCloseTo(high(HOME, x, y), 6);
+    }
+  });
+
+  test("a land that joins far away does not make the sea flat here, not even for one picture", () => {
+    const world = { islands: [] };
+    const sea = new Sea(world);
+    let card = new Uint8Array();
+    const gives = (...given: unknown[]) => {
+      card = (given.at(-1) as Uint8Array<ArrayBuffer>).slice();
+    };
+    const gl = new Proxy({}, { get: (_, name) => (name === "texSubImage2D" ? gives : () => {}) });
+    const waves = new Waves(gl as never);
+    const program = { handle: {}, at: (name: string) => name };
+    // So much of it that it takes three pictures to work it all out.
+    const view = { x0: 0, y0: 0, x1: 320, y1: 240 };
+    const picture = () => waves.tell(program, sea, view, 50, () => {});
+    for (let k = 0; k < 4; k++) picture();
+    const before = card;
+    expect(before.filter((much) => much === 255).length).toBeGreaterThan(600);
+    landsOf(world).join(TEST_LAND, testMaker);
+    for (let k = 0; k < 4; k++) {
+      picture();
+      expect(card).toEqual(before);
     }
   });
 });
