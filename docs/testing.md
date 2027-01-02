@@ -145,7 +145,7 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
 - **A file gets too big?** `scripts/refactor/cut-by-subject.mjs` cuts it by subject, and proves that no test changed. With `--played` Vitest
   itself counts the tests, before and after.
   - Cut where a reader gains by it, and not for the clock alone. A cut makes no machine faster: what counts is the sum of all files.
-  - Ask `tsc --noEmit --noUnusedLocals` after it. A cut leaves names that nobody uses any more.
+  - Run `npm run typecheck -w @games/crime-or-die` after it. A cut leaves names that nobody uses any more, and those are red.
   - Write the seconds of the pieces in `test-times.json` by hand. `test-times.mjs` has those of the whole file until the old runs are too old.
 - **Some big files stay whole,** because a cut costs more than it is worth. Every piece makes its own city and town, and that is about 5 seconds
   on CI: `play/step`, `play/falling`, `play/world`, `play/town/rolling`, `play/patrolwheel`, `play/patrolsteps`, `features/army/rules`,
@@ -154,7 +154,8 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
   and `play/policelists`.
 - **The biggest one that stays is `designer/input`,** with 1,500 lines. Its tests write on the variables of one stage of 220 lines, and nobody
   can write on an import. Its last test also needs every story in one file. `room/board` and `designer/casino` have such a stage too.
-- **These can take over a minute on CI, and stay:**
+- **These can take over a minute on CI, and stay.** A file over 60 in `test-times.json` is cut, or it has its line here with why. Else
+  `npm run check` is red: `scripts/slow-tests.test.mjs`.
   - `draw/frames`: nearly all of it is pictures, and nearly every test there uses the same ones.
   - `map/highsliders` and `play/beaches-presets`: each is one test, so a cut would change it.
   - `map/presets`: its slow test is one test with three rows. In two files that whole test would be there twice, and no machine gets faster.
@@ -196,4 +197,7 @@ Every run looks at the list. Machine 1 warns for all of them, under **Annotation
 - a file takes over 60 seconds;
 - the parts are over a minute apart by the list.
 
-It never stops a pull request. Do it again after many files moved or were cut, not for every new test.
+Those warnings never stop a pull request. **A new list can:** run `npm run check` after you wrote one. It is red when a file over 60 seconds
+has no reason [above](#when-you-write-a-test-there).
+
+Do it again after many files moved or were cut, not for every new test.

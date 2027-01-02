@@ -57,6 +57,20 @@ export async function loadSplit() {
   return import(`data:text/javascript,${encodeURIComponent(outputText)}`);
 }
 
+/** Every test file of the game today, everywhere in it, as Vitest looks for them. `TEST_FILE`: of `loadSplit`. */
+export function testFiles(TEST_FILE) {
+  return readdirSync(GAME, { withFileTypes: true })
+    .filter((entry) => entry.name !== "node_modules")
+    .flatMap((entry) =>
+      entry.isDirectory()
+        ? readdirSync(GAME + entry.name, { recursive: true }).map(
+            (file) => `${entry.name}/${file.replaceAll("\\", "/")}`,
+          )
+        : [entry.name],
+    )
+    .filter((file) => TEST_FILE.test(file));
+}
+
 async function gh(...args) {
   const { stdout } = await promisify(execFile)("gh", args, { maxBuffer: 1e9 });
   return stdout;
@@ -141,14 +155,7 @@ async function main(asked) {
     );
   if (runs < 3) console.log(`Only ${runs} run(s): the middle of so few says little.`);
 
-  // Everywhere in the game, as Vitest looks for them.
-  const names = readdirSync(GAME, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== "node_modules")
-    .flatMap(({ name: folder }) =>
-      readdirSync(GAME + folder, { recursive: true })
-        .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
-        .filter((file) => TEST_FILE.test(file)),
-    );
+  const names = testFiles(TEST_FILE);
   const list = listOf(logs, names);
   writeFileSync(`${GAME}test-times.json`, `${JSON.stringify(list, null, 2)}\n`);
   const parts = splitByTime(names, list, today).map((part) => `${secondsOf(part, list)} s`);

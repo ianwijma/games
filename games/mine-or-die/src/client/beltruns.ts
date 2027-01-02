@@ -25,7 +25,7 @@ import { exitLanes, splitterLayout } from "../art/pieces";
 import type { BeltQueue } from "../beltflow";
 import { ITEM_IDS, type ItemId } from "../items";
 import { DIRS, tilesOf } from "../kinds";
-import { NODE_TICKS, TICK_RATE, TUNING, WORLD } from "../tuning";
+import { NODE_TICKS, TUNING, WORLD } from "../tuning";
 import { buildingAt, isPit, locate, type WorldView } from "../world";
 
 import { SmoothClock, STEP_MS } from "./clock";

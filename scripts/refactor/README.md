@@ -181,7 +181,7 @@ node scripts/refactor/cut-by-subject.mjs <your list> --verify <commit>   # again
   `tests` in the list.
 - **Then ask Vitest, and not only this program:** `--played <a checkout of before, with its own install>` in the place of `--verify`. The names
   of all tests that it really plays, before and after, each as often.
-- **A name at the top of a file can be left that no test there uses.** Ask `tsc --noEmit --noUnusedLocals` from `games/crime-or-die` after
+- **A name at the top of a file can be left that no test there uses.** Run `npm run typecheck -w @games/crime-or-die` after
   each run, and take out what it names by hand.
 - **Each piece makes its own city and town.** On CI that is 4 to 7 seconds for each, so cut such a file in as few as you can.
 - **It does not see** whether a test leaned on one that is in another file now. Run each piece alone, and all of them in another order:

@@ -35,7 +35,7 @@ import {
 } from "./area/guest";
 import { sharedSprites } from "./art/shared";
 import { botName, botsOf } from "./bots";
-import { BeltRuns, STEP_MS } from "./client/beltruns";
+import { BeltRuns } from "./client/beltruns";
 import {
   type BuildState,
   buildCount,
@@ -152,7 +152,6 @@ import { footprint } from "./factory";
 import type { AreaCache } from "./game";
 import { pitCentre } from "./gen";
 import type { ItemId } from "./items";
-import { KINDS } from "./kinds";
 import { machineInReach } from "./machine";
 import { M } from "./messages";
 import { characterColour, playerColour, seatColour } from "./palette";
