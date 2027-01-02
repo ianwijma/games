@@ -78,6 +78,8 @@ What a finished task leaves for the next ones.
 - **From 2, for 3:** two small points about keeping a city are in the text of PR 751.
 - **From 2, for 4:** the small map in the lobby waits while the map maker lies over it, and the city is made again after "Use this map". That is
   time to win.
+- **From 5, for 4:** the lists for the graphics card are not made in the lobby. They would hold 30 MB on a phone for a game that may never
+  start. Look at it again when it is clear what the lobby keeps.
 - **From 2, for 5 and 12:** jobs go in the order in which they were asked. So a small piece waits for a whole city.
 - **From 2, for 7 and 8:** `plays` sends the worker away on a phone. That is the one place to change when land is made while you play.
   `Helper` is a class, so there can be more than one.
