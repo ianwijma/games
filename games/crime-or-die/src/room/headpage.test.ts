@@ -425,7 +425,7 @@ describe("after a break", () => {
   test("what they missed goes to the town, unless it is about the city before this one", () => {
     const { page, mirror } = opens();
     const missed = vi.spyOn(mirror, "missed").mockImplementation(() => {});
-    const [old, now] = [[], []].map((list) => ({ list, whole: true, file: null }));
+    const [old, now] = [[], []].map((list) => ({ list, whole: true, paths: [] }));
     if (!old || !now) throw new Error("nothing");
     page.missed(old);
     expect(missed).toHaveBeenCalledTimes(1);
@@ -450,7 +450,7 @@ describe("another city", () => {
   test("a page forgets the last one, and what is gone there says nothing about this one", () => {
     const { page, mirror, view, hears } = opens();
     const missed = vi.spyOn(mirror, "missed").mockImplementation(() => {});
-    const gone = { list: [], whole: true, file: null };
+    const gone = { list: [], whole: true, paths: [] };
     const seats = packSeats([null, seen({ x: 9, y: 9 })]);
     hears({ run: runOf() }, { latest: { tick: 9, at: 1000, snapshot: { p: seats } } as never });
     page.missed(gone);

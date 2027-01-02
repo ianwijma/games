@@ -8,3 +8,5 @@ export const SILENT = 1;
 export const BELIEVED = 14;
 /** Metres from somebody to a shop window they break: as far as a rocket goes, and the blast after it. */
 export const PANES = 55;
+/** Metres from somebody to what they cut on a land. What they say comes before where they are, and they can sit in something fast. */
+export const CUTS = 30;

@@ -59,6 +59,7 @@ const ASKED: readonly [what: (o: Both) => object, names: string][] = [
       "rideAlong meet catchUp harms boards shove batter runDown knockDown smash trample tearDown " +
       "uncouple mend unknown punch dent shootsInto flash tally torch kindles",
   ],
+  [({ town }) => town.paths, "cut=path"],
   [({ town }) => town.systems.shells, "shoots=launch"],
   [({ town }) => town.systems.desk, "suspects caught"],
   [({ town }) => town.systems.fire, "light"],
@@ -669,6 +670,10 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     ],
     "just close enough": [["glass", "glass:0:12:3", 3054.9, 2000, 3, 4]],
     "it is far away": [["glass", "glass:0:12:3", 3055.1, 2000, 3, 4]],
+  },
+  path: {
+    "just close enough": [["path", 3029.9, 2000, 3]],
+    "it is far away": [["path", 3030.1, 2000, 3]],
   },
   // --- Fights ---
   punch: {

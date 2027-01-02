@@ -1,10 +1,15 @@
 /** The game on the whole runtime: where who roams free comes in, what the owner does and says, and what a page may say. See `runtime.test.ts`. */
+import type { RealtimeSessionOptions } from "@games/realtime";
+import { createRealtimeTable } from "@games/realtime/testing";
 import { describe, expect, test, vi } from "vitest";
+import { landsOf } from "../map/lands";
 import { homesOf } from "../play/homes";
+import { WILD, wildMaker } from "../play/testwild";
 import { tidyConfig } from "./config";
 import { game } from "./game";
-import type { Action } from "./head";
-import { type Handle, idOf, must, open, pose, says } from "./testtable";
+import type { Action, Gone } from "./head";
+import { Page } from "./testroom";
+import { type Handle, idOf, must, open, pose, says, type Table, tracked } from "./testtable";
 import { parseControls, readNear } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -57,6 +62,47 @@ describe("the runtime", () => {
     expect(city()).toBe(before);
     expect(before.time).toBeGreaterThan(time);
     expect(before.time).toBeLessThan(time + 3);
+  });
+
+  test("the owner's page reloads: no save has cut paths, so those are gone for everybody, and a friend hears that", async () => {
+    const { own, city } = tracked();
+    let options: Partial<RealtimeSessionOptions> = {};
+    const sessionOptions = (i: number) => (i === 0 ? options : {});
+    const t = (await createRealtimeTable(own, { players: 2, sessionOptions })) as Table;
+    await t.run(must(t.sessions[0]).configure(tidyConfig({ map: "One island", seed: "h" })));
+    await t.start();
+    await t.advance(400);
+    const { x, y } = WILD.middle;
+    const before = city();
+    landsOf(before.city).join(WILD, wildMaker);
+    for (const i of [0, 1]) t.setControls(i, says(pose(x + i, y)));
+    await t.advance(500);
+    for (let d = 0; d < 60; d++) before.town.paths.cut(x + d, y, 3);
+    await t.advance(1000);
+    const { mirror } = new Page(idOf(t, 1), before.city);
+    /** Whether the friend walks there as through open forest, on their own page. */
+    const isOpen = () => {
+      mirror.missed(must(t.sessions[1]).area?.get() as Gone);
+      return mirror.ground.at(x + 30, y).most === undefined;
+    };
+    expect(isOpen()).toBe(true);
+
+    const taken = await t.run(must(t.sessions[0]).capture({ pause: false, kind: "linkLost" }));
+    const envelope = must(taken).toEnvelope({
+      ...{ worldId: "one", name: "One", createdAt: 1, savedAt: 2, revision: 1 },
+    });
+    options = { restore: { load: () => Promise.resolve({ status: "save", envelope }) } };
+    await t.reload(0);
+    await t.settle();
+    await t.advance(1500);
+    const after = city();
+    expect(after).not.toBe(before);
+    landsOf(after.city).join(WILD, wildMaker);
+    await t.advance(1500);
+    expect(t.hostIndex()).toBe(0);
+    expect(must(after.guests.get(idOf(t, 1))).hero.x).toBeCloseTo(x + 1, 1);
+    expect(after.town.ground.at(x + 30, y).most).toBe(2);
+    expect(isOpen()).toBe(false);
   });
 
   test("only the owner puts friendly fire off, and everybody hears it", async () => {

@@ -10,6 +10,7 @@ import { hasHeft } from "../drive/heft";
 import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
 import type { Hit as Errand } from "../features/hitlist/types";
 import type { WaterDoor } from "../features/safehouses/types";
+import { landsOf } from "../map/lands";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
 import type { Caller } from "../shops/comings";
@@ -44,6 +45,7 @@ import type { Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import type { Nearby, Stands } from "./nearby";
+import { Paths } from "./paths";
 import { standsFor } from "./ready";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
@@ -183,6 +185,8 @@ export class Town {
   readonly mess = new Mess();
   readonly stands: Stands;
   readonly ground: Ground;
+  /** What is cut and gone on the lands beside the city. */
+  readonly paths: Paths;
   readonly floors: Floors;
   /** Dogs that ran away from whoever walked them. */
   readonly strays = new Strays();
@@ -217,6 +221,8 @@ export class Town {
     asksSide(garageOnRight);
     this.stands = standsFor(flow, look, diceOf);
     this.ground = new Ground(flow);
+    this.paths = new Paths(landsOf(flow.city));
+    this.ground.isCut = (x, y) => this.paths.isCut(x, y);
     this.sea = new Sea(flow.city);
     this.mess.isSea = (x, y) => this.ground.at(x, y).water;
     this.stands.onPier = (key, gone) => {

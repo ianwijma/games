@@ -351,6 +351,10 @@
     ],
     "it is far away": []
   },
+  "path": {
+    "just close enough": ["path(3029.9, 2000, 3)"],
+    "it is far away": []
+  },
   "punch": {
     "somebody close by": ["punch(walker, 12, 3, 4, ann, true)"],
     "as far as fists get": ["punch(walker, 12, 3, 4, ann, false)"],

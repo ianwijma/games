@@ -38,6 +38,7 @@ import { StreetOnPage } from "./mirror/street";
 import { TrafficOnPage } from "./mirror/traffic";
 import { BREAKS, FOLLOWS, NIGHTS, type PageSystems, PICTURES, pageSystemsOf } from "./pagesystems";
 import { hears } from "./parts";
+import { PathsOnPage } from "./pathnews";
 import type { Took } from "./saved";
 import {
   type Controls,
@@ -112,7 +113,10 @@ export class Mirror extends Town {
   constructor(flow: MirrorFlow, look: ParkedLook, diceOf?: (spot: number) => number) {
     super(flow, look, diceOf);
     flow.follow = (now) => this.place(now);
-    this.stands.took = (name, x, y) => this.names.set(name, { x, y, epoch: this.epoch });
+    this.stands.took = (name, x, y) => {
+      if (!this.paths.lose(name, x, y)) this.names.set(name, { x, y, epoch: this.epoch });
+    };
+    this.paths.onCut = (x, y, wide) => this.send(["path", x, y, wide]);
   }
   protected override makesSystems(): PageSystems {
     return pageSystemsOf(this);
@@ -129,8 +133,12 @@ export class Mirror extends Town {
   private handled = 0;
   private settled = false;
 
+  /** What changed on the lands beside the city. That begins again when the owner's device says so, also after a night. */
+  private readonly news = new PathsOnPage(this);
+
   /** The list of what is gone, as far as it came in. */
-  missed({ list, whole }: Pick<Gone, "list" | "whole">) {
+  missed({ list, whole, paths }: Pick<Gone, "list" | "whole"> & Partial<Pick<Gone, "paths">>) {
+    if (paths) this.news.hears(paths);
     if (list !== this.list) [this.list, this.handled, this.settled] = [list, 0, false];
     for (; this.handled < list.length; this.handled++) {
       const [name, x, y] = list[this.handled] as Took;

@@ -114,6 +114,8 @@ So the work is split.
   car better, a counter on the car goes up, and then the version with the newest counter is true.
 - **What is gone.** Broken lamps, taken cars: as news at once, and in a list that also comes in when you were
   away. After the owner's device goes on from a save, what is not in that list comes back.
+- **What is cut or gone on a land beside the city** goes piece by piece, only to who is within 512 m of it, and then only what is new.
+  20 km of cut path is about 500 KB as one list. Who joins gets 1 to 7 KB of it, in one message: see [lands](lands.md).
 - **A break in the line.** After a short one your reports still go out, and you still sit in your car.
 - **The owner reloads.** Loose cars keep their number in a save, and it says who sat in which. So you drive on
   as if nothing happened. A copy goes to the owner's device every 2.5 seconds. Did you take the car after the

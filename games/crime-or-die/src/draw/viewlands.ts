@@ -15,6 +15,7 @@
  */
 import { HANGS, SQUARE, type Square } from "../map/land";
 import { type KnownLand, makerOf } from "../map/lands";
+import { CutLeaves, hasLow } from "./cutleaves";
 import { type Bounds, dropMesh, type Hills, makeMesh } from "./gl";
 import { fillSheet } from "./hillsheet";
 import { type LandWish, listsFor } from "./landhelp";
@@ -48,6 +49,9 @@ function lay(me: Viewed, lists: PartLists, hills: Hills, level: number): DrawnPa
     ...{ ground: { mesh: ground, bounds }, solids: { mesh: solids, bounds } },
     ...{ leaves: { mesh: leaves, bounds: leafy }, shades: { mesh: shades, bounds: leafy } },
     ...{ level, used: 0 },
+    cut: hasLow(level)
+      ? new CutLeaves(leafy, [leaves, lists.leaves], [shades, lists.shades])
+      : undefined,
   };
 }
 function drop(me: Viewed, { ground, solids, leaves, shades }: DrawnPart) {
@@ -292,6 +296,7 @@ export function findLands(me: Viewed, view: Bounds, mpp: number) {
     } else roofOf(me, known, drawn, spare);
     left = spare.left;
   }
+  if (me.play) for (const { cut } of shores.seen) cut?.follows(me.gl, me.play.town.paths);
   const isOld = ({ used }: { used: number }) => used <= patches.frame - STAYS;
   for (const [name, drawn] of shores.lands) {
     if (isOld(drawn)) dropLand(me, name, drawn);
