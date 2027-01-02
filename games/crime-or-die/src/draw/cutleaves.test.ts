@@ -2,11 +2,12 @@
 import { beforeEach, expect, test } from "vitest";
 import { jungleBy, jungleMaker } from "../map/jungle/jungle";
 import { type KnownLand, Lands } from "../map/lands";
+import { PLANT } from "../map/plants";
 import { Paths } from "../play/paths";
 import { CutLeaves, hasLow } from "./cutleaves";
-import type { Mesh } from "./gl";
+import { type Mesh, Packer } from "./gl";
 import { listsFor } from "./landhelp";
-import { HIGH_AT, LEAF_BYTES, LEAF_STEPS, SIZE_AT } from "./leaves";
+import { Heaps, HIGH_AT, LEAF_BYTES, LEAF_STEPS, leavesOf, SIZE_AT } from "./leaves";
 
 const SQUARE = 128;
 const lands = new Lands();
@@ -126,6 +127,22 @@ test("who plays next in the same view has their own paths, also when those chang
   expect(onCard(leaves)).toEqual(new Uint8Array(lists.leaves));
   cut.follows(gl, paths);
   expect(onCard(leaves)).not.toEqual(lists.leaves);
+});
+
+test("a palm on the beach keeps its shadow when somebody cuts below it", () => {
+  const [grown, under] = [new Heaps(), new Packer()];
+  leavesOf(PLANT.beachpalm, 10, 10, 0.5, grown, under);
+  leavesOf(PLANT.bush, 10, 10, 0.5, grown, under);
+  const [crowns, dark] = [grown.done(), under.done()];
+  const [onTop, below] = [mesh(crowns), mesh(dark)];
+  const { x, y } = lists.from;
+  const box = { x0: x, y0: y, x1: x + 20, y1: y + 20 };
+  const beach = new CutLeaves(box, [onTop, crowns], [below, dark]);
+  paths.cut(x + 10, y + 10, 12);
+  beach.follows(gl, paths);
+  const left = (m: Mesh) => heaps(onCard(m)).filter(({ size }) => size > 0).length;
+  // Of the palm its crown and its shadow. Of the bush nothing.
+  expect([left(onTop), left(below)]).toEqual([1, 1]);
 });
 
 test("from further away there are no bushes to take out", () => {

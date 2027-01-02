@@ -157,6 +157,8 @@ const LOOKS: Record<PlantName, (heap: Heap, dice: number, wide: number, high: nu
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 /** Where in the 16 bytes of a heap its size and its height stand. */
 export const [SIZE_AT, HIGH_AT] = [8, 9];
+/** Where its colour begins, and what stands there in the shadow of a tree. No leaf is that dark. */
+export const [COLOUR_AT, OF_TREE] = [12, 0];
 
 /** Collects heaps of leaves for the card. A square of jungle has thousands of them, so they are numbers from the beginning. */
 export class Heaps {
@@ -241,7 +243,8 @@ export function leavesOf(
   const far = isLow ? high * 0.35 : high * 0.5;
   shades.f(x + far, y + far * 1.2);
   shades.b(byte(wide * 0.95 * LEAF_STEPS), 0, 0, leafCell("shade"));
-  shades.b(255, 255, 255, 0);
+  // A shadow has no colour. So that says whose it is: one of a tree stays when somebody cuts what is low (`cutleaves.ts`).
+  shades.b(isLow ? 255 : OF_TREE, 255, 255, 0);
 }
 
 /** From high above: one heap for a tree, and a few for a giant. In the colour that it has from close by. */

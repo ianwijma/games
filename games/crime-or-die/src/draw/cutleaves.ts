@@ -8,7 +8,7 @@
 import { squareKey } from "../map/num";
 import { DOT, type Patch, type Paths } from "../play/paths";
 import type { Bounds, Mesh } from "./gl";
-import { HIGH_AT, LEAF_BYTES, LEAF_STEPS, SIZE_AT } from "./leaves";
+import { COLOUR_AT, HIGH_AT, LEAF_BYTES, LEAF_STEPS, OF_TREE, SIZE_AT } from "./leaves";
 
 /** Metres: what is this high belongs to a tree. */
 const TREE = 3;
@@ -87,6 +87,7 @@ class Low {
     this.tells(gl, gone);
   }
   private isOn(k: number, isCut: IsCut): boolean {
+    if (this.bytes[k * LEAF_BYTES + COLOUR_AT] === OF_TREE) return false;
     const [x, y] = this.at(k);
     const r = ((this.sizes[k] as number) / LEAF_STEPS / 2) * PART;
     return isCut(x, y) || isCut(x - r, y) || isCut(x + r, y) || isCut(x, y - r) || isCut(x, y + r);
