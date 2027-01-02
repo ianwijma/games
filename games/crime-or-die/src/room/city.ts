@@ -13,6 +13,7 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { WantedCar } from "../features/dealers/types";
 import type { JobId } from "../features/jobs/types";
 import type { House } from "../map/finder";
+import { landsOf } from "../map/lands";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { numberOf, type Settings, ZONES } from "../map/settings";
@@ -447,6 +448,8 @@ export class LiveCity {
     town.police.strength = this.police;
     feels(town, weather);
     const all = [...this.guests.values()];
+    const lands = landsOf(this.city);
+    all.some(({ hero }) => lands.nears(hero.x, hero.y));
     flow.advance(
       this.time,
       all.map((v) => {

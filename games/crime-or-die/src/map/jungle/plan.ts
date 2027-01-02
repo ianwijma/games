@@ -75,9 +75,14 @@ export function regionAt(seed: number, x: number, y: number): Region {
 /** The hill: how far it reaches, how high it is, and metres between two heights. */
 const HILL = { reach: 760, high: 64, cell: 20 };
 /** It lies where no river is close, as far inland as that gets. */
-function hillOf(seed: number, coast: Coast, rivers: Rivers) {
+function* hillOf(
+  seed: number,
+  coast: Coast,
+  rivers: Rivers,
+): Generator<void, Pick<JunglePlan, "hills" | "hill">> {
   let [best, x, y] = [-Infinity, 0, 0];
   for (let c = 0; c < CELLS * CELLS; c++) {
+    if (c % (CELLS * 40) === 0) yield;
     if (
       coast.land[c] !== 1 ||
       (rivers.near.start[c + 1] as number) > (rivers.near.start[c] as number)
@@ -112,6 +117,7 @@ function hillOf(seed: number, coast: Coast, rivers: Rivers) {
   const [x0, y0] = [x - reach - cell, y - reach - cell];
   const up = new Float32Array(wide * wide);
   for (let k = 0; k < up.length; k++) {
+    if (k % (wide * 10) === 0) yield;
     const [px, py] = [x0 + (k % wide) * cell, y0 + Math.floor(k / wide) * cell];
     const [dx, dy] = [px - x, py - y];
     const far = Math.sqrt(dx * dx + dy * dy) / reach;
@@ -126,10 +132,11 @@ function hillOf(seed: number, coast: Coast, rivers: Rivers) {
   return { hills, hill: { x, y, reach } };
 }
 
-export function planOf({ seed }: Land): JunglePlan {
-  const { coast, shores } = coastOf(seed);
-  const rivers = riversOf(seed, coast);
-  return { coast, rivers, shores, ...hillOf(seed, coast, rivers) };
+/** All of it in bites of a millisecond or so: see `bites` in `map/land.ts`. In one go it is `finish` of this. */
+export function* planOf({ seed }: Land): Generator<void, JunglePlan> {
+  const { coast, shores } = yield* coastOf(seed);
+  const rivers = yield* riversOf(seed, coast);
+  return { coast, rivers, shores, ...(yield* hillOf(seed, coast, rivers)) };
 }
 
 /** A spot of the land: what lies there, and metres to the river and from the beach to there. Below zero is on the other side. */

@@ -80,13 +80,19 @@ class Lowest {
   }
 }
 
-/** Where all water goes: of every cell the one below it, and how many cells' rain comes through it. */
-function drain(seed: number, { land }: Coast) {
+/** Where all water goes: of every cell the one below it, how many cells' rain comes through it, and how many cells of land there are. */
+interface Drained {
+  readonly down: Int32Array;
+  readonly rain: Float64Array;
+  readonly count: number;
+}
+function* drain(seed: number, { land }: Coast): Generator<void, Drained> {
   const all = CELLS * CELLS;
   const highs = new Float64Array(all);
   // All of it leans a bit to one side. So the biggest river comes from far, and the land is not a cone with rivers as spokes.
   const [lx, ly] = LEANS[Math.floor(unit(hash(seed, 80, 0, 0)) * LEANS.length)] as [number, number];
   for (let c = 0; c < all; c++) {
+    if (c % (CELLS * 4) === 0) yield;
     if (land[c] !== 1) continue;
     const [x, y] = middleOf(c);
     const hills = noise(seed, 81, x, y, 2300) * 11 + noise(seed, 82, x, y, 700) * 5;
@@ -109,7 +115,8 @@ function drain(seed: number, { land }: Coast) {
   }
   const order: number[] = [];
   const level = highs.slice();
-  while (heap.size > 0) {
+  for (let n = 0; heap.size > 0; n++) {
+    if (n % 2000 === 0) yield;
     const c = heap.pop();
     if (land[c] === 1) order.push(c);
     for (const d of AROUND) {
@@ -136,7 +143,7 @@ function drain(seed: number, { land }: Coast) {
 }
 
 /** Rivers as rows of cells, each from its mouth up. One that runs into another begins in that one. The biggest comes first. */
-function rowsOf({ down, rain, count }: ReturnType<typeof drain>): number[][] {
+function rowsOf({ down, rain, count }: Drained): number[][] {
   const wet: number[] = [];
   for (let c = 0; c < rain.length; c++) if ((rain[c] as number) >= count * RUNS) wet.push(c);
   wet.sort((a, b) => (rain[b] as number) - (rain[a] as number) || a - b);
@@ -161,8 +168,10 @@ function rowsOf({ down, rain, count }: ReturnType<typeof drain>): number[][] {
   return rows;
 }
 
-export function riversOf(seed: number, coast: Coast): Rivers {
-  const drained = drain(seed, coast);
+/** In bites: see `bites` in `map/land.ts`. */
+export function* riversOf(seed: number, coast: Coast): Generator<void, Rivers> {
+  const drained = yield* drain(seed, coast);
+  yield;
   const { rain } = drained;
   const most = rain.reduce((a, b) => Math.max(a, b), 1);
   /** Where a river goes through a cell. All of them that come there agree about it. */
@@ -175,6 +184,7 @@ export function riversOf(seed: number, coast: Coast): Rivers {
   const points: number[] = [];
   const starts = [0];
   for (const row of rowsOf(drained)) {
+    yield;
     const nodes = row.map(placeOf);
     const own: [number, number, number][] = [];
     for (let k = 0; k + 1 < row.length; k++) {
@@ -210,6 +220,7 @@ export function riversOf(seed: number, coast: Coast): Rivers {
     for (const point of own) points.push(...point);
     starts.push(points.length / 3);
   }
+  yield;
   const made = Float64Array.from(points);
   const isLast = new Set(starts.map((s) => s - 1));
   const near = file(made.length / 3, (k) => {

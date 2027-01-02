@@ -43,10 +43,11 @@ const LEAST = 420;
 const [BENDS, CUTS] = [0.16, 2];
 
 /** Every closed line round land, with the land always on the same side. */
-function linesOf(seed: number): [number, number][][] {
+function* linesOf(seed: number): Generator<void, [number, number][][]> {
   const wide = CELLS + 1;
   const up = new Float64Array(wide * wide);
   for (let k = 0; k < up.length; k++) {
+    if (k % (wide * 4) === 0) yield;
     const [i, j] = [k % wide, Math.floor(k / wide)];
     up[k] = shapeAt(seed, i * CELL - HALF, j * CELL - HALF);
   }
@@ -54,6 +55,7 @@ function linesOf(seed: number): [number, number][][] {
   const on = new Map<number, number>();
   const spotOf = (a: number, b: number) => Math.min(a, b) * 2 + (Math.abs(a - b) === 1 ? 0 : 1);
   for (let j = 0; j < CELLS; j++) {
+    if (j % 40 === 0) yield;
     for (let i = 0; i < CELLS; i++) {
       const a = j * wide + i;
       const round = [a, a + 1, a + 1 + wide, a + wide];
@@ -105,17 +107,18 @@ function rougher(seed: number, line: [number, number][], turn: number): [number,
   });
 }
 
-/** The coast, and the same as lines for who has to know those: see `shores` in `map/land.ts`. */
-export function coastOf(seed: number): { coast: Coast; shores: Float64Array[] } {
-  const lines = linesOf(seed)
-    .filter(
-      (line) => line.reduce((n, p, k) => n + apart(p, line[(k + 1) % line.length] ?? p), 0) > LEAST,
-    )
-    .map((line) => {
-      let own = line;
-      for (let turn = 0; turn < CUTS; turn++) own = rougher(seed, own, turn);
-      return own;
-    });
+/** The coast, and the same as lines for who has to know those: see `shores` in `map/land.ts`. In bites: see `bites` there. */
+export function* coastOf(seed: number): Generator<void, { coast: Coast; shores: Float64Array[] }> {
+  const lines = (yield* linesOf(seed)).filter(
+    (line) => line.reduce((n, p, k) => n + apart(p, line[(k + 1) % line.length] ?? p), 0) > LEAST,
+  );
+  for (const [n, line] of lines.entries()) {
+    yield;
+    let own = line;
+    for (let turn = 0; turn < CUTS; turn++) own = rougher(seed, own, turn);
+    lines[n] = own;
+  }
+  yield;
   const shores = lines.map((line) => Float64Array.from(line.flat()));
   const points = Float64Array.from(lines.flat(2));
   const next = new Uint32Array(points.length / 2);
@@ -137,6 +140,7 @@ export function coastOf(seed: number): { coast: Coast; shores: Float64Array[] } 
   const land = new Uint8Array(CELLS * CELLS);
   const coast = { points, next, near, land };
   for (let j = 0; j < CELLS; j++) {
+    if (j % 20 === 0) yield;
     // The net begins at sea: see GONE.
     let isLand = false;
     for (let i = 1; i < CELLS; i++) {

@@ -4,6 +4,7 @@
  *
  * **Not in a release yet.** `landsOf` in `map/lands.ts` has it in a test build only, and there it lies in every world from the beginning.
  */
+import { finish } from "../bites";
 import { type Land, type LandMaker, type LandPart, SQUARE } from "../land";
 import { GRAIN } from "../middle";
 import { hash } from "../num";
@@ -46,7 +47,8 @@ export function jungleBy({ islands, thingSeed }: Pick<City, "islands" | "thingSe
 
 export const jungleMaker: LandMaker<JunglePlan> = {
   levels: LEVELS,
-  plan: planOf,
+  plan: (land) => finish(planOf(land)),
+  bites: planOf,
   soil: (land, plan, x, y) => liesAt(land, plan, x, y).soil,
 
   /** All of it on the net of the plan. You see it from so far away, or for a moment where a piece is not ready. */

@@ -94,6 +94,11 @@ export interface LandMaker<Plan extends LandPlan = LandPlan> {
    */
   readonly levels?: number;
   plan(land: Land): Plan;
+  /**
+   * The same plan, to the last bit, in bites of a millisecond or so. The device of the owner does one in every tick while somebody is on their
+   * way, because everybody in the room waits for what takes long there. Not given: then it makes the plan in one go, when they get there.
+   */
+  bites?(land: Land): Generator<void, Plan>;
   piece(land: Land, plan: Plan, at: Square): LandPart;
   /** `metres`: so many of them go in a pixel, or more. Which ones are asked is in `draw/viewlands.ts`. */
   far(land: Land, plan: Plan, metres: number): LandPart;
