@@ -85,9 +85,14 @@ export function hear(inside: ThisShop, scare: Scare, who: Point | null = null) {
   for (const p of inside.people) {
     if (p.down > 0 || p === who || p.gone || p.up) continue;
     if (hasDuty(p)) {
-      // In a hospital a blow is for who stands beside it, and a bang for everybody.
-      const beside = !at || Math.hypot(p.a - at.a, p.b - at.b) < BESIDE;
-      if (LOUD.has(what) || beside) inside.shift.startle(p, at ?? p, what === "fire");
+      // A fire is for everybody, a blow for who stands beside it, and a bang for who sees or hears it, as in a shop (decision 598).
+      const knows =
+        what === "fire" ||
+        !at ||
+        (LOUD.has(what)
+          ? inside.nerves.notices(p, what, at) !== null
+          : Math.hypot(p.a - at.a, p.b - at.b) < BESIDE);
+      if (knows) inside.shift.startle(p, at ?? p, what);
       continue;
     }
     const busy = p.rush > 0 || p.hides !== undefined || p.exit !== undefined;

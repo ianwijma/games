@@ -32,23 +32,52 @@ describe("officers in a station", () => {
   const officer = (a: number, b = B, more: object = {}): Parameters<typeof works> => {
     return ["officer", a, b, more];
   };
-  test("go after who they see within 14 metres, and of something loud everybody does", () => {
+  test("go after who they see within 14 metres, and a shot they see within 36 and hear within 16 (feedback 365)", () => {
     for (const [metres, loud, sees] of [
       [13.98, false, 1],
       [14.02, false, 0],
-      [45, true, 1],
+      [35.98, true, 1],
+      [36.02, true, 0],
     ] as const) {
       const [s, p] = hall([officer(A)]) as [Inside, Worker];
-      expect(s.alert({ a: A - metres * 0.96, b: B - metres * 0.28 }, loud)).toBe(sees);
+      // Along the building: at a slant there is a wall in between that far away.
+      expect(s.alert(left(metres), loud), `${metres}`).toBe(sees);
       expect(p.duty.hunts).toBe(sees * 14);
     }
     const walls = [across(A - 3)];
     const [s, p] = hall([officer(A)], { walls }) as [Inside, Worker];
     expect([s.alert(left(5)), p.duty.hunts]).toEqual([0, 0]);
-    expect([s.alert(left(5), true), p.duty.hunts]).toEqual([1, 14]);
+    expect([s.alert(left(16.02), true), p.duty.hunts]).toEqual([0, 0]);
+    expect([s.alert(left(15.98), true), p.duty.hunts]).toEqual([1, 14]);
     // Through a window they do see it.
     const [t] = hall([officer(A)], { walls: [across(A - 3, "1")] });
     expect(t.alert(left(5))).toBe(1);
+    // In a hospital somebody always shouts for the guards.
+    const [h] = hall([["guard", A, B]], { walls, hospital: true });
+    expect(h.alert(left(45), true)).toBe(1);
+  });
+  test("come at once after a shot, and after a blow as late as before (feedback 365)", () => {
+    const [s, p] = hall([officer(A)]) as [Inside, Worker];
+    s.panic(left(5), "shot");
+    expect(p.duty.hold).toBe(1.4);
+    s.alert(left(5), true);
+    expect(p.duty.hold).toBe(p.look.dice * 0.5);
+    // Who goes after somebody does not stop to look at the next shot.
+    p.duty.hold = 0;
+    s.panic(left(5), "shot");
+    expect([p.duty.hold, p.duty.hunts]).toEqual([0, 14]);
+    const [t, q] = hall([officer(A)]) as [Inside, Worker];
+    t.stagger(t.people.indexOf(q), 1, 0);
+    t.alert(left(5), true);
+    expect([q.duty.hold, q.duty.hunts]).toEqual([2.4, 14]);
+    // Also halfway, and when they only see somebody.
+    run(t, 1.5);
+    const { hold } = q.duty;
+    expect(hold).toBeCloseTo(0.9, 1);
+    for (const loud of [true, false]) {
+      t.alert(left(5), loud);
+      expect(q.duty.hold).toBe(hold);
+    }
   });
   test("are not who works at a desk, sleeps, lies there or is not in", () => {
     const [s, ...all] = hall([

@@ -62,7 +62,7 @@ export class Nerves {
   // --- What happens ---
 
   /** Whether they notice it, and whether that is right beside them. */
-  private notices(p: Person, what: Trouble, at: Point): "near" | "far" | null {
+  notices(p: Person, what: Trouble, at: Point): "near" | "far" | null {
     const { sees, hears, near } = NOTICES[what];
     const off = far(p, at);
     if (off > sees || (off > hears && !this.shop.sees(p, at))) return null;
