@@ -386,6 +386,25 @@ describe("who hears it", () => {
       expect(p.rush).toBe(18);
     }
   });
+  test("every next shot counts for who runs already, also for visitors who cannot get out (feedback 365)", () => {
+    const blocked = { works: false, from: { a: A - 20, b: B } } as const;
+    for (const job of [
+      ["nurse", A, B],
+      ["visitor", A, B, blocked],
+    ] as Parameters<typeof works>[]) {
+      const [s, p] = hall([job], { hospital: true }) as [Inside, Worker];
+      s.panic(left(3), "shot");
+      const { path } = p;
+      run(s, 1.5);
+      expect(p.rush, job[0]).toBeCloseTo(16.5, 1);
+      s.panic(left(3), "shot");
+      expect([p.rush, p.duty.leaves, p.path], job[0]).toEqual([18, false, path]);
+      // A blow somewhere does not.
+      run(s, 1.5);
+      s.panic(left(3), "blow");
+      expect(p.rush, job[0]).toBeCloseTo(16.5, 1);
+    }
+  });
 });
 
 describe("who went out of a door", () => {

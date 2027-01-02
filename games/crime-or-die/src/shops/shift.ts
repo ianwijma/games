@@ -353,7 +353,11 @@ export class Shift {
     // Who is nowhere now, between two visits or behind a door, hears nothing. They would run in from there.
     if (!duty.here || p.pose === "gone") return;
     const covers = works && !this.tender && !isHunter(duty.crew) && LOUD.has(what);
-    if (p.rush > AT_ONCE && !covers) return;
+    if (p.rush > AT_ONCE && !covers) {
+      // They do not think again yet, but it is not quiet either.
+      if (LOUD.has(what)) p.rush = COVER;
+      return;
+    }
     if (!works) return this.runsOut(p, at, fire);
     // Asleep, in bed or on the table: they do not even look.
     if (duty.leaves || LIES.has(p.pose)) return;
