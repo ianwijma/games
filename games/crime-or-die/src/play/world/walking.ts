@@ -5,6 +5,7 @@
 import { type Box, inBox, STEP, turnTo } from "../../drive/car";
 import { WALL } from "../../shops/grid";
 import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf } from "../boxes";
+import type { Under } from "../ground";
 import { APART } from "../height";
 import { boxOfKerb, pushOut } from "../nearby";
 import { BODY, HIT } from "../shove";
@@ -17,13 +18,15 @@ export function walk(me: World, wish: Wish) {
   const { hero, town } = me;
   const [ax, ay, push] = me.towards(wish);
   const below = hero.swims || hero.h < -APART;
-  const { water } = me.inside ? { water: false } : me.ground(hero.x, hero.y, below, hero.h);
+  const { water, most = Infinity }: Pick<Under, "water" | "most"> = me.inside
+    ? { water: false }
+    : me.ground(hero.x, hero.y, below, hero.h);
   hero.swims = water;
   if (water) hero.h *= 0.9;
   const quick = me.style.shoes * (town.now < me.style.awake ? 1.12 : 1);
   // With something that heavy nobody runs.
   const { slow } = me.fight.arm;
-  const pace = slow ? WALK * slow : runs(wish) ? RUN * quick : WALK;
+  const pace = Math.min(most, slow ? WALK * slow : runs(wish) ? RUN * quick : WALK);
   // In the water as on land: slowly by itself, and faster for who would run there (feedback 297).
   const goal = push * (water ? (runs(wish) ? CRAWL : SWIM) : pace);
   hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));

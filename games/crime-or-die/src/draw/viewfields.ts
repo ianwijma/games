@@ -26,6 +26,12 @@ export const SPRITE_FIELDS: Field[] = [
   { place: 2, size: 4 },
   { place: 3, size: 4, bytes: true },
 ];
+/** A heap of leaves: see `leaves.ts`. Half of a sprite, because a forest has so many. */
+export const LEAF_FIELDS: Field[] = [
+  { place: 1, size: 2 },
+  { place: 2, size: 4, bytes: true },
+  { place: 3, size: 4, bytes: true },
+];
 export const SOLID_FIELDS: Field[] = [
   { place: 2, size: 4 },
   { place: 3, size: 4 },

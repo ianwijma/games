@@ -89,6 +89,15 @@ void main() {
   } else if (s == ${S.wood}) {
     // Leaves and moss under the trees.
     n = n * 2.6 + (hash(ivec2(floor(vPos / 9.0)), 6) - 0.5) * 0.4;
+  } else if (s == ${S.litter}) {
+    // Old leaves, moss in soft patches, and spots of sun that fall through the crowns.
+    float moss = drift(vPos / 9.0, 82) * 0.65 + drift(vPos / 2.6, 83) * 0.35;
+    c = mix(c, vec3(0.10, 0.19, 0.11), smoothstep(0.42, 0.62, moss));
+    float leaf = hash(fine, 84);
+    if (leaf > 0.9) c = mix(c, leaf > 0.97 ? vec3(0.26, 0.20, 0.12) : vec3(0.19, 0.17, 0.10), 0.6 * seen(0.25));
+    vec2 q = floor(vPos * 4.0) / 4.0;
+    float sun = drift(q / 1.3, 85) * 0.55 + drift(q / 7.0, 86) * 0.45 + (hash(fine, 87) - 0.5) * 0.06;
+    n = n * 1.3 + (sun > 0.70 ? 0.42 : sun > 0.67 ? 0.16 : 0.0) * seen(1.2);
   } else if (s == ${S.prairie} || s == ${S.savanna} || s == ${S.scrub} || s == ${S.marsh}) {
     // Wild ground runs from one colour into another in loose patches.
     float lies = drift(vPos / 34.0, 54);
