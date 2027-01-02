@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faster world generation</title>
+<style>
+/* One column. The map you can zoom comes first, then large islands, the network, and all options with a vote each. */
+:root {
+  color-scheme: dark;
+  --sea: #101c3a;
+  --card: #1b2c55;
+  --line: #3a4e84;
+  --ink: #f4f0e4;
+  --soft: #c0cae2;
+  --gold: #f3c969;
+  --now: #d0762f;
+  --then: #1a9e95;
+  --yes: #8fd16a;
+  --no: #ff9a84;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--sea); color: var(--ink); font: 400 20px/1.55 Verdana, "DejaVu Sans", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 36px 16px 80px; }
+h1 { font-size: clamp(33px, 7vw, 56px); line-height: 1.1; margin: 0 0 14px; text-wrap: balance; }
+h2 { font-size: clamp(26px, 4.5vw, 36px); line-height: 1.2; margin: 72px 0 12px; text-wrap: balance; }
+h3 { font-size: 22px; line-height: 1.3; margin: 0 0 8px; }
+p { margin: 0 0 14px; max-width: 60ch; }
+b { color: var(--gold); }
+small { font-size: 16px; color: var(--soft); }
+.facts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); margin: 24px 0; }
+.facts div { border-top: 4px solid var(--gold); padding-top: 10px; }
+.facts strong { display: block; font-size: 30px; line-height: 1.25; }
+.facts span { color: var(--soft); font-size: 18px; }
+
+.map { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.map canvas { display: block; width: 100%; height: min(62vh, 560px); touch-action: none; cursor: grab; }
+.map canvas:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; align-items: center; }
+button { min-height: 46px; padding: 8px 16px; border-radius: 9px; border: 1px solid var(--line); background: #24396b; color: var(--ink); font: 600 17px Verdana, sans-serif; cursor: pointer; }
+button:hover { background: #2e4781; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+label { display: flex; gap: 10px; align-items: center; min-height: 46px; font-size: 17px; }
+input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--gold); }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; margin: 0; padding: 4px 14px 14px; }
+dt { font-size: 15px; color: var(--soft); }
+dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.ladder { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin: 20px 0; }
+.ladder figure { margin: 0; }
+.ladder img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.ladder figcaption { margin-top: 8px; font-size: 17px; color: var(--soft); }
+.ladder figcaption b { display: block; color: var(--ink); font-size: 19px; }
+
+.chart { margin: 20px 0 44px; display: grid; gap: 12px; }
+.chart > div { display: grid; grid-template-columns: 210px 1fr; gap: 4px 14px; align-items: center; }
+.bars { display: grid; gap: 2px; min-width: 0; }
+.bar { display: flex; align-items: center; gap: 10px; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar i { display: block; height: 20px; min-width: 3px; width: calc((100% - 110px) * var(--part)); border-radius: 0 4px 4px 0; background: var(--now); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 17px; color: var(--soft); margin: 0; }
+.key i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: var(--now); margin-right: 8px; vertical-align: -2px; }
+.bar.then i, .key .then i { background: var(--then); }
+
+.cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); margin: 20px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; min-width: 0; }
+.card p { margin: 0; font-size: 18px; color: var(--soft); }
+.card .got { margin-top: 10px; color: var(--ink); font-size: 17px; }
+.tag { align-self: start; margin-bottom: 8px; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 15px; color: var(--soft); }
+.tag.first { background: var(--gold); border-color: var(--gold); color: #1d1500; font-weight: 700; }
+.tag.good { border-color: var(--yes); color: var(--yes); }
+.vote { display: flex; gap: 8px; margin-top: auto; padding-top: 14px; }
+.vote button { flex: 1; padding: 8px 4px; }
+.vote [aria-pressed="true"][data-v="yes"] { background: var(--yes); color: #0c1a06; }
+.vote [aria-pressed="true"][data-v="maybe"] { background: var(--gold); color: #1d1500; }
+.vote [aria-pressed="true"][data-v="no"] { background: var(--no); color: #260800; }
+#saved { min-height: 32px; font-size: 17px; color: var(--soft); }
+.group { margin: 44px 0 0; font-size: 26px; }
+
+.scroll { overflow-x: auto; margin: 16px 0; }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 18px; }
+th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--gold); }
+a { color: #9fd0ff; }
+ol.steps { list-style: none; counter-reset: s; padding: 0; display: grid; gap: 10px; margin: 20px 0; }
+ol.steps li { counter-increment: s; position: relative; background: var(--card); border-radius: 12px; padding: 14px 18px 14px 66px; }
+ol.steps li::before { content: counter(s); position: absolute; left: 16px; top: 14px; width: 34px; height: 34px; border-radius: 50%; background: var(--gold); color: #1d1500; font-weight: 700; display: grid; place-items: center; }
+ol.steps p { margin: 4px 0 0; font-size: 18px; color: var(--soft); }
+details { border: 1px solid var(--line); border-radius: 12px; padding: 0 18px; margin: 14px 0; }
+summary { padding: 16px 0; font-weight: 700; font-size: 21px; cursor: pointer; }
+table.narrow { min-width: 0; }
+@media (max-width: 620px) {
+  .chart > div { grid-template-columns: 1fr; }
+  .narrow th, .narrow td { padding: 10px 6px; font-size: 16px; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>A much bigger world, and a faster one</h1>
+<p>Crime or Die. Research, second round. <b>Nothing in the game has changed yet.</b></p>
+<p><b>Large islands are possible, and they take hardly longer to make than small ones.</b> Zoom in and see.</p>
+
+<div class="facts">
+<div><strong>0.01 s</strong><span>To plan an island of 350 km. One of 20 km takes 0.007.</span></div>
+<div><strong>6 times faster</strong><span>With six helpers, because a world in pieces is easy to share.</span></div>
+<div><strong>No network limit</strong><span>I was wrong about that. It is one number in the code.</span></div>
+</div>
+
+<h2>Try it: zoom in</h2>
+<p>Islands from a few km to over 400, with mountains, rivers, lakes, towns and roads. <b>The yellow square is the whole world we have today.</b></p>
+<div class="map">
+<canvas id="world" tabindex="0" aria-label="A map of a made-up world. Drag to move, pinch or scroll to zoom. With a keyboard: arrows, plus and minus."></canvas>
+<div class="row">
+<button type="button" data-go="all">Whole world</button>
+<button type="button" data-go="big">Big island</button>
+<button type="button" data-go="top">Mountains</button>
+<button type="button" data-go="town">Town</button>
+<button type="button" data-go="street">Street</button>
+<button type="button" data-go="land">Jungle</button>
+<button type="button" data-go="farm">Plantation</button>
+<button type="button" data-go="trees">Trees</button>
+<button type="button" id="in" aria-label="Zoom in">+</button>
+<button type="button" id="out" aria-label="Zoom out">−</button>
+</div>
+<div class="row">
+<button type="button" id="forget">Forget it, draw again</button>
+<button type="button" id="other">Another world</button>
+<label><input type="checkbox" id="net"> Show the pieces</label>
+</div>
+<dl aria-label="What the map is doing now">
+<div><dt>You see</dt><dd id="wide">–</dd></div>
+<div><dt>This island is</dt><dd id="land">–</dd></div>
+<div><dt>One piece is</dt><dd id="tile">–</dd></div>
+<div><dt>Pieces made</dt><dd id="made">–</dd></div>
+<div><dt>Time for one</dt><dd id="each">–</dd></div>
+</dl>
+</div>
+<p><small>This is a try-out with simple colours, not the map maker of the game. The times are of your own device.</small></p>
+
+<h2>Large islands, not just many</h2>
+<p>Every island gets the same number of spots, 176 by 176. On a large one they lie further apart. The details come later, when you zoom in. <b>So size costs next to nothing.</b></p>
+<div class="chart" id="plans"></div>
+<p>Rain falls on those spots and runs down. That makes the rivers and lakes, and then towns and roads find their place by themselves.</p>
+
+<h3>How long do you want to drive?</h3>
+<p>This is the real limit. A day in the game takes 15 minutes.</p>
+<div class="scroll"><table class="narrow">
+<tr><th>Island</th><th>Running</th><th>Normal car</th><th>Fastest car</th></tr>
+<tr><td>10 km, all of today</td><td>24 min</td><td>6 min</td><td>4 min</td></tr>
+<tr><td>15 km, the jungle</td><td>36 min</td><td>8 min</td><td>5 min</td></tr>
+<tr><td>50 km</td><td>2 hours</td><td>28 min</td><td>18 min</td></tr>
+<tr><td>100 km</td><td>4 hours</td><td>56 min</td><td>36 min</td></tr>
+<tr><td>200 km</td><td>8 hours</td><td>1 h 51 min</td><td>1 h 12 min</td></tr>
+</table></div>
+<p><b>My advice: 50 km for the first large island.</b> That is five times as wide as the whole world of today. Bigger needs fast planes, trains and more to do on the way.</p>
+
+<h2>The network: you were right</h2>
+<p>Streaming only what you are close to is the way, and the game does most of it already.</p>
+<div class="cards">
+<div class="card"><h3>The land: never sent</h3><p>Every device makes it itself from the same seed. So a bigger world costs the network nothing.</p></div>
+<div class="card"><h3>What lives: streamed already</h3><p>You only get the cars and people near you, 15 times a second. Friends who are spread out even cost less: 0.7 in place of 1.7 Mbit a second.</p></div>
+<div class="card"><h3>What changed: not yet</h3><p>Everybody gets the whole list of broken things. With cut paths in a jungle that gets long. Here we need your idea: send it piece by piece.</p></div>
+</div>
+<p>The "100 km" from last time is a safety check: one number, in two files. The messages themselves can already hold 21,000 km, half way round the Earth.</p>
+
+<h2>All the options</h2>
+<p>Everything I could come up with. <b>Vote yes, maybe or no,</b> and I build the plan from it. Nothing starts by voting.</p>
+<p id="saved" role="status"></p>
+<div id="options"></div>
+
+<h2>What I would do</h2>
+<ol class="steps">
+<li><b>Repair and stop waiting.</b><p>Look nearby, keep the helper, open the saved file, use the city of the lobby. Helps today's game at once.</p></li>
+<li><b>Each land on its own.</b><p>The city of today becomes land number one, unchanged. Every land counts from its own middle.</p></li>
+<li><b>The jungle in pieces.</b><p>With a team of helpers, and changes sent piece by piece. First 500 x 500 m, on a phone.</p></li>
+<li><b>One large island of 50 km.</b><p>With towns that our own city maker builds when you come near.</p></li>
+<li><b>The atlas.</b><p>Many lands of every size, from one seed.</p></li>
+</ol>
+
+<h2>What I did not test</h2>
+<ul>
+<li>A phone. Open this page on yours: it shows its own times.</li>
+<li>Walking and driving through a world in pieces, with police and friends.</li>
+<li>Our real city maker for a town inside a large island. It now always makes a coast around a city.</li>
+<li>Whether a large island is fun. Filling it is the real work.</li>
+</ul>
+
+<h2>From the first round</h2>
+<details><summary>What is slow today</summary>
+<h3>Wild land gets slow very fast</h3>
+<p>For every plant it looks at every piece of every path. With an index it only looks nearby. Below: the time for the city of today, with a wild island of this size.</p>
+<div class="chart" id="size"></div>
+<h3>We make the same city again and again</h3>
+<p>A helper is a program beside the page. Now each map gets a new one, that starts cold.</p>
+<div class="chart" id="again"></div>
+<h3>The page hangs at the very end</h3>
+<p>The city is done, and then the page itself still has to do this. Nothing moves meanwhile.</p>
+<div class="chart" id="hang"></div>
+<p><b>Good news:</b> it is stable. I made 88 worlds and none failed.</p>
+</details>
+<details><summary>How a world in pieces works</summary>
+<div class="ladder">
+<figure><img src="img/zoom-1.webp" width="480" height="360" loading="lazy" alt="Lands of many sizes in a dark sea"><figcaption><b>1. The atlas</b>Which land lies where, and how big. Only dice.</figcaption></figure>
+<figure><img src="img/zoom-2.webp" width="480" height="360" loading="lazy" alt="A large island with mountains, rivers and lakes"><figcaption><b>2. The plan</b>Heights, rivers, towns and roads of one land. 6 to 10 ms.</figcaption></figure>
+<figure><img src="img/zoom-3.webp" width="480" height="360" loading="lazy" alt="A town beside a river with fields around it"><figcaption><b>3. The piece</b>Only what is on your screen. About 10 ms.</figcaption></figure>
+<figure><img src="img/zoom-4.webp" width="480" height="360" loading="lazy" alt="Round crowns of trees from above"><figcaption><b>4. The plants</b>2,200 on a patch of 128 m. Never stored.</figcaption></figure>
+</div>
+<p>It does not matter in which order you look: 300 pieces came out the same in another order.</p>
+</details>
+<details><summary>How other games do it</summary>
+<div class="scroll"><table>
+<tr><th>Game</th><th>What it does</th><th>What we take</th></tr>
+<tr><td><a href="https://docs.neoforged.net/docs/worldgen/chunkgeneration/">Minecraft</a></td><td>12 steps for each piece. Big buildings are known first, blocks and trees come later</td><td>Plan big things before small ones</td></tr>
+<tr><td><a href="https://www.factorio.com/blog/post/fff-200">Factorio</a></td><td>Its map preview was slow, because it made full detail from far away</td><td>Work at the scale you look at</td></tr>
+<tr><td><a href="https://gdcvault.com/play/1024700/GPU-Based-Run-Time-Procedural">Horizon Zero Dawn</a></td><td>Plants are placed round the player while you play</td><td>The jungle</td></tr>
+<tr><td><a href="https://www.gdcvault.com/play/1024265/Continuous_World_Generation_in__No_Man_s_Sky_">No Man's Sky</a></td><td>Makes the world round you, and rougher further away</td><td>Many lands</td></tr>
+<tr><td><a href="https://runevision.github.io/LayerProcGen/">LayerProcGen</a></td><td>A piece may look at the layer before it, never at a half-done neighbour</td><td>The rule that keeps it stable</td></tr>
+</table></div>
+</details>
+<p><small>The full report, with every number and source: docs/crime-or-die/research/world-generation/README.md in the games project.</small></p>
+</main>
+<script src="world.js"></script>
+<script src="map.js"></script>
+<script src="options.js"></script>
+<script>
+// Measured on the PC. See the report for how.
+const CHARTS = {
+  plans: { unit: "ms", most: 9.4, rows: [["Island of 10 km", 5.6], ["20 km", 6.5], ["36 km", 6.8], ["84 km", 8], ["176 km", 8.1], ["346 km", 9.4]] },
+  size: { unit: "s", most: 71.5, now: "Now", later: "Repaired, same map", rows: [["Wild island of 1.4 km", 0.96, 0.92], ["4 km", 1.71, 1.13], ["8 km", 5.95, 1.21], ["12 km", 71.5, 1.65]] },
+  again: { unit: "s", most: 1.56, rows: [["New helper, as now", 1.56], ["Helper that stays", null, 0.86], ["Two helpers that stay", null, 0.52], ["Opened from a file", null, 0.06]], now: "Now", later: "Possible" },
+  hang: { unit: "s", most: 0.49, rows: [["Harbours and ferries", 0.49], ["Traffic", 0.27], ["Index for drawing", 0.1], ["Trams and trains", 0.06]] },
+};
+for (const [id, { unit, most, rows, now, later }] of Object.entries(CHARTS)) {
+  const kindOf = id === "plans" ? "then" : "";
+  const bar = (v, kind) => (v ? `<span class="bar ${kind}"><i style="--part:${v / most}"></i>${v.toLocaleString("en")} ${unit}</span>` : "");
+  const key = now ? `<p class="key"><span><i></i>${now}</span><span class="then"><i></i>${later}</span></p>` : "";
+  document.getElementById(id).innerHTML = key + rows.map(([name, a, b]) => `<div><span>${name}</span><span class="bars">${bar(a, kindOf)}${bar(b, "then")}</span></div>`).join("");
+}
+</script>
+</body>
+</html>
