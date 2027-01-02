@@ -81,6 +81,8 @@ export interface Duty {
   /** Seconds they already aim a gun at who they go after, and until their next shot. */
   aims: number;
   shot: number;
+  /** They shot past somebody already. The first one is a warning. */
+  warned: boolean;
   /** Seconds since they swung their stick, and somebody called for them outside of their hours. */
   swung: number;
   called: boolean;

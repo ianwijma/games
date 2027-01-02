@@ -237,7 +237,7 @@ Only at heat 1 and 2 (row 347).
 - Whoever gets out has two officers after them who come out by the same door.
 - With heat from outside they come after you as well. Whoever does nothing and has no heat can walk around.
 - From heat 3 on they shoot in there too, by the same numbers as on the street, and arrest nobody (row 347). Every one who sees you
-  within 10 metres has a gun out, and nobody comes to stand beside you without one (feedback 367).
+  within 10 metres has a gun out, and nobody comes to stand beside you without one (feedback 367). The first shot of each goes past.
 - Whoever is shot there stays down for five minutes. After a punch they get up again (row 350).
 
 ## The setting (row 323)

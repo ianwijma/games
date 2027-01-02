@@ -132,7 +132,10 @@ export class Caught extends Part {
       const far = Math.hypot(dx, dy);
       const [a, b] = [0, 1].map((k) => unit(hash(this.shots, k, 13, 97))) as [number, number];
       this.shots++;
-      const hits = a < chanceOf(aims * crowd, far, hero.v, false);
+      // The first one of each of them always goes past: that is the warning (row 325).
+      const warns = p.duty?.warned === false;
+      if (p.duty) p.duty.warned = true;
+      const hits = !warns && a < chanceOf(aims * crowd, far, hero.v, false);
       const off = hits ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(0.8 + b * 1.8, Math.max(2, far));
       const dir = Math.atan2(dy, dx) + off;
       const [c, s] = [Math.cos(dir), Math.sin(dir)];

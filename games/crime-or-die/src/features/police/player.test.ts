@@ -394,6 +394,21 @@ describe("from heat 3 on they shoot in there", () => {
     }
   });
 
+  test("the first shot of each of them goes past, as on the street", () => {
+    const { me, hero, inside, seen, beaten, steps } = start(true);
+    Object.assign(hero, { v: 0 });
+    me.law.heat = WAR;
+    const { a, b } = inside.toRoom(hero.x, hero.y);
+    const all = Array.from({ length: 60 }, () => ({ a: a + 2, b, duty: { aims: 0, warned: false } }));
+    inside.shoots.mockReturnValue(all);
+    steps();
+    expect(seen).toHaveBeenCalledTimes(60);
+    expect(beaten).not.toHaveBeenCalled();
+    steps();
+    expect(seen).toHaveBeenCalledTimes(120);
+    expect(beaten.mock.calls.length).toBeGreaterThan(8);
+  });
+
   test("as well as those on the street: the next one is another throw", () => {
     const { me, hero, inside, seen, beaten, steps } = start(true);
     Object.assign(hero, { h: 0, v: 2 });
