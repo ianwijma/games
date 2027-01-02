@@ -339,7 +339,8 @@ What each one does, when it is done and what can go wrong is on the page: [`plan
 - **M1 comes from the refactor plan,** where the owner decided it for afterwards. Number 3 is not safe without it.
 - **Two pairs change the same files,** so one is merged before the other begins: 3 and 5 (`room/Board.tsx`, `room/cityworker.ts`), and 5 and 6
   (`draw/view.ts` and the files beside it).
-- **A small test can begin at once:** whether the city maker can end a town at a field. It is the biggest unknown of number 12.
+- **The biggest unknown of number 12 is tested:** the city maker can end a town at a field, 15 of 15 times. See
+  `games/crime-or-die/try-field/README.md` in the branch `t3/world-gen-12-field-test`. So two small parts of 12 can begin after 1.
 
 ### Our own guesses, tested
 
