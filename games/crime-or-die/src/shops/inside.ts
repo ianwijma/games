@@ -225,8 +225,8 @@ export class Inside implements Company, ShopFloor {
   holdsOn(at: Point): boolean {
     return holdsOn(this, at);
   }
-  shoots(at: Point, dt: number, many: number): Person[] {
-    return shoots(this, at, dt, many);
+  shoots(at: Point, dt: number): Person[] {
+    return shoots(this, at, dt);
   }
   lowers() {
     return lowers(this);

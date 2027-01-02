@@ -64,6 +64,7 @@ export const newDuty = (crew: Crew): Duty => ({
   again: 0,
   aims: 0,
   shot: 0,
+  warned: false,
   swung: Number.POSITIVE_INFINITY,
   called: false,
   met: false,
@@ -107,7 +108,7 @@ export class Shift {
         p.hurt = false;
       }
       const here = isDue(duty.crew.when, hour);
-      const calm = { hold: 0, stuck: 0, hunts: 0, again: 0, called: false };
+      const calm = { hold: 0, stuck: 0, hunts: 0, again: 0, called: false, warned: false };
       Object.assign(duty, { here, leaves: false, away: false, clock: now, ...calm });
       Object.assign(p, { path: [], down: 0, rush: 0, v: 0 });
       if (here) this.follow(p as Worker, 1);
