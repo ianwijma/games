@@ -5,13 +5,13 @@
  * The round was played on the whole runtime, with its relay: two players on their second day, with a job that goes on, two cars in the
  * garage, and a card at a slot machine that is half played. What every field of a save means, is in `oldsave.test.ts`.
  *
- * When somebody changes the map maker on purpose, `GENERATOR_VERSION` goes up, and these cities are others. Then the codes here and the
+ * When somebody changes the map maker on purpose, these cities are others. Then the codes here and the
  * fingerprint of the level follow those of `map.json`. The round itself stays.
  */
 import { expect, test } from "vitest";
 import { openLevel, packLevel } from "../level/level";
 import { makeCity } from "../map/generate";
-import { fromQuery } from "../map/link";
+import { fromQuery, MAKER, type Maker, toQuery } from "../map/link";
 import { MAP_SETTINGS } from "../map/settings";
 import { game, lobbyOf } from "./game";
 import kept from "./kept.json";
@@ -29,13 +29,14 @@ const hex = (bytes: ArrayBuffer) =>
   [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 test("a link gives the same city, and its level file is the same one", async () => {
-  const { settings } = fromQuery(kept.link);
+  const { settings, maker } = fromQuery(kept.link);
   const city = makeCity(settings);
   expect(city.code).toBe(kept.code);
   const own = Object.fromEntries(MAP_SETTINGS.map((s) => [s.name, must(settings[s.name])]));
   const file = (await packLevel(city, {
     name: kept.level.name,
     settings: own,
+    maker,
   })) as Uint8Array<ArrayBuffer>;
   const inside = await unpacked(file);
   expect(inside.byteLength).toBe(kept.level.bytes);
@@ -44,8 +45,33 @@ test("a link gives the same city, and its level file is the same one", async () 
   expect((await openLevel(file)).city.code).toBe(kept.code);
 });
 
-test("a round goes on in its own city, with its days, its job, its garage and all money", () => {
+/** With who made its city in its link. Null: as it came out of the game of then. */
+function roundOf(maker: Maker | null) {
   const save = structuredClone(kept.round);
+  const { settings } = fromQuery(save.head.map);
+  if (maker) save.head.map = toQuery(settings, { changedOnly: true, maker });
+  return save;
+}
+
+test("as it came out of the game of then, a round goes on with its days, its garage and all money, and the streets start fresh", () => {
+  const save = roundOf(null);
+  expect(lobbyOf(save)).toMatchObject({ name: "Quota, day 2", madeIn: "0.8.0 or older" });
+  const world = must(game.world);
+  const read = world.fromSave(save as never, {} as never);
+  const { state } = must(world.rejoin)(read, read.head, { mode: "continue" } as never);
+  const live = world.create({ config: game.defaultConfig, seed: 5, save: state.world });
+  // Today that is the same city. Nobody looks at that: it is another release.
+  expect([live.city.code, live.time]).toEqual([kept.round.head.code, kept.round.world.time]);
+  expect(live.save()).toMatchObject({ log: [], cars: [], cash: [] });
+  const { run, garage } = state.head;
+  expect(run).toMatchObject({ phase: "day", day: 2, quota: 7500, total: 90_000, wallet: 81_800 });
+  expect(garage.map((car) => car?.name)).toEqual(["packhorse", "gravelgrin", undefined]);
+  const [ann, bo] = [live.join("seat-ann"), live.join("seat-bo")];
+  expect([ann.money, bo.money, bo.ups.vest]).toEqual([640, 5000, 1]);
+});
+
+test("of this release a round goes on in its own city, with its days, its job, its garage and all money", () => {
+  const save = roundOf(MAKER);
   expect(lobbyOf(save)).toMatchObject({ name: "Quota, day 2", mode: "quota", map: "One island" });
   const world = must(game.world);
   const read = world.fromSave(save as never, {} as never);

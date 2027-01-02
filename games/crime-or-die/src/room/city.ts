@@ -46,6 +46,7 @@ import { Around } from "./around";
 import { CITY_PARTS } from "./cityparts";
 import { hourAt, TICK, weatherIn } from "./clock";
 import { handle } from "./handlers";
+import type { Head } from "./head";
 import { OpenTown } from "./opentown";
 import { gathers } from "./parts";
 import { PANES, REACH } from "./reach";
@@ -113,6 +114,11 @@ export class LiveCity {
   home: Spot;
   place = -1;
   /**
+   * A world of another release goes on here: everybody and their things came along, and nothing of its streets. This is its save as it was,
+   * until the first tick is over. Nothing happened before that, so a save of that moment is this one: half a move would fit nowhere.
+   */
+  fresh: { head: Head; world: SavedWorld } | null = null;
+  /**
    * Who roams free says at which safehouse they come in (row 306). Not after a reload of the owner's page: `back` are
    * those who were here already.
    */
@@ -134,8 +140,6 @@ export class LiveCity {
     public settings: Settings,
     /** Seconds on the clock of this city. */
     public time: number,
-    /** For a city of an older map maker: its file, and which version that was. */
-    public old: { bytes: Uint8Array<ArrayBuffer>; generator: number } | null = null,
   ) {
     [this.flow, this.town] = this.build();
     this.home = this.start();
@@ -161,7 +165,7 @@ export class LiveCity {
   }
   /** Overnight they went to another city (row 300). */
   move(city: City, settings: Settings) {
-    [this.city, this.settings, this.old, this.place] = [city, settings, null, -1];
+    [this.city, this.settings, this.place] = [city, settings, -1];
     this.renew(false);
   }
   /**
@@ -176,9 +180,9 @@ export class LiveCity {
       this.gone.set(id, { ...kept, ...at, ...well });
     });
   }
-  /** After a load: the safehouse this day began at. */
+  /** After a load: the safehouse this day began at. In another city there can be fewer of them, and then it is the first. */
   begins(place: number) {
-    this.place = place;
+    this.place = homesOf(this.city)[place] ? place : 0;
     this.home = this.start();
   }
   /** A city without anything that happened in it, and everybody at the beginning. `isSame`: it is the one of yesterday. */

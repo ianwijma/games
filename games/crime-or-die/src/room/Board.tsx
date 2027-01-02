@@ -22,7 +22,8 @@ import { detailOf } from "../draw/detail";
 import type { Other } from "../draw/other";
 import { rowOf, sees } from "../draw/others";
 import type { JobId, Wants } from "../features/jobs/types";
-import { fromQuery } from "../map/link";
+import { fromQuery, makerName } from "../map/link";
+import { RELEASE } from "../map/release";
 import type { Settings } from "../map/settings";
 import { dayNow } from "../play/run";
 import { mixer } from "../sound/mixer";
@@ -38,7 +39,7 @@ import { floats, Gains } from "./gains";
 import type { Action } from "./head";
 import { helper } from "./helper";
 import { useJobCall } from "./jobcall";
-import { isOld, keepLevel, keptLevel } from "./levels";
+import { isOld } from "./levels";
 import { useUnread } from "./news";
 import { COLOURS, RoomPage } from "./page";
 import { NEUTRAL } from "./wire";
@@ -83,10 +84,7 @@ export function Board(props: Props) {
   const [page, setPage] = useState<RoomPage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** What is being made, and how far it is. Null: the city is there. */
-  const [busy, setBusy] = useState<{ text: string; part: number; more?: string } | null>({
-    text: "",
-    part: 0,
-  });
+  const [busy, setBusy] = useState<{ text: string; part: number } | null>({ text: "", part: 0 });
   const [inside, setInside] = useState(false);
   /** They roam free, and still have to say where they come in. */
   const [choosing, setChoosing] = useState(false);
@@ -140,79 +138,36 @@ export function Board(props: Props) {
     if (page) page.view.detail = detailOf(comfort.detail);
   }, [page, comfort.detail]);
 
-  // The city: worked out next to the page, so the screen stays alive. One that an older map maker made comes
-  // from its file: see `levels.ts`.
-  const came = useRef(areaCache);
-  came.current = areaCache;
+  /** The release of the owner's device, when this page is of another one: then it cannot make their city. */
+  const other = map && isOld(map) ? makerName(fromQuery(map).maker) : null;
   /** Shows how the last day went. Null: there was none yet. */
   const reads = useRef<(() => void) | null>(null);
-  // Not a reason to make the city again when this one changes.
-  const talk = useRef(handle);
-  talk.current = handle;
+  // The city: worked out next to the page, so the screen stays alive.
   useEffect(() => {
-    if (!page || !map) return;
+    if (!page || !map || isOld(map)) return;
     const settings = page.use(map);
     const total = Number(settings["island-count"]) * 2 + 1;
     let done = 0;
-    let over = false;
-    let drop = () => {};
-    const fail = (why: string) =>
-      setProblem(`This device could not make the city: ${why || "it is too big"}.`);
-    const isThere = () => {
-      setBusy(null);
-      helper.plays();
-    };
     setBusy({ text: "Building the city", part: 0 });
     // Nobody walks around in it yet. That counts again when it is the next city, after a night with Random.
     setInside(false);
-    if (!isOld(map)) {
-      const takes = ({ step }: Answer<{ make: Settings }>) => {
-        if (page.add(step)) return isThere();
-        done++;
-        setBusy({ text: "Building the city", part: Math.min(1, done / total) });
-      };
-      drop = helper.ask({ make: settings }, takes, fail);
-    } else {
-      const file = async () => {
-        const own = await keptLevel(code);
-        if (own) return own;
-        // Not here: the owner's device sends it. That takes a minute or two, and only the first time.
-        while (!over) {
-          talk.current.setControls({ ...NEUTRAL, want: true });
-          const { file } = came.current ?? {};
-          const whole = file?.whole;
-          if (whole) {
-            await keepLevel(code, whole);
-            return whole;
-          }
-          const part = file ? file.got / file.of : 0;
-          setBusy({
-            text: "Getting the city from the owner",
-            part,
-            more: "About two minutes. Only the first time.",
-          });
-          await new Promise((done) => setTimeout(done, 300));
-        }
-        return null;
-      };
-      file().then((bytes) => {
-        if (over || !bytes) return;
-        const opens = ({ level }: Answer<{ open: Blob }>) => {
-          page.open(level.city);
-          isThere();
-        };
-        drop = helper.ask({ open: new Blob([bytes]) }, opens, fail);
-      });
-    }
-    return () => {
-      over = true;
-      drop();
+    const takes = ({ step }: Answer<{ make: Settings }>) => {
+      if (page.add(step)) {
+        setBusy(null);
+        helper.plays();
+        return;
+      }
+      done++;
+      setBusy({ text: "Building the city", part: Math.min(1, done / total) });
     };
-  }, [page, map, code]);
+    return helper.ask({ make: settings }, takes, (why) =>
+      setProblem(`This device could not make the city: ${why || "it is too big"}.`),
+    );
+  }, [page, map]);
   // It may have to make the next city too, after a night with Random.
   useEffect(() => helper.stay(), []);
 
-  // A while after they came in, this device keeps the city, so it still opens when the map maker changed.
+  // A while after they came in, this device keeps the city, so the owner's world opens faster the next time.
   useEffect(() => {
     if (!inside || !map || !code || isOld(map)) return;
     let drop = () => {};
@@ -243,7 +198,8 @@ export function Board(props: Props) {
   }, [page, me]);
 
   useEffect(() => {
-    if (!page || busy) return;
+    // In the city of another release nobody plays on: nothing stands where the owner's device has it.
+    if (!page || busy || other) return;
     let next = 0;
     const loop = () => {
       next = requestAnimationFrame(loop);
@@ -268,7 +224,7 @@ export function Board(props: Props) {
       cancelAnimationFrame(next);
       handle.setControls(NEUTRAL);
     };
-  }, [page, busy, handle]);
+  }, [page, busy, handle, other]);
 
   const begin = useCallback(() => page?.world ?? null, [page]);
   const [flashes, setFlashes] = useState<boolean | null>(null);
@@ -325,6 +281,13 @@ export function Board(props: Props) {
     }),
   });
   const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
+  /** Why there is no city to play in. Null: there is one, or it comes. */
+  const stopped = other
+    ? `The owner plays version ${other}, and this page is version ${RELEASE}. Reload, or ask the owner to.`
+    : (problem ??
+      (wrong
+        ? "This device made another city than the owner's. Reload, or use another browser."
+        : null));
 
   const late = useRef(run);
   late.current = run;
@@ -374,28 +337,25 @@ export function Board(props: Props) {
           )}
         </div>
         <Gains box={gains} />
-        {page && inside && !busy && !covered && (
+        {page && inside && !busy && !other && !covered && (
           <>
             <Play view={page.view} apps={apps} quit={quitOf(props)} begin={begin} day={day} />
             {BESIDE.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
           </>
         )}
-        {NEWS.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
+        {!other && NEWS.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
       </div>
-      {OVER.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
-      {(busy || !inside) && !problem && !asleep && (
+      {/* With another release there is nothing to choose or to read here: only why, and the way out. */}
+      {!other && OVER.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
+      {(busy || !inside) && !problem && !other && !asleep && (
         <div className="cod-room-wait" role="status">
           <strong>{busy?.text || "Going into the city"}</strong>
           <progress max={1} value={busy ? busy.part : undefined} />
-          {busy?.more && <small>{busy.more}</small>}
         </div>
       )}
-      {(problem || wrong) && (
+      {stopped && (
         <div className="cod-room-wait" role="alert">
-          <strong>
-            {problem ??
-              "This device made another city than the owner's. Reload, or use another browser."}
-          </strong>
+          <strong>{stopped}</strong>
           <button type="button" onClick={() => props.leave()}>
             Leave
           </button>

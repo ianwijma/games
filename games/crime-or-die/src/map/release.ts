@@ -13,3 +13,8 @@ export const RELEASE: string = process.env.NEXT_PUBLIC_RELEASE || "dev";
  * it: then nothing that was made before can be trusted to be what this code makes.
  */
 export const BUILD: string | null = process.env.NEXT_PUBLIC_BUILD || null;
+/**
+ * Whether the name of this release is that of one piece of code. Not in a preview and not on your own machine: there something with this
+ * name can be made by another map maker.
+ */
+export const IS_EXACT = BUILD === RELEASE;

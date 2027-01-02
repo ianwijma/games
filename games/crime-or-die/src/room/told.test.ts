@@ -307,8 +307,8 @@ describe("what a player says", () => {
 
 describe("the small things that are gone", () => {
   const world = must(game.world);
-  const pieces = (live: LiveCity, id: string, budget: number, controls = says(1, [])) =>
-    world.area?.(live, {} as Head, id, controls, budget) ?? [];
+  const pieces = (live: LiveCity, id: string, budget: number) =>
+    world.area?.(live, {} as Head, id, says(1, []), budget) ?? [];
 
   test("go to a page in pieces, with where they stood", () => {
     const { live } = open();
@@ -327,17 +327,6 @@ describe("the small things that are gone", () => {
       ["thing:1", 12.3, -5.1],
       ["pier:1:2:3:4", 1000, 0],
     ];
-    expect(cache).toEqual({ list, whole: true, file: null });
-  });
-
-  test("the file of an old city goes first", () => {
-    const { live } = open();
-    live.old = { bytes: Uint8Array.from({ length: 7 }, (_, i) => i * 30), generator: 12 };
-    live.log.push(["thing:1", 1, 2]);
-    const wants = { ...says(1, []), want: true };
-    expect(pieces(live, "ann", 5000, wants)).toEqual([{ file: "AB48WniWtA==", at: 0, of: 7 }]);
-    expect(pieces(live, "ann", 5000, wants)).toEqual([
-      { at: 0, of: 1, keys: ["thing:1", "1", "2"] },
-    ]);
+    expect(cache).toEqual({ list, whole: true });
   });
 });

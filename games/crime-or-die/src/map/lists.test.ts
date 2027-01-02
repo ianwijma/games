@@ -108,7 +108,7 @@ describe("a link of a map", () => {
    * A link leaves out what has its usual value. So another usual value makes another city out of every old link and every save, and a
    * setting with another name is one that they do not know.
    *
-   * The first part is the version of the map maker. When that goes up on purpose, store this again.
+   * The first two parts say what made the map: a number that stays 19, and the release. In a test that is "dev".
    */
   test("the version, and the name, the place and the usual value of every setting", () => {
     holds("usual settings", toQuery(defaults()).split("&"));
@@ -117,15 +117,16 @@ describe("a link of a map", () => {
   test("an old link still says the same", () => {
     const link = "?generator=12&preset=Old+town&map-code=XFTNHD&seed=neon-1000&island-count=2";
     const { settings, unknown, ...about } = fromQuery(link);
-    expect(about).toEqual({ generator: 12, preset: "Old town", code: "XFTNHD" });
+    const maker = { generator: 12, release: null };
+    expect(about).toEqual({ maker, preset: "Old town", code: "XFTNHD" });
     const later = "railway grand-casino nature-island boat-islands prison-island";
     expect(unknown.join(" ")).toBe(later);
     const without = { railway: false, "grand-casino": false, "nature-island": false };
     const islands = { "boat-islands": "none", "prison-island": false, "island-count": 2 };
     expect(settings).toEqual({ ...defaults(), seed: "neon-1000", ...without, ...islands });
     // And it goes out the way it came in.
-    const { generator, preset, code } = about;
-    const own = { changedOnly: true, generator, preset: preset ?? "", code: code ?? "" };
+    const { preset, code } = about;
+    const own = { changedOnly: true, maker, preset: preset ?? "", code: code ?? "" };
     expect(toQuery(settings, own)).toBe(link);
   });
 });
