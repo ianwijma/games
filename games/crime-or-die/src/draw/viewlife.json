@@ -1,39 +1,39 @@
 {
   "first city: from above": {
-    "picture": "64 lines, srz66q",
+    "picture": "64 lines, 13zzrat",
     "made": "+buffers 130, +bytes 5199640 (1ky27ci), +shapes 130"
   },
   "first city: the metro": {
-    "picture": "70 lines, i8xtqf",
+    "picture": "70 lines, 1dyzo48",
     "made": "+buffers 51, +bytes 887396 (2g5l4n), +shapes 51"
   },
   "first city: somebody walks": {
-    "picture": "69 lines, 1cmts1t",
+    "picture": "69 lines, h1151c",
     "boxes": "15 lines, xydil0",
     "made": "-buffers 5, -shapes 5"
   },
   "first city: they wake up": {
-    "picture": "69 lines, mlzdgp",
+    "picture": "69 lines, craais",
     "boxes": "15 lines, xydil0",
     "made": "nothing"
   },
   "first city: they look closer": {
-    "picture": "69 lines, 1c6fhna",
+    "picture": "69 lines, 1umvhlf",
     "boxes": "15 lines, xydil0",
     "made": "nothing"
   },
   "first city: as close as they can": {
-    "picture": "69 lines, tg53gy",
+    "picture": "69 lines, ymwhlb",
     "boxes": "15 lines, xydil0",
     "made": "nothing"
   },
   "first city: as far as they can": {
-    "picture": "69 lines, 10pazd7",
+    "picture": "69 lines, 1obcef4",
     "boxes": "15 lines, xydil0",
     "made": "nothing"
   },
   "first city: they stand in a car park": {
-    "picture": "79 lines, rim7eg",
+    "picture": "79 lines, 9ta9r5",
     "boxes": "16 lines, 2x37zm",
     "made": "+buffers 45, +bytes 3879500 (ij3bsd), +shapes 45, -buffers 2, -shapes 2"
   },
@@ -41,68 +41,62 @@
     "made": "+buffers 416, +bytes 12764788 (7wvsga), +programs 11, +shapes 413, +textures 5, -buffers 6, -shapes 6"
   },
   "after that: they still stand there": {
-    "picture": "81 lines, 1cd12c",
+    "picture": "81 lines, i6im8b",
     "boxes": "16 lines, 2x37zm",
     "made": "+buffers 43, +bytes 3874572 (y60y8p), +shapes 43"
   },
   "after that: from above": {
-    "picture": "64 lines, u0qf4d",
+    "picture": "64 lines, xljt8q",
     "made": "+buffers 130, +bytes 5199640 (1ky27ci), +shapes 130, -buffers 43, -shapes 43"
   },
   "after that: the metro": {
-    "picture": "70 lines, 1n8trvs",
+    "picture": "70 lines, rew1i9",
     "made": "+buffers 51, +bytes 887396 (2g5l4n), +shapes 51"
   },
   "after that: a look into a shop": {
-    "picture": "52 lines, 1f4cy6v",
+    "picture": "52 lines, 111f4w8",
     "made": "+buffers 22, +bytes 3722848 (1a2qzfr), +shapes 22"
   },
   "the card is lost there too": {
     "made": "+buffers 416, +bytes 12764788 (7wvsga), +programs 11, +shapes 413, +textures 5, -buffers 6, -shapes 6"
   },
   "after both: still a look into that shop": {
-    "picture": "54 lines, 16ogqo9",
+    "picture": "54 lines, 16k28zw",
     "made": "+buffers 22, +bytes 3722848 (1a2qzfr), +shapes 22"
   },
-  "the city goes, from in that shop": {
-    "made": "-buffers 413, -shapes 413"
-  },
+  "the city goes, from in that shop": { "made": "-buffers 413, -shapes 413" },
   "the same city again": {
     "made": "+buffers 397, +bytes 12762508 (ki9dqb), +shapes 397, -buffers 6, -shapes 6"
   },
   "the same city again: from above": {
-    "picture": "64 lines, 1t0d166",
+    "picture": "64 lines, 158shib",
     "made": "+buffers 130, +bytes 5199640 (1ky27ci), +shapes 130"
   },
   "the same city again: the metro": {
-    "picture": "70 lines, 196no3m",
+    "picture": "70 lines, oqdq73",
     "made": "+buffers 51, +bytes 887396 (2g5l4n), +shapes 51"
   },
   "the same city again: somebody in the metro": {
-    "picture": "58 lines, 1xj1nud",
+    "picture": "58 lines, 1fc1zbm",
     "boxes": "14 lines, r9u8sv",
     "made": "+buffers 1, +bytes 12100 (24n1ar), +shapes 1, -buffers 5, -shapes 5"
   },
-  "the city goes, from down there": {
-    "made": "-buffers 568, -shapes 568"
-  },
+  "the city goes, from down there": { "made": "-buffers 568, -shapes 568" },
   "another city": {
     "made": "+buffers 400, +bytes 12467892 (11d7tnh), +shapes 400, -buffers 6, -shapes 6"
   },
   "another city: from above": {
-    "picture": "66 lines, mhni9b",
+    "picture": "66 lines, aykz16",
     "made": "+buffers 135, +bytes 7318280 (s6lzzd), +shapes 135"
   },
   "another city: the metro": {
-    "picture": "66 lines, fig6ex",
+    "picture": "66 lines, 1smfl78",
     "made": "+buffers 46, +bytes 1736280 (1xia8fp), +shapes 46"
   },
   "another city: somebody walks up a hill, as far away as before": {
-    "picture": "58 lines, jzif07",
+    "picture": "58 lines, 1ozwmrk",
     "boxes": "14 lines, 1aupglt",
     "made": "+buffers 30, +bytes 921812 (6hy72v), +shapes 30, -buffers 35, -shapes 35"
   },
-  "at the end": {
-    "made": "-buffers 570, -shapes 570"
-  }
+  "at the end": { "made": "-buffers 570, -shapes 570" }
 }

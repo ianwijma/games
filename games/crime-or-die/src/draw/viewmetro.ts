@@ -43,12 +43,13 @@ function under(me: Viewed, f: Frame, floor: number, much: number) {
       const { inner, low } = me.live.alive;
       gl.disable(gl.BLEND);
       if (lit) {
+        me.live.alive.countsFrom(f.middle);
         me.live.alive.mess = me.play.mess;
         me.live.alive.dolls = me.play.town.systems.ragdolls;
         drawBelow(me.live.alive, me.others, me.play, me.moment);
-        me.refill(me.live.inner, inner.out.done(), SOLID_BYTES);
-        me.refill(me.live.tipped.inner, inner.tips.done(), TILTED_BYTES);
-        me.refill(me.live.low, low.out.done(), SOLID_BYTES);
+        me.refill(me.live.inner, inner.out, SOLID_BYTES);
+        me.refill(me.live.tipped.inner, inner.tips, TILTED_BYTES);
+        me.refill(me.live.low, low.out, SOLID_BYTES);
       }
       // Those on a deeper floor are in the light of that floor.
       f.copies(lit ? me.live.inner : me.live.low, me.kit.box.count);

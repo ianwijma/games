@@ -26,7 +26,7 @@ import type { RideId, Rides } from "../traffic/rides";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
 import { RIDES } from "./enliven";
 import { frameOf } from "./frame";
-import { type Bounds, dropMesh, type Mesh } from "./gl";
+import { type Bounds, dropMesh, type Mesh, type Packer } from "./gl";
 import { Life as LifeSolids } from "./life";
 import { indexPatches } from "./meshes";
 import type { Other } from "./other";
@@ -142,10 +142,12 @@ export class CityView implements Viewed {
     return setUp(this);
   }
 
-  /** Gives a mesh that changes every frame what it has to draw now. */
-  refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number) {
+  /** Gives a mesh that changes every frame what it has to draw now, and from where that counts. */
+  refill(mesh: Mesh, list: Packer, stride: number) {
     const { gl } = this;
+    const data = list.done();
     mesh.count = data.byteLength / stride;
+    mesh.from = list.from;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   }
