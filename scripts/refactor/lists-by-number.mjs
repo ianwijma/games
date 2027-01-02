@@ -2,6 +2,7 @@
 // in code that is not warm yet that is slow. Written as two lines there is no list at all.
 //
 //   node scripts/refactor/lists-by-number.mjs                 rewrites the files of its list. A second run changes nothing
+//   node scripts/refactor/lists-by-number.mjs --check         red when there is a place in those files that it would rewrite
 //   node scripts/refactor/lists-by-number.mjs --dry           only says what it would do
 //   node scripts/refactor/lists-by-number.mjs --left          and every place that it leaves as it is, with why
 //   node scripts/refactor/lists-by-number.mjs map/poly.ts     other files or folders, counted from `src/`
@@ -13,7 +14,8 @@
 //   const [x, y] = [a, b];            const x = a; const y = b;
 //   const [x, y] = at(k);             const xy = at(k); const x = xy[0]; const y = xy[1];
 //   const [x, y] = there ? [a, b] : [c, d];     const x = there ? a : c; const y = there ? b : d;
-//   [a, b] = [b, a];                  const nextA = b; b = a; a = nextA;
+//   [a, b] = [b, a];                  const wasA = a; a = b; b = wasA;
+//   [a, b] = [b + 1, a + 1];          const nextA = b + 1; b = a + 1; a = nextA;
 //   ([x, y]: Point) => x * y          (xy: Point) => xy[0] * xy[1]
 //   ([x, y]: Point) => { … }          (xy: Point) => { const x = xy[0]; const y = xy[1]; … }
 //
@@ -642,14 +644,16 @@ function main() {
     allowPositionals: true,
     options: {
       ...{ dry: { type: "boolean", default: false }, left: { type: "boolean", default: false } },
-      to: { type: "string" },
+      ...{ check: { type: "boolean", default: false }, to: { type: "string" } },
     },
   });
+  const isDry = values.dry || values.check;
   const names = filesIn(positionals.length > 0 ? positionals : ["map", "traffic"]);
   const program = programOf();
   const checker = program.getTypeChecker();
   const count = {};
   const written = [];
+  const slow = [];
   for (const name of names) {
     const file = program.getSourceFile(path.join(SRC, name));
     if (!file) throw new Error(`The game has no ${name}`);
@@ -657,19 +661,29 @@ function main() {
       const key = why ? `${kind}: ${why}` : kind;
       count[key] = (count[key] ?? 0) + 1;
       if (why && values.left) console.log(`${name}:${line}  ${why}`);
+      if (!why && values.check) slow.push(`games/crime-or-die/src/${name}:${line}`);
     });
     if (next === file.text) continue;
     const to = path.join(values.to ? path.resolve(values.to) : SRC, name);
     written.push(to);
-    if (!values.dry) writeFileSync(to, next);
+    if (!isDry) writeFileSync(to, next);
   }
-  if (!values.dry && !values.to && written.length > 0) {
+  if (values.check) {
+    if (slow.length === 0)
+      return console.log(`No list is taken apart in ${names.length} hot files`);
+    console.error(`A list is taken apart in code that runs very often, and that is slow:`);
+    for (const place of slow) console.error(`  ${place}`);
+    console.error(
+      "Write `const x = a; const y = b;`, or run `node scripts/refactor/lists-by-number.mjs`: it does that for you.",
+    );
+    process.exitCode = 1;
+    return;
+  }
+  if (!isDry && !values.to && written.length > 0) {
     const biome = path.join(ROOT, "node_modules/.bin/biome");
     execFileSync(biome, ["format", "--write", ...written], { cwd: ROOT, stdio: "inherit" });
   }
-  console.log(
-    `${written.length} of ${names.length} files ${values.dry ? "would change" : "changed"}`,
-  );
+  console.log(`${written.length} of ${names.length} files ${isDry ? "would change" : "changed"}`);
   for (const [key, n] of Object.entries(count).sort(([, a], [, b]) => b - a))
     console.log(`${String(n).padStart(6)}  ${key}`);
 }
