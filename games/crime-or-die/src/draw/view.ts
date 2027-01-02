@@ -158,7 +158,7 @@ export class CityView implements Viewed {
   /** How high the ground is, in the city and on every other land. */
   high(x: number, y: number): number {
     const own = heightAt(this.known.terrain, x, y);
-    return own === 0 && this.city ? landsOf(this.city).high(x, y) : own;
+    return own === 0 ? (this.shores.world?.high(x, y) ?? 0) : own;
   }
 
   /** Forgets the city, for a new one. */
@@ -172,7 +172,7 @@ export class CityView implements Viewed {
     dropThings(this);
     dropLands(this);
     this.laid.bridges = null;
-    this.city = null;
+    [this.city, this.shores.world] = [null, null];
     this.known.parts = new Assembly();
     this.known.steps = [];
     this.known.totals = null;
@@ -194,6 +194,7 @@ export class CityView implements Viewed {
     if (step.type === "coast") this.clear();
     const whole = this.known.parts.add(step);
     this.city = whole && withQuays(whole);
+    this.shores.world = this.city && landsOf(this.city);
     this.known.steps.push(step);
     switch (step.type) {
       case "coast": {

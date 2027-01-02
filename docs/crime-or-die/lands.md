@@ -31,7 +31,8 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 | Drawing it                                          | `draw/viewlands.ts`                 |
 | The test land                                       | `tools/testland.ts`                 |
 
-**To see it:** in a test build, the cheats on the phone, "Test land, 302 km away".
+**To see it:** in a test build, the cheats on the phone, "Test land, 302 km away". Everybody presses it for their own page, and again after
+loading that page: the test land is not in the world from the beginning.
 
 ## Who makes a land
 
@@ -39,7 +40,10 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 - `soil` is the one place that says what is water, also for a town in the middle of a land. It is asked in every step.
 - **One middle for all pieces is fine up to 50 km wide:** that is exact to 2 mm. The patterns of the sea and the fog fit in the grid of
   middles. Those of grass and sand do not, so you see a line between two pieces that count from another middle.
-- A land joins with `landsOf(city).join(land, maker)`, on every device and before somebody is there. It can be later than the city.
+- **A land joins with `landsOf(city).join(land, maker)`.** Do that on every device as soon as it has the city, the one of the owner too, and
+  again after a page loads or the owner changes. Who does not have it swims where the others walk.
+- `far` is asked for two looks: 0.6 m in a pixel, which also lies under the pieces, and 4 m for all that is further away.
+- The pieces come over `far` and do not take its place. Put in `far` whatever has to be there from the first picture on.
 
 ## What is not there yet
 
@@ -47,14 +51,14 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
   patches of the city (`draw/viewpatches.ts`).
 - **No land is on the maps** of the phone and of the map maker.
 - Nobody lives there, and there are no roads, shops or places to save.
-- Pieces are made on the page, two in a picture, and not in the worker.
+- Pieces are made on the page and not in the worker: two in a picture, of all lands together. For a photo, all of them at once.
 
 ## For a big land, and for a second city
 
 - `Shelter` in `play/sea.ts` files all shores of a land at once, when somebody first sails there. `Lands.at` asks one land after the other.
   Fine for a few small ones. Measure both for a coast of 400 km.
-- The view keeps of each land its hills, a picture from far away, and the pieces that were on the screen in the last 120 pictures. `Shores` in
-  `draw/viewstate.ts` has them.
+- The view keeps of each land on the screen its hills, how it looks from far away, and the pieces. What was not on the screen for 120
+  pictures goes, a whole land too. `Shores` in `draw/viewstate.ts` has them.
 - The game still goes through lists of the whole city in every step, also when everybody is on another land: the big ships, the haulers, the
   planes, the herds, the ferries and who can get in where. That grows with the city, and not with the number of lands.
 - The rules know one city. A second one is for the task that makes it.

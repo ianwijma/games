@@ -16,7 +16,6 @@ import type { Bounds, Mesh, Program } from "./gl";
 import { drawBars } from "./guardpost";
 import { drawPlane } from "./planes";
 import { SOLID_BYTES } from "./solids";
-import { hillsAt } from "./viewlands";
 import { visibleThings } from "./viewpatches";
 import type { Layer, Viewed } from "./viewstate";
 import { drawWorks } from "./works";
@@ -355,8 +354,8 @@ export const glows: Pass = (me, f) => {
           if (f.visible(s.bounds)) f.copies(s.mesh, me.kit.square.count);
       }
       if (lively) {
-        // It falls on the hills of where somebody looks.
-        me.live.beams.hills = hillsAt(me, me.camera.x, me.camera.y);
+        // It falls on the hills of the land in this picture. So close by there is never a second one in it, or the city.
+        me.live.beams.hills = me.shores.hills;
         // Headlights and fire know themselves how bright they are.
         gl.uniform1f(p.at("uGlow"), glow);
         gl.uniform1f(p.at("uLamps"), 1);

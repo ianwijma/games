@@ -76,7 +76,7 @@ export interface LandPart {
 export interface LandMaker<Plan extends LandPlan = LandPlan> {
   plan(land: Land): Plan;
   piece(land: Land, plan: Plan, at: Square): LandPart;
-  /** `metres`: how many of them go in a pixel. */
+  /** `metres`: so many of them go in a pixel, or more. Which ones are asked is in `draw/viewlands.ts`. */
   far(land: Land, plan: Plan, metres: number): LandPart;
   /** What lies there, counted from the middle of the land. Null: open sea. The rules ask it in every step, so from the plan alone. */
   soil(land: Land, plan: Plan, x: number, y: number): Soil | null;

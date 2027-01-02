@@ -4,6 +4,7 @@
  * one picture is not in here, but in the `Frame` of `frame.ts`.
  */
 import { Assembly } from "../map/generate";
+import type { Lands } from "../map/lands";
 import type { Settings } from "../map/settings";
 import type { Totals } from "../map/things";
 import type { Bridge, City, Step, Terrain, Transit, Widths } from "../map/types";
@@ -130,13 +131,19 @@ export interface DrawnLand {
   readonly hills: Hills;
   far: { rough: boolean; part: DrawnPart } | null;
   readonly pieces: Map<string, DrawnPart>;
+  /** The last picture that any of it was in. */
+  used: number;
 }
 /** The lands beside the city: see `viewlands.ts`. */
 export class Shores {
-  /** By the name of the land. */
+  /** All there are in this world. Null: the city is not there yet. */
+  world: Lands | null = null;
+  /** Those on the card, by their name. */
   readonly lands = new Map<string, DrawnLand>();
   /** What of them is in this picture, in the order in which it lies over each other. */
   seen: DrawnPart[] = [];
+  /** The hills of the one in this picture that is closest to the camera. Not given: there is none in it. */
+  hills: Hills | undefined;
 }
 
 /** What the graphics card has for every city the same. */

@@ -186,9 +186,12 @@ export class Card {
   /** All that was made on it and is still there, and what is from before the card was lost. */
   private readonly things = new Set<object>();
   private readonly gone = new WeakSet<object>();
-  /** How many things are on it. */
+  /** How many things are on it, and whether this one is. */
   get holds(): number {
     return this.things.size;
+  }
+  has(one: object | undefined): boolean {
+    return one !== undefined && this.things.has(one);
   }
 
   /**

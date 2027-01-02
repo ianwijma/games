@@ -7,8 +7,8 @@
  * In a world with only the city this does nothing.
  */
 import { HANGS, type LandPart, SOILS, type Soil, SQUARE } from "../map/land";
-import { type KnownLand, landsOf } from "../map/lands";
-import { type City, SPOT, SPOT_STRIDE, type SpotName } from "../map/types";
+import type { KnownLand } from "../map/lands";
+import { SPOT, SPOT_STRIDE, type SpotName } from "../map/types";
 import { type Bounds, boundsIn, dropMesh, type Hills, makeMesh, Packer } from "./gl";
 import { fillSheet } from "./hillsheet";
 import type { Prop } from "./palette";
@@ -26,10 +26,8 @@ const PROPS = (Object.keys(SPOT) as SpotName[]).map((name): Prop => SPOT_PROPS[n
 const NO_ZONE = 255;
 /** From fewer metres in a pixel than this there are pieces, and from more of them on a land is rough. */
 const [CLOSE, ROUGH] = [0.6, 4];
-/** So many new pieces in one picture, and how many pictures one stays that nobody sees. */
+/** So many new pieces in one picture, of all lands together, and how many pictures one stays that nobody sees. So does a whole land. */
 const [AT_ONCE, STAYS] = [2, 120];
-
-const landsIn = (city: City | null): readonly KnownLand[] => (city ? landsOf(city).all : []);
 
 /** Puts a part of a land on the card. `high`: how high the ground is at a place of that land in the world. */
 function lay(me: Viewed, known: KnownLand, part: LandPart, hills: Hills): DrawnPart {
@@ -66,13 +64,16 @@ function lay(me: Viewed, known: KnownLand, part: LandPart, hills: Hills): DrawnP
 function drop(me: Viewed, part: DrawnPart) {
   for (const { mesh } of [part.ground, part.solids]) dropMesh(me.gl, mesh);
 }
+function dropLand(me: Viewed, key: string, { hills, far, pieces }: DrawnLand) {
+  me.gl.deleteTexture(hills.sheet);
+  for (const part of [...(far ? [far.part] : []), ...pieces.values()]) drop(me, part);
+  me.shores.lands.delete(key);
+}
 /** Forgets all of them, for another city. */
 export function dropLands(me: Viewed) {
-  for (const { hills, far, pieces } of me.shores.lands.values()) {
-    me.gl.deleteTexture(hills.sheet);
-    for (const part of [...(far ? [far.part] : []), ...pieces.values()]) drop(me, part);
-  }
-  me.shores.lands.clear();
+  const { shores } = me;
+  for (const [key, drawn] of shores.lands) dropLand(me, key, drawn);
+  [shores.seen, shores.hills] = [[], undefined];
 }
 
 /** What there is of a land on the card. Its hills come first: whoever stands there needs those too. */
@@ -87,29 +88,33 @@ function drawnOf(me: Viewed, known: KnownLand): DrawnLand {
   // `Frame` takes it that those of the city are still there.
   gl.bindTexture(gl.TEXTURE_2D, me.kit.landSheet);
   const hills = { from: known.land.middle, terrain, sheet };
-  const made: DrawnLand = { hills, far: null, pieces: new Map() };
+  const made: DrawnLand = { hills, far: null, pieces: new Map(), used: 0 };
   shores.lands.set(known.land.key, made);
   return made;
-}
-/** The hills under a place on another land. Not given: it is not on one. */
-export function hillsAt(me: Viewed, x: number, y: number): Hills | undefined {
-  const known = me.city && landsOf(me.city).at(x, y);
-  return known ? drawnOf(me, known).hills : undefined;
 }
 
 /** Looks up what of the other lands is on the screen, and makes what is missing. `mpp`: metres in a pixel. */
 export function findLands(me: Viewed, view: Bounds, mpp: number) {
   const { shores, patches, camera } = me;
-  shores.seen = [];
-  for (const known of landsIn(me.city)) {
+  const all = shores.world?.all;
+  // Only the city: then there never was anything of this either.
+  if (!all?.length) return;
+  [shores.seen, shores.hills] = [[], undefined];
+  let [closest, left] = [Infinity, me.spare === Infinity ? Infinity : AT_ONCE];
+  for (const known of all) {
     const { middle, reach } = known.land;
     if (middle.x + reach < view.x0 || middle.x - reach > view.x1) continue;
     if (middle.y + reach < view.y0 || middle.y - reach > view.y1) continue;
     const drawn = drawnOf(me, known);
+    drawn.used = patches.frame;
+    const away = Math.hypot(middle.x - camera.x, middle.y - camera.y) - reach;
+    if (away < closest) [closest, shores.hills] = [away, drawn.hills];
     const rough = mpp > ROUGH;
     if (drawn.far?.rough !== rough) {
       if (drawn.far) drop(me, drawn.far.part);
-      drawn.far = { rough, part: lay(me, known, known.far(mpp), drawn.hills) };
+      // As sharp as it has to be for the closest look of that kind. So it does not depend on where somebody came from.
+      const part = lay(me, known, known.far(rough ? ROUGH : CLOSE), drawn.hills);
+      drawn.far = { rough, part };
     }
     shores.seen.push(drawn.far.part);
     if (mpp > CLOSE) continue;
@@ -135,19 +140,23 @@ export function findLands(me: Viewed, view: Bounds, mpp: number) {
     }
     // What is closest comes first.
     missing.sort((a, b) => a.far - b.far);
-    for (const { i, j } of missing.slice(0, me.spare === Infinity ? missing.length : AT_ONCE)) {
+    for (const { i, j } of missing) {
+      if (left-- <= 0) break;
       const own = lay(me, known, known.piece({ level: 0, i, j }), drawn.hills);
       own.used = patches.frame;
       drawn.pieces.set(`${i} ${j}`, own);
       shores.seen.push(own);
     }
   }
-  // Also of a land that is not on the screen at all any more.
-  for (const { pieces } of shores.lands.values()) {
-    for (const [key, part] of pieces) {
-      if (part.used > patches.frame - STAYS) continue;
-      drop(me, part);
-      pieces.delete(key);
+  const isOld = ({ used }: { used: number }) => used <= patches.frame - STAYS;
+  for (const [name, drawn] of shores.lands) {
+    if (isOld(drawn)) dropLand(me, name, drawn);
+    else {
+      for (const [key, part] of drawn.pieces) {
+        if (!isOld(part)) continue;
+        drop(me, part);
+        drawn.pieces.delete(key);
+      }
     }
   }
 }

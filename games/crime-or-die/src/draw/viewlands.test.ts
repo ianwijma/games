@@ -104,8 +104,8 @@ describe("a land in the picture", () => {
     expect((60 / 2) * (16 / 9) + HANGS).toBeLessThan(SQUARE);
   });
 
-  test("lets its pieces go when nobody looks at them for a while, and all of them when nobody looks at the land", () => {
-    const { view } = studio;
+  test("lets its pieces go when nobody looks at them for a while, and all of it when nobody looks at the land", () => {
+    const { view, card } = studio;
     const { x, y } = TEST_LAND.middle;
     const keys = () => [...(view.shores.lands.get("test")?.pieces.keys() ?? [])];
     studio.over(x, y, 60, STILL);
@@ -116,9 +116,22 @@ describe("a land in the picture", () => {
     studio.run(7);
     expect(keys().length).toBeGreaterThan(0);
     expect(keys()).not.toContain("0 0");
+    const sheet = view.shores.lands.get("test")?.hills.sheet;
+    expect(card.has(sheet)).toBe(true);
     Object.assign(view.camera, { x: 0, y: 0 });
     studio.run(7);
-    expect(keys()).toEqual([]);
+    expect([view.shores.lands.size, view.shores.seen, card.has(sheet)]).toEqual([0, [], false]);
+  });
+
+  test("gives its hills to the lights on it, also when the camera hangs over the sea beside it", () => {
+    const { view } = studio;
+    const { middle, reach } = TEST_LAND;
+    studio.over(middle.x + reach + 20, middle.y, 400, STILL);
+    studio.run(0.1);
+    expect(view.shores.hills?.from).toEqual(middle);
+    studio.over(middle.x + reach + 900, middle.y, 400, STILL);
+    studio.run(0.1);
+    expect(view.shores.hills).toBe(undefined);
   });
 
   test("leaves nothing on the card when it goes with its city", () => {

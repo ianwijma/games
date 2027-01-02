@@ -157,7 +157,7 @@ export function Cheats({
             key={name}
             type="button"
             onClick={() => {
-              // The owner's device has to know that land too, and before somebody is there.
+              // The owner's device has to know that land too. A moment later is fine: each page says itself whether its player swims.
               if (name === TO_TEST_LAND) tools?.run("land", {});
               does(world);
               setDone(name);
