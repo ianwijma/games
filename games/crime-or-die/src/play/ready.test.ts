@@ -8,7 +8,7 @@ import { finish } from "../map/bites";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import { readiesAt } from "../room/page";
+import { readiesAt } from "../room/arrival";
 import { densOf } from "../shops/den";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";

@@ -23,6 +23,7 @@ import { mix, mixTurn, type Sample, Track } from "../play/track";
 import { World } from "../play/world";
 import { densOf } from "../shops/den";
 import type { Unit } from "../shops/unit";
+import { readiesAt } from "./arrival";
 import { besideHome } from "./city";
 import { hourAt, TICK } from "./clock";
 import type { Gone, Head } from "./head";
@@ -55,14 +56,6 @@ export const COLOURS: readonly Colour[] = [
 
 /** Seconds after a shot that somebody still leans out of the window of their car. */
 const LEANS = 0.7;
-
-/** Metres round somebody in which the first picture looks for boats, at least: see `begin` in `features/boats/rules.ts`. */
-const SEES = 150;
-/** What the first picture of somebody who comes in there asks for: the boats round that island, and who buys what you stole. */
-export function* readiesAt(town: Mirror, x: number, y: number): Generator<void> {
-  yield* town.flow.rounds.workAt(x - SEES, y - SEES, x + SEES, y + SEES);
-  yield* town.systems.dealers.finds();
-}
 
 interface Mate {
   track: Track<Sample & Seen>;

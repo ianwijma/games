@@ -146,7 +146,31 @@ export class CityView implements Viewed {
    * pictures of `sprites.ts`: called straight from there, the guard of the structure is red.
    */
   setUp() {
+    [this.ready, this.failed] = [false, null];
     return setUp(this);
+  }
+  private ready = false;
+  /** Why this card never draws. Only `canDraw` says it, and not every picture again. */
+  private failed: { why: unknown } | null = null;
+  /** Whether the card has everything to draw with. Until then there is no picture, and the page goes on. */
+  private isReady(): boolean {
+    if (this.ready || this.failed) return this.ready;
+    const all = Object.values(this.kit.programs);
+    if (!all.every((p) => p.isReady())) return false;
+    try {
+      for (const p of all) p.check();
+      this.ready = true;
+    } catch (why) {
+      this.failed = { why };
+    }
+    return this.ready;
+  }
+  /** Comes when it can draw. Fails when this card cannot make what it needs for that, and then there never is a picture. */
+  async canDraw() {
+    while (!this.isReady()) {
+      if (this.failed) throw this.failed.why;
+      await new Promise((next) => setTimeout(next, 30));
+    }
   }
 
   /** Gives a mesh that changes every frame what it has to draw now, and from where that counts. */
@@ -332,7 +356,7 @@ export class CityView implements Viewed {
 
   draw(now: number) {
     const { gl, camera } = this;
-    if (gl.isContextLost() || this.canvas.clientHeight === 0) return;
+    if (gl.isContextLost() || this.canvas.clientHeight === 0 || !this.isReady()) return;
     const begun = performance.now();
     this.moment = now / 1000;
     // Who takes the metro sees the floor they are on, and the street again once they are out of it: up the stairs, or put

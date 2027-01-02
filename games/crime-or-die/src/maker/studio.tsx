@@ -24,7 +24,7 @@ import type { Answer, Job } from "../room/cityworker";
 import { helper } from "../room/helper";
 import type { FromLobby } from "../room/lobbymaker";
 import type { Check, Score } from "../score/common";
-import { scoreMap } from "../score/score";
+import { scoreInBites } from "../score/score";
 import { Asks } from "./asks";
 import { Bar } from "./bar";
 import { type Picked, stopAt } from "./board";
@@ -322,12 +322,14 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     const el = canvas.current;
     if (!el) return;
     let v: CityView;
+    const fails = (e: unknown) => setMessage(e instanceof Error ? e.message : String(e));
     try {
       v = new CityView(el);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      fails(e);
       return;
     }
+    v.canDraw().catch(fails);
     view.current = v;
     if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1") {
       // For screenshots and measurements from a script.
@@ -341,9 +343,10 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
     // only half made, so it goes on. If that fails: the address holds everything, and starting over
     // brings the same map back.
     const lost = (e: Event) => e.preventDefault();
-    const restored = () => {
+    const restored = async () => {
       try {
         v.revive();
+        await v.canDraw();
       } catch {
         window.location.reload();
       }
@@ -411,10 +414,15 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   const scored = info !== null && (info.buildings < BIG_MAP || open.has("Score"));
   useEffect(() => {
     if (!scored || !info) return;
+    const slices = new Slices();
     const timer = setTimeout(() => {
-      if (city.current && madeNow.current) setMapScore(scoreMap(city.current, madeNow.current));
+      const [scores, by] = [city.current, madeNow.current];
+      if (scores && by) slices.add(scoreInBites(scores, by), setMapScore);
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      slices.stop();
+    };
   }, [scored, info]);
 
   useEffect(() => {

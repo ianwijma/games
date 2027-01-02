@@ -219,6 +219,25 @@ describe("work in slices", () => {
     });
     await turn();
     expect([did.length, then.mock.calls.length, last.mock.calls.length]).toEqual([3, 0, 1]);
+    // And from the work itself, in the middle of it.
+    const after = vi.fn();
+    const stops = function* (): Generator<void> {
+      slices.stop();
+      yield;
+      after();
+    };
+    slices.add(stops(), then);
+    await turn();
+    expect([after.mock.calls.length, then.mock.calls.length]).toEqual([0, 0]);
+  });
+  test("what comes out goes to its `then`", () => {
+    const then = vi.fn();
+    const makes = function* (): Generator<void, string> {
+      yield;
+      return "a map";
+    };
+    new Slices().add(makes(), then);
+    expect(then.mock.calls).toEqual([["a map"]]);
   });
   test("a mistake ends it, and the next one is not held up", async () => {
     const [slices, then] = [new Slices(), vi.fn()];
