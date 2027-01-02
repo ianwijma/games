@@ -4,8 +4,19 @@
  */
 import type { Leg } from "../map/journey";
 import type { City, Label, Transit } from "../map/types";
+import { farFrom } from "../play/placewords";
 import { Ferries, type FerryLine } from "../traffic/ferries";
-import { areaOn, arrowOn, type Hunt, huntOn, type Mark, markOn, wayOn } from "./minimap";
+import {
+  areaOn,
+  arrowOn,
+  FRIEND,
+  type Hunt,
+  huntOn,
+  keptOn,
+  type Mark,
+  markOn,
+  wayOn,
+} from "./minimap";
 import type { Squares } from "./squares";
 import { drawCrossing, drawJourney, drawTransit } from "./transit-map";
 
@@ -13,6 +24,8 @@ import { drawCrossing, drawJourney, drawTransit } from "./transit-map";
 const DISTRICTS = 5200;
 /** Pixels between two names, so they never lie over each other. */
 const ROOM = 6;
+/** Pixels from the edge to the middle of the arrow of whoever plays, when they are not in the city. */
+const ARROW = 14;
 
 export interface Pin extends Mark {
   /** What stands beside it. */
@@ -133,15 +146,29 @@ export class BigMap {
     if (lines) drawTransit(c, this.lines, to, camera.height);
     if (later.length > 0) drawJourney(c, { from: null, to: null }, later, this.transit, to);
     wayOn(c, way, to, 5);
+    const spot = me && to(me.x, me.y);
+    // The map never leaves the city. So who is on another land stands at its edge, on the side where they are.
+    const own = me && spot && (this.holds(me) ? spot : keptOn(wide, high, ...spot, ARROW));
     // No name lies over whoever plays here.
-    const own = me && to(me.x, me.y);
     const taken: [number, number, number, number][] = [];
     if (own) taken.push([own[0] - 11, own[1] - 11, own[0] + 11, own[1] + 11]);
     for (const p of pins) {
       const [x, y] = to(p.x, p.y);
       markOn(c, wide, high, x, y, p);
-      if (!p.name || x < 0 || y < 0 || x > wide || y > high) continue;
-      this.write(c, p.name, x, y - 17, 14, `rgb(${p.colour.join(" ")})`, taken);
+      if (!p.name) continue;
+      const colour = `rgb(${p.colour.join(" ")})`;
+      if (x >= 0 && y >= 0 && x <= wide && y <= high) {
+        this.write(c, p.name, x, y - 17, 14, colour, taken);
+      } else if (me && p.friend !== undefined) {
+        // A friend off the map: who that is at its edge, and how far away.
+        const [ex, ey] = keptOn(wide, high, x, y, FRIEND);
+        const text = `${p.name}, ${farFrom(me, p)}`;
+        // Above them, or else below, and past the name of a friend who stands there too.
+        for (const dy of [-17, 22, -43, 48]) {
+          const isOn = ey + dy >= 7 + ROOM && ey + dy <= high - 7 - ROOM;
+          if (isOn && this.write(c, text, ex, ey + dy, 14, colour, taken, wide)) break;
+        }
+      }
     }
     for (const { text, x: lx, y: ly, big } of this.labels) {
       // From close by you know which island you are on, and from far away districts are too small to name.
@@ -154,22 +181,35 @@ export class BigMap {
     return more;
   }
 
-  /** A name with a dark edge, unless another one is there already. */
+  /** Whether that is in the city, or in the sea right beside it. */
+  private holds({ x, y }: { x: number; y: number }): boolean {
+    const { x0, y0, x1, y1 } = this.bounds;
+    return x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  }
+
+  /**
+   * A name with a dark edge, unless another one is there already: then it is false. `wide`: it has to fit on a map of so many pixels, so
+   * close to the edge it moves over.
+   */
   private write(
     c: CanvasRenderingContext2D,
     text: string,
-    x: number,
+    at: number,
     y: number,
     size: number,
     colour: string,
     taken: [number, number, number, number][],
-  ) {
+    wide?: number,
+  ): boolean {
     c.font = `800 ${size}px system-ui, sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
     const half = c.measureText(text).width / 2 + ROOM;
+    const x = wide === undefined ? at : Math.max(half, Math.min(wide - half, at));
     const box = [x - half, y - size / 2 - ROOM, x + half, y + size / 2 + ROOM] as const;
-    if (taken.some(([a, b, d, e]) => box[0] < d && box[2] > a && box[1] < e && box[3] > b)) return;
+    if (taken.some(([a, b, d, e]) => box[0] < d && box[2] > a && box[1] < e && box[3] > b)) {
+      return false;
+    }
     taken.push([...box]);
     c.lineJoin = "round";
     c.lineWidth = 4;
@@ -177,5 +217,6 @@ export class BigMap {
     c.strokeText(text, x, y);
     c.fillStyle = colour;
     c.fillText(text, x, y);
+    return true;
   }
 }

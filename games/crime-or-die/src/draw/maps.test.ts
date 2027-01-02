@@ -240,6 +240,44 @@ describe("the big map", () => {
     expect([has(-200, 300), has(200, 300), has(0, 200), has(0, 400)]).toEqual([1, 1, 1, 1]);
     expect([has(-201, 300), has(201, 300), has(0, 199), has(0, 401)]).toEqual([0, 0, 0, 0]);
   });
+  /** What the map says and where, for somebody who plays there. 400 pixels wide and 200 high, and a metre is a pixel. */
+  const saysTo = (me: { x: number; y: number }, pins: Pin[], camera = { x: 0, y: 300 }) => {
+    const map = mapOf();
+    Object.assign(map.camera, camera, { height: 200 });
+    const lines = drawn((c) => map.draw(c, [400, 200], 1, { ...me, dir: 0 }, pins, false));
+    const names = lines.flatMap((line) => {
+      const [, text, at] = line.match(/^text rgb\(1 2 3\) “(.*)” (\S+)/) ?? [];
+      return text === undefined ? [] : [`${text} ${at}`];
+    });
+    return { lines, names };
+  };
+  const mate = (name: string, x: number, y: number): Pin => ({
+    ...{ x, y, colour: [1, 2, 3], kind: "mate", name, friend: name },
+  });
+  test("a friend off the map has their name at its edge, and how far away they are", () => {
+    const me = { x: 0, y: 300 };
+    // Two letters are 14 wide, so "Al, 13.2 km" is 77, and it stays 6 from the edge.
+    expect(saysTo(me, [mate("Al", 13_200, 300)]).names).toEqual(["Al, 13.2 km 355.5,83"]);
+    expect(saysTo(me, [mate("Al", -500, 300)]).names).toEqual(["Al, 500 m 37.5,83"]);
+    // At the top there is no room above them.
+    expect(saysTo(me, [mate("Al", 0, -700)]).names).toEqual(["Al, 1.0 km 200,33"]);
+    expect(saysTo(me, [mate("Al", 0, 1300)]).names).toEqual(["Al, 1.0 km 200,172"]);
+    // On the map it is only their name, as always.
+    expect(saysTo(me, [mate("Al", 50, 320)]).names).toEqual(["Al 250,103"]);
+  });
+  test("four friends on one spot off the map all have a name there, each on a line of its own", () => {
+    const pins = ["Al", "Bo", "Cy", "Di"].map((name) => mate(name, 13_200, 300));
+    const { names } = saysTo({ x: 0, y: 300 }, pins);
+    expect(names.map((line) => line.slice(0, 2))).toEqual(["Al", "Bo", "Cy", "Di"]);
+    expect(names.map((line) => Number(line.split(",").at(-1)))).toEqual([83, 122, 57, 148]);
+  });
+  test("whoever plays on another land stands at the edge, and who is in the city does not", () => {
+    const at = (x: number, y: number, camera?: { x: number; y: number }) =>
+      saysTo({ x, y }, [], camera).lines.find((line) => line.startsWith("moves "));
+    expect(at(13_200, 300, { x: 13_200, y: 300 })).toBe("moves 386,100");
+    // From the city somebody drags the map away: then they are off it.
+    expect(at(-900, 300)).toBe("moves -700,100");
+  });
   test("the same for the names of the city", () => {
     const has = (x: number, y: number) => {
       const islands = [{ ...CITY.islands[0], labels: [label("x", x, y, false)] }];

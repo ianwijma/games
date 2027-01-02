@@ -148,6 +148,24 @@ export function wayOn(
   c.stroke();
 }
 
+/**
+ * Where something stands on a canvas that stays `rim` pixels from its edge: at its own spot, or else on the way there from the middle. So
+ * at the edge it still says which way.
+ */
+export function keptOn(
+  wide: number,
+  high: number,
+  px: number,
+  py: number,
+  rim: number,
+): [number, number] {
+  const [dx, dy] = [px - wide / 2, py - high / 2];
+  const out = Math.max(Math.abs(dx) / (wide / 2 - rim), Math.abs(dy) / (high / 2 - rim), 1);
+  return [wide / 2 + dx / out, high / 2 + dy / out];
+}
+/** How far the middle of a friend stays from the edge. They are bigger than the rest, and stay whole there too. */
+export const FRIEND = 11;
+
 /** A mark at a spot of a canvas, or at its edge when that spot is off it. */
 export function markOn(
   c: CanvasRenderingContext2D,
@@ -157,13 +175,8 @@ export function markOn(
   py: number,
   { colour, kind }: Mark,
 ) {
-  // On the way there from the middle, so at the edge it still says which way.
-  const [dx, dy] = [px - wide / 2, py - high / 2];
   const friend = kind === "mate" || kind === "hurt";
-  // A person is bigger than the rest, and stays whole at the edge too.
-  const rim = friend ? 11 : 6;
-  const out = Math.max(Math.abs(dx) / (wide / 2 - rim), Math.abs(dy) / (high / 2 - rim), 1);
-  const [x, y] = [wide / 2 + dx / out, high / 2 + dy / out];
+  const [x, y] = keptOn(wide, high, px, py, friend ? FRIEND : 6);
   const own = `rgb(${colour.join(" ")})`;
   if (friend) {
     /** A head on a pair of shoulders, so much bigger to every side. */
