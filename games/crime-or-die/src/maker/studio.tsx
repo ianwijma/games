@@ -677,8 +677,12 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       };
       setHeavy({ warning, button: "Open it anyway", go, no });
     };
-    const says = (why: string) => setMessage(`${file.name}: ${why}`);
-    work({ open: file, with: "lists" }, "Opening the level", opened, says);
+    const fails = (why: string) => {
+      // It can break while they still think about it. After a yes only half of that map would come.
+      setHeavy((asks) => (asks?.no ? null : asks));
+      setMessage(`${file.name}: ${why}`);
+    };
+    work({ open: file, with: "lists" }, "Opening the level", opened, fails);
     setPanel(null);
   };
   const saveLevel = async (name: string) => {

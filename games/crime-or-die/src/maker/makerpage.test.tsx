@@ -202,12 +202,9 @@ describe("levels", () => {
     expect(page.find("progress")).toBeNull();
     expect(page.button("Play").disabled).toBe(false);
   });
-  test.each([
-    ["Open it anyway", "Level: Big"],
-    ["Cancel", null],
-  ])("a level of a very big map asks first, and they say %s", async (says, opened) => {
+  /** A level of a very big map: the page asks, and the helper made what one piece of it is drawn with. */
+  async function asks() {
     await opens();
-    const was = title();
     const file = await saved("Big");
     page.phone = true;
     await page.picks(picker(), file);
@@ -218,17 +215,30 @@ describe("levels", () => {
       if ("says" in data && "level" in data.says) data.says.level.settings["hub-size"] = 30;
       real?.(e);
     };
-    // The level, and what one piece of it is drawn with.
     await page.worker.hands(2);
     expect(page.text(".cod-popup h2")).toBe("A very big map");
     expect(page.find("progress")).toBeNull();
+  }
+  test("a level of a very big map, and the helper breaks while they think: nobody asks any more", async () => {
+    await asks();
+    await page.worker.breaks("no memory");
+    expect(page.find(".cod-popup")).toBeNull();
+    expect(message()).toContain("no memory");
+    expect(page.find("progress")).toBeNull();
+    expect(page.button("Play").disabled).toBe(false);
+  });
+  test.each([
+    ["Open it anyway", "Level: Big"],
+    ["Cancel", SMALL.seed],
+  ])("a level of a very big map asks first, and they say %s", async (says, name) => {
+    await asks();
     await page.presses(says);
     // After a no the helper makes nothing more for it.
-    expect(page.worker.dropped).toBe(opened === null);
+    expect(page.worker.dropped).toBe(says === "Cancel");
     await page.worker.hands();
     await page.waits(100);
     expect(page.find(".cod-popup")).toBeNull();
-    expect(title()).toBe(opened ?? was);
+    expect(title()).toBe(name);
   });
   test("there is no map yet to save", async () => {
     await page.opens(<Designer />, linkOf());
