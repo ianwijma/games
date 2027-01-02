@@ -31,6 +31,8 @@ export const PLANTS = [
   { name: "fern", wide: [1, 2.1], high: [0.4, 0.9] },
   /** Climbers over bushes: the walls of dense forest. */
   { name: "tangle", wide: [3.8, 6.2], high: [1.5, 2.4] },
+  /** A clump of culms, too close together to walk through. */
+  { name: "bamboo", wide: [5, 7.5], high: [9, 14], trunk: [0.5, 0.9] },
 ] as const satisfies readonly PlantKind[];
 export type PlantName = (typeof PLANTS)[number]["name"];
 

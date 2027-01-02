@@ -24,6 +24,8 @@ export interface Kerb {
    * them are gone.
    */
   stays?: boolean;
+  /** How high a tree is, in metres. Not given: as those in the city. */
+  high?: number;
   /** Metres from its middle that you cannot get through on foot. */
   round?: number | undefined;
   /** For a vehicle on a place of its own: which one. */

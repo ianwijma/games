@@ -997,6 +997,12 @@ describe("what the town does with a report", () => {
     expect(comesOf(["yield"], undefined, true)).toEqual(["ann.givesIn: false -> true"]);
   });
 
+  test("nobody breaks a tree of another land, whatever their page says", () => {
+    const tree = (stays: boolean) => kerb(thing("thing:9", { what: "tree", stays }));
+    expect(comesOf(["smash", "thing:9", 3, 4], tree(true))).toEqual([]);
+    expect(comesOf(["smash", "thing:9", 3, 4], tree(false))).not.toEqual([]);
+  });
+
   test("the numbers of all their lives go out as they are now, also when they change after that", () => {
     const { live, town, ann } = open();
     ann.stats.now.damage = 12;

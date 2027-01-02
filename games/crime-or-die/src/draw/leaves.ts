@@ -37,10 +37,15 @@ const FERNS: readonly Colour[] = [
   [66, 108, 54],
   [50, 92, 58],
 ];
+const CULMS: readonly Colour[] = [
+  [98, 124, 54],
+  [108, 128, 62],
+  [86, 116, 54],
+];
 /** What a giant in flower looks like. */
 const PETALS: readonly Colour[] = [
-  [206, 158, 62],
-  [154, 96, 168],
+  [196, 150, 64],
+  [136, 90, 146],
 ];
 const BARK: Colour = [92, 74, 62];
 const PALE: Colour = [128, 112, 96];
@@ -136,6 +141,17 @@ const LOOKS: Record<PlantName, (heap: Heap, dice: number, wide: number, high: nu
     heap(wide * 0.2, -wide * 0.12, wide * 0.66, high * 0.85, "bush", colour, 0.9);
     heap(-wide * 0.18, wide * 0.15, wide * 0.55, high, "loose", colour, 1.06);
   },
+  /** Every culm bends out over the side with leaves at its end, so the middle is open. */
+  bamboo: (heap, dice, wide, high) => {
+    const colour = oneOf(CULMS, again(dice, 3));
+    for (let k = 0; k < 6; k++) {
+      const a = ((k + again(dice, k)) / 6) * Math.PI * 2;
+      const r = wide * (0.17 + again(dice, k + 9) * 0.14);
+      const up = high * (0.72 + again(dice, k + 20) * 0.28);
+      const light = 0.82 + again(dice, k + 31) * 0.34;
+      heap(Math.cos(a) * r, Math.sin(a) * r, wide * 0.5, up, "loose", colour, light);
+    }
+  },
 };
 
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
@@ -228,6 +244,25 @@ export function leavesOf(
   shades.b(255, 255, 255, 0);
 }
 
+/** From high above: one heap for a tree, and a few for a giant. In the colour that it has from close by. */
+export function roughLeaf(kind: number, x: number, y: number, dice: number, out: Heaps) {
+  const name = PLANTS[kind]?.name ?? "bush";
+  const { wide, high } = sizeOf(kind, dice);
+  const put: Heap = (a, b, size, up, picture, colour, light) => {
+    const way = again(dice, 50 + a + b);
+    out.put([x + a, y + b], { size, high: up, way, stirs: 0 }, picture, colour, light);
+  };
+  if (name === "giant" || name === "bloom") {
+    const colour = oneOf(name === "giant" ? GREENS : PETALS, dice);
+    crown(put, dice, { wide, high, rings: [1, 7], deep: 7, part: 0.46 }, ["small"], colour);
+  } else if (name === "palm" || name === "beachpalm") LOOKS[name](put, dice, wide, high);
+  else {
+    const list = name === "slim" ? YOUNG : name === "bamboo" ? CULMS : GREENS;
+    // The picture has room round it, and from here nobody sees its edge.
+    put(0, 0, wide * 1.15, high, "small", oneOf(list, again(dice, 3)), 0.96);
+  }
+}
+
 /** From so high on a trunk is in the shade of the leaves round it. */
 const SHADED = 7;
 /**
@@ -240,6 +275,15 @@ export function trunkOf(s: Solids, kind: number, dice: number) {
   const tone = 0.82 + again(dice, 2) * 0.34;
   const shade = ([r, g, b]: Colour, k = 1): Colour => [r * tone * k, g * tone * k, b * tone * k];
   const top = high * 0.84;
+  if (PLANTS[kind]?.name === "bamboo") {
+    for (let k = 0; k < 5; k++) {
+      const a = ((k + again(dice, k + 40) * 0.6) / 5) * Math.PI * 2;
+      const [c, n] = [Math.cos(a), Math.sin(a)];
+      const [r, far] = [trunk * 0.7, trunk * 1.6];
+      s.beam([c * r, n * r, 0], [c * far, n * far, top * 0.9], 0.16, shade([142, 148, 84]));
+    }
+    return;
+  }
   if (trunk < 1) {
     const colour = again(dice, 4) < 0.25 ? PALE : BARK;
     // Eight sides only where you can see them.

@@ -29,12 +29,15 @@ export class Lister implements Told {
   city: City | null = null;
   private readonly parts = new Assembly();
 
-  /** `lists`: false is for who only wants the harbours. */
-  constructor(private readonly lists = true) {}
+  /** `lists`: false is for who only wants the harbours. `known`: the harbours of this city, when somebody has them already. */
+  constructor(
+    private readonly lists = true,
+    private readonly known?: Harbours,
+  ) {}
 
   add(step: Step): Given {
     const whole = this.parts.add(step);
-    this.city = whole && withQuays(whole);
+    this.city = whole && withQuays(whole, this.known);
     // A rough coast goes when the exact one is there, as in `CityView.clear`.
     if (step.type === "coast") this.steps.length = 0;
     this.steps.push(step);
