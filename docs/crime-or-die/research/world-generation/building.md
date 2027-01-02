@@ -118,6 +118,8 @@ What a finished task leaves for the next ones.
   use the last 45 to 70 m to a gate yet, and a corner of that asphalt can lie up to 9 m outside the line. A river needs two gates and a
   `routesFor` from gate to gate, a railway two gates with their depth. `hasSea` in `map/places.ts` is true with a sea at any one point: look at
   that for a town with a river, or half at a sea.
+- **From 11, for 12:** `map/wild/types.ts` has what the plan of a land gives a town: its place, width, seed and gates, and the roads and rails
+  that end on those gates. A gate can be a road, a river or a railway.
 - **From 5, for who draws a city:** what is left of the first picture is in "into the game", with the time and the file of each.
 
 ## Who has which files
@@ -129,6 +131,9 @@ What a finished task leaves for the next ones.
   `room/worldmap.tsx` and `room/Board.tsx`.
 - **5:** done.
 - **6:** done. What a land is, and who draws it: [lands.md](../../lands.md).
-- **7:** `draw/`, `map/land.ts`, `map/lands.ts`, `map/jungle/`, the worker (`room/cityworker.ts`, `room/helper.ts`) and `maker/`. The city
-  maker stays as it is.
-- **12, parts 1 and 2:** done. The test before it stays in the branch `t3/world-gen-12-field-test`, and is never merged.
+- **7, the jungle:** done. **7d and 7e:** `draw/squares.ts`, `draw/bigmap.ts`, `draw/minimap.ts`, `draw/tiles.ts`, `maker/` and `map/generate.ts`.
+- **8:** `room/helper.ts`, `draw/landhelp.ts` and `draw/viewlands.ts`.
+- **9:** `room/city.ts`, the area messages in `room/game.ts`, `room/saved.ts` and `room/wire/`.
+- **11:** `map/wild/`, `map/lands.ts`, `map/jungle/`, `map/towngate.ts` and `play/sea.ts`.
+- **12:** parts 1 and 2 are done. The rest meets nearly everybody, so the lead arranges the order from its plan. The test before it stays in the
+  branch `t3/world-gen-12-field-test`, and is never merged.
