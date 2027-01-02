@@ -23,8 +23,8 @@ type PolySet = Island["blocks"];
 
 /** Pixels along one side of a square, and metres along it from the closest by. Every next level is twice as wide. */
 const [PIXELS, CLOSEST, LEVELS] = [256, 128, 8];
-/** So many squares stay. A whole screen of the big map needs about twenty. */
-const KEEP = 64;
+/** So many squares stay, or as many as the screen takes, with some more for the rough ones. A phone takes sixty at most, a big screen more. */
+const [KEEP, SPARE] = [64, 16];
 /** From so many pixels for a metre on, buildings are worth drawing. */
 const BUILT = 0.9;
 
@@ -107,6 +107,7 @@ const near = ({ x0, y0, side }: Part, x: number, y: number, more: number) =>
 
 export class Squares {
   private readonly kept = new Map<string, HTMLCanvasElement>();
+  private room = KEEP;
   private readonly boxes = new Map<PolySet, Float32Array>();
   constructor(readonly city: City) {}
 
@@ -127,6 +128,9 @@ export class Squares {
     let level = 0;
     while (level < LEVELS - 1 && PIXELS / (CLOSEST * 2 ** (level + 1)) > k * 0.8) level++;
     const side = CLOSEST * 2 ** level;
+    const across = (pixels: number) => Math.ceil(pixels / k / side) + 1;
+    // With fewer than are on the screen the first ones would go for the last ones, and it would never be done.
+    this.room = Math.max(KEEP, across(wide) * across(high) + SPARE);
     // First a rough one of the whole view, so there is never an empty spot while the sharp ones are made.
     let [made, missing] = [this.rough(level, left, top, wide / k, high / k), false];
     for (let i = Math.floor(left / side); i * side < left + wide / k; i++) {
@@ -170,8 +174,10 @@ export class Squares {
   }
   private keep(key: string, square: HTMLCanvasElement) {
     this.kept.set(key, square);
-    const [oldest] = this.kept.keys();
-    if (this.kept.size > KEEP && oldest !== undefined) this.kept.delete(oldest);
+    for (const oldest of this.kept.keys()) {
+      if (this.kept.size <= this.room) break;
+      this.kept.delete(oldest);
+    }
   }
   /** Until a square is there: the same spot out of one from further away. */
   private blurred(
