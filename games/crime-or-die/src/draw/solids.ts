@@ -81,12 +81,14 @@ export class Solids {
   /**
    * What follows is built as if it stood on the street, and drawn turned in space: `way` gives where a direction of
    * it goes to. It turns round its weight, `weight` metres above its wheels, and that is `z` above the street.
-   * `straight` ends it.
+   * `straight` ends it. `floor`: how high what it stands on is, when that lies below the street. The shader keeps every corner of it above
+   * its floor, so without this a car on the tracks of the railway was pressed flat at the height of the street (feedback 362).
    */
-  tilt(x: number, y: number, z: number, weight: number, way: Way): this {
+  tilt(x: number, y: number, z: number, weight: number, way: Way, floor = 0): this {
     this.at(x, y);
+    this.base += floor;
     [this.x, this.y] = [0, 0];
-    this.turned = { x, y, z, weight, way };
+    this.turned = { x, y, z: z - floor, weight, way };
     return this;
   }
   straight() {
