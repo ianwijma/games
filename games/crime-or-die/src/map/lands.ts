@@ -108,6 +108,8 @@ export class KnownLand {
 
 export class Lands {
   readonly all: KnownLand[] = [];
+  /** The square of how many metres from the middle of the city there is none of them yet. Most people are in there, and that is one look. */
+  private free = Infinity;
 
   /** One more land in this world. Whoever makes a world does this on every device, before anybody is close to it. */
   join(land: Land, maker: LandMaker): KnownLand {
@@ -115,10 +117,14 @@ export class Lands {
     if (old) return old;
     const known = new KnownLand(land, maker);
     this.all.push(known);
+    const { middle, reach } = land;
+    const far = Math.max(0, Math.sqrt(middle.x * middle.x + middle.y * middle.y) - reach);
+    this.free = Math.min(this.free, far * far);
     return known;
   }
   /** The one that somebody is on, or in the water of. Null: that is the city, or the sea. */
   at(x: number, y: number): KnownLand | null {
+    if (x * x + y * y < this.free) return null;
     for (const known of this.all) {
       const { middle, reach } = known.land;
       const [dx, dy] = [x - middle.x, y - middle.y];
