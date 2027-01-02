@@ -11,7 +11,7 @@
     "pieces": { "status": "building", "pr": "https://github.com/ianwijma/games/pull/782" },
     "team": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/788" },
     "changes": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/789" },
-    "friends": { "status": "building" },
+    "friends": { "status": "building", "pr": "https://github.com/ianwijma/games/pull/793" },
     "sizes": { "status": "paused", "pr": "https://github.com/ianwijma/games/pull/781" },
     "towns": { "status": "paused", "pr": "https://github.com/ianwijma/games/pull/770" },
     "lists": { "status": "building" }

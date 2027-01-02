@@ -109,6 +109,10 @@ What a finished task leaves for the next ones.
 - **From 6, for 5:** `makeMesh` has a last argument `from`, and `Packer.from` says from where a list counts. The city stays at `HOME`.
 - **From 6, for who joins a land by hand, such as 11:** lands belong to one city object, and `addCity` of the view makes a new one. So take
   `view.city` on a page, and `LiveCity.city` on the host. The jungle does that by itself.
+- **From 10, for 11:** the plan of the jungle is made in bites on the host, with a `yield` in a few loops of `map/jungle/coast.ts` and `rivers.ts`.
+  PR 786 moves those files to `map/landform/`: carry the `yield`s over. A test says when the two ways do not give the same plan.
+- **From 10, for 7d:** in the jungle the big map is all sea, with your own arrow and your friends at its edge. So the lands on the map are what
+  somebody in the jungle misses most.
 - **From 8, for 7d:** the lands have a helper of their own, `landHelper` in `room/helper.ts`. The branch of 7d still uses `helper.lands`, which is
   gone: change that in `room/Board.tsx`, its test and `maker/studio.tsx`.
 - **From 7, for 9 and 11:** `LIES.dense.most` in `play/ground.ts` is the speed in dense forest. Plants come from cells in
