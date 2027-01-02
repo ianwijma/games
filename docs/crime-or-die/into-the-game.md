@@ -290,6 +290,35 @@ of 126 ms with the profiler on:
 - **Not looked into:** the metro lines when somebody looks at them for the first time (0.05 s, and about 0.15 s with 12 islands), and Play in the map
   maker, that makes the town at once. And nothing of this is measured on a real phone.
 
+### The fourth round: Start makes no city
+
+Measured on 2027-01-03: seconds from Start until somebody is in the city, for a new world that the lobby showed. The built site with a real relay, an
+owner and a guest on one desktop, and a browser that draws in software. So look at the difference, and not at how long it takes on a real device. The
+middle of three, the old and the new version in turns:
+
+| Map        | Owner, before | Now | Guest, before | Now |
+| ---------- | ------------- | --- | ------------- | --- |
+| Old town   | 4.0           | 2.6 | 4.0           | 2.6 |
+| Dusk City  | 8.1           | 4.5 | 7.5           | 5.1 |
+| 12 islands | 8.9           | 5.0 | 8.7           | 5.6 |
+
+How: "Keeping cities" below, and the two points after it.
+
+**What is left is not the city:** opening it takes 0.07 to 0.16 s. From one profile of Dusk City, with the owner alone:
+
+| Seconds | What                                                                                    | Where                                             |
+| ------- | --------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 1.1     | The owner's worker makes its town: all that stands in the city, the ways into the shops | `LiveCity`, `play/ready.ts`                       |
+| 1.0     | Its first step. 0.7 of that are the boats and tractors of one island                    | `Rounds.island`, `traffic/rounds.ts`              |
+| 1.0     | The page takes the city in, and makes its own town                                      | `RoomPage.takes`                                  |
+| 1.3     | The page gets ready for where they come in, and only once the owner's worker says where | `room/arrival.ts`                                 |
+|         | 0.76 of that are the same boats and tractors once more                                  | `Rounds.workAt`                                   |
+|         | 0.47 is where a dealer can have a dock                                                  | `docksInBites`, `features/dealers/rules-docks.ts` |
+
+- **The easiest one** is in those docks: for every point `play/ground.ts` walks along the whole line of a shore (`holds`), and `holder` in
+  `map/poly.ts` gives the same answer after a look at a few sides. That is about 0.3 s on the page.
+- **The worker and the page do the same work,** each for itself, at about the same moment.
+
 ## An old city in a new version
 
 A save holds settings, not a map: it is at most 48 KB, and a city is 2.6 MB. A newer map maker can make another
