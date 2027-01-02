@@ -1,16 +1,19 @@
 /**
- * The switches of the cheat app, on a real player in an empty street: with Ironman on nothing knocks them over, and nothing runs out. Each
+ * The switches of the cheat app, on a real player in an empty street: with Boilerman on nothing knocks them over, and nothing runs out. Each
  * test does the same without it first, so it is red when that stops working.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { lookOfMe } from "../draw/looks";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { ARMS, mostFor, numberOfArm } from "../people/arms";
 import { FULL } from "../people/health";
+import { inBoiler } from "../play/boiler";
 import { PLAIN } from "../play/testspot";
 import { sameStreet } from "../play/teststreet";
 import type { World } from "../play/world";
 import { holdOn } from "../play/world/steering";
+import { packSeats, readSeats } from "../room/wire/pose";
 import { ENDLESS } from "./cheats";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -21,22 +24,22 @@ const named = (name: string) => {
   if (!found) throw new Error(`no switch ${name}`);
   return found;
 };
-const ironman = named("Ironman");
+const boilerman = named("Boilerman");
 /** The same player for every test, so they give it back. */
 let last: World | null = null;
 afterEach(() => {
-  if (last) ironman.set(last, false);
+  if (last) boilerman.set(last, false);
 });
 const start = (on: boolean) => {
   const own = street();
   last = own.me;
-  ironman.set(own.me, on);
+  boilerman.set(own.me, on);
   return own;
 };
 type Own = ReturnType<typeof start>;
 const isDown = ({ hero }: Own) => hero.down > 0;
 
-describe("Ironman", () => {
+describe("Boilerman", () => {
   const blows: readonly [string, (own: Own) => void][] = [
     ["an explosion", ({ me, hero }) => me.blasted(hero.x - 1, hero.y, 12, null)],
     [
@@ -100,9 +103,26 @@ describe("Ironman", () => {
     const { me, town } = start(false);
     const pistol = numberOfArm("pistol");
     me.fight.wear(ARMS.map((_, n) => (n === pistol ? 1 : -1)));
-    ironman.set(me, true);
+    boilerman.set(me, true);
     expect(me.fight.bullets[pistol]).toBe(mostFor(pistol, town.carry));
     expect(me.fight.endless).toBe(true);
+  });
+
+  test("puts them in the suit, and others hear of it", () => {
+    for (const on of [false, true]) {
+      const { me } = start(on);
+      expect(lookOfMe(me).head === "boiler", `${on}`).toBe(on);
+      const pose = {
+        ...{ x: 1, y: 2, h: 0, z: 0, dir: 0, v: 0, shop: 0, burns: false },
+        state: "stand",
+        ...{ sprays: false, helmet: true, health: 100, armour: 100, left: 0, arm: 0 },
+        ...{ blows: 0, sound: 0, car: 0, cash: true, flashy: false },
+      } as const;
+      const sent = inBoiler(me) ? { ...pose, boiler: true as const } : pose;
+      const [seen] = readSeats(packSeats([sent]));
+      expect(seen).toMatchObject({ helmet: true, cash: true, burns: false });
+      expect(seen?.boiler === true).toBe(on);
+    }
   });
 
   test("is four switches in one, and is off as soon as one of them is", () => {
@@ -112,9 +132,9 @@ describe("Ironman", () => {
     expect(on()).toEqual(four);
     expect(named("Nitro everything").is(me)).toBe(false);
     named("Endless armour").set(me, false);
-    expect(ironman.is(me)).toBe(false);
+    expect(boilerman.is(me)).toBe(false);
     expect(on().length).toBe(3);
-    ironman.set(me, false);
+    boilerman.set(me, false);
     expect(on()).toEqual([]);
   });
 });

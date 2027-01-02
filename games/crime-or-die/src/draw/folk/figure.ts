@@ -5,6 +5,7 @@ import type { Tool } from "../../people/temper";
 import { GUNS } from "../arms";
 import type { Colour, Solids } from "../solids";
 import { batter, boxer, gunner } from "./armed";
+import { tank } from "./boiler";
 import { item } from "./carried";
 import { head } from "./head";
 import { BLACK, dark, WHITE } from "./parts";
@@ -76,6 +77,7 @@ export function figure(
   }
   // Shoulders, and arms that swing against the legs.
   o.box([-0.19 - back, 0.19 - back], [-w, w], [0.8, 1.42], top);
+  if (l.head === "boiler") tank(o, w, back, l.thing as Colour);
   const { tool } = p;
   const mine = p.arm === undefined ? undefined : GUNS.get(p.arm);
   const gun = tool && isGun(tool) ? tool : mine;

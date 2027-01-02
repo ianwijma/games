@@ -26,7 +26,9 @@ export type Head =
   // Only in a hospital.
   | "bandage"
   | "pan"
-  | "cone";
+  | "cone"
+  // Only on who plays: the suit of `play/boiler.ts`.
+  | "boiler";
 export type Item =
   | "none"
   | "case"

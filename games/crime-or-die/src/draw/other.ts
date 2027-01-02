@@ -35,6 +35,8 @@ export interface Other {
   cash?: boolean;
   flashy?: boolean;
   helmet?: boolean;
+  /** They wear the suit of `play/boiler.ts`. */
+  boiler?: boolean;
   /** The shop they are in, as a number. */
   shop: number;
   /** The number of the car they sit in, or 0. */

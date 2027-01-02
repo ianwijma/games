@@ -89,7 +89,8 @@ function readPose(v: unknown): Pose | null {
   const { health, armour, left, arm, blows, sound } = v;
   if (!part(health) || !part(armour) || !part(left)) return null;
   if (!byte(arm) || !byte(blows) || !byte(sound)) return null;
-  const own = { burns, sprays, helmet, health, armour, left, arm, blows, sound };
+  const suit = v.boiler === true ? { boiler: true as const } : {};
+  const own = { burns, sprays, helmet, ...suit, health, armour, left, arm, blows, sound };
   return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, ...own };
 }
 function readWheels(v: unknown): Wheels | null {

@@ -68,7 +68,7 @@ const ARMOUR_OF_IRON: readonly Lasting[] = [
 /** What stays on until they turn it off (feedback 242). */
 export const ENDLESS: readonly Lasting[] = [
   {
-    ...{ name: "Ironman", about: "Invincible: the next four switches in one" },
+    ...{ name: "Boilerman", about: "Invincible, in a suit of steel: the next four in one" },
     is: (w) => ARMOUR_OF_IRON.every((e) => e.is(w)),
     set: (w, on) => {
       for (const e of ARMOUR_OF_IRON) e.set(w, on);

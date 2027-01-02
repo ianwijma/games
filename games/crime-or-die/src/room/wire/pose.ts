@@ -58,6 +58,8 @@ export interface Pose {
   sprays: boolean;
   /** They wear a helmet. */
   helmet: boolean;
+  /** They wear the suit of `play/boiler.ts`. Only there when they do. */
+  boiler?: true;
   /** From 0 to 100, and seconds left for who is down. */
   health: number;
   armour: number;
@@ -96,7 +98,7 @@ export function packSeats(list: readonly (Seen | null)[]): string {
     w.u8(s ? POSES.indexOf(s.state) + 1 : 0);
     if (!s) continue;
     const has = (s.cash ? 4 : 0) | (s.flashy ? 8 : 0) | (s.helmet ? 16 : 0);
-    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0) | has);
+    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0) | has | (s.boiler ? 32 : 0));
     w.i32(s.x * 100);
     w.i32(s.y * 100);
     w.i16(s.h * 100);
@@ -132,7 +134,8 @@ export function readSeats(text: string): (Seen | null)[] {
     const has = { cash: (flags & 4) > 0, flashy: (flags & 8) > 0, helmet: (flags & 16) > 0 };
     const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, ...has };
     const how = { health, armour, left, arm, blows, sound };
-    out.push({ x, y, h, z, dir, v, state, car, shop, ...own, ...how });
+    const suit = (flags & 32) > 0 ? { boiler: true as const } : {};
+    out.push({ x, y, h, z, dir, v, state, car, shop, ...own, ...suit, ...how });
   }
   return out;
 }
