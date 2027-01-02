@@ -80,6 +80,8 @@ export class Health {
   thick = 1;
   /** What never runs out. Only a cheat sets it: see `designer/cheats.tsx`. */
   readonly endless = { health: false, armour: false };
+  /** Nothing throws them over: no blast, blow, car or fall. Only a cheat sets it too. */
+  steady = false;
 
   /** Something hurts them. True when that was the last bit. `bare`: no vest helps against it. */
   hurt(much: number, bare = false): boolean {

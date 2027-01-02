@@ -58,6 +58,7 @@ export function runOver(me: World, b: Box, vx: number, vy: number, gently = fals
 /** Over the ground and out of the way, further when it came faster. `gently`: it does not hurt. */
 export function fling(me: World, ux: number, uy: number, v: number, side: number, gently = false) {
   const { hero } = me;
+  if (me.vitals.steady) return;
   const push = Math.min(22, 5 + v * 0.75);
   const off = (Math.sign(side) || 1) * push * 0.35;
   me.knock(ux * push - uy * off, uy * push + ux * off, FURTHEST);
@@ -77,6 +78,7 @@ export function flies(me: World, vx: number, vy: number) {
   me.hurt(THROWN_OUT, "casino");
 }
 export function knock(me: World, vx: number, vy: number, most = 14) {
+  if (me.vitals.steady) return;
   const v = Math.hypot(vx, vy);
   const keep = Math.min(0.8, most / v);
   Object.assign(me.hero, {
@@ -135,7 +137,7 @@ function lands(me: World) {
   const { hero } = me;
   const { leapt } = me.climbs;
   me.climbs.leapt = false;
-  const deep = !me.travels?.now && hero.vz < -PAIN.fall.from;
+  const deep = !me.vitals.steady && !me.travels?.now && hero.vz < -PAIN.fall.from;
   // Water catches them.
   if (!me.travels?.now && me.ground(hero.x, hero.y, hero.h < -APART, hero.h).water) return;
   // Who comes down on their own feet does not skid.

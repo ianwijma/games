@@ -259,6 +259,10 @@ Only in PR previews and `next dev`. The app is a piece of code of its own that a
   and Transit have too (row 283). The search looks at the name, at what a shop is, and at its group: "gun" also finds
   gun shops with another name. It has a screen of its own, so the cheats are there at once (feedback 243). An app is such
   a screen of another one with `under` in its entry: then it has no tile, and "back" goes to that app.
+- **Ironman** makes you invincible: endless bullets, health and armour, and nothing knocks you over. It turns those four
+  switches on or off together. The police can still arrest you.
+- **Never knocked over** (`steady` in `people/health.ts`): no explosion, car, blow, crash or fall gets you off your feet.
+  What you do yourself still does: a jump, or getting out of a car that drives.
 - **Endless** bullets, health and armour are switches (feedback 242). They stay on until you turn them off or reload.
 - **Health, armour and weapons** are for you alone: your own device keeps count of those.
 - **Cash, the time, the weather and a car** go through the owner's device, because everybody has to agree on them. The
