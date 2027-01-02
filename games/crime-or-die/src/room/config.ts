@@ -2,6 +2,7 @@
  * What a world is made with (row 299): the mode, the map with its seed, and the rules of the quota. The owner picks it in
  * the lobby for a new world. Every save of that world has it, so the lobby can show it again.
  */
+import { createRandom } from "@games/game";
 import { mapPart, sameMap } from "../level/mapparts";
 import { fromQuery, toQuery } from "../map/link";
 import { PRESETS, type Preset } from "../map/presets";
@@ -99,6 +100,9 @@ export function settingsOf(config: Config, random: () => number): Settings {
     seed: tidy.seed || `city-${random()}`,
   };
 }
+/** Those of a new world, out of what the runtime gives for it. Without a seed of its own the number of the round gives one. */
+export const newSettings = (config: unknown, seed: number): Settings =>
+  settingsOf(tidyConfig(config), () => createRandom(seed).int(0x7fffffff));
 
 /** The other way round: which map and seed these settings are, for the lobby. */
 export function chosenFor(settings: Settings): Pick<Config, "map" | "custom" | "seed"> {

@@ -2,7 +2,7 @@
  * Crime or Die as a game for a room: 1 to 8 players in one city. The owner's device runs that city in a
  * worker (`city.ts`); every player moves their own character. See docs/crime-or-die/into-the-game.md.
  */
-import { createRandom, type SaveContext } from "@games/game";
+import type { SaveContext } from "@games/game";
 import { defineRealtimeGame, type TickInput, type WorldSave } from "@games/realtime";
 import { makeCity } from "../map/generate";
 import { fromQuery, isNewer, isOurs, makerName, renewed, toQuery } from "../map/link";
@@ -22,10 +22,18 @@ import { count, isBag, num, oneOf, text } from "./checks";
 import { type Dice, seedOf, slowly, tomorrow } from "./cities";
 import { LiveCity, POCKET } from "./city";
 import { hourAt, momentAt, TICK } from "./clock";
-import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
+import {
+  type Config,
+  chosenFor,
+  LONGEST_SEED,
+  MODE_NAMES,
+  newSettings,
+  settingsOf,
+  tidyConfig,
+} from "./config";
 import type { Action, Gone, Head } from "./head";
 import { Leavers } from "./leavers";
-import { opens, readyCity } from "./levels";
+import { opens, takeReady } from "./levels";
 import type { Tick } from "./roundpart";
 import {
   dayBreaks,
@@ -479,13 +487,13 @@ export const game = defineRealtimeGame<
     create({ config, seed, save }) {
       const saved = save as unknown as Loaded | null;
       if (!saved) {
-        const settings = settingsOf(tidyConfig(config), () => createRandom(seed).int(0x7fffffff));
-        return new LiveCity(makeCity(settings), settings, -1);
+        // `keptcity.ts` looks for the file of this city before this, so both have to take the same settings.
+        const settings = newSettings(config, seed);
+        return new LiveCity(takeReady(settings) ?? makeCity(settings), settings, -1);
       }
-      const { map, code } = saved.head;
-      const { settings } = fromQuery(map);
+      const { settings } = fromQuery(saved.head.map);
       const { world, again, moved, fresh } = saved;
-      const own = readyCity(code) ?? makeCity(settings);
+      const own = takeReady(settings) ?? makeCity(settings);
       const city = new LiveCity(own, settings, moved ? -1 : world.time);
       if (!moved && !fresh) city.load(world);
       // The day goes on from where the team began it. In another city they come in there at night too, because nobody stands anywhere yet.

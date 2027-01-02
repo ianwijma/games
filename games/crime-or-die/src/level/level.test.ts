@@ -3,11 +3,13 @@ import { codeOf } from "../map/code";
 import { makeCity } from "../map/generate";
 import { MAKER } from "../map/link";
 import { PRESETS } from "../map/presets";
+import { type Harbours, harboursOf, withQuays } from "../map/quays";
 import { defaults, type Settings, ZONES } from "../map/settings";
 import { FIELD_EDGE } from "../map/towngate";
 import type { City, Island } from "../map/types";
 import { LevelError, type Trouble } from "./error";
 import { type Level, levelFile, openLevel, packLevel, START } from "./level";
+import { mapPart } from "./mapparts";
 import { LIST_NAMES, NAMES, type Names, renumber } from "./names";
 import { fromBytes, KINDS, type Kind, type Numbers, strideOf, toBytes } from "./numbers";
 import { testCity } from "./testcity";
@@ -73,6 +75,33 @@ describe("a level file", () => {
     const { name, code, maker } = level;
     expect({ name, code, maker }).toEqual({ name: preset, code: city.code, maker: MAKER });
     expect(level.settings).toEqual(settings);
+  });
+
+  test("its harbours are those of the map that was made", async () => {
+    const level = await openLevel(await packLevel(dusk, { name: "x", settings: {} }));
+    const [made, opened] = [withQuays(dusk), withQuays(level.city)];
+    expect(difference(made, opened)).toBeNull();
+    const all = (city: City) => {
+      const { added, ...rest } = harboursOf(city) as Harbours;
+      // As a list: a `Map` has no keys that `difference` sees.
+      return { ...rest, added: [...added] };
+    };
+    expect(all(made).quays.length).toBeGreaterThan(0);
+    expect(all(made).added.length).toBeGreaterThan(0);
+    expect(difference(all(made), all(opened))).toBeNull();
+  });
+
+  test("only the settings of the map decide which one it is", () => {
+    const settings = settingsOf("Dusk City");
+    const ofMap = mapPart(settings);
+    const others = Object.entries(settings).filter(([name]) => !(name in ofMap));
+    expect(others.length).toBeGreaterThan(5);
+    const changed = others.map(([name, v]) => [
+      name,
+      typeof v === "number" ? v + 1 : typeof v === "boolean" ? !v : `not ${v}`,
+    ]);
+    const city = makeCity({ ...ofMap, ...Object.fromEntries(changed) });
+    expect(difference(dusk, city)).toBeNull();
   });
 
   test("those maps have several islands and every kind of transit", () => {
