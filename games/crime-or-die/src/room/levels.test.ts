@@ -16,6 +16,7 @@ import {
   isOld,
   keepCity,
   keepLevel,
+  keepShown,
   keptCity,
   keptLevel,
   MOST_LEVELS,
@@ -147,6 +148,57 @@ describe("the cities a device keeps", () => {
       const { city: bare } = must(await keptCity(settings, BUILD));
       expect(piersOf(withQuays(bare))).toEqual(own.piers);
     }
+  });
+
+  describe("the one that the lobby shows", () => {
+    const whole = withQuays(city);
+    const shown = (seed: string) => keepShown({ ...settings, seed }, whole, goesOn, BUILD);
+    const names = async () => {
+      const found: string[] = [];
+      for (const seed of ["a", "b", "old", ...Array.from({ length: MOST_LEVELS }, (_, k) => `${k}`)])
+        if (await keptLevel(madeBy({ ...settings, seed }, BUILD))) found.push(seed);
+      return found;
+    };
+    const plays = (seed: string) => keepLevel(madeBy({ ...settings, seed }, BUILD), small(1));
+
+    test("opens as exactly that city, with its harbours beside it", async () => {
+      expect(await shown("old")).toBe(true);
+      const kept = must(await keptCity(settings, BUILD));
+      expect(kept.city).toEqual(city);
+      expect(kept.harbours).toEqual(harboursOf(whole));
+    });
+    test("has one place, and pushes out none that they played in", async () => {
+      for (let k = 0; k < MOST_LEVELS; k++) await plays(`${k}`);
+      for (const seed of ["a", "b"]) expect(await shown(seed)).toBe(true);
+      const eight = Array.from({ length: MOST_LEVELS }, (_, k) => `${k}`);
+      expect(await names()).toEqual(["b", ...eight]);
+    });
+    test("becomes one of those when they play in it, as it is and not made again", async () => {
+      await shown("old");
+      let asked = 0;
+      const counts = async () => ++asked > 0;
+      expect(await keepCity(settings, city.code, counts, BUILD)).toBe(true);
+      expect(asked).toBe(0);
+      // The next seed in the lobby does not take its place any more.
+      await shown("a");
+      expect(await names()).toEqual(["a", "old"]);
+      expect(must(await keptCity(settings, BUILD)).harbours).toEqual(harboursOf(whole));
+      // And it counts as one of the eight: the last one goes when there are so many newer ones.
+      for (let k = 0; k < MOST_LEVELS; k++) await plays(`${k}`);
+      expect(await names()).not.toContain("old");
+    });
+    test("is not kept when nobody waits for it, without a name for this code, or when it cannot be packed", async () => {
+      expect(await keepShown(settings, whole, async () => false, BUILD)).toBe(false);
+      expect(await keepShown(settings, whole, goesOn, null)).toBe(false);
+      const odd = { ...city, code: "ZZZZZZ" };
+      expect(await keepShown(settings, odd, goesOn, BUILD)).toBe(false);
+      expect(await names()).toEqual([]);
+    });
+    test("a broken one is thrown away", async () => {
+      await keepLevel(`lobby ${madeBy(settings, BUILD)}`, small(3));
+      expect(await keptCity(settings, BUILD)).toBeNull();
+      expect(await names()).toEqual([]);
+    });
   });
 
   test("it is found by how it was made, and never by anything else", async () => {
