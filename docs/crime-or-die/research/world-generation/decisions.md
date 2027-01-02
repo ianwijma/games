@@ -44,3 +44,9 @@ From 2027-01-03:
 19. **A bank near every main road into such a town,** as near a bridge today. The number of banks stays the same (number 12).
 20. **Each world has its own jungle,** by its seed (number 7).
 21. **A car in the jungle is slow, like in loose sand, and trunks stop it** (number 7).
+22. **A device keeps the harbours of a city beside its file** (number 3, storage). One more field in the same row, about 40 KB. Never in the
+    level file that people share.
+23. **The last city of the lobby has a place of its own, beside the 8** (number 4, storage). So Start finds it, and trying seeds never pushes
+    out the cities of saved worlds. It costs the space of one more city.
+24. **All improvements first, as soon as possible. After that the owner works on the jungle** (the whole plan). So number 7 makes only the
+    base that others need, and nothing waits for a test on a phone. Written into: [building.md](building.md).
