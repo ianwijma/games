@@ -45,6 +45,7 @@
   "src/play/afloat.test.ts": 31,
   "src/room/quota-night.test.ts": 31,
   "src/map/downtown.test.ts": 30,
+  "src/map/work.test.ts": 30,
   "src/room/arcade.test.ts": 30,
   "src/room/boats.test.ts": 30,
   "src/room/ferry.test.ts": 29,
