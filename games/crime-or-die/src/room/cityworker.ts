@@ -80,7 +80,7 @@ async function make({ make: settings, with: more, shown }: Make, { says, goesOn,
     return;
   }
   // What goes along with the last part follows from the whole city. So here that stays until the end, and the page gets a copy.
-  const lister = new Lister(more === "lists");
+  const lister = new Lister(more === "lists", kept?.harbours);
   let extra = 0;
   for (const step of parts) {
     const made = ms();

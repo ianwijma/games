@@ -11,7 +11,7 @@ import { type Level, openLevel, packLevel } from "../level/index";
 import { mapPart } from "../level/mapparts";
 import { Assembly, generate } from "../map/generate";
 import { fromQuery, GENERATOR_VERSION, isOurs, toQuery } from "../map/link";
-import { withoutQuays } from "../map/quays";
+import { type Harbours, harboursOf, withoutQuays, withQuays } from "../map/quays";
 import { BUILD } from "../map/release";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
@@ -28,6 +28,8 @@ interface Row {
   /** How it was made: see `madeBy`. */
   made: string;
   bytes: Bytes;
+  /** What `withQuays` adds to it, so nobody works that out again. It is not in the file, that is also for sharing. Not given: work it out. */
+  harbours?: Harbours;
   /** When it was opened or made last. */
   used: number;
 }
@@ -104,14 +106,14 @@ async function doesIn<T>(
 const LOBBY = "lobby ";
 const isOfLobby = (name: IDBValidKey) => String(name).startsWith(LOBBY);
 
-/** The file that is filed under this, also when it is the one of the lobby. */
-export function keptLevel(made: string): Promise<Bytes | null> {
+/** What is filed under this, also when it is the one of the lobby. */
+export function keptLevel(made: string): Promise<Row | null> {
   return inStore("readwrite", async (store) => {
     const own = (await done(store.get(made))) as Row | undefined;
     const row = own ?? ((await done(store.get(LOBBY + made))) as Row | undefined);
     if (!row) return null;
     store.put({ ...row, used: Date.now() });
-    return row.bytes;
+    return row;
   });
 }
 /** Puts this one with the cities that they played in, and no longer in the place of the lobby. The oldest goes when there are too many. */
@@ -125,8 +127,8 @@ async function files(store: IDBObjectStore, row: Row): Promise<true> {
   return true;
 }
 /** False when the browser did not keep it. */
-export async function keepLevel(made: string, bytes: Bytes): Promise<boolean> {
-  const row: Row = { made, bytes, used: Date.now() };
+export async function keepLevel(made: string, bytes: Bytes, harbours?: Harbours): Promise<boolean> {
+  const row: Row = { made, bytes, used: Date.now(), ...(harbours && { harbours }) };
   return (await inStore("readwrite", (store) => files(store, row))) === true;
 }
 /** Whether they have this city already as one that they played in. The one of the lobby becomes that here. */
@@ -138,7 +140,7 @@ async function stays(made: string): Promise<boolean> {
   });
   return there === true;
 }
-/** Keeps the city that the lobby shows, in the place of the one before it. See `LOBBY`. */
+/** Keeps the city that the lobby shows, in the place of the one before it. See `LOBBY`. `city`: with its harbours, as `withQuays` gives it. */
 export async function keepShown(
   settings: Settings,
   city: City,
@@ -156,7 +158,9 @@ export async function keepShown(
     return false;
   }
   if (!(await goesOn())) return false;
-  const row: Row = { made: LOBBY + madeBy(settings, build), bytes, used: Date.now() };
+  const made = LOBBY + madeBy(settings, build);
+  const harbours = harboursOf(city);
+  const row: Row = { made, bytes, used: Date.now(), ...(harbours && { harbours }) };
   const kept = await inStore("readwrite", async (store) => {
     for (const name of await done(store.getAllKeys())) if (isOfLobby(name)) store.delete(name);
     await done(store.put(row));
@@ -164,17 +168,23 @@ export async function keepShown(
   });
   return kept === true;
 }
+/** The city as the map maker made it, and what `withQuays` adds to it. That knows them already for this very city, but not for a copy. */
+export type Kept = Level & { harbours?: Harbours };
 /**
  * The city that this game would make of these settings, when its file is here. Null: make it. `build` is the exact code of the game, null on
  * your own machine: see `map/release.ts`.
  */
-export async function keptCity(settings: Settings, build = BUILD): Promise<Level | null> {
+export async function keptCity(settings: Settings, build = BUILD): Promise<Kept | null> {
   if (build === null) return null;
   const made = madeBy(settings, build);
-  const bytes = await keptLevel(made);
-  if (!bytes) return null;
+  const row = await keptLevel(made);
+  if (!row) return null;
+  const { bytes, harbours } = row;
   try {
-    return await openLevel(bytes);
+    const level = await openLevel(bytes);
+    if (!harbours) return level;
+    withQuays(level.city, harbours);
+    return { ...level, harbours };
   } catch {
     // Broken. Away with it, or it would stand in the way of a whole one.
     await inStore("readwrite", async (store) => {
@@ -207,7 +217,9 @@ export async function keepCity(
   if (city?.code !== code) return false;
   const bytes = await packLevel(city, { name: "Crime or Die", settings });
   if (!(await goesOn())) return false;
-  return keepLevel(made, bytes as Bytes);
+  const harbours = harboursOf(withQuays(city)) ?? undefined;
+  if (!(await goesOn())) return false;
+  return keepLevel(made, bytes as Bytes, harbours);
 }
 
 /** Whether another release made the city of this link. Then the same settings are another city now. */
