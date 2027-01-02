@@ -14,6 +14,11 @@ None.
 - **How far from home may a place in a save or a message be?** Proposal: 20,000 km, where it is 100 km now. It is only the limit of a check:
   what a save looks like does not change, and every save of today reads the same.
 
+**Number 2, keep the helper.** Goes on with this answer.
+
+- **Warm the helper up in the lobby?** Proposal: no. A small city first costs 0.15 s, and the first real one is then 0.15 s quicker. Only a
+  random or very big map would win something, 0.4 s, and for that a whole city is made for nothing.
+
 **Number 12, a town in the middle of a land.** The try-out goes on with these answers. They bind nobody: the owner is asked when its report is
 there, because that may change them.
 

@@ -51,7 +51,7 @@
           how: [
             "The lobby, the game and the map maker share one helper. Now each starts its own, and throws it away.",
             "Every job gets a number. When you move a slider, the answer to the old number is ignored.",
-            "It can warm up while you are in the lobby, so your first city is faster too. That part is not tested yet.",
+            "Warming it up first was tried, and it wins nothing. The small map in the lobby does that by itself.",
           ],
           done: "Move a slider ten times quickly, and only the last map appears.",
           mind: "Throwing it away was also how a job stopped. So the helper now looks for a newer job after every island. And when it hangs, it is replaced.",
