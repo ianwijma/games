@@ -399,8 +399,8 @@ describe("from heat 3 on they shoot in there", () => {
     Object.assign(hero, { v: 0 });
     me.law.heat = WAR;
     const { a, b } = inside.toRoom(hero.x, hero.y);
-    const all = Array.from({ length: 60 }, () => ({ a: a + 2, b, duty: { aims: 0, warned: false } }));
-    inside.shoots.mockReturnValue(all);
+    const fresh = () => ({ a: a + 2, b, duty: { aims: 0, warned: false } });
+    inside.shoots.mockReturnValue(Array.from({ length: 60 }, fresh));
     steps();
     expect(seen).toHaveBeenCalledTimes(60);
     expect(beaten).not.toHaveBeenCalled();
