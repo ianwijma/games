@@ -6,7 +6,7 @@
  */
 import type { Finder } from "../map/finder";
 import { hash, unit } from "../map/num";
-import { holds, type Poly, polyAt } from "../map/poly";
+import { holder, type Poly, polyAt } from "../map/poly";
 import { diceOf } from "../map/spotdice";
 import { type City, PATH, SPOT, SPOT_STRIDE, type SpotName } from "../map/types";
 import type { CrewMember, CrewName, Hauler, Hook, Machine, MachineName } from "./atwork";
@@ -67,6 +67,19 @@ interface Spot {
   floor: number;
   dice: number;
 }
+/** All that is not in `SIZE`: a pole, a box. */
+const SMALL = [0.9, 0.9] as const;
+/** Whether this lies less than `r` metres from a spot. */
+function isInWay(s: Spot, x: number, y: number, r: number): boolean {
+  const size = SIZE[s.name] ?? SMALL;
+  if (size[0] === 0) return false;
+  const ex = x - s.x;
+  const ey = y - s.y;
+  return (
+    Math.abs(ex * s.dx + ey * s.dy) - size[0] / 2 < r &&
+    Math.abs(ey * s.dx - ex * s.dy) - size[1] / 2 < r
+  );
+}
 /** From the digger in the middle of the widest quarry to its rim, in metres. */
 const QUARRY = 420;
 
@@ -125,7 +138,7 @@ export class Works {
         [box[0], box[1]] = [Math.min(box[0], x), Math.min(box[1], y)];
         [box[2], box[3]] = [Math.max(box[2], x), Math.max(box[3], y)];
       }
-      return { shape, box };
+      return { isOn: holder(shape), box };
     });
     const all: Spot[] = [];
     city.islands.forEach((island, n) => {
@@ -502,14 +515,13 @@ export class Works {
   /** Whether there is room for something round, `r` metres from its middle. On land, and not in a house. */
   isClear(x: number, y: number, r: number, but: { key: string } | null = null): boolean {
     if (!this.finder.blockAt(x, y) && !this.onQuay(x, y)) return false;
-    for (const s of this.spotsNear(x, y, 58)) {
-      if (s.key === but?.key) continue;
-      const [long, wide] = SIZE[s.name] ?? [0.9, 0.9];
-      if (long === 0) continue;
-      const [ex, ey] = [x - s.x, y - s.y];
-      const a = Math.abs(ex * s.dx + ey * s.dy) - long / 2;
-      const b = Math.abs(ey * s.dx - ex * s.dy) - wide / 2;
-      if (Math.max(a, b) < r) return false;
+    const [i1, j1] = [Math.floor((x + 58) / CELL), Math.floor((y + 58) / CELL)];
+    for (let i = Math.floor((x - 58) / CELL); i <= i1; i++) {
+      for (let j = Math.floor((y - 58) / CELL); j <= j1; j++) {
+        if (this.spots.get(`${i},${j}`)?.some((s) => isInWay(s, x, y, r) && s.key !== but?.key)) {
+          return false;
+        }
+      }
     }
     for (const h of this.finder.housesIn(x - r, y - r, x + r, y + r)) {
       const [ex, ey] = [x - h.x, y - h.y];
@@ -524,8 +536,8 @@ export class Works {
     const list = this.grounds.get(cellOf(x, y));
     if (!list) return false;
     let dry = this.onLand(x, y);
-    for (const { shape, wet } of list) {
-      if ((wet || !dry) && holds(shape, x, y)) {
+    for (const { isOn, wet } of list) {
+      if ((wet || !dry) && isOn(x, y)) {
         if (wet) return false;
         dry = true;
       }
@@ -539,22 +551,28 @@ export class Works {
     let own = this.lands.get(key);
     if (own === undefined) {
       own = this.coasts.some(
-        ({ shape, box }) =>
-          x > box[0] && y > box[1] && x < box[2] && y < box[3] && holds(shape, i * 4, j * 4),
+        ({ isOn, box }) =>
+          x > box[0] && y > box[1] && x < box[2] && y < box[3] && isOn(i * 4, j * 4),
       );
       this.lands.set(key, own);
     }
     return own;
   }
   private readonly lands = new Map<string, boolean>();
-  private readonly coasts: { shape: Poly; box: [number, number, number, number] }[];
-  private readonly grounds = new Map<string, { shape: Poly; wet: boolean }[]>();
+  private readonly coasts: {
+    isOn: (x: number, y: number) => boolean;
+    box: [number, number, number, number];
+  }[];
+  private readonly grounds = new Map<
+    string,
+    { isOn: (x: number, y: number) => boolean; wet: boolean }[]
+  >();
   private lay({ paths }: City["islands"][0]) {
     for (let i = 0; i < paths.kind.length; i++) {
       const kind = paths.kind[i] as number;
       if (!GROUNDS.has(kind) && kind !== PATH.basin) continue;
       const shape = polyAt(paths, i);
-      const own = { shape, wet: kind === PATH.basin };
+      const own = { isOn: holder(shape), wet: kind === PATH.basin };
       const [x0, x1] = [Math.min(...shape.x), Math.max(...shape.x)];
       const [y0, y1] = [Math.min(...shape.y), Math.max(...shape.y)];
       for (let p = Math.floor(x0 / CELL); p <= Math.floor(x1 / CELL); p++) {

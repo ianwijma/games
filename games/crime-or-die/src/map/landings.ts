@@ -149,15 +149,20 @@ class Water {
   /** Every square whose middle lies on land. */
   private land(shore: ArrayLike<number>) {
     const n = shore.length / 2;
-    for (let j = 0; j < this.high; j++) {
-      const y = this.y0 + (j + 0.5) * CELL;
-      const cuts: number[] = [];
-      for (let k = 0; k < n; k++) {
-        const m = (k + 1) % n;
-        const [ax, ay] = [shore[k * 2] as number, shore[k * 2 + 1] as number];
-        const [bx, by] = [shore[m * 2] as number, shore[m * 2 + 1] as number];
-        if (ay > y !== by > y) cuts.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
+    /** Per row of squares where the coast crosses its middle. Every piece of the coast only looks at the rows that it reaches. */
+    const rows: number[][] = Array.from({ length: this.high }, () => []);
+    const rowOf = (y: number) => Math.floor((y - this.y0) / CELL);
+    for (let k = 0; k < n; k++) {
+      const m = (k + 1) % n;
+      const [ax, ay] = [shore[k * 2] as number, shore[k * 2 + 1] as number];
+      const [bx, by] = [shore[m * 2] as number, shore[m * 2 + 1] as number];
+      const last = Math.min(this.high - 1, rowOf(Math.max(ay, by)) + 1);
+      for (let j = Math.max(0, rowOf(Math.min(ay, by)) - 1); j <= last; j++) {
+        const y = this.y0 + (j + 0.5) * CELL;
+        if (ay > y !== by > y) rows[j]?.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
       }
+    }
+    for (const [j, cuts] of rows.entries()) {
       cuts.sort((a, b) => a - b);
       for (let k = 0; k + 1 < cuts.length; k += 2) {
         const [from, to] = [cuts[k] as number, cuts[k + 1] as number];
@@ -212,60 +217,92 @@ class Water {
     }
     return true;
   }
-  /** Metres over water from there to everywhere. */
+  /** The last few that `from` gave, by their first square. Not all of them: each has two numbers for every square of the sea. */
+  private readonly lately = new Map<number, Field>();
+  /** Metres over water from there to everywhere. It is the same from every spot in one square. */
   from(x: number, y: number): Field {
+    const first = this.at(x, y);
+    const old = this.lately.get(first);
+    if (old) return old;
+    const most = Math.min(LATELY, Math.floor(SQUARES / this.shut.length));
+    const [oldest] = this.lately.keys();
+    if (this.lately.size >= most && oldest !== undefined) this.lately.delete(oldest);
+    const field = this.fieldOf(first);
+    this.lately.set(first, field);
+    return field;
+  }
+  private fieldOf(first: number): Field {
     const { wide, high, shut } = this;
     const all = new Float32Array(wide * high).fill(Number.POSITIVE_INFINITY);
     const by = new Int32Array(wide * high).fill(-1);
-    const first = this.at(x, y);
     // Squares in the order of how far they are, in steps of a quarter of a square.
     const step = CELL / 4;
     const rows: number[][] = first < 0 ? [] : [[first]];
     if (first >= 0) all[first] = 0;
-    for (let d = 0; d < rows.length; d++) {
-      for (const c of rows[d] ?? []) {
-        if ((all[c] as number) < d * step - 0.01) continue;
-        const i = c % wide;
-        const j = (c - i) / wide;
-        for (const [di, dj, cost] of AROUND) {
-          const [p, q] = [i + di, j + dj];
-          if (p < 0 || q < 0 || p >= wide || q >= high) continue;
-          const to = q * wide + p;
-          const next = (all[c] as number) + cost * CELL;
-          if (shut[to] !== 0 || next >= (all[to] as number) - 0.01) continue;
-          all[to] = next;
-          by[to] = c;
-          const row = Math.floor(next / step);
-          const list = rows[row];
-          if (list) list.push(to);
-          else rows[row] = [to];
+    let d = 0;
+    /**
+     * Goes on until it knows how far this square is, and no further: most landings lie close to each other, and the sea is big. All that is
+     * still to come lies at least `d` steps away, so a square that is closer does not change again.
+     */
+    const reach = (goal: number) => {
+      for (; d < rows.length && (all[goal] as number) > d * step; d++) {
+        const row = rows[d];
+        // It grows while it goes.
+        for (let n = 0; row && n < row.length; n++) {
+          const c = row[n] as number;
+          const far = all[c] as number;
+          if (far < d * step - 0.01) continue;
+          const i = c % wide;
+          const j = (c - i) / wide;
+          for (let k = 0; k < 8; k++) {
+            const p = i + (AROUND_X[k] as number);
+            const q = j + (AROUND_Y[k] as number);
+            if (p < 0 || q < 0 || p >= wide || q >= high) continue;
+            const to = q * wide + p;
+            const next = far + (k < 4 ? 1 : DIAGONAL) * CELL;
+            if (shut[to] !== 0 || next >= (all[to] as number) - 0.01) continue;
+            all[to] = next;
+            by[to] = c;
+            const at = Math.floor(next / step);
+            while (rows.length <= at) rows.push([]);
+            (rows[at] as number[]).push(to);
+          }
         }
+        // Nothing comes back to it.
+        if (row) row.length = 0;
       }
-    }
+    };
     return {
       to: (px, py) => {
         const c = this.at(px, py);
-        return c < 0 ? Number.POSITIVE_INFINITY : (all[c] as number);
+        if (c < 0) return Number.POSITIVE_INFINITY;
+        reach(c);
+        return all[c] as number;
       },
       way: (px, py) => {
         const out: Point[] = [];
-        for (let c = this.at(px, py); c >= 0; c = by[c] as number) out.push(this.middle(c));
+        const goal = this.at(px, py);
+        if (goal >= 0) reach(goal);
+        for (let c = goal; c >= 0; c = by[c] as number) out.push(this.middle(c));
         return out;
       },
     };
   }
 }
+/**
+ * How many of those it keeps, and how many squares they may have together: 32 MB. The same landing is tried with one after another on the
+ * other side, so a few is enough. With hundreds of islands the sea is so big that it only keeps the last one.
+ */
+const [LATELY, SQUARES] = [8, 4_000_000] as const;
 interface Field {
   to: (x: number, y: number) => number;
   /** From there back to where it began, square by square. */
   way: (x: number, y: number) => Point[];
 }
 const DIAGONAL = Math.sqrt(2);
-const AROUND = [
-  ...[[1, 0, 1] as const, [-1, 0, 1] as const, [0, 1, 1] as const, [0, -1, 1] as const],
-  ...[[1, 1, DIAGONAL] as const, [1, -1, DIAGONAL] as const],
-  ...[[-1, 1, DIAGONAL] as const, [-1, -1, DIAGONAL] as const],
-];
+/** The eight squares round one: first the four beside it, and then the four at its corners. Of two ways that are as long the first one wins. */
+const AROUND_X = Int8Array.of(1, -1, 0, 0, 1, 1, -1, -1);
+const AROUND_Y = Int8Array.of(0, 0, 1, -1, 1, -1, 1, -1);
 function boxOf(shore: ArrayLike<number>): Four {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (let i = 0; i < shore.length; i += 2) {
@@ -278,19 +315,26 @@ function boxOf(shore: ArrayLike<number>): Four {
 /** Where it may turn after it left the shore. */
 const outOf = ({ x, y, ox, oy }: Spot): Point => [x + ox * STRAIGHT, y + oy * STRAIGHT];
 
+/** What all lines of a city look at, its roads and its sea: make it once, and let it go when the lines are there. It is big. */
+export class Sea {
+  readonly roads: Roads;
+  readonly water: Water;
+  constructor(city: City, harbours: readonly { x: number; y: number }[]) {
+    this.roads = new Roads(city);
+    this.water = new Water(city, harbours);
+  }
+}
+
 /**
  * The best routes of a city, the one that saves the most time first. `shores`: where a landing could be. Whether it really fits
  * there is for who builds it to say, so there is more than one.
  */
 export function routesOf(
-  city: City,
+  { roads, water }: Sea,
   shores: readonly Shore[],
-  harbours: readonly { x: number; y: number }[],
   /** One of the shores: only the routes that begin there. */
   only: Shore | null = null,
 ): Route[] {
-  const roads = new Roads(city);
-  const water = new Water(city, harbours);
   const open = shores.filter((s) => water.free(...outOf(s)));
   const found: Route[] = [];
   for (const [n, a] of open.entries()) {
