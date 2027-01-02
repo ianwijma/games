@@ -271,6 +271,8 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       drop.current();
       setBusy({ text, part: 0 });
       const stop = helper.ask(job, hears, (why) => {
+        // What is still on its way in would say that it is busy again, and then that never ends.
+        comes.current.stop();
         setBusy(null);
         fail(why || "it is too big for this device");
       });
@@ -661,7 +663,11 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       const warning = warningFor(level.settings, isPhone());
       if (!warning) return go();
       setBusy(null);
-      setHeavy({ warning, button: "Open it anyway", go });
+      // Meanwhile the helper makes what it is drawn with, and that is the most of it. After a no nobody needs it.
+      const no = () => {
+        if (!takes && drop.current === asked) asked();
+      };
+      setHeavy({ warning, button: "Open it anyway", go, no });
     };
     const says = (why: string) => setMessage(`${file.name}: ${why}`);
     work({ open: file, with: "lists" }, "Opening the level", opened, says);
@@ -812,7 +818,10 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
         onDelete={presets.remove}
         onLevel={saveLevel}
         onClose={() => setPopup(null)}
-        onLight={() => setHeavy(null)}
+        onLight={() => {
+          heavy?.no?.();
+          setHeavy(null);
+        }}
       />
     </>
   );

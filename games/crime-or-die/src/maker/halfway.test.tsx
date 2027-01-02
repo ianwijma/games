@@ -68,6 +68,33 @@ describe("a level comes in piece by piece", () => {
     expect(page.view.city?.code).toBe(makeCity({ ...SMALL, seed: "other" }).code);
     expect(page.text(".cod-middle span")).toBe("other");
   });
+  test("the helper breaks while the last piece is still on its way in: it is not busy any more", async () => {
+    await halfway();
+    // A slow page: one bite in every slice.
+    let now = performance.now();
+    const clock = vi.mocked(performance.now);
+    const real = clock.getMockImplementation() as () => number;
+    clock.mockImplementation(() => {
+      now += 10;
+      return now;
+    });
+    const bites = vi.fn();
+    vi.mocked(page.view.adds).mockImplementationOnce(function* () {
+      for (;;) yield bites();
+    });
+    await page.worker.hands(1);
+    expect(page.find("progress")).not.toBeNull();
+    await page.worker.breaks("no memory");
+    const before = bites.mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    expect(page.find("progress")).toBeNull();
+    for (let k = 0; k < 10; k++) await new Promise((done) => setImmediate(done));
+    await page.waits(100);
+    clock.mockImplementation(real);
+    expect(bites).toHaveBeenCalledTimes(before);
+    expect(page.find("progress")).toBeNull();
+    expect(page.text(".cod-message")).toContain("half.codmap: no memory");
+  });
   test("they press Stop", async () => {
     await halfway();
     await page.presses("Stop", ".cod-file");

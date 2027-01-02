@@ -161,9 +161,11 @@ export function Board(props: Props) {
       setBusy({ text: "Building the city", part: Math.min(1, done / total) });
     };
     const takes = ({ step, given }: Answer<{ make: Settings }>) => page.add(step, given, isThere);
-    const drop = helper.ask({ make: settings, with: "lists" }, takes, (why) =>
-      setProblem(`This device could not make the city: ${why || "it is too big"}.`),
-    );
+    const drop = helper.ask({ make: settings, with: "lists" }, takes, (why) => {
+      // The parts that are still on their way in are of a city that never comes.
+      page.drop();
+      setProblem(`This device could not make the city: ${why || "it is too big"}.`);
+    });
     return () => {
       drop();
       page.drop();
