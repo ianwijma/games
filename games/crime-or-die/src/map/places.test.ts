@@ -34,7 +34,18 @@ function homesIn(waters: Water[], kind: number) {
   const coast = { shore, city: shore, shoreKind: new Uint8Array(3).fill(kind) } as unknown as Coast;
   const ground = { waters, districts: [] } as unknown as Ground;
   const plan = { index: 0, theme: -1, mean: 2000 } as Plan;
-  const given = [settings, plan, coast, ground, [], HOUSES, [], [], [0, 0], new Rng(1, 54)] as const;
+  const given = [
+    settings,
+    plan,
+    coast,
+    ground,
+    [],
+    HOUSES,
+    [],
+    [],
+    [0, 0],
+    new Rng(1, 54),
+  ] as const;
   const places = choosePlaces(...(given as unknown as Parameters<typeof choosePlaces>));
   return places.map((p) => `${p.kind} ${p.building}`).sort();
 }

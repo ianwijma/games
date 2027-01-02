@@ -128,6 +128,11 @@ loose word, in quotes.
 Part of [the world generation plan](research/world-generation/building.md), number 12. **Nobody gets one in the game yet.** Every city of today ends
 at the sea. This one ends at a line where the land goes on, with a ring road just inside of it, and main roads that come out at its gates.
 
+![Three towns from above, at the sea and in a land](mockups/town-in-a-land.webp)
+
+The grass outside is painted in for the pictures. More: [at a gate](mockups/town-in-a-land-gates.webp), and
+[what it has without water](mockups/town-in-a-land-places.webp).
+
 `atField(gates)` in `map/fieldedge.ts` gives what it needs in its settings. That is no setting itself, so no panel, link, preset or save knows it.
 
 | The land                            | The town                                                                                          |
@@ -141,7 +146,7 @@ Measured in 360 towns of 1.5 to 5.5 km, 240 of them with the worst gates that th
 gate is up to 2 m off, and with gates at the very limits of the rules, or the roughest edge, up to 4.3 m. Downtown goes less far when two gates would be nearly in line from there. **Leave the bends of the roads at 90 m, as they
 are:** at 250 m the map folds, and the ring road comes up to the line.
 
-- **Without water it has other things,** and `map/inland.ts` says which:
+- **Without water it has other things.** For themes and names `map/inland.ts` says which:
   - **A safehouse gives what lies around it.** One at the water has a jetty, a water door and a place for your boat, and one in a street has none
     of those and is never the Boathouse. On an island all of them lie at the water (rows 109 and 135). Without a sea they lie anywhere, so once
     such a town has a river, one that happens to lie at it gets its water side by itself. `choosePlaces` asks it for each house.
