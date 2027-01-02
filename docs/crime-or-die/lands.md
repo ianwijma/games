@@ -122,6 +122,33 @@ Who zooms like that sees the rough look in those pictures, for 0.43 s at most, a
 piece of 128 m took about 10 ms here, and at 46 m/s somebody needs less than one in a second. `Helper` is a class, so more of them is a
 small change: `AT_WORK` in `draw/viewlands.ts` goes up too, and each needs the plan.
 
+## Friends far apart
+
+You are in the jungle and your friend is in the city: both just work, and the owner's device does little for it. It needs of a land only its
+plan, and the trunks within 34 m of each player. Those it makes when somebody gets there, in squares of 128 m and four at most for one player,
+and it keeps the last 96 squares (`KEEPS` in `map/lands.ts`). It never makes a piece.
+
+Measured without a screen on the devbox, on 2027-01-03: the default city with its traffic, 8 players, 40 seconds each. They go straight on,
+also through trunks, so this is the worst case. At full speed, and a phone is several times slower:
+
+| 8 players                       | One tick, mean | Slowest 1% | Most for the land in one tick | Of a core |
+| ------------------------------- | -------------- | ---------- | ----------------------------- | --------- |
+| Spread over the city, in cars   | 2.0 ms         | 12.6 ms    | nothing                       | 7.2%      |
+| Half of them in the jungle      | 1.4 ms         | 11.8 ms    | 2.6 ms                        | 5.0%      |
+| Far apart in the jungle, 30 m/s | 0.5 ms         | 8.0 ms     | 9.3 ms                        | 1.8%      |
+| Far apart in the jungle, 60 m/s | 0.6 ms         | 9.4 ms     | 8.2 ms                        | 2.1%      |
+| In boats on its rivers          | 0.8 ms         | 10.3 ms    | 8.7 ms                        | 2.8%      |
+
+- **Who is in the city does nothing for a friend in the jungle:** the rules on their page ask no plan and no trunk. `room/farapart.test.ts`
+  guards that, and that the owner's device makes a square once. What is drawn goes by the camera, so not by friends, and no test holds that.
+- **So the host does not make land ahead,** and there is no limit to how much it makes at a time. That was in the plan, and it would win nothing.
+- **Look at it again when the host has more to do there:** guards or animals that it moves, more than 8 players, or something else than trunks
+  that it has to know from further away. Then make it from 512 m, where a page also hears what is cut, ready at 256, the closest first and two
+  at a time.
+- **The plan is made in one tick, and everybody in the room waits for that,** also who is in the city. It happens once, when the first of them
+  gets there: mostly 50 to 150 ms here. A page goes on for 0.39 s without news, so on a fast device nobody sees it. With a phone as the
+  owner's device it can be longer than that, and then the city stands still for a moment: issue 791.
+
 ## Who makes a land
 
 - Copy the tests of `map/jungle/jungle.test.ts` or `tools/testland.test.ts`: they ask the four rules of any `LandMaker`.
