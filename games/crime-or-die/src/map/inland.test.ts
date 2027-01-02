@@ -82,5 +82,10 @@ describe("what needs a sea", () => {
     for (const zone of ZONES) expect(zoneLabel(zone)).toBe(ZONE_LABELS[zone]);
     expect(zoneLabel("waterfront", true)).toBe("Old town");
     expect(zoneLabel("suburbs", true)).toBe("Suburbs");
+    // On the map a district without a theme is called after its zone.
+    const plain = { ...townSettings(3, "field-1", evenGates(1, 3)), "district-themes": 0 };
+    const said = makeCity(plain).islands[0]?.labels.map(({ sub }) => sub);
+    expect(said).toEqual(expect.arrayContaining(["Old town", "Industry"]));
+    expect(said).not.toContain(ZONE_LABELS.waterfront);
   });
 });

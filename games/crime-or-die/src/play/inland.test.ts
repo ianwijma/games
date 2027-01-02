@@ -3,7 +3,9 @@ import { expect, test, vi } from "vitest";
 import { parkedIn } from "../drive/parked";
 import { finderOf } from "../map/finder";
 import { makeCity } from "../map/generate";
+import { ZONES } from "../map/settings";
 import { evenGates, townSettings } from "../map/testing/testtown";
+import { BUILDING, BUILDING_STRIDE, type Island } from "../map/types";
 import { densOf } from "../shops/den";
 import { Flow } from "../traffic/flow";
 import { homesOf } from "./homes";
@@ -32,5 +34,22 @@ test("a town without water has safehouses to begin at, with a garage and without
   const world = new World(flow, home.x, home.y, parkedIn);
   const garages = world.dealers.all.filter((p) => p.front === "den");
   expect(garages).toHaveLength(2);
-  expect(world.whereabouts().area?.zone).not.toMatch(/water|port/);
+
+  // In the old quarter the screen does not speak of a waterfront.
+  const [town] = city.islands as [Island];
+  const old = town.buildingZone.indexOf(ZONES.indexOf("waterfront")) * BUILDING_STRIDE;
+  expect(old).toBeGreaterThanOrEqual(0);
+  const [x, y] = [town.buildings[old + BUILDING.x], town.buildings[old + BUILDING.y]];
+  Object.assign(world.hero, { x, y });
+  expect(world.whereabouts().area?.zone).toBe("Old town");
+});
+
+test("with more safehouses than looks, the looks come back in turn", () => {
+  const city = makeCity({ ...townSettings(3, "field-1", evenGates(1, 3)), safehouses: 4 });
+  const signs = densOf(city).map((d) => d.title.sign);
+  expect(signs).toHaveLength(5);
+  // Without the Boathouse there are three.
+  expect(signs).not.toContain("BAIT SHOP");
+  expect(new Set(signs.slice(0, 3)).size).toBe(3);
+  expect(new Set(signs.slice(3)).size).toBe(2);
 });

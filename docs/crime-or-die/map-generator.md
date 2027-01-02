@@ -145,7 +145,8 @@ are:** at 250 m the map folds, and the ring road comes up to the line.
   - Its safehouses are houses in a street, without a jetty. Rows 109 and 135 are about islands with water, and this comes beside them: no boat
     waits in such a town. None of them is the Boathouse.
   - A bank stands near every gate, as near every bridge, as long as there are banks left.
-  - Four themes do not come up, two of them for their lighthouse. Names lose the words of the water, and "Old waterfront" is "Old town" there.
+  - Four themes do not come up, two of them for their lighthouse. Names lose the words of the water: "Old waterfront" is "Old
+    town" there, and "Industry and port" is "Industry".
 - **Not done yet:** outside the line the game still says and draws sea, with boats. Traffic does not use the last 45 to 70 m from the ring road
   to a gate: that is only asphalt (`layGateRoads`). A bridge joins two road networks already, so look there first.
 - **It cannot be a level file.** `packLevel` says so. A land makes the same town again from its seed.

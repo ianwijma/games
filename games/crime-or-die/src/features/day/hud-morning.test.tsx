@@ -146,6 +146,12 @@ describe("what there is to pick", () => {
     expect(texts("h2, header > p")).toEqual(["Day 2", "Where do you begin? Quota $7,500"]);
     holds("a vote");
   });
+  test("in a town in the middle of a land they lie in it, and not on it, and no part is at the water", () => {
+    const area = { name: "Elder Quarter", zone: "waterfront", island: "Tarn Hill", inland: true };
+    const finder = { areaAt: () => area };
+    shows({ world: worldOf(CITY, { flow: { city: CITY, finder } }) });
+    expect(texts(".cod-morning-card > :nth-child(2)")[0]).toBe("Old town, in Tarn Hill");
+  });
   test("in a city without a bank or a chop shop it does not say how far those are", () => {
     shows({ world: worldOf(CITY, { banks: [] }) });
     expect(texts(".cod-morning-card > :last-child")[0]).toBe("chop shop 400 m");
