@@ -261,28 +261,28 @@ the same for every city in `setUp`, what belongs to a city in `build`.
 Measured on 2027-01-02, in Chrome on a fast desktop with its graphics card: the middle of three, the old and the new version in turns. This is the
 longest stop of the page:
 
-| Where                            | Before | Now               | 4 times slower, before | Now    |
-| -------------------------------- | ------ | ----------------- | ---------------------- | ------ |
-| Map maker, default city          | 0.80 s | none over 0.05 s  | 3.1 s                  | 0.07 s |
-| Map maker, 12 islands            | 3.4 s  | none over 0.05 s  | 13.7 s                 | 0.18 s |
-| A room, from Start to the street | 2.0 s  | 0.10 s            | 7.2 s                  | 0.40 s |
+| Where                            | Before | Now              | 4 times slower, before | Now    |
+| -------------------------------- | ------ | ---------------- | ---------------------- | ------ |
+| Map maker, default city          | 0.80 s | none over 0.05 s | 3.1 s                  | 0.07 s |
+| Map maker, 12 islands            | 3.4 s  | none over 0.05 s | 13.7 s                 | 0.18 s |
+| A room, from Start to the street | 2.0 s  | 0.10 s           | 7.2 s                  | 0.40 s |
 
 How it works, and where a new thing goes: [AGENTS.md](../../games/crime-or-die/AGENTS.md), "A page never stands still for a city".
 
 **What is left is the first picture in the city,** once. It is many small things, so nobody looks at it again for one big mistake. One profile of it,
 of 126 ms with the profiler on:
 
-| ms  | What it does for the first time                                     | Where                                  |
-| --- | ------------------------------------------------------------------- | -------------------------------------- |
-| 17  | Lays the small things round the player                              | `draw/viewpatches.ts`                  |
-| 15  | Carts on the pavements of the blocks round the player               | `Carts.near`, `shops/carts.ts`         |
-| 14  | Who walks in the closest station, and where they can walk           | `play/concourse.ts`                    |
-| 12  | Cars, people and traffic lights                                     | The drawers of the street              |
-| 8   | The flags and windsocks of the whole city                           | `polesOf`, `draw/breeze.ts`            |
-| 7   | How much shelter the waves have here                                | `Waves`, `draw/water.ts`               |
-| 5   | Guard posts, and what is on the squares                             | `draw/guardpost.ts`, `draw/squares.ts` |
-| 3   | The shop beside them                                                | `openShops`, `play/indoors.ts`         |
-| 45  | All else: small pieces, and code that the browser runs for the first time | Everywhere                       |
+| ms  | What it does for the first time                                           | Where                                  |
+| --- | ------------------------------------------------------------------------- | -------------------------------------- |
+| 17  | Lays the small things round the player                                    | `draw/viewpatches.ts`                  |
+| 15  | Carts on the pavements of the blocks round the player                     | `Carts.near`, `shops/carts.ts`         |
+| 14  | Who walks in the closest station, and where they can walk                 | `play/concourse.ts`                    |
+| 12  | Cars, people and traffic lights                                           | The drawers of the street              |
+| 8   | The flags and windsocks of the whole city                                 | `polesOf`, `draw/breeze.ts`            |
+| 7   | How much shelter the waves have here                                      | `Waves`, `draw/water.ts`               |
+| 5   | Guard posts, and what is on the squares                                   | `draw/guardpost.ts`, `draw/squares.ts` |
+| 3   | The shop beside them                                                      | `openShops`, `play/indoors.ts`         |
+| 45  | All else: small pieces, and code that the browser runs for the first time | Everywhere                             |
 
 - **The easiest ones to take out** are the carts, the flags and the posts. What comes out is remembered, so somebody only has to ask for it in
   `room/arrival.ts`.
