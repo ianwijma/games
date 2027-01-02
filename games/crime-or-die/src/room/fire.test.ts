@@ -188,8 +188,13 @@ describe("a molotov", () => {
   test("is heard once by everybody, however long it burns (issue 693)", () => {
     const { looks, broke } = listens();
     use(0, "molotov", 0.2, 9);
-    room.run(4, looks);
+    const burning = () => pages.map(({ mirror }) => mirror.systems.shells.pools[0]);
+    room.run(1.2, looks);
+    const fires = burning();
+    room.run(2.8, looks);
     expect(broke()).toEqual([1, 1]);
+    for (const [n, fire] of burning().entries()) expect(fire, `p${n}`).toBe(fires[n]);
+    expect(fires).not.toContain(undefined);
     // Another one on that same spot, while the first one still burns there.
     const [pool] = room.live.town.systems.shells.pools;
     if (!pool) throw new Error("It does not burn any more");
@@ -272,6 +277,8 @@ describe("a molotov", () => {
     const [bottle] = hears(0, [10, 6.94]);
     expect(hears(0.1)).toEqual([]);
     expect(hears(0.6, [10, 6.34])[0]).toBe(bottle);
+    // Another one behind the wall there, that broke a moment later.
+    expect(hears(0.67, [9.2, 6.34])[0]).not.toBe(bottle);
     // But not one that breaks there when it is out, or after the clock of the city began again.
     expect(hears(7)).toEqual([]);
     const [next] = hears(7.5, [10, 6.94]);

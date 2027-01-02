@@ -67,8 +67,11 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
  * hears nothing of for a moment: who steps into a shop and out again knows them still.
  */
 const heardOf = new WeakMap<readonly Pool[], Map<Pool, number>>();
-/** Metres between what two messages say of one bottle, for on the deck of a ship it moves a bit. And seconds, for they come rounded. */
-const [SAME, ROUNDED] = [1, 0.1];
+/**
+ * Metres between what two messages say of one bottle, for on the deck of a ship it moves a bit. And seconds: they come in parts of 1/18, so
+ * two messages are never further apart than one of those.
+ */
+const [SAME, ROUNDED] = [1, 0.06];
 /**
  * Which bottles of this message burn here already, and as what. Water puts one out sooner than it said, but it never burns longer: so one
  * that broke later is none of those. What fits best goes first, because the closest are in front in a message, and that can be a new one.
