@@ -10,7 +10,7 @@ import { LiveCity } from "./city";
 import { newSettings, tidyConfig } from "./config";
 import { game } from "./game";
 import type { Head } from "./head";
-import { keptCityOf, PATIENCE } from "./keptcity";
+import { keptCityOf } from "./keptcity";
 import {
   isOld,
   keepCity,
@@ -20,6 +20,7 @@ import {
   MOST_LEVELS,
   madeBy,
   opens,
+  PATIENCE,
   putReady,
   takeReady,
 } from "./levels";
@@ -93,6 +94,18 @@ describe("the cities a device keeps", () => {
     expect(await keptLevel("CITY1")).toBeNull();
     expect(await keptLevel("NEWEST")).not.toBeNull();
     clock.mockRestore();
+  });
+
+  test("when the storage answers, nobody goes on waiting for it", async () => {
+    // Only these two: the storage of the tests has a clock of its own.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      expect(await keepLevel("ABCDEF", small(7))).toBe(true);
+      expect(await keptLevel("ABCDEF")).not.toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("without storage nothing breaks", async () => {
@@ -308,6 +321,10 @@ describe("a saved world", () => {
       await vi.advanceTimersByTimeAsync(1);
       await waited;
       expect(goesOn).toBe(true);
+      // And only once: after that nobody asks it any more.
+      expect(await keptCity(settings, BUILD)).toBeNull();
+      expect(await keepLevel("x", small(1))).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }

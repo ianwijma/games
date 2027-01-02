@@ -2,6 +2,8 @@
  * The helper by itself: which job is next, what a dropped one still says, and when the worker goes. And the worker that it starts: that a city
  * is the same in one that made others before, and that a dropped job stops. With the pages that use it: `maker/making.test.tsx`.
  */
+import "fake-indexeddb/auto";
+import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Given } from "../draw/lister";
 import { type Level, packLevel } from "../level/index";
@@ -13,6 +15,7 @@ import type { City } from "../map/types";
 import { PLAIN } from "../play/testspot";
 import type { Answer, FromWorker, Job, ToWorker } from "./cityworker";
 import { Helper, PATIENCE, STAYS } from "./helper";
+import * as levels from "./levels";
 import { cityWorker } from "./testcityworker";
 
 const SMALL: Settings = {
@@ -280,6 +283,58 @@ describe("the worker", () => {
     const all = said.flatMap((m) => ("says" in m ? [m.says as { given?: Given }] : []));
     return all.at(-1)?.given ?? {};
   };
+  describe("when this device kept the city", () => {
+    const BUILD = "0.9.0";
+    const real = levels.keptCity;
+    /** Another city in the file of this one. So it shows where a city comes from. */
+    const other = makeCity({ ...SMALL, seed: "another" });
+    let found: unknown[] = [];
+    beforeEach(async () => {
+      vi.stubGlobal("indexedDB", new IDBFactory());
+      found = [];
+      // Here the code has no name, and then nobody looks.
+      vi.spyOn(levels, "keptCity").mockImplementation(async (settings) => {
+        const level = await real(settings, BUILD);
+        found.push(level?.code ?? null);
+        return level;
+      });
+      const bytes = await packLevel(other, { name: "x", settings: SMALL });
+      await levels.keepLevel(levels.madeBy(SMALL, BUILD), bytes as Uint8Array<ArrayBuffer>);
+    });
+    afterEach(() => void vi.restoreAllMocks());
+
+    test("who asks to make it gets that one, in the same parts and with the same along", async () => {
+      for (const more of [undefined, "harbours", "lists"] as const) {
+        said = [];
+        await serves({ data: { n: 1, job: { make: SMALL, with: more } } });
+        expect(said.at(-1)).toEqual({ n: 1, over: true });
+        const city = cityIn(said) as City;
+        expect(city).toEqual(other);
+        expect(stepsIn(said).map((s) => s.type)).toEqual([...stepsOf(other)].map((s) => s.type));
+        if (more) expect(withQuays(city, lastGiven().harbours)).toEqual(withQuays(other));
+        expect(lastGiven().lists !== undefined).toBe(more === "lists");
+      }
+      expect(found).toEqual([other.code, other.code, other.code]);
+    });
+
+    test("other settings are made, and so is one whose file is broken", async () => {
+      const seed = { ...SMALL, seed: "not kept" };
+      await serves({ data: { n: 1, job: { make: seed } } });
+      expect(cityIn(said)?.code).toBe(makeCity(seed).code);
+      const broken = Uint8Array.from([1, 2, 3]);
+      await levels.keepLevel(levels.madeBy(SMALL, BUILD), broken);
+      said = [];
+      await serves({ data: { n: 2, job: { make: SMALL } } });
+      expect(cityIn(said)?.code).toBe(makeCity(SMALL).code);
+      expect(found).toEqual([null, null]);
+    });
+
+    test("dropped while the file is read: nothing of it is said", async () => {
+      sends({ drop: 1 });
+      await serves({ data: { n: 1, job: { make: SMALL } } });
+      expect(said).toEqual([{ n: 1, over: true }]);
+    });
+  });
   test("a level from a file, for who draws it: first the city, and then what goes along with each part of it", async () => {
     const whole = makeCity(SMALL);
     const level = await packLevel(whole, { name: "Small", settings: SMALL });
