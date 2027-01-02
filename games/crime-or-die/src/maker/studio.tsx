@@ -12,6 +12,7 @@ import { Slices } from "../draw/slices";
 import type { Level } from "../level/index";
 import { mapPart, sameMap } from "../level/mapparts";
 import { warningFor } from "../level/weight";
+import { wishesOf } from "../map/farislands";
 import { floorOf, landOn, type Storeys } from "../map/floors";
 import { stepsOf } from "../map/generate";
 import { leavingAt, Trips } from "../map/journey";
@@ -48,6 +49,8 @@ import type { Asked, Busy, Heavy, Info, Opened, Panel, TestFlight } from "./type
 
 /** With more buildings than this the page would stand still for the score. */
 const BIG_MAP = 40_000;
+/** Metres round the rough coasts for the islands without a bridge, that are not there yet: about what they take in most cities. */
+const FAR_ROOM = 1000;
 /** Until the first picture is half a second old. */
 const NO_STATS: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0, alive: 0, living: 0 };
 
@@ -214,10 +217,11 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
         const isRough = step.type === "coast" && step.rough === true;
         if (!isRough) done++;
         if (step.type === "coast") {
-          // The exact ones take a bit more room. Did somebody move over the map meanwhile, then it stays where they went.
+          // Did somebody move over the rough ones, then it stays where they went.
           const { x, y, height } = v.camera;
           const isMoved = fitted && (fitted.x !== x || fitted.y !== y || fitted.height !== height);
-          if (fit && !isMoved) v.showAll();
+          const more = isRough && wishesOf(settings).length > 0 ? FAR_ROOM : 0;
+          if (fit && !isMoved) v.showAll(more);
           if (isRough) fitted = { ...v.camera };
           city.current = null;
           setLevel(level);

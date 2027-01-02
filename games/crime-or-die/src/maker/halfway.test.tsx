@@ -125,8 +125,8 @@ describe("another map in the place of the one that was", () => {
     await page.made();
     await page.types(SEED, "other");
     await page.presses("Regenerate (1)", ".cod-file");
-    // The coast and the ground: its stops are on the map, and the board of one would be that of the old island.
-    await page.worker.hands(2);
+    // Both coasts and the ground: its stops are on the map, and the board of one would be that of the old island.
+    await page.worker.hands(3);
     page.picture();
     const [stop] = page.view.transit[0]?.stops ?? [];
     if (!stop) throw new Error("There is no stop");

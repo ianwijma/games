@@ -67,6 +67,24 @@ describe("a city with all that a worker made for it", () => {
     expect(placesOf(view)).toBe(placesOf(own.view));
   });
 
+  test("is the same when its rough coasts came first: nothing of those stays", () => {
+    const { view, sent } = viewOf();
+    const lister = new Lister();
+    const [first] = stepsOf(city);
+    if (first?.type !== "coast") throw new Error("That is no coast");
+    // A whole island further on, so what follows from the wrong one shows.
+    const aside = first.coasts.map((c) => ({ ...c, shore: c.shore.map((v) => v + 3000) }));
+    const rough: Step = { ...first, coasts: aside, bridges: [], rough: true };
+    view.add(rough, lister.add(rough));
+    expect(view.laid.coasts).toHaveLength(aside.length);
+    expect(view.bounds.x0).toBeGreaterThan(own.view.bounds.x0 + 2000);
+    sent.length = 0;
+    for (const step of stepsOf(structuredClone(city))) view.add(step, lister.add(step));
+    expect(sent).toEqual(own.sent);
+    expect(placesOf(view)).toBe(placesOf(own.view));
+    expect(view.bounds).toEqual(own.view.bounds);
+  });
+
   test("has the same harbours, and the page did not make them", () => {
     const { view } = viewOf();
     const all = arrives();

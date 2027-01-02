@@ -278,6 +278,15 @@ describe("the worker", () => {
     expect(withQuays(cityIn(said) as City, lastGiven().harbours)).toEqual(own);
     expect(lastGiven().lists).toBeUndefined();
   });
+  test("who wants the rough coasts hears them first, and then the same city", async () => {
+    await serves({ data: { n: 1, job: { make: SMALL, with: "lists", rough: true } } });
+    const [first, second] = stepsIn(said);
+    expect([first, second]).toMatchObject([{ type: "coast", rough: true }, { type: "coast" }]);
+    expect(second).not.toHaveProperty("rough");
+    const [own] = said.flatMap((m) => ("says" in m ? [m.says as { given?: Given }] : []));
+    expect(own?.given?.lists?.some(({ to }) => to === "coasts")).toBe(true);
+    expect(cityIn(said)).toEqual(makeCity(SMALL));
+  });
   /** What came along with the last part. */
   const lastGiven = (): Given => {
     const all = said.flatMap((m) => ("says" in m ? [m.says as { given?: Given }] : []));
@@ -306,7 +315,8 @@ describe("the worker", () => {
     test("who asks to make it gets that one, in the same parts and with the same along", async () => {
       for (const more of [undefined, "harbours", "lists"] as const) {
         said = [];
-        await serves({ data: { n: 1, job: { make: SMALL, with: more } } });
+        // Out of a file the exact coasts are there as soon as rough ones would be.
+        await serves({ data: { n: 1, job: { make: SMALL, with: more, rough: true } } });
         expect(said.at(-1)).toEqual({ n: 1, over: true });
         const city = cityIn(said) as City;
         expect(city).toEqual(other);

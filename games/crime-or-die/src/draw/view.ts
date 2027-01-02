@@ -284,14 +284,14 @@ export class CityView implements Viewed {
     for (const step of stepsOf(city)) this.add(step);
   }
 
-  /** The whole map fits on the screen. */
-  showAll() {
+  /** The whole map fits on the screen, with so many metres more on every side. */
+  showAll(room = 0) {
     const { x0, y0, x1, y1 } = this.bounds;
     const wide = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     this.camera = {
       x: (x0 + x1) / 2,
       y: (y0 + y1) / 2,
-      height: Math.max((y1 - y0) * 1.12, ((x1 - x0) * 1.08) / wide),
+      height: Math.max((y1 - y0) * 1.12, ((x1 - x0) * 1.08) / wide) + room * 2,
     };
   }
 
