@@ -16,3 +16,12 @@ All rows are from 2027-01-02, unless a row says another day.
 6. **Lists by index come last, when the twelve are done, by a codemod.** Written into: [README.md](README.md), section 12, number 13.
 7. **The lead thread runs on `ubuntu-devbox`,** so it goes on when PopOS goes down. Written into: [building.md](building.md).
 8. **Every thread uses the decision log skill.** Written into: [building.md](building.md).
+9. **The release version stands beside the number of the map maker** (M1, storage). The number becomes 19 once and stays 19. In a link:
+   `?generator=19&release=0.9.0`. Level files and presets hold both, the envelope of a save only the 19. What people have with 13 to 18 stays
+   as it is. Written into: [building.md](building.md).
+10. **Another release means another city, and that is fine for now** (M1, storage). A saved world of another release opens in the city that
+    this release makes, with a warning that names both versions. Everybody keeps their money and things, the streets start fresh, and nothing
+    of the old city is kept for it. The map is not compared, also not when it did not change. Saving how a city was made comes later, maybe:
+    the game is still in development. Written into: [building.md](building.md) and [the card of M1](plan/steps.js).
+11. **The version in the link decides what an older link does not know** (M1). So a new setting, such as one for the jungle, does not have to
+    be in every link. Written into: [building.md](building.md).

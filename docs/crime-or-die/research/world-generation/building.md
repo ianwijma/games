@@ -71,8 +71,8 @@ which one and what you tried.
 
 ## Who has which files
 
-- **M1:** `map/link.ts`, the start of a level file, and who reads the version. A release that does not change the map may not make every saved
-  world old, and links from 13 to 18 stay readable.
+- **M1:** `map/link.ts`, the start of a level file, and who reads the version. A world of another release opens in the city of this release,
+  with a warning: decisions 9 to 11. Links from 13 to 18 stay readable. Its part in `room/Board.tsx` comes after 2.
 - **1:** the slow lookups in `map/`: `nature.ts`, `golfplan.ts`, `rivers.ts`, `landings.ts` and the others of the patch. And
   `traffic/works.ts`.
 - **2:** `room/cityworker.ts`, and who starts it: `room/Board.tsx`, `room/worldmap.tsx` and `maker/studio.tsx`.

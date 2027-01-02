@@ -19,9 +19,11 @@
         {
           ...{ id: "version", nr: "M1", name: "Map version follows the release" },
           ...{ size: "Medium", waits: [] },
-          notice: "You notice nothing. It makes sure that an old city never opens by mistake.",
+          notice:
+            "After an update, a saved world opens in the city of the new version, with a warning. You keep your money and things.",
           how: [
-            "The map maker has a number of its own now: 18. It gets the version of the release, as you decided in the refactor.",
+            "The map maker has a number of its own now: 18. The version of the release comes next to it, as you decided.",
+            "Another version means another city. That is simple, and fine while the game is in development.",
             "A preview gets a name of its own, such as 0.8.0-pr-123.",
           ],
           done: "Two changes to the map no longer clash on one number, and old links still open.",
