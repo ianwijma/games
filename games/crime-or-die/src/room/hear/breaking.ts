@@ -8,8 +8,8 @@ const MADE_OF: Readonly<Record<string, string>> = { glass: "glass", stuff: "boar
 export const BREAKING = {
   smash(host, v, r) {
     const { town } = host;
-    // Only what really stands there, or a broken page could fill the list of what is gone.
-    const k = v.near.kerbs.find((o) => o.key === r[1] && o.what !== "car");
+    // Only what really stands there, or a broken page could fill the list of what is gone. So no tree of a land either: that one stays.
+    const k = v.near.kerbs.find((o) => o.key === r[1] && o.what !== "car" && !o.stays);
     if (k) town.smash(k, r[2], r[3], v);
   },
   cart(host, v, r) {

@@ -98,6 +98,40 @@ void main() {
     vec2 q = floor(vPos * 4.0) / 4.0;
     float sun = drift(q / 1.3, 85) * 0.55 + drift(q / 7.0, 86) * 0.45 + (hash(fine, 87) - 0.5) * 0.06;
     n = n * 1.3 + (sun > 0.70 ? 0.42 : sun > 0.67 ? 0.16 : 0.0) * seen(1.2);
+  } else if (s == ${S.swamp}) {
+    // Still water, with scum on it in slow patches.
+    vec2 q = floor(vPos * 4.0) / 4.0;
+    float scum = drift(q / 5.0, 88) * 0.55 + drift(q / 1.4, 89) * 0.35 + hash(fine, 100) * 0.1;
+    c = mix(c, vec3(0.13, 0.19, 0.09), scum > 0.6 ? 0.8 : scum > 0.56 ? 0.4 : 0.0);
+    n *= 0.7;
+  } else if (s == ${S.canopy} || s == ${S.thicket} || s == ${S.mire}) {
+    // Crowns from high above: every cell has one, somewhere in it. The closest is the one you see, light in its middle.
+    float wide = s == ${S.thicket} ? 5.5 : 8.5;
+    vec2 g = vPos / wide;
+    ivec2 cell = ivec2(floor(g));
+    float least = 9.0, tone = 0.5;
+    for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+      ivec2 own = cell + ivec2(a, b);
+      vec2 at = vec2(own) + 0.15 + 0.7 * vec2(hash(own, 90), hash(own, 91)) - g;
+      float far = dot(at, at);
+      if (far < least) { least = far; tone = hash(own, 92); }
+    }
+    float near = seen(4.5);
+    n = (0.34 - sqrt(least) * 0.78 + (tone - 0.5) * 0.34) * near + (hash(mid, 93) - 0.5) * 0.14 * seen(1.5);
+    c = mix(c, tone > 0.8 ? vec3(0.21, 0.27, 0.13) : tone < 0.25 ? vec3(0.11, 0.22, 0.17) : c, 0.6 * near);
+    if (s == ${S.mire} && least > 0.22) c = mix(c, vec3(0.05, 0.10, 0.11), 0.75 * near);
+    // Here and there a giant over all of them, and some of those are in flower.
+    vec2 h = vPos / 74.0;
+    ivec2 big = ivec2(floor(h));
+    float far = length((h - vec2(big) - 0.3 - 0.4 * vec2(hash(big, 94), hash(big, 95))) * 74.0);
+    float dice = hash(big, 96);
+    far += (drift(vPos / 5.0, 99) - 0.5) * 11.0;
+    // From lower than that the real ones stand there.
+    if (s == ${S.canopy} && uMpp > 1.19 && dice < 0.5 && far < 16.0) {
+      c = mix(c, dice < 0.035 ? vec3(0.50, 0.40, 0.18) : dice < 0.07 ? vec3(0.36, 0.25, 0.37) : vec3(0.14, 0.26, 0.155), 0.85 * seen(14.0));
+      n = mix(n, n * 0.7 + 0.16 - far * 0.014, seen(14.0));
+    }
+    n += (drift(vPos / 130.0, 97) - 0.5) * 0.16 + (drift(vPos / 900.0, 98) - 0.5) * 0.18;
   } else if (s == ${S.prairie} || s == ${S.savanna} || s == ${S.scrub} || s == ${S.marsh}) {
     // Wild ground runs from one colour into another in loose patches.
     float lies = drift(vPos / 34.0, 54);

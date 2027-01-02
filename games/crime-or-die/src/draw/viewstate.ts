@@ -127,6 +127,8 @@ export interface DrawnPart {
   /** What grows there, and the shadows right below it: see `viewleaves.ts`. */
   leaves: Layer;
   shades: Layer;
+  /** How sharp it is: 0 is the sharpest, and how all of it looks from far away is the least sharp, without an end. */
+  readonly level: number;
   used: number;
 }
 /** What there is of another land: all of it from far away, and the pieces of it that are close by, by their square. */

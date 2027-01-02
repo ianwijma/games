@@ -11,6 +11,7 @@ import {
   type Soil,
   SQUARE,
   type Square,
+  TRUNK_STRIDE,
 } from "./land";
 import { squareKey } from "./num";
 import { heightAt } from "./terrain";
@@ -25,6 +26,7 @@ export interface Trunk {
   readonly x: number;
   readonly y: number;
   readonly round: number;
+  readonly high: number;
 }
 /** The trunks of so many squares stay known. Somebody who walks has four at most round them, and the host has everybody. */
 const KEEPS = 96;
@@ -51,13 +53,20 @@ export class KnownLand {
     const { middle } = this.land;
     return heightAt(this.plan.hills, x - middle.x, y - middle.y);
   }
+  /** How many levels its pieces have, when those have all that lies in their square. 0: they lie on top of `far`. */
+  get levels(): number {
+    return this.maker.levels ?? 0;
+  }
   piece(at: Square): LandPart {
     return this.maker.piece(this.land, this.plan, at);
   }
   far(metres: number): LandPart {
     return this.maker.far(this.land, this.plan, metres);
   }
-  /** All trunks with their middle less than so many metres from there. */
+  /**
+   * All trunks with their middle less than so many metres from there. Only for a place that `Lands.at` found on this land: that is never an
+   * endless number, and with one of those this would count squares for ever.
+   */
   trunksNear(x: number, y: number, far: number): Trunk[] {
     const { middle } = this.land;
     const [px, py] = [x - middle.x, y - middle.y];
@@ -84,13 +93,10 @@ export class KnownLand {
     }
     const { middle, key } = this.land;
     const all = this.maker.trunks?.(this.land, this.plan, { level: 0, i, j });
-    const made = Array.from({ length: (all?.length ?? 0) / 3 }, (_, k): Trunk => {
-      const [x, y, round] = [k * 3, k * 3 + 1, k * 3 + 2].map((n) => all?.[n] as number) as [
-        number,
-        number,
-        number,
-      ];
-      return { key: `${key}:${i}:${j}:${k}`, x: middle.x + x, y: middle.y + y, round };
+    const made = Array.from({ length: (all?.length ?? 0) / TRUNK_STRIDE }, (_, k): Trunk => {
+      const of = (n: number) => all?.[k * TRUNK_STRIDE + n] as number;
+      const at = { x: middle.x + of(0), y: middle.y + of(1) };
+      return { key: `${key}:${i}:${j}:${k}`, ...at, round: of(2), high: of(3) };
     });
     if (this.stand.size >= KEEPS) {
       for (const first of this.stand.keys()) {
@@ -105,6 +111,8 @@ export class KnownLand {
 
 export class Lands {
   readonly all: KnownLand[] = [];
+  /** The square of how many metres from the middle of the city there is none of them yet. Most people are in there, and that is one look. */
+  private free = Infinity;
 
   /** One more land in this world. Whoever makes a world does this on every device, before anybody is close to it. */
   join(land: Land, maker: LandMaker): KnownLand {
@@ -112,10 +120,14 @@ export class Lands {
     if (old) return old;
     const known = new KnownLand(land, maker);
     this.all.push(known);
+    const { middle, reach } = land;
+    const far = Math.max(0, Math.sqrt(middle.x * middle.x + middle.y * middle.y) - reach);
+    this.free = Math.min(this.free, far * far);
     return known;
   }
   /** The one that somebody is on, or in the water of. Null: that is the city, or the sea. */
   at(x: number, y: number): KnownLand | null {
+    if (x * x + y * y < this.free) return null;
     for (const known of this.all) {
       const { middle, reach } = known.land;
       const [dx, dy] = [x - middle.x, y - middle.y];
