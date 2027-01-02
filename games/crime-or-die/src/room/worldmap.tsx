@@ -34,16 +34,18 @@ function useCity(
   const [state, setState] = useState<"busy" | "done" | "failed">("busy");
   /** The settings that were tried last, once it is known how that went. */
   const tried = useRef<Settings | null>(null);
+  /** Drops the last job. Once its city is here that only stops the file of it. */
+  const last = useRef(() => {});
   useEffect(() => helper.stay(), []);
   useEffect(() => {
     if (!settings || waits || tried.current === settings) return;
+    last.current();
     tried.current = null;
     setState("busy");
-    let drop = () => {};
     const timer = setTimeout(() => {
       const parts = new Assembly();
-      drop = helper.ask(
-        { make: settings, with: "harbours" },
+      last.current = helper.ask(
+        { make: settings, with: "harbours", shown: true },
         ({ step, given }) => {
           const whole = parts.add(step);
           if (!whole) return;
@@ -59,7 +61,8 @@ function useCity(
     }, PAUSE);
     return () => {
       clearTimeout(timer);
-      drop();
+      // Is the city here, then the helper keeps its file now. At Start that goes on: the game opens it.
+      if (tried.current !== settings) last.current();
     };
   }, [settings, waits]);
   return { city, busy: state === "busy", failed: state === "failed" };

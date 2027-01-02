@@ -346,6 +346,26 @@ describe("the worker", () => {
       }
     });
 
+    test("the one that the lobby shows is kept behind its last part, and the game opens it", async () => {
+      const real = levels.keepShown;
+      const keeps = vi
+        .spyOn(levels, "keepShown")
+        .mockImplementation((settings, city, goesOn) => real(settings, city, goesOn, BUILD));
+      const make = { ...SMALL, seed: "in the lobby" };
+      const own = makeCity(make);
+      await serves({ data: { n: 1, job: { make, with: "harbours", shown: true } } });
+      expect(said.at(-1)).toEqual({ n: 1, over: true });
+      expect(cityIn(said)).toEqual(own);
+      said = [];
+      await serves({ data: { n: 2, job: { make, with: "lists" } } });
+      expect(found).toEqual([null, own.code]);
+      expect(cityIn(said)).toEqual(own);
+      // One that is here already is not packed again, and nor is one that no lobby shows.
+      await serves({ data: { n: 3, job: { make, with: "harbours", shown: true } } });
+      await serves({ data: { n: 4, job: { make: { ...make, seed: "x" }, with: "harbours" } } });
+      expect(keeps).toHaveBeenCalledTimes(1);
+    });
+
     test("other settings are made, and so is one whose file is broken", async () => {
       const seed = { ...SMALL, seed: "not kept" };
       await serves({ data: { n: 1, job: { make: seed } } });
