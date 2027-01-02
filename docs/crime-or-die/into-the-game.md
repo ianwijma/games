@@ -81,6 +81,8 @@ So the work is split.
 | `room/saved.ts`       | What a save keeps of the city, and the check of one that comes in                                   |
 | `room/saving.ts`      | Puts a city into a save, and goes on from one                                                       |
 | `room/levels.ts`      | The cities this device keeps, and how a friend gets one from the owner                              |
+| `room/helper.ts`      | The one worker that makes cities for the lobby, the game and the map maker. It stays, so it is warm |
+| `room/cityworker.ts`  | What that worker does: a line for every kind of work. It can stop between two steps                 |
 | `room/testroom.ts`    | A room for tests without relay and screen: one city, a page for every player, and a delay           |
 | `draw/blast.ts`       | What an explosion looks like, and the light it throws on everything around                          |
 | `level/`              | The level file                                                                                      |

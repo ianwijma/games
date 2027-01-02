@@ -83,7 +83,10 @@ A folder imports from the rows above it, never from a row below.
   city in `map/code.ts`, of a spot in `map/spotdice.ts`.
 - `tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
 - **Of `maker` the game takes one thing:** `room/worldmap.tsx` loads its page with `import()`, for who changes the map of a world. What both
-  need is lower: the worker that makes a city in `room/cityworker.ts`, moving over a map in `designer/hands.ts`.
+  need is lower: who makes a city in `room/helper.ts`, moving over a map in `designer/hands.ts`.
+- **One worker makes the cities of a page, and only `room/helper.ts` starts it.** Ask that one: `helper.ask(job, hears, fails)` gives back what
+  drops the job. Another kind of work is a line in `room/cityworker.ts`. What takes long asks `goesOn` after every piece, or the next job waits
+  for it, and after 1.2 s a cold worker takes its place.
 - **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
   `designer`, though the rest of `room` may.
 - **Tests and test helpers are not in this table.** Some tests in low folders look at what is drawn, and take that from
@@ -216,6 +219,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `draw/testcalls.ts`   | A code for how a thing is drawn. You change it? Its new code goes in the `.json` by the test    |
 | `draw/testcard.ts`    | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |
 | `maker/testmaker.tsx` | The whole page of the map maker, with the real view and worker. You say when time passes        |
+| `room/testcityworker` | `.ts`. The real worker that makes cities, on the page of the test                               |
 
 ## Words
 

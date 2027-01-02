@@ -6,9 +6,10 @@
  */
 import { GameError } from "@games/game";
 import { type Level, openLevel, packLevel } from "../level/index";
-import { makeCity } from "../map/generate";
+import { Assembly, generate } from "../map/generate";
 import { fromQuery, GENERATOR_VERSION } from "../map/link";
 import type { Settings } from "../map/settings";
+import type { City } from "../map/types";
 
 const [DATABASE, STORE] = ["crime-or-die:levels", "levels"];
 /** How many cities are kept. One is about 2.6 MB, the biggest 6.5. The one that was used longest ago goes. */
@@ -76,13 +77,26 @@ export async function keepLevel(code: string, bytes: Bytes): Promise<boolean> {
   });
   return kept === true;
 }
-/** Makes this city once more and keeps it, when it is not there yet. Takes a while: for a worker. */
-export async function keepCity(settings: Settings, code: string): Promise<boolean> {
+/**
+ * Makes this city once more and keeps it, when it is not there yet. Takes a while: for a worker. After every step it asks whether it `goesOn`:
+ * see `cityworker.ts`.
+ */
+export async function keepCity(
+  settings: Settings,
+  code: string,
+  goesOn = async () => true,
+): Promise<boolean> {
   if ((await keptLevel(code)) !== null) return true;
-  const city = makeCity(settings);
+  const parts = new Assembly();
+  let city: City | null = null;
+  for (const step of generate(settings)) {
+    city = parts.add(step);
+    if (!(await goesOn())) return false;
+  }
   // Another city than the one they play in is of no use.
-  if (city.code !== code) return false;
+  if (city?.code !== code) return false;
   const bytes = await packLevel(city, { name: "Crime or Die", settings });
+  if (!(await goesOn())) return false;
   return keepLevel(code, bytes as Bytes);
 }
 

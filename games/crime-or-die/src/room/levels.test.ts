@@ -5,7 +5,7 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel, packLevel } from "../level/index";
-import { makeCity } from "../map/generate";
+import { generate, makeCity } from "../map/generate";
 import { fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import { LiveCity } from "./city";
@@ -86,6 +86,21 @@ describe("the cities a device keeps", () => {
     // The settings make another city than they play in: that is of no use.
     expect(await keepCity(settings, "ZZZZZZ")).toBe(false);
     expect(await keptLevel("ZZZZZZ")).toBeNull();
+  });
+  test("whenever they leave, nothing is kept after that", async () => {
+    let asked = 0;
+    expect(await keepCity(settings, city.code, async () => ++asked > 0)).toBe(true);
+    const times = asked;
+    // After every step of the map, and once more when the file is packed.
+    expect(times).toBe([...generate(settings)].length + 1);
+    // After the first step, and after the very last moment that it asks: the file is packed then.
+    for (const last of [1, times]) {
+      storage(new IDBFactory());
+      asked = 0;
+      expect(await keepCity(settings, city.code, async () => ++asked < last)).toBe(false);
+      expect(asked).toBe(last);
+      expect(await keptLevel(city.code)).toBeNull();
+    }
   });
 });
 

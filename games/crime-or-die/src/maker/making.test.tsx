@@ -4,7 +4,9 @@
  * which order its effects begin and end. What somebody presses is in `makerpage.test.tsx`, and how the page is made up in `testmaker.tsx`.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { makeCity } from "../map/generate";
 import { fromQuery, GENERATOR_VERSION } from "../map/link";
+import { PATIENCE, STAYS } from "../room/helper";
 import { Designer } from "./Designer";
 import { linkOf, SMALL, TestPage } from "./testmaker";
 
@@ -43,7 +45,8 @@ describe("a link opens", () => {
     await page.worker.hands();
     expect(status()).toContain(` · ${page.view.city?.code}`);
     expect(page.button("Play").disabled).toBe(false);
-    expect(page.news()).toEqual(["timer address", "no worker 1", "timer score"]);
+    // The worker stays, because the next map goes twice as fast in one that is warm.
+    expect(page.news()).toEqual(["timer address", "timer score"]);
     await page.waits(350);
     expect(page.news()).toContain("same address");
     expect(fromQuery(location.search).code).toBe(page.view.city?.code);
@@ -92,19 +95,20 @@ describe("another map", () => {
     expect(page.button("Regenerate (1)", ".cod-file").dataset.dirty).toBe("true");
     page.news();
     await page.presses("Regenerate (1)", ".cod-file");
-    expect(page.news()).toEqual(["worker 2"]);
+    expect(page.news()).toEqual(["job for worker 1"]);
     await page.made();
-    expect(page.news()).toEqual(["new address", "no worker 2", "timer score"]);
+    expect(page.news()).toEqual(["new address", "timer score"]);
     expect(fromQuery(location.search).settings.seed).toBe("other");
     expect(page.button("Regenerate", ".cod-file").dataset.dirty).toBeUndefined();
 
     await page.goesBack(before);
     expect(page.worker.job).toEqual({ make: expect.objectContaining({ seed: SMALL.seed }) });
-    expect(page.news()).toEqual(["worker 3"]);
+    expect(page.news()).toEqual(["job for worker 1"]);
     await page.made();
     // Back is no new address, or Forward would be gone.
     // The score of the map before was not there yet.
-    expect(page.news()).toEqual(["timer address", "no worker 3", "no timer score", "timer score"]);
+    expect(page.news()).toEqual(["timer address", "no timer score", "timer score"]);
+    expect(page.workers).toHaveLength(1);
   });
   test("Back to the same map only moves the camera and the look", async () => {
     await opens();
@@ -117,18 +121,60 @@ describe("another map", () => {
   test("one that is asked for while another is made takes its place", async () => {
     await opens();
     await page.worker.hands(2);
-    const [first] = page.workers;
     await page.types(SEED, "other");
     page.news();
     await page.key(SEED, "Enter");
-    expect(page.news()).toEqual(["no worker 1", "worker 2"]);
-    // What was on its way from the first one is of no use any more: a piece of its map, or that it went wrong.
-    await first?.hands();
+    expect(page.news()).toEqual(["drops the job"]);
+    // A piece of the first map was on its way. That one is of no use any more, and after it the worker is free.
+    await page.worker.hands();
+    expect(page.news()).toEqual(["job for worker 1"]);
     expect(status()).toBe("Drawing the coast");
-    await first?.says({ error: "late" });
+    await page.made();
+    expect(page.view.city?.code).toBe(fromQuery(location.search).code);
+  });
+  test("one that is asked for while another is made, and that other one goes wrong: nobody hears of it", async () => {
+    await opens();
+    await page.worker.hands(2);
+    await page.types(SEED, "other");
+    await page.key(SEED, "Enter");
+    page.news();
+    await page.worker.says({ over: true, error: "late" });
+    expect(page.news()).toEqual(["no worker 1", "worker 2", "job for worker 2"]);
     expect([status(), message()]).toEqual(["Drawing the coast", null]);
     await page.made();
     expect(page.view.city?.code).toBe(fromQuery(location.search).code);
+  });
+  test("one that is asked for while another does not stop: a new worker makes it", async () => {
+    await opens();
+    await page.worker.hands(2);
+    await page.types(SEED, "other");
+    await page.key(SEED, "Enter");
+    await page.waits(PATIENCE - 10);
+    page.news();
+    await page.waits(20);
+    expect(page.news()).toEqual(["no worker 1", "worker 2", "job for worker 2"]);
+    await page.made();
+    expect(page.view.city?.code).toBe(fromQuery(location.search).code);
+  });
+  test("ten changes, each while the map of the one before is made: only the last map comes", async () => {
+    await opens();
+    await page.made();
+    await page.waits(1000);
+    await page.ticks(LIVE);
+    page.news();
+    vi.spyOn(page.view, "add");
+    for (let n = 1; n <= 10; n++) {
+      await page.types(SEED, `slide ${n}`);
+      await page.waits(170);
+      // Time for one piece. That is the last one of the job before, when that did not stop yet.
+      await page.worker.hands(1);
+    }
+    await page.made();
+    const last = vi.mocked(page.view.add).mock.calls.filter(([step]) => step.type === "done");
+    expect(last).toHaveLength(1);
+    expect(page.view.city?.code).toBe(makeCity({ ...SMALL, seed: "slide 10" }).code);
+    expect(page.text(".cod-status")).toContain(` · ${page.view.city?.code}`);
+    expect(page.workers).toHaveLength(1);
   });
   test("Stop leaves what there is", async () => {
     await opens();
@@ -137,7 +183,7 @@ describe("another map", () => {
     await page.presses("Stop", ".cod-file");
     expect(message()).toBe("Stopped.");
     expect(page.find("progress")).toBeNull();
-    expect(page.news()).toEqual(["no worker 1", "timer message"]);
+    expect(page.news()).toEqual(["drops the job", "timer message"]);
     expect(page.button("Play").disabled).toBe(true);
     // One more piece was on its way.
     await page.worker.hands();
@@ -157,7 +203,7 @@ describe("another map", () => {
     await page.waits(150);
     expect(page.news()).toEqual([]);
     await page.waits(20);
-    expect(page.news()).toEqual(["worker 2"]);
+    expect(page.news()).toEqual(["job for worker 1"]);
     expect(page.worker.job).toEqual({ make: expect.objectContaining({ seed: "ab" }) });
   });
   test("a very big one on a phone is never made by itself: that waits for Regenerate", async () => {
@@ -210,8 +256,8 @@ describe("another map", () => {
 
 describe("the effects of the page", () => {
   const BEGIN = [
-    ...["worker 1", "hears pointerdown", "hears webglcontextlost", "first picture"],
-    ...["hears popstate", "timer message"],
+    ...["worker 1", "job for worker 1", "hears pointerdown", "hears webglcontextlost"],
+    ...["first picture", "hears popstate", "timer message"],
   ];
   test("begin in this order", async () => {
     await opens(linkOf({}, { generator: GENERATOR_VERSION - 1 }));
@@ -243,9 +289,26 @@ describe("the effects of the page", () => {
     page.news();
     page.leaves();
     expect(page.news()).toEqual([
-      ...["no more pictures", "deaf to pointerdown", "deaf to webglcontextlost", "no worker 1"],
+      ...["no more pictures", "deaf to pointerdown", "deaf to webglcontextlost", "drops the job"],
       "deaf to popstate",
     ]);
+    // It stops, and waits a moment for another page that wants it.
+    await page.worker.hands();
+    await page.waits(STAYS - 10);
+    expect(page.news()).toEqual([]);
+    await page.waits(20);
+    expect(page.news()).toEqual(["no worker 1"]);
+  });
+  test("somebody plays in the map: on a phone the worker goes, for the memory", async () => {
+    for (const phone of [false, true]) {
+      page.phone = phone;
+      await opens();
+      await page.made();
+      page.news();
+      await page.presses("Play");
+      expect(page.news().includes(`no worker ${page.workers.length}`)).toBe(phone);
+      page.leaves();
+    }
   });
   test("somebody leaves while its score is worked out", async () => {
     await opens();
