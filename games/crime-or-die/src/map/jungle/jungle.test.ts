@@ -8,6 +8,7 @@ import { hash } from "../num";
 import { PLANT, PLANTS, sizeOf } from "../plants";
 import { defaults } from "../settings";
 import type { City } from "../types";
+import { inlandAt } from "./coast";
 import { JUNGLE, jungleBy, jungleMaker } from "./jungle";
 import type { JunglePlan } from "./plan";
 
@@ -22,6 +23,8 @@ const { middle, reach } = LAND;
 const fresh = () => new KnownLand(LAND, jungleMaker);
 const LAND_OF = fresh();
 const PLAN = LAND_OF.plan as JunglePlan;
+/** For what goes wrong in one land of many. A plan takes some tens of milliseconds. */
+const MANY = Array.from({ length: 40 }, (_, k) => k + 1);
 /** All numbers of a part, with the last bit of each. */
 const bytes = (p: LandPart) =>
   [p.ground, p.soil, p.clear, p.plants, p.plantKind].map((list) =>
@@ -287,16 +290,20 @@ describe("its water", () => {
   });
 
   test("goes down to the sea: every river ends there or in another one, and the biggest is wide for far", () => {
-    for (const seed of [4821, 1, 2, 3]) {
+    for (const seed of [4821, ...MANY]) {
       const own = new KnownLand(jungleBy(cityOf(1250, seed)), jungleMaker);
-      const { points, starts } = (own.plan as JunglePlan).rivers;
-      const { middle: m } = own.land;
+      const { coast, rivers } = own.plan as JunglePlan;
+      const { points, starts } = rivers;
       let boats = 0;
+      /** All points of the rivers before this one. */
+      const known = new Set<string>();
       for (let r = 0; r + 1 < starts.length; r++) {
         const [k, end] = [starts[r] as number, starts[r + 1] as number];
         const [x, y] = [points[k * 3] as number, points[k * 3 + 1] as number];
-        const soil = own.soil(m.x + x, m.y + y);
-        expect([null, "shallow", "river"], `seed ${seed}, river ${r}`).toContain(soil);
+        // Not by its soil: a river is always in itself.
+        const isDown = inlandAt(coast, x, y) < 0 || known.has(`${x} ${y}`);
+        expect(isDown, `seed ${seed}, river ${r}, ${x} ${y}`).toBe(true);
+        for (let n = k; n < end; n++) known.add(`${points[n * 3]} ${points[n * 3 + 1]}`);
         for (let n = k; n + 1 < end; n++) {
           if ((points[n * 3 + 2] as number) < 20) continue;
           boats += Math.hypot(
@@ -340,6 +347,21 @@ describe("its hill", () => {
       if (far > PLAN.hill.reach + hills.cell * 2) expect(high).toBe(0);
       const soil = LAND_OF.soil(middle.x + x, middle.y + y);
       if (soil === "river" || soil === "shallow") expect(high).toBeLessThan(6);
+    }
+  });
+
+  test("never stands in the sea", () => {
+    for (const seed of MANY) {
+      const { hills, coast } = new KnownLand(jungleBy(cityOf(1250, seed)), jungleMaker)
+        .plan as JunglePlan;
+      expect(Math.max(...hills.up), `seed ${seed}`).toBeGreaterThan(20);
+      hills.up.forEach((high, k) => {
+        const [x, y] = [
+          hills.x + (k % hills.wide) * hills.cell,
+          hills.y + Math.floor(k / hills.wide) * hills.cell,
+        ];
+        if (inlandAt(coast, x, y) < 0) expect(high, `seed ${seed}, ${x} ${y}`).toBe(0);
+      });
     }
   });
 });
