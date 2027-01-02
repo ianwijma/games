@@ -31,7 +31,10 @@ export interface Standing {
   /** At the end of its line it goes back, and still stands on the track where it came in. */
   back?: boolean;
 }
+/** One that is over a spot: the middle of its track beside that spot, how it moves, and how high its rails lie. */
 export interface Passes {
+  x: number;
+  y: number;
   vx: number;
   vy: number;
   high: number;
