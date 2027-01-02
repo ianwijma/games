@@ -93,7 +93,11 @@ export class Decks {
     return list?.find((d) => covers(d, x, y, more)) ?? null;
   }
 
-  /** Every deck that comes within so many metres of a spot. */
+  /** Whether one really is over a spot, or less than so many metres beside it. */
+  beside(x: number, y: number, reach: number): boolean {
+    return this.near(x, y, reach).some((d) => covers(d, x, y, reach));
+  }
+  /** Every deck that can come within so many metres of a spot: by squares of the map, so some are further away. */
   near(x: number, y: number, reach: number): Deck[] {
     const out = new Set<Deck>();
     const cell = (v: number) => Math.floor(v / CELL);

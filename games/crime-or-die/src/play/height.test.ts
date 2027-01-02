@@ -169,6 +169,25 @@ describe("above and below the street", () => {
     expect(seen).toBeGreaterThan(5);
   });
 
+  test("how far a deck is from somebody is measured, and not by squares of the map (issue 476)", () => {
+    const { decks } = new Flow(city);
+    let seen = 0;
+    for (const d of decks.all) {
+      const at = (off: number) => {
+        const [x, y] = [d.x + (d.dx * d.long) / 2, d.y + (d.dy * d.long) / 2];
+        return [x - d.dy * (d.half + off), y + d.dx * (d.half + off)] as const;
+      };
+      expect(decks.beside(...at(7.9), 8)).toBe(true);
+      // Not when another one is closer.
+      const isAlone = decks.all.every((o) => o === d || Math.hypot(o.x - d.x, o.y - d.y) > 400);
+      if (!isAlone) continue;
+      seen++;
+      expect(decks.beside(...at(8.1), 8)).toBe(false);
+      expect(decks.near(...at(8.1), 8)).toContain(d);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
   test("further down the same ramp nothing is in between, and between two floors there is (issue 476)", () => {
     const none = { at: () => null, over: () => null } as never;
     // A deck of twelve metres wide and six high, that comes down in thirty metres. And a second one over it.

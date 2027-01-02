@@ -516,12 +516,12 @@ test("the deck of a bridge stops every bang, for everybody and everything, from 
     }
   }
   // A boat right beside a bridge lies below it too, and everybody hears that height. Far from any bridge it is where it is.
-  const beside = vi.spyOn(flow.decks, "near");
-  for (const [all, h] of [
-    [[{}], -3],
-    [[], -1.1],
+  const beside = vi.spyOn(flow.decks, "beside");
+  for (const [isBeside, h] of [
+    [true, -3],
+    [false, -1.1],
   ] as const) {
-    beside.mockReturnValue(all as never);
+    beside.mockReturnValue(isBeside);
     town.burst({ ...AT, h: -1.1 }, BANG, null, make(BOAT, 0, 0.6, { h: -1.1 }));
     expect(does.show.mock.lastCall?.[0]).toMatchObject({ kind: "blast", h });
     expect(vi.mocked(me.blasted).mock.lastCall?.[5]).toBe(h);

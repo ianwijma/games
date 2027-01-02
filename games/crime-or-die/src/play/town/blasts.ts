@@ -118,7 +118,7 @@ export function burst(
   // Of the army: it leaves their own soldiers and what they drive alone, or one rocket would be the end of a squad.
   const theirs = !car && by?.police === true;
   // A boat right beside a bridge lies below it too: the water does (decision 600). Every page hears this height, and no other one.
-  const isBelow = car !== null && isBoat(car) && town.flow.decks.near(x, y, pushes).length > 0;
+  const isBelow = car !== null && isBoat(car) && town.flow.decks.beside(x, y, pushes);
   const here = { x, y, h: isBelow ? BELOW : h };
   town.show({ kind: "blast", ...here, size: pushes }, car ?? undefined, own);
   const away = (px: number, py: number): [number, number, number] => {
