@@ -277,7 +277,6 @@
       "draw/view.ts": ["CityView"],
       "draw/viewstate.ts": ["Camera", "Stats"]
     },
-    "draw/viewbuild.ts": { "draw/viewlists.ts": ["boundsOf"] },
     "drive/vehicles.ts": {
       "drive/vehicles/kind.ts": ["HITCH", "Rgb", "TRAILERS", "TrailerName", "Vehicle"]
     },
