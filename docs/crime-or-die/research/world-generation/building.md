@@ -78,6 +78,9 @@ What a finished task leaves for the next ones.
 - **From 2, for all:** `helper.ask(job, hears, fails)` in `room/helper.ts` gives back what drops the job. Another kind of work is a type in
   `Job`, one in `Answer` and a line in `does`, in `room/cityworker.ts`. Long work asks `goesOn` after every piece.
 - **From 2, for 3:** two small points about keeping a city are in the text of PR 751.
+- **From M1, for 3:** `room/keptcity.ts` opens a saved world of this release from its kept file, by the map code in the save, on the owner's
+  device. `BUILD` in `map/release.ts` is the exact name of this code, and null on your own machine. `page.open(city)` in `room/page.ts` and the
+  job `open` of the helper are there for the page.
 - **From 2, for 4:** the small map in the lobby waits while the map maker lies over it, and the city is made again after "Use this map". That is
   time to win.
 - **From 5, for 4:** the lists for the graphics card are not made in the lobby. They would hold 30 MB on a phone for a game that may never
