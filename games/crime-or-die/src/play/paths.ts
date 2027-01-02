@@ -53,6 +53,9 @@ export class Paths {
   private readonly all = new Map<string, Map<number, Patch>>();
   /** Hears of every cut that took something away. */
   onCut: ((x: number, y: number, wide: number) => void) | null = null;
+  /** Another number whenever something is cut or whole again, for who draws it. */
+  stamp = 0;
+  private clears = 0;
 
   constructor(private readonly lands: Lands) {}
 
@@ -73,8 +76,15 @@ export class Paths {
         if (patch.add((j - patch.j * SIDE) * SIDE + i - patch.i * SIDE)) isNew = true;
       }
     }
-    if (isNew) this.onCut?.(x, y, wide);
-    return isNew;
+    if (!isNew) return false;
+    this.stamp++;
+    this.onCut?.(x, y, wide);
+    return true;
+  }
+  /** Dots of a piece that somebody else cut. */
+  grow(land: string, i: number, j: number, dots: readonly number[]) {
+    const patch = this.patch(land, i, j);
+    for (const dot of dots) if (patch.add(dot)) this.stamp++;
   }
   isCut(x: number, y: number): boolean {
     const known = this.lands.at(x, y);
@@ -136,8 +146,27 @@ export class Paths {
     return out.sort((a, b) => a.far - b.far).map((o) => o.patch);
   }
 
+  /** Another number whenever something changed in a part of the world. Zero: nothing was ever cut there. */
+  changesIn({ x0, y0, x1, y1 }: { x0: number; y0: number; x1: number; y1: number }): number {
+    const known = this.lands.at((x0 + x1) / 2, (y0 + y1) / 2);
+    const own = known && this.all.get(known.land.key);
+    let sum = this.clears * 1e8;
+    if (!own) return sum;
+    const { middle } = known.land;
+    const cell = (v: number) => Math.floor(v / SQUARE);
+    for (let j = cell(y0 - middle.y); j <= cell(y1 - middle.y); j++) {
+      for (let i = cell(x0 - middle.x); i <= cell(x1 - middle.x); i++) {
+        sum += own.get(squareKey(i, j))?.dots.length ?? 0;
+      }
+    }
+    return sum;
+  }
+
   /** Nothing is cut or gone any more. */
   clear() {
+    if (this.all.size === 0) return;
     this.all.clear();
+    this.clears++;
+    this.stamp++;
   }
 }

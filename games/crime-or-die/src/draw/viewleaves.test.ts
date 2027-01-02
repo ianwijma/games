@@ -92,6 +92,34 @@ describe("the leaves of a jungle", () => {
     expect(leaves).toBeGreaterThan(solids);
   });
 
+  test("go out of the next picture where whoever plays cuts them, and nothing is made again for that", () => {
+    studio.forgets();
+    const at = spot("dense", -40, 30);
+    const { town } = studio.play(at.x, at.y, STILL);
+    studio.run(0.5);
+    const { gl, shores } = studio.view;
+    const known = new Set(shores.seen.flatMap((p) => [p.leaves.mesh, p.shades.mesh]));
+    /** What is written over in the leaves on the card, for one picture. */
+    const written = () => {
+      const buffers = new Set([...known].map(({ buffer }) => buffer));
+      const sub = vi.spyOn(gl, "bufferSubData");
+      const bind = vi.spyOn(gl, "bindBuffer");
+      studio.shoot();
+      const many = sub.mock.invocationCallOrder.filter((when) => {
+        const before = bind.mock.invocationCallOrder.findLastIndex((b) => b < when);
+        return buffers.has(bind.mock.calls[before]?.[1] as WebGLBuffer);
+      }).length;
+      sub.mockRestore();
+      bind.mockRestore();
+      return many;
+    };
+    expect(written()).toBe(0);
+    expect(town.paths.cut(at.x, at.y, 4)).toBe(true);
+    expect(written()).toBeGreaterThan(0);
+    expect(written()).toBe(0);
+    for (const p of shores.seen) expect(known.has(p.leaves.mesh)).toBe(true);
+  });
+
   test("leave the pictures of the city's small things where those look for them", () => {
     const { city } = studio.view;
     if (!city) throw new Error("There is no city");

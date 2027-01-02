@@ -34,6 +34,7 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 | What the worker makes of it                         | `draw/landhelp.ts`                  |
 | What can grow there, and how big it is              | `map/plants.ts`                     |
 | How a plant looks, and the opening over somebody    | `draw/leaves.ts`, `viewleaves.ts`   |
+| Taking out of the picture what is cut               | `draw/cutleaves.ts`                 |
 | What is cut and gone there, and who hears of it     | `play/paths.ts`, `room/pathnews.ts` |
 | The jungle                                          | `map/jungle/`                       |
 | The test land                                       | `tools/testland.ts`                 |
@@ -121,14 +122,17 @@ lists for the card. The page only puts them there, two in a picture at most.
 - **Whoever comes within 512 m of a piece gets it, and after that only what is new in it.** So who was away hears what they missed. It goes with the
   area messages, about four times a second: `room/pathnews.ts`.
 - **Dense forest that is cut is as open as the forest beside it,** for who walks and who drives.
+- **Bushes, ferns and climbers that are cut go out of the picture,** with their shadow, and trees stay: `draw/cutleaves.ts`. They only lose
+  their size on the card, so no piece is made again for it. What is higher than 3 m counts as a tree.
+- **To try it in a test build:** the cheats on the phone, "To the jungle", and then "Cut a path where you walk" or "20 km of cut paths, from
+  here".
 - **Small things that are gone are kept by piece too,** by themselves, as soon as `stands.take` is called for something on a land. What sails by,
   such as a ship, stays in the list for everybody.
 - **The city keeps its one list,** `log` in `room/city.ts`. In a world without a land no message changed.
 
 ## What is not there yet
 
-- **What is cut is not in a save yet,** and you do not see it: the plants are still drawn.
-
+- **What is cut is not in a save yet.**
 - **Of a spot only what is solid is drawn,** as of a dead tree, and nothing on a land gives light. The passes for that read the patches of the
   city (`draw/viewpatches.ts`). What grows goes in `plants`.
 - **The hill of the jungle has no waterfall,** and its rivers are as blue as those of the city.

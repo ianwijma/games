@@ -15,6 +15,7 @@ import { visitHighway } from "../play/world/visits";
 import { GROUPS } from "../sound/bank";
 import { mixer } from "../sound/mixer";
 import { CARS, HOURS, LEFTS, SKIES } from "../tools/lists";
+import { cutsAlong, isCutting, LONG_PATH } from "../tools/paths";
 import { TEST_LAND, TO_TEST_LAND, testMaker } from "../tools/testland";
 import { PlaceList } from "./placelist";
 import { Switch } from "./switch";
@@ -63,6 +64,11 @@ const ENDLESS: readonly {
     set: (w, on) => {
       w.wild = on;
     },
+  },
+  {
+    ...{ name: "Cut a path where you walk", about: "In the jungle, until there is a machete" },
+    is: isCutting,
+    set: cutsAlong,
   },
 ];
 
@@ -194,6 +200,9 @@ export function Cheats({
         ))}
         {tools && (
           <>
+            <button type="button" onClick={() => tools.run("paths", {})}>
+              {LONG_PATH}
+            </button>
             {[1000, 10_000].map((n) => (
               <button key={n} type="button" onClick={() => tools.run("cash", { n })}>
                 + ${n.toLocaleString("en")}
