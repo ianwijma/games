@@ -270,6 +270,22 @@ describe("its water", () => {
     expect(other).toBeLessThan(40);
   });
 
+  test("is in the piece that it lies in: no piece paints over its edge, or the one that comes last would hide the other", () => {
+    let wet = 0;
+    for (const [k, at] of spread(160, 10).entries()) {
+      const level = k % 7;
+      const [i, j, size] = [at.i >> level, at.j >> level, SQUARE * (1 << level)];
+      const { ground, soil } = LAND_OF.piece({ level, i, j });
+      if (soil.includes(SOILS.indexOf("river"))) wet++;
+      // 32 bits of a place on the edge are a millimetre off at most.
+      for (let n = 0; n < ground.length; n += 2) {
+        const [x, y] = [(ground[n] as number) - i * size, (ground[n + 1] as number) - j * size];
+        expect(x > -0.002 && y > -0.002 && x < size + 0.002 && y < size + 0.002).toBe(true);
+      }
+    }
+    expect(wet).toBeGreaterThan(40);
+  });
+
   test("goes down to the sea: every river ends there or in another one, and the biggest is wide for far", () => {
     for (const seed of [4821, 1, 2, 3]) {
       const own = new KnownLand(jungleBy(cityOf(1250, seed)), jungleMaker);

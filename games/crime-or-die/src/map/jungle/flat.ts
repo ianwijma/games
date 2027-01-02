@@ -148,11 +148,39 @@ class Field {
   }
 }
 
+type Box = readonly [x0: number, y0: number, x1: number, y1: number];
+/**
+ * What of it lies in this box. **A piece never paints over its edge:** who comes first differs, and then the bank in one piece would lie over
+ * the water in the piece beside it. It has no dents.
+ */
+function cutTo(points: readonly Point[], [x0, y0, x1, y1]: Box): readonly Point[] {
+  let own = points;
+  /** How far inside of each side of the box a point is. */
+  const sides: readonly ((p: Point) => number)[] = [
+    (p) => p[0] - x0,
+    (p) => x1 - p[0],
+    (p) => p[1] - y0,
+    (p) => y1 - p[1],
+  ];
+  for (const inside of sides) {
+    if (own.every((p) => inside(p) >= 0)) continue;
+    own = own.flatMap((a, k): Point[] => {
+      const b = own[(k + 1) % own.length] as Point;
+      const [v, w] = [inside(a), inside(b)];
+      const t = v / (v - w);
+      const cut: Point[] =
+        v >= 0 === w >= 0 ? [] : [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]];
+      return v >= 0 ? [a, ...cut] : cut;
+    });
+  }
+  return own;
+}
+
 /** A band along the rivers that come through this box, so many metres wider than the water on each side. `least`: thinner ones are left out. */
 function bands(
   out: Flat,
   { rivers: { points, starts, near }, coast }: JunglePlan,
-  [x0, y0, x1, y1]: readonly [number, number, number, number],
+  [x0, y0, x1, y1]: Box,
   { more, soil, least, rough }: { more: number; soil: Soil; least: number; rough: boolean },
 ) {
   const clip = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor((v + HALF) / CELL)));
@@ -180,7 +208,9 @@ function bands(
     const v = inlandAt(coast, x, y);
     return v >= 0 ? 255 : Math.max(0, 255 + v * 6.4);
   };
-  const lay = (points: readonly Point[]) => {
+  const lay = (whole: readonly Point[]) => {
+    const points = cutTo(whole, [x0, y0, x1, y1]);
+    if (points.length < 3) return;
     const clear = points.map(clearAt);
     if (soil === "river" ? clear.some((v) => v > 0) : clear.every((v) => v === 255)) {
       out.put(points, soil, clear);
