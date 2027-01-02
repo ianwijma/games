@@ -62,13 +62,31 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
     ...[...smokes, ...walls].map((p) => ({ ...p, left: 7, wide: 1, mine: false })),
   ];
 }
+/** Metres between what two messages say of one fire. On the deck of a ship it moves a bit. */
+const SAME = 1;
+/** Of the fires they know: the one that this is too, or none. `left`: how long it still burns tells two of them on one spot apart. */
+function knownAs(known: ReadonlySet<Pool>, p: Pool): Pool | undefined {
+  const isOne = (o: Pool) =>
+    o.shop === p.shop &&
+    o.behind === p.behind &&
+    Math.abs(o.h - p.h) < SAME &&
+    Math.hypot(o.x - p.x, o.y - p.y) < SAME;
+  const ago = (o: Pool) => Math.abs(o.left - p.left);
+  return [...known].filter(isOne).sort((a, b) => ago(a) - ago(b))[0];
+}
 /** Fire on the street, or in the shop they are in. Whatever came down there is gone then. */
 function hearPools({ me, systems }: PageHost, list: Near["pools"], hearing: Hearing) {
   const shop = me?.shop ?? 0;
   const { shells } = systems;
   const { pools } = shells;
+  // One that burns on stays the same thing: who listens hears a bottle break for every new one (issue 693).
+  const known = new Set<Pool>(pools);
   const burns = list.map(({ mine, ...p }) => {
-    return { ...hearing.onDeck(p), by: mine ? me : null, shop };
+    const now = { ...hearing.onDeck(p), by: mine ? me : null, shop };
+    const old = knownAs(known, now);
+    if (!old) return now;
+    known.delete(old);
+    return Object.assign(old, now);
   });
   pools.splice(0, pools.length, ...burns);
   for (const p of pools) shells.over(p.x, p.y, 2);

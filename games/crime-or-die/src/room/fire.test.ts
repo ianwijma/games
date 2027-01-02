@@ -1,6 +1,7 @@
 /** Rockets, burning bottles and the flamethrower: what they do to the town, and to who plays. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { shells } from "../features/shells/sound";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
@@ -10,6 +11,7 @@ import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
 import { POOL, POOL_BURNS } from "../play/flying";
 import { testSpot } from "../play/testspot";
+import type { Hearing } from "../sound/part";
 import type { Walker } from "../traffic/walker";
 import { type Page, TestRoom } from "./testroom";
 
@@ -158,6 +160,56 @@ describe("a molotov", () => {
     room.run(POOL_BURNS);
     expect(room.live.town.systems.shells.pools).toHaveLength(0);
     for (const p of pages) expect(p.mirror.systems.shells.pools).toHaveLength(0);
+  });
+
+  /** How often each of them heard a bottle break since this was called. `looks`: after every frame that they saw. */
+  function listens() {
+    const ears = pages.map((_, n) => {
+      const ear = shells();
+      const all: string[] = [];
+      const hears = (first: boolean) => {
+        const { hero } = at(n);
+        const here = { x: hero.x, y: hero.y, indoors: false };
+        const out = { play: (name: string) => all.push(name) };
+        ear.listen({ world: at(n), here, out, first, dice: () => 0.5 } as unknown as Hearing);
+      };
+      hears(true);
+      return { all, hears };
+    });
+    return {
+      looks: () => {
+        for (const e of ears) e.hears(false);
+      },
+      broke: () => ears.map(({ all }) => all.filter((name) => name === "molotov").length),
+    };
+  }
+  test("is heard once by everybody, however long it burns (issue 693)", () => {
+    const { looks, broke } = listens();
+    use(0, "molotov", 0.2, 9);
+    room.run(4, looks);
+    expect(broke()).toEqual([1, 1]);
+    // Another one on that same spot, while the first one still burns there.
+    const [pool] = room.live.town.systems.shells.pools;
+    if (!pool) throw new Error("It does not burn any more");
+    room.live.town.systems.shells.pools.push({ ...pool, left: POOL_BURNS });
+    room.run(1, looks);
+    expect(broke()).toEqual([2, 2]);
+    // The first one goes out, and the second one is still the second one.
+    room.run(4, looks);
+    expect(broke()).toEqual([2, 2]);
+  });
+  test("is not heard by who only comes close when it burns there already (issue 693)", () => {
+    put(1, -400);
+    room.run(0.5);
+    const { looks, broke } = listens();
+    const spot = { x: HERE.x + 9, y: HERE.y, h: 0, shop: 0, wide: POOL };
+    room.live.town.systems.shells.pools.push({ ...spot, left: POOL_BURNS, by: null });
+    room.run(2, looks);
+    expect(broke()).toEqual([1, 0]);
+    put(1, -4);
+    room.run(1.5, looks);
+    expect((pages[1] as Page).mirror.systems.shells.pools).toHaveLength(1);
+    expect(broke()).toEqual([1, 0]);
   });
 
   test("somebody in it runs around on fire, and goes down", () => {
