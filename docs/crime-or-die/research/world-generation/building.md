@@ -105,18 +105,23 @@ What a finished task leaves for the next ones.
 - **From 6, for 11:** middles lie on a grid of 840 m, so squares are 16.8 km times 2, 4, 8 and so on. `Shelter` files all shores of a land at
   once, and `Lands.at` asks one land after the other: measure both for a coast of 400 km.
 - **From 6, for 12:** every step still goes through lists of the whole city, also when everybody is on another land. The rules know one city.
-- **From the test of 12, for 11:** see its card. Level ground at a town, and gates at least 45 degrees apart.
+- **From 12, parts 1 and 2, for 11:** `GATE_RULES` in `map/towngate.ts` says where the gates of a town may be. `atField(gates)` in
+  `map/fieldedge.ts` makes such a town. Leave the bends of its roads at 90 m: at 250 the map folds.
+- **From 12, parts 1 and 2, for the rest of 12:** "A town in the middle of a land" in [map-generator.md](../../map-generator.md). Traffic does not
+  use the last 45 to 70 m to a gate yet, and a corner of that asphalt can lie up to 9 m outside the line. A river needs two gates and a
+  `routesFor` from gate to gate, a railway two gates with their depth. `hasSea` in `map/places.ts` is true with a sea at any one point: look at
+  that for a town with a river, or half at a sea.
+- **From 5, for who draws a city:** what is left of the first picture is in "into the game", with the time and the file of each.
 
 ## Who has which files
 
 - **M1:** done. A world of another release opens in the city of this release, with a warning: decisions 9 to 11.
 - **1:** done. `traffic/works.ts` is with 5 now.
 - **2:** done. `room/helper.ts` owns the worker.
-- **3, and then 4:** `room/levels.ts`, `room/keptcity.ts`, and how `room/game.ts` gets its city. They come to `room/Board.tsx` after 5f.
-- **5:** `draw/view*.ts` without `viewlands.ts`, `traffic/`, `map/quays.ts`, `room/cityworker.ts`, `room/page.ts`, `room/Board.tsx` and
-  `maker/studio.tsx`.
+- **3, and then 4:** `room/levels.ts`, `room/keptcity.ts`, and how `room/game.ts` gets its city. A few lines in `room/cityworker.ts`, and for 4
+  `room/worldmap.tsx` and `room/Board.tsx`.
+- **5:** done.
 - **6:** done. What a land is, and who draws it: [lands.md](../../lands.md).
-- **7:** `draw/viewlands.ts`, `map/land.ts`, `map/lands.ts` and a folder for lands. It comes to the worker and the map maker after 5f. The city
+- **7:** `draw/`, `map/land.ts`, `map/lands.ts`, `map/jungle/`, the worker (`room/cityworker.ts`, `room/helper.ts`) and `maker/`. The city
   maker stays as it is.
-- **12, parts 1 and 2:** `map/`, without `land.ts` and `lands.ts` (7) and `quays.ts` (5). The test before it stays in the branch
-  `t3/world-gen-12-field-test`, and is never merged.
+- **12, parts 1 and 2:** done. The test before it stays in the branch `t3/world-gen-12-field-test`, and is never merged.
