@@ -58,7 +58,11 @@ export const jungleMaker: LandMaker<JunglePlan> = {
 
   flat(land, plan, { level, i, j }): LandPart {
     const size = SQUARE * (1 << level);
-    const own = groundOf(land, plan, [i * size, j * size], { size, roofed: true });
+    // A map shows a big square as small as a phone is, and there every corner of its coast counts.
+    const many = level > 3 ? 64 : 32;
+    const own = groundOf(land, plan, [i * size, j * size], {
+      ...{ size, many, roofed: true, isMap: true },
+    });
     return { from: land.middle, ...own, ...BARE };
   },
 

@@ -249,12 +249,20 @@ function bands(
   }
 }
 
-/** The ground of a square of the land, from its middle. `size`: metres to a side. `roofed`: seen from so far above that you see only leaves. */
+/**
+ * The ground of a square of the land, from its middle. `size`: metres to a side. `roofed`: seen from so far above that you see only leaves.
+ * `isMap`: shallow water has an edge, and does not get less clear on the way out.
+ */
 export function groundOf(
   { seed }: Land,
   plan: JunglePlan,
   [x0, y0]: readonly [number, number],
-  { size, many = NET, roofed }: { size: number; many?: number; roofed: boolean },
+  {
+    size,
+    many = NET,
+    roofed,
+    isMap = false,
+  }: { size: number; many?: number; roofed: boolean; isMap?: boolean },
 ): Omit<LandPart, "from" | "plants" | "plantKind"> {
   const out = new Flat();
   const step = size / many;
@@ -266,7 +274,8 @@ export function groundOf(
     step < ROUND &&
     Math.abs(x0 + (i + 0.5) * step - hill.x) < hill.reach + step * 1.5 &&
     Math.abs(y0 + (j + 0.5) * step - hill.y) < hill.reach + step * 1.5;
-  dry.shoals(out);
+  if (isMap) field((_x, _y, v) => v + SHALLOW).lays(out, "shallow", () => false);
+  else dry.shoals(out);
   dry.lays(out, "sand", isBumpy);
   // Where it is not known how far the coast is, nothing of a coast is asked either.
   const beach = (v: number, x: number, y: number) =>

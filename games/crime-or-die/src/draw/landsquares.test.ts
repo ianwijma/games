@@ -2,7 +2,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { jungleBy, jungleMaker } from "../map/jungle/jungle";
-import type { Soil } from "../map/land";
 import { KnownLand } from "../map/lands";
 import { hash } from "../map/num";
 import { defaults } from "../map/settings";
@@ -10,57 +9,50 @@ import type { City } from "../map/types";
 import { TEST_LAND, testMaker } from "../tools/testland";
 import { BigMap } from "./bigmap";
 import type { LandHelp, LandJob, LandMade } from "./landhelp";
+import { INKS, pixelsOf } from "./landsquares";
 import { Squares } from "./squares";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
-/** A canvas that knows the colour of every spot of it, in the metres in which it was drawn. */
+/** A canvas that writes down what the city draws on it, and keeps the pixels of a land. */
 class Sheet {
   width = 0;
   height = 0;
-  readonly fills: { colour: string; all: number[][] }[] = [];
-  private from: [number, number] = [0, 0];
-  private all: number[][] = [];
   fillStyle = "";
+  readonly fills: string[] = [];
+  pixels: Uint8ClampedArray | null = null;
+  private path: number[] = [];
   getContext = () => this;
   setTransform() {}
-  translate(x: number, y: number) {
-    this.from = [x, y];
-  }
   beginPath() {
-    this.all = [];
+    this.path = [];
   }
-  moveTo(x: number, y: number) {
-    this.all.push([x + this.from[0], y + this.from[1]]);
+  moveTo(...at: number[]) {
+    this.path.push(...at);
   }
-  lineTo(x: number, y: number) {
-    this.all.at(-1)?.push(x + this.from[0], y + this.from[1]);
-  }
+  lineTo = this.moveTo;
   closePath() {}
   stroke() {}
   setLineDash() {}
   fill() {
-    this.fills.push({ colour: this.fillStyle, all: this.all });
+    this.fills.push(`${this.fillStyle} ${this.path}`);
   }
-  fillRect(x: number, y: number, wide: number, high: number) {
-    this.fills.push({ colour: this.fillStyle, all: [[x, y, x + wide, y, x + wide, y + high]] });
+  fillRect(...box: number[]) {
+    this.fills.push(`${this.fillStyle} ${box}`);
   }
-  at(x: number, y: number): string | null {
-    for (const { colour, all } of [...this.fills].reverse()) {
-      // How often it goes round the spot, as the browser counts. So two shapes the other way round would be a hole.
-      let turns = 0;
-      for (const t of all) {
-        const p = (n: number) => t[n] as number;
-        const side = (a: number, b: number) =>
-          (p(b) - p(a)) * (y - p(a + 1)) - (p(b + 1) - p(a + 1)) * (x - p(a));
-        const [s, q, r] = [side(0, 2), side(2, 4), side(4, 0)];
-        if (s > 0 && q > 0 && r > 0) turns++;
-        if (s < 0 && q < 0 && r < 0) turns--;
-      }
-      if (turns !== 0) return colour;
-    }
-    return null;
+  createImageData = (wide: number, high: number) => ({
+    data: new Uint8ClampedArray(wide * high * 4),
+  });
+  putImageData({ data }: { data: Uint8ClampedArray }) {
+    this.pixels = data;
   }
+}
+/** The colour of a pixel, or null when nothing is there, and "edge" for one with more than one colour in it. */
+function colourAt(pixels: Uint8ClampedArray, px: number, py: number): number | "edge" | null {
+  const [r, g, b, clear] = pixels.subarray((py * 256 + px) * 4) as unknown as number[];
+  if (clear === 0) return null;
+  const ink = ((r as number) << 16) | ((g as number) << 8) | (b as number);
+  return clear === 255 && Object.values(INKS).includes(ink) ? ink : "edge";
 }
 /** Every square that was made, and what was laid on the map in one picture. */
 let sheets: Sheet[] = [];
@@ -102,50 +94,66 @@ function paints(
   const corner = [land.middle.x + x - half, land.middle.y + y - half] as const;
   return squares.paint(map, [512, 512], ...corner, k);
 }
-const COLOURS: Record<Soil, string> = {
-  ...{ shallow: "#25457a", sand: "#c9b88a", grass: "#3d6a48", rock: "#5d5a68" },
-  ...{ jungle: "#25553a", dense: "#1b4330", river: "#2a4c86", mud: "#6b573f", flooded: "#27504e" },
-};
 
 describe("the jungle on the map", () => {
-  test("is what lies there: of 1500 spots hardly any has another colour, from close by and from far away", () => {
+  test("is what lies there: hardly any spot has another colour, from close by and from far away", () => {
     const known = fresh();
     const { middle, reach } = known.land;
     const seen = new Set<string>();
+    // Of each level, and which part of the spots may be another one: an edge is one pixel wide there, or a cell of the net.
     for (const [level, most] of [
-      [0, 25],
-      [2, 40],
-      [4, 130],
+      [0, 0.03],
+      [2, 0.05],
+      [4, 0.2],
     ] as const) {
-      let other = 0;
-      for (let n = 0; n < 50; n++) {
-        const side = 128 * 2 ** level;
-        const at = (k: number) =>
-          Math.floor((((hash(3, n, k, level) % 1600) / 1600 - 0.5) * reach * 1.8) / side);
-        const [i, j] = [at(0), at(1)];
-        const squares = new Squares({ islands: [], bridges: [], widths: [] } as unknown as City, [
-          known,
-        ]);
-        sheets = [];
-        // A picture as big as this square: the one of the city, and one of the land in each after it.
-        const spot = [(i + 0.5) * side, (j + 0.5) * side] as const;
-        for (let p = 0; p < 30 && paints(squares, known, spot, 256 / side); p++);
-        const own = laid.filter(({ sheet }) => sheet.fills[0]?.colour !== "#16264a");
-        for (let s = 0; s < 10; s++) {
-          const [x, y] = [0, 1].map(
-            (k) => spot[k as 0 | 1] + ((hash(4, n * 10 + s, k, level) % 1000) / 1000 - 0.5) * side,
-          ) as [number, number];
+      let [other, all] = [0, 0];
+      const side = 128 * 2 ** level;
+      for (let n = 0; n < 40; n++) {
+        const [i, j] = [0, 1].map((k) =>
+          Math.floor((((hash(3, n, k, level) % 1600) / 1600 - 0.5) * reach * 1.8) / side),
+        ) as [number, number];
+        const [x0, y0] = [i * side, j * side];
+        const pixels = pixelsOf(known.flat({ level, i, j }), { x0, y0, side, sharp: 256 / side });
+        for (let s = 0; s < 100; s++) {
+          const [px, py] = [hash(4, n, s, level) % 256, hash(5, n, s, level) % 256];
+          const colour = colourAt(pixels, px, py);
+          if (colour === "edge") continue;
+          const [x, y] = [x0 + ((px + 0.5) * side) / 256, y0 + ((py + 0.5) * side) / 256];
           const soil = known.soil(middle.x + x, middle.y + y);
-          const colours = own.map(({ sheet }) => sheet.at(x, y)).filter((c) => c !== null);
-          const want = soil && COLOURS[soil];
           if (soil) seen.add(soil);
-          // Mud and narrow rivers are left out from far away, and deep water has no edge.
-          if (want !== (colours.at(-1) ?? null)) other++;
+          all++;
+          if (colour !== (soil && INKS[soil])) other++;
         }
       }
-      expect(other, `level ${level}`).toBeLessThan(most);
+      expect(all).toBeGreaterThan(3000);
+      expect(other / all, `level ${level}`).toBeLessThan(most);
     }
-    expect([...seen]).toEqual(expect.arrayContaining(["jungle", "dense", "sand", "shallow"]));
+    expect([...seen].sort()).toEqual(
+      expect.arrayContaining(["dense", "flooded", "jungle", "river", "sand", "shallow"]),
+    );
+  });
+
+  test("leaves no line between two triangles, and none between two squares", () => {
+    // A square in two halves, along a side that no row of dots is on, and with its corners between the dots.
+    const corners = [-3.3, -3.1, 131.7, 7.9, 133.3, 130.2, -2.2, 131.9];
+    const of = (...n: number[]) =>
+      n.flatMap((k) => [corners[k * 2], corners[k * 2 + 1]]) as number[];
+    const part = {
+      ...{ from: { x: 0, y: 0 }, spots: new Float32Array(0), spotKind: new Uint8Array(0) },
+      ...{ plants: new Float32Array(0), plantKind: new Uint8Array(0) },
+      ground: Float32Array.from([...of(0, 1, 2), ...of(0, 2, 3)]),
+      soil: Uint8Array.from([2, 2]),
+      clear: new Uint8Array(6).fill(255),
+    };
+    const pixels = pixelsOf(part, { x0: 0, y0: 16, side: 64, sharp: 4 });
+    expect(
+      new Set(Array.from({ length: 256 * 256 }, (_, p) => colourAt(pixels, p % 256, p >> 8))),
+    ).toEqual(new Set([INKS.grass]));
+    // And deep in the jungle every pixel has something in it, up to the last one of a square.
+    const inland = pixelsOf(fresh().flat({ level: 3, i: 0, j: 0 }), {
+      ...{ x0: 0, y0: 0, side: 1024, sharp: 0.25 },
+    });
+    expect(inland.filter((_, n) => n % 4 === 3).every((clear) => clear === 255)).toBe(true);
   });
 
   test("makes one square in a picture at most, those of the city first, and is whole in the end", () => {
@@ -228,6 +236,9 @@ describe("the jungle on the map", () => {
     expect(alone.x1).toBeLessThan(middle.x - reach);
     const squares = new Squares(city, [test]);
     for (let n = 0; n < 60 && paints(squares, test, [0, 0], 0.5); n++);
-    expect(laid.map(({ sheet }) => sheet.at(13, 7))).toContain(COLOURS.grass);
+    const colours = laid.flatMap(({ sheet }) =>
+      sheet.pixels ? [colourAt(sheet.pixels, 9, 9)] : [],
+    );
+    expect(colours).toContain(INKS.grass);
   });
 });
