@@ -284,9 +284,8 @@ export class CityView implements Viewed {
     for (const step of stepsOf(city)) this.add(step);
   }
 
-  /** The whole map fits on the screen. */
-  showAll() {
-    const { x0, y0, x1, y1 } = this.bounds;
+  /** The whole map fits on the screen, or all that lies in here. */
+  showAll({ x0, y0, x1, y1 }: Bounds = this.bounds) {
     const wide = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     this.camera = {
       x: (x0 + x1) / 2,

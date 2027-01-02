@@ -47,7 +47,8 @@ describe("the newest of everything", () => {
     await page.types(SEED, "a");
     await page.types(SEED, "ab");
     await page.presses("Regenerate (1)", ".cod-file");
-    expect(page.worker.job).toEqual({ make: { ...SMALL, seed: "ab" }, with: "lists" });
+    const make = { ...SMALL, seed: "ab" };
+    expect(page.worker.job).toEqual({ make, with: "lists", rough: true });
   });
   test("the icons on the map hear of a trip, and of the spots of the score", async () => {
     const draws = vi.spyOn(Icons.prototype, "draw");

@@ -29,14 +29,21 @@ const LIVE = ".cod-head .cod-check input";
 describe("a link opens", () => {
   test("part by part, and only then there is something to do", async () => {
     await opens();
-    expect(page.worker.job).toEqual({ make: fromQuery(linkOf()).settings, with: "lists" });
+    const { settings } = fromQuery(linkOf());
+    expect(page.worker.job).toEqual({ make: settings, with: "lists", rough: true });
     expect(status()).toBe("Drawing the coast");
     const camera = { ...page.view.camera };
+    // The rough coast: no bridges and no hills yet, and that is no step further.
     await page.worker.hands(1);
-    expect(status()).toBe("Laying the roads");
-    expect(page.the<HTMLProgressElement>("progress").value).toBeCloseTo(1 / 3);
+    expect(page.view.laid.coasts).toHaveLength(1);
+    expect(status()).toBe("Drawing the coast");
+    expect(page.the<HTMLProgressElement>("progress").value).toBe(0);
     // No spot in the link, so all of it is on the screen from the first part on.
     expect(page.view.camera).not.toEqual(camera);
+    await page.worker.hands(1);
+    expect(page.view.laid.coasts).toHaveLength(1);
+    expect(status()).toBe("Laying the roads");
+    expect(page.the<HTMLProgressElement>("progress").value).toBeCloseTo(1 / 3);
     await page.worker.hands(1);
     expect(status()).toBe("Building island 1");
     expect(page.the(".cod-names").children.length).toBe(page.view.labels.length);
@@ -52,6 +59,37 @@ describe("a link opens", () => {
     await page.waits(350);
     expect(page.news()).toContain("same address");
     expect(fromQuery(location.search).code).toBe(page.view.city?.code);
+  });
+  // With an island that no bridge goes to: that one comes with the exact coasts.
+  const FAR = linkOf({ "nature-island": true });
+  test.each(["they wait", "they press All"])(
+    "the exact coasts fit on the screen too, when %s",
+    async (what) => {
+      await opens(FAR);
+      await page.worker.hands(1);
+      const { bounds, camera } = page.view;
+      const rough = { ...camera };
+      // With some room for it already, so the map does not jump far when it comes.
+      expect(rough.height).toBeGreaterThan((bounds.y1 - bounds.y0) * 1.12 + 1900);
+      if (what === "they press All") {
+        await page.presses("All");
+        expect(page.view.camera.height).toBeLessThan(rough.height);
+      }
+      await page.worker.hands(1);
+      expect(page.view.laid.coasts).toHaveLength(2);
+      expect(page.view.camera).not.toEqual(rough);
+      const exact = { ...page.view.camera };
+      page.view.showAll();
+      expect(page.view.camera).toEqual(exact);
+    },
+  );
+  test("they move over the rough coasts: then the camera stays where they went", async () => {
+    await opens(FAR);
+    await page.worker.hands(1);
+    const own = { x: 12, y: 34, height: 560 };
+    page.view.camera = { ...own };
+    await page.worker.hands();
+    expect(page.view.camera).toEqual(own);
   });
   test("at its own spot", async () => {
     await opens(linkOf({ "view-x": 40, "view-y": -30, "view-height": 300 }));

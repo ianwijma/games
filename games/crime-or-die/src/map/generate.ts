@@ -1,6 +1,6 @@
 /** The map maker: settings in, city out. The same settings always give exactly the same city. */
 import { Code } from "./code";
-import { layIslands, makeWarp } from "./islands";
+import { coastOf, layIslands, makeWarp, placeIslands } from "./islands";
 import { buildLots } from "./lots";
 import { hash, hashText } from "./num";
 import { layReserve, reserveGround } from "./reserve";
@@ -8,6 +8,7 @@ import { layRich, richGround } from "./richisland";
 import { layRough, roughGround } from "./rough";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
+import { FLAT } from "./terrain";
 import { CAR_WIDTH, THINGS } from "./things";
 import type { City, Coast, Ground, Island, Step, Widths } from "./types";
 
@@ -24,8 +25,9 @@ function seedOf(settings: Settings, step: string): number {
 /**
  * Hands out each part of the city as soon as it is ready, so it can be drawn while it grows. What it
  * hands out with `built` is no longer used here, so that can be given away instead of copied.
+ * `rough`: also hands out the coasts as soon as the islands have a place, as one step before all others. The city is the same with it.
  */
-export function* generate(settings: Settings): Generator<Step, void> {
+export function* generate(settings: Settings, { rough = false } = {}): Generator<Step, void> {
   const widths: Widths = [
     0,
     numberOf(settings, "highway-width"),
@@ -42,11 +44,18 @@ export function* generate(settings: Settings): Generator<Step, void> {
     streets: seedOf(settings, "streets"),
     transit: seedOf(settings, "transit"),
   };
+  const bent = makeWarp(settings, coastSeed);
+  const placed = placeIslands(settings, coastSeed);
+  if (rough) {
+    const coasts = placed.plans.map((plan) => coastOf(plan, bent, widths));
+    yield { type: "coast", coasts, bridges: [], terrain: FLAT, widths, pavement, rough };
+  }
   const layout = layIslands(
     settings,
     { coast: coastSeed, roads: seeds.roads, hills: seedOf(settings, "hills") },
-    makeWarp(settings, coastSeed),
+    bent,
     widths,
+    placed,
   );
   const { plans, coasts, bridges, whole: terrain } = layout;
   const code = new Code();
