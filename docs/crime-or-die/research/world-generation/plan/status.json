@@ -1,11 +1,12 @@
 {
   "updated": "2027-01-03",
   "tasks": {
-    "version": { "status": "review", "pr": "https://github.com/ianwijma/games/pull/755" },
+    "version": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/755" },
     "nearby": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/758" },
     "helper": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/751" },
+    "file": { "status": "building" },
     "middle": { "status": "done", "pr": "https://github.com/ianwijma/games/pull/760" },
-    "freeze": { "status": "building", "pr": "https://github.com/ianwijma/games/pull/757" },
+    "freeze": { "status": "building", "pr": "https://github.com/ianwijma/games/pull/763" },
     "pieces": { "status": "building" },
     "towns": { "status": "building" }
   }

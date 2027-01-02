@@ -98,12 +98,12 @@ What a finished task leaves for the next ones.
 
 ## Who has which files
 
-- **M1:** `map/link.ts`, the start of a level file, and who reads the version. A world of another release opens in the city of this release,
-  with a warning: decisions 9 to 11. Links from 13 to 18 stay readable. Its part in `room/Board.tsx` comes after 2.
+- **M1:** done. A world of another release opens in the city of this release, with a warning: decisions 9 to 11.
 - **1:** done. `traffic/works.ts` is with 5 now.
 - **2:** done. `room/helper.ts` owns the worker.
-- **3, and then 4:** `room/levels.ts`, and how `room/game.ts` gets its city. After 2.
-- **5:** `draw/view*.ts` without `viewlands.ts`, `traffic/`, `map/quays.ts`, `room/cityworker.ts` and `maker/studio.tsx`.
+- **3, and then 4:** `room/levels.ts`, `room/keptcity.ts`, and how `room/game.ts` gets its city. They come to `room/Board.tsx` after 5f.
+- **5:** `draw/view*.ts` without `viewlands.ts`, `traffic/`, `map/quays.ts`, `room/cityworker.ts`, `room/page.ts`, `room/Board.tsx` and
+  `maker/studio.tsx`.
 - **6:** done. What a land is, and who draws it: [lands.md](../../lands.md).
 - **7:** `draw/viewlands.ts`, `map/land.ts`, `map/lands.ts` and a folder for lands. It comes to the worker and the map maker after 5f. The city
   maker stays as it is.
