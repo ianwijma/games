@@ -2,7 +2,7 @@
  * All fire on the ground, in one list: of bottles, of the floor of a shop, and what is seen of that from the street. Trees that burn and the
  * water are in `features/fire/wire.ts`.
  */
-import { OUTSIDE, type Pool } from "../../play/flying";
+import { isBottle, OUTSIDE, type Pool } from "../../play/flying";
 import { isHall } from "../../shops/company";
 import type { Around } from "../around";
 import type { Hearing, Host, PageHost, WirePart } from "../part";
@@ -62,35 +62,50 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
     ...[...smokes, ...walls].map((p) => ({ ...p, left: 7, wide: 1, mine: false })),
   ];
 }
-/** Metres between what two messages say of one fire, for on the deck of a ship it moves a bit. And seconds that it can seem to burn longer. */
-const [SAME, LONGER] = [1, 0.5];
+/** When the fire of a bottle goes out, in seconds on the clock of the city, as the last message said it. */
+const goesOut = new WeakMap<Pool, number>();
+/** Metres between what two messages say of one bottle, for on the deck of a ship it moves a bit. And seconds, for they come rounded. */
+const [SAME, ROUNDED] = [1, 0.1];
 /**
- * Of the fires they know: the one that this is too, or none. How long it still burns tells two of them on one spot apart. And a fire only
- * burns down, so one that just began is none of them, also when it is in front of an old one in the list.
+ * Which bottles of this message burn here already, and as what. Water puts one out sooner than it said, but it never burns longer: so one
+ * that broke later is none of those. What fits best goes first, because the closest are in front in a message, and that can be a new one.
  */
-function knownAs(known: ReadonlySet<Pool>, p: Pool): Pool | undefined {
-  const isOne = (o: Pool) =>
-    o.shop === p.shop &&
-    o.behind === p.behind &&
-    p.left < o.left + LONGER &&
-    Math.abs(o.h - p.h) < SAME &&
-    Math.hypot(o.x - p.x, o.y - p.y) < SAME;
-  const ago = (o: Pool) => Math.abs(o.left - p.left);
-  return [...known].filter(isOne).sort((a, b) => ago(a) - ago(b))[0];
+function burnAlready(here: readonly Pool[], now: readonly Pool[], t: number): Map<Pool, Pool> {
+  const pairs: { old: Pool; p: Pool; off: number }[] = [];
+  const bottles = now.filter(isBottle);
+  for (const old of here) {
+    const end = goesOut.get(old);
+    if (end === undefined) continue;
+    for (const p of bottles) {
+      const longer = t + p.left - end;
+      const far = Math.hypot(p.x - old.x, p.y - old.y, p.h - old.h);
+      if (longer < ROUNDED && far < SAME) pairs.push({ old, p, off: Math.abs(longer) + far });
+    }
+  }
+  const out = new Map<Pool, Pool>();
+  const taken = new Set<Pool>();
+  for (const { old, p } of pairs.sort((a, b) => a.off - b.off)) {
+    if (out.has(p) || taken.has(old)) continue;
+    out.set(p, old);
+    taken.add(old);
+  }
+  return out;
 }
 /** Fire on the street, or in the shop they are in. Whatever came down there is gone then. */
 function hearPools({ me, systems }: PageHost, list: Near["pools"], hearing: Hearing) {
   const shop = me?.shop ?? 0;
   const { shells } = systems;
   const { pools } = shells;
-  // One that burns on stays the same thing: who listens hears a bottle break for every new one (issue 693).
-  const known = new Set<Pool>(pools);
-  const burns = list.map(({ mine, ...p }) => {
-    const now = { ...hearing.onDeck(p), by: mine ? me : null, shop };
-    const old = knownAs(known, now);
-    if (!old) return now;
-    known.delete(old);
-    return Object.assign(old, now);
+  const now = list.map(({ mine, ...p }): Pool => {
+    return { ...hearing.onDeck(p), by: mine ? me : null, shop };
+  });
+  // A bottle that burns on stays the same thing: who listens hears one break for every new one (issue 693).
+  const already = burnAlready(pools, now, hearing.t);
+  const burns = now.map((p) => {
+    const old = already.get(p);
+    const one = old ? Object.assign(old, p) : p;
+    if (isBottle(one)) goesOut.set(one, hearing.t + one.left);
+    return one;
   });
   pools.splice(0, pools.length, ...burns);
   for (const p of pools) shells.over(p.x, p.y, 2);

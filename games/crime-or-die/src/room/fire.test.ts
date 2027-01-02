@@ -9,11 +9,13 @@ import { armOf, NONE, numberOfArm } from "../people/arms";
 import { FOLK, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
 import type { Kind } from "../people/look";
-import { POOL, POOL_BURNS } from "../play/flying";
+import { FLAME, POOL, POOL_BURNS, type Pool } from "../play/flying";
 import { testSpot } from "../play/testspot";
 import type { Hearing } from "../sound/part";
 import type { Walker } from "../traffic/walker";
+import type { PageHost } from "./part";
 import { type Page, TestRoom } from "./testroom";
+import { POOLS } from "./wire/pools";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -224,6 +226,46 @@ describe("a molotov", () => {
     room.run(1.5, looks);
     expect((pages[1] as Page).mirror.systems.shells.pools).toHaveLength(1);
     expect(broke()).toEqual([1, 0]);
+  });
+  /** A page with nothing but fires, and what burns there after a message that left at `t`. The closest ones are in front. */
+  function hearing() {
+    const pools: Pool[] = [];
+    const me = { shop: 0 };
+    const page = { me, systems: { shells: { pools, over: () => {} } } } as unknown as PageHost;
+    const hears = (t: number, ...told: [x: number, left: number, wide?: number][]) => {
+      const near = told.map(([x, left, wide = POOL]) => {
+        return { x, y: 0, h: 0, left, wide, mine: false };
+      });
+      POOLS.hear(page, { pools: near }, { t, onDeck: (o) => o });
+      return [...pools];
+    };
+    return { me, hears };
+  }
+  test("stays the same thing on a page, also when a new one lands in front of it (issue 693)", () => {
+    for (const later of [0.11, 1.5]) {
+      const { hears } = hearing();
+      const [old] = hears(0, [10, 6.83]);
+      const [fresh, still] = hears(later, [9.5, 6.94], [10, 6.83 - later]);
+      expect(still, `${later}`).toBe(old);
+      expect(fresh, `${later}`).not.toBe(old);
+    }
+    const { hears } = hearing();
+    const [near, far] = hears(0, [9.4, 6.5], [10, 5]);
+    const all = hears(0.1, [9, 6.94], [9.4, 6.4], [10, 4.9]);
+    expect(all[1]).toBe(near);
+    expect(all[2]).toBe(far);
+    expect([near, far]).not.toContain(all[0]);
+  });
+  test("is another thing than a floor that burns there, and water does not make it new (issue 693)", () => {
+    const { me, hears } = hearing();
+    const [floor] = hears(0, [10, 7, FLAME]);
+    const [bottle] = hears(0.06, [9.5, 6.94], [10, 7, FLAME]);
+    expect(bottle).not.toBe(floor);
+    expect(hears(0.12, [9.5, 6.55])[0]).toBe(bottle);
+    // Nor does the door of a shop that they walk in by, when it is seen from both sides.
+    me.shop = 3;
+    expect(hears(0.18, [9.5, 6.5])[0]).toBe(bottle);
+    expect(bottle?.shop).toBe(3);
   });
 
   test("somebody in it runs around on fire, and goes down", () => {

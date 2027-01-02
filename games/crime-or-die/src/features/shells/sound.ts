@@ -1,5 +1,5 @@
 /** What flies: when it leaves, when it comes down and lies there, and when a bottle breaks. */
-import { POOL_BURNS, type Pool } from "../../play/flying";
+import { isBottle, POOL_BURNS, type Pool } from "../../play/flying";
 import type { SoundName } from "../../sound/bank";
 import { from, REACH } from "../../sound/ears/say";
 import type { Ear } from "../../sound/part";
@@ -37,8 +37,8 @@ export const shells = (): Ear => {
         if (known.has(p)) continue;
         known.add(p);
         // What burns for a while already broke before they came close.
-        const bottle = p.wide > 2 && p.shop === shop && p.left > POOL_BURNS - FRESH;
-        if (bottle && !first) from(at, "molotov", p, REACH.crash, 1, true);
+        const breaks = isBottle(p) && p.shop === shop && p.left > POOL_BURNS - FRESH;
+        if (breaks && !first) from(at, "molotov", p, REACH.crash, 1, true);
       }
     },
   };
