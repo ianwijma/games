@@ -153,10 +153,13 @@ describe("the cities a device keeps", () => {
   describe("the one that the lobby shows", () => {
     const whole = withQuays(city);
     const shown = (seed: string) => keepShown({ ...settings, seed }, whole, goesOn, BUILD);
+    const eight = Array.from({ length: MOST_LEVELS }, (_, k) => `${k}`);
+    /** Which of these seeds are here. */
     const names = async () => {
       const found: string[] = [];
-      for (const seed of ["a", "b", "old", ...Array.from({ length: MOST_LEVELS }, (_, k) => `${k}`)])
+      for (const seed of ["a", "b", "old", ...eight]) {
         if (await keptLevel(madeBy({ ...settings, seed }, BUILD))) found.push(seed);
+      }
       return found;
     };
     const plays = (seed: string) => keepLevel(madeBy({ ...settings, seed }, BUILD), small(1));
@@ -168,9 +171,8 @@ describe("the cities a device keeps", () => {
       expect(kept.harbours).toEqual(harboursOf(whole));
     });
     test("has one place, and pushes out none that they played in", async () => {
-      for (let k = 0; k < MOST_LEVELS; k++) await plays(`${k}`);
+      for (const seed of eight) await plays(seed);
       for (const seed of ["a", "b"]) expect(await shown(seed)).toBe(true);
-      const eight = Array.from({ length: MOST_LEVELS }, (_, k) => `${k}`);
       expect(await names()).toEqual(["b", ...eight]);
     });
     test("becomes one of those when they play in it, as it is and not made again", async () => {
@@ -184,7 +186,7 @@ describe("the cities a device keeps", () => {
       expect(await names()).toEqual(["a", "old"]);
       expect(must(await keptCity(settings, BUILD)).harbours).toEqual(harboursOf(whole));
       // And it counts as one of the eight: the last one goes when there are so many newer ones.
-      for (let k = 0; k < MOST_LEVELS; k++) await plays(`${k}`);
+      for (const seed of eight) await plays(seed);
       expect(await names()).not.toContain("old");
     });
     test("is not kept when nobody waits for it, without a name for this code, or when it cannot be packed", async () => {

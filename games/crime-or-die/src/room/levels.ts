@@ -38,9 +38,11 @@ interface Row {
  * Two settings that make the same city have the same name. How you look at it is not in there. It is a map link too, with only what makes
  * that city.
  */
-export const cityName = (settings: Settings): string => toQuery(mapPart(settings), { changedOnly: true });
+export const cityName = (settings: Settings): string =>
+  toQuery(mapPart(settings), { changedOnly: true });
 /** What the file of a city is filed under. */
-export const madeBy = (settings: Settings, build: string): string => `${build} ${cityName(settings)}`;
+export const madeBy = (settings: Settings, build: string): string =>
+  `${build} ${cityName(settings)}`;
 
 const done = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {

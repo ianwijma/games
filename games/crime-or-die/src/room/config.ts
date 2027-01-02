@@ -110,7 +110,11 @@ export const newSettings = (config: unknown, seed: number): Settings =>
  */
 export function mapAtStart(config: unknown): string | null {
   const tidy = tidyConfig(config);
-  return tidy.seed === "" ? null : toQuery(settingsOf(tidy, () => 0), { changedOnly: true });
+  if (tidy.seed === "") return null;
+  return toQuery(
+    settingsOf(tidy, () => 0),
+    { changedOnly: true },
+  );
 }
 
 /** The other way round: which map and seed these settings are, for the lobby. */

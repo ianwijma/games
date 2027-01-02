@@ -80,6 +80,7 @@ test("its file is kept for Start: that goes on when the lobby goes, and stops fo
   // Start: the game comes in the place of the lobby.
   await page.changes(null);
   expect(page.news()).not.toContain("drops the job");
+  await page.worker.says({ over: true });
 });
 test("Start while it is still made: nobody waits for that one any more", async () => {
   await page.opens(shows(configOf("a")), toQuery(SMALL));

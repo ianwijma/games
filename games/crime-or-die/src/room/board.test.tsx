@@ -674,7 +674,7 @@ describe("when they come in late, and when two things want the screen at once", 
     await shows(headOf({ run: runOf(night) }));
     expect(parts().map).toContain("p.cod-room-rule “Day 2 done”");
     makes = "nothing";
-    const map = `${toQuery({ ...defaults(), ...PLAIN })}&n=1`;
+    const map = toQuery({ ...defaults(), ...PLAIN, seed: "the next one" });
     draws({ ...now.head, map } as Head, now.also);
     expect(parts()).toEqual({ map: [], over: ["div.cod-room-wait “Building the city”"] });
   });
