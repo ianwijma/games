@@ -347,6 +347,202 @@ describe("before a train", () => {
     expect(car.damage - damage).toBeLessThan(25);
   });
 
+  /**
+   * A car that rolls into the side of one, past its nose, at so many metres per second: what that does to it until it is clear of it.
+   * `slant`: how much of that it goes along with the train, or against it.
+   */
+  const intoSide = (speed: number, slant = 0, later = 0) => {
+    const { x, y, time, train } = passes();
+    const v = Math.hypot(train.vx, train.vy);
+    const [ux, uy] = [train.vx / v, train.vy / v];
+    const [along, at] = [slant * speed, 7];
+    const car = {
+      ...{ x: x - uy * at, y: y + ux * at, h: -5, vh: 0, spin: 0, damage: 0 },
+      ...{ vx: uy * speed + ux * along, vy: -ux * speed + uy * along },
+      ...{ long: 4.4, wide: 1.9, mass: 1300 },
+    } as unknown as Loose;
+    car.dir = Math.atan2(car.vy, car.vx);
+    const blows: number[] = [];
+    let touched = 0;
+    for (let t = 0; t < 2; t += STEP) {
+      car.x += car.vx * STEP;
+      car.y += car.vy * STEP;
+      // It is there when the front of the train is about forty metres past.
+      const now = time + 1.1 + later - (at - 3.5) / speed + t;
+      const { damage } = car;
+      const hard = takesAlong(rides, car, now);
+      if (hard > 0) blows.push(hard);
+      if (car.damage > damage) touched++;
+    }
+    const aside = (car.y - y) * ux - (car.x - x) * uy;
+    return { car, blows, touched, aside, v, goes: car.vx * ux + car.vy * uy };
+  };
+
+  test("its side is a wall: only how fast they drive into it counts, and it scrapes (feedback 363)", () => {
+    for (const [speed, least, most] of [
+      [3, 0, 6],
+      [8, 5, 20],
+      [15, 40, 65],
+    ] as const) {
+      const { car, blows, touched, aside, v, goes } = intoSide(speed);
+      expect(touched, `${speed}`).toBeGreaterThan(0);
+      // One blow, as hard as they drove into it. The rest is scraping.
+      expect(blows, `${speed}`).toEqual([expect.closeTo(speed, 3)]);
+      expect(car.damage, `${speed}`).toBeGreaterThan(least);
+      expect(car.damage, `${speed}`).toBeLessThan(most);
+      // Off it again, on the side where they came from, and not thrown along with it.
+      expect(aside, `${speed}`).toBeGreaterThan(3);
+      expect(goes, `${speed}`).toBeGreaterThan(0);
+      expect(goes, `${speed}`).toBeLessThan(v / 2);
+      expect(Math.abs(car.spin), `${speed}`).toBeLessThan(3);
+    }
+    // At a slant too, with the train and against it, and at every moment: the edge of a train is not quite straight.
+    for (const slant of [0, 1, -1]) {
+      for (let later = 0; later < 0.12; later += 0.01) {
+        const { damage } = intoSide(8, slant, later).car;
+        expect(damage, `${slant}, ${later.toFixed(2)} s later`).toBeLessThan(25);
+      }
+    }
+  });
+
+  test("its nose is not: who stands there is wrecked, also close to the edge of the track (feedback 363)", () => {
+    const { x, y, time, train } = passes();
+    const v = Math.hypot(train.vx, train.vy);
+    for (const off of [0, 0.8, -0.8]) {
+      const car = {
+        ...{ x: x - (train.vy / v) * off, y: y + (train.vx / v) * off, h: -5, dir: 0.3 },
+        ...{ vx: 0, vy: 0, vh: 0, spin: 0, long: 4.4, wide: 1.9, mass: 1300, damage: 0 },
+      } as unknown as Loose;
+      let hard = 0;
+      for (let t = time - 0.5; hard === 0 && t < time + 1; t += STEP) {
+        hard = takesAlong(rides, car, t);
+      }
+      expect(hard, `${off}`).toBeCloseTo(v, 0);
+      expect(car.damage, `${off}`).toBe(100);
+    }
+  });
+
+  test("its edge is straight, so its nose does not miss who drives right past it (feedback 363)", () => {
+    const { x, y, time, train } = passes();
+    const v = Math.hypot(train.vx, train.vy);
+    const [ux, uy] = [train.vx / v, train.vy / v];
+    for (const side of [1.78, -1.78]) {
+      const beside = (along: number, t: number) =>
+        trainAt(rides, x + ux * along - uy * side, y + uy * along + ux * side, -5, t);
+      for (let along = -1.5; along < 1.5; along += 0.05) {
+        expect(beside(along, time + 1), `${side}, ${along.toFixed(2)}`).not.toBeNull();
+      }
+      // It is no wider than it was.
+      const wider = trainAt(rides, x - uy * side * 1.03, y + ux * side * 1.03, -5, time + 1);
+      expect(wider, `${side}`).toBeNull();
+      // Against it at seventy, and every time the clock is somewhere else between two steps.
+      for (let late = 0; late < STEP; late += STEP / 20) {
+        const car = {
+          ...{ x: 0, y: 0, h: -5, dir: Math.atan2(-uy, -ux), vx: -ux * 20, vy: -uy * 20 },
+          ...{ vh: 0, spin: 0, long: 4.4, wide: 1.9, mass: 1300, damage: 0 },
+        } as unknown as Loose;
+        let hard = 0;
+        for (let t = time - 0.3 + late; car.damage === 0 && t < time + 0.5; t += STEP) {
+          const along = -20 * (t - time);
+          Object.assign(car, { x: x + ux * along - uy * side, y: y + uy * along + ux * side });
+          hard = takesAlong(rides, car, t);
+        }
+        expect(hard, `${side}, ${late.toFixed(4)} s later`).toBeGreaterThan(v + 19);
+      }
+    }
+  });
+
+  test("what is its nose and what its side is the same however fast they go, and wherever they come from (feedback 363)", () => {
+    /** A straight train of eighty metres that goes to the right, so fast. Its front is at 0 when the clock is. */
+    const straight = (v: number) => ({
+      over: (x: number, y: number, now: number) => {
+        // With a round end, as the real ones.
+        const ahead = x - v * now;
+        const beside = Math.hypot(Math.max(0, ahead, -80 - ahead), y) < 1.75;
+        return beside ? { x: Math.min(x, v * now), y: 0, vx: v, vy: 0, high: -5 } : null;
+      },
+    });
+    /** Drives on from there until they touch. The blow, and whether it was thrown along with the train. */
+    const meets = (v: number, from: [number, number], goes: [number, number], late: number) => {
+      const car = {
+        ...{ x: from[0], y: from[1], h: -5, dir: Math.atan2(goes[1], goes[0] || 1e-9) },
+        ...{ vx: goes[0], vy: goes[1], vh: 0, spin: 0, damage: 0 },
+        ...{ long: 4.4, wide: 1.9, mass: 1300 },
+      } as unknown as Loose;
+      for (let t = late; t < 12; t += STEP) {
+        const hard = takesAlong(straight(v) as never, car, t);
+        // Its nose takes them along, a bit faster than it goes itself.
+        if (hard > 0) return { hard, isNose: Math.abs(car.vx - v * 1.08) < 1e-6 };
+        car.x += car.vx * STEP;
+        car.y += car.vy * STEP;
+      }
+      return null;
+    };
+    for (let late = 0; late < STEP; late += STEP / 5) {
+      for (const v of [2, 5, 15, 37]) {
+        const what = `${v} m/s, ${late.toFixed(4)} s`;
+        // Head on, at every speed, also when they are not quite in the middle of the track.
+        for (const own of [0, 5, 18]) {
+          for (const y of [0, 1]) {
+            const far = (v + own) * 1.5;
+            const blow = meets(v, [far + 4, y], [-own, 0], late);
+            if (v + own > 2.5) {
+              expect(blow?.isNose, `head on at ${own}, ${what}`).toBe(true);
+              expect(blow?.hard, `head on at ${own}, ${what}`).toBeCloseTo(v + own, 6);
+            }
+          }
+        }
+        // It catches up with who drives the same way, and who drives into the back of it is no better off.
+        if (v > 10) {
+          expect(meets(v, [20, 0], [v - 8, 0], late)?.isNose, `from behind, ${what}`).toBe(true);
+        }
+        expect(meets(v, [-100, 0], [v + 9, 0], late)?.isNose, `into its back, ${what}`).toBe(true);
+        // Faster than the train, and then across right in front of it: the round of its nose clips them, half a metre ahead of its side.
+        const [far, aside] = [18, 8];
+        const dir = Math.atan2(-aside, v + far);
+        const until = (9 + Math.sin(dir) * 1.848 - 1.68) / aside;
+        const across = meets(
+          v,
+          [0.5 - Math.cos(dir) * 1.848 - far * until, 9],
+          [v + far, -aside],
+          late,
+        );
+        expect(across?.isNose, `across its nose, ${what}`).toBe(true);
+        // Into its side, straight on and at a slant, halfway along it.
+        for (const own of [5, 12]) {
+          for (const slant of [0, 0.7, -0.7]) {
+            const [ax, ay] = [own * slant, -own];
+            const blow = meets(v, [-40 + (v - ax) * (6 / own), 9], [ax, ay], late);
+            expect(blow?.isNose, `side at ${own}, slant ${slant}, ${what}`).toBe(false);
+            expect(blow?.hard, `side at ${own}, slant ${slant}, ${what}`).toBeCloseTo(own, 6);
+          }
+        }
+      }
+    }
+  });
+
+  test("its side is its side in a curve too, also for who drives along with it (feedback 363)", () => {
+    /** One of eighty metres on a round track of 200 metres, at 37 metres per second. Its front is at (200, 0) when the clock is at 0. */
+    const [wide, v] = [200, 37];
+    const round = {
+      over: (x: number, y: number, now: number) => {
+        const behind = v * now - Math.atan2(y, x) * wide;
+        if (Math.abs(Math.hypot(x, y) - wide) > 1.75 || behind < 0 || behind > 80) return null;
+        const [ux, uy] = [x / Math.hypot(x, y), y / Math.hypot(x, y)];
+        return { x: ux * wide, y: uy * wide, vx: -uy * v, vy: ux * v, high: -5 };
+      },
+    };
+    for (const along of [v, v - 2, v + 2, 12, 0]) {
+      const car = {
+        // On the outside of the curve, halfway along it, and into it at eight metres per second.
+        ...{ x: wide + 1.7, y: 0, h: -5, dir: Math.PI / 2, vx: -8, vy: along, vh: 0, spin: 0 },
+        ...{ long: 4.4, wide: 1.9, mass: 1300, damage: 0 },
+      } as unknown as Loose;
+      expect(takesAlong(round as never, car, 40 / v), `${along}`).toBeCloseTo(8, 6);
+      expect(car.damage, `${along}`).toBeLessThan(20);
+    }
+  });
+
   test("nobody is there when no train is", () => {
     const { x, y } = passes();
     const quiet = Array.from({ length: 900 }, (_, t) => trainAt(rides, x, y, -5, t)).filter(
