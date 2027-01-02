@@ -3,22 +3,21 @@
 /** Milliseconds of one slice. With one bite that takes longer than usual it is still no more than one picture or two. */
 const SLICE = 8;
 
-interface Work {
-  work: Generator<void>;
-  then: () => void;
-}
-
 /** One piece of work after the other, in the order in which they came in. */
 export class Slices {
-  private waiting: Work[] = [];
+  /** Each with its `then` at the end of it. */
+  private waiting: Generator<void>[] = [];
   private turns: MessageChannel | null = null;
 
   /**
-   * Does all of this work after what was there already, and then calls `then`. With nothing before it the first slice comes right away, so
-   * what is short is done when this comes back.
+   * Does all of this work after what was there already, and then calls `then` with what came out. With nothing before it the first slice
+   * comes right away, so what is short is done when this comes back.
    */
-  add(work: Generator<void>, then: () => void = () => {}) {
-    this.waiting.push({ work, then });
+  add<T>(work: Generator<void, T>, then: (made: T) => void = () => {}) {
+    const all = (function* () {
+      then(yield* work);
+    })();
+    this.waiting.push(all);
     if (this.waiting.length === 1) this.slice();
   }
 
@@ -34,10 +33,9 @@ export class Slices {
     const { waiting } = this;
     try {
       for (let now = waiting[0]; now; now = waiting[0]) {
-        if (now.work.next().done) {
-          // First its `then`: what that adds comes behind all the others.
-          now.then();
-          // It can have stopped everything, and begun with something else.
+        // It leaves the list only after its `then`: what that adds comes behind all the others.
+        if (now.next().done) {
+          // That can have stopped everything, and begun with something else.
           if (this.waiting !== waiting) return;
           waiting.shift();
         }

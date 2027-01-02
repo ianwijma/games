@@ -125,6 +125,50 @@ describe("a picture", () => {
     Object.assign(view.canvas, { clientHeight });
   });
 
+  test("comes once the card has all its programs, and nobody waits for that", async () => {
+    const card = new Card();
+    const { gl } = card;
+    let done = false;
+    /** What somebody asked about a program before it was there: then a real card makes the page wait. */
+    const early: unknown[] = [];
+    const isLinked = gl.getProgramParameter.bind(gl);
+    Object.assign(gl, {
+      getExtension: (name: string) =>
+        name === "KHR_parallel_shader_compile" ? { COMPLETION_STATUS_KHR: "done" } : null,
+      getProgramParameter: (p: WebGLProgram, what: unknown) => {
+        if (what === "done") return done;
+        if (!done) early.push(what);
+        return isLinked(p, what as number);
+      },
+    });
+    const view = new CityView(canvasOn(card, 640, 360));
+    const isDrawn = () => {
+      card.clear();
+      view.draw(studio.now * 1000);
+      return card.read().length > 1;
+    };
+    let can = false;
+    const wait = view.canDraw().then(() => {
+      can = true;
+    });
+    await new Promise((next) => setTimeout(next, 40));
+    expect([isDrawn(), can, early]).toEqual([false, false, []]);
+    done = true;
+    await wait;
+    expect(isDrawn()).toBe(true);
+    // After the card lost everything it makes them all again.
+    done = false;
+    view.revive();
+    expect([isDrawn(), early]).toEqual([false, []]);
+    done = true;
+    expect(isDrawn()).toBe(true);
+    // A card that cannot make one of them says so to who waits for it.
+    Object.assign(gl, { getProgramParameter: (_: unknown, what: unknown) => what === "done" });
+    view.revive();
+    await expect(view.canDraw()).rejects.toThrow(/^Shader: /);
+    view.clear();
+  });
+
   test("is there while the city still comes in, part by part", () => {
     // Always at the same time, whatever played before.
     studio.over(0, 0, 100, NOBODY);

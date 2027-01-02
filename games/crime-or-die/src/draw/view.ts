@@ -146,7 +146,18 @@ export class CityView implements Viewed {
    * pictures of `sprites.ts`: called straight from there, the guard of the structure is red.
    */
   setUp() {
+    this.ready = false;
     return setUp(this);
+  }
+  private ready = false;
+  /** Whether the card has everything to draw with. Until then there is no picture, and the page goes on. */
+  private isReady(): boolean {
+    this.ready ||= Object.values(this.kit.programs).every((p) => p.isReady());
+    return this.ready;
+  }
+  /** Comes when it can draw. Fails when this card cannot make what it needs for that, and then there never is a picture. */
+  async canDraw() {
+    while (!this.isReady()) await new Promise((next) => setTimeout(next, 30));
   }
 
   /** Gives a mesh that changes every frame what it has to draw now, and from where that counts. */
@@ -332,7 +343,7 @@ export class CityView implements Viewed {
 
   draw(now: number) {
     const { gl, camera } = this;
-    if (gl.isContextLost() || this.canvas.clientHeight === 0) return;
+    if (gl.isContextLost() || this.canvas.clientHeight === 0 || !this.isReady()) return;
     const begun = performance.now();
     this.moment = now / 1000;
     // Who takes the metro sees the floor they are on, and the street again once they are out of it: up the stairs, or put

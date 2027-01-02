@@ -106,20 +106,24 @@ export function Board(props: Props) {
     const el = canvas.current;
     if (!el) return;
     let own: RoomPage;
+    const fails = (error: unknown) =>
+      setProblem(error instanceof Error ? error.message : String(error));
     try {
       own = new RoomPage(el);
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error));
+      fails(error);
       return;
     }
+    own.view.canDraw().catch(fails);
     own.flashes = keptFlashes() ?? own.flashes;
     setPage(own);
     // The browser can take the graphics memory back at any moment. The city is still here, so the game goes
     // on. If that fails: the room is still there after a reload, and so is this player.
     const lost = (e: Event) => e.preventDefault();
-    const restored = () => {
+    const restored = async () => {
       try {
         own.view.revive();
+        await own.view.canDraw();
       } catch {
         window.location.reload();
       }
