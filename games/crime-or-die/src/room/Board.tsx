@@ -176,8 +176,12 @@ export function Board(props: Props) {
       done++;
       setBusy({ text: "Building the city", part: Math.min(1, done / total) });
     };
-    const takes = ({ step, given }: Answer<{ make: Settings }>) => page.add(step, given, isThere);
-    const drop = helper.ask({ make: settings, with: "lists" }, takes, (why) => {
+    const takes = ({ step, given }: Answer<{ make: Settings }>) => {
+      // Rough coasts are only to look at: the city is no part further with them.
+      const isRough = step.type === "coast" && step.rough === true;
+      page.add(step, given, isRough ? () => {} : isThere);
+    };
+    const drop = helper.ask({ make: settings, with: "lists", rough: true }, takes, (why) => {
       // The parts that are still on their way in are of a city that never comes.
       page.drop();
       setProblem(`This device could not make the city: ${why || "it is too big"}.`);
@@ -191,6 +195,19 @@ export function Board(props: Props) {
   useEffect(() => {
     if (page && link && makes !== null) page.looks(link);
   }, [page, link, makes]);
+  // Until it is whole they look at it from above: its coasts first, and then all that comes in. The last of those pictures stays until they are
+  // in the city.
+  const isMade = busy === null;
+  useEffect(() => {
+    if (!page || isMade || other) return;
+    let next = 0;
+    const loop = (now: number) => {
+      next = requestAnimationFrame(loop);
+      page.overlook(now);
+    };
+    next = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(next);
+  }, [page, isMade, other]);
   // It may have to make the next city too, after a night with Random.
   useEffect(() => helper.stay(), []);
 

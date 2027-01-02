@@ -75,7 +75,7 @@ function boxesOf({ start, xy }: PolySet): Float32Array {
   return out;
 }
 /** A line through points that take `stride` numbers each: x, y, and whatever else. */
-function follow(c: CanvasRenderingContext2D, xy: Float32Array, stride: number) {
+export function follow(c: CanvasRenderingContext2D, xy: Float32Array, stride: number) {
   c.beginPath();
   for (let i = 0; i + 1 < xy.length; i += stride) {
     const [x, y] = [xy[i] as number, xy[i + 1] as number];

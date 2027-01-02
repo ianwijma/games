@@ -321,6 +321,20 @@ How: "Keeping cities" below, and the two points after it.
   `map/poly.ts` gives the same answer after a look at a few sides. That is about 0.3 s on the page.
 - **The worker and the page do the same work,** each for itself, at about the same moment.
 
+**Who waits sees the city from above,** every part as it comes in: `RoomPage.overlook`. That was a black screen. Dusk City on 2027-01-03, in Chrome
+on a fast desktop with its graphics card, the built site with a real relay, the middle of five:
+
+| Empty after Start, in seconds               | Before | Now  |
+| ------------------------------------------- | ------ | ---- |
+| The lobby had its city                      | 3.6    | 0.33 |
+| Start at once, so the city still is made    | 5.2    | 0.37 |
+| The lobby had its city, page 4 times slower | 9.7    | 0.47 |
+
+They are in the city no later than before. Once the city is whole nothing is drawn until the first picture in the street, so that one does not wait.
+The small map in the lobby shows the coasts of a new city first too (`draw/coastmap.ts`): after 0.37 s, and that was 1.2.
+
+![Building the city, before and after](mockups/start-from-above.webp)
+
 ## An old city in a new version
 
 A save holds settings, not a map: it is at most 48 KB, and a city is 2.6 MB. A newer map maker can make another
