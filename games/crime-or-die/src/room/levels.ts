@@ -10,6 +10,7 @@ import { type Level, openLevel, packLevel } from "../level/index";
 import { mapPart } from "../level/mapparts";
 import { Assembly, generate } from "../map/generate";
 import { fromQuery, GENERATOR_VERSION, isOurs, toQuery } from "../map/link";
+import { type Harbours, harboursOf, withQuays } from "../map/quays";
 import { BUILD } from "../map/release";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
@@ -26,6 +27,8 @@ interface Row {
   /** How it was made: see `madeBy`. */
   made: string;
   bytes: Bytes;
+  /** What `withQuays` adds to it, so nobody works that out again. It is not in the file, that is also for sharing. Not given: work it out. */
+  harbours?: Harbours;
   /** When it was opened or made last. */
   used: number;
 }
@@ -92,19 +95,20 @@ async function doesIn<T>(
   }
 }
 
-/** The file that is filed under this. */
-export function keptLevel(made: string): Promise<Bytes | null> {
+/** What is filed under this. */
+export function keptLevel(made: string): Promise<Row | null> {
   return inStore("readwrite", async (store) => {
     const row = (await done(store.get(made))) as Row | undefined;
     if (!row) return null;
     store.put({ ...row, used: Date.now() });
-    return row.bytes;
+    return row;
   });
 }
 /** False when the browser did not keep it. */
-export async function keepLevel(made: string, bytes: Bytes): Promise<boolean> {
+export async function keepLevel(made: string, bytes: Bytes, harbours?: Harbours): Promise<boolean> {
   const kept = await inStore("readwrite", async (store) => {
-    await done(store.put({ made, bytes, used: Date.now() } satisfies Row));
+    const row: Row = { made, bytes, used: Date.now(), ...(harbours && { harbours }) };
+    await done(store.put(row));
     // Only the names, the oldest first. All the files together are a lot of memory for a phone.
     const names = await done(store.index("used").getAllKeys());
     for (const old of names.slice(0, Math.max(0, names.length - MOST_LEVELS))) store.delete(old);
@@ -112,17 +116,23 @@ export async function keepLevel(made: string, bytes: Bytes): Promise<boolean> {
   });
   return kept === true;
 }
+/** The city as the map maker made it, and what `withQuays` adds to it. That knows them already for this very city, but not for a copy. */
+export type Kept = Level & { harbours?: Harbours };
 /**
  * The city that this game would make of these settings, when its file is here. Null: make it. `build` is the exact code of the game, null on
  * your own machine: see `map/release.ts`.
  */
-export async function keptCity(settings: Settings, build = BUILD): Promise<Level | null> {
+export async function keptCity(settings: Settings, build = BUILD): Promise<Kept | null> {
   if (build === null) return null;
   const made = madeBy(settings, build);
-  const bytes = await keptLevel(made);
-  if (!bytes) return null;
+  const row = await keptLevel(made);
+  if (!row) return null;
+  const { bytes, harbours } = row;
   try {
-    return await openLevel(bytes);
+    const level = await openLevel(bytes);
+    if (!harbours) return level;
+    withQuays(level.city, harbours);
+    return { ...level, harbours };
   } catch {
     // Broken. Away with it, or it would stand in the way of a whole one.
     await inStore("readwrite", (store) => done(store.delete(made)));
@@ -152,7 +162,9 @@ export async function keepCity(
   if (city?.code !== code) return false;
   const bytes = await packLevel(city, { name: "Crime or Die", settings });
   if (!(await goesOn())) return false;
-  return keepLevel(made, bytes as Bytes);
+  const harbours = harboursOf(withQuays(city)) ?? undefined;
+  if (!(await goesOn())) return false;
+  return keepLevel(made, bytes as Bytes, harbours);
 }
 
 /** Whether another release made the city of this link. Then the same settings are another city now. */

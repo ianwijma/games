@@ -320,8 +320,9 @@ has fewer. By day the cars of the team stand outside.
   Each is filed under how it was made: the exact code of the game (`BUILD` in `map/release.ts`) and the settings of
   the map. So one of another release, or of another push to a preview, is never found. On your own machine nothing
   is kept. The owner's worker (`room/keptcity.ts`) and the helper of every page (`make` in `room/cityworker.ts`) look
-  for the file before they make a city. Who asks the helper gets the same parts either way. Up to 0.8.0 they were
-  filed under their map code, and that list is thrown away once. Saves are not in it.
+  for the file before they make a city. Who asks the helper gets the same parts either way. Beside each file lie its
+  harbours, that are worked out from a finished city. Up to 0.8.0 the files were filed under their map code, and that
+  list is thrown away once. Saves are not in it.
 
 ## Not there yet
 
