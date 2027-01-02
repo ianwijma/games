@@ -51,8 +51,6 @@ export class Visitor implements Guest {
   adrift = { quiet: 0, stamps: 0 };
   /** How many of the small things that are gone they know of. Below zero: they heard nothing yet. */
   sent = -1;
-  /** How many bytes of the file of an old city went to them. */
-  file = 0;
   /** The crane they work or the forklift they drive, and what the town has on it. */
   rig: Rig | null = null;
   load: Loose | null = null;

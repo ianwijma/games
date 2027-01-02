@@ -19,7 +19,9 @@ const writtenIn = (files: Readonly<Record<string, object>>) =>
 test("the order on the page", () => {
   expect(names(BESIDE)).toEqual(["lines", "message", "job call", "night line"]);
   // What only says something is nowhere on the page, so its place says nothing.
-  expect(names(NEWS.filter((p) => p.Show))).toEqual(["notices", "friendly fire"]);
+  expect(names(NEWS.filter((p) => p.Show))).toEqual([
+    ...["notices", "friendly fire", "older world"],
+  ]);
   expect(names(OVER)).toEqual(["saves", "report", "job talk", "morning"]);
   expect(names(LINES)).toEqual(["job", "boat race", "hit list"]);
 });

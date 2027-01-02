@@ -11,7 +11,6 @@ import type { Garage } from "../play/garage";
 import type { Strength } from "../play/law";
 import type { Run } from "../play/run";
 import type { Breaks } from "../shops/pieces";
-import type { Incoming } from "./levels";
 import type { Took } from "./saved";
 import type { Mood, PlayerLook, Whereabouts } from "./wire/events";
 
@@ -44,6 +43,8 @@ export interface Head extends Mood, Whereabouts, HeadParts {
   breaks: Breaks;
   /** The days and the quota. Null: they roam free. A saved game keeps its mode (row 290). */
   run: Run | null;
+  /** The release this world came from, when that was another one: the screen says so once. Not in a save. */
+  madeIn?: string;
   players: Record<string, PlayerLook & { money: number }>;
 }
 /**
@@ -54,8 +55,6 @@ export interface Gone {
   list: readonly Took[];
   /** Everything that was gone when this list began is in it. */
   whole: boolean;
-  /** The file of an old city, for a device that does not have it. */
-  file: Incoming | null;
 }
 /**
  * - friendly: the owner puts friendly fire on or off during the round (row 48).

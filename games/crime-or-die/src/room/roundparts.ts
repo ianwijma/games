@@ -116,7 +116,7 @@ export const reseated = (head: Head, seats: ReadonlyMap<string, string>): Partia
 /** What is another one in another city. */
 export const travelled = (head: Head): Partial<HeadParts> => {
   const staying = KEPT.filter((part) => part.travels);
-  return each(staying, (part) => part.travels?.(head[part.name]));
+  return each(staying, (part) => part.travels?.(head[part.name], head));
 };
 
 /** News for one of them, on every device. False: it is about something else. */

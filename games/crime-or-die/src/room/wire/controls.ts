@@ -42,8 +42,6 @@ export interface Controls {
   k: Rig | null;
   /** What they have to hit and shoot with, and how many bullets. Null: this device does not know yet. */
   g: Gear | null;
-  /** This device needs the file of the city: see `levels.ts`. */
-  want: boolean;
   /** With Random: which city this device is in, counted from 1. Left out: the first. */
   city?: number;
   /** Metres from the middle of their screen to its sides, so the town lives where they look. */
@@ -55,7 +53,7 @@ export interface Controls {
   r: Report[];
 }
 export const NEUTRAL: Controls = {
-  ...{ p: null, w: null, k: null, g: null, want: false },
+  ...{ p: null, w: null, k: null, g: null },
   ...{ see: [60, 40], n: 1, r: [] },
 };
 /** More than this is never waiting: older ones would be about a town that moved on. */
@@ -74,7 +72,6 @@ export function packControls(c: Controls): Controls {
     w: w && { ...slim(w), trailer: w.trailer && slim(w.trailer) },
     k: k && { ...slim(k), load: k.load && slim(k.load) },
     g: c.g,
-    want: c.want,
     see: [Math.round(see[0]), Math.round(see[1])],
     ...(c.at === undefined ? {} : { at: fine(c.at) }),
     n,
@@ -151,7 +148,7 @@ export function parseControls(raw: unknown): Controls | null {
   if (city !== undefined && (!num(city, 1e6) || !Number.isInteger(city))) return null;
   const { at } = raw;
   if (at !== undefined && !num(at, 1e9)) return null;
-  const own = { p: pose, w: wheels, k: rig, g, want: raw.want === true };
+  const own = { p: pose, w: wheels, k: rig, g };
   const where = { ...(city === undefined ? {} : { city }), ...(at === undefined ? {} : { at }) };
   return { ...own, ...where, see: [see[0] as number, see[1] as number], n, r };
 }

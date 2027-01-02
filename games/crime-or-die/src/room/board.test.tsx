@@ -17,7 +17,7 @@ import type { Hit } from "../features/hitlist/types";
 import { cardsOf, JOBS } from "../features/jobs/rules-list";
 import { type JobNow, NO_JOBS } from "../features/jobs/types";
 import { makeCity } from "../map/generate";
-import { GENERATOR_VERSION, toQuery } from "../map/link";
+import { toQuery } from "../map/link";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
@@ -222,6 +222,8 @@ interface Also extends Partial<Props> {
   seats?: string[];
 }
 const acts = vi.fn(async (_: unknown) => ({ ok: true }));
+/** What the page says of its player, every picture. */
+const says = vi.fn();
 let now: { head: Head; also: Also };
 function draws(head: Head, { feedback = false, seats = ["ann", "bo"], ...also }: Also = {}) {
   now = { head, also: { feedback, seats, ...also } };
@@ -229,7 +231,7 @@ function draws(head: Head, { feedback = false, seats = ["ann", "bo"], ...also }:
     handle: {
       act: acts,
       ...{
-        setControls() {},
+        setControls: says,
         frame: () => ({ game: { game: now.head }, events: [], near: [], now: 0 }),
       },
     },
@@ -343,12 +345,63 @@ describe("while the city is made", () => {
     const why = "This device made another city than the owner's. Reload, or use another browser.";
     expect(parts().over).toEqual([`div.cod-room-wait “${why}”`]);
   });
-  test("a map of another version comes from a file", async () => {
-    makes = "nothing";
-    const map = toQuery({ ...defaults(), ...PLAIN }, { generator: GENERATOR_VERSION - 1 });
+  test("the owner plays another version: that, and nobody makes a city", async () => {
+    worked.length = 0;
+    const maker = { generator: 19, release: "0.9.0" };
+    const map = toQuery({ ...defaults(), ...PLAIN }, { maker });
     expect(isOld(map)).toBe(true);
     await shows(headOf({ map }));
-    expect(parts().over).toEqual(["div.cod-room-wait “Getting the city from the owner”"]);
+    const why =
+      "The owner plays version 0.9.0, and this page is version dev. Reload, or ask the owner to.";
+    expect(parts()).toEqual({ map: [], over: [`div.cod-room-wait “${why}”`] });
+    expect(worked).toEqual([]);
+    // The owner has the version of this page now: then it goes on as always.
+    draws(headOf({ map: toQuery({ ...defaults(), ...PLAIN }) }));
+    await act(async () => {});
+    expect(worked).toEqual(["make"]);
+    expect(parts().over.join()).not.toContain("The owner plays");
+  });
+  test("the owner goes on in another version while they play: this page stops, and says nothing more", async () => {
+    await shows(headOf());
+    expect(parts().map).toContain(PLAY);
+    const map = toQuery(
+      { ...defaults(), ...PLAIN },
+      { maker: { generator: 19, release: "0.10.0" } },
+    );
+    draws(headOf({ map }));
+    expect(parts().map).not.toContain(PLAY);
+    expect(parts().over.join()).toContain("The owner plays version 0.10.0");
+    // The last thing it said is that it is nowhere, and after that no picture comes any more.
+    expect(says).toHaveBeenLastCalledWith(NEUTRAL);
+    says.mockClear();
+    picture();
+    wait(1000);
+    expect(says).not.toHaveBeenCalled();
+  });
+  test("a world of another version: everybody reads it once they are in the city", async () => {
+    await shows(headOf({ madeIn: "0.8.0 or older" }));
+    const line = box.querySelector(".cod-room-older")?.textContent;
+    expect(line).toBe(
+      "The city can be different nowThis world was made in version 0.8.0 or older, and this is version dev",
+    );
+  });
+  test("not while they say where the day begins: that lies over it, and the line goes by itself", async () => {
+    const line = () => box.querySelector(".cod-room-older");
+    const waits = { madeIn: "0.8.0 or older", run: runOf({ phase: "wait", until: 0 }) };
+    await shows(headOf(waits));
+    expect(parts().over).not.toEqual([]);
+    expect(line()).toBeNull();
+    draws(headOf({ ...waits, run: runOf({ phase: "day" }) }));
+    expect(line()).not.toBeNull();
+  });
+  test("and who says where the day begins goes out of that when the owner has another version", async () => {
+    const run = runOf({ phase: "wait", until: 0 });
+    await shows(headOf({ run }));
+    const maker = { generator: 19, release: "0.10.0" };
+    draws(headOf({ run, map: toQuery({ ...defaults(), ...PLAIN }, { maker }) }));
+    const why =
+      "The owner plays version 0.10.0, and this page is version dev. Reload, or ask the owner to.";
+    expect(parts()).toEqual({ map: [], over: [`div.cod-room-wait “${why}”`] });
   });
 });
 

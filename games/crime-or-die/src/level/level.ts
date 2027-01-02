@@ -12,7 +12,7 @@
  * opens, so what comes out is the map that went in.
  */
 import { codeOf } from "../map/code";
-import { GENERATOR_VERSION } from "../map/link";
+import { MAKER, type Maker, readRelease } from "../map/link";
 import { findSetting, MAP_SETTINGS, type Settings, tidy } from "../map/settings";
 import type { City } from "../map/types";
 import { checkWords, isWhole } from "./check";
@@ -33,7 +33,7 @@ export interface About {
   /** What the map was made with. Only to look at: the map does not follow them any more. */
   settings: Settings;
   /** For a level that was opened and is saved again: what made it, and its own lists of names. */
-  generator?: number;
+  maker?: Maker;
   names?: Names;
 }
 export interface Level extends Required<About> {
@@ -74,7 +74,8 @@ async function through(
 }
 
 export async function packLevel(city: City, about: About): Promise<Uint8Array> {
-  const { name, settings, generator = GENERATOR_VERSION, names = NAMES } = about;
+  const { name, settings, maker = MAKER, names = NAMES } = about;
+  const { generator, release } = maker;
   // With the numbers it was made with, so a level that is saved again stays the same.
   const own = renumber(city, NAMES, names);
   // Something changed the map after it was made. Such a file would never open again.
@@ -83,7 +84,9 @@ export async function packLevel(city: City, about: About): Promise<Uint8Array> {
   }
   const columns: Bytes[] = [];
   const tree = flatten(own, columns);
-  const header = { name, generator, code: city.code, settings, names, city: tree };
+  // Without a release there is no word of it, so an older level that is saved again stays the same file.
+  const made = release === null ? { generator } : { generator, release };
+  const header = { name, ...made, code: city.code, settings, names, city: tree };
   const text = new TextEncoder().encode(JSON.stringify(header));
   const long = new Uint8Array(4);
   new DataView(long.buffer).setUint32(0, text.length, true);
@@ -161,7 +164,8 @@ function read(bytes: Uint8Array, now: Names): Level {
   if (!isWhole(saved) || saved.code !== code || codeOf(saved) !== code) throw damaged();
   const city = renumber(saved, names, now);
   checkWords(city);
-  return { name: name.slice(0, LONGEST_NAME), settings, generator, names, code, city };
+  const maker = { generator, release: readRelease(header.release) };
+  return { name: name.slice(0, LONGEST_NAME), settings, maker, names, code, city };
 }
 
 /** Always a level or a `LevelError`, whatever is in the file. The options are for tests. */
