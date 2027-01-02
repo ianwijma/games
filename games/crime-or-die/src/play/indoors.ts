@@ -21,7 +21,7 @@ import { canRead, comeHome, goesInto, reads, waitsAtGo } from "../features/safeh
 import type { Travelling } from "../features/transit/player";
 import { gateHere, openGate } from "../features/warehouses/player";
 import type { House } from "../map/finder";
-import { ZONE_LABELS } from "../map/settings";
+import { zoneLabel } from "../map/inland";
 import type { Gear } from "../people/arms";
 import { type Friend, Health } from "../people/health";
 import type { Cart } from "../shops/carts";
@@ -307,7 +307,7 @@ export abstract class Indoors {
     const room = name && !/^(Corridor|Stairs)/.test(name) ? name : null;
     return {
       shop: place ? { ...place, sort: sortOf(unit), room } : null,
-      area: area && { ...area, zone: ZONE_LABELS[area.zone] },
+      area: area && { ...area, zone: zoneLabel(area.zone, area.inland) },
       hidden: Boolean(this.travels?.now),
     };
   }

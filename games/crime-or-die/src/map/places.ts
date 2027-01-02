@@ -126,7 +126,7 @@ export function choosePlaces(
     return Math.min(near, enough);
   };
 
-  // --- Banks: downtown first, then near every bridge, then where it is far to the next one ---
+  // --- Banks: downtown first, then near every bridge or gate, then where it is far to the next one ---
   if (!small && share("bank-density") > 0) {
     const wanted = hub ? 8 + (size - 5) * 2 : 4 + ((size - 3.5) * 4) / 3;
     const count = Math.max(1, Math.round(Math.max(2, wanted) * share("bank-density")));
@@ -139,6 +139,7 @@ export function choosePlaces(
         const at = from === plan.index ? 0 : line.length - 3;
         return [line[at] as number, line[at + 1] as number];
       });
+    for (const { x, y } of coast.gates ?? []) heads.push([x, y]);
     for (const [x, y] of hub && count > 5 ? [[mx, my] as Spot, ...heads] : heads) {
       if (of("bank").length >= count) break;
       const near = best((c) =>
@@ -156,6 +157,8 @@ export function choosePlaces(
   }
 
   // --- Safehouses: at the water, not too close to the middle and not too far from it ---
+  /** Without a sea a house in a street is fine too, and then it has no jetty. */
+  const isDry = coast.gates !== undefined;
   const waters = small ? [] : shores(coast, ground);
   const homes = small ? 0 : Math.round(numberOf(settings, "safehouses")) + (hub ? 1 : 0);
   for (let k = 0; k < homes && numberOf(settings, "safehouses") > 0; k++) {
@@ -177,14 +180,14 @@ export function choosePlaces(
         const d = off(w, c.x, c.y);
         if (d < near) [near, own] = [d, w];
       }
-      if (!own || score + near >= least) continue;
+      if ((!own && !isDry) || score + near >= least) continue;
       [least, house, door] = [score + near, c, own];
     }
-    if (!house || !door) break;
-    const [own, way] = [house as Candidate, door as Door];
+    if (!house || (!door && !isDry)) break;
+    const [own, way] = [house as Candidate, door as Door | null];
     take("safehouse", own);
     // The way out over the water belongs to it.
-    out.push({ kind: "jetty", ...way, building: own.building, block: -1 });
+    if (way) out.push({ kind: "jetty", ...way, building: own.building, block: -1 });
   }
 
   // --- The police and the hospital, on main roads and never next to each other ---
