@@ -12,6 +12,7 @@ compare two versions of the game.
 | Compare two versions of the game                           | One of the nine `same-*.mjs`                |
 | See how fast full shops and a full street are, old and new | `full-shop.mjs`, `full-street.mjs`          |
 | Load each file of `map/` alone                             | `map-alone.mjs`                             |
+| Take lists apart the fast way                              | `lists-by-number.mjs`                       |
 
 Each reads the code as a tree with TypeScript, and says at its top how it works. How a plan is written is at the top of `shared/plan.mjs`.
 
@@ -124,6 +125,36 @@ taskset -c 3 node scripts/refactor/same-cities.mjs --base <the base> --time 8
 - **Take all presets for a change in `map/lots/`, never the default city alone:** of ten mistakes planted there that one saw three.
 - **A line that no city comes by is not proven by this.** What `--misses` says goes in the text of the pull request.
 - `--bites` plants mistakes in fields that the code does not eat, one at a time. When you change what is compared, run it again.
+
+## Take lists apart the fast way
+
+**`lists-by-number.mjs`.** `const [dx, dy] = [a, b]` makes a list, and the browser walks through it step by step. That is slow until it has
+made quick code of it, and so the first city of a player is slow. This program writes two lines in its place. It has a list of the files where
+that counts, `HOT`, and why those.
+
+```sh
+node scripts/refactor/lists-by-number.mjs            # rewrites the files of its list
+node scripts/refactor/lists-by-number.mjs --check    # red when somebody took a list apart there. In `npm run check`
+```
+
+- **Only in those files.** Everywhere else the short way is fine, and easier to read.
+- **Loops stay:** `for (const [a, b] of list)`. By number each needs a cast, for 4 to 5% (measured on 2027-01-02).
+- It leaves what it is not sure of. `--left` says what, and why.
+- **A call in the middle can change what comes after it.** So it looks whether one place needs what was put in another, and then a name waits.
+  Its test plays 250 little programs by dice, before and after. `DICE=42` in front of it gives other ones: do that when you change it.
+
+**A branch from before the run,** that changes some of those files. Merged as it is, every line that both changed is a conflict. So run the
+program on the branch too, and tell git that the run is in:
+
+```sh
+git merge <the commit before the run>
+git checkout <the run> -- scripts/refactor/lists-by-number.mjs
+node scripts/refactor/lists-by-number.mjs && git commit -am "refactor(crime-or-die): lists by number, here too"
+git merge -s ours <the run>      # takes nothing of it: your files have that already
+git merge origin/develop         # as always
+```
+
+The run is a commit with nothing else in it, and that is why this is safe.
 
 ## Move a part of the message to the folder of its feature
 

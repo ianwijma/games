@@ -22,7 +22,7 @@
 // **What it leaves:** loops (`for (const [a, b] of list)`), what runs once when the file loads, whatever is no list (a `Map`, a generator),
 // `...rest`, a default inside of a list, a function with a default for one of its parameters, and where a comment would get lost.
 import { execFileSync } from "node:child_process";
-import { readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import ts from "typescript";
@@ -31,6 +31,24 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const GAME = path.join(ROOT, "games/crime-or-die");
 const SRC = path.join(GAME, "src");
 const K = ts.SyntaxKind;
+
+/**
+ * The 40 files where it counts, of all that run while somebody waits for a city or plays. Chosen on 2027-01-03 by what each place costs the
+ * first time: how often it runs, but at most 3,000 times, because after that the browser has made quick code of it. So they are as good as all
+ * 155 of `map/` and `traffic/` together. `map/jungle/` is left out on purpose: that is made ahead, in a worker.
+ */
+export const HOT = [
+  ...["draw/bridges.ts", "draw/fringes.ts", "draw/gl.ts", "draw/ground/coast.ts"],
+  ...["draw/ground/triangles.ts", "draw/solids.ts", "map/airport.ts", "map/along.ts"],
+  ...["map/bends.ts", "map/corridors.ts", "map/farislands.ts", "map/finder.ts"],
+  ...["map/golfplan.ts", "map/islands.ts", "map/landings.ts", "map/landmarks/plot.ts"],
+  ...["map/lineends.ts", "map/nature.ts", "map/network.ts", "map/places.ts", "map/railway.ts"],
+  ...["map/rivers.ts", "map/shops.ts", "map/shore.ts", "map/sports.ts", "map/taken.ts"],
+  ...["map/terrain.ts", "map/tidy.ts", "map/trails.ts", "map/transit/buses.ts"],
+  ...["map/transit/line.ts", "map/zebras.ts", "play/ground.ts", "play/vessel.ts"],
+  ...["traffic/courses.ts", "traffic/ferries.ts", "traffic/line.ts", "traffic/rounds.ts"],
+  ...["traffic/track.ts", "traffic/works.ts"],
+];
 
 // --- What is what ---
 
@@ -633,6 +651,10 @@ export function programOf() {
 export function filesIn(names) {
   return names.flatMap((name) => {
     const at = path.join(SRC, name);
+    if (!existsSync(at))
+      throw new Error(
+        `There is no ${name}. Moved or cut? Then \`HOT\` in this program needs its new name`,
+      );
     if (!statSync(at).isDirectory()) return [name];
     return readdirSync(at, { recursive: true })
       .map((file) => path.posix.join(name, file.replaceAll("\\", "/")))
@@ -650,7 +672,7 @@ function main() {
     },
   });
   const isDry = values.dry || values.check;
-  const names = filesIn(positionals.length > 0 ? positionals : ["map", "traffic"]);
+  const names = filesIn(positionals.length > 0 ? positionals : HOT);
   const program = programOf();
   const checker = program.getTypeChecker();
   const count = {};
