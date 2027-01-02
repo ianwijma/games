@@ -53,7 +53,7 @@ press anything for the others.
 - **Every line of the plan is filed by its cells** (`map/jungle/net.ts`). So whoever asks what lies at a spot looks at a few pieces of a line,
   and it makes no difference how big the land is.
 - **The coast is a line, and only that line counts:** for who walks, for the waves and for who draws. The same goes for a river. A test lays
-  20,000 spots beside what is drawn: where you see water you swim, to less than a metre.
+  20,000 spots beside what is drawn: where you see water you swim, to about a metre. At the bank of a lake it can be two.
 - **Every plant has a cell of its own in a grid,** and only the dice of that cell say whether it is there. So nothing has to be stored, a part
   never asks what grows beside it, and a big piece has the same trees as the small ones in it. See `map/jungle/planting.ts`.
 - **Its pieces have seven levels,** from 128 m to 8 km. The first has all plants, the second no ferns, the third only trees, each as one heap.

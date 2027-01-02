@@ -117,9 +117,10 @@ function hillOf(seed: number, coast: Coast, rivers: Rivers) {
     const far = Math.sqrt(dx * dx + dy * dy) / reach;
     const t = clamp(1 - far * (1 + noise(seed, 94, px, py, 300) * 0.3), 0, 1);
     const rise = t * t * (3 - 2 * t);
-    // Flat where water is close, or a river would run over it.
+    // Flat where water is close, or a river would run over it, or it would stand in the sea.
     const river = clamp(offRiver(rivers, px, py) / 20 - 0.2, 0, 1);
-    up[k] = far >= 1 ? 0 : high * rise * river * (1 + noise(seed, 95, px, py, 110) * 0.12);
+    const sea = clamp(inlandAt(coast, px, py) / 100 - 0.25, 0, 1);
+    up[k] = far >= 1 ? 0 : high * rise * river * sea * (1 + noise(seed, 95, px, py, 110) * 0.12);
   }
   const hills: Terrain = { x: x0, y: y0, cell, wide, high: wide, up };
   return { hills, hill: { x, y, reach } };

@@ -4,7 +4,7 @@
  * gets wider towards the sea, and here and there it has a lake in it.
  */
 import { clamp, hash, noise, unit } from "../num";
-import { type Coast, shapeAt } from "./coast";
+import { type Coast, inlandAt, shapeAt } from "./coast";
 import { CELL, CELLS, cellAt, type Filed, file, middleOf } from "./net";
 
 export interface Rivers {
@@ -202,6 +202,11 @@ export function riversOf(seed: number, coast: Coast): Rivers {
       }
     }
     lakes(seed, row, own);
+    const [mouth, first] = [row[0] as number, own[0]];
+    if (first && coast.land[mouth] !== 1 && inlandAt(coast, first[0], first[1]) >= 0) {
+      // Its bends took the mouth onto the land. The middle of that cell is at sea, so it goes on to there.
+      own.unshift([...middleOf(mouth), first[2]]);
+    }
     for (const point of own) points.push(...point);
     starts.push(points.length / 3);
   }
@@ -227,6 +232,11 @@ function lakes(seed: number, row: readonly number[], own: [number, number, numbe
     const wide = least + (most - least) * unit(hash(seed, 87, c, 1));
     const long = wide * (1.2 + unit(hash(seed, 87, c, 2)));
     const middle = k * CURVE;
+    // A bend can bring the mouth closer than those five cells.
+    const [at, end] = [own[middle], own[0]];
+    if (!at || !end) return;
+    const [mx, my] = [at[0] - end[0], at[1] - end[1]];
+    if (mx * mx + my * my < 4 * long * long) return;
     for (const way of [-1, 1]) {
       let gone = 0;
       for (let n = way < 0 ? middle - 1 : middle; own[n] && gone < long; n += way) {
