@@ -103,6 +103,10 @@ What a finished task leaves for the next ones.
 - **From 2, for 7 and 8:** `plays` sends the worker away on a phone. That is the one place to change when land is made while you play.
   `Helper` is a class, so there can be more than one.
 - **From 6, for 5:** `makeMesh` has a last argument `from`, and `Packer.from` says from where a list counts. The city stays at `HOME`.
+- **From 7, for 8:** `draw/landhelp.ts` is question and answer, one piece at a time. `AT_WORK = 2` in `draw/viewlands.ts` is how many are out at
+  once.
+- **From 7, for 9 and 11:** `LIES.dense.most` in `play/ground.ts` is the speed in dense forest. Plants come from cells in
+  `map/jungle/planting.ts`. `map/jungle/coast.ts` and `net.ts` make a coast of any shape, with a fixed size that has to come from the land.
 - **From 6, for 7, 11 and 12:** [lands.md](../../lands.md) has what a land is, what is not there yet, and what to measure for a big land and a
   second city.
 - **From 6, for 11:** middles lie on a grid of 840 m, so squares are 16.8 km times 2, 4, 8 and so on. `Shelter` files all shores of a land at
