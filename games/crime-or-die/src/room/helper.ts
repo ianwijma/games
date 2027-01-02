@@ -6,14 +6,17 @@
  *   then another one takes its place, and that one is cold.
  * - **After a mistake it is replaced too:** nobody knows what it still holds.
  * - **It goes** when no screen uses it any more, and on a phone as soon as somebody plays: see `plays`.
+ * - **The lands beside the city have one of their own,** or who stands there waits for a whole city: see `LandHelper`.
  */
-import type { LandHelp } from "../draw/landhelp";
+import type { LandHelp, LandJob, LandMade } from "../draw/landhelp";
 import type { Answer, FromWorker, Job, ToWorker } from "./cityworker";
 
 /** A dropped job has so long to stop, ms. A cold helper costs about as much, and a step of a normal city takes less than 200. */
 export const PATIENCE = 1200;
 /** After the last screen that used it is gone it waits so long for the next one, ms: the game comes after the lobby. */
 export const STAYS = 10_000;
+/** A land is asked in pieces, and a slow phone needs a second for the biggest. Who says nothing for so long hangs, ms. */
+export const SILENT = 10_000;
 
 interface Asked {
   n: number;
@@ -67,19 +70,13 @@ export class Helper {
 
   /**
    * The city is there, and somebody plays in it. A phone needs the memory for that, so there it goes as soon as it has nothing to do. The next
-   * job gets another one, that stays until somebody says this again: who is close to a land beside the city does that when they left it.
+   * job gets another one, that stays until somebody says this again.
    */
   plays() {
     if (!matchMedia("(pointer: coarse)").matches) return;
     this.goes = true;
     this.next();
   }
-
-  /** For a picture (`Shores.help`): it asks for the lands beside its city here. */
-  readonly lands: LandHelp = {
-    ask: (job, hears, fails) => this.ask(job, hears, fails),
-    rests: () => this.plays(),
-  };
 
   private drop(asked: Asked) {
     if (asked.dropped) return;
@@ -154,5 +151,59 @@ export class Helper {
   }
 }
 
-/** The one of this page. */
+/**
+ * The helper for the lands beside the city (`Shores.help`). It comes with the first question and goes when nobody is close to a land any more.
+ * One is enough, however fast somebody goes: the numbers are in `docs/crime-or-die/lands.md`.
+ *
+ * **It breaks or hangs: then another one gets the same question, once.** After that `fails` hears it, and the page makes its lands itself.
+ */
+export class LandHelper implements LandHelp {
+  private readonly own = new Helper();
+  /** Lets it go. Null: nobody is close to a land. */
+  private leaves: (() => void) | null = null;
+
+  ask(job: LandJob, hears: (made: LandMade) => void, fails: (why: string) => void): () => void {
+    this.leaves ??= this.own.stay();
+    let drop = () => {};
+    let tries = 0;
+    const asks = () => {
+      const mine = ++tries;
+      const over = (why: string) => {
+        clearTimeout(silent);
+        if (mine === 1) return asks();
+        this.rests();
+        fails(why);
+      };
+      const silent = setTimeout(() => {
+        drop();
+        over("It says nothing");
+      }, SILENT);
+      const stops = this.own.ask(
+        job,
+        (made: LandMade) => {
+          clearTimeout(silent);
+          hears(made);
+        },
+        over,
+      );
+      // Where the browser starts no worker it is over already, and the second try has its own.
+      if (mine !== tries) return;
+      drop = () => {
+        clearTimeout(silent);
+        stops();
+      };
+    };
+    asks();
+    return () => drop();
+  }
+
+  rests() {
+    this.leaves?.();
+    this.leaves = null;
+    this.own.plays();
+  }
+}
+
+/** The ones of this page. */
 export const helper = new Helper();
+export const landHelper = new LandHelper();

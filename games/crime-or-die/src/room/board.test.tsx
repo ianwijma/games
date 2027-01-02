@@ -32,7 +32,7 @@ import { Board } from "./Board";
 import type { FromWorker, ToWorker } from "./cityworker";
 import { chosenFor, tidyConfig } from "./config";
 import type { Head } from "./head";
-import { helper, STAYS } from "./helper";
+import { landHelper, STAYS } from "./helper";
 import { isOld } from "./levels";
 import { COLOURS, RoomPage } from "./page";
 import { newRun, noTally } from "./run";
@@ -455,9 +455,9 @@ describe("while the city is made", () => {
 });
 
 describe("the worker that made the city", () => {
-  test("makes the lands beside it too, for this picture", async () => {
+  test("has another one beside it, that makes the lands for this picture", async () => {
     await shows(headOf());
-    expect(page.view.shores.help).toBe(helper.lands);
+    expect(page.view.shores.help).toBe(landHelper);
   });
   test("stays while they play, and keeps the city a while after they came in", async () => {
     worked.length = 0;
