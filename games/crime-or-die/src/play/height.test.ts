@@ -184,6 +184,26 @@ describe("above and below the street", () => {
       seen++;
       expect(decks.beside(...at(8.1), 8)).toBe(false);
       expect(decks.near(...at(8.1), 8)).toContain(d);
+      expect(decks.beside(...at(-d.half), 8)).toBe(true);
+      // Away from a corner, which can be a sharp one. It reaches three metres onto the land.
+      for (const [end, way] of [
+        [-3, -1],
+        [d.long + 3, 1],
+      ] as const) {
+        for (const off of [d.half, -d.half]) {
+          const along = end + off * d.skew;
+          const corner = [d.x + d.dx * along - d.dy * off, d.y + d.dy * along + d.dx * off];
+          // Straight on from the two edges there: along the deck, and along its end.
+          const [ex, ey] = [d.skew * d.dx - d.dy, d.skew * d.dy + d.dx];
+          const long = Math.hypot(ex, ey) * Math.sign(off);
+          const out = [d.dx * way + ex / long, d.dy * way + ey / long];
+          const size = Math.hypot(...(out as [number, number]));
+          const from = (far: number) =>
+            [0, 1].map((k) => (corner[k] ?? 0) + ((out[k] ?? 0) / size) * far) as [number, number];
+          expect(decks.beside(...from(7.9), 8)).toBe(true);
+          expect(decks.beside(...from(8.1), 8)).toBe(false);
+        }
+      }
     }
     expect(seen).toBeGreaterThan(0);
   });
