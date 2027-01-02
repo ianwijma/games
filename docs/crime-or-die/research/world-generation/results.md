@@ -77,6 +77,9 @@ A main road ends at most 1.5 m from where the land wants it, 4.2 m on the roughe
 
 ## Not finished yet
 
+- **4:** from Start until somebody is in the city, owner and guest, real relay, software drawing, both on `ubuntu-devbox`, the middle of three in
+  turns. Old town: 4.0 and 4.0 s before, 2.6 and 2.6 now. Dusk City: 8.1 and 7.5, now 4.5 and 5.1. 12 islands: 8.9 and 8.7, now 5.0 and 5.6.
+
 - **8:** measured first, and one helper keeps up in the jungle: 0.0% of the pictures miss a piece, on foot, in the fastest car and boat, and at a
   made-up 120 m/s, also 12x slower. Only a zoom from all of it down to a street in 3 s gains by more: 5.3% with one and 3.9 with six on a PC,
   22.8 and 11.1 at 12x slower. So no team, but one helper for the lands beside the one for cities.
