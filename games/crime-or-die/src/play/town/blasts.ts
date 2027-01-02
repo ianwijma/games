@@ -6,6 +6,7 @@ import { inBox, STEP } from "../../drive/car";
 import { blast, hasHeft } from "../../drive/heft";
 import { isBoat, isCargo, TRAMCAR } from "../../drive/vehicles";
 import { LOUD, PANIC } from "../../people/arms";
+import { AFLOAT, BELOW } from "../afloat";
 import { isSoldier, isTank } from "../army";
 import { type Bang, BOOM, bangOf } from "../bang";
 import { boxesOf } from "../boxes";
@@ -122,15 +123,19 @@ export function burst(
     const far = Math.hypot(dx, dy) || 1;
     return [dx / far, dy / far, far];
   };
+  const here = { x, y, h: car && isBoat(car) ? BELOW : h };
+  /** The deck of a bridge lies in between, so nothing happens there (decision 600). What floats lies below every bridge. */
+  const isShut = (to: { x: number; y: number }, high: number) =>
+    town.floors.keepsApart(here, { x: to.x, y: to.y, h: high });
   for (const g of town.guests) {
     // A car that explodes is nobody's weapon, whoever began it.
     if (!car && !town.reaches(by, g)) continue;
-    g.blasted(x, y, pushes, car);
+    g.blasted(x, y, pushes, car, 0, here.h);
   }
   // Parked cars and those in traffic come loose first, then all of them fly.
   for (const k of town.roundOf(x, y, pushes)?.kerbs ?? []) {
     const [nx, ny, far] = away(k.x, k.y);
-    if (far > pushes) continue;
+    if (far > pushes || isShut(k, k.h === AFLOAT ? BELOW : k.h)) continue;
     if (k.what === "car") town.unpark(k);
     else if (k.what === "tree") {
       if (far < wrecks * 1.3) town.systems.fire.kindle(k, null);
@@ -140,16 +145,17 @@ export function burst(
     }
   }
   for (const b of [...town.flow.bodies]) {
-    if (Math.abs(b.h - h) > 4) continue;
+    if (Math.abs(b.h - h) > 4 || isShut(b, b.h)) continue;
     if (b.kind === "tram") {
       // It is heavy: only fire right beside it, or a big one, throws it off its rails.
       const near = spreads ? pushes * 0.8 : wrecks;
       if (boxesOf(b).some((o) => inBox(o, x, y, near))) town.derail(b, by);
     } else if (away(b.x, b.y)[2] < pushes && b.vehicle) town.outOfTraffic(b);
   }
-  if (Math.abs(h) < SHIP.deck + 3) town.systems.oil.light(x, y, Math.max(1.5, wrecks), by);
+  if (Math.abs(h) < SHIP.deck + 3 && !isShut(here, BELOW))
+    town.systems.oil.light(x, y, Math.max(1.5, wrecks), by);
   for (const c of town.loose) {
-    if (c === car) continue;
+    if (c === car || isShut(c, isBoat(c) ? BELOW : c.h)) continue;
     // A ship of a hundred metres does not move because of that, but it does get a hole.
     if (isShip(c)) {
       town.systems.ships.spills.hit(c, x, y, bang, by);
@@ -202,7 +208,7 @@ export function burst(
   }
   for (const w of town.flow.people.walkers) {
     const [nx, ny, far] = away(w.x, w.y);
-    if (far >= pushes || (theirs && isSoldier(w.kind.name))) continue;
+    if (far >= pushes || (theirs && isSoldier(w.kind.name)) || isShut(w, w.low)) continue;
     const counts = town.flow.people.hit(w, nx * 16, ny * 16);
     if (w.state === "fly") town.mess.ignite(w, 5.5);
     if (counts) town.fells(by, w.x, w.y, w.hurt ? w.kind.name : undefined);

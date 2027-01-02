@@ -76,8 +76,8 @@ export interface Guest {
   holds(car: Loose): boolean;
   /** Something that drives or falls touches them, with this speed. */
   struck(b: Box, vx: number, vy: number): void;
-  /** Something explodes here. `car` is what it was, or null. `shop`: where, 0 is the street. */
-  blasted(x: number, y: number, reach: number, car: Loose | null, shop?: number): void;
+  /** Something explodes here. `car` is what it was, or null. `shop`: where, 0 is the street. `h`: how high, on the street. */
+  blasted(x: number, y: number, reach: number, car: Loose | null, shop?: number, h?: number): void;
   /** On their feet on the street, so somebody they hurt can hit back. */
   readonly fair: boolean;
   /** What is in their hands, as `threatOf` counts it. */

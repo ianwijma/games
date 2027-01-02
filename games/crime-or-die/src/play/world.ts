@@ -346,8 +346,8 @@ export class World extends Indoors implements Guest {
   quake(x: number, y: number, reach: number) {
     return quake(this, x, y, reach);
   }
-  blasted(x: number, y: number, reach: number, car: Loose | null, shop = 0) {
-    return blasted(this, x, y, reach, car, shop);
+  blasted(x: number, y: number, reach: number, car: Loose | null, shop = 0, h?: number) {
+    return blasted(this, x, y, reach, car, shop, h);
   }
 
   // --- Health: see `world/harm.ts` ---

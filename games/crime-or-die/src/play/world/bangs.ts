@@ -5,6 +5,7 @@
 import { armOf, isThrown } from "../../people/arms";
 import { OWN_BLAST, painOfBlast } from "../../people/health";
 import { isHall } from "../../shops/company";
+import { BELOW } from "../afloat";
 import { carOf } from "../guest";
 import { APART } from "../height";
 import { WAR } from "../law";
@@ -79,6 +80,7 @@ export function smoulder(me: World) {
     });
   }
 }
+/** `h`: how high it went off, for on the street. */
 export function blasted(
   me: World,
   x: number,
@@ -86,6 +88,7 @@ export function blasted(
   reach: number,
   car: Loose | null,
   shop = 0,
+  h?: number,
 ) {
   const { hero } = me;
   if (shop === 0) me.booms(x, y, reach + BLAST_HEARD, "blast");
@@ -99,6 +102,9 @@ export function blasted(
   const [dx, dy] = [hero.x - x, hero.y - y];
   const far = Math.hypot(dx, dy) || 1;
   if (far >= reach) return;
+  // Not through the deck of a bridge (decision 600). Who swims is below it.
+  const self = { x: hero.x, y: hero.y, h: hero.swims ? BELOW : hero.h };
+  if (!own && h !== undefined && me.town.floors.keepsApart({ x, y, h }, self)) return;
   const push = 18 - (far / reach) * 10;
   // Nobody flies through the wall of a shop.
   if (me.inside) hero.down = Math.max(hero.down, 1.4);
