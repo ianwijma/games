@@ -143,7 +143,8 @@ small change: `AT_WORK` in `draw/viewlands.ts` goes up too, and each needs the p
 - **The hill of the jungle has no waterfall,** and its rivers are as blue as those of the city.
 - **The plantation, laboratories, village, camp and animals** are for after this plan. Nothing is kept free for them yet.
 - **At night it is dark in there.** It needs a lamp.
-- **No land is on the maps** of the phone and of the map maker.
+- **No land is on the maps** of the phone and of the map maker. The big map of the phone never leaves the city, so who is on a land sees their own
+  arrow at its edge. A friend off the map has their name there, with how far away they are.
 - Nobody lives there, and there are no roads, shops or places to save.
 - **Who is put down in the middle of a land sees the sea for a moment,** until the first pieces are there: with the cheat, or after a page loads.
   The rules ask the plan at once then, and that is made on the page. So it is for the device of the owner when a friend goes there first.
