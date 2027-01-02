@@ -4,6 +4,8 @@ import { afloat } from "../drive/boat";
 import { type Car, HANDS_OFF, parked, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
+import { jungleBy, jungleMaker } from "../map/jungle/jungle";
+import { KnownLand, landsOf } from "../map/lands";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { WEATHERS } from "../sky/weather";
@@ -67,6 +69,55 @@ describe("the waves", () => {
     expect(() => new Shelter(city)).not.toThrow();
     const rivers = city.islands.flatMap((i) => i.waters.filter((w) => w.kind === "river"));
     expect(rivers.length).toBeGreaterThan(0);
+  });
+
+  test("a land that says how far its shore is has the same sea round it as when all its shores are filed", () => {
+    const land = jungleBy(city);
+    const { offShore: _, ...silent } = jungleMaker;
+    const [told, filed] = [jungleMaker, silent].map((maker) => {
+      const empty = { islands: [] };
+      landsOf(empty).join(land, maker);
+      return new Shelter(empty);
+    }) as [Shelter, Shelter];
+    const { middle } = land;
+    const plan = new KnownLand(land, jungleMaker).plan;
+    /** Twice what is inside a line: above zero when it goes round one way, and below it the other way. */
+    const areaOf = (shore: Float64Array) => {
+      let sum = 0;
+      for (let i = 0, j = shore.length - 2; i < shore.length; j = i, i += 2) {
+        sum += (shore[j] as number) * (shore[i + 1] as number);
+        sum -= (shore[i] as number) * (shore[j + 1] as number);
+      }
+      return sum;
+    };
+    const biggest = plan.shores.map(areaOf).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
+    // A line that goes the other way lies round a pool of sea in the land. Filed, all in there was land. Now a wide one has some waves.
+    const coasts = plan.shores.filter((shore) => areaOf(shore) * biggest > 0);
+    let [calm, between, open] = [0, 0, 0];
+    for (const shore of coasts) {
+      // At every so many points of the water line, from well inside to where the waves are whole again.
+      for (let k = 0; k < shore.length; k += 62) {
+        for (const off of [-140, -50, -7, -0.6, 0.6, 7, 50, 140]) {
+          const [x, y] = [
+            middle.x + (shore[k] as number) + off,
+            middle.y + (shore[k + 1] as number) + off * 0.3,
+          ];
+          const known = plan.shores.filter((s) => s !== shore && !coasts.includes(s));
+          const isByPool = known.some((s) =>
+            s.some(
+              (v, n) => n % 2 === 0 && Math.hypot(v - x + middle.x, (s[n + 1] as number) - y) < 150,
+            ),
+          );
+          if (isByPool) continue;
+          const much = told.at(x, y);
+          expect(Math.abs(much - filed.at(x, y)), `${x} ${y}`).toBeLessThan(1e-9);
+          if (much < 0.081) calm++;
+          else if (much > 0.999) open++;
+          else between++;
+        }
+      }
+    }
+    expect(Math.min(calm, between, open)).toBeGreaterThan(50);
   });
 });
 

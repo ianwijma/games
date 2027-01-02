@@ -100,6 +100,11 @@ export interface LandMaker<Plan extends LandPlan = LandPlan> {
   /** What lies there, counted from the middle of the land. Null: open sea. The rules ask it in every step, so from the plan alone. */
   soil(land: Land, plan: Plan, x: number, y: number): Soil | null;
   /**
+   * How many metres out of its shore that is, for the waves. 0 or less: inside the water line, on a river too. Further out than 100 m any
+   * number above that will do. Not given: then all its shores are filed when somebody first sails there, and that is slow for a long coast.
+   */
+  offShore?(land: Land, plan: Plan, x: number, y: number): number;
+  /**
    * The trunks in this square that stop people and cars: x and y from the middle of the land, how thick each is from its middle, and how high
    * the tree is. The same ones as in the piece, but without the rest of it: the host needs these round every player, and never sees a leaf.
    */
