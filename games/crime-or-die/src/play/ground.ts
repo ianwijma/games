@@ -19,6 +19,8 @@ export interface Under {
   grip: number;
   drag: number;
   water: boolean;
+  /** Metres per second at most for who walks or runs there. Not given: as fast as they can. */
+  most?: number;
 }
 const ROAD: Under = { grip: 1, drag: 0, water: false };
 const SEA: Under = { grip: 1, drag: 0, water: true };
@@ -29,7 +31,11 @@ const GREEN: Under = { grip: 0.6, drag: 1.6, water: false };
 const SAND: Under = { grip: 0.55, drag: 2.5, water: false };
 const DUNE: Under = { grip: 0.5, drag: 3.6, water: false };
 /** On the other lands. Nobody can stand in shallow water, as at the coast of the city. */
-const LIES: Readonly<Record<Soil, Under>> = { shallow: SEA, sand: SAND, grass: GREEN, rock: DIRT };
+const LIES: Readonly<Record<Soil, Under>> = {
+  ...{ shallow: SEA, sand: SAND, grass: GREEN, rock: DIRT, river: SEA, mud: SAND },
+  // A car hardly gets on between the roots. Nor does somebody on foot in dense forest: walking is 4 elsewhere, and running 7.
+  ...{ jungle: DUNE, dense: { ...DUNE, most: 2 } },
+};
 
 /** Round the points of a list with so many numbers per point. */
 function boundsOf(xy: ArrayLike<number>, stride: number): Bounds {

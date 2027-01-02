@@ -36,7 +36,11 @@ export interface Land {
 }
 
 /** What lies on the ground. Its number is its place in here, and it can be in what is stored: a new one goes at the end. */
-export const SOILS = ["shallow", "sand", "grass", "rock"] as const;
+export const SOILS = [
+  ...(["shallow", "sand", "grass", "rock"] as const),
+  // Under high trees, and where so much grows that you hardly get through. Then a river, and its wet banks.
+  ...(["jungle", "dense", "river", "mud"] as const),
+] as const;
 export type Soil = (typeof SOILS)[number];
 
 /** What every plan has. A maker puts more in its own. */
@@ -70,7 +74,12 @@ export interface LandPart {
   /** What stands there, as in a city: see `SPOT_STRIDE` in `types.ts`, and the numbers of `SPOT`. */
   readonly spots: Float32Array;
   readonly spotKind: Uint8Array;
+  /** What grows there, far too much to be spots: x, y and the dice of each, from 0 to 1. And its number in `PLANTS`: see `plants.ts`. */
+  readonly plants: Float32Array;
+  readonly plantKind: Uint8Array;
 }
+/** Numbers of one plant in `plants`. */
+export const PLANT_STRIDE = 3;
 
 /** Makes lands of one kind. All of it is pure, and the same on every device. */
 export interface LandMaker<Plan extends LandPlan = LandPlan> {
@@ -80,4 +89,9 @@ export interface LandMaker<Plan extends LandPlan = LandPlan> {
   far(land: Land, plan: Plan, metres: number): LandPart;
   /** What lies there, counted from the middle of the land. Null: open sea. The rules ask it in every step, so from the plan alone. */
   soil(land: Land, plan: Plan, x: number, y: number): Soil | null;
+  /**
+   * The trunks in this square that stop people and cars: x and y from the middle of the land, and how thick each is from its middle. The
+   * same ones as in the piece, but without the rest of it: the host needs these round every player, and never sees a leaf.
+   */
+  trunks?(land: Land, plan: Plan, at: Square): Float64Array;
 }

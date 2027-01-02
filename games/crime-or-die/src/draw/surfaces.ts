@@ -96,6 +96,8 @@ const SURFACES = {
   semirough: [0.2, 0.345, 0.17],
   golfrough: [0.165, 0.285, 0.155],
   bunker: [0.76, 0.68, 0.53],
+  // The floor of the jungle: old leaves in the half-dark, and here and there a spot of sun.
+  litter: [0.125, 0.15, 0.1],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;

@@ -19,6 +19,11 @@ export interface Kerb {
   what: "car" | "tree" | "loose" | "block";
   /** A street lamp. */
   pole?: boolean;
+  /**
+   * Nothing takes it away and it does not burn: a tree of another land. Those are drawn by the square, and the drawer does not ask which of
+   * them are gone.
+   */
+  stays?: boolean;
   /** Metres from its middle that you cannot get through on foot. */
   round?: number | undefined;
   /** For a vehicle on a place of its own: which one. */

@@ -93,6 +93,7 @@ class Builder {
       clear: Uint8Array.from(this.clear),
       spots: Float32Array.from(this.spots),
       spotKind: Uint8Array.from(this.kinds),
+      ...{ plants: new Float32Array(0), plantKind: new Uint8Array(0) },
     };
   }
 }

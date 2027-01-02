@@ -32,6 +32,8 @@ const TRAM_TOUGH = 6000;
 const OFF_BIKE = 11;
 /** How much more it costs a car when it is a tank that drives into it. */
 const CRUSHES = 2.5;
+/** Metres from the middle of a trunk to its bark. Up to here a tree is a post for a car, and above it all of the trunk counts. */
+const THICK = 0.5;
 
 /** A train that runs into a car, or the other way round: how hard, or 0. Along its side you see and hear it scrape. */
 export function rammed(town: Town, car: Loose): number {
@@ -98,10 +100,13 @@ export function crash(town: Town, car: Loose) {
     }
     // A block is one of the walls.
     if (k.what === "block") continue;
-    if (!inBox(car, k.x, k.y, k.what === "tree" ? 0.3 : 0.15)) continue;
+    // No tree of the city is this thick. A giant of the jungle is as wide as a house.
+    const thick = k.what === "tree" && (k.round ?? 0) > THICK ? (k.round ?? 0) : 0;
+    if (!inBox(car, k.x, k.y, thick || (k.what === "tree" ? 0.3 : 0.15))) continue;
     if (k.what === "tree") {
       const still = { dir: 0, vx: 0, vy: 0, spin: 0, mass: 0 };
-      hurt(collide(car, { x: k.x, y: k.y, long: 0.7, wide: 0.7, ...still }), 0);
+      const long = Math.max(0.7, thick * 1.8);
+      hurt(collide(car, { x: k.x, y: k.y, long, wide: long, ...still }), 0);
     } else if (v > 2) {
       // It breaks, and costs a bit of speed. A lamp falls over.
       town.smash(k, car.vx, car.vy, driver);

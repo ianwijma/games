@@ -30,6 +30,11 @@ export const MARKERS = [
     what: "Crime or Die's land to try things on (tools/testland.ts)",
   },
   {
+    // No lazy chunk: `landsOf` has it behind the literal check, and the bundler leaves all of it out of a release.
+    text: "jungle-of-crime-or-die",
+    what: "Crime or Die's jungle, that is not ready yet (map/jungle/jungle.ts)",
+  },
+  {
     text: "A jackpot at the next pull",
     what: "the slot machine's test buttons (games/slot-machine/src/Menu.tsx)",
   },
