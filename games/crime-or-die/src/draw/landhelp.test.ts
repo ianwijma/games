@@ -1,9 +1,12 @@
 /** A land that a worker makes: see `landhelp.ts`, and `viewlands.ts` that asks for it. With a real worker: `room/helper.test.ts`. */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { makeCity } from "../map/generate";
+import { Assembly, makeCity, stepsOf } from "../map/generate";
 import { jungleBy, jungleMaker } from "../map/jungle/jungle";
+import type { Land } from "../map/land";
 import { KnownLand, landsOf } from "../map/lands";
+import { withoutQuays, withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
+import type { City, Step } from "../map/types";
 import { PLAIN } from "../play/testspot";
 import { type LandHelp, type LandJob, type LandMade, landMade, listsFor } from "./landhelp";
 import { Studio } from "./testview";
@@ -222,6 +225,65 @@ describe("a page with a worker", () => {
     expect([view().shores.lands.size, view().shores.coming.size, slow.rested]).toEqual([0, 0, 1]);
     studio.run(1);
     expect(slow.rested).toBe(1);
+  });
+
+  /** Another city comes in the place of this one, with this jungle beside it. */
+  const changes = (more: Partial<Land>) => {
+    const city = { ...withoutQuays(view().city as City) };
+    // The view gets its harbours from there too, so this is the very city that it has after it.
+    const next = landsOf(withQuays(city));
+    next.all.length = 0;
+    const known = next.join({ ...jungle.land, ...more }, jungleMaker);
+    const steps = [...stepsOf(city)];
+    const last = steps.pop() as Step;
+    for (const step of steps) view().add(step);
+    const meanwhile = view().shores.world?.all[0];
+    const own = vi.spyOn(Assembly.prototype, "add").mockReturnValueOnce(city);
+    view().add(last);
+    own.mockRestore();
+    return { known, meanwhile };
+  };
+  test("another city with the same land beside it: all of that land stays, and nothing is asked again", () => {
+    over(600, 500);
+    settles();
+    const before = view().shores.lands.get(jungle.land.key);
+    const pieces = [...(before?.pieces.values() ?? [])];
+    const [asked, seen] = [slow.all.length, view().shores.seen.length];
+    expect(seen).toBeGreaterThan(1);
+    const { known, meanwhile } = changes({});
+    // Also while that city was made, so it never blinks.
+    expect(meanwhile).toBe(jungle);
+    expect(view().shores.world?.all).toEqual([known]);
+    Object.assign(view().camera, { x: known.land.middle.x + 600, y: 500, height: 60 });
+    picture();
+    expect(view().shores.lands.get(jungle.land.key)).toBe(before);
+    expect([...(before?.pieces.values() ?? [])]).toEqual(pieces);
+    expect([slow.all.length, view().shores.seen.length]).toEqual([asked, seen]);
+  });
+  test.each([
+    ["seed", () => ({ seed: ++seed })],
+    ["place", () => ({ middle: { x: jungle.land.middle.x + 840, y: 0 } })],
+  ])("another city with a land of another %s: nothing of the old one stays", (_, more) => {
+    over(600, 500);
+    settles();
+    picture();
+    // Something of the old one is on its way.
+    Object.assign(view().camera, { x: jungle.land.middle.x - 3000 });
+    picture();
+    expect(slow.asked.length).toBeGreaterThan(0);
+    const before = slow.all.length;
+    const { known } = changes(more());
+    expect([view().shores.lands.size, view().shores.coming.size, slow.asked.length]).toEqual([
+      ...[0, 0, 0],
+    ]);
+    const { middle } = known.land;
+    Object.assign(view().camera, { x: middle.x + 600, y: 500, height: 60 });
+    view().shores.was = { x: middle.x + 600, y: 500 };
+    picture();
+    expect(slow.all.slice(before)).toEqual(["plan"]);
+    expect(slow.asked[0]?.job.land).toEqual(known.land);
+    settles();
+    expect(view().shores.lands.get(known.land.key)?.hills.from).toEqual(middle);
   });
 
   test("drops what nobody waits for, also when it was never done", () => {

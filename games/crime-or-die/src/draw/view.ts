@@ -39,7 +39,7 @@ import { DrawnRides } from "./rides";
 import { Solids } from "./solids";
 import { build, layers, setUp } from "./viewbuild";
 import { changeFloor, eyeOf, resize, runPlay } from "./viewcamera";
-import { dropLands } from "./viewlands";
+import { changeLands, dropLands } from "./viewlands";
 import { roundCoasts } from "./viewlists";
 import { dropThings } from "./viewpatches";
 import { enter, leaveShop, park } from "./viewrooms";
@@ -189,8 +189,14 @@ export class CityView implements Viewed {
     return own === 0 ? (this.shores.world?.high(x, y) ?? 0) : own;
   }
 
-  /** Forgets the city, for a new one. */
+  /** Forgets the city, and the lands beside it. */
   clear() {
+    this.empties();
+    dropLands(this);
+    this.shores.world = null;
+  }
+  /** Forgets the city, for a new one. The lands stay until that one is there: most often they are the same ones then. */
+  private empties() {
     const { gl } = this;
     for (const list of layers(this)) {
       for (const l of list) dropMesh(gl, l.mesh);
@@ -198,9 +204,8 @@ export class CityView implements Viewed {
     }
     for (const l of Object.values(this.laid.bridges ?? {}).flat()) dropMesh(gl, l.mesh);
     dropThings(this);
-    dropLands(this);
     this.laid.bridges = null;
-    [this.city, this.shores.world] = [null, null];
+    this.city = null;
     this.known.parts = new Assembly();
     this.known.steps = [];
     this.known.totals = null;
@@ -226,7 +231,7 @@ export class CityView implements Viewed {
    * stops halfway leaves the parts that were there, and the next city takes their place.
    */
   *adds(step: Step, given?: Given): Generator<void> {
-    if (step.type === "coast") this.clear();
+    if (step.type === "coast") this.empties();
     const { parts } = this.known;
     const whole = parts.add(step);
     const city = whole && withQuays(whole, given?.harbours);
@@ -234,7 +239,7 @@ export class CityView implements Viewed {
     // There is another city meanwhile.
     if (this.known.parts !== parts) return;
     this.city = city;
-    this.shores.world = city && landsOf(city);
+    if (city) changeLands(this, landsOf(city));
     switch (step.type) {
       case "coast":
         [this.known.widths, this.known.pavement] = [step.widths, step.pavement];
@@ -284,9 +289,19 @@ export class CityView implements Viewed {
     for (const step of stepsOf(city)) this.add(step);
   }
 
-  /** The whole map fits on the screen. */
-  showAll() {
-    const { x0, y0, x1, y1 } = this.bounds;
+  /** All there is to look at: the city, and the lands beside it from the moment that the city is whole. */
+  get whole(): Bounds {
+    let { x0, y0, x1, y1 } = this.bounds;
+    for (const { land } of this.shores.world?.all ?? []) {
+      const { middle, reach } = land;
+      [x0, y0] = [Math.min(x0, middle.x - reach), Math.min(y0, middle.y - reach)];
+      [x1, y1] = [Math.max(x1, middle.x + reach), Math.max(y1, middle.y + reach)];
+    }
+    return { x0, y0, x1, y1 };
+  }
+
+  /** The whole city fits on the screen, or all that lies in here. */
+  showAll({ x0, y0, x1, y1 }: Bounds = this.bounds) {
     const wide = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     this.camera = {
       x: (x0 + x1) / 2,

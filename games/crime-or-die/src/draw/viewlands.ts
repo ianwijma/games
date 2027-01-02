@@ -14,7 +14,7 @@
  * In a world with only the city this does nothing.
  */
 import { HANGS, SQUARE, type Square } from "../map/land";
-import { type KnownLand, makerOf } from "../map/lands";
+import { type KnownLand, type Lands, makerOf } from "../map/lands";
 import { type Bounds, dropMesh, type Hills, makeMesh } from "./gl";
 import { fillSheet } from "./hillsheet";
 import { type LandWish, listsFor } from "./landhelp";
@@ -58,7 +58,7 @@ function dropLand(me: Viewed, key: string, { hills, far, pieces }: DrawnLand) {
   for (const part of [...(far ? [far.part] : []), ...pieces.values()]) drop(me, part);
   me.shores.lands.delete(key);
 }
-/** Forgets all of them, for another city. */
+/** Forgets all of them. */
 export function dropLands(me: Viewed) {
   const { shores } = me;
   for (const [key, drawn] of shores.lands) dropLand(me, key, drawn);
@@ -67,10 +67,36 @@ export function dropLands(me: Viewed) {
   rests(me);
 }
 
+/**
+ * The lands of another city. One that is the same as it was stays on the card, with every piece that is there already: so who moves a slider in
+ * the map maker that does not change a land sees it stay, and nobody makes it again.
+ */
+export function changeLands(me: Viewed, world: Lands) {
+  const { shores } = me;
+  for (const { land } of shores.world?.all ?? []) {
+    const now = world.all.find((k) => k.land.key === land.key)?.land;
+    const isSame =
+      now?.seed === land.seed &&
+      now.reach === land.reach &&
+      now.middle.x === land.middle.x &&
+      now.middle.y === land.middle.y;
+    if (isSame) continue;
+    const drawn = shores.lands.get(land.key);
+    if (drawn) dropLand(me, land.key, drawn);
+    forget(me, (_, name) => name.startsWith(`${land.key}, `));
+    if (shores.taught === land.key) shores.taught = null;
+  }
+  // Already before the first picture, or who asks how high it is there makes the plan on the page.
+  world.waits = shores.help !== null && me.spare !== Infinity;
+  // The next picture looks up again what is in it.
+  [shores.world, shores.seen, shores.hills] = [world, [], undefined];
+  rests(me);
+}
+
 /** Drops what was asked, and what came back and is not on the card. */
-function forget({ shores: { coming } }: Viewed, which: (c: Coming) => boolean) {
+function forget({ shores: { coming } }: Viewed, which: (c: Coming, name: string) => boolean) {
   for (const [key, own] of coming) {
-    if (!which(own)) continue;
+    if (!which(own, key)) continue;
     own.drop();
     coming.delete(key);
   }

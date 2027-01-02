@@ -330,6 +330,9 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
       return;
     }
     v.canDraw().catch(fails);
+    // The helper stays here, whether somebody looks at a land or not. Only who plays on a phone needs its memory.
+    const rests = () => v.play && helper.lands.rests();
+    v.shores.help = { ...helper.lands, rests };
     view.current = v;
     if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1") {
       // For screenshots and measurements from a script.
@@ -572,7 +575,8 @@ export function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
   };
   const showAll = () => {
     letGo();
-    view.current?.showAll();
+    const v = view.current;
+    v?.showAll(v.whole);
     saveSoon();
   };
 

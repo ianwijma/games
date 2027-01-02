@@ -4,12 +4,15 @@ import type { CityView } from "../draw/index";
 /** The closest and the furthest you can look, in metres from top to bottom. */
 const CLOSEST = 16;
 
-/** A map you can move over: the city itself, or the street map on the phone. */
-export type Movable = Pick<CityView, "camera" | "bounds" | "toMap">;
+/** A map you can move over: the city itself, or the street map on the phone. That one has the lands beside the city in its `bounds`. */
+export type Movable = Pick<CityView, "camera" | "bounds" | "toMap"> &
+  Partial<Pick<CityView, "whole">>;
 
 export function limitZoom(view: Movable, height: number): number {
-  const { x0, y0, x1, y1 } = view.bounds;
-  return Math.min(Math.max(x1 - x0, y1 - y0) * 4, Math.max(CLOSEST, height));
+  const size = ({ x0, y0, x1, y1 }: Movable["bounds"]) => Math.max(x1 - x0, y1 - y0);
+  const { bounds, whole = bounds } = view;
+  // Four times the city, and all of the lands beside it with some sea.
+  return Math.min(Math.max(size(bounds) * 4, size(whole) * 1.5), Math.max(CLOSEST, height));
 }
 
 /** Zooms while the spot under the finger or the mouse stays where it is. */
