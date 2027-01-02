@@ -590,6 +590,7 @@ export class Rides implements Timetable, Vehicles {
   over(x: number, y: number, now: number, system: System): Passes | null {
     const { cars, long, wide } = CARS[system];
     const half = (cars * long) / 2;
+    const reach = wide / 2 + 0.3;
     for (const s of this.services) {
       if (s.line.system !== system) continue;
       for (let number = 0; number < s.count; number++) {
@@ -599,11 +600,15 @@ export class Rides implements Timetable, Vehicles {
         if (Math.hypot(middle[0] - x, middle[1] - y) > half + 1) continue;
         for (let k = -half; k <= half; k += 1) {
           const p = this.spot(s, leg, at + k);
-          if (!p || Math.hypot(p[0] - x, p[1] - y) > wide / 2 + 0.3) continue;
+          // Each spot has half a metre on both sides of it, or its edge would have dents (feedback 363).
+          if (!p || Math.hypot(p[0] - x, p[1] - y) > Math.hypot(reach, 0.5)) continue;
           const q = this.spot(s, leg, at + k + 0.5) ?? p;
-          const v = this.speed(s, number, now, leg, at);
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
           const [ux, uy] = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+          const along = (x - p[0]) * ux + (y - p[1]) * uy;
+          const on = Math.max(-0.5, -half - k, Math.min(0.5, half - k, along));
+          if (Math.hypot(p[0] + ux * on - x, p[1] + uy * on - y) > reach) continue;
+          const v = this.speed(s, number, now, leg, at);
           return { x: p[0], y: p[1], vx: ux * v, vy: uy * v, high: p[2] };
         }
       }

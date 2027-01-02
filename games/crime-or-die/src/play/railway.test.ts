@@ -422,6 +422,36 @@ describe("before a train", () => {
     }
   });
 
+  test("its edge is straight, so its nose does not miss who drives right past it (feedback 363)", () => {
+    const { x, y, time, train } = passes();
+    const v = Math.hypot(train.vx, train.vy);
+    const [ux, uy] = [train.vx / v, train.vy / v];
+    for (const side of [1.78, -1.78]) {
+      const beside = (along: number, t: number) =>
+        trainAt(rides, x + ux * along - uy * side, y + uy * along + ux * side, -5, t);
+      for (let along = -1.5; along < 1.5; along += 0.05) {
+        expect(beside(along, time + 1), `${side}, ${along.toFixed(2)}`).not.toBeNull();
+      }
+      // It is no wider than it was.
+      const wider = trainAt(rides, x - uy * side * 1.03, y + ux * side * 1.03, -5, time + 1);
+      expect(wider, `${side}`).toBeNull();
+      // Against it at seventy, and every time the clock is somewhere else between two steps.
+      for (let late = 0; late < STEP; late += STEP / 20) {
+        const car = {
+          ...{ x: 0, y: 0, h: -5, dir: Math.atan2(-uy, -ux), vx: -ux * 20, vy: -uy * 20 },
+          ...{ vh: 0, spin: 0, long: 4.4, wide: 1.9, mass: 1300, damage: 0 },
+        } as unknown as Loose;
+        let hard = 0;
+        for (let t = time - 0.3 + late; car.damage === 0 && t < time + 0.5; t += STEP) {
+          const along = -20 * (t - time);
+          Object.assign(car, { x: x + ux * along - uy * side, y: y + uy * along + ux * side });
+          hard = takesAlong(rides, car, t);
+        }
+        expect(hard, `${side}, ${late.toFixed(4)} s later`).toBeGreaterThan(v + 19);
+      }
+    }
+  });
+
   test("what is its nose and what its side is the same however fast they go, and wherever they come from (feedback 363)", () => {
     /** A straight train of eighty metres that goes to the right, so fast. Its front is at 0 when the clock is. */
     const straight = (v: number) => ({
