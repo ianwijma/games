@@ -2,6 +2,7 @@
  * Where somebody buys boats that were stolen: a mat of light on the water, beside a pier with many boats. Whoever sells there
  * steps off onto that pier. Where they are follows from the map alone, so every device knows the same ones. No screen.
  */
+import { finish } from "../../map/bites";
 import { ashore } from "../../play/afloat";
 import type { Kerb } from "../../play/kerb";
 import type { Town } from "../../play/town";
@@ -34,7 +35,9 @@ export interface Waters extends Shore {
 /** On which island a boat lies: its key says so. */
 const islandOf = (k: Kerb): string => k.key.split(":")[1] ?? "";
 
-export function docksOf({ moored, wet, blocked, berth, foot }: Waters): Dock[] {
+export const docksOf = (waters: Waters): Dock[] => finish(docksInBites(waters));
+/** The same, boat by boat. */
+function* docksInBites({ moored, wet, blocked, berth, foot }: Waters): Generator<void, Dock[]> {
   const near = (k: Kerb) =>
     moored.filter((o) => Math.abs(o.x - k.x) < MARINA && Math.abs(o.y - k.y) < MARINA).length;
   const all = moored.map((k) => ({ k, many: near(k) })).sort((p, q) => q.many - p.many);
@@ -43,6 +46,7 @@ export function docksOf({ moored, wet, blocked, berth, foot }: Waters): Dock[] {
     const island = islandOf(k);
     if (out.filter((d) => d.island === island).length >= MOST) continue;
     if (out.some((d) => Math.hypot(d.x - k.x, d.y - k.y) < APART)) continue;
+    yield;
     const at = berth(k);
     if (!at) continue;
     const far = Math.hypot(at.x - k.x, at.y - k.y) || 1;
@@ -77,13 +81,15 @@ export function docksOf({ moored, wet, blocked, berth, foot }: Waters): Dock[] {
 }
 
 /** Those of this town. */
-export function docksIn(town: Town): Dock[] {
+export const docksIn = (town: Town): Dock[] => finish(findsDocks(town));
+/** The same, a bit at a time. */
+export function findsDocks(town: Town): Generator<void, Dock[]> {
   const { ground, stands, flow } = town;
   // Not where a crane or a ship is at work.
   const blocked = (x: number, y: number) => !flow.works.isClear(x, y, 6);
   // A boat of the most usual size, along the pier.
   const boat = { long: 7, wide: 2.4, vx: 0, vy: 0, spin: 0, mass: 1 };
-  return docksOf({
+  return docksInBites({
     ...{ moored: stands.moored, wet: ground.wet, blocked },
     berth: (k) => town.berth(k),
     foot: (x, y, dir) => {

@@ -18,6 +18,7 @@ import type { City, Step } from "../map/types";
 import { armOf, isThrown } from "../people/arms";
 import { homesOf } from "../play/homes";
 import type { Stats } from "../play/lives";
+import { readiesTown } from "../play/ready";
 import { mix, mixTurn, type Sample, Track } from "../play/track";
 import { World } from "../play/world";
 import { densOf } from "../shops/den";
@@ -54,6 +55,14 @@ export const COLOURS: readonly Colour[] = [
 
 /** Seconds after a shot that somebody still leans out of the window of their car. */
 const LEANS = 0.7;
+
+/** Metres round somebody in which the first picture looks for boats, at least: see `begin` in `features/boats/rules.ts`. */
+const SEES = 150;
+/** What the first picture of somebody who comes in there asks for: the boats round that island, and who buys what you stole. */
+export function* readiesAt(town: Mirror, x: number, y: number): Generator<void> {
+  yield* town.flow.rounds.workAt(x - SEES, y - SEES, x + SEES, y + SEES);
+  yield* town.systems.dealers.finds();
+}
 
 interface Mate {
   track: Track<Sample & Seen>;
@@ -127,7 +136,8 @@ export class RoomPage {
   private *takes(step: Step, given?: Given): Generator<void> {
     yield* this.view.adds(step, given);
     if (step.type !== "done") return;
-    yield;
+    const { flow } = this.view;
+    if (flow) yield* readiesTown(flow, parkedIn, diceOf);
     this.whole();
   }
   /** What is still on its way into this page is not waited for any more. */
@@ -180,8 +190,10 @@ export class RoomPage {
       if (typeof n.d !== "string" || old(n.tick)) continue;
       try {
         const near = readNear(n.d);
-        if (!this.world)
+        if (!this.world) {
+          if (!this.isReadyAt(mirror, near.x, near.y)) continue;
           this.enter(near.x, near.y, f.game?.seats.indexOf(this.me ?? "") ?? 0, head);
+        }
         this.asks = near.asks;
         mirror.hear(at(n.tick), near);
       } catch {
@@ -262,6 +274,28 @@ export class RoomPage {
     this.known = gone.list;
     if (gone.list !== this.past) this.mirror?.missed(gone);
   }
+
+  /**
+   * Whether this town has what the first picture there asks for. It is worked out when they are about to come in, a bit at a time, and until
+   * then they are not there: what the owner's device says about their spot comes again in a moment.
+   */
+  private isReadyAt(mirror: Mirror, x: number, y: number): boolean {
+    if (this.readied?.mirror !== mirror) {
+      const own = { mirror, done: false };
+      this.readied = own;
+      const work = function* () {
+        try {
+          yield* readiesAt(mirror, x, y);
+        } finally {
+          // Also when something goes wrong in there: then they come in, and it is worked out when somebody asks for it.
+          own.done = true;
+        }
+      };
+      this.comes.add(work());
+    }
+    return this.readied.done;
+  }
+  private readied: { mirror: Mirror; done: boolean } | null = null;
 
   /** The player is in the city, where the owner's device has them. */
   private enter(x: number, y: number, seat: number, head: Head) {

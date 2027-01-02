@@ -10,6 +10,7 @@ import type { Box } from "../drive/car";
 import type { FenceKind } from "../drive/fencekind";
 import { DEAR, mooredBy, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import { baysOf, isOffBeach } from "../map/beaches";
+import { finish } from "../map/bites";
 import { DESIGNS } from "../map/designs";
 import type { Finder, House } from "../map/finder";
 import { bulkOf, FENCE, type Flotsam, flotsamOf } from "../map/flotsam";
@@ -203,6 +204,8 @@ interface Places {
 /** By the dice it was made with. It follows from the city alone, so every town of that city begins with the same. */
 const places = new WeakMap<City, Map<(spot: number) => number, Places>>();
 const HALF = () => 0.5;
+/** So many things on the map in one bite. */
+const BITE = 150;
 
 export class Stands {
   /** Small things that are gone: the drawer leaves them out. Grows with every hit. */
@@ -241,21 +244,47 @@ export class Stands {
     readonly look: ParkedLook,
     /** The dice of a thing with a place of its own, by its number. */
     diceOf: (spot: number) => number = HALF,
+    /** False is only for `inBites`, which clears the ways itself. */
+    clears = true,
   ) {
     this.city = flow.city;
     this.garages = garagesOf(flow.city, flow.finder);
     this.fences = fencesOf(flow.city);
-    const known = places.get(this.city) ?? new Map<(spot: number) => number, Places>();
-    places.set(this.city, known);
-    const own = known.get(diceOf) ?? Stands.findPlaces(this.city, flow.finder, diceOf);
-    known.set(diceOf, own);
+    const own = finish(Stands.placesIn(this.city, flow.finder, diceOf));
     this.totals = own.totals;
     this.heaps = own.heaps;
     this.moored = own.moored;
     this.slats = own.slats;
     // Squares are sorted out one by one when somebody comes close: see `kerbsNear`.
     this.spots = new Map(own.spots);
-    this.clearWays();
+    if (clears) finish(this.clearWays());
+  }
+  /** The same as `new Stands`, a bit at a time. */
+  static *inBites(
+    flow: Flow,
+    look: ParkedLook,
+    diceOf: (spot: number) => number = HALF,
+  ): Generator<void, Stands> {
+    yield* Stands.placesIn(flow.city, flow.finder, diceOf);
+    garagesOf(flow.city, flow.finder);
+    yield;
+    const own = new Stands(flow, look, diceOf, false);
+    yield* own.clearWays();
+    return own;
+  }
+  /** What has a place of its own there. It is remembered. */
+  private static *placesIn(
+    city: City,
+    finder: Finder,
+    diceOf: (spot: number) => number,
+  ): Generator<void, Places> {
+    const known = places.get(city) ?? new Map<(spot: number) => number, Places>();
+    places.set(city, known);
+    const made = known.get(diceOf) ?? (yield* Stands.findPlaces(city, finder, diceOf));
+    // Somebody else can have asked for them in between.
+    const own = known.get(diceOf) ?? made;
+    known.set(diceOf, own);
+    return own;
   }
 
   /** What stands round a spot that moves. `leave` when nobody needs it any more. */
@@ -351,7 +380,11 @@ export class Stands {
   }
 
   /** Trucks, tractors and buses that stand on places of their own, and all else that does. */
-  private static findPlaces(city: City, finder: Finder, diceOf: (spot: number) => number): Places {
+  private static *findPlaces(
+    city: City,
+    finder: Finder,
+    diceOf: (spot: number) => number,
+  ): Generator<void, Places> {
     const spots = new Map<string, Kerb[]>();
     const slats = new Map<string, Panel[]>();
     const moored: Kerb[] = [];
@@ -375,8 +408,9 @@ export class Stands {
       [SPOT.car]: () => undefined,
       [SPOT.boat]: (dice) => mooredBy((dice * 613 * 5) % 1),
     };
-    city.islands.forEach((island, n) => {
+    for (const [n, island] of city.islands.entries()) {
       for (let s = 0; s < island.spotKind.length; s++) {
+        if (s % BITE === 0) yield;
         const kind = island.spotKind[s] as number;
         const name = names[kind];
         const block = BLOCKS[kind];
@@ -415,10 +449,12 @@ export class Stands {
         intoCell(spots, own);
         if (kind === SPOT.boat) moored.push(own);
       }
-    });
+    }
     for (const bay of baysOf(city)) {
+      yield;
       for (const f of flotsamOf(city, bay)) Stands.washUp(f, spots, slats);
     }
+    yield;
     for (const m of mooringsOf(city)) {
       const own: Kerb = { ...m, zone: "suburbs", what: "car", h: AFLOAT };
       intoCell(spots, own);
@@ -444,8 +480,9 @@ export class Stands {
   }
 
   /** The way into every car park building: nothing may stand on it, or nobody gets in. */
-  private clearWays() {
+  private *clearWays(): Generator<void> {
     for (const g of this.garages.all) {
+      yield;
       const [x, y] = g.toMap(g.door[0] + 3, -5);
       const onWay = (px: number, py: number, more: number) => {
         const [a, b] = g.toPlan(px, py);

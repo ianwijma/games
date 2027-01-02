@@ -154,6 +154,9 @@ const TOOLS: Partial<Record<number, readonly Implement[]>> = {
  */
 const first = new WeakMap<City, Rounds>();
 
+const touches = (box: Actor["box"], x0: number, y0: number, x1: number, y1: number): boolean =>
+  box[2] >= x0 && box[0] <= x1 && box[3] >= y0 && box[1] <= y1;
+
 export class Rounds {
   private readonly actors: Actor[] = [];
   /** Tractors somebody drove off with. */
@@ -237,6 +240,15 @@ export class Rounds {
       if (this.later[0] === next) this.later.shift();
     }
   }
+  /** The same, but only for the islands that `at` would work out for this rectangle. */
+  *workAt(x0: number, y0: number, x1: number, y1: number): Generator<void> {
+    const near = this.later.filter(({ box }) => touches(box, x0, y0, x1, y1));
+    for (const one of near) {
+      yield* one.work;
+      const k = this.later.indexOf(one);
+      if (k >= 0) this.later.splice(k, 1);
+    }
+  }
 
   /** Everybody of one island. */
   private *island(n: number, shores: Shore[]): Generator<void> {
@@ -284,11 +296,14 @@ export class Rounds {
         return { ...at, long, wide };
       }),
     ].filter(({ x, y }) => isNear(x, y));
+    yield;
     const table = new Timetable();
     // First those round the island: whoever comes down a river waits for them.
     const sea = new Shoals(onLand, closerTo(shore, others));
     sea.block(shore.poly, KEEPS.shore, false);
+    yield;
     for (const { poly } of built) sea.block(poly, KEEPS.built);
+    yield;
     // A pier of the island next to it can come this far too.
     for (const [m, o] of shores.entries()) {
       if (m === n || o.box[0] > box[2] + REACH * 2 || o.box[2] < box[0] - REACH * 2) continue;
@@ -297,6 +312,7 @@ export class Rounds {
       for (const b of theirs.sea) if (isNear(b.box[0], b.box[1])) sea.block(b.poly, KEEPS.built);
     }
     for (const o of lies) sea.hull(o.x, o.y, o.dx, o.dy, o.long, o.wide, KEEPS.hull);
+    yield;
     if (this.lane) {
       const { xy } = this.lane;
       for (let i = 0; i + 3 < xy.length; i += 2) {
@@ -310,7 +326,9 @@ export class Rounds {
       yield;
       if (!ring) continue;
       const way = yield* courseOf(ring, sea);
-      for (const [p, one] of (way ? [way] : stretchesOf(ring, sea)).entries()) {
+      const ways = way ? [way] : yield* stretchesOf(ring, sea);
+      yield;
+      for (const [p, one] of ways.entries()) {
         const seed = hash(city.thingSeed, n, k + 1 + p * 16, 409);
         this.row(closed(one), seed, AT_SEA, every, table, kinds);
         yield;
@@ -319,6 +337,7 @@ export class Rounds {
     const river = new Shoals(() => false);
     for (const poly of [...jetties, ...built.map((o) => o.poly)]) river.block(poly, NARROW.built);
     for (const o of lies) river.hull(o.x, o.y, o.dx, o.dy, o.long, o.wide, NARROW.hull);
+    yield;
     for (const [w, water] of island.waters.entries()) {
       if (water.kind !== "river") continue;
       const loop = upAndDown(new Stream(water), river);
@@ -395,7 +414,7 @@ export class Rounds {
     const out: Rounder[] = [];
     for (let i = this.later.length - 1; i >= 0; i--) {
       const { box, work } = this.later[i] as Rounds["later"][0];
-      if (box[2] < x0 || box[0] > x1 || box[3] < y0 || box[1] > y1) continue;
+      if (!touches(box, x0, y0, x1, y1)) continue;
       this.later.splice(i, 1);
       finish(work);
     }
