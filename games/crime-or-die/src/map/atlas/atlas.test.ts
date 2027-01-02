@@ -4,11 +4,17 @@ import { GRAIN } from "../middle";
 import { atlasOf, type Box, MOST, type Placed, SMALLEST } from "./atlas";
 
 const box = (x0: number, y0: number, x1: number, y1: number): Box => ({ x0, y0, x1, y1 });
-/** From one small island to more than the map maker can make. And where the jungle lies beside each. */
-const CITIES = [1250, 5200, 21_000].map((half) => {
-  const x = Math.ceil((half + 2500 + 8170) / GRAIN) * GRAIN;
-  const jungle = box(x - 8380, -8380, x + 8380, 8380);
-  return { city: box(-half, -half * 0.8, half, half * 0.8), jungle };
+/** From one small island to more than the map maker can make, and some that lie oddly. And where the jungle lies beside each. */
+const CITIES = [
+  ...[1250, 5200, 21_000].map((half) => box(-half, -half * 0.8, half, half * 0.8)),
+  // Tall, all in the north, all in the south-east, and with its sides right on the grid.
+  box(-2000, -30_000, 3000, 26_000),
+  box(-4000, -52_000, 4000, -38_000),
+  box(9000, 12_000, 21_000, 40_000),
+  box(-GRAIN * 5, -GRAIN * 40, GRAIN * 5, GRAIN * 40),
+].map((city) => {
+  const x = Math.ceil((city.x1 + 2500 + 8170) / GRAIN) * GRAIN;
+  return { city, jungle: box(x - 8380, -8380, x + 8380, 8380) };
 });
 const SEEDS = Array.from({ length: 200 }, (_, k) => k * 7919 + 1);
 const worlds = CITIES.flatMap(({ city, jungle }) =>
@@ -55,8 +61,8 @@ describe("the atlas", () => {
     for (const { seed, city, all } of worlds) {
       const wide = all.map(({ reach }) => reach * 2);
       expect(wide.filter((w) => w > 400_000 && w < 540_000).length, `seed ${seed}`).toBe(1);
-      const near = all.find(({ reach }) => reach > 25_000 && reach < 33_600) as Placed;
-      expect(toBox(near, city)).toBeLessThan(7000);
+      const some = all.filter(({ reach }) => reach > 25_000 && reach < 33_600);
+      expect(Math.min(...some.map((p) => toBox(p, city)))).toBeLessThan(7000);
     }
   });
 
