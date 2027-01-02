@@ -19,6 +19,7 @@ import type { Tally } from "../play/run";
 import type { Town } from "../play/town";
 import { type OwnSteps, showsFrom } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
+import type { Heard } from "./pathnews";
 import { cm } from "./rounded";
 import type { Kept } from "./saved";
 import type { Wheels } from "./wire/controls";
@@ -51,6 +52,8 @@ export class Visitor implements Guest {
   adrift = { quiet: 0, stamps: 0 };
   /** How many of the small things that are gone they know of. Below zero: they heard nothing yet. */
   sent = -1;
+  /** The same for what changed on the lands beside the city, by piece. Null: they heard nothing yet. */
+  paths: Heard | null = null;
   /** The crane they work or the forklift they drive, and what the town has on it. */
   rig: Rig | null = null;
   load: Loose | null = null;

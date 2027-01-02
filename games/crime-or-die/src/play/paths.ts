@@ -1,0 +1,143 @@
+/**
+ * What changed on the lands beside the city: where somebody cut their way through, and what is gone there. It is kept for each piece of a
+ * land by itself (`SQUARE` in `map/land.ts`), so whoever comes near gets only that. The city has one list for all of it: `log` in
+ * `room/city.ts`.
+ *
+ * **Who makes something that cuts calls `town.paths.cut(x, y, wide)` in every step,** and asks `town.paths.isCut(x, y)`. On the owner's device and on a
+ * page alike: a page cuts at once, and tells the owner's device by itself. How it goes to the others: `room/pathnews.ts`.
+ *
+ * Nothing grows back here. Overnight there is a new town, and then nothing is cut any more.
+ */
+import { SQUARE } from "../map/land";
+import type { Lands } from "../map/lands";
+import { squareKey } from "../map/num";
+
+/** For every so many metres one yes or no: cut, or not. */
+export const DOT = 2;
+/** So many of them on one side of a piece, and in all of it. */
+const SIDE = SQUARE / DOT;
+export const DOTS = SIDE * SIDE;
+
+/** Something small that is gone: its name, and where it stood. */
+type Lost = readonly [name: string, x: number, y: number];
+/** What goes round by itself, such as a ship. It can be close to a land when somebody takes it, and everybody has to know, however far away. */
+const SAILS = /^(?:back:)?(?:ferry|field|yard):/;
+
+/** What changed in one piece of a land, in the order in which it went. So who knows how much they heard knows what is new. */
+export class Patch {
+  /** The dots that are cut: row after row, from the corner with the lowest x and y. */
+  readonly dots: number[] = [];
+  readonly lost: Lost[] = [];
+  private readonly bits = new Uint8Array(DOTS / 8);
+  constructor(
+    /** The name of the land, and which piece of it: see `Square` in `map/land.ts`. */
+    readonly land: string,
+    readonly i: number,
+    readonly j: number,
+  ) {}
+
+  has(dot: number): boolean {
+    return (((this.bits[dot >> 3] as number) >> (dot & 7)) & 1) === 1;
+  }
+  /** Whether it was not cut yet. */
+  add(dot: number): boolean {
+    if (this.has(dot)) return false;
+    this.bits[dot >> 3] = (this.bits[dot >> 3] as number) | (1 << (dot & 7));
+    this.dots.push(dot);
+    return true;
+  }
+}
+
+export class Paths {
+  /** By the name of the land, and then by piece. */
+  private readonly all = new Map<string, Map<number, Patch>>();
+  /** Hears of every cut that took something away. */
+  onCut: ((x: number, y: number, wide: number) => void) | null = null;
+
+  constructor(private readonly lands: Lands) {}
+
+  /** Cuts what grows round that spot, so many metres wide. Gives whether anything there was not cut yet. In the city there is nothing to cut. */
+  cut(x: number, y: number, wide: number): boolean {
+    const known = this.lands.at(x, y);
+    if (!known) return false;
+    const { key, middle } = known.land;
+    const [px, py, r] = [x - middle.x, y - middle.y, wide / 2];
+    const [oi, oj] = [Math.floor(px / DOT), Math.floor(py / DOT)];
+    let isNew = false;
+    for (let j = Math.floor((py - r) / DOT); j <= Math.floor((py + r) / DOT); j++) {
+      for (let i = Math.floor((px - r) / DOT); i <= Math.floor((px + r) / DOT); i++) {
+        const [dx, dy] = [(i + 0.5) * DOT - px, (j + 0.5) * DOT - py];
+        // The dot they stand on goes too, however narrow it is: or a path could have gaps.
+        if (dx * dx + dy * dy > r * r && (i !== oi || j !== oj)) continue;
+        const patch = this.patch(key, Math.floor(i / SIDE), Math.floor(j / SIDE));
+        if (patch.add((j - patch.j * SIDE) * SIDE + i - patch.i * SIDE)) isNew = true;
+      }
+    }
+    if (isNew) this.onCut?.(x, y, wide);
+    return isNew;
+  }
+  isCut(x: number, y: number): boolean {
+    const known = this.lands.at(x, y);
+    const own = known && this.all.get(known.land.key);
+    if (!own) return false;
+    const { middle } = known.land;
+    const [i, j] = [Math.floor((x - middle.x) / DOT), Math.floor((y - middle.y) / DOT)];
+    const patch = own.get(squareKey(Math.floor(i / SIDE), Math.floor(j / SIDE)));
+    return patch?.has((j - patch.j * SIDE) * SIDE + i - patch.i * SIDE) ?? false;
+  }
+
+  /** Something small is gone. Gives whether that stood on a land: what goes in the city is not kept here. */
+  lose(name: string, x: number, y: number): boolean {
+    const known = SAILS.test(name) ? null : this.lands.at(x, y);
+    if (!known) return false;
+    const { key, middle } = known.land;
+    const cell = (v: number) => Math.floor(v / SQUARE);
+    this.patch(key, cell(x - middle.x), cell(y - middle.y)).lost.push([name, x, y]);
+    return true;
+  }
+
+  /** The one for that piece. A new one when nothing changed there yet. */
+  patch(land: string, i: number, j: number): Patch {
+    let own = this.all.get(land);
+    if (!own) {
+      own = new Map();
+      this.all.set(land, own);
+    }
+    const at = squareKey(i, j);
+    let patch = own.get(at);
+    if (!patch) {
+      patch = new Patch(land, i, j);
+      own.set(at, patch);
+    }
+    return patch;
+  }
+  /** Every piece where something changed. */
+  *patches(): Generator<Patch> {
+    for (const own of this.all.values()) yield* own.values();
+  }
+  /** Those of the land at that spot that lie within so many metres of it, the closest first. */
+  near(x: number, y: number, far: number): Patch[] {
+    const known = this.lands.at(x, y);
+    const own = known && this.all.get(known.land.key);
+    if (!own) return [];
+    const { middle } = known.land;
+    const [px, py] = [x - middle.x, y - middle.y];
+    const cell = (v: number) => Math.floor(v / SQUARE);
+    /** Metres from there to the piece, along one side. */
+    const off = (v: number, n: number) => Math.max(0, n * SQUARE - v, v - (n + 1) * SQUARE);
+    const out: { patch: Patch; far: number }[] = [];
+    for (let j = cell(py - far); j <= cell(py + far); j++) {
+      for (let i = cell(px - far); i <= cell(px + far); i++) {
+        const patch = own.get(squareKey(i, j));
+        const d = patch ? Math.hypot(off(px, i), off(py, j)) : Number.POSITIVE_INFINITY;
+        if (patch && d <= far) out.push({ patch, far: d });
+      }
+    }
+    return out.sort((a, b) => a.far - b.far).map((o) => o.patch);
+  }
+
+  /** Nothing is cut or gone any more. */
+  clear() {
+    this.all.clear();
+  }
+}

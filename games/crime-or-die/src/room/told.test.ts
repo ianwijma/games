@@ -327,6 +327,6 @@ describe("the small things that are gone", () => {
       ["thing:1", 12.3, -5.1],
       ["pier:1:2:3:4", 1000, 0],
     ];
-    expect(cache).toEqual({ list, whole: true });
+    expect(cache).toEqual({ list, whole: true, paths: [] });
   });
 });

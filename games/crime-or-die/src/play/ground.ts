@@ -95,6 +95,8 @@ export class Ground {
   carries: (x: number, y: number, h: number) => boolean = () => false;
   /** Whether a part of a pier floats there, also for who climbs on it out of the water. */
   floats: (x: number, y: number, h: number) => boolean = () => false;
+  /** Whether somebody cut what grew there: see `paths.ts`. */
+  isCut: (x: number, y: number) => boolean = () => false;
 
   constructor(private readonly flow: Flow) {
     const { city }: { city: City } = flow;
@@ -131,7 +133,11 @@ export class Ground {
     if (h > 0.1 && (this.flow.highways.carries(x, y, h) || this.carries(x, y, h))) return ROAD;
     // On another land nothing of the city can be, so it is not asked.
     const other = this.lands.at(x, y);
-    if (other) return LIES[other.soil(x, y) ?? "shallow"];
+    if (other) {
+      const soil = other.soil(x, y) ?? "shallow";
+      // Where somebody cut their way through it is as open as under the high trees.
+      return LIES[soil === "dense" && this.isCut(x, y) ? "jungle" : soil];
+    }
     const block = this.flow.finder.blockAt(x, y);
     if (block) {
       const soft = block.zone === "parks" || block.zone === "countryside";

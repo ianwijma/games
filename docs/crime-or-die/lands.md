@@ -33,6 +33,7 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 | The same as lists of numbers, without a card        | `draw/landlists.ts`                 |
 | What can grow there, and how big it is              | `map/plants.ts`                     |
 | How a plant looks, and the opening over somebody    | `draw/leaves.ts`, `viewleaves.ts`   |
+| What is cut and gone there, and who hears of it     | `play/paths.ts`, `room/pathnews.ts` |
 | The jungle                                          | `map/jungle/`                       |
 | The test land                                       | `tools/testland.ts`                 |
 
@@ -72,7 +73,29 @@ press anything for the others.
 - `far` is asked for two looks: 0.6 m in a pixel for every look up to 4 m, which also lies under the pieces, and 4 m for all above that.
 - The pieces come over `far` and do not take its place. Put in `far` whatever has to be there from the first picture on.
 
+## What changes there: cut paths, and things that are gone
+
+**Nothing in the game cuts yet.** This is what a machete or a bulldozer will call.
+
+| You want                                    | Use                                                            |
+| ------------------------------------------- | -------------------------------------------------------------- |
+| Cut what grows round a spot, so many m wide | `town.paths.cut(x, y, wide)`, in every step. 12 m wide at most |
+| Know whether it is cut there                | `town.paths.isCut(x, y)`                                       |
+| All that changed in one piece of a land     | `town.paths.patch(land, i, j)`: its dots, and what is gone     |
+| What is near somebody, the closest first    | `town.paths.near(x, y, far)`                                   |
+
+- **For every 2 m one yes or no,** in pieces of 128 m (`SQUARE`). It is the same on the device of the owner and on a page: a page cuts at once,
+  and tells the owner's device by itself.
+- **Whoever comes within 512 m of a piece gets it, and after that only what is new in it.** So who was away hears what they missed. It goes with the
+  area messages, about four times a second: `room/pathnews.ts`.
+- **Dense forest that is cut is as open as the forest beside it,** for who walks and who drives.
+- **Small things that are gone are kept by piece too,** by themselves, as soon as `stands.take` is called for something on a land. What sails by,
+  such as a ship, stays in the list for everybody.
+- **The city keeps its one list,** `log` in `room/city.ts`. In a world without a land no message changed.
+
 ## What is not there yet
+
+- **What is cut is not in a save yet,** and you do not see it: the plants are still drawn.
 
 - **Of a spot only what is solid is drawn,** as of a dead tree, and nothing on a land gives light. The passes for that read the patches of the
   city (`draw/viewpatches.ts`). What grows goes in `plants`.

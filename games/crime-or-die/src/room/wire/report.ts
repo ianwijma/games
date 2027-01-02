@@ -57,6 +57,8 @@ export type Report =
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
   | ["kindle", x: number, y: number]
   | ["glass", string, x: number, y: number, vx: number, vy: number]
+  /** On a land beside the city they cut what grows there, so many metres wide. */
+  | ["path", x: number, y: number, wide: number]
   | ["drop"]
   | ["hook", number]
   | ["sell"]
@@ -122,6 +124,8 @@ export type Report =
   | ["stats"];
 /** The most bullets of one shot that can go through the same car. */
 export const MOST_LINES = 12;
+/** Metres: nothing cuts wider than that, a bulldozer neither. */
+const WIDEST = 12;
 
 const at = (v: unknown) => num(v, FAR);
 const speed = (v: unknown) => num(v, FAST);
@@ -170,6 +174,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
     (v) => word(v) && /^(?:glass|front|wall|stuff|bite):[\w:-]+$/.test(v),
     ...[at, at, speed, speed],
   ],
+  path: [at, at, (v) => num(v, WIDEST) && v >= 0],
   mend: [text],
   unbox: [text],
   boards: [text],
