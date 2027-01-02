@@ -153,7 +153,9 @@ export class LiveCity {
     rides.live = flow;
     const town = new OpenTown(flow, (o) => this.handleOf(o));
     town.trains = rides;
-    town.stands.took = (name, x, y) => this.log.push([name, x, y]);
+    town.stands.took = (name, x, y) => {
+      if (!town.paths.lose(name, x, y)) this.log.push([name, x, y]);
+    };
     return [flow, town];
   }
   /**

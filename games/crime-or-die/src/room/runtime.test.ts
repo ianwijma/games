@@ -2,7 +2,9 @@
 import { createRealtimeTable } from "@games/realtime/testing";
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
+import { landsOf } from "../map/lands";
 import { fromQuery } from "../map/link";
+import { WILD, way, wildMaker } from "../play/testwild";
 import { hourAt } from "./clock";
 import { tidyConfig } from "./config";
 import type { Gone } from "./head";
@@ -100,5 +102,27 @@ describe("the runtime", () => {
       const cache = must(t.sessions[i]).area?.get() as Gone;
       expect(cache.whole, `player ${i}`).toBe(true);
     }
+  });
+
+  test("somebody cut 20 km of path on a land, and who comes in there gets those around them", async () => {
+    const { t, city } = await open(1);
+    const live = city();
+    const { paths } = live.town;
+    landsOf(live.city).join(WILD, wildMaker);
+    for (const [x, y] of way(20_000)) paths.cut(x, y, 3);
+    const j = await t.addPlayer("Dana");
+    // They were there before, and the owner's device still knows where.
+    const { x, y } = WILD.middle;
+    live.gone.set(idOf(t, j), { ...live.keep(must(live.guests.get(idOf(t, 0)))), x, y });
+    await t.advance(300);
+    expect(must(t.sessions[0]).letIn(idOf(t, j))).toBe(true);
+    await t.advance(1000);
+    const cache = must(t.sessions[j]).area?.get() as Gone;
+    const near = paths.near(x, y, 512);
+    expect(near.length).toBeGreaterThan(5);
+    const sorted = (dots: readonly number[]) => [...dots].sort((a, b) => a - b);
+    expect(cache.paths.map(({ i, j, dots }) => ({ i, j, dots }))).toEqual(
+      near.map(({ i, j, dots }) => ({ i, j, dots: sorted(dots) })),
+    );
   });
 });

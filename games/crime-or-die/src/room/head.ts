@@ -11,6 +11,7 @@ import type { Garage } from "../play/garage";
 import type { Strength } from "../play/law";
 import type { Run } from "../play/run";
 import type { Breaks } from "../shops/pieces";
+import type { PathNews } from "./pathnews";
 import type { Took } from "./saved";
 import type { Mood, PlayerLook, Whereabouts } from "./wire/events";
 
@@ -55,6 +56,8 @@ export interface Gone {
   list: readonly Took[];
   /** Everything that was gone when this list began is in it. */
   whole: boolean;
+  /** What changed on the lands beside the city, close to this player: see `pathnews.ts`. A new list when what was known before does not count. */
+  paths: readonly PathNews[];
 }
 /**
  * - friendly: the owner puts friendly fire on or off during the round (row 48).

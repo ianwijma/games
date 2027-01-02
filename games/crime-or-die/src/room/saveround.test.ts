@@ -689,7 +689,7 @@ describe("the small things that are gone, for who comes in later", () => {
 
   test("a page puts them together, and notices when one is missing", () => {
     const own: Gone = cache.create();
-    expect(own).toEqual({ list: [], whole: false });
+    expect(own).toEqual({ list: [], whole: false, paths: [] });
     const piece = (at: number, of: number, n: number) => ({
       ...{ at, of },
       keys: gone(n, at).flatMap(([name, x, y]) => [name, String(x), String(y)]),
