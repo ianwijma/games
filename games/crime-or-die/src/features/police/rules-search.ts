@@ -114,8 +114,8 @@ function lost(police: Office, file: File) {
 }
 /** Their page is empty again. What they remember of the car and the face is not on it: that stays as it is. */
 export function clears(file: File) {
-  Object.assign(file, { heat: 0, more: 0, seen: false, hidden: 0, slips: 0, circle: null, grip: 0 });
-  Object.assign(file, { crumbs: [], car: null, looks: false, inside: null, went: false });
+  Object.assign(file, { heat: 0, more: 0, seen: false, hidden: 0, slips: 0, circle: null });
+  Object.assign(file, { grip: 0, crumbs: [], car: null, looks: false, inside: null, went: false });
 }
 /** Nobody wants them any more: they were in the hospital, or a new day began. */
 export function forgives(police: Office, who: Guest) {

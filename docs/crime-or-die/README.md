@@ -363,7 +363,7 @@ Heat has six levels, shown as colour-safe siren lights (rows 79 and 430; the sym
 | Point         | Rule                                                                                                                                    |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Sight cones   | Police see in cones (row 22).                                                                                                           |
-| Search circle | When they lose sight of you, a circle shows on the minimap (row 22). Leave it unseen and heat drops to 0 at once (row 58).              |
+| Search circle | When they lose sight of you, a circle shows on the minimap (row 22). Outside they give up soon: 5 s at heat 1, 30 at heat 6 (row 597).  |
 | Your car      | Police remember it for 3 more minutes after you lose them, or until a respray (row 122). If they see it in that time: heat 1 (row 143). |
 | Your face     | The same, once they saw you on foot, until you wear other clothes or other hair (row 344). Icons show what they know.                   |
 | Respray       | About $500 (row 84), from carried cash (row 135).                                                                                       |
@@ -418,7 +418,7 @@ Heat has six levels, shown as colour-safe siren lights (rows 79 and 430; the sym
 **Transit (row 86):** each map gets a random mix of street trams, an elevated express and an underground metro.
 
 - Walk into any stop, pick any other stop on the network map. The ride takes 5 to 20 s, the walk not included. (proposed)
-- You are safe while riding, and heat freezes (row 84). Getting out beyond the search circle still loses the police (rows 58, 121).
+- You are safe while riding, and heat freezes (row 84). Getting out beyond the search circle still loses the police (rows 121, 597).
 - Trams in the street don't brake for cars and can't be stolen (row 135).
 - Lines, stops and layouts are in [map.md](map.md).
 

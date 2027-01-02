@@ -20,7 +20,7 @@ playing. How [the police](police.md) see you, follow you and lose you stays the 
 | Who leaves      | The police and the FBI, with their helicopter. Those at a closed bridge or a spike strip stay    |
 | Who comes       | Carriers, one every 16 seconds: 2 at the same time, 1 when the police are on low and 3 on high   |
 | On your minimap | Green marks, for the carriers and for every soldier                                              |
-| Losing them     | As with the police. Hidden for 90 seconds, or out of the circle, that is a bit wider than before |
+| Losing them     | As with the police. Hidden for 90 seconds, or only 30 out of the circle, a bit wider than before |
 | Heat 6 pays     | The same as heat 5: $150 for every 10 seconds that they see you                                  |
 
 ## A squad (feedback 232)
