@@ -1,5 +1,6 @@
 /** One floor of a car park building as you see it when you are on it: whatever lies above is left out. */
 import { parkedIn } from "../drive/parked";
+import { middleNear } from "../map/middle";
 import { EDGE, type Garage } from "../shops/garages";
 import { CONCRETE, DARK, YELLOW } from "./palette";
 import { canWrite, dotsOf } from "./signs";
@@ -36,7 +37,7 @@ export function roofOver({ x, y, ux, uy, width: wide, depth: deep }: Garage["hou
 
 /** The ramp up from a floor, or on the roof the one that leads down: one lane each way. */
 export function rampSolids(g: Garage, floor: number, ground: number): Solids {
-  const s = new Solids(() => ground);
+  const s = new Solids(() => ground, middleNear(g.house.x, g.house.y));
   const { ux, uy, depth: d } = g.house;
   const { a0, a1, strip, storey, floors } = g;
   const [x, y] = g.toMap(0, 0);
@@ -79,7 +80,7 @@ export function garageSolids(
   taken: ReadonlySet<string>,
   rich = false,
 ): Solids {
-  const s = new Solids(() => ground);
+  const s = new Solids(() => ground, middleNear(g.house.x, g.house.y));
   const { width: w, depth: d, ux, uy } = g.house;
   const { a0, a1, strip, storey, floors, door } = g;
   const h = floor * storey;

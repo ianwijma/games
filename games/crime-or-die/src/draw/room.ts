@@ -1,5 +1,6 @@
 /** Draws a shop from the inside: floor, walls, what stands there and who is in it. What is broken in there is in `room/broken.ts`. */
 import { DESIGNS } from "../map/designs";
+import { middleNear } from "../map/middle";
 import type { Limps } from "../play/limp";
 import type { Mess } from "../play/mess";
 import { STRIP } from "../play/nearby/close";
@@ -45,7 +46,7 @@ const by = (c: readonly [number, number, number], k: number): Colour => [
 /** Everything that never moves. Made once when somebody comes near the door, and again when something in there broke. */
 export function roomSolids(inside: Inside, ground: number): Solids {
   const { unit, room } = inside;
-  const s = new Solids(() => ground);
+  const s = new Solids(() => ground, middleNear(unit.x, unit.y));
   const lost = lostIn(inside);
   if (room.halls) {
     hall(s, unit, room, room.halls, lost(unit));
@@ -475,8 +476,8 @@ export function restSolids(
   design: number,
   ground: number,
 ): Solids {
-  const s = new Solids(() => ground);
   const { house, mall } = inside.unit;
+  const s = new Solids(() => ground, middleNear(house.x, house.y));
   // A safehouse is not in its building, but below it.
   if (mall?.den) return s;
   s.at(house.x, house.y, house.ux, house.uy);

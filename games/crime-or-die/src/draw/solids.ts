@@ -2,6 +2,7 @@
  * Coloured boxes and beams with a real height: cranes, containers, ships, the towers and cables of a
  * bridge. Everything is one box, stretched between two ends that may differ in height.
  */
+import { HOME, type Middle } from "../map/middle";
 import { Packer, type Tile } from "./gl";
 
 export type Colour = readonly [number, number, number];
@@ -43,7 +44,13 @@ export class Solids {
   readonly out = new Packer();
   /** How high the ground is under the thing that is being built. */
   private base = 0;
-  constructor(private readonly ground: (x: number, y: number) => number = () => 0) {}
+  /** `from`: where its lists count from. For a thing that may be far from home, a middle close to it. */
+  constructor(
+    private readonly ground: (x: number, y: number) => number = () => 0,
+    from = HOME,
+  ) {
+    this.countsFrom(from);
+  }
   private x = 0;
   private y = 0;
   private dx = 1;
@@ -77,6 +84,11 @@ export class Solids {
 
   /** Boxes that do not stand straight up. They take more bytes, so they have a list of their own. */
   readonly tips = new Packer();
+  /** From where both lists count: see `map/middle.ts`. Whoever builds something in here still says where it is in the world. */
+  countsFrom(middle: Middle) {
+    this.out.from = middle;
+    this.tips.from = middle;
+  }
   private turned: { x: number; y: number; z: number; weight: number; way: Way } | null = null;
   /**
    * What follows is built as if it stood on the street, and drawn turned in space: `way` gives where a direction of
@@ -109,7 +121,9 @@ export class Solids {
     const side = way((-(y1 - y0) / long) * width, ((x1 - x0) / long) * width, 0);
     const top = way(0, 0, (b - a + d - c) / 2);
     const [from, to] = [z + p[2], z + q[2]];
-    this.tips.f(x + p[0], y + p[1], x + q[0], y + q[1], from, from, to, to, width, this.base);
+    this.tips.at(x + p[0], y + p[1]);
+    this.tips.at(x + q[0], y + q[1]);
+    this.tips.f(from, from, to, to, width, this.base);
     this.tips.f(...side, ...top);
     const [red, green, blue] = this.burnt(colour);
     this.tips.b(red, green, blue, pattern + (this.drowns ? DROWNS : 0));
@@ -133,7 +147,9 @@ export class Solids {
     if (this.covered?.((ends[0] + ends[2]) / 2, (ends[1] + ends[3]) / 2)) return;
     const [a, b, c, d] = heights;
     const { floor } = this;
-    this.out.f(...ends, a + floor, b + floor, c + floor, d + floor, width, this.base);
+    this.out.at(ends[0], ends[1]);
+    this.out.at(ends[2], ends[3]);
+    this.out.f(a + floor, b + floor, c + floor, d + floor, width, this.base);
     const [red, green, blue] = this.burnt(colour);
     this.out.b(red, green, blue, pattern + (this.drowns ? DROWNS : 0));
   }

@@ -37,12 +37,9 @@ function grow({ now }: Frame, born: number): number {
   return 1 - (1 - t) * (1 - t) * (1 - t);
 }
 /** What drives on the floors that somebody wants, up to this moment. There is one list for that, so the next one who asks fills it anew. */
-export function ride(me: Viewed, { view }: Frame, wanted: (own: number) => boolean): Mesh {
-  const { gl } = me;
-  const data = me.rides.at(me.moment, view, wanted);
-  me.drawn.riding.count = data.byteLength / SOLID_BYTES;
-  gl.bindBuffer(gl.ARRAY_BUFFER, me.drawn.riding.buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+export function ride(me: Viewed, { view, middle }: Frame, wanted: (own: number) => boolean): Mesh {
+  me.rides.countsFrom(middle);
+  me.refill(me.drawn.riding, me.rides.at(me.moment, view, wanted), SOLID_BYTES);
   return me.drawn.riding;
 }
 
@@ -80,6 +77,7 @@ export const finds: Pass = (me, f) => {
   if (f.on("show-things") && camera.height < BIG_THINGS && me.flow) {
     const { works } = me.flow;
     const moving = me.moving.out;
+    me.moving.countsFrom(f.middle);
     moving.clear();
     const gone = me.play?.taken ?? null;
     const { wind, swell = wind } = sky.weather;
@@ -104,10 +102,10 @@ export const finds: Pass = (me, f) => {
         drawPlane(me.moving, p, me.moment, me.known.terrain);
       }
     }
-    me.refill(me.drawn.movers, moving.done(), SOLID_BYTES);
+    me.refill(me.drawn.movers, moving, SOLID_BYTES);
     moves(me.drawn.movers);
   }
-  const lively = enliven(me, view, floor);
+  const lively = enliven(me, view, floor, f.middle);
   if (riding && floor >= 0) {
     moves(ride(me, f, (own) => isSeen(own, floor)));
     me.refill(me.drawn.diving, me.rides.below(), SOLID_BYTES);
@@ -155,7 +153,7 @@ export const shadows: Pass = (me, f) => {
 /** The railway in its cutting. It leaves the depth empty again. */
 export const rails: Pass = (me, f) => {
   const { gl, camera } = me;
-  const { floor, seer, riding } = f;
+  const { floor, riding } = f;
   const shows = (l: Layer) => f.visible(l.bounds);
   const sunk = floor >= 0 && camera.height < BIG_THINGS ? me.laid.sunk.filter(shows) : [];
   if (sunk.length > 0) {
@@ -163,11 +161,11 @@ export const rails: Pass = (me, f) => {
     // here where nothing of that is seen.
     gl.disable(gl.BLEND);
     const p = f.begin(me.kit.programs.solid);
-    gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+    f.seesThrough(p, null);
     gl.colorMask(false, false, false, false);
     for (const { mesh } of me.laid.lids.filter(shows)) f.copies(mesh, me.kit.box.count);
     gl.colorMask(true, true, true, true);
-    if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
+    f.seesThrough(p);
     for (const { mesh } of sunk) f.copies(mesh, me.kit.box.count);
     if (riding) {
       gl.uniform1f(p.at("uCover"), 0);
@@ -206,7 +204,9 @@ function bites(me: Viewed, f: Frame, p: Program) {
   const { gl } = me;
   gl.uniform1i(p.at("uBiteCount"), me.live.bites.length);
   me.live.bites.forEach((b, i) => {
-    gl.uniform4f(p.at(`uBites[${i}]`), b.x, b.y, Math.cos(b.dir), Math.sin(b.dir));
+    f.spot(`uBites[${i}]`, (m) =>
+      gl.uniform4f(p.at(`uBites[${i}]`), b.x - m.x, b.y - m.y, Math.cos(b.dir), Math.sin(b.dir)),
+    );
     const high = b.high * f.share("building-height") + (b.through ? 1 : 0);
     gl.uniform3f(p.at(`uBiteSize[${i}]`), b.long / 2, b.wide / 2, high);
   });
@@ -231,7 +231,7 @@ export const houses: Pass = (me, f) => {
 /** What is made of boxes: cranes, bridges, stops, trams, cars and people. */
 export const boxes: Pass = (me, f) => {
   const { gl } = me;
-  const { solids, seer } = f;
+  const { solids } = f;
   if (solids.length > 0) {
     const p = f.begin(me.kit.programs.solid);
     for (const { mesh } of solids) {
@@ -239,12 +239,12 @@ export const boxes: Pass = (me, f) => {
       const lives = mesh === me.live.living || mesh === me.drawn.riding;
       if (lives) {
         gl.uniform1f(p.at("uCover"), 0);
-        gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+        f.seesThrough(p, null);
       }
       f.copies(mesh, me.kit.box.count);
       if (!lives) continue;
       gl.uniform1f(p.at("uCover"), 1);
-      if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
+      f.seesThrough(p);
     }
   }
 };
@@ -254,7 +254,7 @@ export const life: Pass = (me, f) => {
   if (f.lively) {
     const p = f.begin(me.kit.programs.solid);
     gl.uniform1f(p.at("uCover"), 0);
-    gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+    f.seesThrough(p, null);
     f.copies(me.live.low, me.kit.box.count);
     f.copies(me.live.tipped.low, me.kit.wholeBox.count);
     f.copies(me.live.tipped.living, me.kit.wholeBox.count);
@@ -372,7 +372,7 @@ export const above: Pass = (me, f) => {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const p = f.begin(me.kit.programs.solid);
     gl.uniform1f(p.at("uCover"), 0);
-    gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+    f.seesThrough(p, null);
     f.copies(me.live.above, me.kit.box.count);
   }
 };
