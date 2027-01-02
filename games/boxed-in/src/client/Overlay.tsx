@@ -9,6 +9,7 @@ import { GameOver } from "@games/react";
 import type { ConnectionOverlay, RealtimeResult } from "@games/realtime";
 import { useState } from "react";
 import { isBotId } from "../rules/bot/names";
+import { TICK_RATE } from "../rules/types";
 import { NameWithBadge } from "./Bet";
 import { nameFor } from "./bots";
 
@@ -43,6 +44,28 @@ export function headline(
   return `${nameOf(result.winner)} wins`;
 }
 
+type Stats = Record<string, number> | undefined;
+
+/** Seconds survived as m:ss. */
+export function survivalText(ticks: number): string {
+  const s = Math.floor(Math.max(0, ticks) / TICK_RATE);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+const count = (key: string) => (s: Stats) => (typeof s?.[key] === "number" ? String(s[key]) : "-");
+
+/** The results columns, in order: header, class, and the cell text for one seat's stats. */
+const STAT_COLUMNS: { head: string; cls: string; show(s: Stats): string }[] = [
+  { head: "KO", cls: "ko", show: count("kos") },
+  { head: "AST", cls: "ast", show: count("assists") },
+  { head: "DMG", cls: "dmg", show: count("dealt") },
+  {
+    head: "TIME",
+    cls: "time",
+    show: (s) => (typeof s?.alive === "number" ? survivalText(s.alive) : "-"),
+  },
+];
+
 export function ResultSlip({
   result,
   me,
@@ -68,6 +91,7 @@ export function ResultSlip({
   // Bots are not lobby players: their names come from their ids.
   const nameOf = (id: PlayerId) => nameFor(id, players).name;
   const winner = result?.winner ?? null;
+  const hasStats = result?.stats !== undefined;
   return (
     <div className="bx-result">
       <GameOver
@@ -87,17 +111,41 @@ export function ResultSlip({
           </p>
         )}
         {result && result.placements.length > 0 && (
-          <ol className="bx-places" aria-label="Placements">
-            {result.placements.map((id, i) => (
-              <li key={id} className={id === me ? "me" : undefined}>
-                <span className="bx-place">{i + 1}</span>
-                <span className="bx-place-name">
-                  <NameWithBadge name={nameOf(id)} bot={isBotId(id)} />
-                </span>
-                {id === me && <span className="bx-you">you</span>}
-                {backers.includes(id) && <span className="bx-you">backed the winner</span>}
+          <ol className={`bx-places${hasStats ? " has-stats" : ""}`} aria-label="Placements">
+            {hasStats && (
+              // Inside the list, stuck to its top, so the columns line up with the rows even when
+              // a scrollbar takes some width.
+              <li className="bx-stats-head" aria-hidden="true">
+                <span className="bx-place" />
+                <span className="bx-place-name" />
+                {STAT_COLUMNS.map((c) => (
+                  <span key={c.head} className={`bx-stat ${c.cls}`}>
+                    {c.head}
+                  </span>
+                ))}
               </li>
-            ))}
+            )}
+            {result.placements.map((id, i) => {
+              const stats = result.stats?.[id];
+              return (
+                <li key={id} className={id === me ? "me" : undefined}>
+                  <span className="bx-place">{i + 1}</span>
+                  <span className="bx-place-name">
+                    <NameWithBadge name={nameOf(id)} bot={isBotId(id)} />
+                  </span>
+                  {id === me && <span className="bx-you">you</span>}
+                  {backers.includes(id) && (
+                    <span className="bx-you">{hasStats ? "backed" : "backed the winner"}</span>
+                  )}
+                  {hasStats &&
+                    STAT_COLUMNS.map((c) => (
+                      <span key={c.head} className={`bx-stat ${c.cls}`}>
+                        {c.show(stats)}
+                      </span>
+                    ))}
+                </li>
+              );
+            })}
           </ol>
         )}
       </GameOver>

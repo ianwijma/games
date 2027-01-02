@@ -21,7 +21,7 @@ import {
 
 export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot, Event, Scratch>({
   id: "boxed-in",
-  version: 3,
+  version: 4,
   // One person is enough with bots; `setup` refuses Start without them (bots off, one person).
   minPlayers: 1,
   maxPlayers: 20,

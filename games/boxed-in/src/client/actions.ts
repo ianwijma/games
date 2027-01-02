@@ -29,9 +29,6 @@ export interface Selected extends Card {
   since: number;
 }
 
-/** A flipped card is dropped after this long without a second press. */
-export const CARD_IDLE_MS = 4000;
-
 /** "pea-pistol" becomes "Pea Pistol". */
 export function itemName(kind: number): string {
   const id = ITEM_IDS[kind];
@@ -62,32 +59,30 @@ export function slotsAccepting(kind: number, _kit: Kit): SlotId[] {
   return [];
 }
 
-/** Tapping the card itself: an action at once for cards without a slot choice, else null (select it). */
-export function tapCard(card: Card): Action | null {
-  if (needsSlot(card.kind)) return null;
-  return { type: "pickUp", loot: card.id, slot: 0 };
-}
-
 export type CardPress = { type: "select" } | { type: "take"; slot: SlotId } | { type: "deselect" };
 
 /**
- * One press on a card on the ground (a tap, a click or the pick-up key). Cards that need a slot are
- * looked at first (select = flip it), and taken by a second press on the same card within
- * `CARD_IDLE_MS`, into `autoSlot`. Cards without a slot choice are taken at once. No card under the
- * press: deselect.
+ * One press on a card on the ground (a tap, a click or the pick-up key). Every kind of card is
+ * looked at first (select = flip it face up, and it stays face up while it lies there), and taken
+ * by a press on a card already in `revealed` (into `autoSlot` for a gun or rulebook, slot 0
+ * otherwise). No card under the press: deselect.
  */
 export function cardPress(
-  selected: Selected | null,
+  revealed: ReadonlyMap<number, number>,
   card: Card | null,
   kit: Kit,
-  now: number,
 ): CardPress {
   if (!card) return { type: "deselect" };
-  if (!needsSlot(card.kind)) return { type: "take", slot: 0 };
-  if (selected && selected.id === card.id && now - selected.since <= CARD_IDLE_MS) {
-    return { type: "take", slot: autoSlot(card.kind, kit) };
-  }
-  return { type: "select" };
+  if (!revealed.has(card.id)) return { type: "select" };
+  return { type: "take", slot: needsSlot(card.kind) ? autoSlot(card.kind, kit) : 0 };
+}
+
+/** Forget revealed cards that no longer lie on the ground (taken or despawned). */
+export function pruneRevealed(revealed: Map<number, number>, loot: readonly LootEntry[]): void {
+  if (revealed.size === 0) return;
+  const lying = new Set<number>();
+  for (const l of loot) lying.add(l[0] as number);
+  for (const id of revealed.keys()) if (!lying.has(id)) revealed.delete(id);
 }
 
 /** Where a selected card goes, in the slots' own names. Null for cards that need no slot. */

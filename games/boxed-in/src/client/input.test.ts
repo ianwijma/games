@@ -2,17 +2,15 @@ import { describe, expect, test } from "vitest";
 import { parseAction } from "../rules/parse";
 import { type Action, KIND, type SlotId } from "../rules/types";
 import {
-  CARD_IDLE_MS,
   type Card,
   cardPress,
   commandAction,
   type Kit,
   koSlipText,
   ordinal,
+  pruneRevealed,
   refusalText,
-  type Selected,
   slotHint,
-  tapCard,
   tapSlot,
 } from "./actions";
 import { assistAim } from "./assist";
@@ -125,17 +123,14 @@ const kit: Kit = {
 describe("inventory taps", () => {
   test("tap a gun card, then a gun slot, picks it up into that slot", () => {
     const card: Card = { id: 42, kind: 3 };
-    expect(tapCard(card)).toBeNull();
     expect(tapSlot(1, card, kit)).toEqual({ type: "pickUp", loot: 42, slot: 1 });
     expect(tapSlot(0, card, kit)).toEqual({ type: "pickUp", loot: 42, slot: 0 });
     // A gun does not go into the melee or bandage slots.
     for (const s of [2, 3] as SlotId[]) expect(tapSlot(s, card, kit)).toBeNull();
   });
 
-  test("a bandage card needs no slot: tapping it picks it up at once", () => {
-    expect(tapCard({ id: 7, kind: KIND.bandage })).toEqual({ type: "pickUp", loot: 7, slot: 0 });
+  test("a bandage card needs no slot", () => {
     expect(tapSlot(3, { id: 7, kind: KIND.bandage }, kit)).toBeNull();
-    expect(tapCard({ id: 9, kind: KIND.ammo })).toEqual({ type: "pickUp", loot: 9, slot: 0 });
   });
 
   test("tapping the bandage slot heals; tapping a gun not in hand makes it active", () => {
@@ -163,48 +158,58 @@ describe("looking at a card before taking it", () => {
     ],
     slot: 1,
   };
-  const flipped = (c: Card, since: number): Selected => ({ ...c, since });
 
-  test("the first press on a gun or rulebook flips it", () => {
-    expect(cardPress(null, gun, kit, 1000)).toEqual({ type: "select" });
-    expect(cardPress(null, { id: 5, kind: KIND.rulebook }, kit, 1000)).toEqual({ type: "select" });
+  const seen = (...ids: number[]): Map<number, number> => new Map(ids.map((i) => [i, 1000]));
+  const none = new Map<number, number>();
+  const book: Card = { id: 5, kind: KIND.rulebook };
+  const ammo: Card = { id: 9, kind: KIND.ammo };
+  const bandage: Card = { id: 7, kind: KIND.bandage };
+
+  test("the first press on any card flips it, it does not take it", () => {
+    for (const c of [gun, book, ammo, bandage, { id: 11, kind: KIND.armour1 }]) {
+      expect(cardPress(none, c, kit)).toEqual({ type: "select" });
+    }
     // Another card flipped before: this one is only looked at.
-    expect(cardPress(flipped({ id: 7, kind: 2 }, 900), gun, kit, 1000)).toEqual({
-      type: "select",
-    });
+    expect(cardPress(seen(7), gun, kit)).toEqual({ type: "select" });
   });
 
-  test("the second press on the same card takes it into the first empty gun slot", () => {
-    expect(cardPress(flipped(gun, 1000), gun, kit, 2000)).toEqual({ type: "take", slot: 1 });
-    expect(cardPress(flipped(gun, 1000), gun, { ...kit, guns: [null, [1, 30]] }, 2000)).toEqual({
+  test("the second press on a flipped gun or rulebook takes it into autoSlot", () => {
+    expect(cardPress(seen(42), gun, kit)).toEqual({ type: "take", slot: 1 });
+    expect(cardPress(seen(42), gun, { ...kit, guns: [null, [1, 30]] })).toEqual({
       type: "take",
       slot: 0,
     });
-    const book: Card = { id: 5, kind: KIND.rulebook };
-    expect(cardPress(flipped(book, 1000), book, kit, 2000)).toEqual({ type: "take", slot: 2 });
+    expect(cardPress(seen(5), book, kit)).toEqual({ type: "take", slot: 2 });
+  });
+
+  test("the second press on a flipped ammo or bandage card takes it", () => {
+    expect(cardPress(seen(9), ammo, kit)).toEqual({ type: "take", slot: 0 });
+    expect(cardPress(seen(7), bandage, kit)).toEqual({ type: "take", slot: 0 });
   });
 
   test("with both gun slots full the second press swaps the gun in hand", () => {
-    expect(cardPress(flipped(gun, 1000), gun, both, 2000)).toEqual({ type: "take", slot: 1 });
+    expect(cardPress(seen(42), gun, both)).toEqual({ type: "take", slot: 1 });
   });
 
-  test("a flipped card that sat too long is flipped again, not taken", () => {
-    expect(cardPress(flipped(gun, 1000), gun, kit, 1000 + CARD_IDLE_MS)).toEqual({
-      type: "take",
-      slot: 1,
-    });
-    expect(cardPress(flipped(gun, 1000), gun, kit, 1001 + CARD_IDLE_MS)).toEqual({
-      type: "select",
-    });
+  test("a flipped card stays flipped: any time later the press still takes it", () => {
+    // There is no idle expiry: the revealed set is all that decides.
+    expect(cardPress(seen(42), gun, kit)).toEqual({ type: "take", slot: 1 });
+    expect(cardPress(new Map([[42, -1e9]]), gun, kit)).toEqual({ type: "take", slot: 1 });
   });
 
-  test("a press on nothing deselects; cards without a slot choice are taken at once", () => {
-    expect(cardPress(flipped(gun, 1000), null, kit, 1500)).toEqual({ type: "deselect" });
-    expect(cardPress(null, { id: 9, kind: KIND.ammo }, kit, 0)).toEqual({ type: "take", slot: 0 });
-    expect(cardPress(null, { id: 7, kind: KIND.bandage }, kit, 0)).toEqual({
-      type: "take",
-      slot: 0,
-    });
+  test("revealed ids are pruned once the card is gone", () => {
+    const revealed = seen(42, 9, 7);
+    pruneRevealed(revealed, [
+      [42, 3, 1, 1],
+      [8, 0, 2, 2],
+    ]);
+    expect([...revealed.keys()]).toEqual([42]);
+    pruneRevealed(revealed, []);
+    expect(revealed.size).toBe(0);
+  });
+
+  test("a press on nothing deselects", () => {
+    expect(cardPress(seen(42), null, kit)).toEqual({ type: "deselect" });
   });
 
   test("keys 1 and 2 put a flipped gun into that slot; without a card they pick the gun", () => {

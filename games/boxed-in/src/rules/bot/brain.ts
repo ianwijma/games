@@ -46,6 +46,8 @@ import { type BotMem, IGNORE_MAX, MODE } from "./types";
 export const THINK = 3;
 /** Ticks between two progress checks (stuck detection). A multiple of `THINK`. */
 const CHECK = 30;
+/** Ticks a bot waits at a card it wants before taking it: about a person's second E press (0.5 s). */
+export const BOT_TAKE_WAIT_TICKS = Math.round(0.5 * TICK_RATE);
 /** Ticks without a foe in sight before it bandages up (breaking line of sight comes first). */
 const HEAL_HOLDOFF = 9;
 const TAU = Math.PI * 2;
@@ -775,9 +777,23 @@ function lidDrift(
   return innerPoint(lid.next, p.x, p.y, 4);
 }
 
+/** The card it is waiting to take, while it is still there, in reach and wanted. */
+function committedCard(mind: Mind): LootEntry | null {
+  const { state, p, m, persona } = mind;
+  if (!m.w) return null;
+  const e = state.loot.find((l) => l[0] === m.w?.[0]);
+  if (!e || m.x?.includes(e[0])) return null;
+  const d = Math.hypot(e[2] - p.x, e[3] - p.y);
+  const w = wantCard(p, persona, e);
+  return w !== null && w >= 0 && d <= RULES.pickupReach - 0.05 ? e : null;
+}
+
 /** The nearest card in sight worth walking to. */
 function cardGoal(mind: Mind, lid: LidView | null): LootEntry | null {
   const { state, p, m, persona } = mind;
+  // Once it waits on a card it stays there until it has taken it.
+  const held = committedCard(mind);
+  if (held && (!lid || inside(lid.cur, held[2], held[3], 0.5))) return held;
   // Hurt and out of bandages: any card might be one.
   const hpF = p.hp / maxHpOfSeat(state, mind.seat);
   const need = needsLoot(p, persona, m.k) || (p.heals === 0 && hpF < persona.heal);
@@ -807,16 +823,25 @@ function cardGoal(mind: Mind, lid: LidView | null): LootEntry | null {
 function takeNearCards(mind: Mind): void {
   const { state, p, m, persona, seat, out } = mind;
   let claimed = false;
-  for (const e of state.loot) {
+  // The card it already waits on goes first, so the wait is never restarted on a neighbour.
+  const held = committedCard(mind);
+  const cards = held ? [held, ...state.loot.filter((e) => e !== held)] : state.loot;
+  for (const e of cards) {
     const d = Math.hypot(e[2] - p.x, e[3] - p.y);
     if (d > CARD_FLIP || m.x?.includes(e[0])) continue;
     const w = wantCard(p, persona, e);
     if (w === null) ignore(m, e[0]);
     else if (w >= 0 && !claimed && d <= RULES.pickupReach - 0.05) {
-      out.push([seat, { type: "pickUp", loot: e[0], slot: w as 0 | 1 | 2 }]);
       claimed = true;
+      // Like a person's second E press: it flips the card first and takes it a moment later.
+      if (m.w?.[0] !== e[0]) m.w = [e[0], mind.tick];
+      if (mind.tick - m.w[1] >= BOT_TAKE_WAIT_TICKS) {
+        out.push([seat, { type: "pickUp", loot: e[0], slot: w as 0 | 1 | 2 }]);
+      }
     }
   }
+  // Nothing to take any more (gone, out of reach): the next card starts a fresh wait.
+  if (!claimed) delete m.w;
 }
 
 /** Reloads in quiet moments and keeps the gun in hand that suits the distance. */

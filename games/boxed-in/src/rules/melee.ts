@@ -68,7 +68,7 @@ export function swing(
     if (off > spec.arc / 2) return;
     // A wall between the swinger and the position being judged (now, or rewound) stops the hit.
     if (segmentWallHit(map, pose.x, pose.y, at.x, at.y) !== null) return;
-    dealDamage(state, i, spec.damage, seat);
+    dealDamage(state, i, spec.damage, seat, tick);
     hit.push(i);
     // Push away from the swinger (along the aim when exactly on top).
     const ux = dist < 1e-9 ? Math.cos(pose.aim) : dx / dist;

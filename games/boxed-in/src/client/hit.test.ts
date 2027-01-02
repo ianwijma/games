@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_H, CARD_W, hitCard, lootRotation } from "./hit";
+import { CARD_H, CARD_W, cardPose, hitCard, lootRotation, REVEALED_SCALE } from "./hit";
 
 const S = 40; // pixels per world unit: the card is 40 x 56 px
 
@@ -49,6 +49,20 @@ describe("hitCard", () => {
 
   it("pad grows the card", () => {
     expect(hitCard(100 + (CARD_W * S) / 2 + 3, 100, 100, 100, S, 0, 4)).toBe(true);
+  });
+
+  it("a revealed card is hit upright and 1.15 times larger; others lie turned at full size", () => {
+    const id = 5; // a card with a non-zero turn
+    expect(lootRotation(id)).not.toBe(0);
+    expect(cardPose(id, false, S)).toEqual({ scale: S, rot: lootRotation(id) });
+    expect(cardPose(id, true, S)).toEqual({ scale: S * REVEALED_SCALE, rot: 0 });
+    const w = (CARD_W * S) / 2;
+    const up = cardPose(id, true, S);
+    const flat = cardPose(id, false, S);
+    // Just outside the plain card's side but inside the larger revealed one.
+    const px = 100 + w * 1.1;
+    expect(hitCard(px, 100, 100, 100, up.scale, up.rot)).toBe(true);
+    expect(hitCard(px, 100, 100, 100, flat.scale, 0)).toBe(false);
   });
 
   it("lootRotation stays within a quarter radian", () => {

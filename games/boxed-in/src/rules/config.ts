@@ -18,6 +18,7 @@ import type {
   State,
   VisionSetting,
 } from "./types";
+import { TICK_RATE } from "./types";
 
 /** The bundler replaces `process.env.NODE_ENV`; this package does not load Node's types. */
 declare const process: { env: { NODE_ENV?: string } };
@@ -34,6 +35,9 @@ export const RADAR_NEAR = 25;
 
 /** The weakest gun (the Pea pistol, kind 0): what "A gun" starts everyone with. */
 export const STARTER_GUN = 0;
+
+/** A hit counts as an assist when the victim is knocked out within this many ticks (10 s) of it. */
+export const ASSIST_TICKS = 10 * TICK_RATE;
 
 /** What the rules (and the client) read from a round; stored in `State.rules`. */
 export interface RoundRules {

@@ -54,6 +54,8 @@ export interface BotMem {
   n?: [angle: number, until: number, hurt?: 1];
   /** Cards it flipped and left: at most `IGNORE_MAX` ids, oldest first. */
   x?: number[];
+  /** The card it waits to take `[loot id, tick it was first in reach]`; see `BOT_TAKE_WAIT_TICKS`. */
+  w?: [loot: number, since: number];
 }
 
 export const IGNORE_MAX = 4;

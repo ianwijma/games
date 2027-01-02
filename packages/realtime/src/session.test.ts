@@ -992,6 +992,75 @@ async function run(t: Table, call: () => Promise<void> | undefined) {
   if (pending) await t.run(pending);
 }
 
+describe("result stats", () => {
+  type SS = S & { ids: string[] };
+  // The result carries whatever `stats` builder is given; keys use the real seat ids.
+  const withStats = (stats: ((ids: string[]) => unknown) | null) =>
+    createRealtimeTable(
+      {
+        ...dummy,
+        setup: (a: Parameters<typeof dummy.setup>[0]) => ({
+          ...dummy.setup(a),
+          ids: a.players.map((p) => p.id),
+        }),
+        result: (s: SS) =>
+          s.total >= 1
+            ? {
+                winner: null,
+                placements: [...s.ids],
+                ...(stats ? { stats: stats(s.ids) } : {}),
+              }
+            : null,
+      } as unknown as typeof dummy,
+      { players: 2, seed: 5 },
+    );
+
+  const finish = async (stats: ((ids: string[]) => unknown) | null) => {
+    const t = await withStats(stats);
+    await t.start();
+    await t.ticks(10);
+    const g = 1 - t.hostIndex();
+    await Promise.race([t.act(g, { type: "add", v: 1 }), t.ticks(60)]);
+    await t.ticks(10);
+    return t.sessions[g]?.getSnapshot().view?.result as
+      | { placements: string[]; stats?: unknown }
+      | null
+      | undefined;
+  };
+
+  it("keeps valid stats for a guest at the results screen", async () => {
+    const stats = (ids: string[]) =>
+      Object.fromEntries(ids.map((id, i) => [id, { kos: i, dmg: 12.5 }]));
+    const result = await finish(stats);
+    expect(result?.stats).toEqual(stats(result?.placements ?? []));
+  });
+
+  it("drops malformed stats but keeps the result", async () => {
+    const bad: ((ids: string[]) => unknown)[] = [
+      (ids) => ({ [ids[0] as string]: { kos: Number.NaN } }),
+      (ids) => ({ [ids[0] as string]: { kos: "3" } }),
+      () => ({ nobody: { kos: 1 } }),
+      (ids) => ({ [ids[0] as string]: [1, 2] }),
+      (ids) => ({
+        [ids[0] as string]: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`k${i}`, i])),
+      }),
+      () => [1],
+      () => "x",
+    ];
+    for (const stats of bad) {
+      const result = await finish(stats);
+      expect(result?.placements.length).toBe(2);
+      expect(result && "stats" in result).toBe(false);
+    }
+  });
+
+  it("leaves stats absent when the game gives none", async () => {
+    const result = await finish(null);
+    expect(result?.placements.length).toBe(2);
+    expect(result && "stats" in result).toBe(false);
+  });
+});
+
 void TICK_MS;
 
 describe("2A design repro", () => {

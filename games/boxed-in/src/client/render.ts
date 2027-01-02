@@ -16,7 +16,7 @@ import type { MapData, Rect } from "../rules/map";
 import { type ItemId, idOf } from "../rules/types";
 import { sample, WEAPON_BY_KIND } from "./anim";
 import { CARD_BACK_SVG } from "./cardback";
-import { CARD_H, CARD_W, lootRotation } from "./hit";
+import { CARD_H, CARD_W, lootRotation, REVEALED_SCALE } from "./hit";
 import type { AnimEffect, Scene, SceneToken, TokenPose } from "./types";
 
 /** Visible width of the world in token widths. */
@@ -447,14 +447,14 @@ export function createRenderer(
   function drawLoot(scene: Scene, l: number, t: number, r: number, b: number): void {
     const cr = card();
     const loot = scene.loot;
-    const selId = scene.selectedLoot?.id ?? -1;
-    let selected: readonly number[] | null = null;
+    const revealed = scene.revealedLoot;
+    const faceUp: (readonly number[])[] = [];
     for (let i = 0; i < loot.length; i++) {
       const e = loot[i] as readonly number[];
       const x = e[2] as number;
       const y = e[3] as number;
-      if (e[0] === selId) {
-        selected = e;
+      if (revealed.has(e[0] as number)) {
+        faceUp.push(e);
         continue;
       }
       if (x < l || x > r || y < t || y > b) continue;
@@ -470,12 +470,13 @@ export function createRenderer(
         ctx.fillRect(-CARD_W / 2 + 0.1, -CARD_H / 2 + 0.1, CARD_W - 0.2, CARD_H - 0.2);
       }
     }
-    if (selected && scene.selectedLoot) drawFlipped(scene, selected, scene.selectedLoot.since);
+    for (const e of faceUp) drawFlipped(scene, e, revealed.get(e[0] as number) as number);
   }
 
   /**
-   * The card the player is looking at: flipped face up with the pick-up motion (back squashes to a
-   * line, face opens), upright, at 1.15 times its size, on top of the other cards.
+   * A card the player flipped (it stays face up while it lies there): flipped with the pick-up
+   * motion (back squashes to a line, face opens), upright, at 1.15 times its size, on top of the
+   * other cards.
    */
   function drawFlipped(scene: Scene, e: readonly number[], since: number): void {
     const x = e[2] as number;
@@ -491,7 +492,7 @@ export function createRenderer(
     const faceAlpha = v(m.tracks.face, "alpha", 0);
     const faceX = Math.max(0.001, v(m.tracks.face, "scaleX", 1));
     // The back grows to 1.15 while it squashes; the face is 1.15 from then on.
-    const size = reduced || u >= 0.225 ? 1.15 : v(m.tracks.back, "scale", 1);
+    const size = reduced || u >= 0.225 ? REVEALED_SCALE : v(m.tracks.back, "scale", 1);
     const cr = card();
     const id = idOf(e[1] as number) as ItemId | null;
     const face = id ? spr(`face-${id}` as SpriteId) : null;
@@ -502,7 +503,7 @@ export function createRenderer(
     }
     if (face && faceAlpha > 0.01) {
       ctx.globalAlpha = faceAlpha;
-      place(x, y, 0, faceX * 1.15, 1.15);
+      place(x, y, 0, faceX * REVEALED_SCALE, REVEALED_SCALE);
       ctx.drawImage(face.c, -CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H);
     }
     ctx.globalAlpha = 1;
@@ -573,6 +574,26 @@ export function createRenderer(
         ctx.stroke();
       }
     }
+    // healing glow: a soft green ring that pulses
+    if (p.healGlow > 0.01) {
+      const hg = MOTION.healGlow;
+      base();
+      // 0..1 within the pulse (the steady value, reduced motion, sits near the top: no swell).
+      const k = Math.max(0, Math.min(1, (p.healGlow - hg.min) / (hg.max - hg.min)));
+      const swell = p.healGlow === hg.steady ? 0 : (k - 0.5) * hg.swell;
+      const r = hg.radius + swell;
+      ctx.globalAlpha = p.healGlow;
+      // green edge under a cream band: reads on light felt and on dark
+      ctx.lineWidth = hg.width + hg.edgeWidth * 2;
+      ctx.strokeStyle = hg.edge;
+      ctx.beginPath();
+      ctx.arc(px, py + lift, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = hg.width;
+      ctx.strokeStyle = hg.colour;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     const body = tokenSprite(t);
     place(px, py + lift, t.aim + p.rot, scale, scale);
     if (body) blit(body);
@@ -592,8 +613,15 @@ export function createRenderer(
     const ws = wid ? spr(wid) : null;
     if (ws) {
       ctx.globalAlpha = swinging ? p.swingAlpha : 1;
-      const rot = t.aim + p.gunRot + (swinging ? p.swingRot : 0) + p.rot;
-      place(px - ca * p.gunKick, py + lift + p.gunBob - sa * p.gunKick, rot, scale, scale);
+      const rot = t.aim + p.gunRot + p.gunShake + (swinging ? p.swingRot : 0) + p.rot;
+      // The reload dip moves the gun sideways, across the aim.
+      place(
+        px - ca * p.gunKick - sa * p.gunDip,
+        py + lift + p.gunBob - sa * p.gunKick + ca * p.gunDip,
+        rot,
+        scale,
+        scale,
+      );
       blit(ws);
       ctx.globalAlpha = 1;
     }

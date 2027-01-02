@@ -239,6 +239,23 @@ export interface Player {
   nextMelee: number;
   /** Damage dealt to other players. Tie-break. */
   dealt: number;
+  /** Knock-outs: lethal hits (gun or melee) landed on other players. */
+  kos: number;
+  /** Assists: knock-outs by someone else within `ASSIST_TICKS` of this seat's last hit on the victim. */
+  assists: number;
+  /**
+   * Tick this seat was knocked out, 0 while alive and for the winner. A lethal hit sets it at once
+   * (the knock-out itself is settled at the end of that same tick).
+   */
+  koAt: number;
+  /** Recent damagers, `[seat, tick of their last hit]`, one entry per seat, pruned to the assist window. */
+  hitBy: [seat: number, tick: number][];
+  /**
+   * Tick this seat's play began: the tick it landed (end of the glide or a hop-off), 1 for a start on
+   * the ground, the knock-out tick when knocked out while still gliding. 0 while still gliding.
+   * Survival time in the result counts from here.
+   */
+  landedAt: number;
   /** 0 while still in play, else 1 (winner) .. N (first out). */
   place: number;
   alive: boolean;
@@ -265,6 +282,8 @@ export interface State {
   glideTicks: number;
   /** A winner is decided. */
   over: boolean;
+  /** The tick the round was decided (set with `over`); the winner's survival time ends here. */
+  endTick?: number;
   /**
    * The bots' memory, one entry per bot. Bots sit in the last seats: bot `i` is seat
    * `ids.length - bots.length + i`. Absent in a round without bots. Saved, so it survives a host

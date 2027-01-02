@@ -45,6 +45,7 @@ import { createSound, type Sound } from "./sound";
 import type { FxEvent, Scene, SceneBullet, SceneLid, SceneToken } from "./types";
 
 const MAX_SEATS = 20;
+const NO_REVEALED: ReadonlyMap<number, number> = new Map();
 const TURN = Math.PI * 2;
 /** A hit is a health drop of at least this much between two snapshots (zone damage is slower). */
 const HIT_MIN = 4;
@@ -72,6 +73,8 @@ export interface SceneInput {
   ownPos?: { x: number; y: number } | null;
   /** The card flipped face up to look at, and since when (local ms). */
   selectedLoot?: { id: number; since: number } | null;
+  /** Cards this player flipped face up that still lie there: id to local ms flipped. */
+  revealedLoot?: ReadonlyMap<number, number> | null;
   /**
    * "Full view" only: how far the screen reaches left/right and up/down of the viewer, in world
    * units. Everything inside it counts as seen. Default: within `FOV.fullRange`.
@@ -118,6 +121,7 @@ function newToken(seat: number): SceneToken {
     alive: false,
     gliding: false,
     reloading: false,
+    healing: false,
     gun: -1,
     melee: KIND.flick,
     self: false,
@@ -150,6 +154,8 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
   let lastIngested = -1;
   const prevHp: number[] = new Array(MAX_SEATS).fill(-1);
   let hpTick = -1;
+  const prevReload: boolean[] = new Array(MAX_SEATS).fill(false);
+  const prevHeal: boolean[] = new Array(MAX_SEATS).fill(false);
   const lootById = new Map<number, LootEntry>();
   let lootSize = -1;
   const localAt: number[] = new Array(MAX_SEATS).fill(-1e9);
@@ -174,6 +180,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     loot: [],
     lid: null,
     selectedLoot: null,
+    revealedLoot: NO_REVEALED,
     events: [],
     alive: 0,
     fx: anim,
@@ -193,6 +200,8 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     lastIngested = -1;
     prevHp.fill(-1);
     hpTick = -1;
+    prevReload.fill(false);
+    prevHeal.fill(false);
     lootById.clear();
     lootSize = -1;
     localAt.fill(-1e9);
@@ -288,6 +297,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     scene.lid = null;
     scene.loot = [];
     scene.selectedLoot = input.selectedLoot ?? null;
+    scene.revealedLoot = input.revealedLoot ?? NO_REVEALED;
 
     const game: Game | null = frame.game;
     const latest = frame.latest;
@@ -342,6 +352,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
         t.alive = p.alive;
         t.gliding = false;
         t.reloading = false;
+        t.healing = false;
         const g = p.guns[p.slot];
         t.gun = g ? g[0] : -1;
         t.melee = p.melee;
@@ -421,6 +432,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       t.alive = pickRow.alive && gameAlive(game, seat);
       t.gliding = pickRow.gliding;
       t.reloading = pickRow.reloading;
+      t.healing = pickRow.healing;
       t.gun = pickRow.gun;
       t.melee = pickRow.rulebook ? KIND.rulebook : KIND.flick;
       t.mag = pickRow.mag;
@@ -551,6 +563,16 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
           );
         }
         prevHp[seat] = t.alive ? t.hp : 0;
+        // Reload and heal: the flag going from off to on, once per snapshot step.
+        const own = seat === input.ownSeat;
+        if (primed && t.alive && t.reloading && !prevReload[seat]) {
+          scene.events.push(fx("reload", seat, t.x, t.y, t.aim, 0, viewer, own));
+        }
+        if (primed && t.alive && t.healing && !prevHeal[seat]) {
+          scene.events.push(fx("heal", seat, t.x, t.y, t.aim, 0, viewer, own));
+        }
+        prevReload[seat] = t.alive && t.reloading;
+        prevHeal[seat] = t.alive && t.healing;
       }
     }
 

@@ -22,6 +22,8 @@ const REACH: Record<FxKind, number> = {
   hop: 14,
   step: 12,
   lid: 0,
+  reload: 12,
+  heal: 10,
 };
 /** Kinds that leave a ring when the source is unseen. */
 const RINGS: Partial<Record<FxKind, number>> = { shot: 1, swing: 0.45, hit: 0.5, ko: 0.8 };
@@ -95,6 +97,18 @@ const OTHER_VOICES: Record<Exclude<FxKind, "shot" | "lid">, Voice> = {
   },
   hop: { gain: 0.4, noise: { type: "lowpass", f0: 900, f1: 300, dur: 0.14, vol: 1 } },
   step: { gain: 0.16, noise: { type: "lowpass", f0: 520, f1: 260, dur: 0.045, vol: 1 } },
+  // Magazine out, then magazine in a quarter of a second later: two short, quiet clicks.
+  reload: {
+    gain: 0.22,
+    tone: { type: "square", f0: 1400, f1: 700, dur: 0.03, vol: 0.6 },
+    tone2: { type: "square", f0: 1000, f1: 520, dur: 0.04, vol: 0.8, delay: 0.25 },
+  },
+  // A soft rising tone with a higher echo, like a wrap being tied off.
+  heal: {
+    gain: 0.2,
+    tone: { type: "sine", f0: 420, f1: 640, dur: 0.22, vol: 0.8 },
+    tone2: { type: "sine", f0: 630, f1: 840, dur: 0.2, vol: 0.5, delay: 0.1 },
+  },
 };
 
 export interface Sound {

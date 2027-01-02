@@ -125,6 +125,9 @@ function newPose(): TokenPose {
     gunRot: 0,
     gunBob: 0,
     gunKick: 0,
+    gunShake: 0,
+    gunDip: 0,
+    healGlow: 0,
     push: 0,
     walk: 0,
     flash: 0,
@@ -420,6 +423,27 @@ export function createAnimator(options: { reducedMotion?: boolean } = {}): Anima
         p.gunKick = rc.kick * f;
         p.push = rc.push * f;
       }
+    }
+
+    // Reloading: the gun jitters and dips while the flag is on (deterministic from the clock).
+    const rs = MOTION.reloadShake;
+    p.gunShake = 0;
+    p.gunDip = 0;
+    if (t.alive && t.reloading) {
+      const sec = now / 1000;
+      const jolt = Math.sin(sec * rs.hz * Math.PI * 2);
+      const burst = 0.55 + 0.45 * Math.sin(sec * rs.burstHz * Math.PI * 2);
+      p.gunShake = reduced ? 0 : jolt * burst * rs.rotDeg * DEG;
+      p.gunDip = reduced ? rs.dip : -jolt * burst * rs.dip;
+    }
+
+    // Healing: a green glow that pulses (steady in reduced motion).
+    const hg = MOTION.healGlow;
+    p.healGlow = 0;
+    if (t.alive && t.healing) {
+      p.healGlow = reduced
+        ? hg.steady
+        : hg.min + (hg.max - hg.min) * (0.5 + 0.5 * Math.sin((now / 1000) * hg.hz * Math.PI * 2));
     }
 
     // Melee swing.

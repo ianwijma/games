@@ -8,7 +8,17 @@ import type { Viewer } from "./fov";
 
 // -- fx events ---------------------------------------------------------------
 
-export type FxKind = "shot" | "swing" | "hit" | "ko" | "pickup" | "hop" | "step" | "lid";
+export type FxKind =
+  | "shot"
+  | "swing"
+  | "hit"
+  | "ko"
+  | "pickup"
+  | "hop"
+  | "step"
+  | "lid"
+  | "reload"
+  | "heal";
 
 /**
  * Something that happened this frame, in world units. Built by the scene builder (and, for steps,
@@ -57,6 +67,8 @@ export interface SceneToken {
   alive: boolean;
   gliding: boolean;
   reloading: boolean;
+  /** Using a bandage (the heal timer runs). */
+  healing: boolean;
   /** Active gun kind, -1 for none. */
   gun: number;
   /** Melee kind code (5 flick, 6 rulebook). */
@@ -125,6 +137,8 @@ export interface Scene {
   lid: SceneLid | null;
   /** The card the player flipped to look at (drawn face up), or null. `since` is local ms. */
   selectedLoot: { id: number; since: number } | null;
+  /** Cards flipped face up that still lie there (drawn face up), id to local ms flipped. */
+  revealedLoot: ReadonlyMap<number, number>;
   /** Everything that happened since the previous build. Reused between builds. */
   events: FxEvent[];
   /** Players still in play. */
@@ -146,6 +160,11 @@ export interface TokenPose {
   gunRot: number;
   gunBob: number;
   gunKick: number;
+  /** Reloading: gun jitter (extra rotation, radians) and dip (sideways, world units). */
+  gunShake: number;
+  gunDip: number;
+  /** Healing: 0..1 pulse of the green glow; 0 when not healing. */
+  healGlow: number;
   /** Whole token pushed back along the aim. */
   push: number;
   /** Walking: 0..1 weight of the wobble. */
