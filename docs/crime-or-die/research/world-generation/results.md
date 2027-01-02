@@ -97,6 +97,9 @@ A main road ends at most 1.5 m from where the land wants it, 4.2 m on the roughe
 - **4:** from Start until somebody is in the city, owner and guest, real relay, software drawing, both on `ubuntu-devbox`, the middle of three in
   turns. Old town: 4.0 and 4.0 s before, 2.6 and 2.6 now. Dusk City: 8.1 and 7.5, now 4.5 and 5.1. 12 islands: 8.9 and 8.7, now 5.0 and 5.6.
 
+- **13:** Dusk City in Chromium on PopOS, 9 rounds in turns, each in a fresh worker: the map, the lists for the graphics card and the traffic
+  together, the first time. Now 1,963 ms. With all 155 files of `map/` and `traffic/` 1,684, with the 20 hottest of the whole game 1,772, with 30
+  1,696, **with 40 it is 1,656 (16% less), for 2,000 new lines**, and with 60 it is 1,650.
 - **10:** it worked already. Eight players for 40 s, of one core of `ubuntu-devbox`: 7.2% all in the city by car, 5.0% half in the jungle, and 1.8%
   all in the jungle, far apart. A page gets 54 to 58 kbit/s in the jungle and 99 to 179 in the city.
 - **7:** the longest picture of our script, a processor 6x slower, before and after the worker makes the land: a fast boat 114 to 28 ms, from above
