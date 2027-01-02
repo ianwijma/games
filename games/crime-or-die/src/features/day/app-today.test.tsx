@@ -53,6 +53,8 @@ describe("how the day stands, for the top of the screen", () => {
 });
 
 test("its clock is big, and no rule for the apps of the phone makes it small again (decision 599)", () => {
+  // In the order in which the page has them: see `sheets` in `structure.json`. Vitest empties a style sheet that is imported.
+  // Whoever reads another one here adds it to `LOOKS` in `scripts/tests-to-run.mjs`.
   const all = ["../../designer/sheet/phone.css", "./hud-night.css"].map((file) => {
     const sheet = document.createElement("style");
     sheet.textContent = readFileSync(join(import.meta.dirname, file), "utf8");

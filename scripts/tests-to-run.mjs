@@ -34,6 +34,11 @@ const LOOKS = {
   "src/map/testpins.ts": [],
   "src/designer/hud.test.tsx": [/^src\/designer\/hud\.json$/],
   "src/designer/input.test.tsx": [/^src\/designer\/input\.json$/],
+  // Two style sheets, for which rule wins.
+  "src/features/day/app-today.test.tsx": [
+    /^src\/designer\/sheet\/phone\.css$/,
+    /^src\/features\/day\/hud-night\.css$/,
+  ],
   "src/scenes/scenes.test.ts": [
     // The same files as the filter under "the files" in that test. Whoever changes one changes the other.
     /^src\/scenes\/.*\.tsx?$/,
