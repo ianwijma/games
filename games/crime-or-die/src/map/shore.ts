@@ -15,10 +15,10 @@ import { layFunfairPier, layMarina, layPier } from "./piers";
 import { holder } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { type Land, outline, riversTaken, roadsTaken, type Taken } from "./taken";
+import { FIELD_EDGE } from "./towngate";
 import {
   type Bridge,
   type Coast,
-  FIELD_EDGE,
   PARKING,
   PATH,
   SHORE,
@@ -87,10 +87,12 @@ export function dressShore(
   const at = (name: string) => numberOf(settings, name);
   const taken = roadsTaken(bridges, coast, waters);
   if (airport) clearSea(airport, taken);
+  // No lamp on a road that comes in at a gate. A highway and a boulevard do not differ much, so the widest counts for all.
+  const wideRoad = Math.max(at("highway-width"), at("boulevard-width")) / 2 + 2;
   for (const { from, gate } of gateRoads(coast)) {
     for (let t = 0; t <= 1; t += 0.1) {
       const [x, y] = [from[0] + (gate.x - from[0]) * t, from[1] + (gate.y - from[1]) * t];
-      taken.add(x, y, at("highway-width") / 2 + 2);
+      taken.add(x, y, wideRoad);
     }
   }
   const town = outline(coast.city);

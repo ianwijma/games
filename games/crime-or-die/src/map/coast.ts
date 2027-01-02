@@ -5,7 +5,7 @@
  */
 import { clamp, cos, Rng, ringNoise, sin, TAU, turn } from "./num";
 import { numberOf, type Settings, ZONES } from "./settings";
-import { FIELD_EDGE, SHORE } from "./types";
+import { SHORE } from "./types";
 
 const INDUSTRY = ZONES.indexOf("industry");
 
@@ -57,7 +57,7 @@ const wrap = (i: number): number => ((i % RAYS) + RAYS) % RAYS;
 const angleOf = (ray: number): number => (wrap(ray) / RAYS) * TAU;
 
 /** A running average round the island, `half` rays to both sides, a few times over. */
-function blur(values: Float64Array, half: number, times: number): Float64Array {
+export function blur(values: Float64Array, half: number, times: number): Float64Array {
   let now = values;
   const n = values.length;
   for (let t = 0; t < times && half > 0; t++) {
@@ -174,30 +174,6 @@ function stretchesOf(
   }
   rest(b0 + beach, h0 + RAYS);
   return out;
-}
-
-/** Metres from the ring road of a town in the middle of a land to the line where the land takes over. */
-const MARGIN = 46;
-/** The edge of such a town. There is no sea, so no sand, no rock and no drop: only a strip of grass behind its ring road. */
-export function layFieldEdge(outline: Float64Array, mean: number): Shoreline {
-  const perRay = (mean * TAU) / RAYS;
-  const rays = (metres: number) => Math.max(1, Math.round(metres / perRay));
-  // The road follows the big shape of the edge, as along a coast.
-  const calm = blur(outline, rays(70), 3);
-  const road = new Float64Array(RAYS);
-  for (let i = 0; i < RAYS; i++) {
-    const w = outline[i] as number;
-    road[i] = Math.max(Math.min((calm[i] as number) - MARGIN, w - MARGIN * 0.7), w * 0.45);
-  }
-  const none = () => new Float32Array(RAYS);
-  return {
-    ...{
-      water: outline,
-      road: blur(road, rays(26), 2),
-      kind: new Uint8Array(RAYS).fill(FIELD_EDGE),
-    },
-    ...{ sand: none(), rock: none(), drop: none(), stretches: [], quays: [], groynes: [] },
-  };
 }
 
 /** Turns the smooth outline of an island into a real coast. */
