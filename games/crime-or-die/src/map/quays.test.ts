@@ -9,7 +9,7 @@ import { makeCity } from "./generate";
 import { mooringsOf } from "./moorings";
 import { hashText } from "./num";
 import { PRESETS } from "./presets";
-import { ferriesOf, isBuiltOver, piersOf, quaysOf, withQuays } from "./quays";
+import { ferriesOf, isBuiltOver, piersOf, quaysOf, withoutQuays, withQuays } from "./quays";
 import { SIZES } from "./quays/builder";
 import { isCrossed } from "./quays/ferries";
 import type { Quay } from "./quays/kinds";
@@ -73,6 +73,9 @@ describe("a city with its harbours", () => {
     const again = withQuays(makeCity(defaults()));
     expect(again).not.toBe(city);
     expect(quaysOf(again)).toEqual(quaysOf(city));
+    // And back: a level file holds the city without them (issue 558).
+    expect(withoutQuays(city)).toBe(raw);
+    expect(withoutQuays(raw)).toBe(raw);
     expect(quaysOf(raw)).toEqual([]);
   });
 

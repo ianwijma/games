@@ -165,7 +165,8 @@ function joinedPaths(a: PolySet, b: PolySet): PolySet {
   };
 }
 
-const grown = new WeakMap<City, City>();
+/** Which one came of which, and back. */
+const [grown, bare] = [new WeakMap<City, City>(), new WeakMap<City, City>()];
 const builtIn = new WeakMap<City, Made>();
 /** The same city with its harbours. Give it a city as the map maker or a file made it. */
 export function withQuays(city: City): City {
@@ -189,8 +190,11 @@ export function withQuays(city: City): City {
   const whole: City = { ...city, islands };
   builtIn.set(whole, made);
   grown.set(city, whole);
+  bare.set(whole, city);
   return whole;
 }
+/** The city that `withQuays` was given. That is what a level file holds: its code is about this one. Of any other city it is that city. */
+export const withoutQuays = (city: City): City => bare.get(city) ?? city;
 /** The harbours of a city that `withQuays` gave, and its small piers. Of any other one there are none. */
 export const quaysOf = (city: City): readonly Quay[] => builtIn.get(city)?.quays ?? [];
 export const piersOf = (city: City): readonly Pier[] => builtIn.get(city)?.piers ?? [];

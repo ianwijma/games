@@ -22,9 +22,20 @@ const ODD: Record<string, number> = {
   "-Infinity": Number.NEGATIVE_INFINITY,
 };
 
+/** Nothing of a class of its own. Wherever it was made: what a worker or another window hands over can have an `Object` of its own. */
 const isPlain = (value: object): boolean => {
   const kind = Object.getPrototypeOf(value);
-  return kind === Object.prototype || kind === null;
+  if (kind === null || kind === Object.prototype) return true;
+  return Object.getPrototypeOf(kind) === null && Object.hasOwn(kind, "isPrototypeOf");
+};
+/** What a list of numbers says it is itself, in any window: a field of that name on the list does not count. */
+const nameOf = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(Uint8Array.prototype),
+  Symbol.toStringTag,
+)?.get;
+const kindOf = (value: ArrayBufferView): Kind | undefined => {
+  const name = nameOf?.call(value);
+  return (Object.keys(KINDS) as Kind[]).find((k) => KINDS[k].name === name);
 };
 
 /** Fields that are `undefined` are left out, as if they were never there. */
@@ -36,7 +47,7 @@ export function flatten(value: unknown, columns: Uint8Array<ArrayBuffer>[]): unk
   }
   if (Array.isArray(value)) return value.map((part) => flatten(part, columns));
   if (ArrayBuffer.isView(value)) {
-    const kind = (Object.keys(KINDS) as Kind[]).find((k) => value instanceof KINDS[k]);
+    const kind = kindOf(value);
     if (!kind) throw new TypeError(`A level cannot hold a ${value.constructor.name}`);
     const list = value as Numbers;
     const by = strideOf(list);
