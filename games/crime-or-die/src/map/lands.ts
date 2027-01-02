@@ -51,6 +51,10 @@ export class KnownLand {
     const { middle } = this.land;
     return heightAt(this.plan.hills, x - middle.x, y - middle.y);
   }
+  /** How many levels its pieces have, when those have all that lies in their square. 0: they lie on top of `far`. */
+  get levels(): number {
+    return this.maker.levels ?? 0;
+  }
   piece(at: Square): LandPart {
     return this.maker.piece(this.land, this.plan, at);
   }

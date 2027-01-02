@@ -98,6 +98,11 @@ const SURFACES = {
   bunker: [0.76, 0.68, 0.53],
   // The floor of the jungle: old leaves in the half-dark, and here and there a spot of sun.
   litter: [0.125, 0.15, 0.1],
+  // Dark water with forest in it. And the forest from so high above that you see only its leaves: high, dense, and with water below it.
+  swamp: [0.055, 0.1, 0.11],
+  canopy: [0.14, 0.245, 0.145],
+  thicket: [0.17, 0.262, 0.14],
+  mire: [0.13, 0.22, 0.145],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;

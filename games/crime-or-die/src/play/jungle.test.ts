@@ -5,6 +5,7 @@ import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { jungleBy, jungleMaker } from "../map/jungle/jungle";
+import type { JunglePlan } from "../map/jungle/plan";
 import { type KnownLand, landsOf, type Trunk } from "../map/lands";
 import { withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
@@ -92,8 +93,9 @@ describe("on foot", () => {
 
   test("the river is water to swim in, and its bank is not", () => {
     const { middle } = jungle.land;
-    const river = (jungle.plan as unknown as { river: Float64Array }).river;
-    const k = Math.floor(river.length / 6) * 3;
+    const { points: river } = (jungle.plan as JunglePlan).rivers;
+    // Somewhere up the biggest one.
+    const k = 60 * 3;
     const { hero, run } = arrives(
       middle.x + (river[k] as number),
       middle.y + (river[k + 1] as number),
