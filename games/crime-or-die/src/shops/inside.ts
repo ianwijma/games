@@ -55,6 +55,7 @@ import type { Square } from "./squares";
 import type { Unit } from "./unit";
 import { onMapOf } from "./units";
 import { lookAt, PLACES } from "./visits";
+import { hasRoom, walled } from "./walled";
 
 /** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
 export type Opened = "key" | "picked" | "kicked";
@@ -212,26 +213,8 @@ export class Inside implements Company, ShopFloor {
   sees(p: Point, q: Point): boolean {
     return !this.walled(p, q, false);
   }
-  /** Whether a wall stands between two spots. `glass`: or a window. */
   private walled(p: Point, q: Point, glass: boolean): boolean {
-    const [da, db] = [q.a - p.a, q.b - p.b];
-    return this.room.walls.some((w) => {
-      if (w.glass !== undefined && !glass) return false;
-      let [from, to] = [0, 1];
-      for (const [at, way, lo, hi] of [
-        [p.a, da, w.a0, w.a1],
-        [p.b, db, w.b0, w.b1],
-      ] as const) {
-        if (Math.abs(way) < 1e-6) {
-          if (at < lo || at > hi) return false;
-          continue;
-        }
-        const [one, two] = [(lo - at) / way, (hi - at) / way];
-        from = Math.max(from, Math.min(one, two));
-        to = Math.min(to, Math.max(one, two));
-      }
-      return from <= to;
-    });
+    return walled(this.room.walls, p, q, glass);
   }
 
   // --- In a station: see `inside/station.ts` ---
@@ -443,9 +426,12 @@ export class Inside implements Company, ShopFloor {
     for (const turn of [0, 0.9, -0.9, 1.5, -1.5]) {
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
       const [ua, ub] = [da * c - db * s, db * c + da * s];
-      // With a bit of room behind their back, or they end up in a shelf.
-      if (grid.at(grid.col(q.a + ua * 0.4), grid.row(q.b + ub * 0.4)) === 1) continue;
-      [q.a, q.b] = [q.a + ua * 0.07, q.b + ub * 0.07];
+      // With a bit of room behind their back, or they end up in a shelf or in the post of a door.
+      const back = { a: q.a + ua * 0.4, b: q.b + ub * 0.4 };
+      if (grid.at(grid.col(back.a), grid.row(back.b)) === 1) continue;
+      const to = { a: q.a + ua * 0.07, b: q.b + ub * 0.07 };
+      if (!hasRoom(this.room.walls, q, to, back)) continue;
+      [q.a, q.b] = [to.a, to.b];
       return;
     }
   }

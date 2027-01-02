@@ -244,6 +244,75 @@ describe("officers in a station", () => {
     run(u, STEP);
     expect(w.a - v.a).toBeCloseTo(0.16, 9);
   });
+  test("are not pushed into a wall that the floor does not know, as the post of a door (feedback 366)", () => {
+    for (const glass of [undefined, "1"]) {
+      // The wall begins 0.4 metres past the second one.
+      const plan = { walls: [across(A + 20.8, glass)] };
+      const [s, p, q] = row([20.3, 20.4], plan) as [Inside, Worker, Worker];
+      s.room.grid.cells.fill(0);
+      for (const { duty } of [p, q]) duty.hold = 9;
+      for (let k = 0; k < 20; k++) noTime(s);
+      expect(q.a).toBeGreaterThan(A + 20.4);
+      expect(q.a).toBeLessThanOrEqual(A + 20.8 - 0.25);
+      // Nor is a customer by who plays, who walks on against them.
+      const t = paperShop({ guests: 1, ...plan });
+      const [c] = who.guests(t) as [Person];
+      t.room.grid.cells.fill(0);
+      put(c, A + 20.3, B);
+      for (let k = 0; k < 40; k++) t.push({ a: c.a - 0.3, b: c.b }, 0.3);
+      expect(c.a).toBeGreaterThan(A + 20.3);
+      expect(c.a).toBeLessThan(A + 20.8);
+    }
+  });
+  test("are pushed away from a wall they stand against (feedback 366)", () => {
+    const plan = { walls: [across(A + 20.8)] };
+    const [s, p, q] = row([20.9, 20.8], plan) as [Inside, Worker, Worker];
+    for (const { duty } of [p, q]) duty.hold = 9;
+    const { grid } = s.room;
+    // The floor calls this the wall too.
+    expect(grid.isOpen(q.a, q.b)).toBe(false);
+    noTime(s);
+    expect(q.a).toBeCloseTo(A + 20.74, 9);
+    // And on, until there is room between the two.
+    for (let k = 0; k < 20; k++) noTime(s);
+    expect(p.a - q.a).toBeCloseTo(0.75, 9);
+    // The same for a customer, by who plays at the other side of it.
+    const t = paperShop({ guests: 1, ...plan });
+    const [c] = who.guests(t) as [Person];
+    put(c, A + 20.8, B);
+    t.push({ a: A + 21.12, b: B }, 0);
+    expect(c.a).toBeCloseTo(A + 20.73, 9);
+  });
+  test("stand before a wall that there is no way round, and go on as soon as there is (feedback 366)", () => {
+    for (const way of [undefined, (from: Point, to: Point) => [from, to]]) {
+      const hero = { a: A, b: B };
+      const own = { crew: [works("officer", A + 5, B)], ...(way && { more: { way } }) };
+      const s = paperShop({ hall: own, walls: [across(A + 2)] });
+      const [p] = who.crew(s) as [Worker];
+      p.duty.hunts = 14;
+      run(s, 3, undefined, hero);
+      expect([p.a, p.v]).toEqual([A + 5, 0]);
+      expect(p.da).toBeCloseTo(-1, 2);
+      // The wall is gone.
+      s.room.walls.splice(-1);
+      run(s, 1.5, undefined, hero);
+      expect(p.a).toBeLessThan(A + 1);
+    }
+  });
+  test("go all the way to a corner when the next one is not in sight before that (feedback 366)", () => {
+    // The wall ends a few centimetres before the corner, and they begin seven centimetres from that.
+    const wall = { a0: A + 2, a1: A + 2.3, b0: 0, b1: B + 1.27 };
+    const corners = [A + 2.6, A + 1.7].map((a) => ({ a, b: B + 1.3 }));
+    const way = (from: Point, to: Point) => [from, ...corners, to];
+    const s = paperShop({
+      hall: { crew: [works("officer", A + 2.6, B + 1.23)], more: { way } },
+      walls: [wall],
+    });
+    const [p] = who.crew(s) as [Worker];
+    p.duty.hunts = 14;
+    run(s, 1.5, () => expect(s.sees(p, p)).toBe(true), { a: A, b: B });
+    expect(p.a).toBeLessThan(A + 1);
+  });
   test("make room after they walked, and not before", () => {
     // In one step the second one walks up to 0.7 metres from the first. Where they stood before, neither was in the way.
     const walks = 5.4 * STEP;

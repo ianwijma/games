@@ -271,6 +271,55 @@ describe("in a police station", () => {
     expect(s.people.filter((p) => p.rush > 0)).toEqual([]);
   });
 
+  test("officers who crowd around somebody do not go through a wall (feedback 366)", () => {
+    for (const [name, spots] of [
+      [MIDDLE, [[4.35, 23.97]]],
+      [
+        BIG,
+        [
+          [11.48, 23.19],
+          [48.54, 27.15],
+          [31.43, 7.42],
+          [54.32, 9.99],
+        ],
+      ],
+    ] as const) {
+      const { world, hero, run, go } = start(name);
+      world.town.police.strength = "normal";
+      const s = go(0, 1, 3);
+      if (!s) throw new Error("not in");
+      vi.spyOn(world, "hurt").mockImplementation(() => {});
+      let steps = 0;
+      const walls: string[] = [];
+      for (const [a, b] of spots) {
+        world.town.police.accuse(world, 3);
+        world.town.police.tick();
+        s.alert({ a, b }, true);
+        const far = (p: Point) => Math.hypot(p.a - a, p.b - b);
+        const begun = new Map(s.people.map((p) => [p, far(p)]));
+        for (let t = 0; t < 10; t += STEP) {
+          put(hero, s, { a, b });
+          Object.assign(hero, { v: 0, down: 0 });
+          run(STEP / 2);
+          for (const p of s.people) {
+            if (!p.duty || p.duty.hunts <= 0 || p.down > 0 || p.pose === "gone") continue;
+            steps++;
+            // In a wall nobody sees their own feet.
+            if (s.sees(p, p)) continue;
+            walls.push(`${p.duty.crew.who} at ${p.a.toFixed(2)}, ${p.b.toFixed(2)}`);
+          }
+        }
+        // And they do get there: standing still is no way to stay out of a wall.
+        const hunts = s.people.filter((p) => (p.duty?.hunts ?? 0) > 0 && p.down <= 0);
+        const came = hunts.filter((p) => (begun.get(p) ?? 0) > 9 && far(p) < 7);
+        expect(came.length, `${name}, ${a}, ${b}`).toBeGreaterThan(3);
+        expect(hunts.filter((p) => far(p) > 12).length, `${name}, ${a}, ${b}`).toBeLessThan(3);
+      }
+      expect(steps).toBeGreaterThan(5000);
+      expect(walls, name).toEqual([]);
+    }
+  });
+
   test("two who came at another moment see everybody at the same spot", () => {
     const [one, two] = [start(), start()];
     // The second one plays longer already. Only the clock of the room is the same for both.

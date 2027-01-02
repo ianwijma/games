@@ -8,12 +8,15 @@ import { GUN } from "../lawconsts";
 import { hasDuty, type Person } from "../person";
 import { ARM, isHunter, sendAfter } from "../shift";
 import type { Point } from "../spots";
+import { hasRoom, walled } from "../walled";
 import type { ThisShop } from "./shop";
 
 /** Metres from which an officer in a station sees what somebody does. */
 const NOTICES = 14;
 /** Metres that those who go after the same one keep between them. */
 const ELBOWS = 0.75;
+/** And what each of them needs to a wall, when somebody pushes them that way. */
+const SHOULDERS = 0.25;
 
 /**
  * Somebody who plays does something wrong here, or is wanted already. Every officer who sees it goes after them, and of a
@@ -80,7 +83,7 @@ export function calm(inside: ThisShop) {
 /** Those who go after somebody do not stand in each other. */
 export function apart(inside: ThisShop) {
   const all = inside.people.filter((p) => p.duty && p.duty.hunts > 0 && p.down <= 0);
-  const { grid } = inside.room;
+  const { grid, walls } = inside.room;
   all.forEach((p, n) => {
     for (const q of all.slice(0, n)) {
       const [da, db] = [p.a - q.a, p.b - q.b];
@@ -90,7 +93,12 @@ export function apart(inside: ThisShop) {
       const [ua, ub] = far > 0.01 ? [da / far, db / far] : [Math.cos(n), Math.sin(n)];
       const by = Math.min(0.06, ELBOWS - far);
       const [a, b] = [p.a + ua * by, p.b + ub * by];
-      if (grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
+      // The floor knows a wall by the half metre. Beside a door that is too coarse, and they went into the post (feedback 366).
+      const side = { a: a + ua * SHOULDERS, b: b + ub * SHOULDERS };
+      if (!hasRoom(walls, p, { a, b }, side)) continue;
+      // With a wall right behind them they are in its half metre, and have to get out of that.
+      const leans = walled(walls, p, { a: p.a - ua * 0.5, b: p.b - ub * 0.5 }, true);
+      if (leans || grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
     }
   });
 }
