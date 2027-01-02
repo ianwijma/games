@@ -42,7 +42,7 @@ loading that page: the test land is not in the world from the beginning.
   middles. Those of grass and sand do not, so you see a line between two pieces that count from another middle.
 - **A land joins with `landsOf(city).join(land, maker)`.** Do that on every device as soon as it has the city, the one of the owner too, and
   again after a page loads or the owner changes. Who does not have it swims where the others walk.
-- `far` is asked for two looks: 0.6 m in a pixel, which also lies under the pieces, and 4 m for all that is further away.
+- `far` is asked for two looks: 0.6 m in a pixel for every look up to 4 m, which also lies under the pieces, and 4 m for all above that.
 - The pieces come over `far` and do not take its place. Put in `far` whatever has to be there from the first picture on.
 
 ## What is not there yet

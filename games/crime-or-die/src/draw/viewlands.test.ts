@@ -134,6 +134,17 @@ describe("a land in the picture", () => {
     expect(view.shores.hills).toBe(undefined);
   });
 
+  test("makes no pieces of the open sea beside it", () => {
+    const { view } = studio;
+    const { middle, reach } = TEST_LAND;
+    dropLands(view);
+    studio.over(middle.x + reach + 60, middle.y, 90, STILL);
+    studio.run(0.5);
+    // With what can hang over an edge, squares 6, 7 and 8 are on the screen. The land ends in the sixth.
+    const keys = [...(view.shores.lands.get("test")?.pieces.keys() ?? [])];
+    expect(new Set(keys.map((key) => key.split(" ")[0]))).toEqual(new Set(["6", "7"]));
+  });
+
   test("leaves nothing on the card when it goes with its city", () => {
     const { view, card } = studio;
     studio.over(TEST_LAND.middle.x, TEST_LAND.middle.y, 60, STILL);
