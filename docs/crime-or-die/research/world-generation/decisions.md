@@ -32,3 +32,15 @@ All rows are from 2027-01-02, unless a row says another day.
 14. **Such a town gets what lies near it, and it can have all three: an airport, a river and a railway** (number 12). So a river or a railway of
     the land runs through the town, also in its first version. There is no harbour and no beach without a sea. Written into:
     [the card of 12](plan/steps.js).
+
+From 2027-01-03:
+
+15. **A device keeps a city under how it was made** (number 3, storage): the exact build plus the settings of the map, in place of the map
+    code. Still the last 8. The list of before is thrown away once. Written into: [the card of 3](plan/steps.js).
+16. **A safehouse gives what its surroundings have** (number 12). At the water it has a jetty, a water door and a place for your boat, and in a
+    street it has none of those. Written into: [the card of 12](plan/steps.js).
+17. **Boat Town and Painted Rows, the two quarters with a lighthouse, do not come in a town without water** (number 12).
+18. **The old waterfront is called Old town there,** and its names lose the words of the water (number 12).
+19. **A bank near every main road into such a town,** as near a bridge today. The number of banks stays the same (number 12).
+20. **Each world has its own jungle,** by its seed (number 7).
+21. **A car in the jungle is slow, like in loose sand, and trunks stop it** (number 7).

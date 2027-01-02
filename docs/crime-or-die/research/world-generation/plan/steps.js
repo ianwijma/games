@@ -63,12 +63,12 @@
           notice: "A world that you played before opens in 0.1 s.",
           how: [
             "Your device keeps the last 8 cities already. It only opens them after an update of the map maker.",
-            "They are filed under their map code, and you only know that once the city is made. So they also get filed under their settings.",
+            "They are filed under their map code, and you only know that once the city is made. From now on they are filed under how they were made: the version and the settings.",
           ],
           done: "An opened city is the same as a made one, to the last byte. And a broken file means: make it, as today.",
           mind: "A file of another version may never open by mistake. That is why it waits for M1.",
           build:
-            "<code>room/levels.ts</code>: a second index on the map link, so version 2 of its database. The host makes its world in one go, in <code>room/game.ts</code>, and opening a file takes a moment. So it is opened before that, the way <code>putOld</code> and <code>takeOld</code> do it for old cities.",
+            "<code>room/levels.ts</code>: one list, each city under the exact build plus its settings, so version 2 of its database (decision 15). Measured again after 1 and 2: 3 to 18 times quicker than making it. The host makes its world in one go, in <code>room/game.ts</code>, and opening a file takes a moment. So it is opened before that, the way <code>putOld</code> and <code>takeOld</code> do it for old cities.",
         },
         {
           ...{
@@ -225,7 +225,7 @@
           done: "Nobody ever waits at the edge of a town, also not in the fastest car.",
           mind: "This was the biggest unknown, and the test says yes: 15 of 15 towns ended well at a field. The land has to give a town level ground, and main roads that come in at least 45 degrees apart.",
           build:
-            "The try-out is in the branch <code>t3/world-gen-12-field-test</code>, never merged: <code>games/crime-or-die/try-field/README.md</code> has every place that counts on a coast, what breaks, and the work in seven parts. About 150 lines in 16 files. With a ring road, the mean of five seeds: 3 km in 0.07 s, 5.5 km in 0.21, 10 km in 0.81, and the slowest 0.95. The gates lie 0.35 to 0.55 of the size of the town from its middle. The river and the railway need a gate of their own, and both are in the first version. Parts 1 and 2 can begin as soon as number 1 is merged.",
+            "The try-out is in the branch <code>t3/world-gen-12-field-test</code>, never merged: <code>games/crime-or-die/try-field/README.md</code> has every place that counts on a coast, what breaks, and the work in seven parts. About 150 lines in 16 files. With a ring road, the mean of five seeds: 3 km in 0.07 s, 5.5 km in 0.21, 10 km in 0.81, and the slowest 0.95. The gates lie 0.35 to 0.55 of the size of the town from its middle. The river and the railway need a gate of their own, and both are in the first version. A safehouse gives what its surroundings have, so at a river it gets its water side by itself (decision 16).",
         },
       ],
     },

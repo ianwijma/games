@@ -91,6 +91,10 @@ What a finished task leaves for the next ones.
   time to win.
 - **From 5, for 4:** the lists for the graphics card are not made in the lobby. They would hold 30 MB on a phone for a game that may never
   start. Look at it again when it is clear what the lobby keeps.
+- **From 5, for 3 and 4:** a city from a file goes the same way as a made one. Ask the helper `{ open, with: "lists" }`: first the level comes,
+  and then what goes along with each step of `stepsOf(city)`. `harboursOf(city)` gives the harbours as plain data.
+- **For who merges:** "The long evening" on develop compares with the last commit that was fine. Is a difference meant, then first prove that
+  nothing else differs, and run that workflow by hand with `accept`.
 - **From 2, for 5 and 12:** jobs go in the order in which they were asked. So a small piece waits for a whole city.
 - **From 2, for 7 and 8:** `plays` sends the worker away on a phone. That is the one place to change when land is made while you play.
   `Helper` is a class, so there can be more than one.
