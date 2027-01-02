@@ -1,0 +1,15 @@
+/**
+ * Which release of the game this is. The site works the names out when it is built: `apps/web/src/release.ts` says how. A test and the
+ * command line have no site, so there it is "dev".
+ */
+
+/** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
+declare const process: { env: { NEXT_PUBLIC_RELEASE?: string; NEXT_PUBLIC_BUILD?: string } };
+
+/** For people: `0.9.0`, or `0.8.0-pr-123` in a preview. Two pushes to one pull request have the same one. */
+export const RELEASE: string = process.env.NEXT_PUBLIC_RELEASE || "dev";
+/**
+ * The same only for the very same code, so with the commit of a preview in it. Null on your own machine, where the code changes under
+ * it: then nothing that was made before can be trusted to be what this code makes.
+ */
+export const BUILD: string | null = process.env.NEXT_PUBLIC_BUILD || null;
