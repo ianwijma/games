@@ -5,14 +5,14 @@
  * **Not in a release yet.** `landsOf` in `map/lands.ts` has it in a test build only, and there it lies in every world from the beginning.
  */
 import { type Land, type LandMaker, type LandPart, SQUARE } from "../land";
+import { inlandAt } from "../landform/coast";
+import { CELLS } from "../landform/net";
 import { GRAIN } from "../middle";
 import { hash } from "../num";
 import { sizeOf } from "../plants";
 import type { City } from "../types";
-import { inlandAt } from "./coast";
 import { groundOf } from "./flat";
-import { CELLS, HALF } from "./net";
-import { type JunglePlan, liesAt, planOf } from "./plan";
+import { type JunglePlan, liesAt, NET, planOf } from "./plan";
 import { bushes, ferns, type Plant, trees } from "./planting";
 
 /** What it is called, for ever. `scripts/check-test-tools.mjs` looks for it: a release may not have it. */
@@ -53,7 +53,8 @@ export const jungleMaker: LandMaker<JunglePlan> = {
 
   /** All of it on the net of the plan. You see it from so far away, or for a moment where a piece is not ready. */
   far(land, plan): LandPart {
-    const own = groundOf(land, plan, [-HALF, -HALF], { size: HALF * 2, many: CELLS, roofed: true });
+    const { half } = NET;
+    const own = groundOf(land, plan, [-half, -half], { size: half * 2, many: CELLS, roofed: true });
     return { from: land.middle, ...own, plants: new Float32Array(0), plantKind: new Uint8Array(0) };
   },
 

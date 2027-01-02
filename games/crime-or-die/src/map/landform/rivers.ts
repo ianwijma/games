@@ -1,13 +1,14 @@
 /**
- * The rivers of the jungle. Water goes up from the sea over the net, always to the lowest cell first. So every cell knows its way down, and no
+ * The rivers of a land. Water goes up from the sea over the net, always to the lowest cell first. So every cell knows its way down, and no
  * river ends in a hole. Then rain falls on every cell and runs down that way, and where a lot of it comes together there is a river. It
  * gets wider towards the sea, and here and there it has a lake in it.
  */
 import { clamp, hash, noise, unit } from "../num";
 import { type Coast, inlandAt, shapeAt } from "./coast";
-import { CELL, CELLS, cellAt, type Filed, file, middleOf } from "./net";
+import { AROUND, CELLS, cellAt, type Filed, file, Lowest, middleOf, type Net } from "./net";
 
 export interface Rivers {
+  readonly net: Net;
   /** x, y and half its width at every point of all rivers, each from its mouth up. */
   readonly points: Float64Array;
   /** The first point of every river, and behind the last one how many there are. */
@@ -18,16 +19,16 @@ export interface Rivers {
 /** Metres from its bank that it is known how far away a river is. */
 export const BESIDE = 24;
 
+// All sizes are for a net of 16.8 km. On a land that is four times as wide, a river and a lake are twice as wide.
 /** Half the width of the biggest one at the sea, and of the smallest. And the part of all rain that makes a river. */
 const [WIDEST, LEAST, RUNS] = [58, 3.5, 0.003];
-/** Points between two cells. */
-const CURVE = 5;
+/** Points between two cells, and how many at most on a bigger land. */
+const [CURVE, CURVES] = [5, 40];
 /** Metres that a river goes to the side at most, in bends of so many metres. */
 const [SWAYS, BEND] = [46, 420];
 /** One in so many cells of a river has a lake, of so many metres from its middle to its side. */
 const [LAKES, LAKE] = [26, [70, 170] as const];
 
-const AROUND = [1, -1, CELLS, -CELLS, CELLS + 1, CELLS - 1, 1 - CELLS, -CELLS - 1];
 /** To which side the land can lean. */
 const LEANS = [
   [1, 0],
@@ -40,61 +41,22 @@ const LEANS = [
   [0.7, -0.7],
 ] as const;
 
-/** The lowest first. */
-class Lowest {
-  private readonly cells: number[] = [];
-  private readonly highs: number[] = [];
-  get size() {
-    return this.cells.length;
-  }
-  push(cell: number, high: number) {
-    const { cells, highs } = this;
-    let k = cells.length;
-    while (k > 0) {
-      const up = (k - 1) >> 1;
-      if ((highs[up] as number) <= high) break;
-      cells[k] = cells[up] as number;
-      highs[k] = highs[up] as number;
-      k = up;
-    }
-    cells[k] = cell;
-    highs[k] = high;
-  }
-  pop(): number {
-    const { cells, highs } = this;
-    const first = cells[0] as number;
-    const [cell, high] = [cells.pop() as number, highs.pop() as number];
-    const many = cells.length;
-    let k = 0;
-    while (many > 0) {
-      let c = k * 2 + 1;
-      if (c >= many) break;
-      if (c + 1 < many && (highs[c + 1] as number) < (highs[c] as number)) c++;
-      if ((highs[c] as number) >= high) break;
-      cells[k] = cells[c] as number;
-      highs[k] = highs[c] as number;
-      k = c;
-    }
-    if (many > 0) [cells[k], highs[k]] = [cell, high];
-    return first;
-  }
-}
-
 /** Where all water goes: of every cell the one below it, and how many cells' rain comes through it. */
-function drain(seed: number, { land }: Coast) {
+function drain(seed: number, { land, net }: Coast) {
+  const { scale } = net;
   const all = CELLS * CELLS;
   const highs = new Float64Array(all);
   // All of it leans a bit to one side. So the biggest river comes from far, and the land is not a cone with rivers as spokes.
   const [lx, ly] = LEANS[Math.floor(unit(hash(seed, 80, 0, 0)) * LEANS.length)] as [number, number];
   for (let c = 0; c < all; c++) {
     if (land[c] !== 1) continue;
-    const [x, y] = middleOf(c);
-    const hills = noise(seed, 81, x, y, 2300) * 11 + noise(seed, 82, x, y, 700) * 5;
+    const [x, y] = middleOf(net, c);
+    const hills = noise(seed, 81, x, y, 2300 * scale) * 11 + noise(seed, 82, x, y, 700 * scale) * 5;
     // A little dice, so a flat piece has a way down too.
     highs[c] =
-      shapeAt(seed, x, y) * 46 +
+      shapeAt(seed, net, x, y) * 46 +
       hills +
-      (lx * x + ly * y) * 0.0032 +
+      ((lx * x + ly * y) * 0.0032) / scale +
       unit(hash(seed, 83, c, 0)) * 0.7;
   }
   const down = new Int32Array(all).fill(-1);
@@ -162,16 +124,25 @@ function rowsOf({ down, rain, count }: ReturnType<typeof drain>): number[][] {
 }
 
 export function riversOf(seed: number, coast: Coast): Rivers {
+  const { net } = coast;
+  const { cell, scale } = net;
   const drained = drain(seed, coast);
   const { rain } = drained;
+  const curve = Math.min(CURVES, Math.round(CURVE * scale));
+  const widest = WIDEST * Math.sqrt(scale);
+  /** How far to the side a river goes there. A big land has bends of its own size, and those of a small one in them. */
+  const swayAt = (channel: number, x: number, y: number) => {
+    const big = noise(seed, channel, x, y, BEND * scale) * (SWAYS * scale);
+    return scale > 2 ? big + noise(seed, channel + 20, x, y, BEND) * SWAYS : big;
+  };
   const most = rain.reduce((a, b) => Math.max(a, b), 1);
   /** Where a river goes through a cell. All of them that come there agree about it. */
   const placeOf = (c: number): [number, number] => {
-    const [x, y] = middleOf(c);
+    const [x, y] = middleOf(net, c);
     const die = (k: number) => unit(hash(seed, 84, c, k)) - 0.5;
-    return [x + die(0) * CELL * 0.6, y + die(1) * CELL * 0.6];
+    return [x + die(0) * cell * 0.6, y + die(1) * cell * 0.6];
   };
-  const halfOf = (c: number) => Math.max(LEAST, WIDEST * Math.sqrt((rain[c] as number) / most));
+  const halfOf = (c: number) => Math.max(LEAST, widest * Math.sqrt((rain[c] as number) / most));
   const points: number[] = [];
   const starts = [0];
   for (const row of rowsOf(drained)) {
@@ -187,8 +158,8 @@ export function riversOf(seed: number, coast: Coast): Rivers {
         n === row.length - 1 ? LEAST * 0.5 : halfOf(row[Math.max(1, n)] as number);
       const [wa, wb] = [wideOf(k), wideOf(k + 1)];
       const last = k + 2 === row.length;
-      for (let n = 0; n < CURVE + (last ? 1 : 0); n++) {
-        const t = n / CURVE;
+      for (let n = 0; n < curve + (last ? 1 : 0); n++) {
+        const t = n / curve;
         const on = (d: 0 | 1) =>
           0.5 *
           (2 * a[d] +
@@ -197,22 +168,21 @@ export function riversOf(seed: number, coast: Coast): Rivers {
             (3 * a[d] - p[d] - 3 * b[d] + q[d]) * t * t * t);
         const [x, y] = [on(0), on(1)];
         // By its place alone, so a river that runs into this one still meets it.
-        const [sx, sy] = [noise(seed, 85, x, y, BEND), noise(seed, 86, x, y, BEND)];
-        own.push([x + sx * SWAYS, y + sy * SWAYS, wa + (wb - wa) * t]);
+        own.push([x + swayAt(85, x, y), y + swayAt(86, x, y), wa + (wb - wa) * t]);
       }
     }
-    lakes(seed, row, own);
+    lakes(seed, row, own, { curve, size: Math.sqrt(scale) });
     const [mouth, first] = [row[0] as number, own[0]];
     if (first && coast.land[mouth] !== 1 && inlandAt(coast, first[0], first[1]) >= 0) {
       // Its bends took the mouth onto the land. The middle of that cell is at sea, so it goes on to there.
-      own.unshift([...middleOf(mouth), first[2]]);
+      own.unshift([...middleOf(net, mouth), first[2]]);
     }
     for (const point of own) points.push(...point);
     starts.push(points.length / 3);
   }
   const made = Float64Array.from(points);
   const isLast = new Set(starts.map((s) => s - 1));
-  const near = file(made.length / 3, (k) => {
+  const near = file(net, made.length / 3, (k) => {
     if (isLast.has(k)) return null;
     const at = (n: number) => made[k * 3 + n] as number;
     const more = Math.max(at(2), at(5)) + BESIDE;
@@ -221,17 +191,22 @@ export function riversOf(seed: number, coast: Coast): Rivers {
       ...[Math.max(at(0), at(3)) + more, Math.max(at(1), at(4)) + more],
     ] as unknown as [number, number, number, number];
   });
-  return { points: made, starts: Uint32Array.from(starts), near };
+  return { net, points: made, starts: Uint32Array.from(starts), near };
 }
 
 /** Here and there a river gets wide and narrow again: a lake. Not where it runs into the sea or into another one. */
-function lakes(seed: number, row: readonly number[], own: [number, number, number][]) {
+function lakes(
+  seed: number,
+  row: readonly number[],
+  own: [number, number, number][],
+  { curve, size }: { curve: number; size: number },
+) {
   row.forEach((c, k) => {
     if (k < 5 || k > row.length - 3 || Math.floor(unit(hash(seed, 87, c, 0)) * LAKES) !== 0) return;
     const [least, most] = LAKE;
-    const wide = least + (most - least) * unit(hash(seed, 87, c, 1));
+    const wide = (least + (most - least) * unit(hash(seed, 87, c, 1))) * size;
     const long = wide * (1.2 + unit(hash(seed, 87, c, 2)));
-    const middle = k * CURVE;
+    const middle = k * curve;
     // A bend can bring the mouth closer than those five cells.
     const [at, end] = [own[middle], own[0]];
     if (!at || !end) return;
@@ -258,8 +233,8 @@ function lakes(seed: number, row: readonly number[], own: [number, number, numbe
 }
 
 /** Metres to the bank of the closest river: below zero is in it. Without an end where that is further than `BESIDE`. */
-export function offRiver({ points, near }: Rivers, x: number, y: number): number {
-  const c = cellAt(x, y);
+export function offRiver({ net, points, near }: Rivers, x: number, y: number): number {
+  const c = cellAt(net, x, y);
   if (c < 0) return Infinity;
   let least = BESIDE;
   const end = near.start[c + 1] as number;

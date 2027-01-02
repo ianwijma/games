@@ -1,14 +1,17 @@
 /**
- * The coast of the jungle. First its shape, as a number at every spot: above zero is land. Then the water line, as closed lines round
+ * The coast of a land. First its shape, as a number at every spot: above zero is land. Then the water line, as closed lines round
  * all land. **From there on only the line counts,** for who walks, who sails and who draws: so they never disagree about where the sea is.
  */
 import { cos, hash, noise, sin, TAU, unit } from "../num";
-import { CELL, CELLS, cellAt, type Filed, file, HALF, middleOf, soft } from "./net";
+import { CELLS, cellAt, type Filed, file, middleOf, type Net, soft } from "./net";
 
 /** Metres from the coast that it is known how far away it is. Further than that somebody is just on land, or at sea. */
 export const KNOWN = 130;
+/** So many metres out it is shallow. */
+export const SHALLOW = 90;
 
 export interface Coast {
+  readonly net: Net;
   /** x and y of every point of all lines. */
   readonly points: Float64Array;
   /** Of every point the number of the next one on its line. */
@@ -18,10 +21,11 @@ export interface Coast {
   readonly land: Uint8Array;
 }
 
-/** From so many metres out of the middle the land is pressed down, and at the second one there is only sea. */
+/** From so many metres out of the middle the land is pressed down, and at the second one there is only sea. For a net of 16.8 km. */
 const [PRESSED, GONE] = [6600, 8150];
 /** Above 0 is land. It is high in the middle, longer one way than the other, and goes in and out with bays of every size. */
-export function shapeAt(seed: number, x: number, y: number): number {
+export function shapeAt(seed: number, { scale }: Net, px: number, py: number): number {
+  const [x, y] = [px / scale, py / scale];
   const turn = unit(hash(seed, 59, 0, 0)) * TAU;
   const [c, s] = [cos(turn), sin(turn)];
   const [along, across] = [x * c + y * s, (y * c - x * s) * 1.22];
@@ -37,18 +41,25 @@ export function shapeAt(seed: number, x: number, y: number): number {
   return sum - down * down * 2;
 }
 
-/** Lines shorter than this are left out: a rock or a pool. */
-const LEAST = 420;
-/** How far a piece of the line may go to the side in its middle, as a part of its length, and how often it is cut in two. */
-const [BENDS, CUTS] = [0.16, 2];
+/** Lines shorter than this many cells are left out: a rock or a pool. */
+const LEAST = 4;
+/** How far a piece of the line may go to the side in its middle, as a part of its length. */
+const BENDS = 0.16;
+/** How often every piece is cut in two: until it is some 20 to 30 metres long, however wide the cells are. */
+function cutsOf({ scale }: Net): number {
+  let cuts = 2;
+  for (let s = scale; s > 1.5; s /= 2) cuts++;
+  return cuts;
+}
 
 /** Every closed line round land, with the land always on the same side. */
-function linesOf(seed: number): [number, number][][] {
+function linesOf(seed: number, net: Net): [number, number][][] {
+  const { cell, half } = net;
   const wide = CELLS + 1;
   const up = new Float64Array(wide * wide);
   for (let k = 0; k < up.length; k++) {
     const [i, j] = [k % wide, Math.floor(k / wide)];
-    up[k] = shapeAt(seed, i * CELL - HALF, j * CELL - HALF);
+    up[k] = shapeAt(seed, net, i * cell - half, j * cell - half);
   }
   /** From where the line enters a cell to where it leaves it. A spot is a side of a cell: the one to the east or to the south of a corner. */
   const on = new Map<number, number>();
@@ -75,8 +86,8 @@ function linesOf(seed: number): [number, number][][] {
     const b = spot % 2 === 0 ? a + 1 : a + wide;
     const [p, q] = [up[a] as number, up[b] as number];
     const t = p / (p - q);
-    const [x, y] = [(a % wide) * CELL - HALF, Math.floor(a / wide) * CELL - HALF];
-    return spot % 2 === 0 ? [x + t * CELL, y] : [x, y + t * CELL];
+    const [x, y] = [(a % wide) * cell - half, Math.floor(a / wide) * cell - half];
+    return spot % 2 === 0 ? [x + t * cell, y] : [x, y + t * cell];
   };
   const out: [number, number][][] = [];
   const isDone = new Set<number>();
@@ -106,14 +117,15 @@ function rougher(seed: number, line: [number, number][], turn: number): [number,
 }
 
 /** The coast, and the same as lines for who has to know those: see `shores` in `map/land.ts`. */
-export function coastOf(seed: number): { coast: Coast; shores: Float64Array[] } {
-  const lines = linesOf(seed)
-    .filter(
-      (line) => line.reduce((n, p, k) => n + apart(p, line[(k + 1) % line.length] ?? p), 0) > LEAST,
-    )
+export function coastOf(seed: number, net: Net): { coast: Coast; shores: Float64Array[] } {
+  const longOf = (line: [number, number][]) =>
+    line.reduce((n, p, k) => n + apart(p, line[(k + 1) % line.length] ?? p), 0);
+  const cuts = cutsOf(net);
+  const lines = linesOf(seed, net)
+    .filter((line) => longOf(line) > LEAST * net.cell)
     .map((line) => {
       let own = line;
-      for (let turn = 0; turn < CUTS; turn++) own = rougher(seed, own, turn);
+      for (let turn = 0; turn < cuts; turn++) own = rougher(seed, own, turn);
       return own;
     });
   const shores = lines.map((line) => Float64Array.from(line.flat()));
@@ -124,7 +136,7 @@ export function coastOf(seed: number): { coast: Coast; shores: Float64Array[] } 
     for (let k = 0; k < line.length; k++) next[first + k] = first + ((k + 1) % line.length);
     first += line.length;
   }
-  const near = file(next.length, (k) => {
+  const near = file(net, next.length, (k) => {
     const to = next[k] as number;
     const at = (n: number) => points[n] as number;
     const [ax, ay, bx, by] = [at(k * 2), at(k * 2 + 1), at(to * 2), at(to * 2 + 1)];
@@ -135,15 +147,15 @@ export function coastOf(seed: number): { coast: Coast; shores: Float64Array[] } 
   });
   // Cell after cell to the east: land and sea only change places at a line.
   const land = new Uint8Array(CELLS * CELLS);
-  const coast = { points, next, near, land };
+  const coast = { net, points, next, near, land };
   for (let j = 0; j < CELLS; j++) {
     // The net begins at sea: see GONE.
     let isLand = false;
     for (let i = 1; i < CELLS; i++) {
       const c = j * CELLS + i;
-      const [x, y] = middleOf(c);
-      const half = CELL / 2;
-      if (crosses(coast, c - 1, x - CELL, y, x - half, y)) isLand = !isLand;
+      const [x, y] = middleOf(net, c);
+      const half = net.cell / 2;
+      if (crosses(coast, c - 1, x - net.cell, y, x - half, y)) isLand = !isLand;
       if (crosses(coast, c, x - half, y, x, y)) isLand = !isLand;
       land[c] = isLand ? 1 : 0;
     }
@@ -180,7 +192,7 @@ function crosses(
 
 /** Metres to the water line: above zero on land, below it at sea. Without an end where that is further than `KNOWN`. */
 export function inlandAt(coast: Coast, x: number, y: number): number {
-  const c = cellAt(x, y);
+  const c = cellAt(coast.net, x, y);
   if (c < 0) return -Infinity;
   const { points, next, near, land } = coast;
   const [from, end] = [near.start[c] as number, near.start[c + 1] as number];
@@ -197,7 +209,7 @@ export function inlandAt(coast: Coast, x: number, y: number): number {
     const far = ox * ox + oy * oy;
     if (far < least) least = far;
   }
-  const [mx, my] = middleOf(c);
+  const [mx, my] = middleOf(coast.net, c);
   const isLand = (land[c] === 1) !== crosses(coast, c, mx, my, x, y);
   const far = Math.sqrt(least);
   return isLand ? (far < KNOWN ? far : Infinity) : far < KNOWN ? -far : -Infinity;

@@ -35,6 +35,7 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 | What the worker makes of it                         | `draw/landhelp.ts`                  |
 | What can grow there, and how big it is              | `map/plants.ts`                     |
 | How a plant looks, and the opening over somebody    | `draw/leaves.ts`, `viewleaves.ts`   |
+| Coast, rivers and ground of a land of any size      | `map/landform/`                     |
 | The jungle                                          | `map/jungle/`                       |
 | The test land                                       | `tools/testland.ts`                 |
 
@@ -64,8 +65,10 @@ press anything for the others.
 - **The plan is made on a net of 160 by 160 cells** of 105 m: first the coast, then the rivers. Water goes up from the sea, always to the
   lowest cell first, so every cell knows its way down. Then rain runs down those ways, and where a lot of it meets is a river. Half a river is
   58 m wide at most, for boats, and here and there it has a lake. About 700 KB, in less than 0.1 s.
-- **Every line of the plan is filed by its cells** (`map/jungle/net.ts`). So whoever asks what lies at a spot looks at a few pieces of a line,
-  and it makes no difference how big the land is.
+- **Every line of the plan is filed by its cells.** So whoever asks what lies at a spot looks at a few pieces of a line.
+- **The net, the coast, the rivers and how the ground is cut are in `map/landform/`,** for a land of any size. The net always has 160 by 160
+  cells, and those are wider on a larger land: `netOf(wide)`. All shapes and rivers get bigger with it, and the coast is cut finer, so close by
+  it looks the same. Coast and rivers take 31 ms for 16.8 km and 93 ms for 460 km, in Node on PopOS.
 - **The coast is a line, and only that line counts:** for who walks, for the waves and for who draws. The same goes for a river. A test lays
   20,000 spots beside what is drawn: where you see water you swim, to about a metre. At the bank of a lake it can be two.
 - **Every plant has a cell of its own in a grid,** and only the dice of that cell say whether it is there. So nothing has to be stored, a part

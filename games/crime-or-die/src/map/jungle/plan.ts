@@ -6,11 +6,11 @@
  * All places count from the middle of the land. Nothing here uses the sine of the browser: see `map/num.ts`.
  */
 import type { Land, LandPlan, Soil } from "../land";
+import { type Coast, coastOf, inlandAt, SHALLOW } from "../landform/coast";
+import { CELLS, middleOf, netOf, soft } from "../landform/net";
+import { offRiver, type Rivers, riversOf } from "../landform/rivers";
 import { clamp, hash, noise, unit } from "../num";
 import type { Terrain } from "../types";
-import { type Coast, coastOf, inlandAt } from "./coast";
-import { CELLS, middleOf, soft } from "./net";
-import { offRiver, type Rivers, riversOf } from "./rivers";
 
 export interface JunglePlan extends LandPlan {
   readonly coast: Coast;
@@ -19,8 +19,8 @@ export interface JunglePlan extends LandPlan {
   readonly hill: { readonly x: number; readonly y: number; readonly reach: number };
 }
 
-/** So many metres out it is shallow. */
-export const SHALLOW = 90;
+/** Its net: a square of the grid on which middles lie, see `map/middle.ts`. */
+export const NET = netOf(16_800);
 /** The widest beach. On some coasts there is none, and the forest stands in the water line. */
 const BEACH = 27;
 /** Wet ground beside the river, in metres, and how far the thick green walls go that stand along it. */
@@ -83,7 +83,7 @@ function hillOf(seed: number, coast: Coast, rivers: Rivers) {
       (rivers.near.start[c + 1] as number) > (rivers.near.start[c] as number)
     )
       continue;
-    const [mx, my] = middleOf(c);
+    const [mx, my] = middleOf(NET, c);
     let room = 8;
     // How many cells to every side there is no river and no sea.
     for (let r = 1; r < room; r++) {
@@ -127,7 +127,7 @@ function hillOf(seed: number, coast: Coast, rivers: Rivers) {
 }
 
 export function planOf({ seed }: Land): JunglePlan {
-  const { coast, shores } = coastOf(seed);
+  const { coast, shores } = coastOf(seed, NET);
   const rivers = riversOf(seed, coast);
   return { coast, rivers, shores, ...hillOf(seed, coast, rivers) };
 }

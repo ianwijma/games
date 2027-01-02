@@ -2,13 +2,13 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { makeCity } from "../generate";
 import { HANGS, type LandPart, PLANT_STRIDE, SOILS, SQUARE, type Square } from "../land";
+import { inlandAt } from "../landform/coast";
 import { KnownLand, landsOf } from "../lands";
 import { GRAIN } from "../middle";
 import { hash } from "../num";
 import { PLANT, PLANTS, sizeOf } from "../plants";
 import { defaults } from "../settings";
 import type { City } from "../types";
-import { inlandAt } from "./coast";
 import { JUNGLE, jungleBy, jungleMaker } from "./jungle";
 import type { JunglePlan } from "./plan";
 
