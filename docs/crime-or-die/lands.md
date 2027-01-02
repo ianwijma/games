@@ -73,26 +73,58 @@ press anything for the others.
 
 ## Made in the worker
 
-The worker that makes cities (`room/helper.ts`) makes the lands too, one thing at a time: the plan, the look from far away, or one piece as
-lists for the card. The page only puts them there, two in a picture at most.
+The lands have a worker of their own (`landHelper` in `room/helper.ts`), with the same code as the one that makes cities. It does one thing at a
+time: the plan, the look from far away, or one piece as lists for the card. The page only puts them there, two in a picture at most.
 
 - **The page asks, in `draw/viewlands.ts`, and the worker answers, in `draw/landhelp.ts`.** Two questions at once at most: what is closest to the
   camera can be another piece a moment later.
 - **It asks ahead.** From 1,500 m before a land its plan and its rough look, and the pieces that the camera reaches within 120 pictures.
 - **Both make the same,** because a land follows from its name, its seed and its place. So whoever walks there asks the plan right away, and the
   page makes it itself when it is not there yet.
-- **On a phone the worker goes while you play, for its memory.** Close to a land it comes back, and it goes again when nobody sees that land any
-  more.
-- **There is one worker, and a city goes before.** Who gets close to a land while it makes or keeps a whole city waits for that, and sees the sea
-  until then. That goes with a second worker.
+- **It comes when a land needs something, and goes when nobody sees one any more:** on a phone at once, elsewhere after 10 s.
+- **It breaks, or says nothing for 10 s?** Then another one takes its place and gets the same question. Goes that wrong too, then the page makes
+  its lands itself from then on.
+- **A land never waits for a city.** Twelve seconds after you come in, your device makes the city once more to keep it, when it
+  has no file of it yet. With one worker, every new piece of a land waited for that, and who was put down there saw only sea.
 - **Without a worker the page makes all of it,** and so it does for a photo: then `spare` has no end and all of it is there at once.
 - **Another land in there:** a line in `makerOf` in `map/lands.ts`. A land that the worker does not know is made on the page.
+
+In Chrome with built code, on `ubuntu-devbox`, the middle of 5 runs: how long until the first piece of the jungle is there.
+
+|                                                             | One worker for all | One for the lands      |
+| ----------------------------------------------------------- | ------------------ | ---------------------- |
+| While a city is kept                                        | 965 ms             | 202 ms                 |
+| The same on a phone, where the worker for cities went first | 1,448 ms           | 189 ms                 |
+| Nothing else to do                                          | 74 ms              | 117 ms: it starts cold |
+| On a phone, nothing else to do                              | 116 ms             | 129 ms                 |
+
+The phone is not slowed down in there: a real one takes some 6 times as long. The second worker holds about 4 MB, its plan included, and some
+10 MB more until the browser cleans up. On a phone both are there only while a city is kept. A page cannot see that memory runs short, so
+neither of them goes earlier for that.
+
+### Why one worker is enough
+
+We wanted up to six. Then we measured how many pictures miss a piece: the code of the game and real pieces, on a clock that stands still while a
+piece is made. A piece takes as long as it really took, times 6 or 12 for a slow device.
+
+|                                                                                          | 1 worker | 2     | 4     | 6     |
+| ---------------------------------------------------------------------------------------- | -------- | ----- | ----- | ----- |
+| Running, the fastest boat (37 m/s) and car (46), nitro (58), and 120 m/s, on any of them | 0%       | 0%    | 0%    | 0%    |
+| From all of it down to a street in 3 s, a PC                                             | 5.3%     | 3.9%  | 3.9%  | 3.9%  |
+| The same, 6 times slower                                                                 | 12.0%    | 9.5%  | 5.8%  | 5.0%  |
+| The same, 12 times slower                                                                | 22.8%    | 16.7% | 12.8% | 11.1% |
+
+Who zooms like that sees the rough look in those pictures, for 0.43 s at most, and never a hole. Nobody can do it in the game.
+
+**Measure again when** a piece gets bigger or more grows in it, something goes faster than 120 m/s, or the camera gets to zoom from far above. One
+piece of 128 m took about 10 ms here, and at 46 m/s somebody needs less than one in a second. `Helper` is a class, so more of them is a
+small change: `AT_WORK` in `draw/viewlands.ts` goes up too, and each needs the plan.
 
 ## Friends far apart
 
 You are in the jungle and your friend is in the city: both just work, and the owner's device does little for it. It needs of a land only its
-plan, and the trunks within 34 m of each player. Those it makes when somebody gets there, one square of 128 m at a time, and it keeps the last
-96 squares (`KEEPS` in `map/lands.ts`). It never makes a piece.
+plan, and the trunks within 34 m of each player. Those it makes when somebody gets there, in squares of 128 m and four at most for one player,
+and it keeps the last 96 squares (`KEEPS` in `map/lands.ts`). It never makes a piece.
 
 Measured without a screen on the devbox, on 2027-01-03: the default city with its traffic, 8 players, 40 seconds each. They go straight on,
 also through trunks, so this is the worst case. At full speed, and a phone is several times slower:
@@ -105,14 +137,15 @@ also through trunks, so this is the worst case. At full speed, and a phone is se
 | Far apart in the jungle, 60 m/s | 0.6 ms         | 9.4 ms     | 8.2 ms                        | 2.1%      |
 | In boats on its rivers          | 0.8 ms         | 10.3 ms    | 8.7 ms                        | 2.8%      |
 
-- **Who is in the city does nothing for a friend in the jungle:** their page makes no plan and no trunk. `room/farapart.test.ts` guards that, and
-  that the owner's device makes a square once.
+- **Who is in the city does nothing for a friend in the jungle:** the rules on their page ask no plan and no trunk. `room/farapart.test.ts`
+  guards that, and that the owner's device makes a square once. What is drawn goes by the camera, so not by friends, and no test holds that.
 - **So the host does not make land ahead,** and there is no limit to how much it makes at a time. That was in the plan, and it would win nothing.
 - **Look at it again when the host has more to do there:** guards or animals that it moves, more than 8 players, or something else than trunks
   that it has to know from further away. Then make it from 512 m, where a page also hears what is cut, ready at 256, the closest first and two
   at a time.
-- **The plan is made in one tick,** when the first of them gets there: mostly 50 to 150 ms, once. A page goes on for 0.39 s without news, so you
-  only notice it on a slow device: issue 791.
+- **The plan is made in one tick, and everybody in the room waits for that,** also who is in the city. It happens once, when the first of them
+  gets there: mostly 50 to 150 ms here. A page goes on for 0.39 s without news, so on a fast device nobody sees it. With a phone as the
+  owner's device it can be longer than that, and then the city stands still for a moment: issue 791.
 
 ## Who makes a land
 

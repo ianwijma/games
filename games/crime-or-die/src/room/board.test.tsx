@@ -30,8 +30,9 @@ import { mixer } from "../sound/mixer";
 import { WAITS } from "./acts/rules";
 import { Board } from "./Board";
 import type { FromWorker, ToWorker } from "./cityworker";
+import { chosenFor, tidyConfig } from "./config";
 import type { Head } from "./head";
-import { helper, STAYS } from "./helper";
+import { landHelper, STAYS } from "./helper";
 import { isOld } from "./levels";
 import { COLOURS, RoomPage } from "./page";
 import { newRun, noTally } from "./run";
@@ -345,6 +346,54 @@ describe("while the city is made", () => {
     const why = "This device made another city than the owner's. Reload, or use another browser.";
     expect(parts().over).toEqual([`div.cod-room-wait “${why}”`]);
   });
+  describe("before the owner's device says which map it is", () => {
+    const settings = { ...defaults(), ...PLAIN };
+    const config = { ...tidyConfig({}), ...chosenFor(settings) };
+    /** The moment of Start: a game without a map yet. */
+    const starts = async (own: object) => {
+      worked.length = 0;
+      box = document.createElement("div");
+      document.body.append(box);
+      root = createRoot(box);
+      enters = false;
+      draws(headOf({ code: "" }), { config: own } as Also);
+      await act(async () => {});
+      picture();
+    };
+    test("this page begins with that of the lobby, and goes on when it is the same city", async () => {
+      await starts(config);
+      expect(worked).toEqual(["make"]);
+      expect(parts().over).toEqual(["div.cod-room-wait “Going into the city”"]);
+      // The same city in the rain, and a day of another length.
+      const looks = vi.spyOn(RoomPage.prototype, "looks");
+      const map = toQuery({ ...settings, weather: "rain", "day-length": 7 }, { changedOnly: true });
+      enters = true;
+      draws(headOf({ map }), now.also);
+      picture();
+      picture();
+      expect(worked).toEqual(["make"]);
+      expect(looks).toHaveBeenLastCalledWith(map);
+      looks.mockRestore();
+      expect(parts()).toEqual({ map: [PLAY], over: [] });
+    });
+    test("is it another city after all, then this page makes that one", async () => {
+      await starts({ ...config, seed: "another" });
+      expect(worked).toEqual(["make"]);
+      draws(headOf({ map: toQuery(settings, { changedOnly: true }) }), now.also);
+      expect(worked).toEqual(["make", "make"]);
+    });
+    test("is the owner's device of another version, then that stands there", async () => {
+      await starts(config);
+      const maker = { generator: 19, release: "0.9.0" };
+      draws(headOf({ map: toQuery(settings, { maker }) }), now.also);
+      expect(worked).toEqual(["make"]);
+      expect(parts().over.join()).toContain("The owner plays version 0.9.0");
+    });
+    test("nobody knows the seed yet: it waits", async () => {
+      await starts({ ...config, seed: "" });
+      expect(worked).toEqual([]);
+    });
+  });
   test("the owner plays another version: that, and nobody makes a city", async () => {
     worked.length = 0;
     const maker = { generator: 19, release: "0.9.0" };
@@ -406,9 +455,9 @@ describe("while the city is made", () => {
 });
 
 describe("the worker that made the city", () => {
-  test("makes the lands beside it too, for this picture", async () => {
+  test("has another one beside it, that makes the lands for this picture", async () => {
     await shows(headOf());
-    expect(page.view.shores.help).toBe(helper.lands);
+    expect(page.view.shores.help).toBe(landHelper);
   });
   test("stays while they play, and keeps the city a while after they came in", async () => {
     worked.length = 0;
@@ -629,7 +678,7 @@ describe("when they come in late, and when two things want the screen at once", 
     await shows(headOf({ run: runOf(night) }));
     expect(parts().map).toContain("p.cod-room-rule “Day 2 done”");
     makes = "nothing";
-    const map = `${toQuery({ ...defaults(), ...PLAIN })}&n=1`;
+    const map = toQuery({ ...defaults(), ...PLAIN, seed: "the next one" });
     draws({ ...now.head, map } as Head, now.also);
     expect(parts()).toEqual({ map: [], over: ["div.cod-room-wait “Building the city”"] });
   });
