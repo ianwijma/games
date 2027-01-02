@@ -18,6 +18,13 @@ None.
   lose the words of the water, such as Wharf and Docks.
 - **A bank near each gate?** Proposal: yes, by the rule of a bridge today. The number of banks stays the same.
 
+**Number 7, the jungle.** Goes on with these answers. The rest of its questions is answered by the design of 2026-12-30.
+
+- **Is it the same jungle in every world?** Proposal: no, it follows from the seed of the world, as the city does.
+- **How fast do you walk in dense forest without a machete?** Proposal: 2 metres a second, half of walking. To ask after the owner tried it on a
+  phone.
+- **Can a car drive in there?** Proposal: trunks stop it, and the floor slows it down like loose sand.
+
 **Number 2, keep the helper.** Goes on with this answer.
 
 - **Warm the helper up in the lobby?** Proposal: no. A small city first costs 0.15 s, and the first real one is then 0.15 s quicker. Only a
