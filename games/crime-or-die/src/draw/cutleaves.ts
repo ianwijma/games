@@ -117,6 +117,7 @@ type IsCut = (x: number, y: number) => boolean;
 /** All that is low in one piece of a land, and the shadows below it. */
 export class CutLeaves {
   private readonly lists: readonly Low[];
+  private paths: Paths | null = null;
   private stamp = 0;
   private clears = 0;
   /** How many dots of each piece of the land are out of the picture. */
@@ -130,10 +131,12 @@ export class CutLeaves {
   }
   /** In every picture that it is in. Only after something was cut there it does any work. */
   follows(gl: WebGL2RenderingContext, paths: Paths) {
-    if (this.stamp === paths.stamp) return;
+    const isSame = this.paths === paths;
+    if (isSame && this.stamp === paths.stamp) return;
     this.stamp = paths.stamp;
-    if (this.clears !== paths.clears) {
-      this.clears = paths.clears;
+    // Another town can have the same numbers: when somebody else begins to play in this view.
+    if (!isSame || this.clears !== paths.clears) {
+      [this.paths, this.clears] = [paths, paths.clears];
       if (this.done.size > 0) for (const low of this.lists) low.grows(gl);
       this.done.clear();
     }
