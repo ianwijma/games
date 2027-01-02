@@ -267,6 +267,18 @@ describe("a molotov", () => {
     expect(hears(0.18, [9.5, 6.5])[0]).toBe(bottle);
     expect(bottle?.shop).toBe(3);
   });
+  test("is still the same one after a step into a shop that it is not seen from (issue 693)", () => {
+    const { hears } = hearing();
+    const [bottle] = hears(0, [10, 6.94]);
+    expect(hears(0.1)).toEqual([]);
+    expect(hears(0.6, [10, 6.34])[0]).toBe(bottle);
+    // But not one that breaks there when it is out, or after the clock of the city began again.
+    expect(hears(7)).toEqual([]);
+    const [next] = hears(7.5, [10, 6.94]);
+    expect(next).not.toBe(bottle);
+    expect(hears(-20)).toEqual([]);
+    expect(hears(0.5, [10, 6.94])[0]).not.toBe(next);
+  });
 
   test("somebody in it runs around on fire, and goes down", () => {
     const w = bystander(9);

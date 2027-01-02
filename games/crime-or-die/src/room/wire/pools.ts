@@ -2,7 +2,7 @@
  * All fire on the ground, in one list: of bottles, of the floor of a shop, and what is seen of that from the street. Trees that burn and the
  * water are in `features/fire/wire.ts`.
  */
-import { isBottle, OUTSIDE, type Pool } from "../../play/flying";
+import { isBottle, OUTSIDE, POOL_BURNS, type Pool } from "../../play/flying";
 import { isHall } from "../../shops/company";
 import type { Around } from "../around";
 import type { Hearing, Host, PageHost, WirePart } from "../part";
@@ -62,20 +62,25 @@ function tellPools({ town }: Host, v: Visitor, near: Pick<Near, "pools">, around
     ...[...smokes, ...walls].map((p) => ({ ...p, left: 7, wide: 1, mine: false })),
   ];
 }
-/** When the fire of a bottle goes out, in seconds on the clock of the city, as the last message said it. */
-const goesOut = new WeakMap<Pool, number>();
+/**
+ * The bottles that a page heard of, by its list of fires, and when each one goes out in seconds on the clock of the city. Also those that it
+ * hears nothing of for a moment: who steps into a shop and out again knows them still.
+ */
+const heardOf = new WeakMap<readonly Pool[], Map<Pool, number>>();
 /** Metres between what two messages say of one bottle, for on the deck of a ship it moves a bit. And seconds, for they come rounded. */
 const [SAME, ROUNDED] = [1, 0.1];
 /**
  * Which bottles of this message burn here already, and as what. Water puts one out sooner than it said, but it never burns longer: so one
  * that broke later is none of those. What fits best goes first, because the closest are in front in a message, and that can be a new one.
  */
-function burnAlready(here: readonly Pool[], now: readonly Pool[], t: number): Map<Pool, Pool> {
+function burnAlready(
+  known: ReadonlyMap<Pool, number>,
+  now: readonly Pool[],
+  t: number,
+): Map<Pool, Pool> {
   const pairs: { old: Pool; p: Pool; off: number }[] = [];
   const bottles = now.filter(isBottle);
-  for (const old of here) {
-    const end = goesOut.get(old);
-    if (end === undefined) continue;
+  for (const [old, end] of known) {
     for (const p of bottles) {
       const longer = t + p.left - end;
       const far = Math.hypot(p.x - old.x, p.y - old.y, p.h - old.h);
@@ -100,11 +105,16 @@ function hearPools({ me, systems }: PageHost, list: Near["pools"], hearing: Hear
     return { ...hearing.onDeck(p), by: mine ? me : null, shop };
   });
   // A bottle that burns on stays the same thing: who listens hears one break for every new one (issue 693).
-  const already = burnAlready(pools, now, hearing.t);
+  const { t } = hearing;
+  const known = heardOf.get(pools) ?? new Map<Pool, number>();
+  heardOf.set(pools, known);
+  const already = burnAlready(known, now, t);
+  // Out for a while, or of a clock that began again.
+  for (const [p, end] of known) if (Math.abs(end - t) > POOL_BURNS + 1) known.delete(p);
   const burns = now.map((p) => {
     const old = already.get(p);
     const one = old ? Object.assign(old, p) : p;
-    if (isBottle(one)) goesOut.set(one, hearing.t + one.left);
+    if (isBottle(one)) known.set(one, t + one.left);
     return one;
   });
   pools.splice(0, pools.length, ...burns);
