@@ -85,6 +85,10 @@ export class KnownLand {
   piece(at: Square): LandPart {
     return this.maker.piece(this.land, this.plan, at);
   }
+  /** The same for a map: only what lies flat, when its maker can do that. */
+  flat(at: Square): LandPart {
+    return this.maker.flat?.(this.land, this.plan, at) ?? this.piece(at);
+  }
   far(metres: number): LandPart {
     return this.maker.far(this.land, this.plan, metres);
   }

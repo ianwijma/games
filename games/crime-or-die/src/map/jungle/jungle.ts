@@ -30,6 +30,7 @@ const GROWS: readonly (readonly ((
   part: Parameters<typeof trees>[2],
   plant: Plant,
 ) => void)[])[] = [[trees, bushes, ferns], [trees, bushes], [trees]];
+const BARE = { plants: new Float32Array(0), plantKind: new Uint8Array(0) };
 /** Squares of 128 m up to those of 8 km. */
 const LEVELS = 7;
 
@@ -52,7 +53,13 @@ export const jungleMaker: LandMaker<JunglePlan> = {
   /** All of it on the net of the plan. You see it from so far away, or for a moment where a piece is not ready. */
   far(land, plan): LandPart {
     const own = groundOf(land, plan, [-HALF, -HALF], { size: HALF * 2, many: CELLS, roofed: true });
-    return { from: land.middle, ...own, plants: new Float32Array(0), plantKind: new Uint8Array(0) };
+    return { from: land.middle, ...own, ...BARE };
+  },
+
+  flat(land, plan, { level, i, j }): LandPart {
+    const size = SQUARE * (1 << level);
+    const own = groundOf(land, plan, [i * size, j * size], { size, roofed: true });
+    return { from: land.middle, ...own, ...BARE };
   },
 
   /** One middle for all pieces: that is exact to a millimetre, and no pattern of the ground ends where a piece does. */

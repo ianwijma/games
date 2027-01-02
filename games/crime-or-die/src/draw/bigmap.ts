@@ -47,6 +47,11 @@ export class BigMap {
         [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
       }
     }
+    for (const { land } of squares.lands ?? []) {
+      const { middle, reach } = land;
+      [x0, y0] = [Math.min(x0, middle.x - reach), Math.min(y0, middle.y - reach)];
+      [x1, y1] = [Math.max(x1, middle.x + reach), Math.max(y1, middle.y + reach)];
+    }
     const sea = Math.max(x1 - x0, y1 - y0) * 0.04;
     this.bounds = { x0: x0 - sea, y0: y0 - sea, x1: x1 + sea, y1: y1 + sea };
     // The names of the islands first: they win from those of the districts.

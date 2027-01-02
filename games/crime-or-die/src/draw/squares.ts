@@ -1,9 +1,10 @@
 /**
  * The city as a flat street map: streets, water, parks, bridges, and from close by the buildings. For the minimap and
- * the big map on the phone. It is drawn in squares that stay, one at most in every picture, so a phone never waits for
- * it. Seen from further away a square is bigger and has less in it.
+ * the big map on the phone. It is drawn in squares that stay, one at most in every picture: see `tiles.ts`. The lands
+ * beside the city lie over its sea: see `landsquares.ts`.
  */
 import { pointAt } from "../map/along";
+import type { KnownLand } from "../map/lands";
 import { TRAIL, type Trail, trailsIn } from "../map/trails";
 import {
   BUILDING,
@@ -17,14 +18,13 @@ import {
   WATER,
   WATER_STRIDE,
 } from "../map/types";
+import type { LandHelp } from "./landhelp";
+import { LandSquares } from "./landsquares";
 import { ZONE_COLOURS } from "./surfaces";
+import { type Part, sheetOf, Tiles } from "./tiles";
 
 type PolySet = Island["blocks"];
 
-/** Pixels along one side of a square, and metres along it from the closest by. Every next level is twice as wide. */
-const [PIXELS, CLOSEST, LEVELS] = [256, 128, 8];
-/** So many squares stay. A whole screen of the big map needs about twenty. */
-const KEEP = 64;
 /** From so many pixels for a metre on, buildings are worth drawing. */
 const BUILT = 0.9;
 
@@ -95,20 +95,40 @@ function shortened({ line, long, cuts: [first, last] }: Trail): Float32Array {
   return Float32Array.from(out);
 }
 
-/** The part of the map a square shows, and how many pixels a metre is in it. */
-interface Part {
-  x0: number;
-  y0: number;
-  side: number;
-  sharp: number;
-}
 const near = ({ x0, y0, side }: Part, x: number, y: number, more: number) =>
   x > x0 - more && x < x0 + side + more && y > y0 - more && y < y0 + side + more;
 
+/** No harbour or pier goes further out into the sea than this, in metres. */
+const OUT = 600;
+/** Whether a square can have anything of this city in it. Open sea needs none: that is under all of them. */
+function landOf({ islands, bridges }: City): (side: number, i: number, j: number) => boolean {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  const takes = (xy: Float32Array, stride: number) => {
+    for (let k = 0; k + 1 < xy.length; k += stride) {
+      const [x, y] = [xy[k] as number, xy[k + 1] as number];
+      [x0, y0] = [Math.min(x0, x - OUT), Math.min(y0, y - OUT)];
+      [x1, y1] = [Math.max(x1, x + OUT), Math.max(y1, y + OUT)];
+    }
+  };
+  for (const { shore } of islands) takes(shore, 2);
+  for (const { line } of bridges) takes(line, 3);
+  return (side, i, j) =>
+    i * side < x1 && j * side < y1 && (i + 1) * side > x0 && (j + 1) * side > y0;
+}
+
 export class Squares {
-  private readonly kept = new Map<string, HTMLCanvasElement>();
+  private readonly tiles: Tiles;
   private readonly boxes = new Map<PolySet, Float32Array>();
-  constructor(readonly city: City) {}
+  private readonly others: readonly LandSquares[];
+  /** `lands`: those beside the city that are on this map too. `helps`: who makes their plans, now. */
+  constructor(
+    readonly city: City,
+    readonly lands: readonly KnownLand[] = [],
+    helps: () => LandHelp | null = () => null,
+  ) {
+    this.tiles = new Tiles((part) => this.make(part), landOf(city));
+    this.others = lands.map((known) => new LandSquares(known, helps));
+  }
 
   /**
    * Fills a canvas of `wide` by `high` pixels with the map. `left`, `top`: the corner of it on the map, and `k`: pixels
@@ -123,88 +143,21 @@ export class Squares {
   ): boolean {
     c.fillStyle = INK.sea;
     c.fillRect(0, 0, wide, high);
-    // The first level that is sharp enough. A bit less than that nobody sees.
-    let level = 0;
-    while (level < LEVELS - 1 && PIXELS / (CLOSEST * 2 ** (level + 1)) > k * 0.8) level++;
-    const side = CLOSEST * 2 ** level;
-    // First a rough one of the whole view, so there is never an empty spot while the sharp ones are made.
-    let [made, missing] = [this.rough(level, left, top, wide / k, high / k), false];
-    for (let i = Math.floor(left / side); i * side < left + wide / k; i++) {
-      for (let j = Math.floor(top / side); j * side < top + high / k; j++) {
-        // Whole pixels, or a line of sea shows between two squares.
-        const [x, y] = [Math.round((i * side - left) * k), Math.round((j * side - top) * k)];
-        const [x1, y1] = [
-          Math.round(((i + 1) * side - left) * k),
-          Math.round(((j + 1) * side - top) * k),
-        ];
-        const key = `${level} ${i} ${j}`;
-        let square = this.kept.get(key);
-        if (!square && !made) {
-          made = true;
-          square = this.make({ x0: i * side, y0: j * side, side, sharp: PIXELS / side });
-          this.keep(key, square);
-        }
-        if (square) c.drawImage(square, x, y, x1 - x, y1 - y);
-        else {
-          missing = true;
-          this.blurred(c, level, i, j, x, y, x1 - x, y1 - y);
-        }
-      }
+    const look = { left, top, wide, high, k };
+    let { made, missing } = this.tiles.paint(c, look);
+    for (const land of this.others) {
+      const own = land.paint(c, look, made);
+      [made, missing] = [made || own.made, missing || own.missing];
     }
     return missing;
   }
-  /** Makes one square of a few levels further away that this view still needs. True when it made one. */
-  private rough(level: number, left: number, top: number, wide: number, high: number): boolean {
-    const up = Math.min(LEVELS - 1, level + 3);
-    if (up === level) return false;
-    const side = CLOSEST * 2 ** up;
-    for (let i = Math.floor(left / side); i * side < left + wide; i++) {
-      for (let j = Math.floor(top / side); j * side < top + high; j++) {
-        const key = `${up} ${i} ${j}`;
-        if (this.kept.has(key)) continue;
-        this.keep(key, this.make({ x0: i * side, y0: j * side, side, sharp: PIXELS / side }));
-        return true;
-      }
-    }
-    return false;
-  }
-  private keep(key: string, square: HTMLCanvasElement) {
-    this.kept.set(key, square);
-    const [oldest] = this.kept.keys();
-    if (this.kept.size > KEEP && oldest !== undefined) this.kept.delete(oldest);
-  }
-  /** Until a square is there: the same spot out of one from further away. */
-  private blurred(
-    c: CanvasRenderingContext2D,
-    level: number,
-    i: number,
-    j: number,
-    x: number,
-    y: number,
-    wide: number,
-    high: number,
-  ) {
-    for (let up = 1; level + up < LEVELS; up++) {
-      const times = 2 ** up;
-      const [a, b] = [Math.floor(i / times), Math.floor(j / times)];
-      const square = this.kept.get(`${level + up} ${a} ${b}`);
-      if (!square) continue;
-      const size = PIXELS / times;
-      const [sx, sy] = [(i - a * times) * size, (j - b * times) * size];
-      c.drawImage(square, sx, sy, size, size, x, y, wide, high);
-      return;
-    }
-  }
 
   private make(part: Part): HTMLCanvasElement {
-    const el = document.createElement("canvas");
-    [el.width, el.height] = [PIXELS, PIXELS];
-    const c = el.getContext("2d");
+    const { el, c } = sheetOf(part);
     if (!c) return el;
-    const { x0, y0, sharp } = part;
+    const { x0, y0, side, sharp } = part;
     c.fillStyle = INK.sea;
-    c.fillRect(0, 0, PIXELS, PIXELS);
-    c.setTransform(sharp, 0, 0, sharp, -x0 * sharp, -y0 * sharp);
+    c.fillRect(x0, y0, side, side);
     c.lineJoin = "round";
     c.lineCap = "round";
     for (const island of this.city.islands) this.island(c, island, part);

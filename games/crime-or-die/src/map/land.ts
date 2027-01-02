@@ -95,6 +95,8 @@ export interface LandMaker<Plan extends LandPlan = LandPlan> {
   readonly levels?: number;
   plan(land: Land): Plan;
   piece(land: Land, plan: Plan, at: Square): LandPart;
+  /** For a map, of a land with levels: only what lies flat in that square, and forest as you see it from above. Of any level, also above `levels`. */
+  flat?(land: Land, plan: Plan, at: Square): LandPart;
   /** `metres`: so many of them go in a pixel, or more. Which ones are asked is in `draw/viewlands.ts`. */
   far(land: Land, plan: Plan, metres: number): LandPart;
   /** What lies there, counted from the middle of the land. Null: open sea. The rules ask it in every step, so from the plan alone. */

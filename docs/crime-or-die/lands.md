@@ -32,6 +32,7 @@ graphics card, on a screen of 1080 lines: somebody walks past one thing, 90 pict
 | Drawing it: what is on the screen, and on the card  | `draw/viewlands.ts`                 |
 | The same as lists of numbers, without a card        | `draw/landlists.ts`                 |
 | What the worker makes of it                         | `draw/landhelp.ts`                  |
+| On both maps of the phone                           | `draw/landsquares.ts`, `tiles.ts`   |
 | What can grow there, and how big it is              | `map/plants.ts`                     |
 | How a plant looks, and the opening over somebody    | `draw/leaves.ts`, `viewleaves.ts`   |
 | The jungle                                          | `map/jungle/`                       |
@@ -86,6 +87,13 @@ lists for the card. The page only puts them there, two in a picture at most.
 - **Without a worker the page makes all of it,** and so it does for a photo: then `spare` has no end and all of it is there at once.
 - **Another land in there:** a line in `makerOf` in `map/lands.ts`. A land that the worker does not know is made on the page.
 
+## On the map of the phone
+
+- **The map is squares that stay** (`draw/tiles.ts`), one new one in a picture at most: a rough one first, and then sharp where you look. The city
+  has its own, and every land has some that count from its own middle and lie over the sea of the city.
+- **Give a big land `flat`:** what lies flat in a square, without what grows there. Without it a map makes the whole piece for that.
+- The colours are in `draw/landsquares.ts`, one for every soil.
+
 ## Who makes a land
 
 - Copy the tests of `map/jungle/jungle.test.ts` or `tools/testland.test.ts`: they ask the four rules of any `LandMaker`.
@@ -109,7 +117,7 @@ lists for the card. The page only puts them there, two in a picture at most.
 - **The hill of the jungle has no waterfall,** and its rivers are as blue as those of the city.
 - **The plantation, laboratories, village, camp and animals** are for after this plan. Nothing is kept free for them yet.
 - **At night it is dark in there.** It needs a lamp.
-- **No land is on the maps** of the phone and of the map maker.
+- **A land has no name on the map of the phone,** and the maps in the lobby and in the morning show only the city.
 - Nobody lives there, and there are no roads, shops or places to save.
 - **Who is put down in the middle of a land sees the sea for a moment,** until the first pieces are there: with the cheat, or after a page loads.
   The rules ask the plan at once then, and that is made on the page. So it is for the device of the owner when a friend goes there first.

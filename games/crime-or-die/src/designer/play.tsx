@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CityView } from "../draw/index";
 import { Squares } from "../draw/squares";
+import { landsOf } from "../map/lands";
 import type { DayNow } from "../play/daynow";
 import { Signpost } from "../play/signpost";
 import type { World } from "../play/world";
@@ -119,9 +120,12 @@ export function Play({
   useOwnTouches(whole);
 
   const world = view.play;
-  // The minimap and the big map draw on the same squares of the city.
+  // The minimap and the big map draw on the same squares, of the city and of the lands beside it.
   const city = world?.flow.city;
-  const squares = useMemo(() => (city ? new Squares(city) : null), [city]);
+  const squares = useMemo(
+    () => (city ? new Squares(city, landsOf(city).all, () => view.shores.help) : null),
+    [city, view],
+  );
   const leads = useGuide(world, SAYS);
   // The order of the whole phone: what is on every phone, what the room has, the cheats, and the way back to the map.
   const all: App[] = [];
