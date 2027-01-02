@@ -1,6 +1,5 @@
 /** The whole game round a scene: who is there for it, as in the real runtime, and a city without a safehouse. */
 import { expect, test, vi } from "vitest";
-import { Patrol } from "../play/patrol";
 import * as door from "./door";
 import { type Door, EMPTY, PLAIN, Stage } from "./kit";
 import { Round } from "./round";
@@ -90,15 +89,9 @@ test("who the police have when the day ends is at home that night, and walks out
     run.banked = run.quota;
     if (what === "at the station") me.jailed();
     else {
-      const { town } = on;
-      const guest = on.guest(n);
-      const { x, y } = guest.hero;
-      const unit = new Patrol(town.police);
-      const car = on.car("patrol", x + 14, y);
-      car.aboard = [1, 2].map((k) => door.lookOf(door.CREW.officer, k));
-      unit.adopt(car);
-      town.police.units.push(unit);
-      town.police.accuse(guest, 1);
+      const { x, y } = on.guest(n).hero;
+      door.squad(on.town, "patrol", ["officer", "officer"], [x + 14, y, 0]);
+      door.accuse(on.town, on.guest(n), 1);
       on.until("they have them", 20, () => me.law.cuffs && me.hero.rides !== null);
     }
     expect(me.held, who).toBe(true);
