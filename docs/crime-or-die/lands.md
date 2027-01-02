@@ -84,8 +84,8 @@ time: the plan, the look from far away, or one piece as lists for the card. The 
 - **It comes when a land needs something, and goes when nobody sees one any more:** on a phone at once, elsewhere after 10 s.
 - **It breaks, or says nothing for 10 s?** Then another one takes its place and gets the same question. Goes that wrong too, then the page makes
   its lands itself from then on.
-- **A land never waits for a city.** Twelve seconds after you come in, your device makes the city once more to keep it. Who loads the page in the
-  jungle saw the sea all that time.
+- **A land never waits for a city.** Twelve seconds after you come in, your device makes the city once more to keep it, when it
+  has no file of it yet. With one worker, every new piece of a land waited for that, and who was put down there saw only sea.
 - **Without a worker the page makes all of it,** and so it does for a photo: then `spare` has no end and all of it is there at once.
 - **Another land in there:** a line in `makerOf` in `map/lands.ts`. A land that the worker does not know is made on the page.
 
